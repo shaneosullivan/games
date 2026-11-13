@@ -99,7 +99,8 @@ docs/
   plan-for-app.md  what the game is meant to be
 index.html       the entry point; the app mounts into #app
 vite.config.ts   single-file build, relative base, dev server on 5174
-card.png         the gallery thumbnail — replace the solid colour with real art
+card.png         the gallery thumbnail: the monkey running up to the lake,
+                 taken from the game itself and blown up 5× unsmoothed
 game.json        title, description and status, read by site/build.mjs
 ```
 
