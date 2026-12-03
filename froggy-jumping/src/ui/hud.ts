@@ -187,13 +187,16 @@ function inject(): void {
   font-size: 20px;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
+/* Low on the screen, under the crowd cheering on the bank: it is them the
+   card is about. */
 .fj-end {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+  padding-bottom: max(7vh, env(safe-area-inset-bottom));
   gap: 16px;
   pointer-events: auto;
 }

@@ -16,8 +16,9 @@ export class Frog {
   private readonly back: Array<THREE.Object3D> = [];
   private readonly body: THREE.Object3D;
 
-  constructor() {
-    this.model = stand();
+  /** `skin` is its colour, so a crowd of them is not one frog copied. */
+  constructor(skin = 0x5f8f3a) {
+    this.model = stand(skin);
     this.body = this.model.getObjectByName("body") ?? this.model;
     this.model.traverse(part => {
       if (part.name === "backLeg") {
@@ -42,9 +43,9 @@ export class Frog {
 }
 
 /** The stand-in: a green body and head, bulging eyes, folded legs. */
-function stand(): THREE.Group {
+function stand(colour: number): THREE.Group {
   const skin = new THREE.MeshStandardMaterial({
-    color: 0x5f8f3a,
+    color: colour,
     roughness: 0.45,
   });
   const belly = new THREE.MeshStandardMaterial({

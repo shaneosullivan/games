@@ -96,6 +96,29 @@ export const FROG = {
   scale: 1.7,
 } as const;
 
+/**
+ * The crowd on the far bank: frogs waiting for you, a little way inland
+ * from where you land and facing you, who jump up and down cheering when
+ * you get there.
+ *
+ * How many, how near and how far from where you land, how far round
+ * either side of straight ahead, and the least room between two. How high
+ * they jump, and how often, at the most and the least — each at its own
+ * rate, so they cheer like a crowd and not like a dance troupe. And their
+ * colours, so they are a crowd of frogs and not one frog copied.
+ */
+export const CROWD = {
+  count: 18,
+  near: 2.2,
+  far: 6.2,
+  round: 1.35,
+  apart: 0.72,
+  hop: 0.6,
+  hopsFast: 2.2,
+  hopsSlow: 1.4,
+  skins: [0x5f8f3a, 0x6f9b32, 0x4e7d3c, 0x7c9a42, 0x587a35, 0x8a9e3a],
+} as const;
+
 /** Swimming back after a miss. */
 export const SWIM = {
   speed: 1.8,

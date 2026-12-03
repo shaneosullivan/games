@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {Joystick} from "../../shared/touchControls";
 import {
   CAMERA,
+  CROWD,
   FLIES,
   FROG,
   JUMP,
@@ -88,6 +89,13 @@ export class Game {
     then: () => void;
   } | null = null;
   private ripplesIn = 0;
+  /** The frogs waiting on the far bank: see `CROWD`. */
+  private readonly crowd: Array<{
+    frog: Frog;
+    at: THREE.Vector3;
+    phase: number;
+    rate: number;
+  }> = [];
 
   private readonly marker: THREE.Mesh;
   private readonly dots: THREE.InstancedMesh;
@@ -116,6 +124,7 @@ export class Game {
     this.scene.add(this.prints);
     this.frog.root.scale.setScalar(FROG.scale);
     this.scene.add(this.frog.root);
+    this.gather();
 
     // Where the jump being charged will come down: a ring there, and a line
     // of dots along the way. Telling a child how far "longer" is matters
@@ -167,6 +176,74 @@ export class Game {
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+  }
+
+  /**
+   * The crowd on the far bank, in a loose arc a little way inland from
+   * where the frog will settle when it lands, all facing that spot.
+   *
+   * Placed from a seed, with room between each and the next, and never
+   * where the frog itself will stand.
+   */
+  private gather(): void {
+    const islands = this.lake.islands;
+    const bank = islands[islands.length - 1];
+    const before = islands[islands.length - 2];
+    const water = Math.atan2(before.z - bank.z, before.x - bank.x);
+    const settle = edgeAt(bank, water) * LAKE.settle;
+    const spot = new THREE.Vector3(
+      bank.x + Math.cos(water) * settle,
+      0,
+      bank.z + Math.sin(water) * settle,
+    );
+    const inland = water + Math.PI;
+    const rng = seeded(31);
+    const placed: Array<THREE.Vector3> = [];
+    for (let tries = 0; placed.length < CROWD.count && tries < 500; tries++) {
+      const a = inland + (rng() * 2 - 1) * CROWD.round;
+      const d = CROWD.near + rng() * (CROWD.far - CROWD.near);
+      const at = new THREE.Vector3(
+        spot.x + Math.cos(a) * d,
+        0,
+        spot.z + Math.sin(a) * d,
+      );
+      if (placed.some(p => p.distanceTo(at) < CROWD.apart * FROG.scale)) {
+        continue;
+      }
+      at.y = topAt(bank, Math.hypot(at.x - bank.x, at.z - bank.z));
+      placed.push(at);
+      const frog = new Frog(CROWD.skins[placed.length % CROWD.skins.length]);
+      frog.root.scale.setScalar(FROG.scale * (0.85 + rng() * 0.25));
+      frog.root.position.copy(at);
+      frog.root.rotation.y = Math.atan2(-(spot.x - at.x), -(spot.z - at.z));
+      this.scene.add(frog.root);
+      this.crowd.push({
+        frog,
+        at,
+        phase: rng() * Math.PI * 2,
+        rate: CROWD.hopsSlow + rng() * (CROWD.hopsFast - CROWD.hopsSlow),
+      });
+    }
+  }
+
+  /** Waiting, they sit and breathe; once you are across, they jump up and
+   *  down, each at its own rate. */
+  private cheer(): void {
+    const cheering = this.state === "done";
+    for (const one of this.crowd) {
+      const beat = this.time * one.rate * Math.PI + one.phase;
+      if (cheering) {
+        // Up for the top half of each beat, crouched for the bottom half,
+        // which is what jumping on the spot is.
+        const up = Math.max(0, Math.sin(beat));
+        const down = Math.max(0, -Math.sin(beat));
+        one.frog.root.position.y = one.at.y + up * CROWD.hop;
+        one.frog.pose(down * 0.8, up > 0.15);
+      } else {
+        one.frog.root.position.y = one.at.y;
+        one.frog.pose(0.08 + Math.sin(beat * 0.6) * 0.06, false);
+      }
+    }
   }
 
   /** Back to the near bank, with everything to take again. */
@@ -553,6 +630,7 @@ export class Game {
       this.state === "ready" ? this.charge : 0,
       this.state === "air",
     );
+    this.cheer();
     this.forecast();
     this.shadowUnder();
     this.follow(dt);
