@@ -1,0 +1,133 @@
+/**
+ * Every tunable number in the game, grouped by what it is for. Distances are
+ * in metres, which is what the world is built in: a frog about the length of
+ * a hand, islands a few strides across, a lake you cross in fifty hops.
+ */
+
+/** The jump: how far, how high, how long you hold for it. */
+export const JUMP = {
+  /** The furthest an ordinary jump goes, at a full charge. Every island is
+   *  placed so the next is well inside this from the middle of the last. */
+  far: 10,
+  /** The shortest, for a tap: a hop, not nothing. */
+  near: 1.2,
+  /** The angle it leaves the ground at. A little over 45, which is the
+   *  furthest for the speed, so the arc is high enough to read from behind
+   *  and to carry the frog through a hoop. */
+  angle: (50 * Math.PI) / 180,
+  gravity: 20,
+  /** How long holding takes to reach a full jump, in seconds. Long enough
+   *  to judge, short enough not to be a wait. */
+  chargeFor: 1.3,
+  /** How much further the jump off a toadstool goes, as a multiple: far
+   *  enough to clear the next island and land on the one after. */
+  boost: 2.1,
+  /** How much shorter a jump out of the mud is, as a multiple. The island
+   *  after a muddy one is always placed inside this. */
+  mud: 0.7,
+} as const;
+
+/** Turning on the stick, in radians a second at a full push. */
+export const TURN = {
+  speed: 1.7,
+  /** How quickly the frog turns to face the next island by itself after it
+   *  lands, as a rate: the stick is for fine aim, not for finding the way. */
+  faces: 5,
+} as const;
+
+/** The lake and the islands across it. */
+export const LAKE = {
+  islands: 50,
+  seed: 7,
+  /** The tops of the islands, above the water. */
+  top: 0.45,
+  /** How big an ordinary island is, as a radius, and the two banks. */
+  small: 2.1,
+  big: 3.2,
+  bank: 9,
+  /** The least open water between two islands, edge to edge: a gap you
+   *  can step across is not a gap. How far apart they are otherwise is
+   *  worked out from the jump — see `layLake`. */
+  apart: 1.2,
+  /** How much the way across bends from one island to the next, and how
+   *  far it may wander from straight across in all. */
+  bends: 0.42,
+  wanders: 0.75,
+  /** How often an island is muddy, and every how many a toadstool grows. */
+  muddy: 0.16,
+  toadstoolEvery: 8,
+  /** How often the gap after an island has a hoop in it, or flies. */
+  hoops: 0.35,
+  flies: 0.3,
+  /** Where the frog settles to after landing, as a share of the island's
+   *  radius from its middle: never on the very edge. */
+  settle: 0.55,
+} as const;
+
+/** Points. */
+export const POINTS = {
+  hoop: 10,
+  flies: 5,
+} as const;
+
+/** The hoops: how big, and how thick. */
+export const HOOP = {
+  radius: 1.35,
+  thick: 0.09,
+} as const;
+
+/** The flies: how many in a swarm, how wide it buzzes, how close counts. */
+export const FLIES = {
+  count: 42,
+  spread: 0.75,
+  catches: 1.5,
+} as const;
+
+/** The toadstool: how wide its cap, how high the top of it. */
+export const TOADSTOOL = {
+  cap: 1.45,
+  height: 1.35,
+} as const;
+
+/** The frog: how big, against the islands. The stand-in model is about
+ *  half a metre long; this makes it a big frog in a small lake, which is
+ *  what reads from behind. */
+export const FROG = {
+  scale: 1.7,
+} as const;
+
+/** Swimming back after a miss. */
+export const SWIM = {
+  speed: 1.8,
+  /** How far below the surface the frog sits as it swims. */
+  sinks: 0.12,
+} as const;
+
+/** The camera, behind the frog. */
+export const CAMERA = {
+  back: 5.6,
+  up: 3.4,
+  /** How far ahead of the frog it looks, so the next island is in shot. */
+  ahead: 5,
+  follows: 4,
+} as const;
+
+/** The water and the sky. */
+export const SCENERY = {
+  /** The sun: how high, and from where round — off to the right of the
+   *  way across, not ahead. Ahead, every jump looked into its glare, and
+   *  the whole sky and the water reflecting it came out white. */
+  sunHigh: 28,
+  sunRound: 105,
+  /** The sky overhead and at the horizon. */
+  skyHigh: 0x1d5cb0,
+  skyLow: 0x8fbfe3,
+  waterColour: 0x0f3f4a,
+  /** How much the reflection is bent by the ripples, and how small they
+   *  are: bigger is smaller. */
+  ripples: 3.6,
+  rippleSize: 5,
+  /** The haze that hides where the lake ends. */
+  haze: 0x8fbfe3,
+  hazeDensity: 0.0035,
+} as const;

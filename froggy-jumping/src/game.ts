@@ -1,0 +1,781 @@
+import * as THREE from "three";
+import {Joystick} from "../../shared/touchControls";
+import {
+  CAMERA,
+  FLIES,
+  FROG,
+  JUMP,
+  LAKE,
+  POINTS,
+  SWIM,
+  TOADSTOOL,
+  TURN,
+} from "./config";
+import {Frog} from "./entities/frog";
+import {type Scenery, makeScenery} from "./render/scenery";
+import {Hud} from "./ui/hud";
+import {footprints, makeIslands, topAt} from "./world/islands";
+import {
+  type Island,
+  type Lake,
+  edgeAt,
+  layLake,
+  onCap,
+  onIsland,
+  reachFrom,
+  seeded,
+} from "./world/lake";
+import {
+  type HoopThing,
+  type SwarmThing,
+  buzz,
+  insideHoop,
+  makeHoops,
+  makeSwarms,
+  resetHoop,
+  sideOf,
+  takeHoop,
+} from "./world/pickups";
+
+/**
+ * What the frog is doing: sitting ready to jump (and charging, while held),
+ * in the air, swimming back after a miss, hopping up out of the water or
+ * onto a toadstool, or across.
+ */
+type State = "ready" | "air" | "swim" | "hop" | "done";
+
+/** The physics is stepped at this, whatever the frame rate, so a jump of a
+ *  given charge lands in the same place on every device. */
+const STEP = 1 / 120;
+
+export class Game {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1500);
+  private readonly scenery: Scenery;
+  private readonly lake: Lake;
+  private readonly hoops: Array<HoopThing>;
+  private readonly swarms: Array<SwarmThing>;
+  private readonly prints = new THREE.Group();
+  private readonly frog = new Frog();
+  private readonly hud: Hud;
+  private readonly stick: Joystick;
+
+  private readonly pos = new THREE.Vector3();
+  private readonly vel = new THREE.Vector3();
+  private yaw = 0;
+  /** The way the frog will turn itself, after landing; null once the stick
+   *  has been touched. */
+  private faceYaw: number | null = null;
+  private state: State = "ready";
+  /** The island it is on, or last left. */
+  private on = 0;
+  private furthest = 0;
+  private charge = 0;
+  private holding = false;
+  private holdingId: number | null = null;
+  /** The next jump is off a toadstool. */
+  private boosted = false;
+  private points = 0;
+  private time = 0;
+  private behind = 0;
+  private hop: {
+    from: THREE.Vector3;
+    to: THREE.Vector3;
+    t: number;
+    long: number;
+    high: number;
+    then: () => void;
+  } | null = null;
+  private ripplesIn = 0;
+
+  private readonly marker: THREE.Mesh;
+  private readonly dots: THREE.InstancedMesh;
+  private readonly blob: THREE.Mesh;
+  private readonly splashes: Array<{
+    rings: Array<THREE.Mesh>;
+    drops: THREE.Points;
+    speeds: Float32Array;
+    t: number;
+  }> = [];
+
+  constructor(host: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({antialias: true});
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.9;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.append(this.renderer.domElement);
+
+    this.scenery = makeScenery(this.scene, this.renderer);
+    this.lake = layLake();
+    makeIslands(this.scene, this.lake.islands);
+    this.hoops = makeHoops(this.scene, this.lake.hoops);
+    this.swarms = makeSwarms(this.scene, this.lake.swarms, seeded(5));
+    this.scene.add(this.prints);
+    this.frog.root.scale.setScalar(FROG.scale);
+    this.scene.add(this.frog.root);
+
+    // Where the jump being charged will come down: a ring there, and a line
+    // of dots along the way. Telling a child how far "longer" is matters
+    // more than anything else on the screen.
+    this.marker = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.55, 40),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      }),
+    );
+    this.marker.rotation.x = -Math.PI / 2;
+    this.dots = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.06, 8, 6),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.8,
+      }),
+      14,
+    );
+    this.dots.frustumCulled = false;
+    this.blob = new THREE.Mesh(
+      new THREE.CircleGeometry(0.28, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x000000,
+        transparent: true,
+        opacity: 0.25,
+        depthWrite: false,
+      }),
+    );
+    this.blob.rotation.x = -Math.PI / 2;
+    this.scene.add(this.marker, this.dots, this.blob);
+
+    this.hud = new Hud(host, () => this.restart());
+    this.stick = new Joystick(host, {shows: "always", side: "left"});
+    this.listen();
+    this.restart();
+
+    window.addEventListener("resize", this.resize);
+    this.resize();
+    let last = performance.now();
+    const tick = (now: number): void => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      this.frame(dt);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /** Back to the near bank, with everything to take again. */
+  private restart(): void {
+    const bank = this.lake.islands[0];
+    const next = this.lake.islands[1];
+    // On the bank's edge nearest the first island, facing it.
+    const toward = Math.atan2(next.z - bank.z, next.x - bank.x);
+    const out = edgeAt(bank, toward) - 1.5;
+    this.pos.set(
+      bank.x + Math.cos(toward) * out,
+      topAt(bank, out),
+      bank.z + Math.sin(toward) * out,
+    );
+    this.vel.set(0, 0, 0);
+    this.yaw = this.yawTo(next);
+    this.faceYaw = null;
+    this.state = "ready";
+    this.on = 0;
+    this.furthest = 0;
+    this.points = 0;
+    this.boosted = false;
+    this.charge = 0;
+    this.hop = null;
+    this.hoops.forEach(resetHoop);
+    for (const swarm of this.swarms) {
+      swarm.caught = null;
+    }
+    this.prints.clear();
+    this.hud.setPoints(0);
+    this.hud.setAcross(0);
+    this.hud.setEnd(false);
+    // Straight to its place behind the frog, not gliding there from
+    // wherever it was: from the far bank, that was the whole lake.
+    this.follow(1 / CAMERA.follows);
+  }
+
+  // ---- input ---------------------------------------------------------------
+
+  /** Holding the right side of the screen, or the space bar, charges the
+   *  jump; letting go jumps. The left side is the stick's. */
+  private listen(): void {
+    window.addEventListener("pointerdown", e => {
+      if (this.holdingId !== null || e.clientX < window.innerWidth * 0.55) {
+        return;
+      }
+      if ((e.target as HTMLElement).closest(".fj-again")) {
+        return;
+      }
+      this.holdingId = e.pointerId;
+      this.holding = true;
+    });
+    const up = (e: PointerEvent): void => {
+      if (e.pointerId === this.holdingId) {
+        this.holdingId = null;
+        this.letGo();
+      }
+    };
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("keydown", e => {
+      if (e.key === " ") {
+        e.preventDefault();
+        if (!e.repeat) {
+          this.holding = true;
+        }
+      }
+    });
+    window.addEventListener("keyup", e => {
+      if (e.key === " ") {
+        this.letGo();
+      }
+    });
+  }
+
+  private letGo(): void {
+    if (this.holding && this.state === "ready" && this.charge > 0) {
+      this.jump(this.rangeFor(this.charge));
+    }
+    this.holding = false;
+    this.charge = 0;
+  }
+
+  /** How far a jump at a charge goes, from where the frog is. */
+  private rangeFor(charge: number): number {
+    const reach = reachFrom(this.lake.islands[this.on].kind, this.boosted);
+    return JUMP.near + (reach - JUMP.near) * charge;
+  }
+
+  // ---- the frog --------------------------------------------------------------
+
+  private forward(): THREE.Vector3 {
+    return new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+  }
+
+  /** The way to face to look at an island's middle. */
+  private yawTo(island: Island): number {
+    return Math.atan2(-(island.x - this.pos.x), -(island.z - this.pos.z));
+  }
+
+  /** The launch for a jump of `range`: the speed that carries that far at
+   *  `JUMP.angle`, landing as high as it left. */
+  private launch(range: number): THREE.Vector3 {
+    const speed = Math.sqrt((range * JUMP.gravity) / Math.sin(2 * JUMP.angle));
+    return this.forward()
+      .multiplyScalar(speed * Math.cos(JUMP.angle))
+      .setY(speed * Math.sin(JUMP.angle));
+  }
+
+  private jump(range: number): void {
+    const island = this.lake.islands[this.on];
+    if (island.kind === "mud") {
+      footprints(this.prints, this.pos.x, this.pos.y, this.pos.z, this.yaw);
+    }
+    this.vel.copy(this.launch(range));
+    this.boosted = false;
+    this.state = "air";
+  }
+
+  /** What is under a point: the island and the height of what the frog
+   *  would stand on there, or null over open water. */
+  private groundAt(
+    x: number,
+    z: number,
+  ): {island: Island; index: number; y: number; cap: boolean} | null {
+    const islands = this.lake.islands;
+    for (let i = 0; i < islands.length; i++) {
+      const island = islands[i];
+      if (onCap(island, x, z)) {
+        return {island, index: i, y: LAKE.top + TOADSTOOL.height, cap: true};
+      }
+      if (onIsland(island, x, z)) {
+        const d = Math.hypot(x - island.x, z - island.z);
+        return {island, index: i, y: topAt(island, d), cap: false};
+      }
+    }
+    return null;
+  }
+
+  /** One step of a body in flight, the same for the frog and for the
+   *  forecast of where it will land. */
+  private static fly(p: THREE.Vector3, v: THREE.Vector3): void {
+    v.y -= JUMP.gravity * STEP;
+    p.addScaledVector(v, STEP);
+  }
+
+  private stepAir(): void {
+    const was = this.pos.clone();
+    Game.fly(this.pos, this.vel);
+    this.through(was);
+    if (this.vel.y >= 0) {
+      return;
+    }
+    const ground = this.groundAt(this.pos.x, this.pos.z);
+    if (ground && this.pos.y <= ground.y) {
+      this.land(ground.island, ground.index, ground.y, ground.cap);
+    } else if (!ground && this.pos.y <= 0) {
+      this.splash();
+    }
+  }
+
+  /** Hoops and flies the frog went through on this step. */
+  private through(was: THREE.Vector3): void {
+    for (const hoop of this.hoops) {
+      if (hoop.taken || hoop.mesh.position.distanceTo(this.pos) > 4) {
+        continue;
+      }
+      const a = sideOf(hoop, was);
+      const b = sideOf(hoop, this.pos);
+      if (a < 0 !== b < 0) {
+        const at = was.clone().lerp(this.pos, a / (a - b));
+        // The middle of the frog, not its feet.
+        at.y += 0.2 * FROG.scale;
+        if (insideHoop(hoop, at)) {
+          takeHoop(hoop);
+          this.score(POINTS.hoop, "Through the hoop!");
+        }
+      }
+    }
+    for (const swarm of this.swarms) {
+      if (swarm.caught !== null) {
+        continue;
+      }
+      const middle = this.pos.clone().setY(this.pos.y + 0.2 * FROG.scale);
+      if (middle.distanceTo(swarm.points.position) < FLIES.catches) {
+        swarm.caught = 0;
+        this.score(POINTS.flies, "Yum, flies!");
+      }
+    }
+  }
+
+  private score(points: number, why: string): void {
+    this.points += points;
+    this.hud.setPoints(this.points);
+    this.hud.say(`+${points} ${why}`);
+  }
+
+  private land(island: Island, index: number, y: number, cap: boolean): void {
+    this.pos.y = y;
+    this.vel.set(0, 0, 0);
+    this.on = index;
+    this.furthest = Math.max(this.furthest, index);
+    this.hud.setAcross(this.furthest / (this.lake.islands.length - 1));
+    if (island.kind === "far") {
+      this.state = "done";
+      this.hud.setEnd(true, this.points);
+      return;
+    }
+    this.state = "ready";
+    if (island.kind === "mud") {
+      footprints(this.prints, this.pos.x, y, this.pos.z, this.yaw);
+      this.hud.say("Muddy! Short jumps");
+    }
+    if (island.kind === "toadstool") {
+      if (cap) {
+        this.boost();
+      } else {
+        // Off the ground and up onto the cap by itself: the toadstool is
+        // the thing on this island, and missing the top of it should not
+        // mean missing the boost.
+        this.hopTo(
+          new THREE.Vector3(island.x, LAKE.top + TOADSTOOL.height, island.z),
+          0.5,
+          1.4,
+          () => this.boost(),
+        );
+        return;
+      }
+    } else {
+      this.settle(island);
+    }
+    this.faceNext();
+  }
+
+  private boost(): void {
+    this.boosted = true;
+    this.state = "ready";
+    this.hud.say("Boost! Jump two islands!");
+    this.faceNext();
+  }
+
+  /** Never left standing on the very edge: a little hop in towards the
+   *  middle if it landed further out than `LAKE.settle`. */
+  private settle(island: Island): void {
+    const dx = this.pos.x - island.x;
+    const dz = this.pos.z - island.z;
+    const d = Math.hypot(dx, dz);
+    const most = edgeAt(island, Math.atan2(dz, dx)) * LAKE.settle;
+    if (d <= most) {
+      return;
+    }
+    const k = most / d;
+    const to = new THREE.Vector3(island.x + dx * k, 0, island.z + dz * k);
+    to.y = topAt(island, most);
+    this.hopTo(to, 0.3, 0.3, () => {
+      this.state = "ready";
+    });
+  }
+
+  /** Turns to face the next island — or the one after, off a toadstool —
+   *  by itself; the stick is for fine aim. */
+  private faceNext(): void {
+    const ahead = this.boosted ? 2 : 1;
+    const next =
+      this.lake.islands[
+        Math.min(this.lake.islands.length - 1, this.on + ahead)
+      ];
+    this.faceYaw = this.yawTo(next);
+  }
+
+  /** A short scripted hop, for settling, getting out of the water and
+   *  getting onto a toadstool. */
+  private hopTo(
+    to: THREE.Vector3,
+    long: number,
+    high: number,
+    then: () => void,
+  ): void {
+    this.hop = {from: this.pos.clone(), to, t: 0, long, high, then};
+    this.state = "hop";
+  }
+
+  private splash(): void {
+    this.pos.y = -SWIM.sinks;
+    this.vel.set(0, 0, 0);
+    this.state = "swim";
+    this.splashAt(this.pos.x, this.pos.z, 1);
+    this.hud.say("Splash!");
+    this.charge = 0;
+  }
+
+  /** Swimming back to the island it jumped from, to the nearest bit of its
+   *  edge, and hopping out. */
+  private stepSwim(dt: number): void {
+    const island = this.lake.islands[this.on];
+    const a = Math.atan2(this.pos.z - island.z, this.pos.x - island.x);
+    const edge = edgeAt(island, a) * 1.05;
+    const to = new THREE.Vector3(
+      island.x + Math.cos(a) * edge,
+      -SWIM.sinks,
+      island.z + Math.sin(a) * edge,
+    );
+    const left = to.clone().sub(this.pos).setY(0);
+    const d = left.length();
+    if (d < 0.15) {
+      const inside = edgeAt(island, a) * LAKE.settle * 0.6;
+      const out = new THREE.Vector3(
+        island.x + Math.cos(a) * inside,
+        island.kind === "toadstool" ? 0 : topAt(island, inside),
+        island.z + Math.sin(a) * inside,
+      );
+      if (island.kind === "toadstool") {
+        // Straight back up onto the cap.
+        out.set(island.x, LAKE.top + TOADSTOOL.height, island.z);
+        this.hopTo(out, 0.5, 1.6, () => this.boost());
+      } else {
+        this.hopTo(out, 0.45, 0.8, () => {
+          this.state = "ready";
+          this.faceNext();
+        });
+      }
+      return;
+    }
+    left.normalize();
+    this.pos.addScaledVector(left, Math.min(d, SWIM.speed * dt));
+    this.pos.y = -SWIM.sinks + Math.sin(this.time * 6) * 0.02;
+    this.yaw = Math.atan2(-left.x, -left.z);
+    this.ripplesIn -= dt;
+    if (this.ripplesIn <= 0) {
+      this.ripplesIn = 0.5;
+      this.splashAt(this.pos.x, this.pos.z, 0.35);
+    }
+  }
+
+  private stepHop(dt: number): void {
+    const hop = this.hop;
+    if (!hop) {
+      return;
+    }
+    hop.t = Math.min(1, hop.t + dt / hop.long);
+    this.pos.lerpVectors(hop.from, hop.to, hop.t);
+    this.pos.y += Math.sin(hop.t * Math.PI) * hop.high;
+    if (hop.t >= 1) {
+      this.hop = null;
+      hop.then();
+    }
+  }
+
+  // ---- each frame --------------------------------------------------------------
+
+  private frame(dt: number): void {
+    this.time += dt;
+    this.behind += dt;
+    while (this.behind >= STEP) {
+      this.behind -= STEP;
+      if (this.state === "air") {
+        this.stepAir();
+      }
+    }
+    if (this.state === "swim") {
+      this.stepSwim(dt);
+    } else if (this.state === "hop") {
+      this.stepHop(dt);
+    } else if (this.state === "ready") {
+      this.stepReady(dt);
+    }
+
+    for (const swarm of this.swarms) {
+      buzz(swarm, this.time, dt);
+    }
+    for (const hoop of this.hoops) {
+      // A slow turn of the light on it, not of the hoop: it must stay
+      // facing the way across or it is no longer a thing to jump through.
+      hoop.mesh.rotation.z = this.time * 0.4;
+    }
+    this.stepSplashes(dt);
+    this.scenery.update(dt);
+    this.hud.update(dt);
+    this.hud.setCharge(this.state === "ready" ? this.charge : 0, this.boosted);
+
+    this.frog.root.position.copy(this.pos);
+    this.frog.root.rotation.y = this.yaw;
+    this.frog.pose(
+      this.state === "ready" ? this.charge : 0,
+      this.state === "air",
+    );
+    this.forecast();
+    this.shadowUnder();
+    this.follow(dt);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private stepReady(dt: number): void {
+    if (this.holding) {
+      this.charge = Math.min(1, this.charge + dt / JUMP.chargeFor);
+    }
+    const turn = this.stick.x;
+    if (Math.abs(turn) > 0.05) {
+      this.faceYaw = null;
+      this.yaw -= turn * TURN.speed * dt;
+    } else if (this.faceYaw !== null) {
+      let d = this.faceYaw - this.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.yaw += d * Math.min(1, TURN.faces * dt);
+    }
+  }
+
+  /** The ring where the jump being charged will land, and the dots along
+   *  the way there, worked out with the same steps the frog will take. */
+  private forecast(): void {
+    const show = this.state === "ready" && this.charge > 0;
+    this.marker.visible = show;
+    this.dots.visible = show;
+    if (!show) {
+      return;
+    }
+    const p = this.pos.clone();
+    const v = this.launch(this.rangeFor(this.charge));
+    const path: Array<THREE.Vector3> = [];
+    let landed: ReturnType<Game["groundAt"]> = null;
+    for (let i = 0; i < 2000; i++) {
+      Game.fly(p, v);
+      path.push(p.clone());
+      if (v.y < 0) {
+        landed = this.groundAt(p.x, p.z);
+        if (landed && p.y <= landed.y) {
+          p.y = landed.y;
+          break;
+        }
+        if (!landed && p.y <= 0) {
+          p.y = 0;
+          break;
+        }
+      }
+    }
+    this.marker.position.set(p.x, p.y + 0.03, p.z);
+    (this.marker.material as THREE.MeshBasicMaterial).color.setHex(
+      landed ? (landed.cap ? 0xffcf3a : 0x8fe36b) : 0xffffff,
+    );
+    const m = new THREE.Matrix4();
+    const count = this.dots.count;
+    for (let i = 0; i < count; i++) {
+      const at = path[Math.floor(((i + 1) / (count + 1)) * path.length)];
+      m.makeTranslation(at.x, at.y + 0.2 * FROG.scale, at.z);
+      this.dots.setMatrixAt(i, m);
+    }
+    this.dots.instanceMatrix.needsUpdate = true;
+  }
+
+  /** A soft dark patch on the water under the frog while it flies over it:
+   *  the water does not take the sun's shadows, and a frog with no shadow
+   *  under it has no height you can judge. */
+  private shadowUnder(): void {
+    const over = this.groundAt(this.pos.x, this.pos.z);
+    const flying = this.state === "air" || this.state === "hop";
+    this.blob.visible = flying && !over;
+    if (this.blob.visible) {
+      const high = Math.max(0, this.pos.y);
+      this.blob.position.set(this.pos.x, 0.02, this.pos.z);
+      this.blob.scale.setScalar(FROG.scale * (1 + high * 0.08));
+      (this.blob.material as THREE.MeshBasicMaterial).opacity = Math.max(
+        0.08,
+        0.3 - high * 0.03,
+      );
+    }
+    // The sun's shadows only cover a box round the frog, so the box goes
+    // with it.
+    const sun = this.scenery.sun;
+    sun.target.position.copy(this.pos);
+    sun.position.copy(this.pos).add(sun.userData.toSun as THREE.Vector3);
+  }
+
+  /** Behind the frog, looking past it to where it is going. */
+  private follow(dt: number): void {
+    const ahead = this.forward();
+    const eye = this.pos
+      .clone()
+      .addScaledVector(ahead, -CAMERA.back)
+      .setY(Math.max(this.pos.y, 0) + CAMERA.up);
+    const look = this.pos
+      .clone()
+      .addScaledVector(ahead, CAMERA.ahead)
+      .setY(Math.max(this.pos.y, 0) * 0.5 + 0.6);
+    const k = Math.min(1, dt * CAMERA.follows);
+    this.camera.position.lerp(eye, k);
+    this.lookAt.lerp(look, k);
+    this.camera.lookAt(this.lookAt);
+  }
+  private readonly lookAt = new THREE.Vector3(0, 0, -10);
+
+  /** Rings spreading on the water, and drops thrown up: `size` 1 for the
+   *  frog going in, smaller for it swimming. */
+  private splashAt(x: number, z: number, size: number): void {
+    const rings: Array<THREE.Mesh> = [];
+    for (let k = 0; k < 3; k++) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.9, 1, 48),
+        new THREE.MeshBasicMaterial({
+          color: 0xe8f4f8,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(x, 0.03, z);
+      ring.userData.delay = k * 0.25;
+      ring.userData.size = size;
+      this.scene.add(ring);
+      rings.push(ring);
+    }
+    const many = Math.round(40 * size);
+    const geometry = new THREE.BufferGeometry();
+    const at = new Float32Array(many * 3);
+    const speeds = new Float32Array(many * 3);
+    for (let i = 0; i < many; i++) {
+      at.set([x, 0.05, z], i * 3);
+      const a = Math.random() * Math.PI * 2;
+      const out = (0.6 + Math.random() * 1.6) * size;
+      speeds.set(
+        [
+          Math.cos(a) * out,
+          (2.5 + Math.random() * 3) * size,
+          Math.sin(a) * out,
+        ],
+        i * 3,
+      );
+    }
+    geometry.setAttribute("position", new THREE.BufferAttribute(at, 3));
+    const drops = new THREE.Points(
+      geometry,
+      new THREE.PointsMaterial({
+        color: 0xdff0f5,
+        size: 0.11,
+        transparent: true,
+        opacity: 0.9,
+        map: droplet(),
+        depthWrite: false,
+      }),
+    );
+    drops.frustumCulled = false;
+    this.scene.add(drops);
+    this.splashes.push({rings, drops, speeds, t: 0});
+  }
+
+  private stepSplashes(dt: number): void {
+    for (let s = this.splashes.length - 1; s >= 0; s--) {
+      const splash = this.splashes[s];
+      splash.t += dt;
+      for (const ring of splash.rings) {
+        const t = Math.max(0, splash.t - ring.userData.delay);
+        const size = ring.userData.size as number;
+        ring.scale.setScalar(0.2 + t * 1.8 * size);
+        (ring.material as THREE.MeshBasicMaterial).opacity =
+          t > 0 ? Math.max(0, 0.7 - t * 0.5) : 0;
+      }
+      const at = splash.drops.geometry.getAttribute(
+        "position",
+      ) as THREE.BufferAttribute;
+      for (let i = 0; i < at.count; i++) {
+        splash.speeds[i * 3 + 1] -= JUMP.gravity * dt;
+        const y = Math.max(-1, at.getY(i) + splash.speeds[i * 3 + 1] * dt);
+        at.setXYZ(
+          i,
+          at.getX(i) + splash.speeds[i * 3] * dt,
+          y,
+          at.getZ(i) + splash.speeds[i * 3 + 2] * dt,
+        );
+      }
+      at.needsUpdate = true;
+      if (splash.t > 2.2) {
+        for (const ring of splash.rings) {
+          this.scene.remove(ring);
+          ring.geometry.dispose();
+        }
+        this.scene.remove(splash.drops);
+        splash.drops.geometry.dispose();
+        this.splashes.splice(s, 1);
+      }
+    }
+  }
+
+  private resize = (): void => {
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+  };
+}
+
+let round: THREE.Texture | null = null;
+
+/** A soft round drop, for the splash: points are square otherwise, and a
+ *  splash of little squares is a splash of confetti. */
+function droplet(): THREE.Texture {
+  if (round) {
+    return round;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 32;
+  const g = canvas.getContext("2d");
+  if (g) {
+    const glow = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    glow.addColorStop(0, "rgba(255,255,255,1)");
+    glow.addColorStop(0.5, "rgba(255,255,255,0.8)");
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 32, 32);
+  }
+  round = new THREE.CanvasTexture(canvas);
+  return round;
+}

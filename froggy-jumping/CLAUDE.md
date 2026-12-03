@@ -52,7 +52,19 @@ folder automatically.
 
 ```
 src/
-  main.ts        the game
+  main.ts        the way in
+  game.ts        the frog's jumping, landing, swimming back, the camera
+  config.ts      every tunable number, grouped, with the reason beside it
+  entities/      the frog: a stand-in model until the real one is ready;
+                 the game only moves its root and calls pose(), so a
+                 loaded model replaces the inside and nothing else
+  render/        the sky, the sun and the water (three's Water, with its
+                 ripples made in code)
+  world/         lake.ts lays out the islands, hoops and flies from a
+                 seed, every island inside a full jump of the one before
+                 from the worst spot on it; islands.ts and pickups.ts
+                 make them into meshes
+  ui/            the HUD: the bar, the points, the hold-to-jump ring
   assets/        images and models (imported by Vite; empty to start)
 index.html       the entry point; the app mounts into #app
 vite.config.ts   single-file build, relative base, .glb treated as an asset
