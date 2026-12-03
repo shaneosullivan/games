@@ -1,3 +1,7 @@
 node_modules
 dist
 .DS_Store
+
+# Source models as they arrive, before slimming — too big for git. The slim
+# ones the game uses live in src/assets; see the README for how they are made.
+/models/

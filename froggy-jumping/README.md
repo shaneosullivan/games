@@ -63,3 +63,34 @@ before you build it.
 
 Everything is generated in code where it can be; see the bee game in the repo
 for how far that goes and the patterns to follow.
+
+## The frog model
+
+The frog is `models/bullfrog_animated.glb` — an animated bullfrog with two
+animations, `IdleCroak` and `Hop` — which is 27 MB and half a million
+triangles, so it is not shipped as it is and is kept out of git. The game uses
+two slimmed copies of it in `src/assets`, made with gltf-transform:
+
+```bash
+npx @gltf-transform/cli@4 optimize models/bullfrog_animated.glb src/assets/frog.glb \
+  --compress meshopt --texture-compress webp --texture-size 1024 \
+  --simplify true --simplify-ratio 0.07 --simplify-error 0.002 \
+  --join false --flatten false
+
+npx @gltf-transform/cli@4 optimize models/bullfrog_animated.glb src/assets/frog-crowd.glb \
+  --compress meshopt --texture-compress webp --texture-size 512 \
+  --simplify true --simplify-ratio 0.012 --simplify-error 0.01 \
+  --join false --flatten false
+```
+
+`frog.glb` (about 1 MB, 31,000 triangles) is the frog you play.
+`frog-crowd.glb` (about 400 KB, a sixth of that) is the crowd on the far bank:
+eighteen of the full one took a frame from 9 ms to 41 ms on a laptop, and at
+their size on the screen the light one looks the same. Both are meshopt
+compressed, which three's GLTFLoader reads with the MeshoptDecoder that
+`entities/frogModel.ts` gives it.
+
+Run them again if the model changes. If its animations change, check the
+times in `HOP` in `src/config.ts` — they were measured from the `Hop`
+animation's bones, and the game shows the part of it that matches what the
+frog is doing rather than playing it through.

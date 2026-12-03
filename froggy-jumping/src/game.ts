@@ -89,6 +89,10 @@ export class Game {
     then: () => void;
   } | null = null;
   private ripplesIn = 0;
+  /** How long the jump in the air has been going, and how long it will
+   *  last, for showing the right part of the frog's hop. */
+  private flying = 0;
+  private flightFor = 1;
   /** The frogs waiting on the far bank: see `CROWD`. */
   private readonly crowd: Array<{
     frog: Frog;
@@ -212,7 +216,10 @@ export class Game {
       }
       at.y = topAt(bank, Math.hypot(at.x - bank.x, at.z - bank.z));
       placed.push(at);
-      const frog = new Frog(CROWD.skins[placed.length % CROWD.skins.length]);
+      const frog = new Frog(
+        CROWD.skins[placed.length % CROWD.skins.length],
+        true,
+      );
       frog.root.scale.setScalar(FROG.scale * (0.85 + rng() * 0.25));
       frog.root.position.copy(at);
       frog.root.rotation.y = Math.atan2(-(spot.x - at.x), -(spot.z - at.z));
@@ -238,11 +245,19 @@ export class Game {
         const up = Math.max(0, Math.sin(beat));
         const down = Math.max(0, -Math.sin(beat));
         one.frog.root.position.y = one.at.y + up * CROWD.hop;
-        one.frog.pose(down * 0.8, up > 0.15);
+        if (up > 0) {
+          // How far through this leap: the top half of the beat, start to
+          // end.
+          const half = ((beat % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          one.frog.fly(half / Math.PI);
+        } else {
+          one.frog.sit(down * 0.8);
+        }
       } else {
         one.frog.root.position.y = one.at.y;
-        one.frog.pose(0.08 + Math.sin(beat * 0.6) * 0.06, false);
+        one.frog.sit(0);
       }
+      one.frog.update(this.lastDt);
     }
   }
 
@@ -361,6 +376,9 @@ export class Game {
     this.vel.copy(this.launch(range));
     this.boosted = false;
     this.state = "air";
+    this.flying = 0;
+    // Up and down to the height it left at; near enough for the legs.
+    this.flightFor = (2 * this.vel.y) / JUMP.gravity;
   }
 
   /** What is under a point: the island and the height of what the frog
@@ -392,6 +410,7 @@ export class Game {
 
   private stepAir(): void {
     const was = this.pos.clone();
+    this.flying += STEP;
     Game.fly(this.pos, this.vel);
     this.through(was);
     if (this.vel.y >= 0) {
@@ -444,6 +463,7 @@ export class Game {
   private land(island: Island, index: number, y: number, cap: boolean): void {
     this.pos.y = y;
     this.vel.set(0, 0, 0);
+    this.frog.land();
     this.on = index;
     this.furthest = Math.max(this.furthest, index);
     this.hud.setAcross(this.furthest / (this.lake.islands.length - 1));
@@ -594,8 +614,11 @@ export class Game {
 
   // ---- each frame --------------------------------------------------------------
 
+  private lastDt = 0;
+
   private frame(dt: number): void {
     this.time += dt;
+    this.lastDt = dt;
     this.behind += dt;
     while (this.behind >= STEP) {
       this.behind -= STEP;
@@ -626,10 +649,17 @@ export class Game {
 
     this.frog.root.position.copy(this.pos);
     this.frog.root.rotation.y = this.yaw;
-    this.frog.pose(
-      this.state === "ready" ? this.charge : 0,
-      this.state === "air",
-    );
+    if (this.state === "air") {
+      this.frog.fly(this.flying / this.flightFor);
+    } else if (this.state === "hop" && this.hop) {
+      this.frog.fly(this.hop.t);
+    } else if (this.state === "swim") {
+      // Legs out behind, the way a frog swims.
+      this.frog.fly(0.45);
+    } else {
+      this.frog.sit(this.state === "ready" ? this.charge : 0);
+    }
+    this.frog.update(dt);
     this.cheer();
     this.forecast();
     this.shadowUnder();

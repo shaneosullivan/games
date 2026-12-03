@@ -94,6 +94,29 @@ export const TOADSTOOL = {
  *  what reads from behind. */
 export const FROG = {
   scale: 1.7,
+  /** How long the real model is made, nose to tail, before `scale`: the
+   *  stand-in's length, so the islands and the jumps still fit it. */
+  modelLength: 0.5,
+} as const;
+
+/**
+ * Where things happen in the model's `Hop` animation, in seconds into it,
+ * measured by sampling its bones: it sits until 1.5, crouches — head down,
+ * feet still flat — until 1.73, straightens its legs and is off the ground
+ * by about 1.85, comes back down with its hands and feet under it by 2.32
+ * and has settled by 2.6. The game shows the part of it that matches what
+ * the frog is doing, stretched or squeezed to fit, rather than playing it
+ * through.
+ */
+export const HOP = {
+  crouches: 1.5,
+  leaves: 1.73,
+  lands: 2.32,
+  settled: 2.6,
+  /** How long the landing takes to play, and how long to blend between
+   *  the hop and sitting. */
+  landingFor: 0.35,
+  blend: 0.12,
 } as const;
 
 /**
