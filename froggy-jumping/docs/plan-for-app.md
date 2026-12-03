@@ -24,12 +24,13 @@ frog should leave footprints in the mud
 - **Steering is the thumbstick on the left**, the shared one the other games
   use. It turns the frog; holding the right side of the screen charges the
   jump in the way it is facing.
+- **30 islands, not 50.** Changed after playing the first version.
 - **Missing an island is gentle.** A splash, and the frog swims back to the
   island it jumped from and tries again. Nothing is lost.
 
 ## In short
 
-- A frog, the camera behind it, crossing a lake on about 50 islands.
+- A frog, the camera behind it, crossing a lake on 30 islands.
 - Hold the right side to charge a jump: longer is further, up to a limit.
 - Points for jumping through hoops between islands, and through swarms of
   flies drawn as a simple cloud of specks.

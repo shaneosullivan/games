@@ -1,7 +1,7 @@
 /**
  * Every tunable number in the game, grouped by what it is for. Distances are
  * in metres, which is what the world is built in: a frog about the length of
- * a hand, islands a few strides across, a lake you cross in fifty hops.
+ * a hand, islands a few strides across, a lake you cross in thirty hops.
  */
 
 /** The jump: how far, how high, how long you hold for it. */
@@ -37,7 +37,7 @@ export const TURN = {
 
 /** The lake and the islands across it. */
 export const LAKE = {
-  islands: 50,
+  islands: 30,
   seed: 7,
   /** The tops of the islands, above the water. */
   top: 0.45,
