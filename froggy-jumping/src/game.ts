@@ -304,18 +304,44 @@ export class Game {
   // ---- the otter --------------------------------------------------------
 
   private readonly otter = new Otter();
-  /** What the otter is doing: not here, swimming in, in the air, on the
-   *  island going for the frog, eating it, or going away. */
+  /** What the otter is doing: not here, swimming in, the warning leap,
+   *  closing in, leaping onto the island, going for the frog, eating it, or
+   *  going away. */
   private otterPhase:
-    "away" | "coming" | "leaping" | "pouncing" | "eating" | "leaving" = "away";
+    | "away"
+    | "coming"
+    | "warning"
+    | "closing"
+    | "boarding"
+    | "pouncing"
+    | "eating"
+    | "leaving" = "away";
   /** How long the frog has sat on this island, and how long until another
    *  otter may come. */
   private sat = 0;
-  private otterCalm = 0;
+  /** The islands still to come where an otter will turn up, and how long
+   *  after the frog lands on each: picked afresh for every game. */
+  private otterAt: Array<{island: number; after: number; moved: number}> = [];
   /** The island it is after, and where on its edge it is headed. */
   private otterIsland = 0;
   private readonly otterEdge = new THREE.Vector3();
   private otterFor = 0;
+
+  /** Swimming straight at the island, bobbing. */
+  private swimAt(dt: number): void {
+    const otter = this.otter.root;
+    const toward = this.otterEdge.clone().sub(otter.position);
+    toward.y = 0;
+    toward.normalize();
+    otter.position.addScaledVector(toward, OTTER.swims * dt);
+    otter.position.y = Math.sin(this.time * 4) * 0.03;
+  }
+
+  /** How far the otter's head is from a point, across the water. */
+  private headTo(p: THREE.Vector3): number {
+    const head = this.otter.headAt(new THREE.Vector3());
+    return Math.hypot(p.x - head.x, p.z - head.z);
+  }
 
   /** Whether the frog is still sitting on the island the otter is after. */
   private stillThere(): boolean {
@@ -327,25 +353,27 @@ export class Game {
 
   /** The otter, from turning up to going away again: see `OTTER`. */
   private watchForOtter(dt: number): void {
-    const islands = this.lake.islands;
     if (this.state === "ready") {
       this.sat += dt;
     }
-    this.otterCalm -= dt;
     const otter = this.otter;
     const head = new THREE.Vector3();
     switch (this.otterPhase) {
       case "away": {
-        const island = islands[this.on];
+        // One jumped clean over — off a toadstool — comes here instead.
+        for (const o of this.otterAt) {
+          if (o.island < this.on && this.on < this.lake.islands.length - 1) {
+            o.island = this.on;
+          }
+        }
+        const due = this.otterAt.find(o => o.island === this.on);
         if (
+          due &&
           this.state === "ready" &&
-          this.sat >= OTTER.waits &&
-          this.otterCalm <= 0 &&
-          otter.ready &&
-          this.on >= OTTER.from &&
-          this.on < islands.length - 1 &&
-          island.kind !== "bank"
+          this.sat >= due.after &&
+          otter.ready
         ) {
+          this.otterAt = this.otterAt.filter(o => o !== due);
           this.otterComes(this.on);
         }
         return;
@@ -355,31 +383,65 @@ export class Game {
           this.otterGoes();
           return;
         }
-        // Straight at the island, until its head is a leap from the edge.
-        const toward = this.otterEdge.clone().sub(otter.root.position);
-        toward.y = 0;
-        toward.normalize();
-        otter.root.position.addScaledVector(toward, OTTER.swims * dt);
-        otter.root.position.y = Math.sin(this.time * 4) * 0.03;
-        otter.headAt(head);
-        const left = Math.hypot(
-          this.otterEdge.x - head.x,
-          this.otterEdge.z - head.z,
-        );
-        if (left <= OTTER.leapCarries * OTTER.length) {
+        // Straight at the island, until it is a leap from landing in the
+        // water a little way short of it: the second warning.
+        this.swimAt(dt);
+        if (
+          this.headTo(this.otterEdge) <=
+          OTTER.leapCarries * OTTER.length + OTTER.shortBy
+        ) {
           otter.play("Leap");
-          this.otterPhase = "leaping";
+          this.otterPhase = "warning";
         }
         return;
       }
-      case "leaping": {
+      case "warning": {
+        // Out of the water and back in, short of the island: all show, and
+        // the last chance to go before it means it.
         if (otter.time >= OTTER.leapEnds) {
           if (this.stillThere()) {
-            otter.play("PounceBite");
-            this.otterPhase = "pouncing";
+            this.otterPhase = "closing";
           } else {
             this.otterGoes();
           }
+        }
+        return;
+      }
+      case "closing": {
+        if (!this.stillThere()) {
+          this.otterGoes();
+          return;
+        }
+        // In, if it needs to, until the frog is a leap away — and then the
+        // leap that lands it on the island in front of the frog.
+        if (this.headTo(this.pos) > OTTER.boardCarries * OTTER.length) {
+          if (otter.time >= OTTER.leapEnds) {
+            otter.play("Swim", 0, true);
+          }
+          this.swimAt(dt);
+          return;
+        }
+        otter.play("Leap");
+        this.otterPhase = "boarding";
+        return;
+      }
+      case "boarding": {
+        if (!this.stillThere()) {
+          this.otterGoes();
+          return;
+        }
+        // Up onto the island as it comes down out of the arc, and into the
+        // pounce the moment it lands — not the rest of the leap, which is
+        // the dive back into the water it would have been.
+        const t = otter.time;
+        if (t >= OTTER.boardRises) {
+          const k = Math.min(1, dt / Math.max(0.05, OTTER.boardLands - t));
+          otter.root.position.y += (this.pos.y - otter.root.position.y) * k;
+        }
+        if (t >= OTTER.boardLands) {
+          otter.root.position.y = this.pos.y;
+          otter.play("PounceBite");
+          this.otterPhase = "pouncing";
         }
         return;
       }
@@ -407,8 +469,9 @@ export class Game {
       case "eating": {
         this.otterFor += dt;
         if (this.otterFor >= OTTER.chews) {
-          this.otterGoes();
-          this.outAgain();
+          // Caught: the whole lake again, from the start.
+          this.restart();
+          this.hud.say("Start again!", 2);
         }
         return;
       }
@@ -430,7 +493,6 @@ export class Game {
         if (this.otterFor >= OTTER.diveFor) {
           otter.root.visible = false;
           this.otterPhase = "away";
-          this.otterCalm = OTTER.again;
         }
         return;
       }
@@ -521,35 +583,69 @@ export class Game {
     this.hud.say("The otter got you!", 2.5);
   }
 
-  /** And back, on the island before the one it was eaten on. */
-  private outAgain(): void {
-    const index = Math.max(0, this.otterIsland - 1);
-    const island = this.lake.islands[index];
-    this.on = index;
-    this.boosted = false;
-    if (island.kind === "bank") {
-      this.restartOn(island);
-    } else {
-      this.pos.set(island.x, topAt(island, 0), island.z);
+  /**
+   * Where the otters will be this game: one or two of them, on islands
+   * picked at random — afresh every game, so it is never the same island
+   * twice running — from `OTTER.from` on and never the far bank, each a
+   * random moment after the frog lands there.
+   */
+  private pickOtters(): Array<{island: number; after: number; moved: number}> {
+    // Not right at the end, so one that has to move on has somewhere to go.
+    const last = this.lake.islands.length - 2 - OTTER.notLast;
+    const many =
+      OTTER.times[0] +
+      Math.floor(Math.random() * (OTTER.times[1] - OTTER.times[0] + 1));
+    const picked: Array<{island: number; after: number; moved: number}> = [];
+    for (let tries = 0; picked.length < many && tries < 100; tries++) {
+      const island =
+        OTTER.from + Math.floor(Math.random() * (last - OTTER.from + 1));
+      if (picked.some(o => Math.abs(o.island - island) < OTTER.apart)) {
+        continue;
+      }
+      picked.push({island, after: this.otterPause(), moved: 0});
     }
-    this.frog.root.visible = true;
-    this.frog.land();
-    this.state = "ready";
-    this.sat = 0;
-    this.faceNext();
-    this.follow(1 / CAMERA.follows);
+    return picked;
   }
 
-  /** On the bank's edge nearest the first island, as at the start. */
-  private restartOn(bank: Island): void {
-    const next = this.lake.islands[1];
-    const toward = Math.atan2(next.z - bank.z, next.x - bank.x);
-    const out = edgeAt(bank, toward) - 1.5;
-    this.pos.set(
-      bank.x + Math.cos(toward) * out,
-      topAt(bank, out),
-      bank.z + Math.sin(toward) * out,
-    );
+  private otterPause(): number {
+    const [least, most] = OTTER.pause;
+    return least + Math.random() * (most - least);
+  }
+
+  /**
+   * Off an otter's island before it turned up: it turns up further on
+   * instead, so a frog that never stops still meets it.
+   */
+  private otterMovesOn(from: Island): void {
+    const index = this.lake.islands.indexOf(from);
+    const due = this.otterAt.find(o => o.island === index);
+    if (!due || this.otterPhase !== "away") {
+      return;
+    }
+    const last = this.lake.islands.length - 2;
+    const free: Array<number> = [];
+    for (let i = index + 1; i <= last; i++) {
+      if (!this.otterAt.some(o => o !== due && o.island === i)) {
+        free.push(i);
+      }
+    }
+    if (free.length === 0) {
+      // Nowhere further on but the far bank: the very next island, then,
+      // or none if this is the last.
+      if (index + 1 <= last) {
+        due.island = index + 1;
+        due.moved++;
+        due.after = 0;
+      } else {
+        this.otterAt = this.otterAt.filter(o => o !== due);
+      }
+      return;
+    }
+    due.island = free[Math.floor(Math.random() * Math.min(free.length, 4))];
+    due.moved++;
+    // A frog that never stops still meets it: moved on once, it comes the
+    // moment the frog lands.
+    due.after = 0;
   }
 
   /** Back to the near bank, with everything to take again. */
@@ -583,7 +679,7 @@ export class Game {
     this.hud.setAcross(0);
     this.hud.setEnd(false);
     this.sat = 0;
-    this.otterCalm = 0;
+    this.otterAt = this.pickOtters();
     this.otterPhase = "away";
     this.otter.root.visible = false;
     this.frog.root.visible = true;
@@ -675,6 +771,7 @@ export class Game {
     this.boosted = false;
     this.state = "air";
     this.sat = 0;
+    this.otterMovesOn(island);
     this.flying = 0;
     // Up and down to the height it left at; near enough for the legs.
     this.flightFor = (2 * this.vel.y) / JUMP.gravity;

@@ -112,16 +112,18 @@ export const RESOLUTION = {
 } as const;
 
 /**
- * The otter, which comes for a frog that sits about.
+ * The otter: once or twice a game, on islands picked at random each game.
  *
- * Sit on an island for `waits` seconds — from island `from` on, never on a
- * bank — and an otter turns up `startsOut` out in open water and swims at
- * it, `swims` metres a second: that is the warning, and the time to jump.
- * Still there when it is close, and it leaps out of the water to the edge
- * of the island; still there after that, and it pounces up onto it and
- * eats the frog, which is put back on the island before after `chews`
- * seconds. Jump at any point before the bite and it turns and dives away,
- * and another will not come for `again` seconds.
+ * Land on one of those islands — from island `from` on, never the far bank,
+ * and at least `apart` islands from the other — and a moment later, a
+ * random one in `pause`, an otter turns up `startsOut` out in open water
+ * and swims at you, `swims` metres a second: the first warning, and the
+ * time to jump. Still there when it is close, and it leaps out of the water
+ * and back in, short of the island: the second. Still there after that, and
+ * it leaps again, onto the island in front of the frog, and pounces and
+ * eats it — and after `chews` seconds it is the start of the lake again. Jump before the bite and it turns and dives away. Jump off
+ * its island before it has even turned up, and it turns up a little
+ * further on instead.
  *
  * How big it is, and the times in its animations, measured from its bones:
  * the leap carries its head `leapCarries` of its own length on and is back
@@ -129,14 +131,26 @@ export const RESOLUTION = {
  * and `biteAt`; the dive takes `diveFor`.
  */
 export const OTTER = {
+  times: [1, 2],
   from: 3,
-  waits: 5,
-  again: 10,
-  startsOut: 14,
+  apart: 4,
+  /** And never in the last this many islands before the far bank. */
+  notLast: 4,
+  pause: [0.5, 1],
+  startsOut: 18,
   swims: 3.2,
   length: 2.3,
   leapCarries: 2.3,
   leapEnds: 1.67,
+  /** The warning leap lands this far short of the island, in the water. */
+  shortBy: 3,
+  /** The leap onto the island: cut short at `boardLands` seconds, as it
+   *  comes down, where its head has gone `boardCarries` of its length — it
+   *  starts that far from the frog — and lifted onto the island from
+   *  `boardRises`. */
+  boardCarries: 1.8,
+  boardRises: 0.7,
+  boardLands: 1.3,
   lungeFrom: 0.7,
   biteAt: 1.25,
   chews: 3,
