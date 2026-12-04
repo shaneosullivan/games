@@ -325,6 +325,9 @@ export class Game {
   /** The island it is after, and where on its edge it is headed. */
   private otterIsland = 0;
   private readonly otterEdge = new THREE.Vector3();
+  /** How much further than the leap goes on its own the otter is carried
+   *  across the island as it boards, and which way. */
+  private readonly boardWay = new THREE.Vector3();
   private otterFor = 0;
 
   /** Swimming straight at the island, bobbing. */
@@ -337,10 +340,38 @@ export class Game {
     otter.position.y = Math.sin(this.time * 4) * 0.03;
   }
 
+  /** Swimming on the way it faces, turning that to face the frog. */
+  private swimToFrog(dt: number): void {
+    const otter = this.otter.root;
+    const want = Math.atan2(
+      -(this.pos.x - otter.position.x),
+      -(this.pos.z - otter.position.z),
+    );
+    const off = Math.atan2(
+      Math.sin(want - otter.rotation.y),
+      Math.cos(want - otter.rotation.y),
+    );
+    const most = OTTER.aims * dt;
+    otter.rotation.y += Math.max(-most, Math.min(most, off));
+    otter.position.x -= Math.sin(otter.rotation.y) * OTTER.swims * dt;
+    otter.position.z -= Math.cos(otter.rotation.y) * OTTER.swims * dt;
+    otter.position.y = Math.sin(this.time * 4) * 0.03;
+  }
+
   /** How far the otter's head is from a point, across the water. */
   private headTo(p: THREE.Vector3): number {
     const head = this.otter.headAt(new THREE.Vector3());
     return Math.hypot(p.x - head.x, p.z - head.z);
+  }
+
+  /** How far out from the edge of the island it is after the otter's head
+   *  is: negative once it is over the island. */
+  private headFromEdge(): number {
+    const island = this.lake.islands[this.otterIsland];
+    const head = this.otter.headAt(new THREE.Vector3());
+    const dx = head.x - island.x;
+    const dz = head.z - island.z;
+    return Math.hypot(dx, dz) - edgeAt(island, Math.atan2(dz, dx));
   }
 
   /** Whether the frog is still sitting on the island the otter is after. */
@@ -412,16 +443,22 @@ export class Game {
           this.otterGoes();
           return;
         }
-        // In, if it needs to, until the frog is a leap away — and then the
-        // leap that lands it on the island in front of the frog.
-        if (this.headTo(this.pos) > OTTER.boardCarries * OTTER.length) {
+        // In, turning to face the frog, until it is a leap out from the
+        // island, which is solid — and then the leap up onto it.
+        if (this.headFromEdge() > OTTER.leapsFrom) {
           if (otter.time >= OTTER.leapEnds) {
             otter.play("Swim", 0, true);
           }
-          this.swimAt(dt);
+          this.swimToFrog(dt);
           return;
         }
         otter.play("Leap");
+        // However much further than the leap goes on its own the frog is.
+        otter.headAt(head);
+        this.boardWay.set(this.pos.x - head.x, 0, this.pos.z - head.z);
+        const further =
+          this.boardWay.length() - OTTER.biteReach - OTTER.boardTravels;
+        this.boardWay.normalize().multiplyScalar(Math.max(0, further));
         this.otterPhase = "boarding";
         return;
       }
@@ -434,9 +471,13 @@ export class Game {
         // pounce the moment it lands — not the rest of the leap, which is
         // the dive back into the water it would have been.
         const t = otter.time;
-        if (t >= OTTER.boardRises) {
-          const k = Math.min(1, dt / Math.max(0.05, OTTER.boardLands - t));
-          otter.root.position.y += (this.pos.y - otter.root.position.y) * k;
+        const k = Math.min(1, dt / Math.max(0.05, OTTER.boardReaches - t));
+        otter.root.position.y += (this.pos.y - otter.root.position.y) * k;
+        if (t >= OTTER.boardReaches) {
+          otter.root.position.addScaledVector(
+            this.boardWay,
+            dt / (OTTER.boardLands - OTTER.boardReaches),
+          );
         }
         if (t >= OTTER.boardLands) {
           otter.root.position.y = this.pos.y;

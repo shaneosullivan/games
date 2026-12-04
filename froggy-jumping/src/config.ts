@@ -144,13 +144,26 @@ export const OTTER = {
   leapEnds: 1.67,
   /** The warning leap lands this far short of the island, in the water. */
   shortBy: 3,
-  /** The leap onto the island: cut short at `boardLands` seconds, as it
-   *  comes down, where its head has gone `boardCarries` of its length — it
-   *  starts that far from the frog — and lifted onto the island from
-   *  `boardRises`. */
-  boardCarries: 1.8,
-  boardRises: 0.7,
+  /** The leap onto the island, cut short at `boardLands` seconds as it
+   *  comes down, and the pounce straight out of it.
+   *
+   *  The island is solid, so it swims in only until its head is `leapsFrom`
+   *  out from the edge. The leap starts with its head half a metre under
+   *  the water and climbs slowly: from that far out, and lifted from the
+   *  start to the height of the island by `boardReaches`, its head and then
+   *  its hips are above the top by the time they are over it, and never go
+   *  through the side. On its own the leap carries the head `boardTravels`
+   *  (measured), which lands it just over the edge; from `boardReaches`,
+   *  when it is up above the island, it is carried on as well to land
+   *  `biteReach` short of the frog, wherever on the island the frog is. */
+  leapsFrom: 2.3,
+  boardTravels: 2.75,
+  boardReaches: 0.8,
   boardLands: 1.3,
+  biteReach: 0.8,
+  /** How fast it turns to face the frog as it swims the last of the way
+   *  in, in radians a second. */
+  aims: 1.5,
   lungeFrom: 0.7,
   biteAt: 1.25,
   chews: 3,
