@@ -59,7 +59,8 @@ src/
                  the game only moves its root and calls pose(), so a
                  loaded model replaces the inside and nothing else
   render/        the sky, the sun and the water (three's Water, with its
-                 ripples made in code)
+                 ripples made in code), and the V of the wake the frog
+                 leaves swimming
   world/         lake.ts lays out the islands, hoops and flies from a
                  seed, every island inside a full jump of the one before
                  from the worst spot on it; islands.ts and pickups.ts

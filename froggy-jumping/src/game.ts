@@ -14,6 +14,7 @@ import {
 } from "./config";
 import {Frog} from "./entities/frog";
 import {type Scenery, makeScenery} from "./render/scenery";
+import {Wake} from "./render/wake";
 import {Hud} from "./ui/hud";
 import {footprints, makeIslands, topAt} from "./world/islands";
 import {
@@ -104,6 +105,7 @@ export class Game {
   private readonly marker: THREE.Mesh;
   private readonly dots: THREE.InstancedMesh;
   private readonly blob: THREE.Mesh;
+  private readonly wake: Wake;
   private readonly splashes: Array<{
     rings: Array<THREE.Mesh>;
     drops: THREE.Points;
@@ -164,6 +166,7 @@ export class Game {
     );
     this.blob.rotation.x = -Math.PI / 2;
     this.scene.add(this.marker, this.dots, this.blob);
+    this.wake = new Wake(this.scene);
 
     this.hud = new Hud(host, () => this.restart());
     this.stick = new Joystick(host, {shows: "always", side: "left"});
@@ -600,10 +603,14 @@ export class Game {
     this.pos.addScaledVector(left, step);
     this.pos.y = -SWIM.sinks + Math.sin(this.time * 6) * 0.02;
     this.yaw = Math.atan2(-left.x, -left.z);
+    // The V of the wake behind it, and now and then a few drops thrown up
+    // by a stroke. Rings were what it left before, which is what a thing
+    // bobbing on the spot leaves, not one going somewhere.
+    this.wake.swim(this.pos.x, this.pos.z, left, step / dt, dt);
     this.ripplesIn -= dt;
     if (this.ripplesIn <= 0) {
-      this.ripplesIn = 0.5;
-      this.splashAt(this.pos.x, this.pos.z, 0.35);
+      this.ripplesIn = SWIM.strokes;
+      this.splashAt(this.pos.x, this.pos.z, 0.3, false);
     }
   }
 
@@ -709,6 +716,7 @@ export class Game {
       hoop.mesh.rotation.z = this.time * 0.4;
     }
     this.stepSplashes(dt);
+    this.wake.update(dt);
     this.scenery.update(dt);
     this.hud.update(dt);
     this.hud.setCharge(this.state === "ready" ? this.charge : 0, this.boosted);
@@ -833,9 +841,9 @@ export class Game {
 
   /** Rings spreading on the water, and drops thrown up: `size` 1 for the
    *  frog going in, smaller for it swimming. */
-  private splashAt(x: number, z: number, size: number): void {
-    const rings: Array<THREE.Mesh> = [];
-    for (let k = 0; k < 3; k++) {
+  private splashAt(x: number, z: number, size: number, rings = true): void {
+    const spreading: Array<THREE.Mesh> = [];
+    for (let k = 0; rings && k < 3; k++) {
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.9, 1, 48),
         new THREE.MeshBasicMaterial({
@@ -850,7 +858,7 @@ export class Game {
       ring.userData.delay = k * 0.25;
       ring.userData.size = size;
       this.scene.add(ring);
-      rings.push(ring);
+      spreading.push(ring);
     }
     const many = Math.round(40 * size);
     const geometry = new THREE.BufferGeometry();
@@ -883,7 +891,7 @@ export class Game {
     );
     drops.frustumCulled = false;
     this.scene.add(drops);
-    this.splashes.push({rings, drops, speeds, t: 0});
+    this.splashes.push({rings: spreading, drops, speeds, t: 0});
   }
 
   private stepSplashes(dt: number): void {

@@ -152,11 +152,51 @@ export const SWIM = {
    * and ends, which is what lets a plain arc clear the island's edge — how
    * far above the top of it the arc goes, and how fast it crosses.
    */
+  /** How often a stroke throws up a few drops, in seconds. */
+  strokes: 0.7,
   looks: 1.3,
   clears: 0.8,
   hops: 4,
   /** How far below the surface the frog sits as it swims. */
   sinks: 0.12,
+} as const;
+
+/**
+ * The wake the frog leaves swimming: see `render/wake`.
+ *
+ * `angle` is how far each arm of the V opens from straight behind: about
+ * nineteen and a half degrees, which is the angle of the wake behind
+ * anything moving through calm water, whatever its size or speed. Crests
+ * come off every `every` seconds a side, starting `behind` the frog's
+ * middle, and last `life`; they start `long` and grow by `grows` a second,
+ * `wide` across, `bright` at their brightest — dim, because they are drawn
+ * adding light and too many bright ones overlapping made two white lines. The foam churned up at its
+ * head comes off every `foamEvery`, lasts `foamLife`, is `foamSize` across
+ * and `foamBright`. `above` lifts it all a hair off the water, or the two
+ * fight for the same pixels. `most` is how many of each there can be.
+ */
+export const WAKE = {
+  angle: (19.5 * Math.PI) / 180,
+  /** How steep each crest lies to the way the frog is going: about
+   *  fifty-five degrees, steeper than the arm it is on, which is what
+   *  makes the arm read as a row of short waves and not a line. */
+  slant: (55 * Math.PI) / 180,
+  every: 0.15,
+  behind: 0.3,
+  life: 2.6,
+  long: 0.45,
+  grows: 0.25,
+  wide: 0.32,
+  bright: 0.3,
+  /** The crests across the middle of the V: how often, how bright. */
+  acrossEvery: 0.3,
+  acrossBright: 0.14,
+  foamEvery: 0.05,
+  foamLife: 0.8,
+  foamSize: 0.4,
+  foamBright: 0.35,
+  above: 0.02,
+  most: 160,
 } as const;
 
 /** The camera, behind the frog. */
