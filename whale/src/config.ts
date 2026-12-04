@@ -910,19 +910,35 @@ export const SOUND = {
 } as const;
 
 /**
- * The top of the sea seen from above, which is Froggy jumping's water: the
- * same colour, the same bend in the reflection, the same sun's colour, and
- * the sun from where this game's sun is (see `Stage`). See `render/seaTop`.
+ * The top of the sea seen from above: Froggy jumping's water — its ripples,
+ * how they move and how far they bend the reflection — in this game's own
+ * colours. See `render/seaTop`.
+ *
+ * `colour` is the sea's own colour, the blue the surface always was from
+ * above. Most of what a sea looks like from a little above it is the sky it
+ * reflects, though, and this game's sky is so pale that, reflected as it is,
+ * the sea came out grey-white; `tint` is what the reflection is multiplied
+ * by, worked out as that same blue over the sky's colour, so the pale sky
+ * reflected comes out the sea's blue.
  *
  * `rippleSize` is how small the ripples are, bigger being smaller. Froggy's
- * is 5 for a lake measured in metres; a whale here is thirty-four units
- * long, so the same ripples on the same whale would be gnat-sized, and the
- * figure is scaled down to keep them the size they look in Froggy's lake.
+ * is 5 for a lake measured in metres, seen from about three up; the camera
+ * here is about ten above the waves, so the figure is scaled to keep them
+ * the size they look in Froggy's lake.
  */
 export const SEA_TOP = {
-  colour: 0x0f3f4a,
+  colour: WATER.fromAboveColour,
+  tint: tintFor(WATER.fromAboveColour, WATER.skyColour),
   ripples: 3.6,
   rippleSize: 1.6,
   sunColour: 0xfff1dc,
   sunFrom: [-14, 150, 26] as [number, number, number],
 } as const;
+
+/** What to multiply `sky` by to make it `sea`, channel by channel. */
+function tintFor(sea: number, sky: number): [number, number, number] {
+  const channel = (c: number, shift: number): number => (c >> shift) & 0xff;
+  return [16, 8, 0].map(
+    shift => channel(sea, shift) / Math.max(1, channel(sky, shift)),
+  ) as [number, number, number];
+}

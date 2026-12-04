@@ -3,9 +3,9 @@ import {Water} from "three/examples/jsm/objects/Water.js";
 import {SEA_TOP} from "../config";
 
 /**
- * The top of the sea, seen from above: the same water as Froggy jumping's
- * lake — three's Water, reflecting the sky and whatever is above it, bent by
- * ripples that move — on the swell this game already rolls.
+ * The top of the sea, seen from above: Froggy jumping's water — three's
+ * Water, reflecting the sky and whatever is above it, bent by ripples that
+ * move — in this game's own blue, on the swell this game already rolls.
  *
  * It shares the surface's geometry, so the Gerstner waves that move the
  * surface move this too, and the gulls and the breaching whale still sit on
@@ -31,6 +31,22 @@ export function makeSeaTop(geometry: THREE.BufferGeometry): Water {
   // How small the ripples are: three's water spreads its pattern over about
   // a hundred units, which here is a few whale-lengths of flat mirror.
   water.material.uniforms.size.value = SEA_TOP.rippleSize;
+  // The reflection in this game's blue rather than its pale sky's white:
+  // see `SEA_TOP.tint`. Three's shader has no say in that, so a tint goes
+  // in where it reads the reflection, and nowhere else.
+  const shader = water.material;
+  shader.uniforms.seaTint = {value: new THREE.Vector3(...SEA_TOP.tint)};
+  const reads =
+    "vec3 reflectionSample = vec3( texture2D( mirrorSampler, mirrorCoord.xy / mirrorCoord.w + distortion ) );";
+  if (!shader.fragmentShader.includes(reads)) {
+    throw new Error("three's water shader has changed: see seaTop.ts");
+  }
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "uniform vec3 waterColor;",
+      "uniform vec3 waterColor;\nuniform vec3 seaTint;",
+    )
+    .replace(reads, `${reads}\nreflectionSample *= seaTint;`);
   water.visible = false;
   // Kept out of the sonar, which patches every material in the scene: its
   // darkness is for the deep and its rings for under the water, and this is
