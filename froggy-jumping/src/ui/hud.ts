@@ -1,4 +1,5 @@
 import {ProgressBar} from "../../../shared/progressBar";
+import {SoundButton} from "../../../shared/soundButton";
 
 /**
  * Everything on the glass that is not the lake: how far across you are and
@@ -19,7 +20,11 @@ export class Hud {
   private readonly endWords = document.createElement("div");
   private wordFor = 0;
 
-  constructor(host: HTMLElement, onAgain: () => void) {
+  constructor(
+    host: HTMLElement,
+    onAgain: () => void,
+    onMute: (muted: boolean) => void,
+  ) {
     inject();
     this.root.className = "fj";
     const top = document.createElement("div");
@@ -60,7 +65,14 @@ export class Hud {
     home.title = "Chofter Games";
     home.setAttribute("aria-label", "Back to Chofter Games");
 
-    this.root.append(top, this.word, this.hold, this.end, home);
+    // The sound switch, the repo's shared one, in the top right where every
+    // other game has it.
+    const sound = new SoundButton({onToggle: onMute});
+    const corner = document.createElement("div");
+    corner.className = "fj-sound";
+    corner.append(sound.root);
+
+    this.root.append(top, this.word, this.hold, this.end, home, corner);
     host.append(this.root);
     this.setPoints(0);
   }
@@ -156,6 +168,12 @@ function inject(): void {
   text-decoration: none;
   pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
+}
+.fj-sound {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  pointer-events: auto;
 }
 .fj-home:active {
   transform: scale(0.94);

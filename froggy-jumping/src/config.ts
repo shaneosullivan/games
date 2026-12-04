@@ -199,6 +199,14 @@ export const WAKE = {
   most: 160,
 } as const;
 
+/** The background music: how loud, out of 1, and how many seconds it
+ *  takes to come up from silence when it starts. Under the splashes, not
+ *  over them. */
+export const MUSIC = {
+  volume: 0.45,
+  fadesIn: 1.5,
+} as const;
+
 /** The camera, behind the frog. */
 export const CAMERA = {
   back: 5.6,

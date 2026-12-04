@@ -12,6 +12,7 @@ import {
   TOADSTOOL,
   TURN,
 } from "./config";
+import {Music} from "./core/music";
 import {Frog} from "./entities/frog";
 import {type Scenery, makeScenery} from "./render/scenery";
 import {Wake} from "./render/wake";
@@ -106,6 +107,7 @@ export class Game {
   private readonly dots: THREE.InstancedMesh;
   private readonly blob: THREE.Mesh;
   private readonly wake: Wake;
+  private readonly music = new Music();
   private readonly splashes: Array<{
     rings: Array<THREE.Mesh>;
     drops: THREE.Points;
@@ -168,7 +170,16 @@ export class Game {
     this.scene.add(this.marker, this.dots, this.blob);
     this.wake = new Wake(this.scene);
 
-    this.hud = new Hud(host, () => this.restart());
+    this.hud = new Hud(
+      host,
+      () => this.restart(),
+      muted => this.music.setMuted(muted),
+    );
+    // A browser makes no sound until the page is touched, so the music
+    // starts on the first touch or key, whatever it was for.
+    const wake = (): void => this.music.wake();
+    window.addEventListener("pointerdown", wake, {once: true});
+    window.addEventListener("keydown", wake, {once: true});
     this.stick = new Joystick(host, {shows: "always", side: "left"});
     this.listen();
     this.restart();
@@ -308,7 +319,9 @@ export class Game {
       if (this.holdingId !== null || e.clientX < window.innerWidth * 0.55) {
         return;
       }
-      if ((e.target as HTMLElement).closest(".fj-again")) {
+      // Not a tap on a button: the sound switch is up in the right-hand
+      // corner, inside the half of the screen that charges a jump.
+      if ((e.target as HTMLElement).closest(".fj-again, .fj-sound, .fj-home")) {
         return;
       }
       this.holdingId = e.pointerId;

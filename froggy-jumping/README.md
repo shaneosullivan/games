@@ -94,3 +94,17 @@ Run them again if the model changes. If its animations change, check the
 times in `HOP` in `src/config.ts` — they were measured from the `Hop`
 animation's bones, and the game shows the part of it that matches what the
 frog is doing rather than playing it through.
+
+## The music
+
+`src/audio/splash-and-pluck.m4a` is "Splash and Pluck", the background music,
+played on a loop by `src/core/music.ts`. It arrived as Opus inside an `.m4a`,
+which an iPad will not play, so it was decoded in the browser to a WAV and
+converted to AAC, 96 kbps stereo, with macOS's own `afconvert`:
+
+```bash
+afconvert -f m4af -d aac -b 96000 music.wav src/audio/splash-and-pluck.m4a
+```
+
+It starts on the first touch, fades in, loops without a gap, goes quiet while
+the page is hidden, and the sound switch in the top right mutes it.
