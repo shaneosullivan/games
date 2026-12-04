@@ -111,6 +111,41 @@ export const RESOLUTION = {
   quick: 1 / 58,
 } as const;
 
+/**
+ * The otter, which comes for a frog that sits about.
+ *
+ * Sit on an island for `waits` seconds — from island `from` on, never on a
+ * bank — and an otter turns up `startsOut` out in open water and swims at
+ * it, `swims` metres a second: that is the warning, and the time to jump.
+ * Still there when it is close, and it leaps out of the water to the edge
+ * of the island; still there after that, and it pounces up onto it and
+ * eats the frog, which is put back on the island before after `chews`
+ * seconds. Jump at any point before the bite and it turns and dives away,
+ * and another will not come for `again` seconds.
+ *
+ * How big it is, and the times in its animations, measured from its bones:
+ * the leap carries its head `leapCarries` of its own length on and is back
+ * in the water at `leapEnds` seconds; the pounce lunges between `lungeFrom`
+ * and `biteAt`; the dive takes `diveFor`.
+ */
+export const OTTER = {
+  from: 3,
+  waits: 5,
+  again: 10,
+  startsOut: 14,
+  swims: 3.2,
+  length: 2.3,
+  leapCarries: 2.3,
+  leapEnds: 1.67,
+  lungeFrom: 0.7,
+  biteAt: 1.25,
+  chews: 3,
+  diveFor: 2.6,
+  /** How fast it turns round to go, in radians a second: half a turn in
+   *  about a third of a second. */
+  turns: 9,
+} as const;
+
 /** Points. */
 export const POINTS = {
   hoop: 10,

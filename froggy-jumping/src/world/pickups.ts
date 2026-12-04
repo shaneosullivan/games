@@ -95,9 +95,14 @@ export function makeSwarms(
 ): Array<SwarmThing> {
   const material = new THREE.PointsMaterial({
     color: 0x1a1a16,
-    size: 0.06,
+    size: 0.05,
     sizeAttenuation: true,
     transparent: true,
+    // Round: points are square otherwise, and a fly passing the camera was
+    // a black block.
+    map: speck(),
+    alphaTest: 0.3,
+    depthWrite: false,
   });
   return swarms.map(data => {
     const geometry = new THREE.BufferGeometry();
@@ -143,4 +148,21 @@ export function buzz(swarm: SwarmThing, time: number, dt: number): void {
   const material = swarm.points.material as THREE.PointsMaterial;
   material.opacity = swarm.caught === null ? 1 : Math.max(0, 1 - swarm.caught);
   swarm.points.visible = material.opacity > 0;
+}
+
+/** A soft round dot, for a fly. */
+function speck(): THREE.Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 32;
+  const g = canvas.getContext("2d");
+  if (g) {
+    const dot = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    dot.addColorStop(0, "rgba(255,255,255,1)");
+    dot.addColorStop(0.6, "rgba(255,255,255,0.9)");
+    dot.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = dot;
+    g.fillRect(0, 0, 32, 32);
+  }
+  return new THREE.CanvasTexture(canvas);
 }

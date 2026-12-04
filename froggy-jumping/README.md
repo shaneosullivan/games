@@ -108,3 +108,23 @@ afconvert -f m4af -d aac -b 96000 music.wav src/audio/splash-and-pluck.m4a
 
 It starts on the first touch, fades in, loops without a gap, goes quiet while
 the page is hidden, and the sound switch in the top right mutes it.
+
+## The otter
+
+The otter is `models/otter_animated.glb` (15 MB, kept out of git like the
+frog's), slimmed the same way into `src/assets/otter.glb`, about 500 KB:
+
+```bash
+npx @gltf-transform/cli@4 optimize models/otter_animated.glb src/assets/otter.glb \
+  --compress meshopt --texture-compress webp --texture-size 1024 \
+  --simplify true --simplify-ratio 0.07 --simplify-error 0.002 \
+  --join false --flatten false
+```
+
+It comes for a frog that sits on an island too long: it swims in (`Swim`),
+leaps out of the water to the island's edge (`Leap`), and pounces and eats
+the frog (`PounceBite`), which then comes back on the island before. Jump
+before the bite and it turns and dives away (`Dive`). The times in its
+animations are in `OTTER` in `src/config.ts`, measured from its bones —
+check them if the animations change. Its fur's white sheen is switched off in
+`entities/otter.ts`: three drew it as a pale glow over the whole animal.

@@ -55,9 +55,9 @@ src/
   main.ts        the way in
   game.ts        the frog's jumping, landing, swimming back, the camera
   config.ts      every tunable number, grouped, with the reason beside it
-  entities/      the frog: a stand-in model until the real one is ready;
-                 the game only moves its root and calls pose(), so a
-                 loaded model replaces the inside and nothing else
+  entities/      the frog — the animated bullfrog, shown by the part of
+                 each animation that matches what it is doing — and the
+                 otter that comes for a frog sitting too long
   render/        the sky, the sun and the water (three's Water, with its
                  ripples made in code), and the V of the wake the frog
                  leaves swimming
