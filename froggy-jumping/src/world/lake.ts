@@ -1,4 +1,4 @@
-import {JUMP, LAKE, TOADSTOOL} from "../config";
+import {JUMP, LAKE, SHORE, TOADSTOOL} from "../config";
 
 /**
  * Where everything in the lake is: the islands across it, and the hoops and
@@ -40,6 +40,35 @@ export interface Lake {
   islands: Array<Island>;
   hoops: Array<Hoop>;
   swarms: Array<Swarm>;
+  shore: Shore;
+}
+
+/**
+ * The edge of the lake: an uneven circle round its middle, as how far out
+ * the water reaches at each of `SHORE.samples` angles round it.
+ */
+export interface Shore {
+  x: number;
+  z: number;
+  reach: Array<number>;
+}
+
+/** How far out from the middle of the lake the water reaches, in the
+ *  direction `angle`. */
+export function shoreAt(shore: Shore, angle: number): number {
+  const n = shore.reach.length;
+  const f = ((((angle / (Math.PI * 2)) % 1) + 1) % 1) * n;
+  const i = Math.floor(f) % n;
+  const t = f - Math.floor(f);
+  return shore.reach[i] * (1 - t) + shore.reach[(i + 1) % n] * t;
+}
+
+/** How much open water there is between a point and the shore: negative
+ *  past it, on the land. */
+export function toShore(shore: Shore, x: number, z: number): number {
+  const dx = x - shore.x;
+  const dz = z - shore.z;
+  return shoreAt(shore, Math.atan2(dz, dx)) - Math.hypot(dx, dz);
 }
 
 /** A small seeded generator, so the lake is the same every time. */
@@ -177,5 +206,73 @@ export function layLake(): Lake {
       });
     }
   }
-  return {islands, hoops, swarms};
+  return {islands, hoops, swarms, shore: shoreRound(islands, rng)};
+}
+
+/**
+ * The shore: an uneven circle round the islands, with the two banks on it.
+ *
+ * Its middle is halfway between the banks, and on the whole it reaches as
+ * far as they are — they sit on the shore, half in the lake, where the frog
+ * starts and where it finishes. Round that, a few slow waves in and out so
+ * it is no circle, and then pushed out wherever an island would be too near
+ * it, so every island has `SHORE.room` of open water beyond it and none is
+ * ever half on the land. Smoothed last, so the pushing out leaves bays and
+ * not corners.
+ */
+function shoreRound(islands: Array<Island>, rng: () => number): Shore {
+  const near = islands[0];
+  const far = islands[islands.length - 1];
+  const x = (near.x + far.x) / 2;
+  const z = (near.z + far.z) / 2;
+  const base = Math.hypot(near.x - x, near.z - z);
+  const n = SHORE.samples;
+  const waves = [rng() * 6.28, rng() * 6.28, rng() * 6.28];
+  const angleOf = (i: number): number => (i / n) * Math.PI * 2;
+  const gap = (a: number, b: number): number =>
+    Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const reach: Array<number> = [];
+  for (let i = 0; i < n; i++) {
+    const a = angleOf(i);
+    reach.push(
+      base *
+        (1 +
+          SHORE.wanders *
+            (0.6 * Math.sin(2 * a + waves[0]) +
+              0.3 * Math.sin(3 * a + waves[1]) +
+              0.15 * Math.sin(7 * a + waves[2]))),
+    );
+  }
+  // The banks on the shore: the reach comes to them in a short way round.
+  for (const bank of [near, far]) {
+    const a = Math.atan2(bank.z - z, bank.x - x);
+    const d = Math.hypot(bank.x - x, bank.z - z);
+    for (let i = 0; i < n; i++) {
+      const w = Math.exp(-((gap(angleOf(i), a) / 0.2) ** 2));
+      reach[i] = reach[i] * (1 - w) + d * w;
+    }
+  }
+  const smooth = (): void => {
+    const was = reach.slice();
+    for (let i = 0; i < n; i++) {
+      reach[i] = (was[(i + n - 1) % n] + 2 * was[i] + was[(i + 1) % n]) / 4;
+    }
+  };
+  for (let pass = 0; pass < 3; pass++) {
+    // Never nearer an island than `room`: every way round an island, the
+    // shore is at least that far past it.
+    for (const island of islands.slice(1, -1)) {
+      const a = Math.atan2(island.z - z, island.x - x);
+      const d = Math.hypot(island.x - x, island.z - z);
+      const need = d + island.r * 1.2 + SHORE.room;
+      for (let i = 0; i < n; i++) {
+        const off = gap(angleOf(i), a);
+        if (off < Math.PI / 2) {
+          reach[i] = Math.max(reach[i], need * Math.cos(off) ** 0.5);
+        }
+      }
+    }
+    smooth();
+  }
+  return {x, z, reach};
 }

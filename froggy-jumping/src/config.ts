@@ -64,6 +64,27 @@ export const LAKE = {
   settle: 0.55,
 } as const;
 
+/**
+ * The shore round the lake: an uneven circle, with the two banks on it and
+ * land rising away from it into wooded hills — so it is a lake you are in,
+ * with edges you can see, and not a sea.
+ *
+ * How finely its edge is drawn round, how far in and out it wanders, as a
+ * share of its size, and how much open water it leaves past every island.
+ * Then the land: how far it goes back, how high the hills get at the back,
+ * how many trees, and how far back from the water they grow.
+ */
+export const SHORE = {
+  samples: 180,
+  wanders: 0.11,
+  room: 9,
+  back: 420,
+  hills: 46,
+  trees: 900,
+  treesFrom: 7,
+  treesTo: 130,
+} as const;
+
 /** Points. */
 export const POINTS = {
   hoop: 10,
@@ -243,5 +264,5 @@ export const SCENERY = {
   rippleSize: 5,
   /** The haze that hides where the lake ends. */
   haze: 0x8fbfe3,
-  hazeDensity: 0.0035,
+  hazeDensity: 0.0017,
 } as const;

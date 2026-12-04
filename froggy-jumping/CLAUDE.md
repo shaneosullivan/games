@@ -63,8 +63,9 @@ src/
                  leaves swimming
   world/         lake.ts lays out the islands, hoops and flies from a
                  seed, every island inside a full jump of the one before
-                 from the worst spot on it; islands.ts and pickups.ts
-                 make them into meshes
+                 from the worst spot on it, and the shore round them, an
+                 uneven circle with the two banks on it; islands.ts,
+                 pickups.ts and shore.ts make them into meshes
   ui/            the HUD: the bar, the points, the hold-to-jump ring
   assets/        images and models (imported by Vite; empty to start)
 index.html       the entry point; the app mounts into #app

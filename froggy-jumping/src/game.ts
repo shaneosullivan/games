@@ -18,6 +18,7 @@ import {type Scenery, makeScenery} from "./render/scenery";
 import {Wake} from "./render/wake";
 import {Hud} from "./ui/hud";
 import {footprints, makeIslands, topAt} from "./world/islands";
+import {makeShore} from "./world/shore";
 import {
   type Island,
   type Lake,
@@ -27,6 +28,7 @@ import {
   onIsland,
   reachFrom,
   seeded,
+  toShore,
 } from "./world/lake";
 import {
   type HoopThing,
@@ -127,6 +129,7 @@ export class Game {
     this.scenery = makeScenery(this.scene, this.renderer);
     this.lake = layLake();
     makeIslands(this.scene, this.lake.islands);
+    makeShore(this.scene, this.lake.shore);
     this.hoops = makeHoops(this.scene, this.lake.hoops);
     this.swarms = makeSwarms(this.scene, this.lake.swarms, seeded(5));
     this.scene.add(this.prints);
@@ -437,6 +440,24 @@ export class Game {
       this.land(ground.island, ground.index, ground.y, ground.cap);
     } else if (!ground && this.pos.y <= 0) {
       this.splash();
+    } else if (
+      !ground &&
+      this.pos.y <= 1 &&
+      toShore(this.lake.shore, this.pos.x, this.pos.z) < 1
+    ) {
+      // Come down on the land round the lake, which is not a place to be:
+      // into the water at its edge instead, and swim back from there. Only
+      // a jump straight off to the side from near a bank can get there.
+      const shore = this.lake.shore;
+      const a = Math.atan2(this.pos.z - shore.z, this.pos.x - shore.x);
+      const r = Math.hypot(this.pos.x - shore.x, this.pos.z - shore.z);
+      const k = (r + toShore(shore, this.pos.x, this.pos.z) - 1.5) / r;
+      this.pos.set(
+        shore.x + Math.cos(a) * r * k,
+        0,
+        shore.z + Math.sin(a) * r * k,
+      );
+      this.splash();
     }
   }
 
@@ -702,7 +723,12 @@ export class Game {
       for (let i = 0; i < w; i++) {
         const x = x0 + (i + 0.5) * cell;
         const z = z0 + (j + 0.5) * cell;
-        let least = Infinity;
+        // The shore is solid too — except where the route ends, for the
+        // two banks are on it.
+        let least =
+          Math.hypot(x - end.x, z - end.z) < 1.2
+            ? Infinity
+            : toShore(this.lake.shore, x, z);
         for (const o of near) {
           if (o === home && Math.hypot(x - end.x, z - end.z) < 1.2) {
             continue;
