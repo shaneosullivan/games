@@ -145,6 +145,16 @@ export const CROWD = {
 /** Swimming back after a miss. */
 export const SWIM = {
   speed: 1.8,
+  /**
+   * Getting past an island in the way, on the swim back: the islands are
+   * solid, so the frog hops up and over one and swims on. How far ahead of
+   * it the frog looks for one — and so how far out from it the hop starts
+   * and ends, which is what lets a plain arc clear the island's edge — how
+   * far above the top of it the arc goes, and how fast it crosses.
+   */
+  looks: 1.3,
+  clears: 0.8,
+  hops: 4,
   /** How far below the surface the frog sits as it swims. */
   sinks: 0.12,
 } as const;

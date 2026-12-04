@@ -588,7 +588,16 @@ export class Game {
       return;
     }
     left.normalize();
-    this.pos.addScaledVector(left, Math.min(d, SWIM.speed * dt));
+    // The other islands are solid: one in the way is hopped over, and the
+    // swim goes on from the far side of it.
+    const step = Math.min(d, SWIM.speed * dt);
+    const ahead = this.pos.clone().addScaledVector(left, step + SWIM.looks);
+    const blocking = this.inTheWay(ahead.x, ahead.z);
+    if (blocking) {
+      this.hopOver(blocking, left);
+      return;
+    }
+    this.pos.addScaledVector(left, step);
     this.pos.y = -SWIM.sinks + Math.sin(this.time * 6) * 0.02;
     this.yaw = Math.atan2(-left.x, -left.z);
     this.ripplesIn -= dt;
@@ -596,6 +605,63 @@ export class Game {
       this.ripplesIn = 0.5;
       this.splashAt(this.pos.x, this.pos.z, 0.35);
     }
+  }
+
+  /** An island other than the one being swum back to, at a point, or
+   *  null: what the frog would swim into. */
+  private inTheWay(x: number, z: number): Island | null {
+    const home = this.lake.islands[this.on];
+    for (const island of this.lake.islands) {
+      if (island === home) {
+        continue;
+      }
+      const a = Math.atan2(z - island.z, x - island.x);
+      const d = Math.hypot(x - island.x, z - island.z);
+      if (d < edgeAt(island, a) * 1.05) {
+        return island;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Up out of the water, over an island in the way, and back in on its far
+   * side, still heading for home.
+   *
+   * Lands where the line it was swimming along comes out of the island, a
+   * little further on; the arc is high enough to clear the top of it — a
+   * toadstool's cap, on a toadstool island — at the middle, and starting
+   * and ending `SWIM.looks` out from it lets it clear the edges too.
+   */
+  private hopOver(island: Island, way: THREE.Vector3): void {
+    const at = this.pos.clone();
+    let inside = false;
+    for (let i = 0; i < 600; i++) {
+      at.addScaledVector(way, 0.1);
+      const a = Math.atan2(at.z - island.z, at.x - island.x);
+      const d = Math.hypot(at.x - island.x, at.z - island.z);
+      const over = d < edgeAt(island, a) * 1.12;
+      if (over) {
+        inside = true;
+      } else if (inside) {
+        break;
+      }
+    }
+    at.addScaledVector(way, SWIM.looks).setY(-SWIM.sinks);
+    const top =
+      island.kind === "toadstool"
+        ? LAKE.top + TOADSTOOL.height
+        : LAKE.top + 0.15;
+    const across = at.distanceTo(this.pos);
+    this.hopTo(
+      at,
+      Math.max(0.55, across / SWIM.hops),
+      top + SWIM.clears + SWIM.sinks,
+      () => {
+        this.state = "swim";
+        this.splashAt(at.x, at.z, 0.6);
+      },
+    );
   }
 
   private stepHop(dt: number): void {
