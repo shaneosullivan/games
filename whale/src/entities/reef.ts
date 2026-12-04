@@ -1,7 +1,9 @@
 import * as THREE from "three";
+import type {Water} from "three/examples/jsm/objects/Water.js";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {ABYSS, REEF, WATER, WRECK} from "../config";
 import {Rng} from "../core/rng";
+import {makeSeaTop} from "../render/seaTop";
 import {coralKinds, coralRock} from "./coral";
 import {bladeMaterial, KELP_HEIGHT, kelpPlant, weedTuft} from "./flora";
 import {shipwreck} from "./wreck";
@@ -54,6 +56,8 @@ export class Reef {
 
   private readonly caustics = causticTexture();
   private readonly surface: THREE.Mesh;
+  /** The sea from above: see `render/seaTop`. */
+  private readonly seaTop: Water;
   private readonly surfaceMat: THREE.MeshBasicMaterial;
   private readonly below = new THREE.Color(WATER.fromBelowColour);
   private readonly above = new THREE.Color(WATER.fromAboveColour);
@@ -152,6 +156,10 @@ export class Reef {
       this.surface.geometry.attributes.position.array,
     );
     this.group.add(this.surface);
+    // On the surface's own geometry, so the swell that moves the one moves
+    // the other.
+    this.seaTop = makeSeaTop(this.surface.geometry);
+    this.group.add(this.seaTop);
 
     this.shafts = this.buildShafts(rng);
     this.group.add(this.shafts);
@@ -297,6 +305,11 @@ export class Reef {
    */
   setAir(air: number): void {
     const a = Math.min(1, Math.max(0, air));
+    // Out of the water, the sea is the reflecting one; under it, the bright
+    // ceiling. The camera goes through the surface between the two, so
+    // there is no moment where both or neither are wanted.
+    this.seaTop.visible = a > 0;
+    this.surface.visible = a <= 0;
     this.surfaceMat.color.copy(this.below).lerp(this.above, a);
     this.surfaceMat.opacity =
       WATER.fromBelowOpacity +
@@ -324,6 +337,8 @@ export class Reef {
     // whale, and the waves are computed from world coordinates so it does not
     // drag its own pattern along with it.
     this.surface.position.set(centre.x, 0, centre.z);
+    this.seaTop.position.set(centre.x, 0, centre.z);
+    this.seaTop.material.uniforms.time.value = time * 0.55;
     const pos = this.surface.geometry.attributes.position;
     const arr = pos.array as Float32Array;
     for (let i = 0; i < arr.length; i += 3) {

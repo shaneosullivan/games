@@ -908,3 +908,21 @@ export const SOUND = {
   gainFast: 0.11,
   rate: 1.6,
 } as const;
+
+/**
+ * The top of the sea seen from above, which is Froggy jumping's water: the
+ * same colour, the same bend in the reflection, the same sun's colour, and
+ * the sun from where this game's sun is (see `Stage`). See `render/seaTop`.
+ *
+ * `rippleSize` is how small the ripples are, bigger being smaller. Froggy's
+ * is 5 for a lake measured in metres; a whale here is thirty-four units
+ * long, so the same ripples on the same whale would be gnat-sized, and the
+ * figure is scaled down to keep them the size they look in Froggy's lake.
+ */
+export const SEA_TOP = {
+  colour: 0x0f3f4a,
+  ripples: 3.6,
+  rippleSize: 1.6,
+  sunColour: 0xfff1dc,
+  sunFrom: [-14, 150, 26] as [number, number, number],
+} as const;
