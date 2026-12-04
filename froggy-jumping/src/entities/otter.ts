@@ -25,6 +25,8 @@ export class Otter {
   private clips = new Map<string, THREE.AnimationClip>();
   private action: THREE.AnimationAction | null = null;
   private head: THREE.Object3D | null = null;
+  /** A bone the model has between its jaws, for whatever it catches. */
+  private prey: THREE.Object3D | null = null;
   private readonly was = new THREE.Vector3();
   private readonly now = new THREE.Vector3();
 
@@ -59,6 +61,7 @@ export class Otter {
         this.clips.set(clip.name, clip);
       }
       this.head = holder.getObjectByName("head") ?? null;
+      this.prey = holder.getObjectByName("prey") ?? null;
     });
   }
 
@@ -110,6 +113,12 @@ export class Otter {
     return this.head
       ? this.head.getWorldPosition(into)
       : into.copy(this.root.position);
+  }
+
+  /** Where its mouth is, in the world: where a frog it has caught goes. */
+  mouthAt(into: THREE.Vector3): THREE.Vector3 {
+    this.root.updateMatrixWorld(true);
+    return this.prey ? this.prey.getWorldPosition(into) : this.headAt(into);
   }
 
   update(dt: number): void {

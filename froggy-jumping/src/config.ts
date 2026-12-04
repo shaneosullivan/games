@@ -154,6 +154,20 @@ export const OTTER = {
   lungeFrom: 0.7,
   biteAt: 1.25,
   chews: 3,
+  /** A frog caught is held across its jaws by the middle, which is this
+   *  high above its feet at full size — half the height of the model,
+   *  measured — and tipped this far, in radians, so it hangs rather than
+   *  sits. */
+  holdsAt: 0.22,
+  holdTips: 0.5,
+  /** And smaller, this much of itself: the frog is made big to be seen
+   *  across the lake, and at its own size it hid the otter's whole head.
+   *  This much smaller it is the size of the head, which is a frog caught
+   *  and not an otter wearing one. */
+  holdsSmaller: 0.6,
+  /** How far forward of the bone between its jaws the frog's middle goes,
+   *  so it is at the front of its mouth and not inside its head. */
+  holdsAhead: 0.15,
   diveFor: 2.6,
   /** How fast it turns round to go, in radians a second: half a turn in
    *  about a third of a second. */

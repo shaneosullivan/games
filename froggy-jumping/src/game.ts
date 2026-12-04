@@ -571,9 +571,8 @@ export class Game {
   /** How far round it has turned on its way out, up to half a turn. */
   private otterTurned = 0;
 
-  /** Caught. Gone in one gulp, which is all a child needs to see. */
+  /** Caught: in the otter's mouth until it is time to start again. */
   private eaten(): void {
-    this.frog.root.visible = false;
     this.state = "eaten";
     this.holding = false;
     this.charge = 0;
@@ -1355,7 +1354,8 @@ export class Game {
     this.hud.setCharge(this.state === "ready" ? this.charge : 0, this.boosted);
 
     this.frog.root.position.copy(this.pos);
-    this.frog.root.rotation.y = this.yaw;
+    this.frog.root.rotation.set(0, this.yaw, 0);
+    this.frog.root.scale.setScalar(FROG.scale);
     if (this.state === "air") {
       this.frog.fly(this.flying / this.flightFor);
     } else if (this.state === "hop" && this.hop) {
@@ -1370,6 +1370,7 @@ export class Game {
     this.cheer();
     this.watchForOtter(dt);
     this.otter.update(dt);
+    this.held();
     this.forecast();
     this.shadowUnder();
     this.follow(dt);
@@ -1436,6 +1437,28 @@ export class Game {
   /** A soft dark patch on the water under the frog while it flies over it:
    *  the water does not take the sun's shadows, and a frog with no shadow
    *  under it has no height you can judge. */
+  /**
+   * A caught frog in the otter's jaws, across them by its middle with its
+   * legs hanging, going wherever its head goes as it chews. After the otter
+   * has moved for the frame, or the frog trails its mouth by one.
+   */
+  private held(): void {
+    if (this.state !== "eaten") {
+      return;
+    }
+    const mouth = this.otter.mouthAt(new THREE.Vector3());
+    const yaw = this.otter.root.rotation.y;
+    const size = OTTER.holdsSmaller;
+    this.frog.root.scale.setScalar(FROG.scale * size);
+    this.frog.root.position.set(
+      mouth.x - Math.sin(yaw) * OTTER.holdsAhead,
+      mouth.y - OTTER.holdsAt * size,
+      mouth.z - Math.cos(yaw) * OTTER.holdsAhead,
+    );
+    this.frog.root.rotation.set(0, yaw + Math.PI / 2, OTTER.holdTips);
+    this.frog.fly(0.45);
+  }
+
   private shadowUnder(): void {
     const over = this.groundAt(this.pos.x, this.pos.z);
     const flying = this.state === "air" || this.state === "hop";
