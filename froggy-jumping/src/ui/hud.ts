@@ -49,7 +49,18 @@ export class Hud {
     this.endWords.className = "fj-end-words";
     this.end.append(this.endWords, again);
 
-    this.root.append(top, this.word, this.hold, this.end);
+    // The way back to the gallery, in the top left: the same little house
+    // the other games have, so a child knows it. A link and not a button,
+    // because that is what it is — and the hold for a jump is the right
+    // half of the screen, so this corner never starts one.
+    const home = document.createElement("a");
+    home.className = "fj-home";
+    home.href = "../../";
+    home.textContent = "🏠";
+    home.title = "Chofter Games";
+    home.setAttribute("aria-label", "Back to Chofter Games");
+
+    this.root.append(top, this.word, this.hold, this.end, home);
     host.append(this.root);
     this.setPoints(0);
   }
@@ -126,6 +137,28 @@ function inject(): void {
   justify-content: center;
   align-items: center;
   gap: 12px;
+}
+.fj-home {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(20, 30, 26, 0.55);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
+  text-decoration: none;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.fj-home:active {
+  transform: scale(0.94);
 }
 .fj-points {
   background: rgba(20, 30, 26, 0.55);
