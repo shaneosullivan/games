@@ -146,17 +146,27 @@ export const CROWD = {
 export const SWIM = {
   speed: 1.8,
   /**
-   * Getting past an island in the way, on the swim back: the islands are
-   * solid, so the frog hops up and over one and swims on. How far ahead of
-   * it the frog looks for one — and so how far out from it the hop starts
-   * and ends, which is what lets a plain arc clear the island's edge — how
-   * far above the top of it the arc goes, and how fast it crosses.
+   * How quickly it turns in the water, in radians a second — round to face
+   * home after a miss takes about a second — and how much open water it
+   * leaves between itself and an island it swims round, past the island's
+   * widest edge. The islands are solid, and the frog goes round them.
    */
+  turns: 3,
+  clearance: 0.9,
+  /**
+   * The route home round the islands: the size of the squares it is planned
+   * on, how far round the frog and home the plan looks, how close to an
+   * island's edge a square may be at all, how much more a square costs for
+   * each metre it is inside `clearance`, and how close to a point of the
+   * route counts as there.
+   */
+  cell: 0.4,
+  around: 12,
+  edge: 0.3,
+  tight: 4,
+  reached: 0.6,
   /** How often a stroke throws up a few drops, in seconds. */
   strokes: 0.7,
-  looks: 1.3,
-  clears: 0.8,
-  hops: 4,
   /** How far below the surface the frog sits as it swims. */
   sinks: 0.12,
 } as const;

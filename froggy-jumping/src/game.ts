@@ -563,6 +563,7 @@ export class Game {
   }
 
   private splash(): void {
+    this.route = [];
     this.pos.y = -SWIM.sinks;
     this.vel.set(0, 0, 0);
     this.state = "swim";
@@ -603,28 +604,219 @@ export class Game {
       }
       return;
     }
-    left.normalize();
-    // The other islands are solid: one in the way is hopped over, and the
-    // swim goes on from the far side of it.
-    const step = Math.min(d, SWIM.speed * dt);
-    const ahead = this.pos.clone().addScaledVector(left, step + SWIM.looks);
-    const blocking = this.inTheWay(ahead.x, ahead.z);
-    if (blocking) {
-      this.hopOver(blocking, left);
-      return;
+    // Turned round to face the way home before it sets off, then along its
+    // route round any island in the way: forwards the whole time, and only
+    // ever as fast as it is facing the right way.
+    const want = this.alongRoute();
+    let turn = Math.atan2(-want.x, -want.z) - this.yaw;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const most = SWIM.turns * dt;
+    this.yaw += Math.max(-most, Math.min(most, turn));
+    const facing = this.forward();
+    const lined = Math.max(0, Math.cos(turn)) ** 2;
+    const step = Math.min(d, SWIM.speed * dt * lined);
+    const next = this.pos.clone().addScaledVector(facing, step);
+    // And never into one, whatever the steering does.
+    if (!this.inTheWay(next.x, next.z)) {
+      this.pos.copy(next);
     }
-    this.pos.addScaledVector(left, step);
     this.pos.y = -SWIM.sinks + Math.sin(this.time * 6) * 0.02;
-    this.yaw = Math.atan2(-left.x, -left.z);
-    // The V of the wake behind it, and now and then a few drops thrown up
-    // by a stroke. Rings were what it left before, which is what a thing
-    // bobbing on the spot leaves, not one going somewhere.
-    this.wake.swim(this.pos.x, this.pos.z, left, step / dt, dt);
-    this.ripplesIn -= dt;
-    if (this.ripplesIn <= 0) {
-      this.ripplesIn = SWIM.strokes;
-      this.splashAt(this.pos.x, this.pos.z, 0.3, false);
+    if (step > 0) {
+      // The V of the wake behind it, and now and then a few drops thrown
+      // up by a stroke. Rings were what it left before, which is what a
+      // thing bobbing on the spot leaves, not one going somewhere.
+      this.wake.swim(this.pos.x, this.pos.z, facing, step / dt, dt);
+      this.ripplesIn -= dt;
+      if (this.ripplesIn <= 0) {
+        this.ripplesIn = SWIM.strokes;
+        this.splashAt(this.pos.x, this.pos.z, 0.3, false);
+      }
     }
+  }
+
+  /** The way home through the water, planned when the frog goes in: the
+   *  points still to swim to, the last of them at the edge of home. */
+  private route: Array<THREE.Vector3> = [];
+
+  /** Which way to swim now: at the next point of the route, planning one
+   *  first if there is none. */
+  private alongRoute(): THREE.Vector3 {
+    if (this.route.length === 0) {
+      this.route = this.planRoute();
+    }
+    while (
+      this.route.length > 1 &&
+      Math.hypot(this.route[0].x - this.pos.x, this.route[0].z - this.pos.z) <
+        SWIM.reached
+    ) {
+      this.route.shift();
+    }
+    const next = this.route[0];
+    return new THREE.Vector3(
+      next.x - this.pos.x,
+      0,
+      next.z - this.pos.z,
+    ).normalize();
+  }
+
+  /**
+   * The way home through open water, round every island in the way.
+   *
+   * A search over a grid of the water round the frog and home, the cheapest
+   * way through it from one to the other, where a square near an island
+   * costs more the nearer it is and one on an island cannot be crossed at
+   * all — so the route keeps `SWIM.clearance` of water between it and the
+   * islands where there is room, and squeezes between two only where there
+   * is not. Then pulled straight wherever a straight line will do, so the
+   * frog swims a few long easy legs rather than a staircase of short ones.
+   *
+   * Planned once, when it goes in. Steering by what was in front of it each
+   * moment got it stuck against an island it had fallen in beside.
+   */
+  private planRoute(): Array<THREE.Vector3> {
+    const home = this.lake.islands[this.on];
+    const a = Math.atan2(this.pos.z - home.z, this.pos.x - home.x);
+    const end = new THREE.Vector3(
+      home.x + Math.cos(a) * edgeAt(home, a) * 1.05,
+      0,
+      home.z + Math.sin(a) * edgeAt(home, a) * 1.05,
+    );
+    const cell = SWIM.cell;
+    const pad = SWIM.around;
+    const x0 = Math.min(this.pos.x, end.x) - pad;
+    const z0 = Math.min(this.pos.z, end.z) - pad;
+    const w = Math.ceil((Math.max(this.pos.x, end.x) + pad - x0) / cell);
+    const h = Math.ceil((Math.max(this.pos.z, end.z) + pad - z0) / cell);
+    const near = this.lake.islands.filter(
+      o =>
+        o.x > x0 - o.r * 1.3 &&
+        o.x < x0 + w * cell + o.r * 1.3 &&
+        o.z > z0 - o.r * 1.3 &&
+        o.z < z0 + h * cell + o.r * 1.3,
+    );
+    // How much open water there is round each square: the distance to the
+    // nearest island's edge. Home counts too, except right where the route
+    // ends at it, or the way round home would cut across it.
+    const gap = new Float32Array(w * h);
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const x = x0 + (i + 0.5) * cell;
+        const z = z0 + (j + 0.5) * cell;
+        let least = Infinity;
+        for (const o of near) {
+          if (o === home && Math.hypot(x - end.x, z - end.z) < 1.2) {
+            continue;
+          }
+          const d =
+            Math.hypot(x - o.x, z - o.z) -
+            edgeAt(o, Math.atan2(z - o.z, x - o.x));
+          least = Math.min(least, d);
+        }
+        gap[j * w + i] = least;
+      }
+    }
+    const at = (x: number, z: number): number =>
+      Math.max(0, Math.min(h - 1, Math.floor((z - z0) / cell))) * w +
+      Math.max(0, Math.min(w - 1, Math.floor((x - x0) / cell)));
+    const from = at(this.pos.x, this.pos.z);
+    const goal = at(end.x, end.z);
+    const cost = new Float32Array(w * h).fill(Infinity);
+    const came = new Int32Array(w * h).fill(-1);
+    const open: Array<[number, number]> = [[0, from]];
+    cost[from] = 0;
+    const guess = (k: number): number =>
+      Math.hypot(
+        (k % w) - (goal % w),
+        Math.floor(k / w) - Math.floor(goal / w),
+      );
+    while (open.length > 0) {
+      // The cheapest open square: a plain scan, fine at this size.
+      let best = 0;
+      for (let k = 1; k < open.length; k++) {
+        if (open[k][0] < open[best][0]) {
+          best = k;
+        }
+      }
+      const [, k] = open.splice(best, 1)[0];
+      if (k === goal) {
+        break;
+      }
+      const ki = k % w;
+      const kj = Math.floor(k / w);
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const ni = ki + di;
+          const nj = kj + dj;
+          if (
+            (di === 0 && dj === 0) ||
+            ni < 0 ||
+            nj < 0 ||
+            ni >= w ||
+            nj >= h
+          ) {
+            continue;
+          }
+          const n = nj * w + ni;
+          // Too near an island it cannot go — except further from it than
+          // it is, which is how it gets away from one it fell in beside.
+          if (gap[n] < SWIM.edge && gap[n] <= gap[k] && n !== goal) {
+            continue;
+          }
+          const tight = Math.max(0, SWIM.clearance - gap[n]) * SWIM.tight;
+          const step = Math.hypot(di, dj) * (1 + tight);
+          const c = cost[k] + step;
+          if (c < cost[n]) {
+            cost[n] = c;
+            came[n] = k;
+            open.push([c + guess(n), n]);
+          }
+        }
+      }
+    }
+    // Back from home to the frog, then pulled straight where it can be.
+    const squares: Array<THREE.Vector3> = [];
+    for (let k = goal; k !== -1 && k !== from; k = came[k]) {
+      squares.push(
+        new THREE.Vector3(
+          x0 + ((k % w) + 0.5) * cell,
+          0,
+          z0 + (Math.floor(k / w) + 0.5) * cell,
+        ),
+      );
+    }
+    if (came[goal] === -1) {
+      // No way through at all, which the lake does not allow: straight home.
+      return [end];
+    }
+    squares.reverse();
+    squares[squares.length - 1] = end;
+    const clear = (p: THREE.Vector3, q: THREE.Vector3): boolean => {
+      const long = p.distanceTo(q);
+      for (let t = 0; t <= long; t += cell * 0.5) {
+        const x = p.x + ((q.x - p.x) * t) / long;
+        const z = p.z + ((q.z - p.z) * t) / long;
+        if (gap[at(x, z)] < SWIM.clearance * 0.7 && at(x, z) !== goal) {
+          return false;
+        }
+      }
+      return true;
+    };
+    const legs: Array<THREE.Vector3> = [];
+    let from3 = this.pos.clone();
+    let i = 0;
+    while (i < squares.length) {
+      let far = i;
+      for (let k = squares.length - 1; k > i; k--) {
+        if (clear(from3, squares[k])) {
+          far = k;
+          break;
+        }
+      }
+      legs.push(squares[far]);
+      from3 = squares[far];
+      i = far + 1;
+    }
+    return legs;
   }
 
   /** An island other than the one being swum back to, at a point, or
@@ -644,50 +836,25 @@ export class Game {
     return null;
   }
 
-  /**
-   * Up out of the water, over an island in the way, and back in on its far
-   * side, still heading for home.
-   *
-   * Lands where the line it was swimming along comes out of the island, a
-   * little further on; the arc is high enough to clear the top of it — a
-   * toadstool's cap, on a toadstool island — at the middle, and starting
-   * and ending `SWIM.looks` out from it lets it clear the edges too.
-   */
-  private hopOver(island: Island, way: THREE.Vector3): void {
-    const at = this.pos.clone();
-    let inside = false;
-    for (let i = 0; i < 600; i++) {
-      at.addScaledVector(way, 0.1);
-      const a = Math.atan2(at.z - island.z, at.x - island.x);
-      const d = Math.hypot(at.x - island.x, at.z - island.z);
-      const over = d < edgeAt(island, a) * 1.12;
-      if (over) {
-        inside = true;
-      } else if (inside) {
-        break;
-      }
-    }
-    at.addScaledVector(way, SWIM.looks).setY(-SWIM.sinks);
-    const top =
-      island.kind === "toadstool"
-        ? LAKE.top + TOADSTOOL.height
-        : LAKE.top + 0.15;
-    const across = at.distanceTo(this.pos);
-    this.hopTo(
-      at,
-      Math.max(0.55, across / SWIM.hops),
-      top + SWIM.clears + SWIM.sinks,
-      () => {
-        this.state = "swim";
-        this.splashAt(at.x, at.z, 0.6);
-      },
-    );
-  }
-
   private stepHop(dt: number): void {
     const hop = this.hop;
     if (!hop) {
       return;
+    }
+    // Facing the way it is going before it goes: a hop backwards, or off
+    // to the side, is turned into first.
+    if (hop.t === 0) {
+      const dx = hop.to.x - hop.from.x;
+      const dz = hop.to.z - hop.from.z;
+      if (Math.hypot(dx, dz) > 0.2) {
+        let turn = Math.atan2(-dx, -dz) - this.yaw;
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        if (Math.abs(turn) > 0.05) {
+          const most = SWIM.turns * 2 * dt;
+          this.yaw += Math.max(-most, Math.min(most, turn));
+          return;
+        }
+      }
     }
     hop.t = Math.min(1, hop.t + dt / hop.long);
     this.pos.lerpVectors(hop.from, hop.to, hop.t);
