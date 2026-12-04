@@ -776,9 +776,24 @@ export class Game {
     this.charge = 0;
   }
 
-  /** How far a jump at a charge goes, from where the frog is. */
+  /**
+   * How far a jump at a charge goes, from where the frog is.
+   *
+   * The frog stays wherever it lands, and the lake is laid out so the next
+   * island is in reach of a full jump from anywhere up to `LAKE.settle` of
+   * the way back from an island's middle. Sitting further back than that,
+   * the jump reaches as much further as it is back, so a full one always
+   * gets there.
+   */
   private rangeFor(charge: number): number {
-    const reach = reachFrom(this.lake.islands[this.on].kind, this.boosted);
+    const island = this.lake.islands[this.on];
+    const ahead = this.forward();
+    const behind = -(
+      (this.pos.x - island.x) * ahead.x +
+      (this.pos.z - island.z) * ahead.z
+    );
+    const back = Math.max(0, behind - island.r * LAKE.settle);
+    const reach = reachFrom(island.kind, this.boosted) + back;
     return JUMP.near + (reach - JUMP.near) * charge;
   }
 
@@ -952,14 +967,11 @@ export class Game {
         );
         return;
       }
-    } else {
-      this.settle(island);
     }
     if (onwards) {
       this.faceNext();
     } else {
-      // Back to the way it was facing, after any little hop in from the
-      // edge turned it.
+      // Back to the way it was facing.
       this.faceYaw = heading;
     }
   }
@@ -969,24 +981,6 @@ export class Game {
     this.state = "ready";
     this.hud.say("Boost! Jump two islands!");
     this.faceNext();
-  }
-
-  /** Never left standing on the very edge: a little hop in towards the
-   *  middle if it landed further out than `LAKE.settle`. */
-  private settle(island: Island): void {
-    const dx = this.pos.x - island.x;
-    const dz = this.pos.z - island.z;
-    const d = Math.hypot(dx, dz);
-    const most = edgeAt(island, Math.atan2(dz, dx)) * LAKE.settle;
-    if (d <= most) {
-      return;
-    }
-    const k = most / d;
-    const to = new THREE.Vector3(island.x + dx * k, 0, island.z + dz * k);
-    to.y = topAt(island, most);
-    this.hopTo(to, 0.3, 0.3, () => {
-      this.state = "ready";
-    });
   }
 
   /** Turns to face the next island — or the one after, off a toadstool —
@@ -1402,8 +1396,7 @@ export class Game {
     } else if (this.state === "hop" && this.hop) {
       this.frog.fly(this.hop.t);
     } else if (this.state === "swim") {
-      // Legs out behind, the way a frog swims.
-      this.frog.fly(0.45);
+      this.frog.swim();
     } else {
       this.frog.sit(this.state === "ready" ? this.charge : 0);
     }
@@ -1419,7 +1412,8 @@ export class Game {
   }
 
   private stepReady(dt: number): void {
-    if (this.holding) {
+    // Nothing to jump with until the frog has loaded.
+    if (this.holding && this.frog.ready) {
       this.charge = Math.min(1, this.charge + dt / JUMP.chargeFor);
     }
     const turn = this.stick.x;

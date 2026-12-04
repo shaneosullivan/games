@@ -5,11 +5,13 @@ import {frogModel} from "./frogModel";
 /**
  * A frog: the one you play, and every one in the crowd on the far bank.
  *
- * It starts as a stand-in made of simple shapes and becomes the real
- * animated bullfrog the moment that has loaded. The game only ever moves
+ * It is the animated bullfrog, and nothing at all until that has loaded:
+ * a stand-in made of simple shapes used to be shown meanwhile, and the
+ * game started with a different frog from the one it became. The stand-in
+ * is only for if the model cannot be loaded. The game only ever moves
  * `root` and tells it what it is doing — sitting, crouching for a jump, in
- * the air, landing — and the frog works out which part of which animation
- * that is.
+ * the air, landing, swimming — and the frog works out which part of which
+ * animation that is.
  */
 export class Frog {
   /** Where the frog is and which way it faces. The game moves this. */
@@ -18,9 +20,15 @@ export class Frog {
   private mixer: THREE.AnimationMixer | null = null;
   private idle: THREE.AnimationAction | null = null;
   private hop: THREE.AnimationAction | null = null;
+  private swimming: THREE.AnimationAction | null = null;
+  /** Whether it is shown yet: the real frog has loaded, or failed to. */
+  private shown = false;
   /** How much the hop is showing over the idle, and how much it should. */
   private hopWeight = 0;
   private hopWants = 0;
+  /** The same for the swim. */
+  private swimWeight = 0;
+  private swimWants = 0;
   /** Seconds into a landing, while one is playing; null otherwise. */
   private landing: number | null = null;
   /** How far through a leap, while in one; null otherwise. */
@@ -44,15 +52,26 @@ export class Frog {
         this.back.push(part);
       }
     });
-    this.root.add(this.model);
-    this.leaveOutOfReflection();
-    void frogModel(crowd).then(real => this.become(real.make()));
+    void frogModel(crowd).then(
+      real => this.become(real.make()),
+      () => {
+        this.root.add(this.model);
+        this.leaveOutOfReflection();
+        this.shown = true;
+      },
+    );
+  }
+
+  /** Whether there is a frog to see yet. */
+  get ready(): boolean {
+    return this.shown;
   }
 
   private become(real: {
     model: THREE.Object3D;
     idle: THREE.AnimationClip;
     hop: THREE.AnimationClip;
+    swim: THREE.AnimationClip;
   }): void {
     this.root.remove(this.model);
     this.model = real.model;
@@ -69,6 +88,10 @@ export class Frog {
     this.hop.play();
     this.hop.paused = true;
     this.hop.setEffectiveWeight(0);
+    this.swimming = this.mixer.clipAction(real.swim);
+    this.swimming.play();
+    this.swimming.setEffectiveWeight(0);
+    this.shown = true;
   }
 
   /** The crowd is not drawn in the water's reflection: see `UNREFLECTED`.
@@ -86,6 +109,7 @@ export class Frog {
       return;
     }
     this.leaping = null;
+    this.swimWants = 0;
     if (crouch > 0) {
       this.at(HOP.crouches + crouch * (HOP.leaves - HOP.crouches));
       this.hopWants = 1;
@@ -98,6 +122,7 @@ export class Frog {
   /** In the air, `t` of the way from leaving the ground to landing. */
   fly(t: number): void {
     this.landing = null;
+    this.swimWants = 0;
     this.leaping = Math.min(1, Math.max(0, t));
     this.at(
       HOP.leaves + Math.min(1, Math.max(0, t)) * (HOP.lands - HOP.leaves),
@@ -106,16 +131,26 @@ export class Frog {
     this.stand(0, true);
   }
 
+  /** In the water, kicking along. */
+  swim(): void {
+    this.landing = null;
+    this.leaping = null;
+    this.hopWants = 0;
+    this.swimWants = 1;
+    this.stand(0, true);
+  }
+
   /** Down: the landing plays through, and then it sits. */
   land(): void {
     this.leaping = null;
+    this.swimWants = 0;
     this.landing = 0;
     this.hopWants = 1;
   }
 
   /** Moves the animations on; every frame. */
   update(dt: number): void {
-    if (!this.mixer || !this.idle || !this.hop) {
+    if (!this.mixer || !this.idle || !this.hop || !this.swimming) {
       return;
     }
     if (this.landing !== null) {
@@ -131,8 +166,15 @@ export class Frog {
     // the croak to a crouch was a twitch.
     const k = Math.min(1, dt / HOP.blend);
     this.hopWeight += (this.hopWants - this.hopWeight) * k;
-    this.hop.setEffectiveWeight(this.hopWeight);
-    this.idle.setEffectiveWeight(1 - this.hopWeight);
+    this.swimWeight += (this.swimWants - this.swimWeight) * k;
+    // Out of a leap and into the swim the two overlap for a moment: never
+    // more than a whole frog between them.
+    const over = Math.max(1, this.hopWeight + this.swimWeight);
+    this.hop.setEffectiveWeight(this.hopWeight / over);
+    this.swimming.setEffectiveWeight(this.swimWeight / over);
+    this.idle.setEffectiveWeight(
+      Math.max(0, 1 - (this.hopWeight + this.swimWeight) / over),
+    );
     this.mixer.update(dt);
     this.unlift();
   }

@@ -59,8 +59,10 @@ export const LAKE = {
   /** How often the gap after an island has a hoop in it, or flies. */
   hoops: 0.35,
   flies: 0.3,
-  /** Where the frog settles to after landing, as a share of the island's
-   *  radius from its middle: never on the very edge. */
+  /** How far back from an island's middle, as a share of its radius, the
+   *  next island is laid out to be in reach of a full jump from. The frog
+   *  stays where it lands, and from further back than this a full jump goes
+   *  as much further: see `rangeFor` in the game. */
   settle: 0.55,
 } as const;
 

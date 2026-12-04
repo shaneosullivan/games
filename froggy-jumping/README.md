@@ -66,18 +66,19 @@ for how far that goes and the patterns to follow.
 
 ## The frog model
 
-The frog is `models/bullfrog_animated.glb` — an animated bullfrog with two
-animations, `IdleCroak` and `Hop` — which is 27 MB and half a million
-triangles, so it is not shipped as it is and is kept out of git. The game uses
+The frog is `models/bullfrog_swim.glb` — an animated bullfrog with three
+animations, `IdleCroak`, `Hop` and `Swim` — which is 27 MB and half a million
+triangles, so it is not shipped as it is and is kept out of git. (It is
+`models/bullfrog_animated.glb`, the first one, with `Swim` added.) The game uses
 two slimmed copies of it in `src/assets`, made with gltf-transform:
 
 ```bash
-npx @gltf-transform/cli@4 optimize models/bullfrog_animated.glb src/assets/frog.glb \
+npx @gltf-transform/cli@4 optimize models/bullfrog_swim.glb src/assets/frog.glb \
   --compress meshopt --texture-compress webp --texture-size 1024 \
   --simplify true --simplify-ratio 0.07 --simplify-error 0.002 \
   --join false --flatten false
 
-npx @gltf-transform/cli@4 optimize models/bullfrog_animated.glb src/assets/frog-crowd.glb \
+npx @gltf-transform/cli@4 optimize models/bullfrog_swim.glb src/assets/frog-crowd.glb \
   --compress meshopt --texture-compress webp --texture-size 512 \
   --simplify true --simplify-ratio 0.012 --simplify-error 0.01 \
   --join false --flatten false

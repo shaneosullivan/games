@@ -10,10 +10,10 @@ import {FROG} from "../config";
  * The real frog: the animated bullfrog, loaded once and cloned for every
  * frog in the game.
  *
- * `assets/frog.glb` is `models/bullfrog_animated.glb` made light enough to
- * ship — see the README — with its two animations: `IdleCroak`, sitting
- * and breathing with its throat going, and `Hop`, which sits, leaps and
- * lands. The hop carried the frog forward 70 centimetres by itself; the
+ * `assets/frog.glb` is `models/bullfrog_swim.glb` made light enough to
+ * ship — see the README — with its three animations: `IdleCroak`, sitting
+ * and breathing with its throat going; `Hop`, which sits, leaps and lands;
+ * and `Swim`, kicking along on the spot, which the game moves. The hop carried the frog forward 70 centimetres by itself; the
  * game moves the frog, so that is taken out here, or every jump would go
  * further than the game thinks.
  */
@@ -24,6 +24,7 @@ export interface FrogModel {
     model: THREE.Object3D;
     idle: THREE.AnimationClip;
     hop: THREE.AnimationClip;
+    swim: THREE.AnimationClip;
   };
 }
 
@@ -55,7 +56,8 @@ async function load(url: string): Promise<FrogModel> {
   const gltf = await loader.loadAsync(url);
   const idle = gltf.animations.find(a => a.name === "IdleCroak");
   const hop = gltf.animations.find(a => a.name === "Hop");
-  if (!idle || !hop) {
+  const swim = gltf.animations.find(a => a.name === "Swim");
+  if (!idle || !hop || !swim) {
     throw new Error("the frog model has lost its animations");
   }
   hop.tracks = hop.tracks.filter(t => !CARRIED.includes(t.name));
@@ -105,7 +107,7 @@ async function load(url: string): Promise<FrogModel> {
           }
         }
       });
-      return {model, idle, hop};
+      return {model, idle, hop, swim};
     },
   };
 }
