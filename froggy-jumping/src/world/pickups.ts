@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {FLIES, HOOP} from "../config";
+import {FLIES, HOOP, UNREFLECTED} from "../config";
 import type {Hoop, Swarm} from "./lake";
 
 /**
@@ -106,6 +106,7 @@ export function makeSwarms(
       new THREE.BufferAttribute(new Float32Array(FLIES.count * 3), 3),
     );
     const points = new THREE.Points(geometry, material.clone());
+    points.layers.set(UNREFLECTED);
     points.position.set(data.x, data.y, data.z);
     points.frustumCulled = false;
     scene.add(points);

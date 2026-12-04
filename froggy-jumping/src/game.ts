@@ -11,6 +11,8 @@ import {
   SWIM,
   TOADSTOOL,
   TURN,
+  RESOLUTION,
+  UNREFLECTED,
 } from "./config";
 import {Music} from "./core/music";
 import {Frog} from "./entities/frog";
@@ -119,7 +121,9 @@ export class Game {
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({antialias: true});
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, RESOLUTION.most),
+    );
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.9;
     this.renderer.shadowMap.enabled = true;
@@ -171,6 +175,11 @@ export class Game {
     );
     this.blob.rotation.x = -Math.PI / 2;
     this.scene.add(this.marker, this.dots, this.blob);
+    for (const thing of [this.marker, this.dots, this.blob]) {
+      thing.layers.set(UNREFLECTED);
+    }
+    // The camera draws both layers; the reflection, only the first.
+    this.camera.layers.enable(UNREFLECTED);
     this.wake = new Wake(this.scene);
 
     this.hud = new Hud(
@@ -254,7 +263,18 @@ export class Game {
    *  down, each at its own rate. */
   private cheer(): void {
     const cheering = this.state === "done";
+    // Only once the frog is near enough to see them. From further off they
+    // are specks on the far shore, and eighteen animated frogs drawn every
+    // frame were the dearest thing in the picture.
+    const bank = this.lake.islands[this.lake.islands.length - 1];
+    const near =
+      cheering ||
+      Math.hypot(this.pos.x - bank.x, this.pos.z - bank.z) < CROWD.seenFrom;
     for (const one of this.crowd) {
+      one.frog.root.visible = near;
+      if (!near) {
+        continue;
+      }
       const beat = this.time * one.rate * Math.PI + one.phase;
       if (cheering) {
         // Up for the top half of each beat, crouched for the bottom half,
@@ -498,6 +518,12 @@ export class Game {
   }
 
   private land(island: Island, index: number, y: number, cap: boolean): void {
+    // Whether this was a jump forwards: on to an island further across than
+    // the one it left. Only then does it turn to face the next one by
+    // itself; a frog the player has turned round and jumped back keeps
+    // facing the way it was pointed.
+    const onwards = index > this.on;
+    const heading = this.yaw;
     this.pos.y = y;
     this.vel.set(0, 0, 0);
     this.frog.land();
@@ -532,7 +558,13 @@ export class Game {
     } else {
       this.settle(island);
     }
-    this.faceNext();
+    if (onwards) {
+      this.faceNext();
+    } else {
+      // Back to the way it was facing, after any little hop in from the
+      // edge turned it.
+      this.faceYaw = heading;
+    }
   }
 
   private boost(): void {
@@ -895,7 +927,45 @@ export class Game {
 
   private lastDt = 0;
 
+  /** How long frames have been taking lately, and how many in that time:
+   *  see `adapt`. */
+  private frameTime = 0;
+  private frames = 0;
+
+  /**
+   * Draws at a lower resolution on a device that is struggling, and goes
+   * back up when it has room.
+   *
+   * The picture is drawn at up to twice the screen's pixels across, for a
+   * sharp screen; drawing at fewer was measured the biggest single saving
+   * there is, and a little softness is far better than a stutter. Judged
+   * once a second from how long frames are actually taking.
+   */
+  private adapt(dt: number): void {
+    this.frameTime += dt;
+    this.frames++;
+    if (this.frameTime < 1) {
+      return;
+    }
+    const each = this.frameTime / this.frames;
+    this.frameTime = 0;
+    this.frames = 0;
+    const now = this.renderer.getPixelRatio();
+    const most = Math.min(window.devicePixelRatio, RESOLUTION.most);
+    let next = now;
+    if (each > RESOLUTION.slow && now > RESOLUTION.least) {
+      next = Math.max(RESOLUTION.least, now - RESOLUTION.step);
+    } else if (each < RESOLUTION.quick && now < most) {
+      next = Math.min(most, now + RESOLUTION.step);
+    }
+    if (next !== now) {
+      this.renderer.setPixelRatio(next);
+      this.resize();
+    }
+  }
+
   private frame(dt: number): void {
+    this.adapt(dt);
     this.time += dt;
     this.lastDt = dt;
     this.behind += dt;
@@ -1060,6 +1130,7 @@ export class Game {
         }),
       );
       ring.rotation.x = -Math.PI / 2;
+      ring.layers.set(UNREFLECTED);
       ring.position.set(x, 0.03, z);
       ring.userData.delay = k * 0.25;
       ring.userData.size = size;
@@ -1096,6 +1167,7 @@ export class Game {
       }),
     );
     drops.frustumCulled = false;
+    drops.layers.set(UNREFLECTED);
     this.scene.add(drops);
     this.splashes.push({rings: spreading, drops, speeds, t: 0});
   }

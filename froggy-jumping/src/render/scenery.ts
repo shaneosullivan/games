@@ -44,7 +44,9 @@ export function makeScenery(
   // Where it sits from whatever it lights: the game moves it with the frog.
   sun.userData.toSun = toSun.clone().multiplyScalar(60);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  // Half what it was: the box it covers is only the frog's surroundings,
+  // and at this size the shadows are as sharp as the islands need.
+  sun.shadow.mapSize.set(1024, 1024);
   const box = sun.shadow.camera;
   box.left = -16;
   box.right = 16;
@@ -57,8 +59,11 @@ export function makeScenery(
   scene.add(sun, sun.target);
 
   const water = new Water(new THREE.PlaneGeometry(1600, 1600), {
-    textureWidth: 512,
-    textureHeight: 512,
+    // The reflection's own resolution. Half what three's example uses: the
+    // ripples break it up anyway, and drawing the scene a second time was
+    // the dearest thing in the frame.
+    textureWidth: 256,
+    textureHeight: 256,
     waterNormals: ripples(),
     sunDirection: toSun.clone(),
     sunColor: 0xfff1dc,

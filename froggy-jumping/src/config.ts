@@ -85,6 +85,32 @@ export const SHORE = {
   treesTo: 130,
 } as const;
 
+/**
+ * What the water's reflection leaves out, to save drawing everything twice.
+ *
+ * The reflection is the scene drawn again upside down, and measured it was
+ * the second dearest thing in the frame. The small things — grass, reeds,
+ * stones, flies, the wake, the splashes, the markers, the crowd — go on this
+ * layer, which the camera draws and the reflection does not: nobody looks
+ * for a reed's reflection, and the islands, the shore, the frog and the
+ * hoops still have theirs.
+ */
+export const UNREFLECTED = 1;
+
+/**
+ * How sharp the picture is drawn, as screen pixels to each pixel across:
+ * at most `most` (a sharp screen's two), at least `least`. Frames taking
+ * longer than `slow` seconds on average over a second bring it down by
+ * `step`; quicker than `quick`, it goes back up.
+ */
+export const RESOLUTION = {
+  most: 2,
+  least: 1,
+  step: 0.25,
+  slow: 1 / 45,
+  quick: 1 / 58,
+} as const;
+
 /** Points. */
 export const POINTS = {
   hoop: 10,
@@ -161,6 +187,10 @@ export const CROWD = {
   hopsFast: 2.2,
   hopsSlow: 1.4,
   skins: [0x5f8f3a, 0x6f9b32, 0x4e7d3c, 0x7c9a42, 0x587a35, 0x8a9e3a],
+  /** How near the far bank the frog has to be before the crowd is drawn
+   *  at all: about three jumps, a good while before they are more than a
+   *  few pixels. */
+  seenFrom: 40,
 } as const;
 
 /** Swimming back after a miss. */

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {WAKE} from "../config";
+import {UNREFLECTED, WAKE} from "../config";
 
 /**
  * The wake behind the frog as it swims: a V of little crests trailing back
@@ -46,6 +46,7 @@ export class Wake {
       WAKE.most,
     );
     for (const mesh of [this.crests, this.foam]) {
+      mesh.layers.set(UNREFLECTED);
       mesh.frustumCulled = false;
       mesh.count = 0;
       mesh.instanceColor = new THREE.InstancedBufferAttribute(

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {HOP} from "../config";
+import {HOP, UNREFLECTED} from "../config";
 import {frogModel} from "./frogModel";
 
 /**
@@ -33,7 +33,10 @@ export class Frog {
   /** `skin` colours the stand-in, so a crowd of them is not one frog
    *  copied; the real model wears its own. `crowd` is one of the frogs on
    *  the far bank, which wears the light model. */
-  constructor(skin = 0x5f8f3a, crowd = false) {
+  constructor(
+    skin = 0x5f8f3a,
+    private readonly crowd = false,
+  ) {
     this.model = stand(skin);
     this.body = this.model.getObjectByName("body") ?? this.model;
     this.model.traverse(part => {
@@ -42,6 +45,7 @@ export class Frog {
       }
     });
     this.root.add(this.model);
+    this.leaveOutOfReflection();
     void frogModel(crowd).then(real => this.become(real.make()));
   }
 
@@ -53,6 +57,7 @@ export class Frog {
     this.root.remove(this.model);
     this.model = real.model;
     this.root.add(this.model);
+    this.leaveOutOfReflection();
     this.mixer = new THREE.AnimationMixer(this.model);
     this.idle = this.mixer.clipAction(real.idle);
     // Each one somewhere different in its croak, or a crowd of them would
@@ -64,6 +69,14 @@ export class Frog {
     this.hop.play();
     this.hop.paused = true;
     this.hop.setEffectiveWeight(0);
+  }
+
+  /** The crowd is not drawn in the water's reflection: see `UNREFLECTED`.
+   *  Eighteen of them, drawn twice, were most of a frame. */
+  private leaveOutOfReflection(): void {
+    if (this.crowd) {
+      this.root.traverse(part => part.layers.set(UNREFLECTED));
+    }
   }
 
   /** Sitting, crouched down by `crouch` (0 to 1) for a jump being charged:

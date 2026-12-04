@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {LAKE, TOADSTOOL} from "../config";
+import {LAKE, TOADSTOOL, UNREFLECTED} from "../config";
 import {type Island, edgeAt, seeded} from "./lake";
 
 /**
@@ -42,8 +42,10 @@ export function makeIslands(
       island.kind === "mud" ? mud : grass,
     );
     mesh.position.set(island.x, 0, island.z);
+    // Receives the frog's shadow but throws none: an island's would only
+    // fall on the water, which takes no shadows, and drawing every island
+    // into the shadow map was most of what the shadows cost.
     mesh.receiveShadow = true;
-    mesh.castShadow = true;
     group.add(mesh);
 
     // Reeds standing in the shallows round the edge, in clumps.
@@ -389,7 +391,11 @@ function instanced(
 ): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
   matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-  mesh.castShadow = true;
+  // Tufts, reeds and stones: drawn, not reflected. See `UNREFLECTED`.
+  // Nor do they throw shadows: one mesh for the whole lake, so the shadow
+  // pass could never leave out the far ones, and drew every reed there is
+  // to shade a few pixels by the frog.
+  mesh.layers.set(UNREFLECTED);
   mesh.receiveShadow = true;
   return mesh;
 }
