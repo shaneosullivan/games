@@ -327,6 +327,9 @@ export class Game {
   private otterAt: Array<{island: number; after: number; moved: number}> = [];
   /** The island it is after, and where on its edge it is headed. */
   private otterIsland = 0;
+  /** The island an otter first came for, while it is stalking the frog;
+   *  null when there is none after it. */
+  private chaseFrom: number | null = null;
   private readonly otterEdge = new THREE.Vector3();
   /** How much further than the leap goes on its own the otter is carried
    *  across the island as it boards, and which way. */
@@ -394,6 +397,22 @@ export class Game {
     const head = new THREE.Vector3();
     switch (this.otterPhase) {
       case "away": {
+        // Stalking: back for the island the frog has got to, until it is
+        // far enough on.
+        if (this.chaseFrom !== null && this.state === "ready") {
+          const last = this.lake.islands.length - 1;
+          if (this.on - this.chaseFrom >= OTTER.escapeBy || this.on >= last) {
+            this.chaseFrom = null;
+            this.hud.say("You got away!", 2);
+          } else if (
+            this.sat >= OTTER.follows &&
+            this.lake.islands[this.on].kind !== "toadstool" &&
+            otter.ready
+          ) {
+            this.otterComes(this.on);
+            return;
+          }
+        }
         // One jumped clean over — off a toadstool — comes here instead.
         for (const o of this.otterAt) {
           if (o.island < this.on && this.on < this.lake.islands.length - 1) {
@@ -606,7 +625,12 @@ export class Game {
     otter.play("Swim", 0, true, true);
     this.otterIsland = index;
     this.otterPhase = "coming";
-    this.hud.say("An otter! Jump!", 2.5);
+    if (this.chaseFrom === null) {
+      this.chaseFrom = index;
+      this.hud.say("An otter! Jump!", 2.5);
+    } else {
+      this.hud.say("It's after you! Jump again!", 2.5);
+    }
   }
 
   /** Any island but the one the otter is after, at a point. */
@@ -742,6 +766,7 @@ export class Game {
     this.sat = 0;
     this.patience = this.otterWait();
     this.otterAt = this.pickOtters();
+    this.chaseFrom = null;
     this.otterPhase = "away";
     this.otter.root.visible = false;
     this.frog.root.visible = true;

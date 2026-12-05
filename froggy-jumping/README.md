@@ -122,14 +122,16 @@ npx @gltf-transform/cli@4 optimize models/otter_animated.glb src/assets/otter.gl
   --join false --flatten false
 ```
 
-It turns up once or twice a game, on islands picked at random each game, and
+It turns up four to nine times a game, on islands picked at random each game, and
 on any island the frog sits on for too long — four to ten seconds, a new
 random time every landing, never on a bank or a toadstool. Either way it
 swims in (`Swim`), leaps out of the water and back in short of the island as a
 warning (`Leap`), then leaps again onto the island and pounces and eats the
 frog (`Leap` cut short as it lands, then `PounceBite`) — and the game starts
 again from the near bank. Jump before the bite and it turns and dives away
-(`Dive`). A frog that jumps off its island before it has turned up meets it a
+(`Dive`) — and stalks you: it comes up again for the island you land on,
+until you are two islands on from where it first came for you, so one jump is
+not enough to get away. A frog that jumps off its island before it has turned up meets it a
 little further on, so even one that never stops still meets it. The times in its
 animations are in `OTTER` in `src/config.ts`, measured from its bones —
 check them if the animations change. Its fur's white sheen is switched off in

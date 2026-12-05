@@ -114,9 +114,9 @@ export const RESOLUTION = {
 } as const;
 
 /**
- * The otter: once or twice a game, on islands picked at random each game,
- * and on any island the frog sits on for too long — a random time in
- * `waits` after it lands, never on a bank or a toadstool.
+ * The otter: `times` a game — four to nine — on islands picked at random
+ * each game, and on any island the frog sits on for too long — a random
+ * time in `waits` after it lands, never on a bank or a toadstool.
  *
  * Land on one of those islands — from island `from` on, never the far bank,
  * and at least `apart` islands from the other — and a moment later, a
@@ -126,9 +126,12 @@ export const RESOLUTION = {
  * and back in, short of the island: the second. Still there after that, and
  * it leaps again, onto the island in front of the frog, and pounces and
  * eats it — and after `chews` seconds it is the start of the lake again.
- * Jump before the bite and it turns and dives away. Jump off
- * its island before it has even turned up, and it turns up a little
- * further on instead.
+ * Jump before the bite and it turns and dives away — and stalks you: it
+ * comes up again for the island you land on, `follows` seconds after you
+ * land, until you are `escapeBy` islands on from where it first came for
+ * you. One jump is not enough to get away; two are, or one off a
+ * toadstool. Jump off its island before it has even turned up, and it
+ * turns up a little further on instead.
  *
  * How big it is, and the times in its animations, measured from its bones:
  * the leap carries its head `leapCarries` of its own length on and is back
@@ -136,9 +139,13 @@ export const RESOLUTION = {
  * and `biteAt`; the dive takes `diveFor`.
  */
 export const OTTER = {
-  times: [1, 2],
+  times: [4, 9],
   from: 3,
-  apart: 4,
+  /** Close enough together for nine of them between `from` and `notLast`
+   *  — twenty-odd islands — and never two side by side. */
+  apart: 2,
+  follows: 1,
+  escapeBy: 2,
   /** And never in the last this many islands before the far bank. */
   notLast: 4,
   pause: [0.5, 1],
