@@ -122,7 +122,9 @@ npx @gltf-transform/cli@4 optimize models/otter_animated.glb src/assets/otter.gl
   --join false --flatten false
 ```
 
-It turns up once or twice a game, on islands picked at random each game: it
+It turns up once or twice a game, on islands picked at random each game, and
+on any island the frog sits on for too long — four to ten seconds, a new
+random time every landing, never on a bank or a toadstool. Either way it
 swims in (`Swim`), leaps out of the water and back in short of the island as a
 warning (`Leap`), then leaps again onto the island and pounces and eats the
 frog (`Leap` cut short as it lands, then `PounceBite`) — and the game starts

@@ -319,6 +319,9 @@ export class Game {
   /** How long the frog has sat on this island, and how long until another
    *  otter may come. */
   private sat = 0;
+  /** How long the frog may sit on this island before an otter comes for
+   *  it anyway: a new random time in `OTTER.waits` every landing. */
+  private patience = 0;
   /** The islands still to come where an otter will turn up, and how long
    *  after the frog lands on each: picked afresh for every game. */
   private otterAt: Array<{island: number; after: number; moved: number}> = [];
@@ -405,6 +408,19 @@ export class Game {
           otter.ready
         ) {
           this.otterAt = this.otterAt.filter(o => o !== due);
+          this.otterComes(this.on);
+          return;
+        }
+        // Or one for a frog that has sat too long, wherever it is.
+        const here = this.lake.islands[this.on];
+        if (
+          this.state === "ready" &&
+          this.sat >= this.patience &&
+          this.on > 0 &&
+          this.on < this.lake.islands.length - 1 &&
+          here.kind !== "toadstool" &&
+          otter.ready
+        ) {
           this.otterComes(this.on);
         }
         return;
@@ -647,6 +663,11 @@ export class Game {
     return picked;
   }
 
+  private otterWait(): number {
+    const [least, most] = OTTER.waits;
+    return least + Math.random() * (most - least);
+  }
+
   private otterPause(): number {
     const [least, most] = OTTER.pause;
     return least + Math.random() * (most - least);
@@ -719,6 +740,7 @@ export class Game {
     this.hud.setAcross(0);
     this.hud.setEnd(false);
     this.sat = 0;
+    this.patience = this.otterWait();
     this.otterAt = this.pickOtters();
     this.otterPhase = "away";
     this.otter.root.visible = false;
@@ -826,6 +848,7 @@ export class Game {
     this.boosted = false;
     this.state = "air";
     this.sat = 0;
+    this.patience = this.otterWait();
     this.otterMovesOn(island);
     this.flying = 0;
     // Up and down to the height it left at; near enough for the legs.

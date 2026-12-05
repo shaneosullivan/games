@@ -114,7 +114,9 @@ export const RESOLUTION = {
 } as const;
 
 /**
- * The otter: once or twice a game, on islands picked at random each game.
+ * The otter: once or twice a game, on islands picked at random each game,
+ * and on any island the frog sits on for too long — a random time in
+ * `waits` after it lands, never on a bank or a toadstool.
  *
  * Land on one of those islands — from island `from` on, never the far bank,
  * and at least `apart` islands from the other — and a moment later, a
@@ -123,7 +125,8 @@ export const RESOLUTION = {
  * time to jump. Still there when it is close, and it leaps out of the water
  * and back in, short of the island: the second. Still there after that, and
  * it leaps again, onto the island in front of the frog, and pounces and
- * eats it — and after `chews` seconds it is the start of the lake again. Jump before the bite and it turns and dives away. Jump off
+ * eats it — and after `chews` seconds it is the start of the lake again.
+ * Jump before the bite and it turns and dives away. Jump off
  * its island before it has even turned up, and it turns up a little
  * further on instead.
  *
@@ -139,6 +142,9 @@ export const OTTER = {
   /** And never in the last this many islands before the far bank. */
   notLast: 4,
   pause: [0.5, 1],
+  /** Sitting on any island this long, a random time between the two picked
+   *  every landing, brings an otter as well: no sitting about. */
+  waits: [4, 10],
   startsOut: 18,
   swims: 3.2,
   length: 2.3,
