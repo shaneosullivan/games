@@ -126,10 +126,11 @@ export const RESOLUTION = {
  * and back in, short of the island: the second. Still there after that, and
  * it leaps again, onto the island in front of the frog, and pounces and
  * eats it — and after `chews` seconds it is the start of the lake again.
- * Jump before the bite and it turns and dives away — and stalks you: it
- * comes up again for the island you land on, `follows` seconds after you
- * land, until you are `escapeBy` islands on from where it first came for
- * you. One jump is not enough to get away; two are, or one off a
+ * Jump before the bite and it stalks you: it swims along beside you —
+ * diving off the island first, if it was up on it — and comes for the
+ * island you land on `follows` seconds after you land, until you are
+ * `escapeBy` islands on from where it first came for you, when it dives
+ * and goes. One jump is not enough to get away; two are, or one off a
  * toadstool. Jump off its island before it has even turned up, and it
  * turns up a little further on instead.
  *
@@ -144,8 +145,21 @@ export const OTTER = {
   /** Close enough together for nine of them between `from` and `notLast`
    *  — twenty-odd islands — and never two side by side. */
   apart: 2,
-  follows: 1,
+  /** Long enough after landing to charge the next jump and go: the bite
+   *  comes about two and a half seconds after this, and a full jump takes
+   *  `JUMP.chargeFor` to charge. */
+  follows: 2,
   escapeBy: 2,
+  /** Stalking, it swims `alongside` metres off to one side of the frog
+   *  and `stalksAhead` in front of it — level with the frog it is beside
+   *  the camera and out of the picture — `stalks` metres a second — faster than it swims in, to keep up with
+   *  a jump — turning `stalkTurns` radians a second, and passes islands
+   *  `clears` metres off their edge. */
+  alongside: 3,
+  stalksAhead: 3.5,
+  stalks: 6,
+  stalkTurns: 4,
+  clears: 1,
   /** And never in the last this many islands before the far bank. */
   notLast: 4,
   pause: [0.5, 1],

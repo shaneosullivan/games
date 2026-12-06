@@ -102,6 +102,11 @@ export class Otter {
     }
   }
 
+  /** The name of the animation playing now. */
+  get playing(): string {
+    return this.action?.getClip().name ?? "";
+  }
+
   /** Seconds into the animation playing now. */
   get time(): number {
     return this.action?.time ?? 0;
