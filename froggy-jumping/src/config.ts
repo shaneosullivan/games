@@ -128,7 +128,9 @@ export const RESOLUTION = {
  * eats it — and after `chews` seconds it is the start of the lake again.
  * Jump before the bite and it stalks you: it swims along beside you —
  * diving off the island first, if it was up on it — and comes for the
- * island you land on `follows` seconds after you land, until you are
+ * island you land on `follows` seconds after you land — diving under and
+ * coming up on the other side of it, if there is no room to land in front
+ * of the frog on this one, or another island is in the way — until you are
  * `escapeBy` islands on from where it first came for you, when it dives
  * and goes. One jump is not enough to get away; two are, or one off a
  * toadstool. Jump off its island before it has even turned up, and it
@@ -139,6 +141,14 @@ export const RESOLUTION = {
  * in the water at `leapEnds` seconds; the pounce lunges between `lungeFrom`
  * and `biteAt`; the dive takes `diveFor`.
  */
+/**
+ * How long the otter is, nose to tail. Big enough that the frog, at its own
+ * size, is a mouthful for it — a frog the size of its head — so a frog it
+ * catches does not have to shrink to fit in its mouth. Everything measured
+ * from its animations below is in otter lengths, so it can be any size.
+ */
+const OTTER_LENGTH = 3.8;
+
 export const OTTER = {
   times: [4, 9],
   from: 3,
@@ -155,8 +165,9 @@ export const OTTER = {
    *  the camera and out of the picture — `stalks` metres a second — faster than it swims in, to keep up with
    *  a jump — turning `stalkTurns` radians a second, and passes islands
    *  `clears` metres off their edge. */
-  alongside: 3,
-  stalksAhead: 3.5,
+  alongside: 3.5,
+
+  stalksAhead: 5.5,
   stalks: 6,
   stalkTurns: 4,
   clears: 1,
@@ -166,19 +177,23 @@ export const OTTER = {
   /** Sitting on any island this long, a random time between the two picked
    *  every landing, brings an otter as well: no sitting about. */
   waits: [4, 10],
-  startsOut: 18,
+  /** As far out as its warning leap starts, and then about three seconds'
+   *  swim further: the first warning, swimming at you, is time to see it
+   *  and go. */
+  startsOut: 24,
   swims: 3.2,
-  length: 2.3,
+  length: OTTER_LENGTH,
   leapCarries: 2.3,
   leapEnds: 1.67,
-  /** The warning leap lands this far short of the island, in the water. */
-  shortBy: 3,
+  /** The warning leap lands this far short of the island, in the water:
+   *  a little further out than it leaps onto the island from. */
+  shortBy: 1.3 * OTTER_LENGTH,
   /** The leap onto the island, cut short at `boardLands` seconds as it
    *  comes down, and the pounce straight out of it.
    *
    *  The island is solid, so it swims in only until its head is `leapsFrom`
-   *  out from the edge. The leap starts with its head half a metre under
-   *  the water and climbs slowly: from that far out, and lifted from the
+   *  out from the edge. The leap starts with its head a fifth of its length
+   *  under the water and climbs slowly: from that far out, and lifted from the
    *  start to the height of the island by `boardReaches`, its head and then
    *  its hips are above the top by the time they are over it, and never go
    *  through the side.
@@ -189,9 +204,9 @@ export const OTTER = {
    *  or held back so that it comes down in front of the frog, its mouth
    *  `standsOff` short of it, and not on top of it — but never so far back
    *  that its hips are not on the island. */
-  leapsFrom: 2.3,
-  boardMouth: 4.38,
-  boardHips: 3.08,
+  leapsFrom: 1 * OTTER_LENGTH,
+  boardMouth: 1.9 * OTTER_LENGTH,
+  boardHips: 1.34 * OTTER_LENGTH,
   boardReaches: 0.8,
   boardLands: 1.3,
   standsOff: 0.7,
@@ -199,8 +214,9 @@ export const OTTER = {
    *  frog's middle, at the near side of the frog, and not over it. */
   bitesFrom: 0.3,
   /** How fast it turns to face the frog as it swims the last of the way
-   *  in, in radians a second. */
+   *  in, in radians a second; and how nearly it must face it to leap. */
   aims: 1.5,
+  leapsFacing: 0.25,
   lungeFrom: 0.7,
   biteAt: 1.25,
   chews: 3,
@@ -210,14 +226,9 @@ export const OTTER = {
    *  sits. */
   holdsAt: 0.22,
   holdTips: 0.5,
-  /** And smaller, this much of itself: the frog is made big to be seen
-   *  across the lake, and at its own size it hid the otter's whole head.
-   *  This much smaller it is the size of the head, which is a frog caught
-   *  and not an otter wearing one. */
-  holdsSmaller: 0.6,
   /** How far forward of the bone between its jaws the frog's middle goes,
    *  so it is at the front of its mouth and not inside its head. */
-  holdsAhead: 0.15,
+  holdsAhead: 0.065 * OTTER_LENGTH,
   diveFor: 2.6,
   /** How fast it turns round to go, in radians a second: half a turn in
    *  about a third of a second. */

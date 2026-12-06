@@ -24,6 +24,7 @@ export class Hud {
     host: HTMLElement,
     onAgain: () => void,
     onMute: (muted: boolean) => void,
+    onLeave: () => void,
   ) {
     inject();
     this.root.className = "fj";
@@ -64,6 +65,9 @@ export class Hud {
     home.textContent = "🏠";
     home.title = "Chofter Games";
     home.setAttribute("aria-label", "Back to Chofter Games");
+    // Quiet the moment it is pressed: the gallery takes a moment to load,
+    // and the music played on over it until it had.
+    home.addEventListener("click", onLeave);
 
     // The sound switch, the repo's shared one, in the top right where every
     // other game has it.

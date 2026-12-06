@@ -122,6 +122,9 @@ npx @gltf-transform/cli@4 optimize models/otter_animated.glb src/assets/otter.gl
   --join false --flatten false
 ```
 
+It is about 3.8 metres long, nose to tail, so that the frog
+fits in its mouth at its own size.
+
 It turns up four to nine times a game, on islands picked at random each game, and
 on any island the frog sits on for too long — four to ten seconds, a new
 random time every landing, never on a bank or a toadstool. Either way it
@@ -130,7 +133,9 @@ warning (`Leap`), then leaps again onto the island and pounces and eats the
 frog (`Leap` cut short as it lands, then `PounceBite`) — and the game starts
 again from the near bank. Jump before the bite and it turns and dives away
 — and stalks you: it swims along beside you, diving off the island into the
-water first if it was up on it, and comes for the island you land on, until
+water first if it was up on it, and comes for the island you land on —
+diving under to the other side of it if there is no room on this side to land
+in front of the frog — until
 you are two islands on from where it first came for you, when it dives
 (`Dive`) and goes. One jump is not enough to get away. A frog that jumps off its island before it has turned up meets it a
 little further on, so even one that never stops still meets it. The times in its

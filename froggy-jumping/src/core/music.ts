@@ -11,7 +11,8 @@ import {MUSIC} from "../config";
  * Nothing plays until the page has been touched: a browser will not make a
  * sound before then, an iPad least of all, so `wake` is called from the first
  * touch or key and everything is built there. It goes quiet while the page is
- * hidden, rather than playing on to a child who has moved on.
+ * hidden, rather than playing on to a child who has moved on, and stops dead
+ * the moment the game is left — see `stop`.
  *
  * The file is AAC: it came as Opus, which an iPad will not play out of an
  * .m4a, and was converted for it. See the README.
@@ -22,6 +23,9 @@ export class Music {
   private muted = false;
 
   constructor() {
+    // Left by any way at all — the home button, the browser's back, a link
+    // — and not just hidden: stopped, not paused.
+    window.addEventListener("pagehide", () => this.stop());
     document.addEventListener("visibilitychange", () => {
       if (!this.ctx) {
         return;
@@ -32,6 +36,21 @@ export class Music {
         void this.ctx.resume();
       }
     });
+  }
+
+  /**
+   * Stops it at once and lets the whole thing go: leaving the game. The
+   * next `wake` starts it afresh — which is what coming back to the game,
+   * with the browser's back, needs.
+   */
+  stop(): void {
+    const ctx = this.ctx;
+    if (!ctx) {
+      return;
+    }
+    this.ctx = null;
+    this.gain = null;
+    void ctx.close();
   }
 
   /** From the first touch or key: start it. Safe to call again. */
@@ -50,6 +69,10 @@ export class Music {
       .then(r => r.arrayBuffer())
       .then(bytes => ctx.decodeAudioData(bytes))
       .then(buffer => {
+        // Left before it had loaded.
+        if (this.ctx !== ctx) {
+          return;
+        }
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.loop = true;
@@ -63,7 +86,10 @@ export class Music {
           now + MUSIC.fadesIn,
         );
         source.start();
-      });
+      })
+      // Stopped while it was still loading: decoding into a context that
+      // has been closed fails, and that is fine.
+      .catch(() => undefined);
   }
 
   setMuted(muted: boolean): void {
