@@ -895,7 +895,10 @@ export class Game {
   private swimAlongside(dt: number): void {
     const otter = this.otter.root;
     const head = this.otter.headAt(new THREE.Vector3());
-    const ahead = this.forward();
+    // The way on across the lake, not the way the frog is turned: turning
+    // to aim moves the camera, and an otter keeping to the camera's side
+    // of the frog would swing round with it.
+    const ahead = this.wayOn();
     const side =
       (head.x - this.pos.x) * -ahead.z + (head.z - this.pos.z) * ahead.x >= 0
         ? 1
@@ -1154,6 +1157,15 @@ export class Game {
 
   private forward(): THREE.Vector3 {
     return new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+  }
+
+  /** Flat, from the island the frog is on to the next one — or from the
+   *  one before, on the last. */
+  private wayOn(): THREE.Vector3 {
+    const islands = this.lake.islands;
+    const from = islands[Math.min(this.on, islands.length - 2)];
+    const to = islands[Math.min(this.on, islands.length - 2) + 1];
+    return new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize();
   }
 
   /** The way to face to look at an island's middle. */
