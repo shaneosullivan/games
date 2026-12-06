@@ -54,7 +54,18 @@ export class Hud {
     sound.root.classList.add("hud-tap", "ui-interactive");
     top.append(this.bar.root, this.score, sound.root);
 
-    // The way out, in the top left. A child who has started the volcano
+    // The way back to the gallery, in the top left: the same little house
+    // every other game here has there, so a child knows it. On every
+    // screen, the chooser too — it is the one way out of the game. A link
+    // and not a button, because that is what it is.
+    const home = document.createElement("a");
+    home.className = "hud-home ui-interactive";
+    home.href = "../../";
+    home.textContent = "🏠";
+    home.title = "Chofter Games";
+    home.setAttribute("aria-label", "Back to Chofter Games");
+
+    // The way out of a part, beside it. A child who has started the volcano
     // and wanted the river should not have to reload the page, and there
     // is nothing else on this screen that goes anywhere: without it the
     // only way back to the chooser is to get home or to die.
@@ -66,7 +77,10 @@ export class Hud {
       this.back.blur();
       onMenu();
     });
-    this.root.append(this.back);
+    const corner = document.createElement("div");
+    corner.className = "hud-corner";
+    corner.append(home, this.back);
+    this.root.append(corner);
 
     // The lives, in the top right, which is where a child who has played
     // anything else will look for them. Hearts drawn from the game's own
@@ -285,10 +299,32 @@ function inject(): void {
 .hud-done.hud-gone {
   display: none;
 }
-.hud-back {
+.hud-corner {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));
   left: max(10px, env(safe-area-inset-left));
+  display: flex;
+  gap: 8px;
+}
+.hud-home {
+  box-sizing: border-box;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(20, 26, 20, 0.55);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  line-height: 1;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.hud-home:active {
+  transform: scale(0.94);
+}
+.hud-back {
   width: 38px;
   height: 38px;
   padding: 0 0 4px 0;
