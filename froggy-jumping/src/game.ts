@@ -488,12 +488,17 @@ export class Game {
           return;
         }
         otter.play("Leap");
-        // However much further than the leap goes on its own the frog is.
+        // However much further than the leap goes on its own it has to go
+        // to come down in front of the frog — or how much less, if the
+        // frog is near this edge, as long as its hips still land on the
+        // island.
         otter.headAt(head);
         this.boardWay.set(this.pos.x - head.x, 0, this.pos.z - head.z);
-        const further =
-          this.boardWay.length() - OTTER.biteReach - OTTER.boardTravels;
-        this.boardWay.normalize().multiplyScalar(Math.max(0, further));
+        const further = Math.max(
+          this.boardWay.length() - OTTER.standsOff - OTTER.boardMouth,
+          this.headFromEdge() - OTTER.boardHips,
+        );
+        this.boardWay.normalize().multiplyScalar(further);
         this.otterPhase = "boarding";
         return;
       }
@@ -528,13 +533,19 @@ export class Game {
         }
         const t = otter.time;
         if (t >= OTTER.lungeFrom && t < OTTER.biteAt) {
-          // Up onto the island and across it, so its jaws arrive where the
-          // frog is just as they close: the lunge in the animation on its
-          // own reaches less than a metre.
-          otter.headAt(head);
+          // Its jaws to the near side of the frog just as they close: the
+          // lunge in the animation on its own does not quite reach.
+          otter.mouthAt(head);
+          const toward = new THREE.Vector3(
+            this.pos.x - head.x,
+            0,
+            this.pos.z - head.z,
+          );
+          const gap = toward.length() - OTTER.bitesFrom;
+          toward.normalize().multiplyScalar(gap);
           const k = Math.min(1, dt / (OTTER.biteAt - t));
-          otter.root.position.x += (this.pos.x - head.x) * k;
-          otter.root.position.z += (this.pos.z - head.z) * k;
+          otter.root.position.x += toward.x * k;
+          otter.root.position.z += toward.z * k;
           otter.root.position.y += (this.pos.y - otter.root.position.y) * k;
         }
         if (t >= OTTER.biteAt) {
@@ -601,7 +612,18 @@ export class Game {
       // or off to the side, where the camera looks, and not from behind.
       const facing =
         -Math.sin(this.yaw) * Math.cos(a) - Math.cos(this.yaw) * Math.sin(a);
-      const score = room > 0 ? Math.min(room, 10) + facing * 30 : -Infinity;
+      // And from a side with room on the island between the edge and the
+      // frog for it to land in front of the frog, all of it on the
+      // island: not across a frog sitting at the edge.
+      const short = Math.max(
+        0,
+        OTTER.standsOff +
+          OTTER.boardMouth -
+          OTTER.boardHips -
+          this.frogIn(island, a),
+      );
+      const score =
+        room > 0 ? Math.min(room, 10) + facing * 30 - short * 40 : -Infinity;
       if (score > bestRoom) {
         bestRoom = score;
         best = a;
@@ -631,6 +653,23 @@ export class Game {
     } else {
       this.hud.say("It's after you! Jump again!", 2.5);
     }
+  }
+
+  /** How far in from the edge of an island the frog is, coming in at it
+   *  from the direction `a` round the island. */
+  private frogIn(island: Island, a: number): number {
+    const ux = Math.cos(a);
+    const uz = Math.sin(a);
+    let d = 0;
+    while (d < island.r * 3) {
+      const x = this.pos.x + ux * d;
+      const z = this.pos.z + uz * d;
+      if (!onIsland(island, x, z)) {
+        break;
+      }
+      d += 0.1;
+    }
+    return d;
   }
 
   /** Any island but the one the otter is after, at a point. */

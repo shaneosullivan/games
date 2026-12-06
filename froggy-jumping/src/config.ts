@@ -167,15 +167,23 @@ export const OTTER = {
    *  the water and climbs slowly: from that far out, and lifted from the
    *  start to the height of the island by `boardReaches`, its head and then
    *  its hips are above the top by the time they are over it, and never go
-   *  through the side. On its own the leap carries the head `boardTravels`
-   *  (measured), which lands it just over the edge; from `boardReaches`,
-   *  when it is up above the island, it is carried on as well to land
-   *  `biteReach` short of the frog, wherever on the island the frog is. */
+   *  through the side.
+   *
+   *  On its own the leap carries its mouth `boardMouth` on from where its
+   *  head was when it left, and its hips `boardHips` (measured). From
+   *  `boardReaches`, when it is up above the island, it is carried further
+   *  or held back so that it comes down in front of the frog, its mouth
+   *  `standsOff` short of it, and not on top of it — but never so far back
+   *  that its hips are not on the island. */
   leapsFrom: 2.3,
-  boardTravels: 2.75,
+  boardMouth: 4.38,
+  boardHips: 3.08,
   boardReaches: 0.8,
   boardLands: 1.3,
-  biteReach: 0.8,
+  standsOff: 0.7,
+  /** And it bites from there: its mouth goes to this far short of the
+   *  frog's middle, at the near side of the frog, and not over it. */
+  bitesFrom: 0.3,
   /** How fast it turns to face the frog as it swims the last of the way
    *  in, in radians a second. */
   aims: 1.5,
