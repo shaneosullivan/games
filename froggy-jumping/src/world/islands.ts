@@ -14,6 +14,12 @@ import {type Island, edgeAt, seeded} from "./lake";
 
 const GRASS = [0x4f7f2e, 0x5d8c34, 0x6a9a3c, 0x46722a];
 const MUD = [0x4a3424, 0x553b28, 0x3f2c1f];
+/** Moss: a deep wet green, brighter than the grass so it reads as a
+ *  different thing to land on, and smooth — no tufts. */
+const MOSS = [0x1f8a4c, 0x26975a, 0x1b7a42, 0x2ea463];
+/** A floating island: a mat of pale yellow-green weed, not grass on rock. */
+const FLOAT = [0xa9b84a, 0xb7c457, 0x98aa3e, 0xc2c766];
+const ROOTS = [0x5b4a2c, 0x4d3f26, 0x66532f];
 const ROCK = [0x6f665a, 0x7d7466, 0x5e564c];
 const WET = 0x2f2a24;
 
@@ -27,10 +33,25 @@ const mud = new THREE.MeshStandardMaterial({
   roughness: 0.32,
 });
 
+/** Moss shines like mud does, and more: it is the slippery one. */
+const moss = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.22,
+});
+
+/**
+ * Every island, and back each one's own mesh, by index — so a floating one
+ * can be tipped and bobbed as a whole.
+ *
+ * Nothing that stands on a floating island is laid in the shared instanced
+ * meshes, which cannot move with it: no tufts, no stones at its edge, no
+ * reeds round it. A floating mat of weed has none of those anyway.
+ */
 export function makeIslands(
   scene: THREE.Scene,
   islands: Array<Island>,
-): THREE.Group {
+): Array<THREE.Mesh> {
+  const meshes: Array<THREE.Mesh> = [];
   const group = new THREE.Group();
   const rng = seeded(99);
   const tufts: Array<THREE.Matrix4> = [];
@@ -39,14 +60,18 @@ export function makeIslands(
   for (const island of islands) {
     const mesh = new THREE.Mesh(
       body(island, rng),
-      island.kind === "mud" ? mud : grass,
+      island.kind === "mud" ? mud : island.kind === "moss" ? moss : grass,
     );
     mesh.position.set(island.x, 0, island.z);
+    meshes.push(mesh);
     // Receives the frog's shadow but throws none: an island's would only
     // fall on the water, which takes no shadows, and drawing every island
     // into the shadow map was most of what the shadows cost.
     mesh.receiveShadow = true;
     group.add(mesh);
+    if (island.kind === "wobbly") {
+      continue;
+    }
 
     // Reeds standing in the shallows round the edge, in clumps.
     const clumps = Math.round(island.r * 1.3);
@@ -92,7 +117,7 @@ export function makeIslands(
       );
     }
     // Tufts of longer grass on top, not on the mud.
-    if (island.kind !== "mud") {
+    if (island.kind !== "mud" && island.kind !== "moss") {
       const many = Math.round(island.r * island.r * 2.2);
       for (let k = 0; k < many; k++) {
         const a = rng() * Math.PI * 2;
@@ -147,7 +172,7 @@ export function makeIslands(
     ),
   );
   scene.add(group);
-  return group;
+  return meshes;
 }
 
 /** How high an island's top is at a distance from its middle: a gentle
@@ -166,12 +191,21 @@ export function topAt(island: Island, d: number): number {
 function body(island: Island, rng: () => number): THREE.BufferGeometry {
   const rings = 7;
   const round = 64;
-  const deep = -1.2;
+  // A floating island is a mat, not a rock standing on the bottom.
+  const floats = island.kind === "wobbly";
+  const deep = floats ? -0.3 : -1.2;
   const positions: Array<number> = [];
   const colours: Array<number> = [];
   const index: Array<number> = [];
   const colour = new THREE.Color();
-  const shades = island.kind === "mud" ? MUD : GRASS;
+  const shades =
+    island.kind === "mud"
+      ? MUD
+      : island.kind === "moss"
+        ? MOSS
+        : floats
+          ? FLOAT
+          : GRASS;
   // Rings from the middle of the top out to the edge, then down the side.
   // Each ring is a list of points round; a ring of one is the middle.
   const ringAt = (k: number): {out: number; y: number; side: boolean} => {
@@ -197,12 +231,15 @@ function body(island: Island, rng: () => number): THREE.BufferGeometry {
       } else {
         const t = (k - rings) / sides;
         y = -t * (LAKE.top - deep) + (rng() - 0.5) * 0.08;
-        d = edge * (1 + t * 0.25) * rough;
+        // Rock flares out under the water; a mat tucks in under itself.
+        d = edge * (floats ? 1 - t * 0.08 : 1 + t * 0.25) * rough;
       }
       positions.push(Math.cos(a) * d, y + LAKE.top, Math.sin(a) * d);
       const height = y + LAKE.top;
       if (!side && out < 0.97) {
         colour.setHex(shades[Math.floor(rng() * shades.length)]);
+      } else if (floats) {
+        colour.setHex(ROOTS[Math.floor(rng() * ROOTS.length)]);
       } else if (height > 0.12) {
         colour.setHex(ROCK[Math.floor(rng() * ROCK.length)]);
       } else {

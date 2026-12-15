@@ -7,6 +7,7 @@ import {
   FROG,
   JUMP,
   LAKE,
+  MOSS,
   POINTS,
   SWIM,
   TOADSTOOL,
@@ -14,6 +15,7 @@ import {
   OTTER,
   RESOLUTION,
   UNREFLECTED,
+  WOBBLE,
 } from "./config";
 import {Music} from "./core/music";
 import {Frog} from "./entities/frog";
@@ -51,7 +53,7 @@ import {
  * in the air, swimming back after a miss, hopping up out of the water or
  * onto a toadstool, or across.
  */
-type State = "ready" | "air" | "swim" | "hop" | "done" | "eaten";
+type State = "ready" | "air" | "slide" | "swim" | "hop" | "done" | "eaten";
 
 /** The physics is stepped at this, whatever the frame rate, so a jump of a
  *  given charge lands in the same place on every device. */
@@ -134,7 +136,20 @@ export class Game {
 
     this.scenery = makeScenery(this.scene, this.renderer);
     this.lake = layLake();
-    makeIslands(this.scene, this.lake.islands);
+    makeIslands(this.scene, this.lake.islands).forEach((mesh, i) => {
+      if (this.lake.islands[i].kind === "wobbly") {
+        this.floats.set(i, {
+          mesh,
+          tip: new THREE.Vector2(),
+          spin: new THREE.Vector2(),
+          bob: 0,
+          rise: 0,
+          phase: i * 1.7,
+          shownTip: new THREE.Vector2(),
+          shownBob: 0,
+        });
+      }
+    });
     makeShore(this.scene, this.lake.shore);
     this.hoops = makeHoops(this.scene, this.lake.hoops);
     this.swarms = makeSwarms(this.scene, this.lake.swarms, seeded(5));
@@ -327,13 +342,14 @@ export class Game {
   /** How long the frog may sit on this island before an otter comes for
    *  it anyway: a new random time in `OTTER.waits` every landing. */
   private patience = 0;
-  /** The islands still to come where an otter will turn up, and how long
-   *  after the frog lands on each: picked afresh for every game. */
-  private otterAt: Array<{island: number; after: number; moved: number}> = [];
+  /** How far across — as an island's `step`, so on either way across
+   *  where it divides — an otter will turn up, and how long after the frog
+   *  lands there: picked afresh for every game. */
+  private otterAt: Array<{step: number; after: number; moved: number}> = [];
   /** The island it is after, and where on its edge it is headed. */
   private otterIsland = 0;
-  /** The island an otter first came for, while it is stalking the frog;
-   *  null when there is none after it. */
+  /** How far across the island an otter first came for is, while it is
+   *  stalking the frog; null when there is none after it. */
   private chaseFrom: number | null = null;
   private readonly otterEdge = new THREE.Vector3();
   /** How much further than the leap goes on its own the otter is carried
@@ -390,7 +406,7 @@ export class Game {
   private stillThere(): boolean {
     return (
       this.on === this.otterIsland &&
-      (this.state === "ready" || this.state === "hop")
+      (this.state === "ready" || this.state === "hop" || this.state === "slide")
     );
   }
 
@@ -404,12 +420,13 @@ export class Game {
     switch (this.otterPhase) {
       case "away": {
         // One jumped clean over — off a toadstool — comes here instead.
+        const here = this.lake.islands[this.on];
         for (const o of this.otterAt) {
-          if (o.island < this.on && this.on < this.lake.islands.length - 1) {
-            o.island = this.on;
+          if (o.step < here.step && here.kind !== "far") {
+            o.step = here.step;
           }
         }
-        const due = this.otterAt.find(o => o.island === this.on);
+        const due = this.otterAt.find(o => o.step === here.step);
         if (
           due &&
           this.state === "ready" &&
@@ -421,12 +438,11 @@ export class Game {
           return;
         }
         // Or one for a frog that has sat too long, wherever it is.
-        const here = this.lake.islands[this.on];
         if (
           this.state === "ready" &&
           this.sat >= this.patience &&
-          this.on > 0 &&
-          this.on < this.lake.islands.length - 1 &&
+          here.kind !== "bank" &&
+          here.kind !== "far" &&
           here.kind !== "toadstool" &&
           otter.ready
         ) {
@@ -751,7 +767,7 @@ export class Game {
     this.otterIsland = index;
     this.otterPhase = "coming";
     if (this.chaseFrom === null) {
-      this.chaseFrom = index;
+      this.chaseFrom = island.step;
       this.hud.say("An otter! Jump!", 2.5);
     } else {
       this.hud.say("It's after you! Jump again!", 2.5);
@@ -869,10 +885,10 @@ export class Game {
     if (this.chaseFrom === null) {
       return true;
     }
+    const here = this.lake.islands[this.on];
     return (
       this.state === "ready" &&
-      (this.on - this.chaseFrom >= OTTER.escapeBy ||
-        this.on >= this.lake.islands.length - 1)
+      (here.step - this.chaseFrom >= OTTER.escapeBy || here.kind === "far")
     );
   }
 
@@ -880,7 +896,8 @@ export class Game {
    *  island the chase went past is gone too, or it would turn up at once. */
   private givesUp(dives = true): void {
     this.chaseFrom = null;
-    this.otterAt = this.otterAt.filter(o => o.island > this.on);
+    const here = this.lake.islands[this.on].step;
+    this.otterAt = this.otterAt.filter(o => o.step > here);
     this.hud.say("You got away!", 2);
     if (dives) {
       this.otterGoes();
@@ -973,27 +990,33 @@ export class Game {
   }
 
   /**
-   * Where the otters will be this game: one or two of them, on islands
-   * picked at random — afresh every game, so it is never the same island
-   * twice running — from `OTTER.from` on and never the far bank, each a
-   * random moment after the frog lands there.
+   * Where the otters will be this game: four to nine of them, at steps
+   * across picked at random — afresh every game, so it is never the same
+   * island twice running — from `OTTER.from` on and never the far bank,
+   * each a random moment after the frog lands there. A step and not an
+   * island, so one comes whichever way the frog goes where the way divides.
    */
-  private pickOtters(): Array<{island: number; after: number; moved: number}> {
+  private pickOtters(): Array<{step: number; after: number; moved: number}> {
     // Not right at the end, so one that has to move on has somewhere to go.
-    const last = this.lake.islands.length - 2 - OTTER.notLast;
+    const last = this.farStep() - 1 - OTTER.notLast;
     const many =
       OTTER.times[0] +
       Math.floor(Math.random() * (OTTER.times[1] - OTTER.times[0] + 1));
-    const picked: Array<{island: number; after: number; moved: number}> = [];
+    const picked: Array<{step: number; after: number; moved: number}> = [];
     for (let tries = 0; picked.length < many && tries < 100; tries++) {
-      const island =
+      const step =
         OTTER.from + Math.floor(Math.random() * (last - OTTER.from + 1));
-      if (picked.some(o => Math.abs(o.island - island) < OTTER.apart)) {
+      if (picked.some(o => Math.abs(o.step - step) < OTTER.apart)) {
         continue;
       }
-      picked.push({island, after: this.otterPause(), moved: 0});
+      picked.push({step, after: this.otterPause(), moved: 0});
     }
     return picked;
+  }
+
+  /** How many jumps across the far bank is. */
+  private farStep(): number {
+    return this.lake.islands[this.lake.islands.length - 1].step;
   }
 
   private otterWait(): number {
@@ -1011,23 +1034,22 @@ export class Game {
    * instead, so a frog that never stops still meets it.
    */
   private otterMovesOn(from: Island): void {
-    const index = this.lake.islands.indexOf(from);
-    const due = this.otterAt.find(o => o.island === index);
+    const due = this.otterAt.find(o => o.step === from.step);
     if (!due || this.otterPhase !== "away") {
       return;
     }
-    const last = this.lake.islands.length - 2;
+    const last = this.farStep() - 1;
     const free: Array<number> = [];
-    for (let i = index + 1; i <= last; i++) {
-      if (!this.otterAt.some(o => o !== due && o.island === i)) {
-        free.push(i);
+    for (let step = from.step + 1; step <= last; step++) {
+      if (!this.otterAt.some(o => o !== due && o.step === step)) {
+        free.push(step);
       }
     }
     if (free.length === 0) {
       // Nowhere further on but the far bank: the very next island, then,
       // or none if this is the last.
-      if (index + 1 <= last) {
-        due.island = index + 1;
+      if (from.step + 1 <= last) {
+        due.step = from.step + 1;
         due.moved++;
         due.after = 0;
       } else {
@@ -1035,7 +1057,7 @@ export class Game {
       }
       return;
     }
-    due.island = free[Math.floor(Math.random() * Math.min(free.length, 4))];
+    due.step = free[Math.floor(Math.random() * Math.min(free.length, 4))];
     due.moved++;
     // A frog that never stops still meets it: moved on once, it comes the
     // moment the frog lands.
@@ -1064,6 +1086,13 @@ export class Game {
     this.boosted = false;
     this.charge = 0;
     this.hop = null;
+    this.slide = null;
+    for (const float of this.floats.values()) {
+      float.tip.set(0, 0);
+      float.spin.set(0, 0);
+      float.bob = 0;
+      float.rise = 0;
+    }
     this.hoops.forEach(resetHoop);
     for (const swarm of this.swarms) {
       swarm.caught = null;
@@ -1160,11 +1189,14 @@ export class Game {
   }
 
   /** Flat, from the island the frog is on to the next one — or from the
-   *  one before, on the last. */
+   *  one before, on the far bank. */
   private wayOn(): THREE.Vector3 {
     const islands = this.lake.islands;
-    const from = islands[Math.min(this.on, islands.length - 2)];
-    const to = islands[Math.min(this.on, islands.length - 2) + 1];
+    let from = islands[this.on];
+    if (from.next.length === 0) {
+      from = islands[islands.findIndex(i => i.next.includes(this.on))];
+    }
+    const to = islands[this.nextFrom(from)];
     return new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize();
   }
 
@@ -1177,9 +1209,145 @@ export class Game {
    *  `JUMP.angle`, landing as high as it left. */
   private launch(range: number): THREE.Vector3 {
     const speed = Math.sqrt((range * JUMP.gravity) / Math.sin(2 * JUMP.angle));
-    return this.forward()
+    const v = this.forward()
       .multiplyScalar(speed * Math.cos(JUMP.angle))
       .setY(speed * Math.sin(JUMP.angle));
+    // Off a floating island that is still rocking, thrown with it: tipped
+    // the way the island is tipped, past where the frog's weight holds it.
+    // The forecast comes through here too, so the ring shows it.
+    const float = this.floats.get(this.on);
+    if (float) {
+      const island = this.lake.islands[this.on];
+      const thrown = float.tip
+        .clone()
+        .sub(
+          new THREE.Vector2(
+            this.pos.x - island.x,
+            this.pos.z - island.z,
+          ).multiplyScalar(WOBBLE.weight),
+        );
+      const angle = thrown.length() * WOBBLE.throws;
+      if (angle > 1e-4) {
+        v.applyAxisAngle(
+          new THREE.Vector3(thrown.y, 0, -thrown.x).normalize(),
+          angle,
+        );
+      }
+    }
+    return v;
+  }
+
+  /**
+   * The floating islands, by index: how far each is tipped and toward
+   * where, as a flat vector whose length is the angle; how fast that is
+   * changing; how far it has bobbed down or up, and how fast. And what was
+   * last shown — with its sway on nobody's account — for standing on.
+   */
+  private readonly floats = new Map<
+    number,
+    {
+      mesh: THREE.Mesh;
+      tip: THREE.Vector2;
+      spin: THREE.Vector2;
+      bob: number;
+      rise: number;
+      phase: number;
+      shownTip: THREE.Vector2;
+      shownBob: number;
+    }
+  >();
+
+  /** Landing on a floating island rocks it: harder the further out from its
+   *  middle, toward that side, a little the way the frog was going, and
+   *  down into the water. */
+  private rock(index: number, way: THREE.Vector3): void {
+    const float = this.floats.get(index);
+    if (!float) {
+      return;
+    }
+    const island = this.lake.islands[index];
+    float.spin.x +=
+      (this.pos.x - island.x) * WOBBLE.kick + way.x * WOBBLE.pushes;
+    float.spin.y +=
+      (this.pos.z - island.z) * WOBBLE.kick + way.z * WOBBLE.pushes;
+    float.rise -= WOBBLE.bobKick;
+    this.splashAt(
+      island.x + (this.pos.x - island.x) * 1.4,
+      island.z + (this.pos.z - island.z) * 1.4,
+      0.4,
+      false,
+    );
+  }
+
+  /** Each floating island on its springs, with the frog's weight on it if
+   *  it is there, and shown so. */
+  private stepFloats(dt: number): void {
+    const t = this.time;
+    for (const [i, float] of this.floats) {
+      const island = this.lake.islands[i];
+      const held = new THREE.Vector2();
+      if (this.on === i && this.state !== "air" && this.state !== "swim") {
+        held
+          .set(this.pos.x - island.x, this.pos.z - island.z)
+          .multiplyScalar(WOBBLE.weight);
+      }
+      const damp = 2 * WOBBLE.settles;
+      float.spin.x +=
+        (-WOBBLE.stiff * (float.tip.x - held.x) - damp * float.spin.x) * dt;
+      float.spin.y +=
+        (-WOBBLE.stiff * (float.tip.y - held.y) - damp * float.spin.y) * dt;
+      float.tip.addScaledVector(float.spin, dt);
+      const tipped = float.tip.length();
+      if (tipped > WOBBLE.most) {
+        // Stopped there, as if it had come up against the water: what was
+        // carrying it further goes, and the rest of its rocking stays.
+        const out = float.tip.clone().divideScalar(tipped);
+        float.tip.multiplyScalar(WOBBLE.most / tipped);
+        const going = float.spin.dot(out);
+        if (going > 0) {
+          float.spin.addScaledVector(out, -going);
+        }
+      }
+      float.rise +=
+        (-WOBBLE.bobStiff * float.bob - 2 * WOBBLE.bobSettles * float.rise) *
+        dt;
+      float.bob += float.rise * dt;
+      float.shownTip.set(
+        float.tip.x + WOBBLE.sways * Math.sin(t * 1.1 + float.phase),
+        float.tip.y + WOBBLE.sways * Math.cos(t * 0.8 + float.phase * 1.3),
+      );
+      float.shownBob =
+        float.bob + WOBBLE.sways * 1.5 * Math.sin(t * 1.4 + float.phase);
+      const angle = float.shownTip.length();
+      if (angle > 1e-5) {
+        float.mesh.quaternion.setFromAxisAngle(
+          new THREE.Vector3(float.shownTip.y, 0, -float.shownTip.x).normalize(),
+          angle,
+        );
+      }
+      float.mesh.position.y = float.shownBob;
+    }
+    // And the frog on one, riding it.
+    if (this.state === "ready" && this.floats.has(this.on)) {
+      this.pos.y = this.standAt(this.on, this.pos.x, this.pos.z);
+    }
+  }
+
+  /** The height of an island's top at a point on it: lower toward the side
+   *  a floating one is tipped to, and up and down as it bobs. */
+  private standAt(index: number, x: number, z: number): number {
+    const island = this.lake.islands[index];
+    const y = topAt(island, Math.hypot(x - island.x, z - island.z));
+    const float = this.floats.get(index);
+    if (!float) {
+      return y;
+    }
+    return (
+      y +
+      float.shownBob -
+      (x - island.x) * float.shownTip.x -
+      (z - island.z) * float.shownTip.y
+    );
   }
 
   private jump(range: number): void {
@@ -1211,8 +1379,7 @@ export class Game {
         return {island, index: i, y: LAKE.top + TOADSTOOL.height, cap: true};
       }
       if (onIsland(island, x, z)) {
-        const d = Math.hypot(x - island.x, z - island.z);
-        return {island, index: i, y: topAt(island, d), cap: false};
+        return {island, index: i, y: this.standAt(i, x, z), cap: false};
       }
     }
     return null;
@@ -1300,14 +1467,15 @@ export class Game {
     // the one it left. Only then does it turn to face the next one by
     // itself; a frog the player has turned round and jumped back keeps
     // facing the way it was pointed.
-    const onwards = index > this.on;
+    const onwards = island.step > this.lake.islands[this.on].step;
     const heading = this.yaw;
+    const across = new THREE.Vector3(this.vel.x, 0, this.vel.z);
     this.pos.y = y;
     this.vel.set(0, 0, 0);
     this.frog.land();
     this.on = index;
-    this.furthest = Math.max(this.furthest, index);
-    this.hud.setAcross(this.furthest / (this.lake.islands.length - 1));
+    this.furthest = Math.max(this.furthest, island.step);
+    this.hud.setAcross(this.furthest / this.farStep());
     if (island.kind === "far") {
       this.state = "done";
       this.hud.setEnd(true, this.points);
@@ -1317,6 +1485,27 @@ export class Game {
     if (island.kind === "mud") {
       footprints(this.prints, this.pos.x, y, this.pos.z, this.yaw);
       this.hud.say("Muddy! Short jumps");
+    }
+    if (island.kind === "wobbly") {
+      this.rock(index, across.clone().normalize());
+      this.hud.say("Wobbly! Wait for it");
+    }
+    if (island.kind === "moss") {
+      // On it goes, the way it was jumping, until it stops or goes in.
+      const speed = Math.min(
+        across.length() * MOSS.keeps,
+        Math.sqrt(2 * MOSS.grip * MOSS.most),
+      );
+      this.slide = {
+        way: across.normalize(),
+        speed,
+        spin: Math.random() < 0.5 ? -1 : 1,
+        onwards,
+        heading,
+      };
+      this.state = "slide";
+      this.hud.say("Slippery!");
+      return;
     }
     if (island.kind === "toadstool") {
       if (cap) {
@@ -1334,11 +1523,57 @@ export class Game {
         return;
       }
     }
-    if (onwards) {
-      this.faceNext();
-    } else {
-      // Back to the way it was facing.
+    this.settle(onwards, heading, island);
+  }
+
+  /** Facing on, by itself, after a jump forwards — and saying so where the
+   *  way divides; after one back, the way it was facing. */
+  private settle(onwards: boolean, heading: number, island: Island): void {
+    if (!onwards) {
       this.faceYaw = heading;
+      return;
+    }
+    this.faceNext();
+    if (island.next.length > 1) {
+      this.hud.say("Two ways to go! Turn to choose", 2.5);
+    }
+  }
+
+  /** A slide on moss, while there is one. */
+  private slide: {
+    way: THREE.Vector3;
+    speed: number;
+    spin: number;
+    onwards: boolean;
+    heading: number;
+  } | null = null;
+
+  /** Sliding across a mossy island, slowing, and into the water if it
+   *  goes off the edge. */
+  private stepSlide(dt: number): void {
+    const slide = this.slide;
+    if (!slide) {
+      this.state = "ready";
+      return;
+    }
+    const island = this.lake.islands[this.on];
+    const move = slide.speed * dt;
+    slide.speed = Math.max(0, slide.speed - MOSS.grip * dt);
+    this.pos.addScaledVector(slide.way, move);
+    this.yaw += slide.spin * MOSS.spins * move;
+    if (!onIsland(island, this.pos.x, this.pos.z)) {
+      this.slide = null;
+      this.splash();
+      return;
+    }
+    this.pos.y = topAt(
+      island,
+      Math.hypot(this.pos.x - island.x, this.pos.z - island.z),
+    );
+    if (slide.speed <= 0) {
+      this.slide = null;
+      this.state = "ready";
+      this.settle(slide.onwards, slide.heading, island);
     }
   }
 
@@ -1349,15 +1584,45 @@ export class Game {
     this.faceNext();
   }
 
-  /** Turns to face the next island — or the one after, off a toadstool —
-   *  by itself; the stick is for fine aim. */
+  /** Turns to face the next island — or the one after, off a toadstool,
+   *  or between the two where the way divides — by itself; the stick is for
+   *  fine aim. */
   private faceNext(): void {
-    const ahead = this.boosted ? 2 : 1;
-    const next =
-      this.lake.islands[
-        Math.min(this.lake.islands.length - 1, this.on + ahead)
-      ];
+    const here = this.lake.islands[this.on];
+    if (here.next.length > 1 && !this.boosted) {
+      // Where the way divides, between the two, so both are in sight and
+      // which to take is the child's to choose.
+      let x = 0;
+      let z = 0;
+      for (const i of here.next) {
+        const yaw = this.yawTo(this.lake.islands[i]);
+        x += Math.sin(yaw);
+        z += Math.cos(yaw);
+      }
+      this.faceYaw = Math.atan2(x, z);
+      return;
+    }
+    let next = here;
+    for (let k = this.boosted ? 2 : 1; k > 0 && next.next.length > 0; k--) {
+      next = this.lake.islands[this.nextFrom(next)];
+    }
     this.faceYaw = this.yawTo(next);
+  }
+
+  /** The island after this one — where the way divides, whichever of the
+   *  two is nearer the way the frog is facing, so it turns the least. */
+  private nextFrom(island: Island): number {
+    let best = island.next[0];
+    let least = Infinity;
+    for (const i of island.next) {
+      let off = this.yawTo(this.lake.islands[i]) - this.yaw;
+      off = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+      if (off < least) {
+        least = off;
+        best = i;
+      }
+    }
+    return best;
   }
 
   /** A short scripted hop, for settling, getting out of the water and
@@ -1732,7 +1997,10 @@ export class Game {
         this.stepAir();
       }
     }
-    if (this.state === "swim") {
+    this.stepFloats(dt);
+    if (this.state === "slide") {
+      this.stepSlide(dt);
+    } else if (this.state === "swim") {
       this.stepSwim(dt);
     } else if (this.state === "hop") {
       this.stepHop(dt);

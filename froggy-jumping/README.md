@@ -64,6 +64,27 @@ before you build it.
 Everything is generated in code where it can be; see the bee game in the repo
 for how far that goes and the patterns to follow.
 
+## The lake
+
+Laid out from a seed in `world/lake.ts`, the same lake every game, every
+island in reach of a full jump from the worst spot on the one before.
+
+Eight islands in, a little over a quarter of the way, the way across divides
+in two, and the frog turns to face between them so both are in sight. The
+left way is all mossy islands: shiny, and the frog slides on the way it was
+jumping when it lands, up to a metre and a half, off the edge if it landed
+near the far side. The right way is all wobbly ones: little floating islands
+that bob, and tip when the frog lands — harder the nearer the edge — and
+throw a jump off course until they settle, which takes about two seconds.
+The landing ring shows where the jump will go. The two ways are as long as
+each other and meet again on one big island; after that a few of each kind
+turn up on the one way to the far bank.
+
+Every island has a `step`, how many jumps from the near bank it is, and the
+islands after it in `next`. The progress bar and the otter go by the step,
+so either way is the same distance across and an otter waiting four jumps on
+is waiting on whichever way the frog takes.
+
 ## The frog model
 
 The frog is `models/bullfrog_swim.glb` — an animated bullfrog with three

@@ -37,6 +37,9 @@ export const TURN = {
 
 /** The lake and the islands across it. */
 export const LAKE = {
+  /** How many jumps it is across, bank to bank, not counting the last onto
+   *  the far bank: where the way divides there are more islands than this,
+   *  but each way is as many jumps as the other. */
   islands: 30,
   seed: 7,
   /** The tops of the islands, above the water. */
@@ -55,6 +58,31 @@ export const LAKE = {
   wanders: 0.75,
   /** How often an island is muddy, and every how many a toadstool grows. */
   muddy: 0.16,
+  /**
+   * Where the way across divides in two, as the island it divides at — a
+   * little over a quarter of the way — and how many islands each of the two
+   * ways is, before they meet again on one island.
+   *
+   * One way is all mossy islands and the other all wobbly ones, but for a
+   * toadstool. After they meet, a few of each turn up anywhere: how often.
+   * Before
+   * the ways part there are none, so the start is only what a child has
+   * already learned.
+   *
+   * How the two ways go: out to either side by up to `spread` radians off
+   * the way across, and back in — `bows` is how much of a half turn the
+   * bend makes over the length of a way, under 1 so that they end still
+   * apart, with the island they meet on between them. And the least open
+   * water between an island on one way and one on the other, so they read
+   * as two ways and not one wide one.
+   */
+  forkAt: 8,
+  branch: 7,
+  mossy: 0.12,
+  wobbly: 0.12,
+  spread: 0.55,
+  bows: 0.85,
+  waysApart: 4,
   toadstoolEvery: 8,
   /** How often the gap after an island has a hoop in it, or flies. */
   hoops: 0.35,
@@ -64,6 +92,56 @@ export const LAKE = {
    *  stays where it lands, and from further back than this a full jump goes
    *  as much further: see `rangeFor` in the game. */
   settle: 0.55,
+} as const;
+
+/**
+ * A mossy island is slippery: the frog lands and goes on sliding the way it
+ * was jumping, and slows to a stop. How much of the jump's speed across it
+ * keeps, and how quickly it slows, in metres a second each second — which
+ * slides a full jump about a metre and a half and a little hop a few
+ * fingers. Land near the far edge and it slides off into the water. The
+ * furthest any slide goes, in metres: a boosted jump off a toadstool is so
+ * fast that it slid off the far side of an island it landed in the middle
+ * of. And how fast it spins as it goes, in radians for each metre it
+ * slides, so a slide looks like one.
+ */
+export const MOSS = {
+  keeps: 0.42,
+  grip: 4,
+  most: 1.5,
+  spins: 0.5,
+} as const;
+
+/**
+ * A wobbly island floats, and tips and bobs. Its tip is an angle in
+ * radians, toward a direction, on a spring that brings it back level: how
+ * stiff, and how quickly it settles — a few seconds, so waiting for it is
+ * a thing you do. How hard landing kicks it: `kick` radians a second for
+ * every metre out from its middle the frog lands, so landing near the edge
+ * rocks it hardest, and `pushes` more the way the frog was jumping, so even
+ * landing in the middle rocks it. The frog's own weight holds it tipped a
+ * little toward wherever it sits. And the most it ever tips: past about
+ * twelve degrees, a frog by its edge was under the water.
+ *
+ * Then it bobbing up and down the same way, and how far it sways by
+ * itself with nobody on it, so you can see it floats before you land.
+ *
+ * Jumping off it while it rocks throws the jump: the jump is tipped
+ * `throws` times as far as the island is tipped, beyond where the frog's
+ * weight holds it. Wait for it to settle and the jump goes straight.
+ */
+export const WOBBLE = {
+  stiff: 22,
+  settles: 0.6,
+  kick: 0.75,
+  pushes: 0.4,
+  weight: 0.025,
+  most: 0.2,
+  bobStiff: 30,
+  bobSettles: 1.6,
+  bobKick: 0.7,
+  sways: 0.025,
+  throws: 2.5,
 } as const;
 
 /**
