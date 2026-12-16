@@ -1367,19 +1367,48 @@ export class Game {
   }
 
   /** What is under a point: the island and the height of what the frog
-   *  would stand on there, or null over open water. */
+   *  would stand on there, or null over open water. With `grace`, an
+   *  island whose edge is no further off than that counts too, at the
+   *  height of its edge, and is marked `edge`. */
   private groundAt(
     x: number,
     z: number,
-  ): {island: Island; index: number; y: number; cap: boolean} | null {
+    grace = 0,
+  ): {
+    island: Island;
+    index: number;
+    y: number;
+    cap: boolean;
+    edge: boolean;
+  } | null {
     const islands = this.lake.islands;
     for (let i = 0; i < islands.length; i++) {
       const island = islands[i];
       if (onCap(island, x, z)) {
-        return {island, index: i, y: LAKE.top + TOADSTOOL.height, cap: true};
+        return {
+          island,
+          index: i,
+          y: LAKE.top + TOADSTOOL.height,
+          cap: true,
+          edge: false,
+        };
       }
       if (onIsland(island, x, z)) {
-        return {island, index: i, y: this.standAt(i, x, z), cap: false};
+        const y = this.standAt(i, x, z);
+        return {island, index: i, y, cap: false, edge: false};
+      }
+    }
+    if (grace > 0) {
+      for (let i = 0; i < islands.length; i++) {
+        const island = islands[i];
+        const a = Math.atan2(z - island.z, x - island.x);
+        const edge = edgeAt(island, a);
+        if (Math.hypot(x - island.x, z - island.z) < edge + grace) {
+          const ex = island.x + Math.cos(a) * edge;
+          const ez = island.z + Math.sin(a) * edge;
+          const y = this.standAt(i, ex, ez);
+          return {island, index: i, y, cap: false, edge: true};
+        }
       }
     }
     return null;
@@ -1400,8 +1429,16 @@ export class Game {
     if (this.vel.y >= 0) {
       return;
     }
-    const ground = this.groundAt(this.pos.x, this.pos.z);
+    const ground = this.groundAt(this.pos.x, this.pos.z, JUMP.grace);
     if (ground && this.pos.y <= ground.y) {
+      if (ground.edge) {
+        // Just past the edge: onto it.
+        const island = ground.island;
+        const a = Math.atan2(this.pos.z - island.z, this.pos.x - island.x);
+        const r = edgeAt(island, a) - JUMP.pulledIn;
+        this.pos.x = island.x + Math.cos(a) * r;
+        this.pos.z = island.z + Math.sin(a) * r;
+      }
       this.land(ground.island, ground.index, ground.y, ground.cap);
     } else if (!ground && this.pos.y <= 0) {
       this.splash();
@@ -1451,6 +1488,7 @@ export class Game {
       const middle = this.pos.clone().setY(this.pos.y + 0.2 * FROG.scale);
       if (middle.distanceTo(swarm.points.position) < FLIES.catches) {
         swarm.caught = 0;
+        this.music.gulp();
         this.score(POINTS.flies, "Yum, flies!");
       }
     }
@@ -1643,6 +1681,7 @@ export class Game {
     this.vel.set(0, 0, 0);
     this.state = "swim";
     this.splashAt(this.pos.x, this.pos.z, 1);
+    this.music.splash();
     this.hud.say("Splash!");
     this.charge = 0;
   }
@@ -1691,8 +1730,15 @@ export class Game {
     const lined = Math.max(0, Math.cos(turn)) ** 2;
     const step = Math.min(d, SWIM.speed * dt * lined);
     const next = this.pos.clone().addScaledVector(facing, step);
-    // And never into one, whatever the steering does.
-    if (!this.inTheWay(next.x, next.z)) {
+    // And never into one, whatever the steering does — but always out of
+    // one: a frog that went in right beside an island starts inside the
+    // margin round it, and refusing every stroke there left it stuck.
+    const blocks = this.inTheWay(next.x, next.z);
+    if (
+      !blocks ||
+      Math.hypot(next.x - blocks.x, next.z - blocks.z) >
+        Math.hypot(this.pos.x - blocks.x, this.pos.z - blocks.z)
+    ) {
       this.pos.copy(next);
     }
     this.pos.y = -SWIM.sinks + Math.sin(this.time * 6) * 0.02;
@@ -2077,7 +2123,7 @@ export class Game {
       Game.fly(p, v);
       path.push(p.clone());
       if (v.y < 0) {
-        landed = this.groundAt(p.x, p.z);
+        landed = this.groundAt(p.x, p.z, JUMP.grace);
         if (landed && p.y <= landed.y) {
           p.y = landed.y;
           break;

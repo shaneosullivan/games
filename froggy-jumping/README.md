@@ -134,6 +134,11 @@ afconvert -f m4af -d aac -b 96000 music.wav src/audio/splash-and-pluck.m4a
 It starts on the first touch, fades in, loops without a gap, goes quiet while
 the page is hidden, and the sound switch in the top right mutes it.
 
+The frog's own noises go through the same audio, so the switch mutes them
+too: a plop and a splash when it lands in the water, and a snap and a gulp
+when it eats flies. Both are made in code in `music.ts`, from a few notes and
+some filtered noise, with no sound files.
+
 ## The otter
 
 The otter is `models/otter_animated.glb` (15 MB, kept out of git like the

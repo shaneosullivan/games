@@ -25,6 +25,14 @@ export const JUMP = {
   /** How much shorter a jump out of the mud is, as a multiple. The island
    *  after a muddy one is always placed inside this. */
   mud: 0.7,
+  /** How far out past an island's edge coming down still counts as landing
+   *  on it, in metres: the frog is pulled in onto the edge. Half on and
+   *  half off is on, to a child — and a frog that went into the water a
+   *  finger's width from an island used to be stuck there, every stroke
+   *  home refused for being too near it. */
+  grace: 0.35,
+  /** How far inside the edge a frog that came down just past it is put. */
+  pulledIn: 0.15,
 } as const;
 
 /** Turning on the stick, in radians a second at a full push. */
@@ -469,6 +477,12 @@ export const WAKE = {
 export const MUSIC = {
   volume: 0.45,
   fadesIn: 1.5,
+} as const;
+
+/** How loud the frog's noises are — the splash and the gulp — out of 1:
+ *  over the music, which they are heard above, but not startling. */
+export const SOUNDS = {
+  volume: 0.55,
 } as const;
 
 /** The camera, behind the frog. */

@@ -1,5 +1,5 @@
 import musicUrl from "../audio/splash-and-pluck.m4a";
-import {MUSIC} from "../config";
+import {MUSIC, SOUNDS} from "../config";
 
 /**
  * The background music, "Splash and Pluck", round and round.
@@ -16,10 +16,19 @@ import {MUSIC} from "../config";
  *
  * The file is AAC: it came as Opus, which an iPad will not play out of an
  * .m4a, and was converted for it. See the README.
+ *
+ * And the frog's own noises — a splash when it goes in the water, a gulp
+ * when it eats flies — through the same context, so the sound switch
+ * hushes them with the music. Made here from noise and a few notes rather
+ * than loaded: each is a few lines and costs the download nothing.
  */
 export class Music {
   private ctx: AudioContext | null = null;
   private gain: GainNode | null = null;
+  /** The noises' own volume, apart from the music's. */
+  private effects: GainNode | null = null;
+  /** A second of white noise, made once, for the splashes. */
+  private noise: AudioBuffer | null = null;
   private muted = false;
 
   constructor() {
@@ -50,6 +59,8 @@ export class Music {
     }
     this.ctx = null;
     this.gain = null;
+    this.effects = null;
+    this.noise = null;
     void ctx.close();
   }
 
@@ -65,6 +76,10 @@ export class Music {
     gain.gain.value = this.muted ? 0 : MUSIC.volume;
     gain.connect(ctx.destination);
     this.gain = gain;
+    const effects = ctx.createGain();
+    effects.gain.value = this.muted ? 0 : SOUNDS.volume;
+    effects.connect(ctx.destination);
+    this.effects = effects;
     void fetch(musicUrl)
       .then(r => r.arrayBuffer())
       .then(bytes => ctx.decodeAudioData(bytes))
@@ -99,5 +114,96 @@ export class Music {
       this.gain.gain.cancelScheduledValues(now);
       this.gain.gain.setTargetAtTime(muted ? 0 : MUSIC.volume, now, 0.08);
     }
+    if (this.ctx && this.effects) {
+      const now = this.ctx.currentTime;
+      this.effects.gain.setTargetAtTime(muted ? 0 : SOUNDS.volume, now, 0.08);
+    }
+  }
+
+  /**
+   * Into the water: a low plop as it breaks the surface, falling in pitch,
+   * and the rush of the splash after it — noise through a filter that
+   * closes as the water settles.
+   */
+  splash(): void {
+    const ctx = this.ctx;
+    const out = this.effects;
+    if (!ctx || !out || this.muted) {
+      return;
+    }
+    const now = ctx.currentTime;
+
+    const plop = ctx.createOscillator();
+    plop.type = "sine";
+    plop.frequency.setValueAtTime(320, now);
+    plop.frequency.exponentialRampToValueAtTime(70, now + 0.16);
+    const plopGain = ctx.createGain();
+    plopGain.gain.setValueAtTime(0.0001, now);
+    plopGain.gain.exponentialRampToValueAtTime(0.9, now + 0.01);
+    plopGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+    plop.connect(plopGain).connect(out);
+    plop.start(now);
+    plop.stop(now + 0.22);
+
+    const rush = ctx.createBufferSource();
+    rush.buffer = this.whiteNoise(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(3200, now + 0.02);
+    filter.frequency.exponentialRampToValueAtTime(300, now + 0.55);
+    const rushGain = ctx.createGain();
+    rushGain.gain.setValueAtTime(0.0001, now);
+    rushGain.gain.exponentialRampToValueAtTime(0.5, now + 0.04);
+    rushGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+    rush.connect(filter).connect(rushGain).connect(out);
+    rush.start(now);
+    rush.stop(now + 0.62);
+  }
+
+  /**
+   * Flies eaten: a quick wet snap and then a gulp — two short notes, the
+   * second sliding down, as a cartoon frog swallows.
+   */
+  gulp(): void {
+    const ctx = this.ctx;
+    const out = this.effects;
+    if (!ctx || !out || this.muted) {
+      return;
+    }
+    const now = ctx.currentTime;
+    const note = (
+      at: number,
+      from: number,
+      to: number,
+      long: number,
+      loud: number,
+    ): void => {
+      const osc = ctx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(from, now + at);
+      osc.frequency.exponentialRampToValueAtTime(to, now + at + long);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now + at);
+      gain.gain.exponentialRampToValueAtTime(loud, now + at + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + long);
+      osc.connect(gain).connect(out);
+      osc.start(now + at);
+      osc.stop(now + at + long + 0.02);
+    };
+    // The snap of the tongue, then the swallow.
+    note(0, 900, 1500, 0.05, 0.5);
+    note(0.09, 520, 180, 0.16, 0.8);
+  }
+
+  private whiteNoise(ctx: AudioContext): AudioBuffer {
+    if (!this.noise) {
+      const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      this.noise = buffer;
+    }
+    return this.noise;
   }
 }
