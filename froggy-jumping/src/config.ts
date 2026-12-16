@@ -124,7 +124,8 @@ export const MOSS = {
  * twelve degrees, a frog by its edge was under the water.
  *
  * Then it bobbing up and down the same way, and how far it sways by
- * itself with nobody on it, so you can see it floats before you land.
+ * itself with nobody on it: barely, so a wobbly island is hard to tell
+ * from any other until the frog has landed on it.
  *
  * Jumping off it while it rocks throws the jump: the jump is tipped
  * `throws` times as far as the island is tipped, beyond where the frog's
@@ -140,7 +141,7 @@ export const WOBBLE = {
   bobStiff: 30,
   bobSettles: 1.6,
   bobKick: 0.7,
-  sways: 0.025,
+  sways: 0.006,
   throws: 2.5,
 } as const;
 

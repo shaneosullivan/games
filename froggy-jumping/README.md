@@ -71,11 +71,14 @@ island in reach of a full jump from the worst spot on the one before.
 
 Eight islands in, a little over a quarter of the way, the way across divides
 in two, and the frog turns to face between them so both are in sight. The
-left way is all mossy islands: shiny, and the frog slides on the way it was
-jumping when it lands, up to a metre and a half, off the edge if it landed
-near the far side. The right way is all wobbly ones: little floating islands
-that bob, and tip when the frog lands — harder the nearer the edge — and
-throw a jump off course until they settle, which takes about two seconds.
+left way is all mossy islands: the frog slides on the way it was jumping
+when it lands, up to a metre and a half, off the edge if it landed near the
+far side. The right way is all wobbly ones: floating islands that tip and bob
+when the frog lands — harder the nearer the edge — and throw a jump off
+course until they settle, which takes about two seconds. Both look nearly
+like any other island, on purpose: a few darker patches of moss with a
+faint sheen, and a sway you have to look for, so what an island is comes as
+a surprise when you land.
 The landing ring shows where the jump will go. The two ways are as long as
 each other and meet again on one big island; after that a few of each kind
 turn up on the one way to the far bank.

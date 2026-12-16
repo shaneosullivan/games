@@ -14,12 +14,12 @@ import {type Island, edgeAt, seeded} from "./lake";
 
 const GRASS = [0x4f7f2e, 0x5d8c34, 0x6a9a3c, 0x46722a];
 const MUD = [0x4a3424, 0x553b28, 0x3f2c1f];
-/** Moss: a deep wet green, brighter than the grass so it reads as a
- *  different thing to land on, and smooth — no tufts. */
-const MOSS = [0x1f8a4c, 0x26975a, 0x1b7a42, 0x2ea463];
-/** A floating island: a mat of pale yellow-green weed, not grass on rock. */
-const FLOAT = [0xa9b84a, 0xb7c457, 0x98aa3e, 0xc2c766];
-const ROOTS = [0x5b4a2c, 0x4d3f26, 0x66532f];
+/** Patches of moss in a mossy island's grass: only a shade cooler and
+ *  darker than the grass round them, so a mossy island is hard to tell
+ *  from any other until the frog is sliding on it. */
+const MOSS = [0x3c7a3a, 0x42823f, 0x386f35];
+/** How much of a mossy island's top is moss, and not grass. */
+const MOSSY = 0.3;
 const ROCK = [0x6f665a, 0x7d7466, 0x5e564c];
 const WET = 0x2f2a24;
 
@@ -33,19 +33,36 @@ const mud = new THREE.MeshStandardMaterial({
   roughness: 0.32,
 });
 
-/** Moss shines like mud does, and more: it is the slippery one. */
+/** Moss is a little damp: a faint sheen the grass does not have, and
+ *  nothing like the shine of the mud. */
 const moss = new THREE.MeshStandardMaterial({
   vertexColors: true,
-  roughness: 0.22,
+  roughness: 0.72,
+});
+
+const tuftShape = tuft();
+const tuftColour = new THREE.MeshStandardMaterial({
+  color: 0x587f2c,
+  roughness: 1,
+});
+const reedShape = new THREE.CylinderGeometry(0.012, 0.03, 1, 5);
+const reedColour = new THREE.MeshStandardMaterial({
+  color: 0x7d8a3c,
+  roughness: 0.9,
+});
+const stoneShape = new THREE.IcosahedronGeometry(1, 1);
+const stoneColour = new THREE.MeshStandardMaterial({
+  color: 0x77716a,
+  roughness: 0.9,
 });
 
 /**
  * Every island, and back each one's own mesh, by index — so a floating one
  * can be tipped and bobbed as a whole.
  *
- * Nothing that stands on a floating island is laid in the shared instanced
- * meshes, which cannot move with it: no tufts, no stones at its edge, no
- * reeds round it. A floating mat of weed has none of those anyway.
+ * A floating island looks like any other: the tufts, stones and reeds of
+ * the rest are each one mesh for the whole lake, but a floating one's are
+ * its own, hung on it, so they tip and bob with it.
  */
 export function makeIslands(
   scene: THREE.Scene,
@@ -58,6 +75,13 @@ export function makeIslands(
   const reeds: Array<THREE.Matrix4> = [];
   const stones: Array<THREE.Matrix4> = [];
   for (const island of islands) {
+    const floats = island.kind === "wobbly";
+    const own = {
+      tufts: [] as Array<THREE.Matrix4>,
+      reeds: [] as Array<THREE.Matrix4>,
+      stones: [] as Array<THREE.Matrix4>,
+    };
+    const into = floats ? own : {tufts, reeds, stones};
     const mesh = new THREE.Mesh(
       body(island, rng),
       island.kind === "mud" ? mud : island.kind === "moss" ? moss : grass,
@@ -69,9 +93,6 @@ export function makeIslands(
     // into the shadow map was most of what the shadows cost.
     mesh.receiveShadow = true;
     group.add(mesh);
-    if (island.kind === "wobbly") {
-      continue;
-    }
 
     // Reeds standing in the shallows round the edge, in clumps.
     const clumps = Math.round(island.r * 1.3);
@@ -82,7 +103,7 @@ export function makeIslands(
         const ra = a + (rng() - 0.5) * 0.25;
         const rr = out + (rng() - 0.5) * 0.5;
         const tall = 0.8 + rng() * 0.9;
-        reeds.push(
+        into.reeds.push(
           new THREE.Matrix4().compose(
             new THREE.Vector3(
               island.x + Math.cos(ra) * rr,
@@ -102,7 +123,7 @@ export function makeIslands(
       const a = rng() * Math.PI * 2;
       const out = edgeAt(island, a) * (0.95 + rng() * 0.15);
       const s = 0.2 + rng() * 0.35;
-      stones.push(
+      into.stones.push(
         new THREE.Matrix4().compose(
           new THREE.Vector3(
             island.x + Math.cos(a) * out,
@@ -117,13 +138,13 @@ export function makeIslands(
       );
     }
     // Tufts of longer grass on top, not on the mud.
-    if (island.kind !== "mud" && island.kind !== "moss") {
+    if (island.kind !== "mud") {
       const many = Math.round(island.r * island.r * 2.2);
       for (let k = 0; k < many; k++) {
         const a = rng() * Math.PI * 2;
         const d = Math.sqrt(rng()) * edgeAt(island, a) * 0.9;
         const s = 0.6 + rng() * 0.7;
-        tufts.push(
+        into.tufts.push(
           new THREE.Matrix4().compose(
             new THREE.Vector3(
               island.x + Math.cos(a) * d,
@@ -137,6 +158,18 @@ export function makeIslands(
           ),
         );
       }
+    }
+    if (floats) {
+      // From the lake's frame into the island's own.
+      const home = new THREE.Matrix4().makeTranslation(-island.x, 0, -island.z);
+      for (const m of [...own.tufts, ...own.reeds, ...own.stones]) {
+        m.premultiply(home);
+      }
+      mesh.add(
+        instanced(tuftShape, tuftColour, own.tufts),
+        instanced(reedShape, reedColour, own.reeds),
+        instanced(stoneShape, stoneColour, own.stones),
+      );
     }
     if (island.kind === "toadstool") {
       group.add(toadstool(island));
@@ -155,21 +188,9 @@ export function makeIslands(
     }
   }
   group.add(
-    instanced(
-      tuft(),
-      new THREE.MeshStandardMaterial({color: 0x587f2c, roughness: 1}),
-      tufts,
-    ),
-    instanced(
-      new THREE.CylinderGeometry(0.012, 0.03, 1, 5),
-      new THREE.MeshStandardMaterial({color: 0x7d8a3c, roughness: 0.9}),
-      reeds,
-    ),
-    instanced(
-      new THREE.IcosahedronGeometry(1, 1),
-      new THREE.MeshStandardMaterial({color: 0x77716a, roughness: 0.9}),
-      stones,
-    ),
+    instanced(tuftShape, tuftColour, tufts),
+    instanced(reedShape, reedColour, reeds),
+    instanced(stoneShape, stoneColour, stones),
   );
   scene.add(group);
   return meshes;
@@ -191,21 +212,12 @@ export function topAt(island: Island, d: number): number {
 function body(island: Island, rng: () => number): THREE.BufferGeometry {
   const rings = 7;
   const round = 64;
-  // A floating island is a mat, not a rock standing on the bottom.
-  const floats = island.kind === "wobbly";
-  const deep = floats ? -0.3 : -1.2;
+  const deep = -1.2;
   const positions: Array<number> = [];
   const colours: Array<number> = [];
   const index: Array<number> = [];
   const colour = new THREE.Color();
-  const shades =
-    island.kind === "mud"
-      ? MUD
-      : island.kind === "moss"
-        ? MOSS
-        : floats
-          ? FLOAT
-          : GRASS;
+  const shades = island.kind === "mud" ? MUD : GRASS;
   // Rings from the middle of the top out to the edge, then down the side.
   // Each ring is a list of points round; a ring of one is the middle.
   const ringAt = (k: number): {out: number; y: number; side: boolean} => {
@@ -231,15 +243,19 @@ function body(island: Island, rng: () => number): THREE.BufferGeometry {
       } else {
         const t = (k - rings) / sides;
         y = -t * (LAKE.top - deep) + (rng() - 0.5) * 0.08;
-        // Rock flares out under the water; a mat tucks in under itself.
-        d = edge * (floats ? 1 - t * 0.08 : 1 + t * 0.25) * rough;
+        d = edge * (1 + t * 0.25) * rough;
       }
       positions.push(Math.cos(a) * d, y + LAKE.top, Math.sin(a) * d);
       const height = y + LAKE.top;
       if (!side && out < 0.97) {
-        colour.setHex(shades[Math.floor(rng() * shades.length)]);
-      } else if (floats) {
-        colour.setHex(ROOTS[Math.floor(rng() * ROOTS.length)]);
+        // Moss grows in patches, not specks: where two slow waves, round
+        // and out, are both high.
+        const [p, q] = island.wobble;
+        const patch =
+          island.kind === "moss" &&
+          Math.sin(2 * a + p) * Math.sin(out * 6 + q) > 1 - 2 * MOSSY;
+        const from = patch ? MOSS : shades;
+        colour.setHex(from[Math.floor(rng() * from.length)]);
       } else if (height > 0.12) {
         colour.setHex(ROCK[Math.floor(rng() * ROCK.length)]);
       } else {
