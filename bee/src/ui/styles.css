@@ -956,6 +956,17 @@ body {
   color: #8b98a3;
 }
 
+/* What there is to look at while the models arrive; see main.ts. */
+.loading {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+}
+
 .card .ghost {
   margin-top: 10px;
   background: none;

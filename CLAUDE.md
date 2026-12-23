@@ -9,7 +9,8 @@ Static web games plus the generated gallery that publishes them. See
 bee/            Bee Quest. Self-contained npm project, own deps, own dev server.
   src/config.ts     every tunable number in the game
   src/core/         loop, input, save, audio, rng, zoom lock, viewport fit, update check
-  src/render/       stage, materials, camera rig, procedural geometry
+  models/           Blender scripts that sculpt the characters and scenery
+  src/render/       stage, materials, camera rig, model loader, geometry
   src/entities/     bee/wasp/bear actors, flower field, baby ring, dance mat, honey jar
   src/levels/       the Level interface, one file per level, the map's lands
   src/ui/           HUD, overlays, sliding puzzle, stylesheet
@@ -85,6 +86,7 @@ npm run lint                     # eslint .  (--fix with npm run lint:fix)
 
 npm --prefix bee run dev         # dev server on :5173, hot reload
 npm --prefix bee run typecheck   # tsc --noEmit
+npm --prefix bee run models      # rebuild the 3D models (needs Blender)
 npm --prefix bee run build       # typechecks, then one self-contained dist/index.html
 
 npm --prefix site run build      # every game, then the gallery, into site/dist
@@ -145,9 +147,12 @@ with `ctx.placeBee()`, and can take the camera with `ctx.setCameraCinematic()`.
 The simulation is fixed-timestep (`SIM.step`, 1/60) and the render interpolates
 between steps, so actors keep a `prevPosition` and a `render(alpha)`.
 
-All 3D assets are generated in code — merged primitives with vertex colours,
-toon-shaded, one draw call per assembly. There are no model files, no rigs and
-no textures beyond the map and the two framed pictures.
+The characters, the hive, the trees and the flowers are sculpted by the Blender
+scripts in `bee/models/` into one checked-in `bee-models.glb`; the rest is merged
+primitives built in code. All of it is vertex-coloured and toon-shaded, one draw
+call per part, with no rigs. To change a model, edit the Python and run
+`npm --prefix bee run models` — never the `.glb`. The budgets are in
+[bee/README.md § The models](bee/README.md#the-models).
 
 **Before changing anything in `bee/`, read
 [bee/README.md § Architecture](bee/README.md#architecture).** It is a list of

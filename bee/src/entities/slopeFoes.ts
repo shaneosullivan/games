@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {ASCENT as A, ASCENT_PALETTE as P} from "../config";
 import {paint, vertexToon} from "../render/materials";
+import {modelGeometry} from "../render/models";
 
 /** A cone's own axis in three, which is what a flame is aimed from. */
 const UP = new THREE.Vector3(0, 1, 0);
@@ -79,7 +80,8 @@ export function createFoeKit(): FoeKit {
   const kit: FoeKit = {
     material,
     rock: rockGeometry(),
-    wasp: waspGeometry(),
+    // Shared with every other kit, so it is not this one's to dispose of.
+    wasp: modelGeometry("foeWasp"),
     frog: frogGeometry(),
     can: canGeometry(),
     moss: mossGeometry(),
@@ -89,7 +91,6 @@ export function createFoeKit(): FoeKit {
     dispose() {
       for (const geo of [
         kit.rock,
-        kit.wasp,
         kit.frog,
         kit.can,
         kit.moss,
@@ -122,29 +123,29 @@ function rockGeometry(): THREE.BufferGeometry {
   return merge(parts);
 }
 
-/** A wasp, seen from behind and above: body, stripes, wings. */
-function waspGeometry(): THREE.BufferGeometry {
-  const parts: Array<THREE.BufferGeometry> = [];
-  const body = new THREE.SphereGeometry(0.62, 10, 8);
-  body.scale(0.85, 0.7, 1.25);
-  parts.push(paint(body, P.wasp));
-  for (const z of [-0.15, 0.3]) {
-    const stripe = new THREE.TorusGeometry(0.5, 0.13, 6, 12);
-    stripe.rotateX(Math.PI / 2);
-    stripe.scale(0.9, 1, 0.9);
-    stripe.translate(0, 0, z);
-    parts.push(paint(stripe, P.waspDark));
+/**
+ * The painted frog, with crisp eyes laid over his painted ones.
+ *
+ * In the same mesh, so that he stays one draw call. See frog_pupils in
+ * bee/models/characters.py. Takes over the geometry it is given.
+ */
+export function withBrightEyes(
+  frog: THREE.BufferGeometry,
+): THREE.BufferGeometry {
+  const eyes = modelGeometry("frogPupils").toNonIndexed();
+  // The library packs normals and colours into small integers and the frog
+  // doesn't, and a merge refuses to mix the two.
+  for (const name of ["normal", "color"]) {
+    const packed = eyes.getAttribute(name);
+    const loose = new Float32Array(packed.count * 3);
+    for (let i = 0; i < packed.count; i++) {
+      loose[i * 3] = packed.getX(i);
+      loose[i * 3 + 1] = packed.getY(i);
+      loose[i * 3 + 2] = packed.getZ(i);
+    }
+    eyes.setAttribute(name, new THREE.BufferAttribute(loose, 3));
   }
-  const head = new THREE.SphereGeometry(0.34, 8, 6);
-  head.translate(0, 0.05, -0.78);
-  parts.push(paint(head, P.waspDark));
-  for (const side of [-1, 1]) {
-    const wing = new THREE.SphereGeometry(0.5, 8, 5);
-    wing.scale(1.5, 0.1, 0.72);
-    wing.translate(side * 0.85, 0.3, 0.1);
-    parts.push(paint(wing, 0xeaf7ff));
-  }
-  return merge(parts);
+  return merge([frog, eyes]);
 }
 
 /** A fat frog sitting on the slope, facing down it at her. */

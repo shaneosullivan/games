@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   MAZE,
   MAZE_PALETTE as P,
@@ -18,7 +17,8 @@ import {
   WEST,
   type Maze,
 } from "../../levels/maze";
-import {paint, solidToon, vertexToon} from "../materials";
+import {petalToon, solidToon, vertexToon} from "../materials";
+import {modelGeometry} from "../models";
 import {fadeInFront} from "../../../../shared/fadeInFront";
 import {createFlowerGeometry} from "./flower";
 import leaf1Url from "../../assets/leaf1.png";
@@ -118,7 +118,7 @@ export function createMazeScene(maze: Maze, rng: Rng): MazeScene {
 
   // ---- the walls ---------------------------------------------------------
   const spots = wallTreeSpots(maze, originX, originZ, rng);
-  const treeGeo = createMazeTree();
+  const treeGeo = modelGeometry("mazeTree");
   const treeFade = fadeInFront(vertexToon(), {
     band: MAZE.fadeBand,
     cutoff: MAZE.fadeCutoff,
@@ -148,7 +148,7 @@ export function createMazeScene(maze: Maze, rng: Rng): MazeScene {
 
   // ---- the hedge between the trunks --------------------------------------
   const bushSpots = wallBushSpots(maze, originX, originZ, rng);
-  const bushGeo = createBush();
+  const bushGeo = modelGeometry("hedge");
   const bushFade = fadeInFront(vertexToon(), {
     band: MAZE.fadeBand,
     cutoff: MAZE.fadeCutoff,
@@ -244,8 +244,8 @@ export function createMazeScene(maze: Maze, rng: Rng): MazeScene {
     const base = new THREE.Group();
     base.position.copy(tmp);
     base.scale.setScalar(stand);
-    const stemMesh = new THREE.Mesh(geo.stem, vertexToon());
-    const headMesh = new THREE.Mesh(geo.head, vertexToon());
+    const stemMesh = new THREE.Mesh(geo.stem, petalToon());
+    const headMesh = new THREE.Mesh(geo.head, petalToon());
     // The head is authored about its own centre, not at the top of the stem —
     // the meadow lifts it to `headHeight` in its own instance matrix and so
     // must this. Parented at zero it sits in the ground, petals down.
@@ -440,8 +440,6 @@ export function createMazeScene(maze: Maze, rng: Rng): MazeScene {
     },
 
     dispose() {
-      treeGeo.dispose();
-      bushGeo.dispose();
       leafGeo.dispose();
       for (const mesh of leafKinds) {
         const material = mesh.material as THREE.MeshBasicMaterial;
@@ -607,61 +605,6 @@ function wallBushSpots(
   }
 
   return out;
-}
-
-/** One bush: stacked blobs, widest low down, so a run of them reads as hedge. */
-function createBush(): THREE.BufferGeometry {
-  const parts: Array<THREE.BufferGeometry> = [];
-  const {bushRadius: r, bushHeight: h} = MAZE;
-
-  for (const [y, size, tone] of [
-    [h * 0.24, r, P.bushDark],
-    [h * 0.52, r * 0.95, P.bush],
-    [h * 0.78, r * 0.78, P.bushLight],
-    [h * 0.95, r * 0.5, P.bush],
-  ] as const) {
-    const blob = new THREE.IcosahedronGeometry(size, 1);
-    // Squashed and a little wider than tall, which is what makes a row of them
-    // meet each other instead of reading as a line of separate shrubs.
-    blob.scale(1, 0.78, 1);
-    blob.translate(0, y, 0);
-    parts.push(paint(blob, tone));
-  }
-
-  const geo = mergeGeometries(parts, false);
-  if (!geo) {
-    throw new Error("maze: bush merge failed");
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/** One tree: a bare trunk with the canopy well above the shot. */
-function createMazeTree(): THREE.BufferGeometry {
-  const parts: Array<THREE.BufferGeometry> = [];
-  const {trunkRadius: r, canopyBase, canopyRadius} = MAZE;
-
-  const trunk = new THREE.CylinderGeometry(r * 0.8, r * 1.35, canopyBase, 7);
-  trunk.translate(0, canopyBase / 2, 0);
-  parts.push(paint(trunk, P.bark));
-
-  for (const [y, size, tone] of [
-    [canopyBase, canopyRadius, P.canopy],
-    [canopyBase + 1.5, canopyRadius * 0.78, P.canopyDark],
-    [canopyBase + 2.6, canopyRadius * 0.5, P.canopy],
-  ] as const) {
-    const blob = new THREE.IcosahedronGeometry(size, 1);
-    blob.scale(1, 0.8, 1);
-    blob.translate(0, y, 0);
-    parts.push(paint(blob, tone));
-  }
-
-  const geo = mergeGeometries(parts, false);
-  if (!geo) {
-    throw new Error("maze: tree merge failed");
-  }
-  geo.computeVertexNormals();
-  return geo;
 }
 
 /** A glowing ring on the ground where the maze lets you out. */

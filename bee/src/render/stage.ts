@@ -22,7 +22,7 @@ export const MEADOW_ENV: EnvironmentSettings = {
   fogNear: RENDER.fogNear,
   fogFar: RENDER.fogFar,
   hemiSky: 0xdff3ff,
-  hemiGround: 0x6b9c58,
+  hemiGround: 0xa3b184,
   hemiIntensity: 1.15,
   sunColor: 0xfff4d6,
   sunIntensity: 1.5,
@@ -95,9 +95,9 @@ export const LAIR_ENV: EnvironmentSettings = {
   fogFar: 240,
   hemiSky: 0xdfe4ff,
   hemiGround: 0x6f6884,
-  hemiIntensity: 1.7,
+  hemiIntensity: 1.05,
   sunColor: 0xfff0d8,
-  sunIntensity: 1.15,
+  sunIntensity: 1.0,
   sunOffset: [6, 20, 26],
 };
 
@@ -187,8 +187,8 @@ export function createStage(host: HTMLElement): Stage {
     stencil: false,
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = RENDER.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 

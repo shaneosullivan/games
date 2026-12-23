@@ -4,6 +4,7 @@ import {Rng} from "../core/rng";
 import {aimInstruction} from "../core/pointerAim";
 import {
   createFoeKit,
+  withBrightEyes,
   Seeds,
   type Foe,
   type FoeKit,
@@ -153,7 +154,7 @@ export class AscentLevel implements Level {
           return;
         }
         this.kit.frog.dispose();
-        this.kit.frog = geo;
+        this.kit.frog = withBrightEyes(geo);
       })
       .catch(() => {
         // The hand-built frog is already in the kit and will do.

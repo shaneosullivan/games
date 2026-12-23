@@ -230,11 +230,11 @@ arriving in three seconds, and a shot that only showed the row she was on
 would hide the whole decision.
 
 **The frogs and the crocodiles are model files, not built in code.**
-`src/assets/islands/frog1.glb` and `croc1.glb` — nearly everything else in the
-repo is generated in code, and what earns these the exception is that they are
-what you look at most in this level: hand-built lozenges are fine for water and
-banks and not for the animals trying to eat you. (There is one more model file,
-`mrfrog.glb`, the frog on the Mouldy Mountain — see level 9.)
+`src/assets/islands/frog1.glb` and `croc1.glb` — they are what you look at most
+in this level, and hand-built lozenges are fine for water and banks and not for
+the animals trying to eat you. (`mrfrog.glb`, the frog on the Mouldy Mountain,
+is another — see level 9 — and the game's own characters are in
+[The models](#the-models).)
 
 Both are put into the level's terms on load, by `render/geometry/islandModels.ts`
 rather than by hand: measured, scaled so the longest axis is the length the
@@ -515,13 +515,73 @@ Two things to know if you change the build:
   Add to Home Screen from the `apple-mobile-web-app-*` metas, so this is only
   for other browsers and degrades harmlessly if one rejects a data manifest.
 
+## The models
+
+```bash
+npm --prefix bee run models    # rebuild bee-models.glb, about five seconds
+```
+
+That needs Blender on the path, and nobody else does: the `.glb` is checked in.
+The scripts in `models/` describe each shape as a smooth field, cut a mesh out
+of it, thin that to a budget, then paint colour and soft shadow into the
+vertices.
+
+```
+models/
+  kit.py           the tools: sculpt, tube, eye, fur, leaves, bake, write_glb
+  characters.py    bee, queen, babies, wasps, bear, ant, rabbit, goat
+  nature.py        bee tree, hive, trees, hedges, flowers, jar, comb
+  build.py         runs both and writes the file
+  preview.html     a turntable, for looking at one without playing to it
+```
+
+With the dev server up, `/models/preview.html?show=bee,wasp&turn=35&pitch=0.3`
+puts models side by side. Adding one means a function in the Python and a name
+in `ModelName` in `render/models.ts`.
+
+**The budget is spent where the camera is.** This has to run on an old iPad, so
+what matters is triangles times how many are on screen:
+
+| Model                        | Triangles | On screen           |
+| ---------------------------- | --------- | ------------------- |
+| bee, queen, wasp             | 5–6k      | one                 |
+| bear, all its pieces         | about 11k | one                 |
+| bee tree                     | 7.5k      | one                 |
+| baby bee, ant, mountain wasp | 1–2k      | a handful to dozens |
+| rabbit, goat                 | 3–4.5k    | about ten           |
+| meadow trees                 | under 1k  | dozens              |
+| flower heads                 | 300–500   | dozens              |
+| bush, hedge, maze tree       | 180–250   | hundreds            |
+| grass tuft                   | 24        | hundreds            |
+
+**Count the shadow pass too.** `renderer.info` leaves it out, and everything
+that casts is drawn twice. Counted at the WebGL calls, two seconds into each
+level, against the hand-built shapes these replaced:
+
+| Level           | 1    | 2    | 3    | 4   | 5    | 6   | 7   | 8    | 9    | 10   |
+| --------------- | ---- | ---- | ---- | --- | ---- | --- | --- | ---- | ---- | ---- |
+| Triangles, then | 264k | 60k  | 269k | 47k | 725k | 37k | 59k | 112k | 93k  | 119k |
+| Triangles, now  | 237k | 121k | 271k | 75k | 371k | 42k | 65k | 133k | 112k | 124k |
+| Draws, then     | 71   | 95   | 89   | 23  | 30   | 33  | 91  | 91   | 70   | 23   |
+| Draws, now      | 72   | 74   | 79   | 24  | 18   | 23  | 69  | 81   | 60   | 13   |
+
+The woods paid for the rest: their hedges no longer cast shadows, and trails
+draw only the motes in use (`mesh.count`) rather than a full pool scaled to
+nothing.
+
+Two seconds in is not level 10's worst moment, because everything the ball
+catches stays on it. With every rabbit and goat on the hill caught it reaches
+about 320k triangles by the bottom, which is why they stop casting shadows of
+their own once they are stuck.
+
 ## Architecture
 
 ```
 src/
   config.ts        every tunable number: flight, camera, quotas, palette
   core/            loop (fixed 60Hz sim + interpolated render), input, save, audio, rng, pointer aim
-  render/          stage, toon materials, camera rig, procedural geometry, glb model loader
+  render/          stage, toon materials, camera rig, models.ts (the sculpted models),
+                   and geometry/, which arranges them and builds the rest in code
   entities/        bee + wasp + baby actors, flower field, baby ring, slope foes, roll items
   levels/          Level interface + the ten levels + the shared lands/map data
   fx/              shared particle pool (pollen motes, fireworks)
@@ -531,12 +591,21 @@ src/
 
 Things worth knowing before changing anything:
 
-- **Almost all 3D assets are generated in code** — no rigs, no textures, and
-  only three model files (the two Silent Islands animals and the Mouldy Mountain
-  frog). A bee is merged primitives with vertex colours; flowers are lathed
-  petal rings. Look in `src/render/geometry/`. Every prop is merged into a single
-  vertex-coloured mesh so the whole meadow is ~27 draw calls, and the loaded
-  models are baked down to the same one-mesh, vertex-coloured, toon-shaded form.
+- **The characters and the scenery are sculpted; the rest is built in code.**
+  Bees, wasps, bear, ants, hive, trees, hedges, flowers and jars come out of
+  one file, `src/assets/models/bee-models.glb`, fetched by `render/models.ts`
+  before the Game is constructed. See [The models](#the-models). The animals on
+  the islands and the mountain's frog are files of their own; the cave, the
+  slopes and most props are merged primitives in `src/render/geometry/`.
+  Either way it is vertex colours, no textures, no rigs, one draw call a part.
+- **Geometry from `modelGeometry()` is shared.** Everything wearing a model
+  wears the same object, so clone it before changing it and never dispose of
+  it: a level that tidied up "its" wasp would take everybody's.
+- **`paint()` takes an ordinary hex colour and converts it once.** `THREE.Color`
+  has already made it linear. Converting again is what turned the bark, the
+  bear and the wasp nearly black, and tuning the palette to suit hid it.
+- **Tone mapping is Neutral, not ACES.** ACES pulls bright gold towards olive,
+  and this is a game about a gold bee. `RENDER.exposure` goes with it.
 - **The simulation is fixed-timestep** (`SIM.step`, 1/60s) with interpolated
   rendering, so flight feels identical on a 60Hz and a 120Hz display.
 - **Input is camera-relative**, and the camera's yaw slowly follows the bee's

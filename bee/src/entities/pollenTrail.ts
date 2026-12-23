@@ -16,7 +16,6 @@ export class PollenTrail {
   readonly mesh: THREE.InstancedMesh;
 
   private cursor = 0;
-  private live = 0;
   private readonly last = new THREE.Vector3();
   private started = false;
   private readonly dummy = new THREE.Object3D();
@@ -29,19 +28,11 @@ export class PollenTrail {
     this.reset();
   }
 
-  /** Wipe the trail. Instances are parked at zero scale, not deleted. */
+  /** Wipe the trail. Only the crumbs she has dropped are ever drawn. */
   reset(): void {
     this.cursor = 0;
-    this.live = 0;
     this.started = false;
-    this.dummy.position.set(0, -1000, 0);
-    this.dummy.rotation.set(0, 0, 0);
-    this.dummy.scale.setScalar(0.0001);
-    this.dummy.updateMatrix();
-    for (let i = 0; i < this.mesh.count; i++) {
-      this.mesh.setMatrixAt(i, this.dummy.matrix);
-    }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.count = 0;
   }
 
   /**
@@ -73,7 +64,7 @@ export class PollenTrail {
     this.dummy.updateMatrix();
     this.mesh.setMatrixAt(this.cursor, this.dummy.matrix);
     this.mesh.instanceMatrix.needsUpdate = true;
-    this.cursor = (this.cursor + 1) % this.mesh.count;
-    this.live = Math.min(this.live + 1, this.mesh.count);
+    this.mesh.count = Math.max(this.mesh.count, this.cursor + 1);
+    this.cursor = (this.cursor + 1) % MAZE.crumbCount;
   }
 }

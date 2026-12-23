@@ -4,11 +4,14 @@ import {aimInstruction} from "../core/pointerAim";
 import {Rng} from "../core/rng";
 import {
   createRollKit,
+  strideLegs,
+  type RollItem,
   type RollKind,
   type RollKit,
 } from "../entities/rollItems";
 import {FIREWORK_PALETTE} from "../../../shared/particles";
 import {createBear, type BearModel} from "../render/geometry/bear";
+import {isModelGeometry} from "../render/models";
 import {
   createCage,
   createDescent,
@@ -36,6 +39,8 @@ interface ItemSpec {
 interface Item {
   kind: RollKind | "bear";
   group: THREE.Group;
+  /** The parts of it that move. Absent for the bear, who moves himself. */
+  parts?: RollItem;
   x: number;
   z: number;
   radius: number;
@@ -311,9 +316,9 @@ export class DescentLevel implements Level {
     ctx.bee.setScale(1);
   }
 
-  /** Geometry owned by the kit, which disposes of it itself. */
+  /** Geometry somebody else looks after: the kit, or the model library. */
   private shared(geo: THREE.BufferGeometry): boolean {
-    return Object.values(this.kit.shapes).includes(geo);
+    return this.kit.owns(geo) || isModelGeometry(geo);
   }
 
   retry(ctx: GameContext): void {
@@ -673,11 +678,8 @@ export class DescentLevel implements Level {
       Math.min(this.pace(down) * spec.of, spec.max ?? Infinity) *
       this.rng.range(0.84, 1.16);
 
-    const group = new THREE.Group();
-    const mesh = new THREE.Mesh(this.kit.shapes[spec.kind], this.kit.material);
-    mesh.castShadow = true;
-    mesh.scale.setScalar(size);
-    group.add(mesh);
+    const parts = this.kit.make(spec.kind, size);
+    const {group} = parts;
     /*
      * Across the width being *played*, not the width of the hill.
      *
@@ -720,6 +722,7 @@ export class DescentLevel implements Level {
     this.items.push({
       kind: spec.kind,
       group,
+      parts,
       x,
       z: -down,
       radius: size,
@@ -1183,6 +1186,22 @@ export class DescentLevel implements Level {
         item.beat = (item.beat ?? 0) + dt * K.wander.hopRate;
         const hop = Math.abs(Math.sin(item.beat)) * K.wander.hop;
         item.group.position.y = item.radius * 0.92 + hop * item.radius;
+        // Nose up on the way up and down on the way down, and level at both
+        // ends, which is what twice the beat gives.
+        if (item.parts) {
+          item.parts.body.rotation.x = -Math.sin(item.beat * 2) * K.wander.tip;
+        }
+      } else if (item.parts) {
+        // Paced by the ground it covers, so the hooves grip rather than skate:
+        // half a turn of the beat is one sweep of the leg from front to back.
+        const sweep = 2 * K.wander.stride * K.wander.leg * item.radius;
+        const rate = (Math.abs(item.walk) * Math.PI) / sweep;
+        item.beat =
+          (item.beat ?? 0) + dt * Math.min(rate, K.wander.strideRateMax);
+        strideLegs(item.parts.legs, Math.sin(item.beat) * K.wander.stride);
+        // Highest as the legs pass under it, once for each pair.
+        item.parts.body.position.y =
+          Math.abs(Math.cos(item.beat)) * K.wander.bob * item.radius;
       }
     }
   }
@@ -1257,6 +1276,13 @@ export class DescentLevel implements Level {
   private stick(item: Item, ctx: GameContext): void {
     item.stuck = true;
     item.group.rotation.z = 0;
+    if (item.walk !== undefined) {
+      // The ball's own shadow covers them now, and a good player ends up with
+      // forty animals on it: drawing each one twice is what an old iPad feels.
+      item.group.traverse(o => {
+        o.castShadow = false;
+      });
+    }
     // `attach` keeps the world transform, so it lands exactly where it was
     // touched rather than jumping to the ball's nose.
     this.ballSpin.attach(item.group);

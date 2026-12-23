@@ -3,6 +3,7 @@ import {fitViewport} from "./core/fitViewport";
 import {lockZoom} from "./core/lockZoom";
 import {watchForUpdates} from "./core/updates";
 import {Game} from "./game";
+import {loadModels} from "./render/models";
 
 const app = document.getElementById("app");
 if (!app) {
@@ -16,7 +17,45 @@ lockZoom();
 // update polling this also starts is a no-op in development.
 watchForUpdates(app);
 
-const game = new Game(app);
+void start(app);
 
-// CSS alone can't be trusted to mean "the screen" in an installed iPad app.
-fitViewport(app, () => game.resize());
+/**
+ * Fetch the models, then build the game out of them.
+ *
+ * Until they land there is nothing to show but the sky, and if they never do
+ * — a train, a tunnel — there is a button to press rather than a blank page.
+ */
+async function start(host: HTMLElement): Promise<void> {
+  const notice = document.createElement("div");
+  notice.className = "loading card";
+  host.appendChild(notice);
+
+  for (;;) {
+    notice.textContent = "Waking up the bees…";
+    try {
+      await loadModels();
+      break;
+    } catch (error) {
+      console.error("models failed to load", error);
+      await askToRetry(notice);
+    }
+  }
+  notice.remove();
+
+  const game = new Game(host);
+
+  // CSS alone can't be trusted to mean "the screen" in an installed iPad app.
+  fitViewport(host, () => game.resize());
+}
+
+/** Resolves when they ask for another go. */
+function askToRetry(notice: HTMLElement): Promise<void> {
+  return new Promise(resolve => {
+    notice.textContent = "The bees are still asleep.";
+    const again = document.createElement("button");
+    again.type = "button";
+    again.textContent = "Try again";
+    again.addEventListener("click", () => resolve(), {once: true});
+    notice.appendChild(again);
+  });
+}

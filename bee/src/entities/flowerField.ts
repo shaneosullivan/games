@@ -2,7 +2,7 @@ import * as THREE from "three";
 import {POLLEN_KINDS, WORLD, type PollenKind} from "../config";
 import type {Rng} from "../core/rng";
 import {createFlowerGeometry} from "../render/geometry/flower";
-import {vertexToon} from "../render/materials";
+import {petalToon} from "../render/materials";
 
 interface Flower {
   kind: PollenKind;
@@ -45,8 +45,8 @@ export class FlowerField {
       const geo = createFlowerGeometry(kind);
       const count = WORLD.flowerCount[kind];
 
-      const stems = new THREE.InstancedMesh(geo.stem, vertexToon(), count);
-      const headMesh = new THREE.InstancedMesh(geo.head, vertexToon(), count);
+      const stems = new THREE.InstancedMesh(geo.stem, petalToon(), count);
+      const headMesh = new THREE.InstancedMesh(geo.head, petalToon(), count);
       headMesh.castShadow = true;
       stems.castShadow = true;
       this.group.add(stems, headMesh);

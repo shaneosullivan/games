@@ -1,59 +1,26 @@
 import * as THREE from "three";
-import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {COTTAGE, PALETTE, WORLD} from "../../config";
-import {paint, solidToon, vertexToon} from "../materials";
+import {characterToon, vertexToon} from "../materials";
+import {modelGeometry} from "../models";
 import type {Rng} from "../../core/rng";
 
 /** Ground plane, grass tufts, boundary hedge and background trees. */
 export function createMeadow(rng: Rng): THREE.Group {
   const group = new THREE.Group();
 
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(WORLD.groundSize / 2, 64),
-    solidToon(PALETTE.grass),
-  );
-  ground.rotation.x = -Math.PI / 2;
+  const ground = new THREE.Mesh(createGround(), vertexToon());
   ground.receiveShadow = true;
   group.add(ground);
 
-  // Soft colour variation: a few big flat discs of a slightly different green.
-  const patchMat = solidToon(PALETTE.grassDark);
-  const patchGeo = new THREE.CircleGeometry(1, 20);
-  const patches = new THREE.InstancedMesh(patchGeo, patchMat, 26);
-  patches.receiveShadow = true;
   const m = new THREE.Matrix4();
-  for (let i = 0; i < patches.count; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const r = Math.sqrt(rng.next()) * WORLD.radius;
-    const s = rng.range(3, 9);
-    m.compose(
-      new THREE.Vector3(Math.cos(a) * r, 0.012, Math.sin(a) * r),
-      new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(-Math.PI / 2, 0, rng.range(0, 6.28)),
-      ),
-      new THREE.Vector3(s, s * rng.range(0.6, 1.2), 1),
-    );
-    patches.setMatrixAt(i, m);
-  }
-  group.add(patches);
-
-  // Grass tufts — three blades merged, then instanced.
-  const bladeParts: Array<THREE.BufferGeometry> = [];
-  for (const [x, z, h, tilt] of [
-    [0, 0, 0.5, 0.0],
-    [0.09, 0.05, 0.36, 0.3],
-    [-0.08, 0.06, 0.42, -0.25],
-  ] as const) {
-    const b = new THREE.ConeGeometry(0.045, h, 4);
-    b.translate(0, h / 2, 0);
-    b.rotateZ(tilt);
-    b.translate(x, 0, z);
-    bladeParts.push(paint(b, PALETTE.grassDark));
-  }
-  const tuft = mergeGeometries(bladeParts, false)!;
-  tuft.computeVertexNormals();
-
-  const tufts = new THREE.InstancedMesh(tuft, vertexToon(), 900);
+  const tufts = new THREE.InstancedMesh(
+    modelGeometry("grass"),
+    vertexToon(),
+    WORLD.grassTufts,
+  );
+  // Grass is thin enough to alias badly in a shadow map; it takes the shade of
+  // whatever stands over it instead of casting its own.
+  tufts.receiveShadow = true;
   for (let i = 0; i < tufts.count; i++) {
     const a = rng.range(0, Math.PI * 2);
     const r = Math.sqrt(rng.next()) * WORLD.radius;
@@ -71,35 +38,94 @@ export function createMeadow(rng: Rng): THREE.Group {
 
   // Boundary hedge: a ring of bushes that reads as "don't go further" — open
   // to the north, where the lane to Caramel Cottage runs.
-  const bushGeo = new THREE.IcosahedronGeometry(1, 1);
-  const bushes = new THREE.InstancedMesh(bushGeo, solidToon(0x4e8f47), 120);
-  bushes.castShadow = true;
-  bushes.receiveShadow = true;
-  for (let i = 0; i < bushes.count; i++) {
-    const a = (i / bushes.count) * Math.PI * 2 + rng.range(-0.02, 0.02);
+  //
+  // It casts no shadow. The bushes are shaded underneath already, and at a
+  // hundred of them the second pass cost more than the rest of the hedge put
+  // together, for shadows that fall behind it where nobody can fly.
+  const hedge: Array<THREE.Matrix4> = [];
+  for (let i = 0; i < WORLD.hedgeBushes; i++) {
+    const a = (i / WORLD.hedgeBushes) * Math.PI * 2 + rng.range(-0.02, 0.02);
     if (facingCottage(a)) {
-      // Instances can't be skipped, only hidden.
-      m.makeScale(0, 0, 0);
-      bushes.setMatrixAt(i, m);
       continue;
     }
     const r = WORLD.radius + WORLD.hedgeOffset + rng.range(-1, 1.5);
     const s = rng.range(1.6, 3.1);
-    m.compose(
-      new THREE.Vector3(Math.cos(a) * r, s * 0.35, Math.sin(a) * r),
-      new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(rng.range(0, 1), rng.range(0, 6.28), 0),
+    hedge.push(
+      new THREE.Matrix4().compose(
+        new THREE.Vector3(Math.cos(a) * r, s * 0.35, Math.sin(a) * r),
+        new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(rng.range(-0.15, 0.15), rng.range(0, 6.28), 0),
+        ),
+        new THREE.Vector3(s, s * 0.8, s),
       ),
-      new THREE.Vector3(s, s * 0.8, s),
     );
-    bushes.setMatrixAt(i, m);
   }
+  const bushes = new THREE.InstancedMesh(
+    modelGeometry("bush"),
+    vertexToon(),
+    hedge.length,
+  );
+  bushes.receiveShadow = true;
+  hedge.forEach((place, i) => bushes.setMatrixAt(i, place));
   group.add(bushes);
 
-  const treeGeo = createTreeGeometry(rng);
-  group.add(createTreeRing(rng, treeGeo));
-  group.add(createLane(rng, treeGeo));
+  group.add(createTreeRing(rng), createLane(rng));
   return group;
+}
+
+/**
+ * The meadow's floor: one disc, coloured at its vertices in soft drifts.
+ *
+ * It was a flat disc with twenty-six darker ones laid over it, which had hard
+ * edges, painted most of the screen twice and stood a hair proud to avoid
+ * z-fighting. The rings crowd towards the middle, where the drifts have to be
+ * small enough to read from the air, and spread out over the far country.
+ */
+function createGround(): THREE.BufferGeometry {
+  const {rings, spokes, drift} = WORLD.ground;
+  const positions: Array<number> = [];
+  const colors: Array<number> = [];
+  const normals: Array<number> = [];
+  const index: Array<number> = [];
+  const base = new THREE.Color(PALETTE.grass);
+  const dark = new THREE.Color(PALETTE.grassDark);
+  const light = new THREE.Color(PALETTE.grassLight);
+  const c = new THREE.Color();
+  for (let i = 0; i <= rings; i++) {
+    const r = Math.pow(i / rings, 2.2) * (WORLD.groundSize / 2);
+    for (let j = 0; j < spokes; j++) {
+      // Every other ring half a step round, so the triangles don't line up.
+      const a = ((j + (i % 2) / 2) / spokes) * Math.PI * 2;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const n =
+        Math.sin(x * drift + 1.7 * Math.sin(z * drift * 0.6)) +
+        Math.sin(z * drift * 1.3 + 1.3 * Math.sin(x * drift * 0.8 + 2));
+      c.copy(base).lerp(n > 0 ? light : dark, Math.min(1, Math.abs(n) * 0.5));
+      positions.push(x, 0, z);
+      normals.push(0, 1, 0);
+      colors.push(c.r, c.g, c.b);
+      if (i < rings) {
+        const k = i * spokes;
+        const next = (j + 1) % spokes;
+        const lean = i % 2;
+        // The four corners, and whichever diagonal suits this ring's offset.
+        const [p, q] = [k + j, k + next];
+        const [s, t] = [p + spokes, q + spokes];
+        if (lean) {
+          index.push(p, q, t, p, t, s);
+        } else {
+          index.push(p, q, s, q, t, s);
+        }
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(index);
+  return geo;
 }
 
 /**
@@ -121,52 +147,46 @@ function facingCottage(a: number): boolean {
   return Math.abs(d) < WORLD.laneGap;
 }
 
-function createTreeGeometry(rng: Rng): THREE.BufferGeometry {
-  const parts: Array<THREE.BufferGeometry> = [];
-  const trunk = new THREE.CylinderGeometry(0.42, 0.62, 4.4, 7);
-  trunk.translate(0, 2.2, 0);
-  parts.push(paint(trunk, 0x8b6244));
-  for (const [y, r] of [
-    [4.6, 2.5],
-    [6.1, 1.9],
-    [7.2, 1.2],
-  ] as const) {
-    const blob = new THREE.IcosahedronGeometry(r, 1);
-    blob.scale(1, 0.82, 1);
-    blob.translate(rng.range(-0.3, 0.3), y, rng.range(-0.3, 0.3));
-    parts.push(paint(blob, y > 6 ? 0x69b45c : 0x4e8f47));
-  }
-  const geo = mergeGeometries(parts, false)!;
-  geo.computeVertexNormals();
-  return geo;
+/** Two kinds of tree, one draw call each however many are planted. */
+function plantTrees(places: ReadonlyArray<THREE.Matrix4>): THREE.Group {
+  const g = new THREE.Group();
+  (["treeRound", "treeTall"] as const).forEach((name, kind) => {
+    const mine = places.filter((_, i) => (i % 3 === 2 ? 1 : 0) === kind);
+    const trees = new THREE.InstancedMesh(
+      modelGeometry(name),
+      vertexToon(),
+      mine.length,
+    );
+    trees.castShadow = true;
+    mine.forEach((place, i) => trees.setMatrixAt(i, place));
+    g.add(trees);
+  });
+  return g;
+}
+
+function treePlace(rng: Rng, x: number, z: number): THREE.Matrix4 {
+  return new THREE.Matrix4().compose(
+    new THREE.Vector3(x, 0, z),
+    new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(0, rng.range(0, 6.28), 0),
+    ),
+    new THREE.Vector3().setScalar(rng.range(0.85, 1.5)),
+  );
 }
 
 /** The treeline standing behind the meadow's boundary hedge. */
-function createTreeRing(rng: Rng, treeGeo: THREE.BufferGeometry): THREE.Group {
-  const g = new THREE.Group();
-  const trees = new THREE.InstancedMesh(treeGeo, vertexToon(), 22);
-  trees.castShadow = true;
-  const m = new THREE.Matrix4();
-  for (let i = 0; i < trees.count; i++) {
-    const a = (i / trees.count) * Math.PI * 2 + rng.range(-0.12, 0.12);
+function createTreeRing(rng: Rng): THREE.Group {
+  const places: Array<THREE.Matrix4> = [];
+  const count = 22;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + rng.range(-0.12, 0.12);
     if (facingCottage(a)) {
-      m.makeScale(0, 0, 0);
-      trees.setMatrixAt(i, m);
       continue;
     }
     const r = WORLD.radius + rng.range(6, 24);
-    const s = rng.range(0.85, 1.5);
-    m.compose(
-      new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r),
-      new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(0, rng.range(0, 6.28), 0),
-      ),
-      new THREE.Vector3(s, s, s),
-    );
-    trees.setMatrixAt(i, m);
+    places.push(treePlace(rng, Math.cos(a) * r, Math.sin(a) * r));
   }
-  g.add(trees);
-  return g;
+  return plantTrees(places);
 }
 
 /**
@@ -178,8 +198,7 @@ function createTreeRing(rng: Rng, treeGeo: THREE.BufferGeometry): THREE.Group {
  * than a slalom — the trees are there to make the speed legible, not to be
  * dodged.
  */
-function createLane(rng: Rng, treeGeo: THREE.BufferGeometry): THREE.Group {
-  const g = new THREE.Group();
+function createLane(rng: Rng): THREE.Group {
   const {trees: perSide, halfWidth, spread} = WORLD.lane;
 
   // From just outside the meadow's hedge to just short of the clearing's, so
@@ -187,29 +206,15 @@ function createLane(rng: Rng, treeGeo: THREE.BufferGeometry): THREE.Group {
   const from = -(WORLD.radius + 8);
   const to = COTTAGE.yardOffsetZ + COTTAGE.boundsRadius + 6;
 
-  const trees = new THREE.InstancedMesh(treeGeo, vertexToon(), perSide * 2);
-  trees.castShadow = true;
-  const m = new THREE.Matrix4();
+  const places: Array<THREE.Matrix4> = [];
   for (let i = 0; i < perSide; i++) {
     const z = THREE.MathUtils.lerp(from, to, i / (perSide - 1));
     for (const side of [-1, 1]) {
-      const s = rng.range(0.85, 1.5);
-      m.compose(
-        new THREE.Vector3(
-          side * (halfWidth + rng.range(0, spread)),
-          0,
-          z + rng.range(-4, 4),
-        ),
-        new THREE.Quaternion().setFromEuler(
-          new THREE.Euler(0, rng.range(0, 6.28), 0),
-        ),
-        new THREE.Vector3(s, s, s),
-      );
-      trees.setMatrixAt(i * 2 + (side === -1 ? 0 : 1), m);
+      const x = side * (halfWidth + rng.range(0, spread));
+      places.push(treePlace(rng, x, z + rng.range(-4, 4)));
     }
   }
-  g.add(trees);
-  return g;
+  return plantTrees(places);
 }
 
 export interface HiveSite {
@@ -236,110 +241,35 @@ export function createHiveSite(position: THREE.Vector3): HiveSite {
 
   // ---- the bee tree ------------------------------------------------------
   //
-  // One broad tree with a single branch reaching out over the hive, rather
-  // than the bare post this used to be — the map has always called this spot
-  // the Bee Tree, and a hive hanging off a two-piece frame read as a gallows.
-  //
-  // The canopy has to clear the hive. It's centred on the trunk, so its
-  // underside at the hive's own offset (x = 1.8) sits at
-  // 9.8 - 0.8 * sqrt(4.3^2 - 1.8^2) = 6.7, comfortably above the top of a
-  // finished hive at about y = 5.
-  const treeParts: Array<THREE.BufferGeometry> = [];
-  const pushTree = (geo: THREE.BufferGeometry, color: number) =>
-    treeParts.push(paint(geo, color));
-
-  const BARK = 0x8b6244;
-  const BARK_DARK = 0x6f4a2f;
-
-  // Slim enough at hive height that the hive hangs beside the trunk rather
-  // than sinking into it — the hive's near edge is at x = 0.65.
-  const trunk = new THREE.CylinderGeometry(0.5, 1.0, 9.6, 10);
-  trunk.translate(0, 4.8, 0);
-  pushTree(trunk, BARK);
-
-  // A flare of roots, so it grows out of the ground rather than being stuck in.
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const root = new THREE.SphereGeometry(0.5, 8, 6);
-    root.scale(1, 0.55, 1.5);
-    root.rotateY(-a);
-    root.translate(Math.sin(a) * 1.05, 0.18, Math.cos(a) * 1.05);
-    pushTree(root, BARK_DARK);
-  }
-
-  // The branch the hive hangs from: out past the hive, tipped up a little, so
-  // it reads as carrying the weight rather than poking through it.
-  const branch = new THREE.CylinderGeometry(0.17, 0.3, 2.9, 6);
-  branch.rotateZ(Math.PI / 2 - 0.16);
-  branch.translate(1.2, 5.55, 0);
-  pushTree(branch, BARK);
-
-  const branchTip = new THREE.SphereGeometry(0.18, 8, 6);
-  branchTip.translate(2.6, 5.78, 0);
-  pushTree(branchTip, BARK);
-
-  // The short stub the hive itself hangs off, down to the top of the comb.
-  const stem = new THREE.CylinderGeometry(0.12, 0.12, 0.8, 6);
-  stem.translate(1.8, 5.25, 0);
-  pushTree(stem, BARK_DARK);
-
-  // Canopy: three squashed blobs, wide at the bottom and tapering up.
-  for (const [y, r, colour] of [
-    [9.8, 4.3, 0x4e8f47],
-    [11.4, 3.2, 0x5aa452],
-    [12.5, 2.0, 0x69b45c],
-  ] as const) {
-    const blob = new THREE.IcosahedronGeometry(r, 1);
-    blob.scale(1, 0.8, 1);
-    blob.translate(0, y, 0);
-    pushTree(blob, colour);
-  }
-
-  const treeGeo = mergeGeometries(treeParts, false);
-  if (!treeGeo) {
-    throw new Error("bee tree: geometry merge failed");
-  }
-  treeGeo.computeVertexNormals();
-  const tree = new THREE.Mesh(treeGeo, vertexToon());
+  // One broad tree with a bough reaching out over the hive. The model keeps
+  // two promises this code relies on: the bough and its rope of wax come down
+  // to the top of the hive at (1.8, 5, 0), and nothing of the canopy hangs
+  // lower than y = 6.7 out there to hide it.
+  const tree = new THREE.Mesh(modelGeometry("beeTree"), vertexToon());
   tree.castShadow = true;
   tree.receiveShadow = true;
   group.add(tree);
 
-  // The hive itself: stacked squashed spheres that scale in with progress.
+  // The hive itself: four storeys of coiled wax that swell in with progress,
+  // each about its own middle, each closed top and bottom because until the
+  // next one arrives you can see its floor.
   const hive = new THREE.Group();
   hive.position.set(1.8, 4.35, 0);
   group.add(hive);
 
   const layers: Array<THREE.Mesh> = [];
-  const shades = [0xe0a934, 0xebbc4d, 0xf5cf68, 0xfadd8a];
-  for (let i = 0; i < 4; i++) {
-    const r = 1.15 - i * 0.2;
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(r, 16, 10),
-      solidToon(shades[i]),
-    );
-    mesh.scale.y = 0.55;
+  (["hive0", "hive1", "hive2", "hive3"] as const).forEach((name, i) => {
+    const mesh = new THREE.Mesh(modelGeometry(name), characterToon());
     mesh.position.y = -i * 0.55;
     mesh.castShadow = true;
     hive.add(mesh);
     layers.push(mesh);
-  }
+  });
 
-  // The doorway. Widened once the hive is done so it reads as flyable-into.
-  const entrance = new THREE.Mesh(
-    new THREE.CircleGeometry(0.34, 14),
-    solidToon(0x3b2810),
-  );
-  entrance.position.set(0, -0.7, 0.94);
-  hive.add(entrance);
-
-  // Landing lip under the door, so the entrance reads as a real opening.
-  const lip = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.36, 0.12, 12),
-    solidToon(0xd9a133),
-  );
-  lip.position.set(0, -0.95, 0.86);
-  hive.add(lip);
+  // The doorway: rolled rim, dark hall and a step to land on. Only there once
+  // the hive is done, so that it reads as flyable-into.
+  const door = new THREE.Mesh(modelGeometry("hiveDoor"), characterToon());
+  hive.add(door);
 
   const glow = createHiveGlow();
   glow.visible = false;
@@ -351,11 +281,10 @@ export function createHiveSite(position: THREE.Vector3): HiveSite {
       const start = i / layers.length;
       const local = Math.max(0, Math.min(1, (clamped - start) * layers.length));
       const s = 0.001 + local;
-      layers[i].scale.set(s, s * 0.55, s);
+      layers[i].scale.setScalar(s);
       layers[i].visible = local > 0.01;
     }
-    entrance.visible = clamped > 0.9;
-    lip.visible = clamped > 0.9;
+    door.visible = clamped > 0.9;
   }
 
   setProgress(0);

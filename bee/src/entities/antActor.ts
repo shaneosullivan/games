@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import {ANT_HUNT as A, ANT_PALETTE as P, type PollenKind} from "../config";
+import {ANT_HUNT as A, type PollenKind} from "../config";
 import type {Rng} from "../core/rng";
 import {createFlowerGeometry} from "../render/geometry/flower";
-import {paint, vertexToon} from "../render/materials";
+import {petalToon, vertexToon} from "../render/materials";
+import {modelGeometry} from "../render/models";
 
 /** What an ant is carrying, and what the queen is here to take off it. */
 export type CargoKind = PollenKind | "honey";
@@ -230,69 +230,15 @@ export class AntActor {
 }
 
 /**
- * The ant itself: three lumps, six legs and a pair of antennae.
+ * The ant itself, sized for the level.
  *
  * Built once and shared by every ant on the level — they differ only in what
  * they carry — and drawn facing +z, which is the direction `heading` points.
+ * It is modelled 2.4 units long; a clone, because the level disposes of it.
  */
 export function createAntGeometry(): THREE.BufferGeometry {
-  const parts: Array<THREE.BufferGeometry> = [];
   const scale = A.antLength / 2.4;
-  const push = (geo: THREE.BufferGeometry, colour: number): void => {
-    geo.scale(scale, scale, scale);
-    parts.push(paint(geo, colour));
-  };
-
-  // Abdomen, thorax, head — back to front along +z.
-  const abdomen = new THREE.SphereGeometry(0.52, 12, 10);
-  abdomen.scale(0.85, 0.8, 1.15);
-  abdomen.translate(0, 0.52, -0.78);
-  push(abdomen, P.ant);
-  const thorax = new THREE.SphereGeometry(0.34, 10, 8);
-  thorax.scale(0.9, 0.85, 1.1);
-  thorax.translate(0, 0.5, 0.05);
-  push(thorax, P.antDark);
-  const head = new THREE.SphereGeometry(0.36, 10, 8);
-  head.scale(0.95, 0.9, 0.85);
-  head.translate(0, 0.52, 0.72);
-  push(head, P.ant);
-
-  // Eyes, big enough to read from the air.
-  for (const side of [-1, 1]) {
-    const eye = new THREE.SphereGeometry(0.11, 8, 6);
-    eye.translate(side * 0.19, 0.62, 0.94);
-    push(eye, P.antDark);
-  }
-  // Antennae, bent forward.
-  for (const side of [-1, 1]) {
-    const stalk = new THREE.CylinderGeometry(0.035, 0.045, 0.62, 5);
-    stalk.rotateX(-0.5);
-    stalk.rotateZ(side * 0.35);
-    stalk.translate(side * 0.16, 0.86, 0.92);
-    push(stalk, P.antDark);
-  }
-  // Six legs, splayed. Straight boxes rather than joints: at the size this is
-  // seen, the angle of them is all that reads.
-  for (const side of [-1, 1]) {
-    for (const [n, z] of [0.42, 0.05, -0.34].entries()) {
-      const leg = new THREE.CylinderGeometry(0.055, 0.04, 0.85, 5);
-      leg.rotateZ(side * (0.9 + n * 0.08));
-      leg.rotateX(-0.25 + n * 0.25);
-      leg.translate(side * 0.42, 0.28, z);
-      push(leg, P.antDark);
-    }
-  }
-  // A shine along the back, which is what makes it look like a shell.
-  const shine = new THREE.SphereGeometry(0.3, 8, 6);
-  shine.scale(0.5, 0.28, 0.9);
-  shine.translate(0, 0.86, -0.72);
-  push(shine, P.antShine);
-
-  const merged = mergeGeometries(parts, false);
-  for (const part of parts) {
-    part.dispose();
-  }
-  return merged ?? new THREE.BufferGeometry();
+  return modelGeometry("ant").clone().scale(scale, scale, scale);
 }
 
 /**
@@ -302,28 +248,14 @@ export function createAntGeometry(): THREE.BufferGeometry {
  * flower from the meadow — the child has been picking these since level 1.
  */
 function createCargo(kind: CargoKind): THREE.Object3D {
-  const material = vertexToon();
   if (kind === "honey") {
-    const parts: Array<THREE.BufferGeometry> = [];
-    const body = new THREE.CylinderGeometry(0.36, 0.3, 0.62, 12);
-    parts.push(paint(body, 0xffb02e));
-    const neck = new THREE.CylinderGeometry(0.24, 0.34, 0.16, 12);
-    neck.translate(0, 0.36, 0);
-    parts.push(paint(neck, 0xffd98a));
-    const lid = new THREE.CylinderGeometry(0.27, 0.27, 0.12, 12);
-    lid.translate(0, 0.48, 0);
-    parts.push(paint(lid, 0xc2703a));
-    const merged = mergeGeometries(parts, false);
-    for (const part of parts) {
-      part.dispose();
-    }
-    const jar = new THREE.Mesh(merged ?? new THREE.BufferGeometry(), material);
+    const jar = new THREE.Mesh(modelGeometry("jar"), vertexToon());
     jar.castShadow = true;
     return jar;
   }
 
   const flower = createFlowerGeometry(kind);
-  const head = new THREE.Mesh(flower.head.clone(), material);
+  const head = new THREE.Mesh(flower.head.clone(), petalToon());
   head.castShadow = true;
   // The head alone, scaled up: a whole stem on an ant's back would read as a
   // twig, and it is the colour that says which flower this is.

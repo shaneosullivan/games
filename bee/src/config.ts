@@ -124,8 +124,20 @@ export const WORLD = {
    * to spare that the edge is never the nearest thing on the horizon.
    */
   groundSize: 640,
+  /**
+   * The ground's mesh, and the size of its light and dark drifts.
+   *
+   * 40 rings by 56 spokes is 4,500 triangles, once, with no shadow of its own.
+   * `drift` is radians per unit: 0.22 makes a patch about fourteen units
+   * across, which is what the painted-on discs it replaced averaged.
+   */
+  ground: {rings: 40, spokes: 56, drift: 0.22},
+  /** Clumps of grass. 24 triangles each, all one draw call. */
+  grassTufts: 900,
   /** How far outside `radius` the boundary hedge is planted. */
   hedgeOffset: 2.5,
+  /** Bushes in a full ring of it, before the gap for the lane. */
+  hedgeBushes: 120,
   /**
    * The mouth of the lane north: the meadow's hedge and treeline both step
    * aside within this many radians of due north, and the gate stands across
@@ -245,6 +257,8 @@ export const INTERIOR = {
   cameraHeight: 6.3,
   babyRingRadius: 4.8,
   babyHeight: 2.3,
+  /** From a baby's middle down to the seat it stands on: the length of its legs. */
+  perchDrop: 0.34,
   queenHeight: 2.5,
   /**
    * How close to a baby counts as delivering, and how long the hand-over takes.
@@ -276,8 +290,18 @@ export const INTERIOR = {
   rearLift: 0.35,
   /** Seconds a fed baby stays content before wanting its next meal. */
   hungerDelay: 5.5,
-  /** Hex cells lining the dome wall. */
-  wallCells: 320,
+  /**
+   * How finely the dome is divided into honeycomb.
+   *
+   * The comb is the corners of an icosahedron split this many times along each
+   * edge, so the dome holds about 5 * combFrequency^2 cells: 1,300 at 16, each
+   * three units across and 30 triangles. Coarser and they stop reading as comb.
+   */
+  combFrequency: 16,
+  /** Share of the cells with honey in them; the rest are empty wax. */
+  combFull: 0.62,
+  /** Radius of a wax tile in the floor. */
+  floorTile: 1.55,
 } as const;
 
 /**
@@ -1553,6 +1577,15 @@ export const RENDER = {
   /** iPad Pro's native DPR will melt fill rate; 2 is plenty for this look. */
   maxPixelRatio: 2,
   shadowMapSize: 1024,
+  /**
+   * Overall brightness, ahead of the tone mapper.
+   *
+   * The mapper is three's Neutral one: ACES, which it replaced, bleeds the
+   * colour out of anything bright and saturated, and turned a golden bee
+   * olive. Neutral leaves colours alone but does not brighten the way ACES
+   * did, and this makes up the difference.
+   */
+  exposure: 1.3,
   fogNear: 45,
   fogFar: 150,
 } as const;
@@ -1564,8 +1597,12 @@ export const INTERIOR_PALETTE = {
   wax: 0xc98a2e,
   waxDark: 0x8a5a18,
   cellFull: 0xffcf5e,
-  cellEmpty: 0x6b4412,
-  floor: 0xa8701f,
+  /** The oldest honey; cells are somewhere between this and `cellFull`. */
+  cellAmber: 0xe8952a,
+  cellEmpty: 0x8a5a20,
+  floor: 0xc4862e,
+  floorPale: 0xdba548,
+  floorSeam: 0x8a5418,
   dais: 0xf0b93f,
 } as const;
 
@@ -1574,11 +1611,7 @@ export const PALETTE = {
   fog: 0xcfeaf2,
   grass: 0x86c96b,
   grassDark: 0x63ad55,
-  stem: 0x4e9a45,
-  beeBody: 0xf7c948,
-  beeStripe: 0x3a2b1a,
-  beeHead: 0x3a2b1a,
-  wing: 0xeaf7ff,
+  grassLight: 0xa6dc7c,
 } as const;
 
 /**
@@ -2822,6 +2855,17 @@ export const KATAMARI = {
     /** How high a rabbit hops, and how often. */
     hop: 0.55,
     hopRate: 3.4,
+    /** Radians it tips nose-up and nose-down over each hop. */
+    tip: 0.3,
+    /**
+     * A goat's walk: how far a hoof swings either way per unit of leg, how
+     * long the leg is at radius 1 (hip at -0.15, hoof at -0.92), how fast the
+     * smallest may paddle, in radians a second, and how much the body bobs.
+     */
+    stride: 0.38,
+    leg: 0.77,
+    strideRateMax: 11,
+    bob: 0.05,
     /** How many strips the width is cut into for placing things. */
     lanes: 7,
     /**

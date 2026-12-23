@@ -128,9 +128,9 @@ export function createDescent(rng: Rng): Descent {
   const verts: Array<number> = [];
   const colours: Array<number> = [];
   const indices: Array<number> = [];
-  const grass = new THREE.Color(P.slope).convertSRGBToLinear();
-  const flank = new THREE.Color(P.slopeDark).convertSRGBToLinear();
-  const stone = new THREE.Color(P.rock).convertSRGBToLinear();
+  const grass = new THREE.Color(P.slope);
+  const flank = new THREE.Color(P.slopeDark);
+  const stone = new THREE.Color(P.rock);
   for (let r = 0; r < rows.length; r++) {
     for (let c = 0; c < columns.length; c++) {
       const across = columns[c];

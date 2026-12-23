@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   INTERIOR,
   INTERIOR_PALETTE as P,
@@ -9,7 +8,8 @@ import {
   type PollenKind,
 } from "../../config";
 import type {Rng} from "../../core/rng";
-import {paint, solidToon, vertexToon} from "../materials";
+import {solidToon, vertexToon} from "../materials";
+import {modelGeometry} from "../models";
 
 /** One hexagon of the dome's honeycomb that holds food. */
 export interface FoodCell {
@@ -77,11 +77,7 @@ export function createHiveInterior(rng: Rng): HiveInterior {
   const dome = new THREE.Mesh(domeGeo, domeMat);
   group.add(dome);
 
-  const floor = new THREE.Mesh(
-    new THREE.CircleGeometry(R, 48),
-    solidToon(P.floor),
-  );
-  floor.rotation.x = -Math.PI / 2;
+  const floor = new THREE.Mesh(createFloor(rng), vertexToon());
   floor.receiveShadow = true;
   group.add(floor);
 
@@ -94,39 +90,25 @@ export function createHiveInterior(rng: Rng): HiveInterior {
 
   // ---- baby perches ------------------------------------------------------
   const babyPositions: Array<THREE.Vector3> = [];
-  const perchGeo = new THREE.CylinderGeometry(0.85, 1.0, 0.4, 6);
+  const babyCount = 6;
+  // One wax stalk apiece, column and seat together, modelled hanging down
+  // from the seat so that babyHeight can move without remaking it.
   const perches = new THREE.InstancedMesh(
-    perchGeo,
-    solidToon(P.dais),
-    INTERIOR.babyRingRadius > 0 ? 16 : 0,
+    modelGeometry("perch"),
+    vertexToon(),
+    babyCount,
   );
   const m = new THREE.Matrix4();
-  const babyCount = 6;
   for (let i = 0; i < babyCount; i++) {
     const a = (i / babyCount) * Math.PI * 2 + Math.PI / babyCount;
     const x = Math.cos(a) * INTERIOR.babyRingRadius;
     const z = Math.sin(a) * INTERIOR.babyRingRadius;
     babyPositions.push(new THREE.Vector3(x, INTERIOR.babyHeight, z));
-
-    // A slim column holding each perch up to the babies' height.
-    const column = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.42, INTERIOR.babyHeight - 0.5, 6),
-      solidToon(P.waxDark),
-    );
-    column.position.set(x, (INTERIOR.babyHeight - 0.5) / 2, z);
-    column.castShadow = true;
-    group.add(column);
-
-    m.makeTranslation(x, INTERIOR.babyHeight - 0.5, z);
+    m.makeTranslation(x, INTERIOR.babyHeight - INTERIOR.perchDrop, z);
     perches.setMatrixAt(i, m);
   }
-  // Park the unused instances out of sight.
-  for (let i = babyCount; i < perches.count; i++) {
-    m.makeScale(0.0001, 0.0001, 0.0001);
-    perches.setMatrixAt(i, m);
-  }
-  perches.instanceMatrix.needsUpdate = true;
   perches.castShadow = true;
+  perches.receiveShadow = true;
   group.add(perches);
 
   const carried = createCarriedHex();
@@ -208,111 +190,248 @@ function createCarriedHex(): CarriedHex {
 }
 
 /**
- * Honeycomb lining the dome wall. Points are spread over the hemisphere with a
- * Fibonacci spiral and each cell is turned to face the centre; per-instance
- * colour decides whether a cell reads as full of honey or empty.
+ * The floor: capped cells, laid flat, no two quite the same shade of wax.
+ *
+ * One mesh. Each tile is a flat hexagon with a darker edge, a little smaller
+ * than its share of the grid, over a disc of old dark wax that shows through
+ * as the seams.
+ */
+function createFloor(rng: Rng): THREE.BufferGeometry {
+  const R = INTERIOR.domeRadius;
+  const size = INTERIOR.floorTile;
+  const positions: Array<number> = [];
+  const colors: Array<number> = [];
+  const wax = new THREE.Color(P.floor);
+  const pale = new THREE.Color(P.floorPale);
+  const seam = new THREE.Color(P.floorSeam);
+  const tone = new THREE.Color();
+  const edge = new THREE.Color();
+
+  const triangle = (
+    points: ReadonlyArray<readonly [number, number, number]>,
+    shades: ReadonlyArray<THREE.Color>,
+  ): void => {
+    points.forEach((point, i) => {
+      positions.push(...point);
+      colors.push(shades[i].r, shades[i].g, shades[i].b);
+    });
+  };
+  /** Point `k` of a hexagon about (x, z), at height y. */
+  const corner = (x: number, z: number, r: number, k: number, y: number) => {
+    const a = (k / 6) * Math.PI * 2;
+    return [x + Math.sin(a) * r, y, z + Math.cos(a) * r] as const;
+  };
+
+  for (let k = 0; k < 6; k++) {
+    // The seams' disc: 1.2 because a hexagon has to reach past the circle.
+    triangle(
+      [[0, 0, 0], corner(0, 0, R * 1.2, k, 0), corner(0, 0, R * 1.2, k + 1, 0)],
+      [seam, seam, seam],
+    );
+  }
+
+  const across = size * Math.sqrt(3);
+  const down = size * 1.5;
+  const rows = Math.ceil(R / down);
+  const columns = Math.ceil(R / across) + 1;
+  for (let j = -rows; j <= rows; j++) {
+    for (let i = -columns; i <= columns; i++) {
+      const x = (i + (Math.abs(j) % 2) / 2) * across;
+      const z = j * down;
+      if (Math.hypot(x, z) > R + size) {
+        continue;
+      }
+      tone.copy(wax).lerp(pale, rng.next());
+      edge.copy(tone).lerp(seam, 0.45);
+      for (let k = 0; k < 6; k++) {
+        // Stood 0.03 proud of the disc, which is what keeps the two from
+        // z-fighting at the far wall.
+        triangle(
+          [
+            [x, 0.03, z],
+            corner(x, z, size * 0.95, k, 0.03),
+            corner(x, z, size * 0.95, k + 1, 0.03),
+          ],
+          [tone, edge, edge],
+        );
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** One cell of the comb: where it is and which way round it sits. */
+interface CombSite {
+  position: THREE.Vector3;
+  matrix: THREE.Matrix4;
+  /** From the middle of the cell to its corners, in world units. */
+  radius: number;
+}
+
+/**
+ * Pack the dome with hexagons.
+ *
+ * Hexagons cannot tile a sphere, but the corners of a finely divided
+ * icosahedron come within a whisker of it: each has six near-equal
+ * neighbours. (A dozen on the whole sphere have five, and nobody will find
+ * them.) Each cell is turned so a flat side faces its nearest neighbour, which
+ * is what makes them lock together like comb instead of lying about like
+ * dropped coins.
+ */
+function combSites(): Array<CombSite> {
+  const R = INTERIOR.domeRadius - 0.3;
+  const sphere = new THREE.IcosahedronGeometry(1, INTERIOR.combFrequency - 1);
+  const corners = sphere.getAttribute("position");
+  const points = new Map<string, THREE.Vector3>();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < corners.count; i++) {
+    v.fromBufferAttribute(corners, i);
+    // A row below the floor as well, or the wall ends in a zigzag of gaps.
+    if (v.y > -0.06) {
+      points.set(
+        v
+          .toArray()
+          .map(n => Math.round(n * 1000))
+          .join(),
+        v.clone(),
+      );
+    }
+  }
+  sphere.dispose();
+
+  const all = [...points.values()];
+  const x = new THREE.Vector3();
+  const y = new THREE.Vector3();
+  const z = new THREE.Vector3();
+  return all.map(point => {
+    const near = all
+      .filter(other => other !== point && other.dot(point) > 0.95)
+      .sort((a, b) => b.dot(point) - a.dot(point))
+      .slice(0, 6);
+    const spacing =
+      (near.reduce((sum, other) => sum + other.distanceTo(point), 0) /
+        Math.max(1, near.length)) *
+      R;
+
+    z.copy(point).negate();
+    x.copy(near[0]).sub(point);
+    x.addScaledVector(z, -x.dot(z)).normalize();
+    y.crossVectors(z, x);
+    const position = point.clone().multiplyScalar(R);
+    // The model's rim is 1.06 to the corners; half the spacing is what there
+    // is from the middle to a flat side.
+    const radius = spacing / 2 / Math.cos(Math.PI / 6);
+    const s = radius / 1.06;
+    return {
+      position,
+      radius,
+      matrix: new THREE.Matrix4()
+        .makeBasis(x, y, z)
+        .scale(v.set(s, s, 1.6))
+        .setPosition(position),
+    };
+  });
+}
+
+/**
+ * Honeycomb lining the dome wall. Per-instance colour decides whether a cell
+ * reads as full of honey or empty.
  *
  * Some of them hold the brood's food. Those are the same instances as the
  * rest — the wall is the larder — recoloured for the pollen they hold and
- * given a glowing border. Which ones is not left to the spiral: they're chosen
- * to spread around the dome *and* up it, from FOOD.minHeight to maxHeight, so
- * the colour a baby is asking for is as likely to be up under the roof as
- * down by the floor.
+ * given a glowing border.
  */
 function createWallCells(rng: Rng): {
   mesh: THREE.InstancedMesh;
   foodCells: Array<FoodCell>;
 } {
-  const cell = new THREE.CylinderGeometry(1.05, 1.05, 0.5, 6);
-  // Cylinder's axis is +Y; tip it so the axis points along +Z, which is what
-  // lookAt orients.
-  cell.rotateX(Math.PI / 2);
-  const geo = paint(cell, 0xffffff);
-  geo.computeVertexNormals();
-
-  const count = INTERIOR.wallCells;
-  const mesh = new THREE.InstancedMesh(geo, vertexToon(), count);
-  mesh.instanceColor = new THREE.InstancedBufferAttribute(
-    new Float32Array(count * 3),
-    3,
+  const sites = combSites();
+  // A cup of wax with honey in it, modelled opening along +Z. It is white: the
+  // colour comes from the instance.
+  const mesh = new THREE.InstancedMesh(
+    modelGeometry("combCell"),
+    vertexToon(),
+    sites.length,
   );
-
-  const R = INTERIOR.domeRadius - 0.3;
-  const dummy = new THREE.Object3D();
   const full = new THREE.Color(P.cellFull);
+  const amber = new THREE.Color(P.cellAmber);
   const empty = new THREE.Color(P.cellEmpty);
-  const golden = Math.PI * (3 - Math.sqrt(5));
-
-  /** Cells sitting in the band the bee can actually fly to, by height. */
-  const reachable: Array<{index: number; position: THREE.Vector3}> = [];
-
-  for (let i = 0; i < count; i++) {
-    // Upper hemisphere only, biased away from the very apex.
-    const t = (i + 0.5) / count;
-    const y = 1 - t * 0.94;
-    const r = Math.sqrt(Math.max(0, 1 - y * y));
-    const a = i * golden;
-
-    const position = new THREE.Vector3(
-      Math.cos(a) * r * R,
-      y * R,
-      Math.sin(a) * r * R,
-    );
-    dummy.position.copy(position);
-    dummy.lookAt(0, 0, 0);
-    const s = 0.85 + rng.next() * 0.35;
-    dummy.scale.set(s, s, 1);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-    mesh.setColorAt(i, rng.next() < 0.62 ? full : empty);
-
-    if (position.y >= FOOD.minHeight && position.y <= FOOD.maxHeight) {
-      reachable.push({index: i, position});
-    }
-  }
-
-  const foodCells = chooseFoodCells(reachable, mesh, empty);
-
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) {
-    mesh.instanceColor.needsUpdate = true;
-  }
-  return {mesh, foodCells};
+  const tone = new THREE.Color();
+  sites.forEach((site, i) => {
+    mesh.setMatrixAt(i, site.matrix);
+    // Honey of different ages, so the wall glitters rather than tiles.
+    tone.copy(full).lerp(amber, rng.next());
+    mesh.setColorAt(i, rng.next() < INTERIOR.combFull ? tone : empty);
+  });
+  return {mesh, foodCells: chooseFoodCells(sites, mesh, empty)};
 }
 
 /**
  * Pick the cells that hold food, and build a border for each.
  *
- * The spiral visits the dome top to bottom, so the reachable cells arrive
- * sorted by height: stepping through them at an even stride takes one from
- * each level in turn, which is what spreads the food up the wall rather than
- * banding it. The golden angle has already scattered them around the dome, so
- * no two consecutive picks end up side by side.
+ * Spread around the dome *and* up it, from FOOD.minHeight to maxHeight, so the
+ * colour a baby is asking for is as likely to be up under the roof as down by
+ * the floor. Each pick goes a step higher than the last and a golden angle
+ * further round, and takes whichever cell is nearest, so no two in a row end
+ * up side by side.
  */
 function chooseFoodCells(
-  reachable: ReadonlyArray<{index: number; position: THREE.Vector3}>,
+  sites: ReadonlyArray<CombSite>,
   mesh: THREE.InstancedMesh,
   emptyColor: THREE.Color,
 ): Array<FoodCell> {
   const foodCells: Array<FoodCell> = [];
-  if (reachable.length === 0) {
-    return foodCells;
-  }
-
-  const wanted = Math.min(FOOD.cells, reachable.length);
-  const stride = reachable.length / wanted;
   const colors = POLLEN_KINDS.map(k => new THREE.Color(POLLEN_COLOR[k]));
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  const R = INTERIOR.domeRadius - 0.3;
+  const taken = new Set<number>();
+  const wanted = new THREE.Vector3();
 
-  for (let n = 0; n < wanted; n++) {
-    const {index, position} = reachable[Math.floor(n * stride)];
+  for (let n = 0; n < FOOD.cells; n++) {
+    const y = THREE.MathUtils.lerp(
+      FOOD.maxHeight,
+      FOOD.minHeight,
+      (n + 0.5) / FOOD.cells,
+    );
+    const out = Math.sqrt(R * R - y * y);
+    const a = n * golden;
+    wanted.set(Math.cos(a) * out, y, Math.sin(a) * out);
+    let index = -1;
+    let best = Infinity;
+    sites.forEach((site, i) => {
+      const height = site.position.y;
+      const d = site.position.distanceToSquared(wanted);
+      if (
+        d < best &&
+        !taken.has(i) &&
+        height >= FOOD.minHeight &&
+        height <= FOOD.maxHeight
+      ) {
+        best = d;
+        index = i;
+      }
+    });
+    if (index < 0) {
+      break;
+    }
+    taken.add(index);
+
+    const {position, radius, matrix} = sites[index];
     const kind = POLLEN_KINDS[n % POLLEN_KINDS.length];
     const color = colors[n % POLLEN_KINDS.length];
 
-    // A six-sided torus is a hexagon. Laid on the cell and turned to face the
-    // middle of the dome, like the cell it rings, standing a little proud of
-    // it so the two don't z-fight.
+    // A six-sided torus is a hexagon. Laid on the rim of the cell it rings and
+    // turned the same way, standing a little proud of it so the two don't
+    // z-fight.
+    const geometry = new THREE.TorusGeometry(radius * 0.94, 0.15, 6, 6);
+    geometry.rotateZ(Math.PI / 6);
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.15, 0.13, 6, 6),
+      geometry,
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
@@ -323,9 +442,10 @@ function chooseFoodCells(
         fog: false,
       }),
     );
-    ring.position.copy(position).multiplyScalar(1 - 0.4 / position.length());
-    ring.lookAt(0, 0, 0);
-    ring.rotateZ(Math.PI / 6);
+    ring.quaternion.setFromRotationMatrix(
+      new THREE.Matrix4().extractRotation(matrix),
+    );
+    ring.position.copy(position).multiplyScalar(1 - 0.6 / position.length());
 
     // In from the wall along its own normal: the bee stops short of the comb
     // rather than trying to fly into it.
@@ -352,31 +472,7 @@ function chooseFoodCells(
 /** The queen's raised hexagonal dais. */
 function createDais(): THREE.Group {
   const g = new THREE.Group();
-  const parts: Array<THREE.BufferGeometry> = [];
-
-  const tiers: Array<[number, number, number, number]> = [
-    // [radius, height, y, colour]
-    [3.4, 0.4, 0.2, P.waxDark],
-    [2.7, 0.4, 0.6, P.wax],
-    [2.0, 0.5, 1.05, P.dais],
-  ];
-  for (const [radius, height, y, color] of tiers) {
-    const tier = new THREE.CylinderGeometry(radius, radius + 0.18, height, 6);
-    tier.translate(0, y, 0);
-    parts.push(paint(tier, color));
-  }
-  // Throne cushion the queen perches on.
-  const cushion = new THREE.SphereGeometry(1.25, 16, 10);
-  cushion.scale(1, 0.42, 1);
-  cushion.translate(0, 1.45, 0);
-  parts.push(paint(cushion, 0xd94f7a));
-
-  const merged = mergeGeometries(parts, false);
-  if (!merged) {
-    throw new Error("dais: geometry merge failed");
-  }
-  merged.computeVertexNormals();
-  const dais = new THREE.Mesh(merged, vertexToon());
+  const dais = new THREE.Mesh(modelGeometry("dais"), vertexToon());
   dais.castShadow = true;
   dais.receiveShadow = true;
   g.add(dais);

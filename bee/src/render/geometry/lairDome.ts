@@ -81,8 +81,8 @@ export function createLairDome(rng: Rng, atX: number): LairDome {
   // through it.
   const shellPositions: Array<number> = [];
   const shellColours: Array<number> = [];
-  const low = new THREE.Color(P.rock).convertSRGBToLinear();
-  const high = new THREE.Color(0x14111d).convertSRGBToLinear();
+  const low = new THREE.Color(P.rock);
+  const high = new THREE.Color(0x14111d);
   const mix = new THREE.Color();
   /** Direction from the middle of the room to the hole, on the unit sphere. */
   const holeDir = new THREE.Vector3(

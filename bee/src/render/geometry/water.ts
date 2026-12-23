@@ -171,7 +171,7 @@ function waveConst(wave: {
 
 /** A colour as GLSL's own 0..1 triple, in the renderer's linear space. */
 function rgb(hex: number): string {
-  const colour = new THREE.Color(hex).convertSRGBToLinear();
+  const colour = new THREE.Color(hex);
   return [colour.r, colour.g, colour.b].map(c => c.toFixed(4)).join(", ");
 }
 

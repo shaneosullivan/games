@@ -1,10 +1,14 @@
 import * as THREE from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {ASCENT_PALETTE as P} from "../config";
-import {paint, vertexToon} from "../render/materials";
+import {characterToon, paint, vertexToon} from "../render/materials";
+import {modelGeometry} from "../render/models";
 
 /**
  * Everything the ball can pick up on the way down.
+ *
+ * The rabbit and the goat are sculpted (see bee/models/characters.py); the
+ * rest is built here.
  *
  * Each shape is built at radius 1 and scaled to whatever size it happens to be
  * at that point on the hill, because in this level size is the rule rather
@@ -18,26 +22,82 @@ import {paint, vertexToon} from "../render/materials";
 export type RollKind =
   "flower" | "bush" | "honey" | "bucket" | "rabbit" | "goat" | "tree";
 
+/** The ones with faces, which come from the model library. */
+type Animal = "rabbit" | "goat";
+
+/** One thing on the hill, and the parts of it that move. */
+export interface RollItem {
+  group: THREE.Group;
+  /** Everything but a goat's legs. */
+  body: THREE.Mesh;
+  /** A goat's two diagonal pairs. Empty for everything else. */
+  legs: Array<THREE.Mesh>;
+}
+
 export interface RollKit {
-  material: THREE.Material;
-  shapes: Record<RollKind, THREE.BufferGeometry>;
+  /** Build one at this radius. */
+  make(kind: RollKind, size: number): RollItem;
+  /** Built by the kit, which disposes of it itself. */
+  owns(geo: THREE.BufferGeometry): boolean;
   dispose(): void;
 }
 
 export function createRollKit(): RollKit {
   const material = vertexToon();
-  const shapes: Record<RollKind, THREE.BufferGeometry> = {
+  const shapes: Record<Exclude<RollKind, Animal>, THREE.BufferGeometry> = {
     flower: flower(),
     bush: bush(),
     tree: tree(),
     honey: honey(),
     bucket: bucket(),
-    rabbit: rabbit(),
-    goat: goat(),
   };
+  const models: Record<Animal, THREE.BufferGeometry> = {
+    rabbit: modelGeometry("rabbit"),
+    goat: modelGeometry("goat"),
+  };
+  const legs = modelGeometry("goatLegs");
+
+  const add = (
+    group: THREE.Group,
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    size: number,
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.scale.setScalar(size);
+    group.add(mesh);
+    return mesh;
+  };
+
   return {
-    material,
-    shapes,
+    make(kind, size) {
+      const group = new THREE.Group();
+      if (kind !== "rabbit" && kind !== "goat") {
+        return {
+          group,
+          body: add(group, shapes[kind], material, size),
+          legs: [],
+        };
+      }
+      const body = add(group, models[kind], characterToon(), size);
+      const pairs: Array<THREE.Mesh> = [];
+      if (kind === "goat") {
+        // The model is one diagonal pair; its mirror image is the other.
+        for (const side of [1, -1]) {
+          const pair = add(group, legs, characterToon(), size);
+          pair.scale.x *= side;
+          // Posed by hand from here on: see strideLegs.
+          pair.updateMatrix();
+          pair.matrixAutoUpdate = false;
+          pairs.push(pair);
+        }
+      }
+      return {group, body, legs: pairs};
+    },
+    owns(geo) {
+      return Object.values(shapes).includes(geo);
+    },
     dispose() {
       for (const geo of Object.values(shapes)) {
         geo.dispose();
@@ -47,6 +107,29 @@ export function createRollKit(): RollKit {
   };
 }
 
+/**
+ * Swing a goat's legs: one diagonal pair forward as the other goes back.
+ *
+ * A lean rather than a turn. Each pair is a front leg and a back leg in one
+ * mesh, so turning it would lift one hip and drop the other; leaning it slides
+ * every hoof the same distance and leaves both hips where they are.
+ *
+ * @param swing how far a hoof has slid, per unit of leg
+ */
+export function strideLegs(legs: Array<THREE.Mesh>, swing: number): void {
+  legs.forEach((leg, i) => {
+    const lean = i === 0 ? swing : -swing;
+    const size = leg.scale.y;
+    const {elements} = leg.matrix;
+    elements[6] = -size * lean;
+    elements[14] = size * lean * HIP;
+    leg.matrixWorldNeedsUpdate = true;
+  });
+}
+
+/** Where a goat's legs meet its body, at radius 1. */
+const HIP = -0.15;
+
 const LEAF = 0x4f9a3c;
 const LEAF_DARK = 0x3b7a2c;
 const BARK = 0x7a5433;
@@ -54,10 +137,6 @@ const HONEY = 0xf0a52c;
 const GLASS = 0xdfe9ef;
 const WOOD = 0x9a6b3f;
 const IRON = 0x7e8a94;
-const FUR = 0xd8cfc0;
-const FUR_DARK = 0x9d9182;
-const GOAT = 0xe8e4dc;
-const HORN = 0xb9a487;
 
 /** A big meadow flower, seen from the side. */
 function flower(): THREE.BufferGeometry {
@@ -163,85 +242,6 @@ function bucket(): THREE.BufferGeometry {
     lump.translate(x, y, z);
     parts.push(paint(lump, P.moss));
   }
-  return merge(parts);
-}
-
-/** A rabbit, sitting up. */
-function rabbit(): THREE.BufferGeometry {
-  const parts: Array<THREE.BufferGeometry> = [];
-  const body = new THREE.SphereGeometry(0.62, 10, 8);
-  body.scale(0.9, 1, 1.05);
-  body.translate(0, -0.15, 0);
-  parts.push(paint(body, FUR));
-  const head = new THREE.SphereGeometry(0.38, 10, 8);
-  head.translate(0, 0.52, 0.12);
-  parts.push(paint(head, FUR));
-  for (const side of [-1, 1]) {
-    const ear = new THREE.CapsuleGeometry(0.1, 0.5, 4, 6);
-    ear.rotateZ(side * 0.18);
-    ear.translate(side * 0.16, 1, 0.04);
-    parts.push(paint(ear, FUR));
-  }
-  const tail = new THREE.SphereGeometry(0.2, 8, 6);
-  tail.translate(0, -0.3, -0.6);
-  parts.push(paint(tail, 0xffffff));
-  for (const side of [-1, 1]) {
-    const eye = new THREE.SphereGeometry(0.07, 6, 5);
-    eye.translate(side * 0.17, 0.56, 0.42);
-    parts.push(paint(eye, 0x2a2318));
-  }
-  const foot = new THREE.SphereGeometry(0.24, 8, 6);
-  foot.scale(1, 0.5, 1.5);
-  foot.translate(0, -0.62, 0.28);
-  parts.push(paint(foot, FUR_DARK));
-  return merge(parts);
-}
-
-/** A mountain goat, standing broadside. */
-function goat(): THREE.BufferGeometry {
-  const parts: Array<THREE.BufferGeometry> = [];
-  const body = new THREE.SphereGeometry(0.6, 10, 8);
-  body.scale(0.72, 0.78, 1.25);
-  body.translate(0, 0.08, 0);
-  parts.push(paint(body, GOAT));
-  const neck = new THREE.CylinderGeometry(0.2, 0.24, 0.5, 8);
-  neck.rotateX(-0.5);
-  neck.translate(0, 0.42, 0.5);
-  parts.push(paint(neck, GOAT));
-  const head = new THREE.SphereGeometry(0.28, 8, 6);
-  head.scale(0.85, 0.85, 1.2);
-  head.translate(0, 0.62, 0.76);
-  parts.push(paint(head, GOAT));
-  for (const side of [-1, 1]) {
-    const horn = new THREE.ConeGeometry(0.1, 0.5, 6);
-    horn.rotateX(0.7);
-    horn.translate(side * 0.15, 0.86, 0.62);
-    parts.push(paint(horn, HORN));
-    const eye = new THREE.SphereGeometry(0.06, 6, 5);
-    eye.translate(side * 0.2, 0.68, 0.9);
-    parts.push(paint(eye, 0x2a2318));
-  }
-  const beard = new THREE.ConeGeometry(0.1, 0.3, 6);
-  beard.rotateX(Math.PI);
-  beard.translate(0, 0.42, 0.82);
-  parts.push(paint(beard, HORN));
-  for (const [sx, sz] of [
-    [-1, -1],
-    [-1, 1],
-    [1, -1],
-    [1, 1],
-  ] as const) {
-    const leg = new THREE.CylinderGeometry(0.09, 0.08, 0.7, 6);
-    leg.translate(sx * 0.28, -0.5, sz * 0.5);
-    parts.push(paint(leg, GOAT));
-    const hoof = new THREE.CylinderGeometry(0.1, 0.1, 0.14, 6);
-    hoof.translate(sx * 0.28, -0.85, sz * 0.5);
-    parts.push(paint(hoof, 0x4a4038));
-  }
-  const tail = new THREE.ConeGeometry(0.11, 0.28, 6);
-  tail.rotateX(-2.4);
-  tail.translate(0, 0.34, -0.72);
-  parts.push(paint(tail, GOAT));
   return merge(parts);
 }
 

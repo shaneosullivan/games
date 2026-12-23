@@ -539,7 +539,7 @@ export function createLairScene(rng: Rng): LairScene {
     );
   };
 
-  const dark = new THREE.Color(0x06050b).convertSRGBToLinear();
+  const dark = new THREE.Color(0x06050b);
   const skinPositions: Array<number> = [];
   const skinColours: Array<number> = [];
   const pA = new THREE.Vector3();
@@ -549,10 +549,7 @@ export function createLairScene(rng: Rng): LairScene {
   const shadeA = new THREE.Color();
   const shadeB = new THREE.Color();
   const skinShade = (along: number, out: THREE.Color): THREE.Color =>
-    out
-      .set(P.rockDark)
-      .convertSRGBToLinear()
-      .lerp(dark, Math.min(1, along ** 0.7));
+    out.set(P.rockDark).lerp(dark, Math.min(1, along ** 0.7));
   const quad = (c0: THREE.Color, c1: THREE.Color): void => {
     for (const [p, c] of [
       [pA, c0],
@@ -627,7 +624,6 @@ export function createLairScene(rng: Rng): LairScene {
       // The doorway's own stone, taken down toward black with distance.
       shade
         .set(tunnelColours[(ring + i) % tunnelColours.length])
-        .convertSRGBToLinear()
         .lerp(dark, along ** 0.8);
       const pos = boulder.attributes.position;
       const colours = new Float32Array(pos.count * 3);

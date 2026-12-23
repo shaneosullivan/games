@@ -49,7 +49,7 @@ export class ScentTrail {
   private readonly spots: Array<THREE.Vector3> = [];
   private readonly dummy = new THREE.Object3D();
 
-  constructor(capacity = 900) {
+  constructor(private readonly capacity = 900) {
     // Flat white, so the per-instance colour the pulse writes is the only
     // thing deciding how bright a mote is. Without it they render black.
     const geo = whiten(new THREE.SphereGeometry(MAZE.scentSize, 7, 6));
@@ -87,18 +87,18 @@ export class ScentTrail {
   reset(): void {
     this.count = 0;
     this.spots.length = 0;
-    this.dummy.position.set(0, -1000, 0);
-    this.dummy.scale.setScalar(0.0001);
-    this.dummy.updateMatrix();
-    for (let i = 0; i < this.mesh.count; i++) {
-      this.mesh.setMatrixAt(i, this.dummy.matrix);
-    }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.showOnlyUsed();
+  }
+
+  /** Draw the motes that are spoken for and not the ones that aren't. */
+  private showOnlyUsed(): void {
+    this.mesh.count = this.count;
+    this.ghost.count = this.count;
   }
 
   /** True once every mote is spoken for and no more runs will show. */
   get full(): boolean {
-    return this.count >= this.mesh.count;
+    return this.count >= this.capacity;
   }
 
   /**
@@ -123,7 +123,8 @@ export class ScentTrail {
       // Walk this leg, dropping a mote every `scentSpacing` and carrying the
       // leftover into the next leg so corners don't bunch or gap.
       for (let d = carried; d < span; d += MAZE.scentSpacing) {
-        if (this.count >= this.mesh.count) {
+        if (this.count >= this.capacity) {
+          this.showOnlyUsed();
           return;
         }
         tmp.lerpVectors(from, to, d / span).setY(MAZE.scentHeight);
@@ -136,7 +137,7 @@ export class ScentTrail {
       travelled += span;
     }
 
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.showOnlyUsed();
   }
 
   /**
