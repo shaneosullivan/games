@@ -521,6 +521,14 @@ export class DescentLevel implements Level {
       const m = item.radius ** 3;
       this.com.addScaledVector(item.group.position, m);
       mass += m;
+      // The ball grows out over what it ate first, until there is nothing of
+      // it left showing. Still weighed, no longer drawn.
+      const shape = item.parts?.body.geometry.boundingSphere;
+      if (shape) {
+        const reach = (shape.center.length() + shape.radius) * item.radius;
+        item.group.visible =
+          item.group.position.length() + reach > this.radius * K.ball.solid;
+      }
     }
     this.com.divideScalar(Math.max(0.001, mass));
   }
@@ -1276,9 +1284,10 @@ export class DescentLevel implements Level {
   private stick(item: Item, ctx: GameContext): void {
     item.stuck = true;
     item.group.rotation.z = 0;
-    if (item.walk !== undefined) {
+    if (item.kind !== "bear") {
       // The ball's own shadow covers them now, and a good player ends up with
-      // forty animals on it: drawing each one twice is what an old iPad feels.
+      // a hundred things on it: drawing each one twice is what an old iPad
+      // feels.
       item.group.traverse(o => {
         o.castShadow = false;
       });

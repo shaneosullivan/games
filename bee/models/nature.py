@@ -12,7 +12,7 @@ import numpy as np
 
 import kit
 from kit import (
-    Part, bake, ball, chain, globe, join, lathe, leaves, melt, mix, noise,
+    Part, bake, ball, chain, fur, globe, join, lathe, leaves, melt, mix, noise,
     out_of, ramp, reseed, rgb, rot, scatter, sculpt, sheet, swell, tube, unit,
 )
 
@@ -383,7 +383,182 @@ def tulip():
     return bake(parts, 0.3, 0.45, 0x8A1A20)
 
 
+# ---- the mountain ----------------------------------------------------------
+#
+# The ball rolls these up, so like the rabbit and the goat they are built about
+# their middles at radius 1, standing at y = -0.92.
+
+
+def pine_shape(foot, top, wide, tiers, points, sides, sag, needles=(0x1F5E40, 0x3D8F4C, 0x9AD06A)):
+    """
+    A pine: skirts of drooping boughs, one over the next.
+
+    Each skirt is a cone with a sawtooth hem, every other point pulled in and
+    up, which is what makes it needles rather than a lampshade. `sag` is how
+    far out along a bough it gets an extra ring to droop with.
+    """
+    tall = top - foot
+    dark, mid, light = map(rgb, needles)
+    parts = [tube([(0, foot - 0.03 * tall, 0, wide * 0.24), (0, foot + 0.1 * tall, 0, wide * 0.17), (0, foot + 0.4 * tall, 0, wide * 0.12)], sides, 3, bark_colour)]
+    n = points * 2
+    for i in range(tiers):
+        k = i / tiers
+        peak = foot + tall * (0.5 + 0.5 * (i + 1) / tiers)
+        hem = foot + tall * (0.17 + 0.62 * k)
+        r = wide * (1 - 0.74 * k)
+        a = (np.arange(n) + i * 0.7) / n * math.tau
+        out = np.arange(n) % 2 == 0
+        jig = kit.RNG.uniform(0.92, 1.08, n)
+        rim = np.where(out, 1.0, 0.76) * r * jig
+        low = hem + np.where(out, -0.035, 0.045) * tall
+        ring = lambda rr, y: np.stack([np.cos(a) * rr, np.broadcast_to(y, a.shape), np.sin(a) * rr], 1)
+        # The slope sags on its way out, as a loaded bough does.
+        rings = [ring(0.0, peak)]
+        for t in sag:
+            rings.append(ring(rim * t, peak + (hem - peak) * (t ** 0.8)))
+        rings.append(ring(rim, low))
+        tone = lambda p, n_, c, r=r: mix(mix(dark, mid, ramp(np.hypot(p[:, 0], p[:, 2]) / r, 0.1, 0.7)), light, ramp(np.hypot(p[:, 0], p[:, 2]) / r, 0.72, 1.0) * 0.75)
+        middle = np.array([0, hem - 0.2 * tall, 0])
+        parts.append(sheet(rings, tone, True, outward=out_of(middle)))
+        parts.append(sheet([ring(rim, low), ring(0.0, hem + 0.06 * tall)], 0x1D4F3A, True, outward=lambda p: np.broadcast_to([0, -1.0, 0], p.shape)))
+    return parts
+
+
+def pines():
+    """
+    One to roll over; and for the distance, where there are a hundred of them,
+    a light one and the same under snow. Those two stand on 0 and are 1 tall.
+    """
+    reseed(91)
+    near = pine_shape(-0.92, 1.45, 0.86, 5, 9, 7, (0.42, 0.75))
+    reseed(92)
+    far = pine_shape(0.0, 1.0, 0.3, 3, 5, 4, ())
+    reseed(92)
+    # The snow lies on the ends of the boughs and slides off the peak.
+    snow = pine_shape(0.0, 1.0, 0.3, 3, 5, 4, (0.45,), (0x4F9A78, 0xE4F1F6, 0xFFFFFF))
+    return {
+        "pineSnow": bake(snow, 0.25, 0.5, 0x4A6A8A),
+        "pine": bake(near, 0.6, 0.6, 0x1C2A3A),
+        "pineFar": bake(far, 0.25, 0.6, 0x1C2A3A),
+    }
+
+
+def bucket():
+    """Staves, two hoops and a rope handle, heaped with glowing moss."""
+    reseed(93)
+    staves, per = 12, 3
+    n = staves * per
+    a = np.arange(n) / n * math.tau
+    # A groove where one stave meets the next.
+    dip = np.where(np.arange(n) % per == 0, 0.955, 1.0)
+    ring = lambda r, y: np.stack([np.cos(a) * r, np.full(n, y), np.sin(a) * r], 1)
+    tint = kit.RNG.uniform(0, 1, staves)
+    pale, brown = rgb(0xD9A066), rgb(0xA2683A)
+
+    def wood(p, nn, c):
+        turn = np.arctan2(c[:, 2], c[:, 0]) % math.tau
+        stave = np.minimum((turn / math.tau * staves).astype(int), staves - 1)
+        grain = 0.5 + 0.5 * np.sin(p[:, 1] * 9 + stave * 2.1 + 3 * noise(p, 2))
+        return mix(brown, pale, 0.25 + 0.5 * tint[stave] + 0.25 * grain)
+
+    parts = [
+        sheet([ring(0.0, -0.92), ring(0.5, -0.92), ring(0.53 * dip, -0.88), ring(0.62 * dip, -0.3), ring(0.71 * dip, 0.26), ring(0.68, 0.3), ring(0.61, 0.28), ring(0.58, 0.0)], wood, True, outward="closed"),
+    ]
+    iron = lambda p, nn, c: mix(rgb(0x56626E), rgb(0xB9C6D0), ramp(nn[:, 1], 0.0, 0.9))
+    for y, r in ((-0.68, 0.575), (0.08, 0.695)):
+        parts.append(lathe([(r - 0.03, y - 0.07), (r + 0.015, y - 0.06), (r + 0.03, y + 0.06), (r - 0.015, y + 0.075)], 24, iron, outward=out_of((0, y, 0))))
+    # Moss spilling over the lip, not level with it: see rollItems.ts.
+    lumps = melt(
+        [ball((0, 0.36, 0), (0.56, 0.36, 0.56)), ball((0.36, 0.42, 0.16), (0.32, 0.28, 0.32)), ball((-0.32, 0.44, -0.2), (0.32, 0.3, 0.32)), ball((-0.1, 0.6, 0.18), 0.27), ball((0.58, 0.27, 0.3), (0.2, 0.17, 0.2)), ball((-0.42, 0.28, 0.5), (0.2, 0.18, 0.2))],
+        0.1,
+    )
+    glow = lambda p, nn, c: mix(mix(rgb(0x5DB53A), rgb(0x9BE85A), ramp(nn[:, 1] + 0.3 * noise(p, 4), -0.5, 0.5)), rgb(0xE2FF9A), ramp(nn[:, 1] + 0.4 * noise(p, 5, 3), 0.6, 1.2))
+    moss = sculpt(lumps, ((-1, -0.1, -1), (1, 1, 1)), 0.06, 300, glow, symmetric=False)
+    parts += [moss, fur(moss, 90, 0.11, 0.04, (0, 1, 0), stand=0.8, tip=0.45, wild=0.5, where=lambda p, nn: ramp(nn[:, 1], -0.2, 0.3))]
+    rope = lambda p, nn, c: mix(rgb(0xB98A4A), rgb(0xF0D49A), 0.5 + 0.5 * np.sin((p[:, 0] + p[:, 1]) * 40))
+    parts.append(tube([(-0.7, 0.16, 0, 0.045), (-0.68, 0.62, -0.06, 0.045), (-0.36, 1.02, -0.12, 0.045), (0.0, 1.14, -0.14, 0.045), (0.36, 1.02, -0.12, 0.045), (0.68, 0.62, -0.06, 0.045), (0.7, 0.16, 0, 0.045)], 6, 17, rope))
+    parts += [globe((s * 0.72, 0.17, 0), 0.085, iron, rings=4, sides=7) for s in (1, -1)]
+    return bake(parts, 0.4, 0.65, 0x3A1C14)
+
+
+def both_sides(part):
+    """
+    The part and its back, lit as the front.
+
+    Petals are one sheet thick. In the meadow a double-sided material shows the
+    back of them; here they share a mesh, and so a material, with things that
+    have no back to show.
+    """
+    back = Part(part.pos[:, ::-1], part.nrm[:, ::-1], part.col[:, ::-1], part.root[:, ::-1], part.up[:, ::-1], solid=False, ao=part.ao)
+    return [part, back]
+
+
+def mountain_flower():
+    """Big and pink with a gold heart: foot at 0, 2.2 tall, 1.4 out to a petal."""
+    reseed(94)
+    green = lambda p, n, c: mix(rgb(0x3F8A3C), rgb(0x8FCB58), ramp(p[:, 1], 0, 1.6))
+    parts = [tube([(0, -0.1, 0, 0.17), (0.07, 0.7, 0.02, 0.11), (0, 1.6, 0, 0.12)], 7, 5, green)]
+    for a, h, size in ((0.5, 0.1, 1.05), (2.7, 0.2, 0.95), (4.6, 0.32, 0.85)):
+        leaf = petal(size, 0.24, 0.5, 0.7, fade(0x3F8A3C, 0xA2D964, size), 4, 0.4)
+        leaf = leaf.moved(rot((0, 1, 0), a) @ rot((1, 0, 0), 0.95), (0, h, 0))
+        leaf.nrm = unit(leaf.pos * [0.5, 0, 0.5] + np.array([0, 1.0, 0]))
+        parts += both_sides(leaf)
+    rows = [
+        (petal(1.2, 0.42, 0.35, 0.3, fade(0xF2508E, 0xFFA6CA, 1.2), 5, 0.0), 8, 0.2, 1.3, 1.58, 0.0),
+        (petal(0.95, 0.35, 0.45, 0.1, fade(0xFF6CA4, 0xFFCDE1, 0.95), 4, 0.0), 7, 0.18, 0.95, 1.66, 0.4),
+        (petal(0.62, 0.23, 0.6, -0.1, fade(0xFF8AB6, 0xFFE8F1, 0.62), 4, 0.0), 6, 0.16, 0.6, 1.72, 0.1),
+    ]
+    for one, n, r, tilt, y, turn in rows:
+        for p in ring_of(one, n, r, tilt, y, turn, open_up=3):
+            parts += both_sides(p)
+    gold = lambda p, n, c: mix(rgb(0xF09A1A), rgb(0xFFE75A), ramp(n[:, 1], -0.2, 0.9))
+    parts.append(globe((0, 1.78, 0), (0.33, 0.2, 0.33), gold, rings=5, sides=12))
+    for i in range(16):
+        t, r = i * 2.4, 0.075 * math.sqrt(i + 0.4)
+        y = 1.78 + 0.2 * math.sqrt(max(0, 1 - (r / 0.33) ** 2))
+        parts.append(globe((math.cos(t) * r, y, math.sin(t) * r), 0.045, 0xFFF3A0, rings=3, sides=5, ao=0.3, solid=False))
+    parts.append(globe((0, 1.55, 0), (0.26, 0.16, 0.26), 0x5FAE45, rings=4, sides=8))
+    return bake(parts, 0.5, 0.2, 0xC83A7A)
+
+
 # ---- honey, and the royal chamber ------------------------------------------
+
+
+def pollen():
+    """
+    What she carries to the babies: a cup of comb, heaped with pollen.
+
+    `pollenCup` is wax. `pollenHeap` is painted in greys, because the game
+    tints it whichever of the three colours it is.
+    """
+    reseed(95)
+    # A hexagon with its corners taken off, 24 round.
+    a = np.arange(24) / 24 * math.tau
+    t = a % (math.pi / 3) - math.pi / 6
+    six = np.minimum(1.0 / np.cos(t), 1.1)
+    ring = lambda r, y: np.stack([np.sin(a) * r * six, np.full(24, y), np.cos(a) * r * six], 1)
+    wax = lambda p, n, c: mix(mix(rgb(0xC9781A), rgb(0xF6B53A), ramp(p[:, 1], -0.3, 0.05)), rgb(0xFFE79A), ramp(n[:, 1], 0.4, 0.95))
+    cup = [
+        sheet([ring(0.0, -0.3), ring(0.3, -0.29), ring(0.42, -0.2), ring(0.52, 0.0), ring(0.56, 0.08), ring(0.54, 0.125), ring(0.49, 0.12)], wax, True, outward="closed"),
+        sheet([ring(0.49, 0.12), ring(0.45, 0.0), ring(0.0, -0.02)], 0xB56E1C, True, outward=lambda p: [0, 0.5, 0] - p),
+    ]
+    # Honey caught on its way down two of the sides.
+    for turn, long in ((0.9, 0.22), (3.4, 0.3), (5.3, 0.18)):
+        x, z = math.sin(turn), math.cos(turn)
+        cup.append(tube([(x * 0.55, 0.1, z * 0.55, 0.05), (x * 0.55, 0.0, z * 0.55, 0.045), (x * (0.5 - long * 0.2), 0.05 - long, z * (0.5 - long * 0.2), 0.055)], 6, 5, 0xFFB52B, drop=True, ao=0.3))
+    grey = lambda k: (int(255 * k) << 16) | (int(255 * k) << 8) | int(255 * k)
+    mound = ball((0, 0.06, 0), (0.47, 0.27, 0.47))
+    base = sculpt(mound, ((-0.6, -0.1, -0.6), (0.6, 0.5, 0.6)), 0.06, 120, grey(0.72), symmetric=False)
+    pos, nrm, _ = scatter(base, 44, lambda p, n: ramp(n[:, 1], -0.1, 0.25))
+    heap = [base]
+    for p, n in zip(pos, nrm):
+        size = kit.RNG.uniform(0.075, 0.115)
+        shade = kit.RNG.uniform(0.86, 1.0)
+        heap.append(globe(p + n * size * 0.35, size, lambda q, m, c, shade=shade: mix(rgb(0xD0D0D0), rgb(0xFFFFFF), ramp(m[:, 1], -0.6, 0.5)) * shade, n, 4, 7))
+    return {
+        "pollenCup": bake(cup, 0.3, 0.6, 0x6A2A00, blockers=heap),
+        "pollenHeap": bake(heap, 0.16, 0.35, 0xA0A0A0),
+    }
 
 
 def jar():
@@ -490,4 +665,8 @@ def build():
         "jar": jar(),
         "combCell": comb_cell(),
         **chamber(),
+        **pollen(),
+        **pines(),
+        "bucket": bucket(),
+        "mountainFlower": mountain_flower(),
     }

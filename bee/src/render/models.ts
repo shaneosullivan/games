@@ -53,7 +53,14 @@ export type ModelName =
   | "jar"
   | "combCell"
   | "dais"
-  | "perch";
+  | "perch"
+  | "pollenCup"
+  | "pollenHeap"
+  | "pine"
+  | "pineFar"
+  | "pineSnow"
+  | "bucket"
+  | "mountainFlower";
 
 const library = new Map<string, THREE.BufferGeometry>();
 

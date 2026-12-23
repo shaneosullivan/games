@@ -8,7 +8,7 @@ import {
   type PollenKind,
 } from "../../config";
 import type {Rng} from "../../core/rng";
-import {solidToon, vertexToon} from "../materials";
+import {characterToon, solidToon, vertexToon} from "../materials";
 import {modelGeometry} from "../models";
 
 /** One hexagon of the dome's honeycomb that holds food. */
@@ -147,38 +147,29 @@ export function createHiveInterior(rng: Rng): HiveInterior {
 }
 
 /**
- * The hexagon the bee carries: one mesh, recoloured for whichever cell was
- * taken, rather than one per cell. Only ever visible while something is being
+ * The hexagon the bee carries: a cup of comb and a heap of pollen in it, the
+ * heap recoloured for whichever cell was taken, rather than one per cell. Only ever visible while something is being
  * carried or delivered, and positioned by the rope — see DanglingLoad.
  */
 function createCarriedHex(): CarriedHex {
   const group = new THREE.Group();
   group.visible = false;
 
-  const material = new THREE.MeshBasicMaterial({color: 0xffffff});
-  const hex = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.55, 0.55, 0.34, 6),
-    material,
-  );
-  group.add(hex);
-
-  // A faint shell around it, so it stays legible against a pale floor.
-  const halo = new THREE.Mesh(
-    new THREE.TorusGeometry(0.62, 0.07, 6, 6),
-    new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
-    }),
-  );
-  halo.rotation.x = Math.PI / 2;
-  group.add(halo);
+  const cup = new THREE.Mesh(modelGeometry("pollenCup"), characterToon());
+  cup.castShadow = true;
+  // Painted in greys and tinted here, over a little light of its own: which
+  // colour it is has to be plain in the amber gloom, because it is the game.
+  const material = vertexToon();
+  material.emissiveIntensity = FOOD.carriedGlow;
+  const heap = new THREE.Mesh(modelGeometry("pollenHeap"), material);
+  heap.castShadow = true;
+  group.add(cup, heap);
 
   return {
     group,
     setKind(kind) {
       material.color.set(POLLEN_COLOR[kind]);
+      material.emissive.set(POLLEN_COLOR[kind]);
     },
     setVisible(visible) {
       group.visible = visible;

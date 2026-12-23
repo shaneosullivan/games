@@ -85,7 +85,9 @@ export function createFoeKit(): FoeKit {
     frog: frogGeometry(),
     can: canGeometry(),
     moss: mossGeometry(),
-    flower: flowerGeometry(),
+    // Buys the next weapon, so it has to be picked out from a hillside of moss
+    // at a glance and at speed. The library's, like the wasp.
+    flower: modelGeometry("mountainFlower"),
     tongue: reachGeometry(0.22, P.tongue),
     spray: gasGeometry(),
     dispose() {
@@ -94,7 +96,6 @@ export function createFoeKit(): FoeKit {
         kit.frog,
         kit.can,
         kit.moss,
-        kit.flower,
         kit.tongue,
         kit.spray,
       ]) {
@@ -207,32 +208,6 @@ function mossGeometry(): THREE.BufferGeometry {
     blob.translate(Math.cos(angle) * r, 0.2, Math.sin(angle) * r);
     parts.push(paint(blob, i % 2 === 0 ? P.moss : P.mossGlow));
   }
-  return merge(parts);
-}
-
-/**
- * The flower that buys the next weapon.
- *
- * Big petals and a bright middle, on a short stem: it has to be picked out
- * from a hillside of moss and mould at a glance and at speed, because taking
- * one is the best thing that happens in this level.
- */
-function flowerGeometry(): THREE.BufferGeometry {
-  const parts: Array<THREE.BufferGeometry> = [];
-  const stem = new THREE.CylinderGeometry(0.16, 0.2, 1.6, 6);
-  stem.translate(0, 0.8, 0);
-  parts.push(paint(stem, 0x4e9a45));
-  for (let i = 0; i < 6; i++) {
-    const angle = (i / 6) * Math.PI * 2;
-    const petal = new THREE.SphereGeometry(0.62, 8, 6);
-    petal.scale(1, 0.34, 0.62);
-    petal.translate(Math.cos(angle) * 0.78, 1.75, Math.sin(angle) * 0.78);
-    parts.push(paint(petal, i % 2 === 0 ? 0xff6f9c : 0xffa7c4));
-  }
-  const middle = new THREE.SphereGeometry(0.46, 10, 8);
-  middle.scale(1, 0.6, 1);
-  middle.translate(0, 1.9, 0);
-  parts.push(paint(middle, 0xffd84a));
   return merge(parts);
 }
 

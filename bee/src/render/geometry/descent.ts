@@ -3,6 +3,7 @@ import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {KATAMARI as K, ASCENT_PALETTE as P} from "../../config";
 import type {Rng} from "../../core/rng";
 import {paint, vertexToon} from "../materials";
+import {createPines, type PineSpot} from "./pines";
 
 export interface Descent {
   group: THREE.Group;
@@ -242,6 +243,7 @@ export function createDescent(rng: Rng): Descent {
   shore.translate(pond.x, floorAt(pond.down) + 0.7, -pond.down);
   parts.push(paint(shore, SHORE));
 
+  const pines: Array<PineSpot> = [];
   for (let i = 0; i < 220; i++) {
     const x = rng.range(-outTo * 0.8, outTo * 0.8);
     const down = K.run + rng.range(60, K.valley * 0.8);
@@ -255,23 +257,7 @@ export function createDescent(rng: Rng): Descent {
     const foot = floorAt(down);
     if (rng.next() < 0.55) {
       const height = rng.range(16, 34);
-      const trunk = new THREE.CylinderGeometry(
-        height * 0.055,
-        height * 0.08,
-        height * 0.4,
-        6,
-      );
-      trunk.translate(x, foot + height * 0.2, -down);
-      parts.push(paint(trunk, TRUNK));
-      for (let tier = 0; tier < 3; tier++) {
-        const cone = new THREE.ConeGeometry(
-          height * (0.32 - tier * 0.07),
-          height * 0.42,
-          8,
-        );
-        cone.translate(x, foot + height * (0.42 + tier * 0.2), -down);
-        parts.push(paint(cone, tier % 2 === 0 ? PINE : PINE_DARK));
-      }
+      pines.push({x, y: foot, z: -down, height, turn: rng.range(0, 6.28)});
     } else {
       const radius = rng.range(5, 13);
       const bush = new THREE.SphereGeometry(radius, 8, 6);
@@ -337,6 +323,8 @@ export function createDescent(rng: Rng): Descent {
   );
   shell.receiveShadow = true;
   slope.add(shell);
+  const wood = createPines(pines);
+  slope.add(wood.group);
 
   // ---- clouds -------------------------------------------------------------
   //
@@ -434,6 +422,7 @@ export function createDescent(rng: Rng): Descent {
     dispose() {
       shell.geometry.dispose();
       (shell.material as THREE.Material).dispose();
+      wood.dispose();
       cloudGeo.dispose();
       cloudMat.dispose();
     },
@@ -573,8 +562,5 @@ export function createCage(radius: number): Cage {
 
 const POND = 0x5fa8d3;
 const SHORE = 0xa08c63;
-const PINE = 0x3f7d3a;
-const PINE_DARK = 0x2f5f2c;
-const TRUNK = 0x6d4a2d;
 const CAGE_BAR = 0x8b93a0;
 const CAGE_BASE = 0xa2895f;

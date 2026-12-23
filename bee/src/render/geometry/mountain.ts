@@ -3,6 +3,7 @@ import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {ASCENT as A, ASCENT_PALETTE as P} from "../../config";
 import type {Rng} from "../../core/rng";
 import {paint, vertexToon} from "../materials";
+import {createPines, type PineSpot} from "./pines";
 
 /** A bump on the slope: rocks bounce over these. */
 export interface Bump {
@@ -171,7 +172,8 @@ export function createMountain(rng: Rng): Mountain {
     }
   }
 
-  // Bushes, boulders and tufts along the shoulders, thinning into snow.
+  // Bushes, boulders and little pines along the shoulders, thinning into snow.
+  const pines: Array<PineSpot> = [];
   const scrub = Math.round((A.climb / 100) * A.edge.bushesPerHundred * 2);
   for (let i = 0; i < scrub; i++) {
     const side = i % 2 === 0 ? -1 : 1;
@@ -201,10 +203,14 @@ export function createMountain(rng: Rng): Mountain {
         );
       }
     } else {
-      const h = rng.range(1.6, 4.4);
-      const tuft = new THREE.ConeGeometry(rng.range(0.5, 1.1), h, 6);
-      tuft.translate(x, h / 2, z);
-      parts.push(paint(tuft, snowy ? P.snow : P.mould));
+      pines.push({
+        x,
+        y: 0,
+        z,
+        height: rng.range(2.6, 6.4),
+        turn: rng.range(0, 6.28),
+        snowy,
+      });
     }
   }
 
@@ -234,6 +240,8 @@ export function createMountain(rng: Rng): Mountain {
   );
   ground3d.receiveShadow = true;
   slope.add(ground3d);
+  const wood = createPines(pines);
+  slope.add(wood.group);
   for (const part of parts) {
     part.dispose();
   }
@@ -374,6 +382,7 @@ export function createMountain(rng: Rng): Mountain {
     dispose() {
       ground3d.geometry.dispose();
       (ground3d.material as THREE.Material).dispose();
+      wood.dispose();
       cloudGeo.dispose();
       cloudMat.dispose();
     },

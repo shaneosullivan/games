@@ -347,6 +347,8 @@ export const FOOD = {
   ropeLength: 1.5,
   gravity: 26,
   damping: 0.82,
+  /** How much of its own colour the carried pollen gives off, 0 to 1. */
+  carriedGlow: 0.22,
   /** How long the hexagon takes to fly from the bee into a baby. */
   deliverTime: 0.42,
 } as const;
@@ -2702,6 +2704,12 @@ export const KATAMARI = {
      * the arithmetic that makes a katamari feel like one.
      */
     growth: 0.55,
+    /**
+     * How much of its radius is rock whichever way you look at it. The boulder
+     * has flat faces, which are nearer the middle than its corners are, and
+     * anything wholly inside this is not worth drawing.
+     */
+    solid: 0.92,
     /**
      * How far ahead of the pace the ball is allowed to get.
      *

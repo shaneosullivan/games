@@ -530,7 +530,8 @@ vertices.
 models/
   kit.py           the tools: sculpt, tube, eye, fur, leaves, bake, write_glb
   characters.py    bee, queen, babies, wasps, bear, ant, rabbit, goat
-  nature.py        bee tree, hive, trees, hedges, flowers, jar, comb
+  nature.py        bee tree, hive, trees, hedges, flowers, jar, comb, pollen,
+                   and the mountain's pines, bucket and flower
   build.py         runs both and writes the file
   preview.html     a turntable, for looking at one without playing to it
 ```
@@ -542,17 +543,20 @@ in `ModelName` in `render/models.ts`.
 **The budget is spent where the camera is.** This has to run on an old iPad, so
 what matters is triangles times how many are on screen:
 
-| Model                        | Triangles | On screen           |
-| ---------------------------- | --------- | ------------------- |
-| bee, queen, wasp             | 5–6k      | one                 |
-| bear, all its pieces         | about 11k | one                 |
-| bee tree                     | 7.5k      | one                 |
-| baby bee, ant, mountain wasp | 1–2k      | a handful to dozens |
-| rabbit, goat                 | 3–4.5k    | about ten           |
-| meadow trees                 | under 1k  | dozens              |
-| flower heads                 | 300–500   | dozens              |
-| bush, hedge, maze tree       | 180–250   | hundreds            |
-| grass tuft                   | 24        | hundreds            |
+| Model                        | Triangles  | On screen           |
+| ---------------------------- | ---------- | ------------------- |
+| bee, queen, wasp             | 5–6k       | one                 |
+| bear, all its pieces         | about 11k  | one                 |
+| bee tree                     | 7.5k       | one                 |
+| baby bee, ant, mountain wasp | 1–2k       | a handful to dozens |
+| rabbit, goat                 | 3–4.5k     | about ten           |
+| meadow trees                 | under 1k   | dozens              |
+| pollen she carries           | 2.5k       | one                 |
+| bucket, mountain flower, jar | 0.9–1.6k   | about ten           |
+| pine: rolled up, far, snowy  | 580/84/144 | dozens, a hundred   |
+| flower heads                 | 300–500    | dozens              |
+| bush, hedge, maze tree       | 180–250    | hundreds            |
+| grass tuft                   | 24         | hundreds            |
 
 **Count the shadow pass too.** `renderer.info` leaves it out, and everything
 that casts is drawn twice. Counted at the WebGL calls, two seconds into each
@@ -561,7 +565,7 @@ level, against the hand-built shapes these replaced:
 | Level           | 1    | 2    | 3    | 4   | 5    | 6   | 7   | 8    | 9    | 10   |
 | --------------- | ---- | ---- | ---- | --- | ---- | --- | --- | ---- | ---- | ---- |
 | Triangles, then | 264k | 60k  | 269k | 47k | 725k | 37k | 59k | 112k | 93k  | 119k |
-| Triangles, now  | 237k | 121k | 271k | 75k | 371k | 42k | 65k | 133k | 112k | 124k |
+| Triangles, now  | 237k | 109k | 271k | 75k | 371k | 42k | 65k | 133k | 102k | 104k |
 | Draws, then     | 71   | 95   | 89   | 23  | 30   | 33  | 91  | 91   | 70   | 23   |
 | Draws, now      | 72   | 74   | 79   | 24  | 18   | 23  | 69  | 81   | 60   | 13   |
 
@@ -570,9 +574,10 @@ draw only the motes in use (`mesh.count`) rather than a full pool scaled to
 nothing.
 
 Two seconds in is not level 10's worst moment, because everything the ball
-catches stays on it. With every rabbit and goat on the hill caught it reaches
-about 320k triangles by the bottom, which is why they stop casting shadows of
-their own once they are stuck.
+catches stays on it. With every single thing on the hill caught it peaks at
+about 340k triangles, and a more ordinary run at about 230k. Two things keep it
+there: nothing casts a shadow of its own once it is stuck, and anything the ball
+has since grown right over is no longer drawn (`KATAMARI.ball.solid`).
 
 ## Architecture
 
