@@ -52,6 +52,7 @@ src/
     figure.ts        the shape of each, out of the one sculpted body
     coat.ts          colours, stripes, and the fur
     face.ts          eyes, lids, nose, whiskers, collar
+    strap.ts         cuts a collar to fit the neck it is for (the dog's too)
     legs.ts          joints worked back from where a paw is (the dog's too)
     rig.ts           every pose
   dog/             the same for the dog: body, face, rig

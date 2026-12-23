@@ -1,8 +1,12 @@
+import {strapRound} from "./strap";
 import * as THREE from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {JOINTS} from "./bones";
 import type {Breed} from "./breeds";
 import {EYE} from "./sculpt";
+
+/** The middle of the collar, on a cat standing still. */
+const COLLAR = new THREE.Vector3(0, 0.682, 0.4);
 
 /** The bits that are not fur: eyes and their lids, nose, mouth, whiskers, and
  *  the collar with its bell. */
@@ -15,6 +19,7 @@ export class Face {
   private readonly lids: Array<THREE.Mesh> = [];
   private readonly eyes: Array<THREE.Mesh> = [];
   private readonly mouth: THREE.Mesh;
+  private readonly strap: THREE.Mesh;
   private readonly bell = new THREE.Group();
   /** What changes colour from one cat to the next. */
   private readonly iris = document.createElement("canvas");
@@ -32,9 +37,11 @@ export class Face {
   private readonly leather = new THREE.MeshPhysicalMaterial({
     roughness: 0.45,
     clearcoat: 0.3,
+    side: THREE.DoubleSide,
   });
 
   constructor() {
+    this.strap = new THREE.Mesh(new THREE.BufferGeometry(), this.leather);
     // Everything is placed where it is on the standing cat, and the group
     // takes the bone's own place back off.
     const [hx, hy, hz] = JOINTS.head.at;
@@ -173,15 +180,7 @@ export class Face {
   }
 
   private makeCollar(): void {
-    const [x, y, z] = JOINTS.neck.at;
-    const ring = new THREE.Group();
-    ring.position.set(-x, 0.655 - y, 0.375 - z);
-    ring.rotation.x = Math.PI / 2 - 0.88;
-    const strap = new THREE.TorusGeometry(0.114, 0.017, 12, 48);
-    strap.scale(1, 1, 1.5);
-    const leather = new THREE.Mesh(strap, this.leather);
-    leather.castShadow = true;
-    ring.add(leather);
+    this.strap.castShadow = true;
     const gold = new THREE.MeshStandardMaterial({
       color: 0xffc23d,
       metalness: 1,
@@ -194,8 +193,33 @@ export class Face {
     );
     band.rotation.x = Math.PI / 2;
     this.bell.add(bell, band);
-    this.bell.position.set(0, 0.615 - y, 0.492 - z);
-    this.collar.add(ring, this.bell);
+    const [x, y, z] = JOINTS.neck.at;
+    // Turns about its own middle, and not about the joint below it.
+    this.collar.position.copy(COLLAR).sub(new THREE.Vector3(x, y, z));
+    const inner = new THREE.Group();
+    inner.position.copy(COLLAR).negate();
+    inner.add(this.strap, this.bell);
+    this.collar.add(inner);
+  }
+
+  /** Keeps the collar flat while the neck leans by `lean`, as a loose one
+   *  hangs. Only so far: past that it would cut through the neck. */
+  level(lean: number): void {
+    this.collar.rotation.x = Math.max(-0.4, Math.min(0.4, -lean));
+  }
+
+  /** Cuts the collar to go round this neck: level, and on top of the fur. */
+  fit(skin: THREE.BufferGeometry): void {
+    const {strap, front} = strapRound(skin, {
+      middle: COLLAR,
+      along: new THREE.Vector3(0, 1, 0),
+      half: 0.02,
+      proud: 0.004,
+      over: 0.6,
+    });
+    this.strap.geometry.dispose();
+    this.strap.geometry = strap;
+    this.bell.position.set(0, front.y - 0.036, front.z + 0.006);
   }
 
   /**

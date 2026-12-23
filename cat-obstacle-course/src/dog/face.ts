@@ -1,3 +1,4 @@
+import {strapRound} from "../cat/strap";
 import * as THREE from "three";
 import {DOG_EYE, DOG_JOINTS} from "./body";
 
@@ -119,7 +120,12 @@ export class DogFace {
     wet.add(this.tongue);
 
     const ring = this.within(this.collar, "neck");
-    const fit = collar(skin);
+    const fit = strapRound(skin, {
+      middle: new THREE.Vector3(0, 0.69, 0.367),
+      along: new THREE.Vector3(0, 0.78, 0.63).normalize(),
+      half: 0.021,
+      proud: 0.012,
+    });
     const band = new THREE.Mesh(
       fit.strap,
       new THREE.MeshPhysicalMaterial({
@@ -176,75 +182,6 @@ export class DogFace {
     this.tongue.rotation.x = 0.12 + curl;
     this.tag.rotation.z = swing;
   }
-}
-
-/** A strap laid round the neck, just proud of the fur wherever that is, and
- *  the place at the front of it where the tag hangs. */
-function collar(skin: THREE.BufferGeometry): {
-  strap: THREE.BufferGeometry;
-  front: THREE.Vector3;
-} {
-  const middle = new THREE.Vector3(0, 0.69, 0.367);
-  const along = new THREE.Vector3(0, 0.78, 0.63).normalize();
-  const side = new THREE.Vector3(1, 0, 0);
-  const fore = new THREE.Vector3().crossVectors(side, along);
-  const STEPS = 48;
-  const HALF = 0.021;
-  const PROUD = 0.012;
-  const far = new Array<number>(STEPS).fill(0);
-  const p = new THREE.Vector3();
-  const at = skin.attributes.position;
-  for (let i = 0; i < at.count; i++) {
-    p.fromBufferAttribute(at, i).sub(middle);
-    if (Math.abs(p.dot(along)) > HALF || p.lengthSq() > 0.05) {
-      continue;
-    }
-    const x = p.dot(side);
-    const y = p.dot(fore);
-    const turn = Math.atan2(y, x) / (Math.PI * 2) + 1;
-    const n = Math.round(turn * STEPS) % STEPS;
-    far[n] = Math.max(far[n], Math.hypot(x, y));
-  }
-  const near = (i: number): number => far[(i + STEPS) % STEPS];
-  const line = far.map((_, i) => {
-    // Pulled straight across any hollow, as a strap is.
-    const r = Math.max(near(i - 1), near(i), near(i + 1)) + PROUD;
-    const a = (i / STEPS) * Math.PI * 2;
-    return new THREE.Vector3()
-      .addScaledVector(side, Math.cos(a) * r)
-      .addScaledVector(fore, Math.sin(a) * r);
-  });
-  const curve = new THREE.CatmullRomCurve3(line, true);
-  const ROUND = 96;
-  const EDGE = 8;
-  const points: Array<number> = [];
-  const faces: Array<number> = [];
-  for (let i = 0; i <= ROUND; i++) {
-    const c = curve.getPoint((i / ROUND) % 1);
-    const out = c.clone().normalize();
-    for (let j = 0; j <= EDGE; j++) {
-      const a = (j / EDGE) * Math.PI * 2;
-      p.copy(c)
-        .addScaledVector(out, Math.cos(a) * 0.008)
-        .addScaledVector(along, Math.sin(a) * HALF)
-        .add(middle);
-      points.push(p.x, p.y, p.z);
-      if (i < ROUND && j < EDGE) {
-        const k = i * (EDGE + 1) + j;
-        faces.push(k, k + EDGE + 1, k + 1, k + 1, k + EDGE + 1, k + EDGE + 2);
-      }
-    }
-  }
-  const strap = new THREE.BufferGeometry();
-  strap.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
-  strap.setIndex(faces);
-  strap.computeVertexNormals();
-  const front = line
-    .reduce((a, b) => (b.z > a.z ? b : a))
-    .clone()
-    .add(middle);
-  front.z += 0.012;
-  return {strap, front};
 }
 
 /** Brown, soft, nearly all iris, with the window in it. */

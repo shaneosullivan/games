@@ -177,9 +177,9 @@ export class Rig {
   private trim(breed: Breed): void {
     // After the coat, which goes by where things were on the sculpture.
     fillOut(this.skin, this.sculpted, breed);
-    const {build, neck} = breed.figure;
+    const {build} = breed.figure;
     this.group.scale.set(...build).multiplyScalar(CAT.size);
-    this.face.collar.scale.setScalar(1 + neck * 6);
+    this.face.fit(this.skin);
     const {earL, earR} = this.skeleton.bones;
     for (const ear of [earL, earR]) {
       ear.scale.set(breed.ears[0], breed.ears[1], 1);
@@ -517,6 +517,7 @@ export class Rig {
     this.look +=
       (Math.max(-1, Math.min(1, want)) - this.look) * (1 - Math.exp(-6 * dt));
     bones.neck.rotation.set(p.neck, this.look * 0.4, 0, "YXZ");
+    this.face.level(p.hips + p.spine + p.chest + p.neck);
     bones.head.rotation.set(
       p.head,
       this.look * 0.6,
