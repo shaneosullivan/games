@@ -71,10 +71,6 @@ export const ATTIC = {
   beams: 7,
 } as const;
 
-/** One place in this many has a real picture in it, so that they turn up all
- *  through the house and not all at once. */
-const PICTURE_EVERY = 3;
-
 /** The big toy bricks: from one stud to the next, and how wide a stud is. */
 const BRICK = {pitch: 14 / 18, stud: 0.23} as const;
 const BRICKS = [0xd9281f, 0xf7c61d, 0x1c66c4, 0x2f9e44, 0xf08a1d] as const;
@@ -260,6 +256,9 @@ export const POOLS: ReadonlyArray<Pool> = [
 /** At the far end of the left-hand worktop, past the hob. */
 export const CAKE_AT = {x: -6.05, y: 2.6, d: 57} as const;
 
+/** Just inside the toy room door, where the dog sends you back to. */
+export const TOY_ROOM = {x: 2.5, d: 81.6} as const;
+
 /** Each mouse, and the stretch of floor it lives on. */
 export const MICE: ReadonlyArray<{
   x: number;
@@ -310,6 +309,8 @@ interface DoorWall {
   material: THREE.MeshStandardMaterial;
   mesh: THREE.Mesh;
   shown: number;
+  /** Hung on it, so they come and go with it. */
+  pictures: Array<ReturnType<typeof hang>>;
 }
 
 /**
@@ -498,16 +499,15 @@ export class House {
       .of("paint")
       .box(0, end.d1 - 0.05, 0, half * 2, 0.1, 0.45, end.skirting, 0);
     // The window over the feeder, and the sun going down in it.
-    this.window(sides, 0, end.d1 - 0.05, true);
+    // To one side, to leave room for a picture on the other.
+    this.window(sides, -2.7, end.d1 - 0.05, true);
+    this.group.add(...this.pictures(sides, end.d1, end.d1, end.floor0 ?? 0));
 
     this.lift = 0;
 
     this.group.add(floor.mesh(surface(), false));
     this.group.add(sides.mesh(surface(), false));
   }
-
-  /** Places for a picture filled so far. */
-  private hung = 0;
 
   /** Windows and pictures down the side walls. */
   private decorate(kit: Kit, room: Room, index: number): void {
@@ -554,43 +554,10 @@ export class House {
           kit.box(x - side * 0.1, d, 2.9, 0.14, 0.12, 2.3, C.white, 0);
           kit.box(x - side * 0.1, d, 4, 0.14, 2.6, 0.12, C.white, 0);
         } else {
-          const nth = this.hung++;
-          const mine = PICTURES[nth / PICTURE_EVERY];
-          if (mine) {
-            // As big as fits the space a window would have had.
-            const h = Math.min(2.5, 2.7 / mine.shape);
-            const w = h * mine.shape;
-            // High enough to clear the television and the worktops.
-            const y = 4.5;
-            kit.box(
-              x,
-              d,
-              y - h / 2 - 0.16,
-              0.16,
-              w + 0.32,
-              h + 0.32,
-              C.gold,
-              0.04,
-            );
-            kit.box(
-              x - side * 0.03,
-              d,
-              y - h / 2 - 0.06,
-              0.16,
-              w + 0.12,
-              h + 0.12,
-              C.woodDark,
-              0.02,
-            );
-            this.group.add(
-              hang(mine.src, x - side * 0.125, kit.lift + y, d, w, h),
-            );
-            continue;
-          }
           const art = [C.teal, C.red, C.purple, C.green, C.orange, C.blue];
           kit.box(x, d, 3, 0.14, 1.9, 1.7, C.woodDark, 0.03);
           kit.box(x - side * 0.05, d, 3.15, 0.14, 1.6, 1.4, C.cream, 0);
-          // A fish, in all the others. It is a cat's house.
+          // A fish, in every one of these. It is a cat's house.
           const colour = art[(i + index * 2) % art.length];
           kit.ball(x - side * 0.11, d, 3.85, 0.05, 0.32, 0.5, colour);
           kit.ball(x - side * 0.11, d - 0.52, 3.85, 0.05, 0.28, 0.16, colour);
@@ -606,6 +573,37 @@ export class House {
     kit.ball(x + 1.1, d - 0.16, 4.4, 0.55, 0.55, 0.06, 0xfff0a8);
     kit.box(x, d - 0.2, 3.3, 0.14, 0.16, 3.1, C.white, 0);
     kit.box(x, d - 0.2, 4.9, 5, 0.16, 0.14, C.white, 0);
+  }
+
+  /** The family's pictures on one wall. They go on the walls you walk straight
+   *  toward, and not on the side ones, which are only ever seen edge on. */
+  private pictures(
+    kit: Kit,
+    wall: number,
+    face: number,
+    base: number,
+  ): Array<ReturnType<typeof hang>> {
+    return PICTURES.filter(p => p.wall === wall).map(p => {
+      const height = Math.min(3.5, 4 / p.shape);
+      const width = height * p.shape;
+      const y = 1.1 + height / 2;
+      const frame = (around: number, d: number, colour: number, r: number) =>
+        kit.box(
+          p.x,
+          d,
+          y - (height + around) / 2,
+          width + around,
+          0.2,
+          height + around,
+          colour,
+          r,
+        );
+      kit.of("metal");
+      frame(0.4, face, C.gold, 0.05);
+      kit.of("paint");
+      frame(0.14, face - 0.04, C.woodDark, 0.02);
+      return hang(p.src, p.x, base + y, face - 0.15, width, height);
+    });
   }
 
   /**
@@ -672,11 +670,13 @@ export class House {
       kit.ball(room.doorX + px, d - 0.4, h + py, 0.05, 0.065, 0.04, C.ink);
     }
 
+    const pictures = this.pictures(kit, d, d - t / 2, base);
+
     const material = surface();
     material.transparent = true;
     const mesh = kit.mesh(material, false);
-    this.group.add(mesh);
-    this.doorWalls.push({d, material, mesh, shown: 1});
+    this.group.add(mesh, ...pictures);
+    this.doorWalls.push({d, material, mesh, pictures, shown: 1});
   }
 
   private water(pool: Pool): void {
@@ -1590,6 +1590,12 @@ export class House {
       wall.material.opacity = wall.shown;
       wall.material.depthWrite = wall.shown > 0.99;
       wall.mesh.visible = wall.shown > 0.01;
+      for (const picture of wall.pictures) {
+        picture.material.opacity = wall.shown;
+        // Only ever see-through while it is going: otherwise the glass and the
+        // wall behind it can be drawn in the wrong order.
+        picture.visible = wall.mesh.visible;
+      }
     }
     this.wet.value = time;
   }

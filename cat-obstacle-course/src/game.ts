@@ -29,6 +29,7 @@ import {
   POOLS,
   ROOMS,
   START_D,
+  TOY_ROOM,
   UPSTAIRS,
 } from "./world/house";
 import type {Solid} from "./world/kit";
@@ -149,7 +150,13 @@ export class Game {
     );
     this.finish = new Overlay(ui, "", "", "Play again", () => this.begin());
     this.finish.hide();
-    this.over = new Overlay(ui, "", "", "Start again", () => this.begin());
+    this.over = new Overlay(
+      ui,
+      "Oh no! That was nine!",
+      "All nine lives are gone. Never mind: a cat always gets nine more.",
+      "Start again",
+      () => this.begin(),
+    );
     this.over.hide();
 
     const corner = document.createElement("div");
@@ -397,22 +404,16 @@ export class Game {
     this.hud.setLives(this.lives);
   }
 
-  private lose(
-    title = "Oh no! That was nine!",
-    words = "All nine lives are gone. Never mind: a cat always gets nine more.",
-  ): void {
-    this.over.setTitle(title);
-    this.over.setBody(words);
+  private lose(): void {
     this.setControls(false);
     this.over.show();
     this.sounds.meow(0.75);
     this.enter("lost");
   }
 
-  /** The dog has it, and is delighted. That is all nine lives at once. */
+  /** The dog has it, and is delighted. */
   private caught(): void {
-    this.lives = 0;
-    this.hud.setLives(0);
+    this.loseLife();
     this.sounds.meow(1.2);
     this.cat.pounced();
     this.enter("licked");
@@ -432,10 +433,18 @@ export class Game {
       });
     }
     if (this.phaseTime > DOG.lickFor) {
-      this.lose(
-        "The dog got you!",
-        "It only wanted to give you a great big lick. Back to the beginning!",
-      );
+      if (this.lives === 0) {
+        this.lose();
+        return;
+      }
+      // Back downstairs, to the toy room door.
+      this.cat.place(TOY_ROOM.x, SPLASH.drop, TOY_ROOM.d);
+      this.cat.rig.shake();
+      this.dog.reset();
+      this.around.reset();
+      this.room = ROOMS.findIndex(r => TOY_ROOM.d < r.d1);
+      this.hud.say("The dog got you!", "Back to the toy room. Try again!");
+      this.enter("playing");
     }
   }
 

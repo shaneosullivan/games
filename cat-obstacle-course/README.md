@@ -20,7 +20,8 @@ code, but for the family's own pictures on the walls (`src/assets/pictures`).
 
 A cat has nine lives. Being knocked by something, landing in water or treading on
 something hot or spiky costs one; water puts you back at the edge you fell from.
-Lose all nine, or let the dog get you, and it is back to the beginning.
+If the dog gets you, that is one gone and back to the toy room. Lose all nine and
+it is back to the beginning.
 
 There are fishy treats and mice to catch along the way, and a cake in the
 kitchen that is there to be eaten. None of them are needed to finish. Leave the
