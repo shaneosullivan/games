@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type {Breed} from "./breeds";
 import {EYE} from "./sculpt";
 
 /**
@@ -11,12 +12,6 @@ import {EYE} from "./sculpt";
 
 /** How many copies. Fewer and the hairs come apart into dots at the edge. */
 export const FUR_LAYERS = 14;
-
-const GINGER = new THREE.Color(0xc65c14);
-const LIGHT = new THREE.Color(0xe08c36);
-const STRIPE = new THREE.Color(0x6f2806);
-const CREAM = new THREE.Color(0xf6e6d0);
-const PINK = new THREE.Color(0xe8948f);
 
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -32,7 +27,17 @@ function wander(x: number, y: number, z: number): number {
   );
 }
 
-export function growCoat(geo: THREE.BufferGeometry): void {
+/** Can be done again to the same skin, for a different cat. */
+export function growCoat(geo: THREE.BufferGeometry, breed: Breed): void {
+  const {pattern} = breed;
+  const tiger = pattern === "tiger";
+  const [BACK, SIDE, MARK, PALE, EAR] = [
+    breed.back,
+    breed.side,
+    breed.mark,
+    breed.pale,
+    breed.ear,
+  ].map(hex => new THREE.Color(hex));
   const pos = geo.attributes.position;
   const nor = geo.attributes.normal;
   const count = pos.count;
@@ -55,16 +60,27 @@ export function growCoat(geo: THREE.BufferGeometry): void {
     const isLeg = !isTail && y < 0.4 && side > 0.05;
 
     let stripe = 0;
+    /** How far into the dark ends of a Siamese: ears, mask, legs and tail. */
+    let point = 0;
     let cream = 0;
     let len = 0.036;
     lie.set(0, -0.4, -1);
     if (isTail) {
       stripe = smooth(0.1, 0.6, Math.sin(z * 34 + w * 0.5));
       cream = smooth(-1.2, -1.245, z);
+      if (tiger) {
+        // A tiger's tail ends in black.
+        stripe = Math.max(stripe, cream);
+        cream = 0;
+      }
+      point = smooth(-0.5, -0.66, z);
       len = 0.044;
       lie.set(0, 0, -1);
     } else if (isEar) {
       len = 0.009;
+      point = 1;
+      // Black behind, with a pale spot in the middle of it.
+      stripe = tiger ? smooth(0.1, -0.2, n.z) : 0;
       lie.set(0, 1, 0);
     } else if (isHead) {
       // Three lines up the forehead, and whisker-lines back along the cheek.
@@ -86,6 +102,16 @@ export function growCoat(geo: THREE.BufferGeometry): void {
       // A pale line round each eye, which is what makes them look big.
       const eye = Math.hypot(side - EYE.x, y - EYE.y, z - EYE.z);
       cream = Math.max(cream, (1 - smooth(0.062, 0.08, eye)) * 0.75);
+      point =
+        1 -
+        smooth(0.15, 0.215, Math.hypot(x, (y - 0.8) * 1.05, (z - 0.66) * 0.8));
+      if (tiger) {
+        // White cheeks and brows, and the stripes go over the white.
+        const ruff = smooth(0.13, 0.155, side) * (1 - smooth(0.8, 0.84, y));
+        cream = Math.max(cream, ruff);
+        stripe *= 1 - (1 - smooth(0.075, 0.1, muzzle));
+        cream *= 1 - stripe;
+      }
       lie.set(x * 2.4, (y - 0.8) * 1.6 - 0.1, z - 0.72);
       len = 0.007 + 0.02 * smooth(0.1, 0.24, Math.hypot(x, y - 0.79, z - 0.66));
       len += 0.016 * smooth(0.1, 0.16, side) * (1 - smooth(0.76, 0.88, y));
@@ -95,6 +121,7 @@ export function growCoat(geo: THREE.BufferGeometry): void {
       stripe = rings * smooth(0.09, 0.14, y) * smooth(-0.3, 0.2, n.x * x * 9);
       cream = 1 - smooth(0.085, 0.115, y + w * 0.012);
       cream = Math.max(cream, smooth(0.35, 0.8, -n.x * Math.sign(x)) * 0.5);
+      point = 1 - smooth(0.17, 0.4, y + w * 0.02);
       len = 0.007 + 0.022 * smooth(0.08, 0.34, y);
       lie.set(0, -1, -0.25);
     } else {
@@ -102,26 +129,52 @@ export function growCoat(geo: THREE.BufferGeometry): void {
       const flank = smooth(
         -0.05,
         0.6,
-        Math.sin(z * 37 + side * 7 + w * 0.95) + 0.12 * w,
+        Math.sin(z * 37 + side * 7 + w * 0.95) + 0.12 * w - (tiger ? 0.22 : 0),
       );
       const spineLine = 1 - smooth(0.014, 0.034, side + w * 0.006);
       stripe = Math.max(
-        flank * smooth(0.4, 0.52, y),
+        flank * smooth(tiger ? 0.34 : 0.4, tiger ? 0.42 : 0.52, y),
         spineLine * smooth(0.55, 0.62, y),
       );
-      cream = smooth(0.25, 0.75, -n.y + w * 0.08);
+      cream = smooth(tiger ? 0.05 : 0.25, tiger ? 0.5 : 0.75, -n.y + w * 0.08);
       const bib = smooth(0.27, 0.36, z) * (1 - smooth(0.6, 0.7, y));
       cream = Math.max(cream, bib * (1 - smooth(0.07, 0.12, side)));
+      if (tiger) {
+        // A white front, and not one great black patch where stripes meet.
+        stripe *= 1 - bib;
+      }
       len = 0.036 + 0.026 * bib;
     }
 
-    c.copy(LIGHT).lerp(GINGER, 0.45 + 0.4 * smooth(0.35, 0.62, y));
-    c.lerp(STRIPE, stripe * 0.85);
-    c.lerp(CREAM, Math.max(0, Math.min(1, cream)));
+    c.copy(SIDE).lerp(BACK, 0.45 + 0.4 * smooth(0.35, 0.62, y));
+    cream = Math.max(0, Math.min(1, cream));
+    if (pattern === "tabby" || tiger) {
+      if (tiger) {
+        cream *= 1 - stripe;
+      }
+      c.lerp(MARK, stripe * (tiger ? 1 : 0.85));
+      c.lerp(PALE, cream);
+    } else {
+      const trunk = !isTail && !isHead && !isLeg;
+      c.lerp(PALE, trunk ? cream : 0);
+      if (pattern !== "plain") {
+        c.lerp(MARK, point * 0.94);
+      }
+      if (pattern === "mitted") {
+        // White gloves, and a white V turned upside down on the face.
+        const glove = isLeg ? 1 - smooth(0.12, 0.15, y + w * 0.01) : 0;
+        const blaze =
+          isHead && !isEar
+            ? (1 - smooth(0, 0.016, side - 0.012 - (0.92 - y) * 0.42)) *
+              smooth(0.52, 0.58, z)
+            : 0;
+        c.lerp(PALE, Math.max(glove, blaze));
+      }
+    }
     if (isEar) {
       // Facing forward up here can only be the inside of an ear.
       const inner = smooth(0.25, 0.6, n.z);
-      c.lerp(PINK, inner * 0.85);
+      c.lerp(EAR, inner * 0.85);
       len = 0.009 - inner * 0.004;
     }
     c.toArray(colour, i * 3);
@@ -131,10 +184,23 @@ export function growCoat(geo: THREE.BufferGeometry): void {
     if (lie.lengthSq() > 1e-6) {
       lie.normalize();
     }
-    fur.set([lie.x, lie.y, lie.z, len], i * 4);
+    // Long fur is longest on the body and tail; on the face it would hide it.
+    const shaggy = isHead ? 1 + (breed.shaggy - 1) * 0.35 : breed.shaggy;
+    fur.set([lie.x, lie.y, lie.z, len * shaggy], i * 4);
   }
-  geo.setAttribute("color", new THREE.BufferAttribute(colour, 3));
-  geo.setAttribute("fur", new THREE.BufferAttribute(fur, 4));
+  // Written over where there is one already: the fur shares it with the skin.
+  for (const [name, values, size] of [
+    ["color", colour, 3],
+    ["fur", fur, 4],
+  ] as const) {
+    const old = geo.getAttribute(name) as THREE.BufferAttribute | undefined;
+    if (old) {
+      old.copyArray(values);
+      old.needsUpdate = true;
+    } else {
+      geo.setAttribute(name, new THREE.BufferAttribute(values, size));
+    }
+  }
 }
 
 const NOISE = /* glsl */ `
@@ -169,20 +235,30 @@ export function dressInFur(
   for (const name of Object.keys(geo.attributes)) {
     shells.setAttribute(name, geo.attributes[name]);
   }
-  const heights = new Float32Array(layers);
-  for (let i = 0; i < layers; i++) {
-    heights[i] = (i + 1) / layers;
-  }
-  shells.setAttribute("shell", new THREE.InstancedBufferAttribute(heights, 1));
-  shells.instanceCount = layers;
+  shells.setAttribute(
+    "shell",
+    new THREE.InstancedBufferAttribute(new Float32Array(layers), 1),
+  );
+  thinFur(shells, layers);
   const fur = new THREE.SkinnedMesh(shells, coatMaterial(true, fine));
   for (const mesh of [skin, fur]) {
     mesh.bind(skeleton, new THREE.Matrix4());
     mesh.receiveShadow = true;
-    // Its bounds are those of the animal standing, and it does not stay so.
-    mesh.frustumCulled = false;
+    // Room for it lying, leaping and sitting up. Left to itself three works
+    // this out from every point of the skin, and only once.
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 2.2);
   }
   return [skin, fur];
+}
+
+/** Draws only so many of the layers, spread out over the same depth of fur. */
+export function thinFur(shells: THREE.BufferGeometry, layers: number): void {
+  const height = shells.getAttribute("shell") as THREE.BufferAttribute;
+  for (let i = 0; i < layers; i++) {
+    height.setX(i, (i + 1) / layers);
+  }
+  height.needsUpdate = true;
+  (shells as THREE.InstancedBufferGeometry).instanceCount = layers;
 }
 
 /** The skin under the fur; and, with `shells`, the fur. */
@@ -250,8 +326,11 @@ export function coatMaterial(
         `#include <lights_physical_fragment>
          // Hair is not a sheet of plastic, and at the edge of the cat every
          // layer would otherwise shine like one.
-         material.specularColor = vec3(0.012);
-         material.specularF90 = 0.08;`,
+         // Less still on black fur, where a little shine is all there is to see
+         // and turns it grey.
+         float furLit = smoothstep(0.0, 0.05, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+         material.specularColor = vec3(0.012 * (0.15 + 0.85 * furLit));
+         material.specularF90 = 0.08 * (0.15 + 0.85 * furLit);`,
       )
       .replace(
         "#include <opaque_fragment>",

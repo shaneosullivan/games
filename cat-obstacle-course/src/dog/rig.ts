@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {makeSkeleton, type Skeleton} from "../cat/bones";
-import {dressInFur} from "../cat/coat";
+import {dressInFur, thinFur} from "../cat/coat";
 import {type Leg, makeLegs, reachPaw} from "../cat/legs";
 import {DOG_JOINTS, DOG_TAIL, sculptDog} from "./body";
 import {DogFace} from "./face";
@@ -56,12 +56,16 @@ export class DogRig {
   private readonly hips = new THREE.Matrix4();
   private readonly chest = new THREE.Matrix4();
 
+  private readonly fur: THREE.BufferGeometry;
+
   constructor() {
     this.skeleton = makeSkeleton(DOG_JOINTS);
     const {root, bones, skeleton} = this.skeleton;
     const skin = sculptDog();
     this.face = new DogFace(skin);
-    this.group.add(root, ...dressInFur(skin, skeleton, LAYERS, 3.4));
+    const [hide, fur] = dressInFur(skin, skeleton, LAYERS, 3.4);
+    this.fur = fur.geometry;
+    this.group.add(root, hide, fur);
     bones.head.add(this.face.head);
     bones.jaw.add(this.face.jaw);
     bones.neck.add(this.face.collar);
@@ -69,6 +73,11 @@ export class DogRig {
     for (let i = 0; i < DOG_TAIL; i++) {
       this.sway.push(0);
     }
+  }
+
+  /** How much of its fur to draw, from 0 to 1. */
+  setFur(share: number): void {
+    thinFur(this.fur, Math.round(LAYERS * share));
   }
 
   bark(): void {

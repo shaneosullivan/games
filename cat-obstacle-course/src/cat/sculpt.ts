@@ -22,7 +22,7 @@ export interface Shape {
 }
 
 /** How fine the skin is, in units. */
-const CAT_CELL = 0.0125;
+const CAT_CELL = 0.016;
 const CAT_MIN: P = [-0.36, -0.03, -1.36];
 const CAT_MAX: P = [0.36, 1.26, 0.86];
 /** How far a bone's pull on the skin reaches past its own shape. */

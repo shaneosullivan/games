@@ -6,9 +6,21 @@ import {
 } from "../../shared/particles";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick, TouchButton} from "../../shared/touchControls";
-import {CAKE, CAMERA, DOG, FEEDER, HOUSE, LIVES, SPLASH} from "./config";
+import {
+  CAKE,
+  CAMERA,
+  CHOOSING,
+  DOG,
+  FEEDER,
+  HOUSE,
+  LIVES,
+  SPLASH,
+} from "./config";
 import {Sounds} from "./core/audio";
 import {LookAround} from "./core/lookAround";
+import {keepBreed, lastBreed} from "./cat/breeds";
+import {CatPicker} from "./ui/catPicker";
+import {Pace} from "./core/pace";
 import {GameLoop} from "./core/loop";
 import {Cat} from "./entities/cat";
 import {Cake} from "./entities/cake";
@@ -61,6 +73,7 @@ export class Game {
   readonly cake = new Cake();
   readonly tv = new Television();
   readonly loop: GameLoop;
+  readonly pace: Pace;
   readonly stick: Joystick;
   readonly around: LookAround;
   lives = LIVES;
@@ -68,7 +81,7 @@ export class Game {
 
   private readonly sounds = new Sounds();
   private readonly hud: Hud;
-  private readonly intro: Overlay;
+  private readonly intro: CatPicker;
   private readonly finish: Overlay;
   private readonly over: Overlay;
   private readonly jumpButton: TouchButton;
@@ -141,14 +154,30 @@ export class Game {
     });
 
     this.hud = new Hud(ui);
-    this.intro = new Overlay(
+    this.intro = new CatPicker(
       ui,
-      "Cat Obstacle Course",
-      "It's dinner time! Your bowl is all the way over on the other side of the house. Run, jump and climb your way there.",
-      "Let's go!",
+      lastBreed(),
+      breed => {
+        keepBreed(breed);
+        this.cat.rig.become(breed);
+        this.sounds.start();
+        this.sounds.meow();
+        this.cat.rig.meow();
+      },
       () => this.begin(),
     );
-    this.finish = new Overlay(ui, "", "", "Play again", () => this.begin());
+    const change = {
+      label: "Be a different cat",
+      onPress: () => this.choose(),
+    };
+    this.finish = new Overlay(
+      ui,
+      "",
+      "",
+      "Play again",
+      () => this.begin(),
+      change,
+    );
     this.finish.hide();
     this.over = new Overlay(
       ui,
@@ -156,6 +185,7 @@ export class Game {
       "All nine lives are gone. Never mind: a cat always gets nine more.",
       "Start again",
       () => this.begin(),
+      change,
     );
     this.over.hide();
 
@@ -180,6 +210,11 @@ export class Game {
       }
     });
 
+    this.pace = new Pace(level => {
+      this.stage.setPace(level);
+      this.cat.rig.setFur(level.fur);
+      this.dog.setFur(level.fur);
+    });
     this.reset();
     this.setControls(false);
     this.loop = new GameLoop(this.update, this.render);
@@ -207,15 +242,26 @@ export class Game {
     this.aim(this.eye, this.look);
   }
 
+  /** Back to the first screen, to be somebody else. */
+  private choose(): void {
+    this.enter("waiting");
+    this.reset();
+    this.finish.hide();
+    this.over.hide();
+    this.setControls(false);
+    this.intro.show();
+  }
+
   begin(): void {
     this.sounds.start();
     this.sounds.meow();
+    // First, since it is what says where the camera goes.
+    this.enter("playing");
     this.reset();
     this.intro.hide();
     this.finish.hide();
     this.over.hide();
     this.setControls(true);
-    this.enter("playing");
   }
 
   private enter(phase: Phase): void {
@@ -559,6 +605,13 @@ export class Game {
 
   private aim(eye: THREE.Vector3, look: THREE.Vector3): void {
     const p = this.cat.position;
+    if (this.phase === "waiting") {
+      // Face to face, while you make up your mind.
+      const {side, up, off, at} = CHOOSING;
+      eye.set(p.x + side, p.y + up, p.z - off);
+      look.set(p.x, p.y + at, p.z);
+      return;
+    }
     const {yaw, pitch} = this.around;
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
@@ -617,6 +670,7 @@ export class Game {
     this.cat.render(alpha, dt, this.interest());
     for (const m of this.movers) {
       m.render(alpha, this.time);
+      m.group.visible = this.house.sees(-m.group.position.z);
     }
     this.treats.render(this.time);
     this.mice.render(alpha, dt, -this.cat.position.z);
@@ -628,9 +682,13 @@ export class Game {
     this.fireworks.update(dt);
     const at = this.cat.group.position;
     this.scratch.set(at.x, at.y + 0.6, at.z);
+    if (this.phase === "waiting") {
+      // Its bed is in front of it and not in the way of it.
+      this.scratch.copy(this.eye);
+    }
     this.house.render(this.time, dt, -at.z, this.eye, this.scratch);
     this.stage.followSun(at.x, at.z, House.floorAt(-at.z));
-    this.stage.keepPace(this.loop.fps, dt);
+    this.pace.frame(this.loop.took);
     this.stage.render();
   };
 }

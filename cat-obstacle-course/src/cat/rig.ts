@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import {JOINTS, LEGS, makeSkeleton, type Skeleton, TAIL_BONES} from "./bones";
-import {dressInFur, FUR_LAYERS, growCoat} from "./coat";
+import {dressInFur, FUR_LAYERS, growCoat, thinFur} from "./coat";
 import {Face} from "./face";
 import {type Leg, makeLegs, reachPaw} from "./legs";
 import {sculpt} from "./sculpt";
+import type {Breed} from "./breeds";
 
 const TAU = Math.PI * 2;
 const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
@@ -131,22 +132,49 @@ export class Rig {
   private nextTwitch = 1.2;
   private readonly swish: Array<number> = [];
 
-  constructor() {
+  private readonly fur: THREE.BufferGeometry;
+
+  private readonly skin: THREE.BufferGeometry;
+
+  constructor(breed: Breed) {
     this.skeleton = makeSkeleton(JOINTS);
     const {root, bones, skeleton} = this.skeleton;
     this.group.add(root);
 
     const geo = sculpt();
-    growCoat(geo);
-    this.group.add(...dressInFur(geo, skeleton, FUR_LAYERS));
+    growCoat(geo, breed);
+    this.skin = geo;
+    const [skin, fur] = dressInFur(geo, skeleton, FUR_LAYERS);
+    this.fur = fur.geometry;
+    this.group.add(skin, fur);
 
     bones.head.add(this.face.head);
     bones.neck.add(this.face.collar);
+    this.trim(breed);
 
     this.legs = makeLegs(JOINTS, bones);
     for (let i = 0; i < TAIL_BONES; i++) {
       this.swish.push(0);
     }
+  }
+
+  /** Turns it into another kind of cat. */
+  become(breed: Breed): void {
+    growCoat(this.skin, breed);
+    this.trim(breed);
+  }
+
+  private trim(breed: Breed): void {
+    const {earL, earR} = this.skeleton.bones;
+    for (const ear of [earL, earR]) {
+      ear.scale.set(breed.ears[0], breed.ears[1], 1);
+    }
+    this.face.dress(breed);
+  }
+
+  /** How much of its fur to draw, from 0 to 1. */
+  setFur(share: number): void {
+    thinFur(this.fur, Math.round(FUR_LAYERS * share));
   }
 
   reset(): void {

@@ -158,7 +158,7 @@ export function sculptDog(): THREE.BufferGeometry {
     shapes(),
     NAMES.length,
     DOG_EYE,
-    0.0135,
+    0.0165,
     [-0.3, -0.03, -1.1],
     [0.3, 1.06, 0.84],
     // Looser than the cat's: a big dog's skin slides over what is under it.

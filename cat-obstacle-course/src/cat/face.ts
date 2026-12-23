@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {JOINTS} from "./bones";
+import type {Breed} from "./breeds";
 import {EYE} from "./sculpt";
 
 /** The bits that are not fur: eyes and their lids, nose, mouth, whiskers, and
@@ -15,6 +16,23 @@ export class Face {
   private readonly eyes: Array<THREE.Mesh> = [];
   private readonly mouth: THREE.Mesh;
   private readonly bell = new THREE.Group();
+  /** What changes colour from one cat to the next. */
+  private readonly iris = document.createElement("canvas");
+  private readonly irisMap = new THREE.CanvasTexture(this.iris);
+  private readonly lidMat = new THREE.MeshStandardMaterial({
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+  });
+  private readonly noseMat = new THREE.MeshPhysicalMaterial({
+    roughness: 0.38,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.35,
+  });
+  private readonly lipMat = new THREE.MeshStandardMaterial({roughness: 0.8});
+  private readonly leather = new THREE.MeshPhysicalMaterial({
+    roughness: 0.45,
+    clearcoat: 0.3,
+  });
 
   constructor() {
     // Everything is placed where it is on the standing cat, and the group
@@ -25,16 +43,11 @@ export class Face {
     this.head.add(inner);
 
     const glass = new THREE.MeshPhysicalMaterial({
-      map: irisTexture(),
+      map: this.irisMap,
       roughness: 0.12,
       clearcoat: 1,
       clearcoatRoughness: 0.02,
       envMapIntensity: 1.2,
-    });
-    const lidMat = new THREE.MeshStandardMaterial({
-      color: 0xd88a48,
-      roughness: 0.9,
-      side: THREE.DoubleSide,
     });
     const ball = new THREE.SphereGeometry(EYE.r, 32, 24);
     // The picture is thrown straight onto the front of the eye.
@@ -62,8 +75,8 @@ export class Face {
       // Turned out a little, as they are, and tipped up at the corners.
       socket.rotation.set(-0.04, s * 0.3, s * 0.16);
       const eye = new THREE.Mesh(ball, glass);
-      const lid = new THREE.Mesh(lidShape, lidMat);
-      const under = new THREE.Mesh(lidShape, lidMat);
+      const lid = new THREE.Mesh(lidShape, this.lidMat);
+      const under = new THREE.Mesh(lidShape, this.lidMat);
       under.rotation.x = Math.PI + 1.02;
       socket.add(eye, lid, under);
       inner.add(socket);
@@ -80,15 +93,7 @@ export class Face {
     }
     nose.scale(0.026, 0.0175, 0.015);
     nose.computeVertexNormals();
-    const noseMesh = new THREE.Mesh(
-      nose,
-      new THREE.MeshPhysicalMaterial({
-        color: 0xdb7f7c,
-        roughness: 0.38,
-        clearcoat: 0.5,
-        clearcoatRoughness: 0.35,
-      }),
-    );
+    const noseMesh = new THREE.Mesh(nose, this.noseMat);
     noseMesh.position.set(0, 0.803, 0.686);
     inner.add(noseMesh);
 
@@ -120,12 +125,7 @@ export class Face {
         ),
       ),
     ]);
-    inner.add(
-      new THREE.Mesh(
-        smile,
-        new THREE.MeshStandardMaterial({color: 0x6b3526, roughness: 0.8}),
-      ),
-    );
+    inner.add(new THREE.Mesh(smile, this.lipMat));
     this.mouth = new THREE.Mesh(
       new THREE.SphereGeometry(1, 18, 12),
       new THREE.MeshStandardMaterial({color: 0x8c2f33, roughness: 0.5}),
@@ -158,8 +158,18 @@ export class Face {
       ),
     );
 
+    this.irisMap.colorSpace = THREE.SRGBColorSpace;
     this.makeCollar();
     this.set(0, 0, 0, 0);
+  }
+
+  dress(breed: Breed): void {
+    this.lidMat.color.set(breed.lid);
+    this.noseMat.color.set(breed.nose);
+    this.lipMat.color.set(breed.mouth);
+    this.leather.color.set(breed.collar);
+    drawIris(this.iris, breed.eyes);
+    this.irisMap.needsUpdate = true;
   }
 
   private makeCollar(): void {
@@ -169,14 +179,7 @@ export class Face {
     ring.rotation.x = Math.PI / 2 - 0.88;
     const strap = new THREE.TorusGeometry(0.114, 0.017, 12, 48);
     strap.scale(1, 1, 1.5);
-    const leather = new THREE.Mesh(
-      strap,
-      new THREE.MeshPhysicalMaterial({
-        color: 0x1379b8,
-        roughness: 0.45,
-        clearcoat: 0.3,
-      }),
-    );
+    const leather = new THREE.Mesh(strap, this.leather);
     leather.castShadow = true;
     ring.add(leather);
     const gold = new THREE.MeshStandardMaterial({
@@ -211,11 +214,10 @@ export class Face {
   }
 }
 
-/** A big green-gold iris with a soft-edged pupil and the light already in it:
+/** A big bright iris with a soft-edged pupil and the light already in it:
  *  the window behind the camera, wherever the cat is. */
-function irisTexture(): THREE.Texture {
+function drawIris(canvas: HTMLCanvasElement, eyes: Breed["eyes"]): void {
   const size = 256;
-  const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const g = canvas.getContext("2d");
   if (!g) {
@@ -225,10 +227,10 @@ function irisTexture(): THREE.Texture {
   g.fillStyle = "#2a1a10";
   g.fillRect(0, 0, size, size);
   const iris = g.createRadialGradient(mid, mid, 10, mid, mid, mid * 0.86);
-  iris.addColorStop(0, "#f2d64a");
-  iris.addColorStop(0.45, "#b9cf3f");
-  iris.addColorStop(0.8, "#5f9a35");
-  iris.addColorStop(1, "#1f3a16");
+  iris.addColorStop(0, eyes[0]);
+  iris.addColorStop(0.45, eyes[1]);
+  iris.addColorStop(0.8, eyes[2]);
+  iris.addColorStop(1, eyes[3]);
   g.fillStyle = iris;
   g.beginPath();
   g.arc(mid, mid, mid * 0.86, 0, Math.PI * 2);
@@ -236,7 +238,7 @@ function irisTexture(): THREE.Texture {
   for (let i = 0; i < 150; i++) {
     const a = (i / 150) * Math.PI * 2;
     const r = mid * (0.5 + ((i * 37) % 30) / 100);
-    g.strokeStyle = i % 2 ? "rgba(255,240,140,.2)" : "rgba(30,60,10,.2)";
+    g.strokeStyle = i % 2 ? "rgba(255,250,220,.2)" : "rgba(20,25,20,.2)";
     g.lineWidth = 1.5;
     g.beginPath();
     g.moveTo(mid + Math.cos(a) * 40, mid + Math.sin(a) * 40);
@@ -258,7 +260,4 @@ function irisTexture(): THREE.Texture {
   g.beginPath();
   g.ellipse(mid + 28, mid + 36, 9, 11, 0.4, 0, Math.PI * 2);
   g.fill();
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }

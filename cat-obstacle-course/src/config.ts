@@ -127,16 +127,34 @@ export const CAMERA = {
   clearRadius: 1.5,
 } as const;
 
-/** What to give up when a tablet cannot keep pace: sharpness, a little at a
- *  time, and never smoothness. */
+/** What to give up when a tablet cannot keep pace, and never smoothness. */
 export const PACE = {
-  /** Frames a second below which it is struggling, and for how many seconds
-   *  before anything is done about it. */
+  /** Frames a second below which it is struggling; and struggling so badly
+   *  that there is no point in going down one step at a time. */
   slow: 46,
-  patience: 2,
-  step: 0.25,
-  sharpest: 2,
-  softest: 1,
+  crawling: 30,
+  /** Seconds it is watched for before anything is done about it. */
+  patience: 1.5,
+  /** A gap this long is a hiccup and not a frame. */
+  stall: 0.5,
+  /** Above this for so many seconds and it is given a step back. An iPad
+   *  saving its battery is held to 30 whatever it draws, and gets over it. */
+  easy: 56,
+  comfortable: 20,
+  /** If all the steps together won less than this much, it was not the drawing
+   *  that was slow. */
+  worthIt: 1.12,
+  /** The steps, best first. `sharp` is pixels to a point: a modern iPad has
+   *  more than 2, for a difference nobody can see. `fur` is how many of the
+   *  coat's layers are drawn, as a share of them all. `shadowEvery` is how
+   *  many frames each drawing of the shadows does for. */
+  levels: [
+    {sharp: 2, fur: 1, shadowMap: 2048, shadowEvery: 1},
+    {sharp: 1.6, fur: 0.75, shadowMap: 2048, shadowEvery: 1},
+    {sharp: 1.3, fur: 0.6, shadowMap: 1024, shadowEvery: 1},
+    {sharp: 1, fur: 0.5, shadowMap: 1024, shadowEvery: 2},
+    {sharp: 0.8, fur: 0.36, shadowMap: 1024, shadowEvery: 2},
+  ],
 } as const;
 
 /** The dog, in units and seconds. */
@@ -193,8 +211,11 @@ export const MOUSE = {
 /** Every cat has nine. */
 export const LIVES = 9;
 
+/** Where the camera stands to show you the cat you are choosing: out in front
+ *  of it, a little to one side, looking at this height. */
+export const CHOOSING = {side: 0.95, up: 1.5, off: 4.1, at: 0.3} as const;
+
 export const SHADOW = {
-  mapSize: 2048,
   /** Covers what the camera can see; the box travels with the cat. */
   extent: 17,
   bias: -0.0006,

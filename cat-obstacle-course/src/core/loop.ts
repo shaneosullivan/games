@@ -15,6 +15,8 @@ export class GameLoop {
 
   /** Smoothed frames a second, for the console when something feels slow. */
   fps = 0;
+  /** How long the last frame really took, however much of it was dropped. */
+  took = 0;
 
   constructor(
     private readonly update: UpdateFn,
@@ -46,6 +48,7 @@ export class GameLoop {
     // fading walls up to several times solid.
     let frame = Math.max(0, (now - this.last) / 1000);
     this.last = now;
+    this.took = frame;
     if (frame > SIM.maxFrame) {
       frame = SIM.maxFrame;
     }

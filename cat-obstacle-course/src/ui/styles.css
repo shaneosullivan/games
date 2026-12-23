@@ -53,6 +53,13 @@ canvas {
   pointer-events: auto;
 }
 
+/* The shared widgets blur what is behind them. Here that is a moving 3D
+   picture, blurred again every frame, and it cost an old iPad more than the
+   buttons themselves. */
+.ui * {
+  backdrop-filter: none !important;
+}
+
 /* ---------- The readouts ---------- */
 
 .hud {
@@ -75,7 +82,6 @@ canvas {
   border-radius: 999px;
   background: var(--panel);
   border: 1px solid var(--stroke);
-  backdrop-filter: blur(8px);
   font-size: 16px;
   font-weight: 800;
   white-space: pre;
@@ -115,7 +121,6 @@ canvas {
   display: grid;
   place-items: center;
   text-decoration: none;
-  backdrop-filter: blur(8px);
   cursor: pointer;
 }
 
@@ -167,8 +172,7 @@ canvas {
   gap: 18px;
   padding: 24px;
   text-align: center;
-  background: rgba(255, 244, 224, 0.8);
-  backdrop-filter: blur(6px);
+  background: rgba(255, 244, 224, 0.86);
   pointer-events: auto;
   transition:
     opacity 320ms ease-out,
@@ -212,6 +216,168 @@ canvas {
 .big-button:active {
   transform: translateY(4px);
   box-shadow: 0 2px 0 #b95a16;
+}
+
+/* The other choice on a card, for whoever does not want the big one. */
+.small-button {
+  border: 2px solid var(--stroke);
+  border-radius: 999px;
+  padding: 12px 28px;
+  font: inherit;
+  font-size: clamp(16px, 2.2vw, 20px);
+  font-weight: 800;
+  color: var(--ink);
+  background: #fff;
+  cursor: pointer;
+}
+
+.small-button:active {
+  transform: scale(0.96);
+}
+
+/* ---------- Which cat to be ---------- */
+
+/* Clear in the middle, where the cat is standing. */
+.overlay.picker {
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 16px);
+  background: linear-gradient(
+    rgba(255, 244, 224, 0.92),
+    rgba(255, 244, 224, 0) 34%
+  );
+}
+
+.picker-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.picker-title h1 {
+  /* Clear of the corner buttons. */
+  max-width: calc(100vw - 260px);
+  font-size: clamp(26px, 5vw, 50px);
+}
+
+.picker-title p {
+  max-width: 32em;
+  font-size: clamp(15px, 2vw, 20px);
+}
+
+.picker-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 14px 18px 20px;
+  border-radius: 28px;
+  background: rgba(255, 250, 240, 0.93);
+  border: 1px solid var(--stroke);
+}
+
+.picker-panel h2 {
+  margin: 0;
+  font-size: clamp(18px, 2.6vw, 26px);
+}
+
+.picker-cats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 128px));
+  gap: 10px;
+}
+
+.cat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 6px;
+  border: 4px solid transparent;
+  border-radius: 20px;
+  background: #f3dfc2;
+  font: inherit;
+  font-size: clamp(13px, 1.7vw, 17px);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cat-card svg {
+  width: 100%;
+  max-width: 84px;
+}
+
+.cat-card[aria-pressed="true"] {
+  border-color: #ee7f2d;
+  background: #fff;
+}
+
+.cat-card:active {
+  transform: scale(0.95);
+}
+
+/* A tablet or a phone held upright. */
+@media (max-width: 640px) {
+  .picker-title h1 {
+    max-width: none;
+    margin-top: 52px;
+  }
+
+  .picker-cats {
+    grid-template-columns: repeat(3, minmax(0, 104px));
+    gap: 8px;
+  }
+
+  .cat-card svg {
+    max-width: 56px;
+  }
+
+  .picker-panel .big-button {
+    padding: 14px 40px;
+  }
+}
+
+/* A phone on its side: hardly any height, so the cat gets what there is. */
+@media (max-height: 520px) {
+  .overlay.picker {
+    padding: calc(var(--safe-t) + 8px) 8px calc(var(--safe-b) + 8px);
+  }
+
+  .picker-title p,
+  .picker-panel h2 {
+    display: none;
+  }
+
+  .picker-panel {
+    flex-direction: row;
+    padding: 8px 12px;
+  }
+
+  .picker-cats {
+    grid-template-columns: repeat(6, minmax(0, 82px));
+    gap: 6px;
+  }
+
+  .cat-card {
+    padding: 4px;
+    font-size: 12px;
+  }
+
+  .cat-card svg {
+    max-width: 46px;
+  }
+
+  .picker-panel .big-button {
+    padding: 14px 24px;
+    font-size: 19px;
+    white-space: nowrap;
+  }
 }
 
 /* ---------- The sign at each door ---------- */

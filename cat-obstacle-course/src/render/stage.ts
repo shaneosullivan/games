@@ -1,23 +1,25 @@
 import * as THREE from "three";
 import {RoomEnvironment} from "three/examples/jsm/environments/RoomEnvironment.js";
-import {CAMERA, HOUSE, PACE, SHADOW} from "../config";
+import {CAMERA, HOUSE, SHADOW} from "../config";
+import type {PaceLevel} from "../core/pace";
+import {cheaperShadows} from "./shadows";
+
+cheaperShadows();
 
 /** The renderer, the scene, the camera and the light. */
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
-  private sharpness = Math.min(window.devicePixelRatio, PACE.sharpest);
-  private struggling = 0;
+  private shadowEvery = 1;
+  private drawn = 0;
   private readonly sun: THREE.DirectionalLight;
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({antialias: true});
-    // Capped at 2: a modern iPad reports 3, which more than doubles the pixels
-    // for a difference nobody can see on flat colour.
-    this.renderer.setPixelRatio(this.sharpness);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     // Rolls bright things off gently and leaves the colours alone, which the
     // filmic curves do not.
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -45,7 +47,6 @@ export class Stage {
     this.scene.add(new THREE.HemisphereLight(0xfff6e8, 0xc49c74, 1.05));
     this.sun = new THREE.DirectionalLight(0xffe6bf, 2.25);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(SHADOW.mapSize, SHADOW.mapSize);
     this.sun.shadow.bias = SHADOW.bias;
     this.sun.shadow.normalBias = SHADOW.normalBias;
     const box = this.sun.shadow.camera;
@@ -68,14 +69,18 @@ export class Stage {
     this.sun.position.set(this.sun.target.position.x + 7, floor + 28, at + 6);
   }
 
-  /** Told how it is getting on, every frame. */
-  keepPace(fps: number, dt: number): void {
-    this.struggling = fps < PACE.slow ? this.struggling + dt : 0;
-    if (this.struggling > PACE.patience && this.sharpness > PACE.softest) {
-      this.struggling = 0;
-      this.sharpness = Math.max(PACE.softest, this.sharpness - PACE.step);
-      this.renderer.setPixelRatio(this.sharpness);
+  /** How much to draw, for the sake of older tablets. */
+  setPace({sharp, shadowMap, shadowEvery}: PaceLevel): void {
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, sharp));
+    this.shadowEvery = shadowEvery;
+    const {shadow} = this.sun;
+    if (shadow.mapSize.x !== shadowMap) {
+      shadow.mapSize.set(shadowMap, shadowMap);
+      // Made again at the new size the next time it is drawn.
+      shadow.map?.dispose();
+      shadow.map = null;
     }
+    this.drawn = 0;
   }
 
   resize = (): void => {
@@ -92,6 +97,7 @@ export class Stage {
   };
 
   render(): void {
+    this.renderer.shadowMap.needsUpdate = this.drawn++ % this.shadowEvery === 0;
     this.renderer.render(this.scene, this.camera);
   }
 }

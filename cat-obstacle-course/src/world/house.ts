@@ -306,6 +306,9 @@ function levels(
 
 interface DoorWall {
   d: number;
+  /** The doorway: its middle, and the height of its step. */
+  x: number;
+  base: number;
   material: THREE.MeshStandardMaterial;
   mesh: THREE.Mesh;
   shown: number;
@@ -324,6 +327,12 @@ export class House {
   private readonly fade: NearFade<THREE.MeshStandardMaterial>;
   private readonly lettering: NearFade<THREE.MeshStandardMaterial>;
   private readonly doorWalls: Array<DoorWall> = [];
+  /** For furniture that is not in the way. Whatever can be seen through has to
+   *  be drawn back to front, every pixel of it, even what ends up hidden. */
+  private readonly solid = surface();
+  /** What belongs to each room, and the part of it that is furniture. */
+  private readonly built: Array<THREE.Group> = [];
+  private readonly furniture: Array<THREE.Mesh> = [];
   private readonly windows: Array<{side: number; d: number}> = [];
   private readonly wet = {value: 0};
 
@@ -359,7 +368,9 @@ export class House {
       this.lift = ROOMS[i].floor0 ?? 0;
       const kit = new Kit(this.lift);
       furnish.call(this, kit);
-      this.group.add(kit.mesh(this.fade.material));
+      const mesh = kit.mesh(this.solid);
+      this.furniture.push(mesh);
+      this.built[i].add(mesh);
     });
     this.lift = 0;
     for (const pool of POOLS) {
@@ -395,10 +406,12 @@ export class House {
   // ---- floors and walls ---------------------------------------------------
 
   private shell(): void {
-    const floor = new Kit();
-    const sides = new Kit();
+    // Each room by itself, so that the ones out of the shot can be left out.
+    const material = surface();
     const half = HOUSE.half;
     ROOMS.forEach((room, i) => {
+      const floor = new Kit();
+      const sides = new Kit();
       const base = room.floor0 ?? 0;
       this.lift = floor.lift = sides.lift = base;
       // The walls of the staircase have to reach the top of the room it goes
@@ -479,10 +492,20 @@ export class House {
 
       if (i < ROOMS.length - 1) {
         this.doorWall(room, ROOMS[i + 1]);
+      } else {
+        this.endWall(sides, room);
       }
+      const built = new THREE.Group();
+      built.add(floor.mesh(material, false), sides.mesh(material, false));
+      this.built.push(built);
+      this.group.add(built);
     });
 
-    const end = ROOMS[ROOMS.length - 1];
+    this.lift = 0;
+  }
+
+  private endWall(sides: Kit, end: Room): void {
+    const {half} = HOUSE;
     sides
       .of("plaster")
       .box(
@@ -502,11 +525,6 @@ export class House {
     // To one side, to leave room for a picture on the other.
     this.window(sides, -2.7, end.d1 - 0.05, true);
     this.group.add(...this.pictures(sides, end.d1, end.d1, end.floor0 ?? 0));
-
-    this.lift = 0;
-
-    this.group.add(floor.mesh(surface(), false));
-    this.group.add(sides.mesh(surface(), false));
   }
 
   /** Windows and pictures down the side walls. */
@@ -676,7 +694,15 @@ export class House {
     material.transparent = true;
     const mesh = kit.mesh(material, false);
     this.group.add(mesh, ...pictures);
-    this.doorWalls.push({d, material, mesh, pictures, shown: 1});
+    this.doorWalls.push({
+      d,
+      x: room.doorX,
+      base,
+      material,
+      mesh,
+      pictures,
+      shown: 1,
+    });
   }
 
   private water(pool: Pool): void {
@@ -1589,15 +1615,72 @@ export class House {
       );
       wall.material.opacity = wall.shown;
       wall.material.depthWrite = wall.shown > 0.99;
-      wall.mesh.visible = wall.shown > 0.01;
       for (const picture of wall.pictures) {
         picture.material.opacity = wall.shown;
-        // Only ever see-through while it is going: otherwise the glass and the
-        // wall behind it can be drawn in the wrong order.
-        picture.visible = wall.mesh.visible;
       }
     }
     this.wet.value = time;
+
+    this.look(eye);
+    ROOMS.forEach((room, i) => {
+      const seen = this.sees(room.d0, room.d1);
+      this.built[i].visible = seen;
+      const between = room.d1 > from - 1 && room.d0 < to + 1;
+      this.furniture[i].material = between ? this.fade.material : this.solid;
+      // The wall at the far end of the room, seen from either side.
+      const wall = this.doorWalls[i];
+      if (wall) {
+        const shown = wall.shown > 0.01;
+        wall.mesh.visible =
+          shown && (seen || this.sees(room.d1, ROOMS[i + 1].d1));
+        for (const picture of wall.pictures) {
+          picture.visible = wall.mesh.visible;
+        }
+      }
+    });
+  }
+
+  /** How far each way can be seen: past there, no two doorways line up. */
+  private readonly view = {from: -Infinity, to: Infinity};
+
+  /**
+   * Looks through the doorways from here, each one narrowing what can be seen
+   * through the next. The walls have no other way through them and are too
+   * tall to see over, so once nothing is left the rooms beyond are not drawn.
+   */
+  private look(eye: Vec3Like): void {
+    const here = -eye.z;
+    const half = HOUSE.doorWidth / 2;
+    for (const way of [1, -1]) {
+      let end = Infinity;
+      let [x0, x1, y0, y1] = [-Infinity, Infinity, -Infinity, Infinity];
+      const walls = way > 0 ? this.doorWalls : [...this.doorWalls].reverse();
+      for (const wall of walls) {
+        // The nearer face of it, where the opening looks biggest.
+        const far = (wall.d - here) * way - HOUSE.wallThick / 2;
+        if (far < 0.2 || wall.shown < 1) {
+          continue;
+        }
+        x0 = Math.max(x0, (wall.x - half - eye.x) / far);
+        x1 = Math.min(x1, (wall.x + half - eye.x) / far);
+        y0 = Math.max(y0, (wall.base - eye.y) / far);
+        y1 = Math.min(y1, (wall.base + HOUSE.doorHeight - eye.y) / far);
+        if (x0 >= x1 || y0 >= y1 || far > HOUSE.fogFar) {
+          end = far;
+          break;
+        }
+      }
+      if (way > 0) {
+        this.view.to = here + end;
+      } else {
+        this.view.from = here - end;
+      }
+    }
+  }
+
+  /** Whether anything from here to here might be in the shot. */
+  sees(d0: number, d1 = d0): boolean {
+    return d1 > this.view.from && d0 < this.view.to;
   }
 
   /** How high the bare floor is here. The steps are furniture. */

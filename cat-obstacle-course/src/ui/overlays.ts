@@ -1,6 +1,5 @@
 /**
- * The two full-screen panels: the one you start from and the one you finish
- * on. Both are a heading, a line of plain words and a single big button —
+ * The full-screen panels at the end of a go, however it ended. Each is a heading, a line of plain words and a single big button —
  * nothing to read past and nothing to get wrong.
  */
 export class Overlay {
@@ -12,6 +11,8 @@ export class Overlay {
     body: string,
     button: string,
     onPress: () => void,
+    /** A smaller one under it. */
+    other?: {label: string; onPress: () => void},
   ) {
     this.root = document.createElement("div");
     this.root.className = "overlay ui-interactive";
@@ -26,6 +27,13 @@ export class Overlay {
     b.addEventListener("click", onPress);
 
     this.root.append(h, p, b);
+    if (other) {
+      const small = document.createElement("button");
+      small.className = "small-button ui-interactive";
+      small.textContent = other.label;
+      small.addEventListener("click", other.onPress);
+      this.root.append(small);
+    }
     host.appendChild(this.root);
   }
 

@@ -181,6 +181,10 @@ export class Dog {
         : (chasing ? 0.5 : DOG.barkEvery) * (0.7 + Math.random() * 0.8);
   }
 
+  setFur(share: number): void {
+    this.rig.setFur(share);
+  }
+
   render(dt: number, catD: number): void {
     // A lot of dog to draw, and three rooms away nobody can see it.
     this.group.visible = catD > ATTIC.d0 - 13;

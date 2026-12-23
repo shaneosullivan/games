@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {BUMP, CAT, HOUSE, SPLASH, SPRINGS} from "../config";
 import {Rig} from "../cat/rig";
+import {lastBreed} from "../cat/breeds";
 import {House, type Pool} from "../world/house";
 import type {Solid} from "../world/kit";
 import type {Mover} from "../world/movers";
@@ -75,7 +76,7 @@ export class Cat {
   /** The curtain it has its claws in. */
   private cloth: Solid | null = null;
 
-  readonly rig = new Rig();
+  readonly rig = new Rig(lastBreed());
   /** A dark spot straight below, so you can see where you will come down. */
   readonly spot: THREE.Mesh;
 
