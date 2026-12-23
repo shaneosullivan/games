@@ -251,6 +251,51 @@ export function dressInFur(
   return [skin, fur];
 }
 
+/**
+ * The same skin with fewer triangles in it, for the plain way of drawing.
+ *
+ * Every point near enough to another is swapped for it, and the triangles that
+ * shuts up are left out. The points themselves stay as they are, so it bends,
+ * and can be made into another kind of cat, just as before. `finer` is where
+ * to leave alone: the face, which is what everybody looks at.
+ */
+export function coarser(
+  geo: THREE.BufferGeometry,
+  cell: number,
+  finer: (x: number, y: number, z: number) => boolean,
+): THREE.BufferAttribute {
+  const pos = geo.attributes.position;
+  const nor = geo.attributes.normal;
+  const chosen = new Map<string, number>();
+  const instead = new Uint32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+    if (finer(x, y, z)) {
+      instead[i] = i;
+      continue;
+    }
+    // The two sides of an ear are near each other and are not the same.
+    const key = [
+      ...[x, y, z].map(v => Math.floor(v / cell)),
+      ...[nor.getX(i), nor.getY(i), nor.getZ(i)].map(v => (v > 0 ? 1 : 0)),
+    ].join();
+    const first = chosen.get(key);
+    if (first === undefined) {
+      chosen.set(key, i);
+    }
+    instead[i] = first ?? i;
+  }
+  const from = geo.index!;
+  const kept: Array<number> = [];
+  for (let i = 0; i < from.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map(n => instead[from.getX(i + n)]);
+    if (a !== b && b !== c && c !== a) {
+      kept.push(a, b, c);
+    }
+  }
+  return new THREE.BufferAttribute(new Uint16Array(kept), 1);
+}
+
 /** Draws only so many of the layers, spread out over the same depth of fur. */
 export function thinFur(shells: THREE.BufferGeometry, layers: number): void {
   const height = shells.getAttribute("shell") as THREE.BufferAttribute;
@@ -272,6 +317,7 @@ export function coatMaterial(
     roughness: 0.82,
     envMapIntensity: 0.9,
   });
+  mat.userData = {plain: shells ? "fur" : "skin", fine};
   // Each hair fades at its edge by covering part of a pixel, which needs no
   // sorting and cannot shimmer the way cut-outs do.
   mat.alphaToCoverage = shells;

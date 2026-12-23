@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {BUMP, CAT, HOUSE, SPLASH, SPRINGS} from "../config";
 import {Rig} from "../cat/rig";
 import {lastBreed} from "../cat/breeds";
+import {softSpot} from "../render/spot";
 import {House, type Pool} from "../world/house";
 import type {Solid} from "../world/kit";
 import type {Mover} from "../world/movers";
@@ -11,25 +12,6 @@ const TAU = Math.PI * 2;
 /** An angle difference the short way round. */
 function shortest(from: number, to: number): number {
   return ((((to - from) % TAU) + TAU + Math.PI) % TAU) - Math.PI;
-}
-
-/** A dark smudge with no edge to it. */
-function softSpot(): THREE.Texture {
-  const size = 128;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d");
-  if (!g) {
-    throw new Error("no 2d context for the shadow");
-  }
-  const mid = size / 2;
-  const fade = g.createRadialGradient(mid, mid, 0, mid, mid, mid);
-  fade.addColorStop(0, "rgba(35,18,8,.62)");
-  fade.addColorStop(0.45, "rgba(35,18,8,.4)");
-  fade.addColorStop(1, "rgba(35,18,8,0)");
-  g.fillStyle = fade;
-  g.fillRect(0, 0, size, size);
-  return new THREE.CanvasTexture(canvas);
 }
 
 /** What happened to it this step, for the game to make a noise about. */
@@ -82,16 +64,7 @@ export class Cat {
 
   constructor() {
     this.group.add(this.rig.group);
-    const disc = new THREE.PlaneGeometry(1.7, 1.7);
-    disc.rotateX(-Math.PI / 2);
-    this.spot = new THREE.Mesh(
-      disc,
-      new THREE.MeshBasicMaterial({
-        map: softSpot(),
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
+    this.spot = softSpot(1.7, 1.7);
     // On top of the water and the floor's own shading.
     this.spot.renderOrder = 3;
   }

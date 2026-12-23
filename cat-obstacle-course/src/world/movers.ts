@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import {PALETTE as C, surface} from "../render/materials";
-import {STAIRS, UPSTAIRS} from "./house";
+import {underneath} from "../render/plain";
+import {softSpot} from "../render/spot";
+import {House, STAIRS, UPSTAIRS} from "./house";
 import {Kit, solid, type Solid} from "./kit";
 
 /** Anything in the house that goes from side to side by itself. */
@@ -22,6 +24,14 @@ export abstract class Mover {
 
   /** Where it should be at this moment. */
   protected abstract at(time: number): number;
+
+  /** For the plain way of drawing, which has no shadows. */
+  protected shade(w: number, depth: number): void {
+    const spot = softSpot(w, depth);
+    spot.position.y = House.floorAt(this.d) + 0.07;
+    underneath(spot);
+    this.group.add(spot);
+  }
 
   protected dress(kit: Kit): void {
     this.group.add(kit.mesh(surface()));
@@ -85,6 +95,7 @@ abstract class Drifter extends Mover {
 export class Vacuum extends Drifter {
   constructor(d: number, swing: number, seconds: number, phase = 0) {
     super(d, swing, seconds, phase);
+    this.shade(3.1, 3.1);
     const k = new Kit();
     k.of("gloss").cylinder(0, 0, 0.08, 1.05, 0.38, C.greyDark, 1);
     k.cylinder(0, 0, 0.44, 0.92, 0.08, C.white);
@@ -117,6 +128,7 @@ export class Car extends Drifter {
     colour: number,
   ) {
     super(d, swing, seconds, phase);
+    this.shade(3.6, 2.4);
     const k = new Kit();
     // Nose toward +x.
     k.of("gloss").box(0, 0, 0.3, 2.3, 1.15, 0.36, colour, 0.14);
@@ -216,10 +228,11 @@ export class Wool extends Mover {
   ) {
     super(d);
     this.radius = 0.75;
+    this.shade(2.1, 2.1);
     const k = new Kit();
     k.of("wool").ball(0, 0, 0, 0.7, 0.7, 0.7, colour);
     for (let i = 0; i < 22; i++) {
-      const wind = new THREE.TorusGeometry(0.7, 0.036, 7, 40);
+      const wind = new THREE.TorusGeometry(0.7, 0.036, 4, 26);
       wind.rotateX(i * 0.71);
       wind.rotateY(i * 1.37);
       k.add(wind, i % 3 ? thread : colour);

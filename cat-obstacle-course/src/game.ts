@@ -32,6 +32,7 @@ import {Mice} from "./entities/mice";
 import {Television} from "./entities/television";
 import {Treats} from "./entities/treats";
 import {PALETTE} from "./render/materials";
+import {learn} from "./render/plain";
 import {Stage} from "./render/stage";
 import {Hud} from "./ui/hud";
 import {Overlay} from "./ui/overlays";
@@ -222,11 +223,15 @@ export class Game {
       }
     });
 
-    this.pace = new Pace(level => {
-      this.stage.setPace(level);
-      this.cat.rig.setFur(level.fur);
-      this.dog.setFur(level.fur);
-    });
+    learn(this.stage.scene);
+    this.pace = new Pace(
+      level => {
+        this.stage.setPace(level);
+        this.cat.rig.setFur(level.fur, level.plain);
+        this.dog.setFur(level.fur, level.plain);
+      },
+      () => this.phase === "waiting",
+    );
     this.reset();
     this.setControls(false);
     this.loop = new GameLoop(this.update, this.render);
@@ -743,8 +748,9 @@ export class Game {
     for (const {group} of this.snacks) {
       group.visible = this.house.sees(-group.position.z);
     }
-    this.treats.render(this.time);
+    this.treats.render(this.time, this.house);
     this.mice.render(alpha, dt, -this.cat.position.z);
+    this.feeder.group.visible = this.house.sees(FEEDER_D - 2, FEEDER_D + 1);
     this.feeder.render(this.time, dt);
     this.tv.render(this.time, -this.cat.position.z);
     if (this.house.pastScreen(-this.cat.position.z, this.eye)) {

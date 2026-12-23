@@ -64,7 +64,8 @@ src/
     movers.ts        vacuums, tray, ducks, wool, train, balls, cars
     ground.ts        soft shading where furniture meets the floor
     kit.ts           collects painted shapes into one mesh
-  render/          the stage, and what things are made of
+  render/          the stage, what things are made of, and the plain way of
+                   drawing it all
   core/, ui/       loop, sounds, zoom lock, and pace.ts, which gives up
                    looks for speed; readouts, cards, the cat picker
 ```
@@ -73,6 +74,14 @@ src/
 
 Things that have to stay true, most of them because they once were not:
 
+- **There are two ways of drawing everything.** `render/plain.ts` is for old
+  iPads: light worked out at the corners of things and not at every pixel, no
+  shadows, one small picture for all the grain. `Pace` picks. It swaps the
+  shader under each `MeshStandardMaterial` it has been shown, so a material made
+  after the game has started needs `learn()`, and a new look added in
+  `onBeforeCompile` needs a plain version too. Anything that moves over the floor
+  needs a `softSpot`, or it floats. Look at both before saying it is done:
+  `game.pace.set(0)` and `game.pace.set(4)`.
 - **The house is drawn for an old iPad.** A room no doorway shows is left out
   (`House.look`), which holds only while the walls between rooms are too tall to
   see over and have one opening each. Furniture is see-through only between the

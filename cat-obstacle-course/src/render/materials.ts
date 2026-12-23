@@ -56,18 +56,23 @@ const ALWAYS = new Map<number, Stuff>([
 let seed = 0;
 
 /**
- * Paints a geometry one colour and marks what it is made of. De-indexed too:
- * mergeGeometries refuses a mix of indexed and not, and three's own shapes
- * are a mix.
+ * Paints a geometry one colour and marks what it is made of. Indexed too, if it
+ * was not: mergeGeometries refuses a mix, three's own shapes are a mix, and
+ * without sharing corners there are three times as many to work out.
  */
 export function paint(
   source: THREE.BufferGeometry,
   colour: number,
   stuff: Stuff = "paint",
+  /** Has flat sides, for grain to lie along. */
+  sides = false,
 ): THREE.BufferGeometry {
-  const geo = source.index ? source.toNonIndexed() : source;
+  const geo = source;
   const c = new THREE.Color(colour);
   const count = geo.attributes.position.count;
+  if (!geo.index) {
+    geo.setIndex(Array.from({length: count}, (_, i) => i));
+  }
   geo.computeBoundingBox();
   const size = geo.boundingBox!.getSize(new THREE.Vector3());
   // Grain runs along the longest side, as a carpenter would cut it.
@@ -81,7 +86,8 @@ export function paint(
   const made = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     c.toArray(colours, i * 3);
-    made[i * 3] = kind;
+    // Under a half, so it still rounds to the kind.
+    made[i * 3] = kind + (sides ? 0.25 : 0);
     made[i * 3 + 1] = along;
     made[i * 3 + 2] = own;
   }
@@ -129,6 +135,7 @@ export function surface(): THREE.MeshStandardMaterial {
 /** Adds the stuff to a material, on top of anything already done to it. */
 export function texture(mat: THREE.MeshStandardMaterial): void {
   const before = mat.onBeforeCompile;
+  mat.userData = {plain: "kit", first: before};
   const key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
@@ -240,6 +247,7 @@ export function waterMaterial(time: {value: number}): THREE.Material {
     roughness: 0.06,
     envMapIntensity: 1.3,
   });
+  mat.userData = {plain: "water", wet: time};
   mat.onBeforeCompile = shader => {
     shader.uniforms.wet = time;
     shader.vertexShader = shader.vertexShader

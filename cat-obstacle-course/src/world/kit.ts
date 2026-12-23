@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import {RoundedBoxGeometry} from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {paint, type Stuff} from "../render/materials";
+import {roundBox} from "./roundBox";
 
 /** Something the cat can stand on and cannot walk through. Always square to
  *  the house, which is what keeps the collisions simple enough to trust. */
@@ -44,6 +44,13 @@ export function solid(
   };
 }
 
+/** How many sides something this big needs to look round. */
+const roundness = (r: number): number =>
+  Math.max(
+    7,
+    Math.min(32, Math.round(9 + 22 * Math.sqrt(r) - 3 / (r * 40 + 1))),
+  );
+
 /**
  * Collects painted shapes and hands them back as one mesh.
  *
@@ -64,10 +71,10 @@ export class Kit {
     return this;
   }
 
-  add(geo: THREE.BufferGeometry, colour: number): void {
+  add(geo: THREE.BufferGeometry, colour: number, sides = false): void {
     // uv is dropped: nothing here is textured, and a part without one would
     // stop the whole merge.
-    const painted = paint(geo, colour, this.stuff);
+    const painted = paint(geo, colour, this.stuff, sides);
     painted.deleteAttribute("uv");
     this.parts.push(painted);
   }
@@ -84,11 +91,10 @@ export class Kit {
   ): void {
     const r = Math.min(round, w / 2.01, h / 2.01, depth / 2.01);
     const geo =
-      r > 0
-        ? new RoundedBoxGeometry(w, h, depth, 2, r)
-        : new THREE.BoxGeometry(w, h, depth);
+      // Rounder than this and nobody could tell.
+      r > 0.025 ? roundBox(w, h, depth, r) : new THREE.BoxGeometry(w, h, depth);
     geo.translate(x, this.lift + y + h / 2, -d);
-    this.add(geo, colour);
+    this.add(geo, colour, true);
   }
 
   cylinder(
@@ -100,7 +106,12 @@ export class Kit {
     colour: number,
     top = r,
   ): void {
-    const geo = new THREE.CylinderGeometry(top, r, h, r > 0.25 ? 40 : 18);
+    const geo = new THREE.CylinderGeometry(
+      top,
+      r,
+      h,
+      roundness(Math.max(r, top)),
+    );
     geo.translate(x, this.lift + y + h / 2, -d);
     this.add(geo, colour);
   }
@@ -114,9 +125,10 @@ export class Kit {
     ry: number,
     rz: number,
     colour: number,
+    /** Fewer, for things there are a great many of. */
+    round = roundness(Math.max(rx, ry, rz)),
   ): void {
-    const big = Math.max(rx, ry, rz) > 0.3;
-    const geo = new THREE.SphereGeometry(1, big ? 30 : 14, big ? 20 : 10);
+    const geo = new THREE.SphereGeometry(1, round, Math.ceil(round * 0.65));
     geo.scale(rx, ry, rz);
     geo.translate(x, this.lift + y, -d);
     this.add(geo, colour);

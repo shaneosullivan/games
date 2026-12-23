@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import {RoundedBoxGeometry} from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {CAMERA, HOUSE} from "../config";
 import {
   fadeInFront,
@@ -16,6 +15,8 @@ import {books} from "./books";
 import {groundLight} from "./ground";
 import {BY_FEEDER, hang, PICTURES} from "./pictures";
 import {Kit, solid, type Solid} from "./kit";
+import {learn} from "../render/plain";
+import {roundBox} from "./roundBox";
 
 /** Water: touch it and it is a splash and back to dry floor. */
 export interface Pool {
@@ -404,6 +405,7 @@ export class House {
     );
     // After the fade, which would otherwise be written over.
     texture(this.fade.material);
+    learn(this.fade.material);
     this.shell();
     const rooms = [
       this.bedroom,
@@ -1106,7 +1108,7 @@ export class House {
     for (let i = 0; i < 26; i++) {
       const s = 0.18 + ((i * 37) % 10) * 0.03;
       const x = (i % 2 ? 1 : -1) * (5.3 + ((i * 53) % 10) * 0.12);
-      k.ball(x, 67.4 + ((i * 29) % 75) / 10, 0.86, s, s, s, 0xf4fcff);
+      k.ball(x, 67.4 + ((i * 29) % 75) / 10, 0.86, s, s, s, 0xf4fcff, 12);
     }
 
     k.of("wool").box(-2, 63.9, 0, 3.4, 1.7, 0.04, 0xf7a9b8, 0);
@@ -1259,7 +1261,7 @@ export class House {
     colour: number,
   ): void {
     const parts: Array<THREE.BufferGeometry> = [
-      new RoundedBoxGeometry(0.44, 0.19, 0.22, 2, 0.015),
+      roundBox(0.44, 0.19, 0.22, 0.015),
     ];
     for (let i = 0; i < 8; i++) {
       const stud = new THREE.CylinderGeometry(0.033, 0.033, 0.05, 10);
@@ -1321,13 +1323,7 @@ export class House {
     }
     for (const x of [-6.75, 6.75]) {
       const long = count * deep;
-      const rail = new RoundedBoxGeometry(
-        0.24,
-        0.18,
-        Math.hypot(long, UPSTAIRS),
-        3,
-        0.07,
-      );
+      const rail = roundBox(0.24, 0.18, Math.hypot(long, UPSTAIRS), 0.07);
       rail.rotateX(Math.atan2(UPSTAIRS, long));
       rail.translate(x, UPSTAIRS / 2 + 1.9, -(first + long / 2));
       k.of("wood").add(rail, C.woodDark);
@@ -1351,7 +1347,7 @@ export class House {
     this.block(x, d + 0.1, 2.2, 2, 0.24);
     const turns = Math.round((tall - 0.2) / 0.11);
     for (let i = 0; i < turns; i++) {
-      const wind = new THREE.TorusGeometry(0.2, 0.065, 8, 22);
+      const wind = new THREE.TorusGeometry(0.2, 0.065, 5, 14);
       wind.rotateX(Math.PI / 2);
       wind.translate(x, this.lift + 0.28 + i * 0.11, -back);
       k.add(wind, i % 2 ? 0xc9a673 : 0xbb935f);
@@ -1432,7 +1428,7 @@ export class House {
       for (const side of [-1, 1]) {
         // What holds it up: a post in the wall, and a brace.
         k.box(side * 6.8, d, 0, 0.4, 0.6, top - 0.5, C.woodDark, 0.05);
-        const brace = new RoundedBoxGeometry(0.3, 2.3, 0.34, 2, 0.05);
+        const brace = roundBox(0.3, 2.3, 0.34, 0.05);
         brace.rotateZ(side * -0.78);
         brace.translate(side * 6, this.lift + top - 1.35, -d);
         k.add(brace, C.wood);
@@ -1654,6 +1650,7 @@ export class House {
           drip,
           0.055,
           wax,
+          8,
         );
       }
       k.of("paint").cylinder(x, d, tall, 0.025, 0.13, C.ink);

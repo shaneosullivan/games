@@ -99,7 +99,7 @@ export class Popcorn implements Snack {
 function kernel(k: Kit, x: number, d: number, y: number, i: number): void {
   const r = 0.12 + (i % 3) * 0.02;
   const s = r * 0.7;
-  k.of("plaster").ball(x, d, y, r, r * 0.9, r, 0xfff0c4);
-  k.ball(x + r * 0.8, d + 0.03, y + 0.03, s, s, s, 0xffe08a);
-  k.ball(x - r * 0.4, d - s, y + 0.05, s, r * 0.6, s, 0xfff7dd);
+  k.of("plaster").ball(x, d, y, r, r * 0.9, r, 0xfff0c4, 7);
+  k.ball(x + r * 0.8, d + 0.03, y + 0.03, s, s, s, 0xffe08a, 7);
+  k.ball(x - r * 0.4, d - s, y + 0.05, s, r * 0.6, s, 0xfff7dd, 7);
 }

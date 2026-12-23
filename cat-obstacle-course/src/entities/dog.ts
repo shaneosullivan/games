@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import {underneath} from "../render/plain";
+import {softSpot} from "../render/spot";
 import {DOG} from "../config";
 import {DogRig} from "../dog/rig";
 import {ATTIC, DOG_BED, UPSTAIRS} from "../world/house";
@@ -36,6 +38,10 @@ export class Dog {
   private licking = false;
 
   constructor() {
+    const spot = softSpot(3.2, 5.2);
+    spot.position.y = 0.07;
+    underneath(spot);
+    this.group.add(spot);
     this.rig.group.scale.setScalar(DOG.size);
     this.group.add(this.rig.group);
     this.reset();
@@ -181,8 +187,8 @@ export class Dog {
         : (chasing ? 0.5 : DOG.barkEvery) * (0.7 + Math.random() * 0.8);
   }
 
-  setFur(share: number): void {
-    this.rig.setFur(share);
+  setFur(share: number, plain: boolean): void {
+    this.rig.setFur(share, plain);
   }
 
   render(dt: number, catD: number): void {

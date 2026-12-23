@@ -149,33 +149,58 @@ export const CAMERA = {
   clearRadius: 1.5,
 } as const;
 
+/** The light in the house, for both ways of drawing it. */
+export const LIGHT = {
+  fog: 0xf3dfc2,
+  above: 0xfff6e8,
+  ground: 0xc49c74,
+  sky: 1.05,
+  sunColour: 0xffe6bf,
+  sun: 2.25,
+  /** From the middle of what is lit. Steep, so a jumping cat's shadow stays
+   *  nearly underneath it. */
+  sunFrom: [7, 28, 6],
+  exposure: 1.05,
+} as const;
+
+/** What `render/plain.ts` puts in place of light from the room itself. */
+export const PLAIN = {bounce: 0.74, sheen: 0.022} as const;
+
 /** What to give up when a tablet cannot keep pace, and never smoothness. */
 export const PACE = {
   /** Frames a second below which it is struggling; and struggling so badly
    *  that there is no point in going down one step at a time. */
   slow: 46,
-  crawling: 30,
-  /** Seconds it is watched for before anything is done about it. */
-  patience: 1.5,
+  crawling: 34,
+  /** Seconds it is watched for before anything is done about it, and before
+   *  something being tried is given up again. */
+  patience: 1.2,
+  glance: 0.7,
   /** A gap this long is a hiccup and not a frame. */
-  stall: 0.5,
-  /** Above this for so many seconds and it is given a step back. An iPad
-   *  saving its battery is held to 30 whatever it draws, and gets over it. */
+  stall: 0.4,
+  /** Above this for so many seconds in the game and it is given a step back. */
   easy: 56,
   comfortable: 20,
-  /** If all the steps together won less than this much, it was not the drawing
-   *  that was slow. */
-  worthIt: 1.12,
+  /** An iPad saving its battery is held to 30, whatever it draws: between
+   *  these. And drawing more must keep this share of the pace to be kept. */
+  capped: [28, 32],
+  asGood: 0.92,
+  /** Which of the steps to start at, before anything is known. */
+  first: 4,
+  /** And which to try if the best was too much, but not hopeless. */
+  second: 2,
+  hopeless: 18,
   /** The steps, best first. `sharp` is pixels to a point: a modern iPad has
    *  more than 2, for a difference nobody can see. `fur` is how many of the
-   *  coat's layers are drawn, as a share of them all. `shadowEvery` is how
-   *  many frames each drawing of the shadows does for. */
+   *  coat's layers are drawn, as a share of them all. `plain` is the other way
+   *  of drawing altogether, for old tablets: see `render/plain.ts`. */
   levels: [
-    {sharp: 2, fur: 1, shadowMap: 2048, shadowEvery: 1},
-    {sharp: 1.6, fur: 0.75, shadowMap: 2048, shadowEvery: 1},
-    {sharp: 1.3, fur: 0.6, shadowMap: 1024, shadowEvery: 1},
-    {sharp: 1, fur: 0.5, shadowMap: 1024, shadowEvery: 2},
-    {sharp: 0.8, fur: 0.36, shadowMap: 1024, shadowEvery: 2},
+    {sharp: 2, fur: 1, shadowMap: 2048, plain: false},
+    {sharp: 1.6, fur: 0.75, shadowMap: 2048, plain: false},
+    {sharp: 1.3, fur: 0.5, shadowMap: 1024, plain: false},
+    {sharp: 1.25, fur: 0.22, shadowMap: 0, plain: true},
+    {sharp: 1, fur: 0.15, shadowMap: 0, plain: true},
+    {sharp: 0.75, fur: 0.08, shadowMap: 0, plain: true},
   ],
 } as const;
 
@@ -267,7 +292,7 @@ export const HOUSE = {
   doorHeight: 3.6,
   /** Seconds for a wall you have walked through to clear out of the shot. */
   wallFade: 0.22,
-  fog: 0xf3dfc2,
+  fog: LIGHT.fog,
   fogNear: 26,
   fogFar: 60,
 } as const;

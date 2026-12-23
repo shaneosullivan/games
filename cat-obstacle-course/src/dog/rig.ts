@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {makeSkeleton, type Skeleton} from "../cat/bones";
-import {dressInFur, thinFur} from "../cat/coat";
+import {coarser, dressInFur, thinFur} from "../cat/coat";
 import {type Leg, makeLegs, reachPaw} from "../cat/legs";
 import {DOG_JOINTS, DOG_TAIL, sculptDog} from "./body";
 import {DogFace} from "./face";
@@ -57,6 +57,9 @@ export class DogRig {
   private readonly chest = new THREE.Matrix4();
 
   private readonly fur: THREE.BufferGeometry;
+  private readonly skin: THREE.BufferGeometry;
+  private fine: THREE.BufferAttribute | null = null;
+  private coarse: THREE.BufferAttribute | null = null;
 
   constructor() {
     this.skeleton = makeSkeleton(DOG_JOINTS);
@@ -65,6 +68,7 @@ export class DogRig {
     this.face = new DogFace(skin);
     const [hide, fur] = dressInFur(skin, skeleton, LAYERS, 3.4);
     this.fur = fur.geometry;
+    this.skin = skin;
     this.group.add(root, hide, fur);
     bones.head.add(this.face.head);
     bones.jaw.add(this.face.jaw);
@@ -75,9 +79,16 @@ export class DogRig {
     }
   }
 
-  /** How much of its fur to draw, from 0 to 1. */
-  setFur(share: number): void {
+  /** How much of its fur to draw, from 0 to 1, and which way. */
+  setFur(share: number, plain: boolean): void {
     thinFur(this.fur, Math.round(LAYERS * share));
+    this.fine ??= this.skin.index!;
+    this.coarse ??= plain
+      ? coarser(this.skin, 0.032, (_x, y, z) => y > 0.7 && z > 0.45)
+      : null;
+    const index = plain ? this.coarse : this.fine;
+    this.skin.setIndex(index);
+    this.fur.setIndex(index);
   }
 
   bark(): void {

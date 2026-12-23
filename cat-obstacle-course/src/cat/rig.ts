@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {JOINTS, LEGS, makeSkeleton, type Skeleton, TAIL_BONES} from "./bones";
-import {dressInFur, FUR_LAYERS, growCoat, thinFur} from "./coat";
+import {coarser, dressInFur, FUR_LAYERS, growCoat, thinFur} from "./coat";
 import {Face} from "./face";
 import {type Leg, makeLegs, reachPaw} from "./legs";
 import {sculpt} from "./sculpt";
@@ -137,6 +137,9 @@ export class Rig {
   private readonly fur: THREE.BufferGeometry;
 
   private readonly skin: THREE.BufferGeometry;
+  /** Its triangles: all of them, and enough of them. */
+  private fine: THREE.BufferAttribute | null = null;
+  private coarse: THREE.BufferAttribute | null = null;
   /** Every point of it as it was sculpted. */
   private readonly sculpted: Float32Array;
 
@@ -184,9 +187,16 @@ export class Rig {
     this.face.dress(breed);
   }
 
-  /** How much of its fur to draw, from 0 to 1. */
-  setFur(share: number): void {
+  /** How much of its fur to draw, from 0 to 1, and which way. */
+  setFur(share: number, plain: boolean): void {
     thinFur(this.fur, Math.round(FUR_LAYERS * share));
+    this.fine ??= this.skin.index!;
+    this.coarse ??= plain
+      ? coarser(this.skin, 0.03, (_x, y, z) => y > 0.7 && z > 0.5)
+      : null;
+    const index = plain ? this.coarse : this.fine;
+    this.skin.setIndex(index);
+    this.fur.setIndex(index);
   }
 
   reset(): void {

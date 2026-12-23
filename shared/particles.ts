@@ -171,10 +171,12 @@ export class ParticleBurst {
   }
 
   update(dt: number): void {
+    let any = false;
     for (let i = 0; i < this.max; i++) {
       if (this.life[i] <= 0) {
         continue;
       }
+      any = true;
       this.life[i] -= dt;
       this.vel[i].y -= this.gravity[i] * dt;
       this.vel[i].multiplyScalar(1 - 1.4 * dt);
@@ -201,6 +203,12 @@ export class ParticleBurst {
         this.m.compose(this.pos[i], this.q, this.s.setScalar(0.0001));
         this.mesh.setMatrixAt(i, this.m);
       }
+    }
+    // Nothing in the air: nothing to send, and hundreds of specks too small to
+    // see that need not be drawn.
+    this.mesh.visible = any;
+    if (!any) {
+      return;
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) {

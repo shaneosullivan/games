@@ -173,7 +173,6 @@ export class Sprinklers {
       uniforms: this.uniforms,
       transparent: true,
       depthWrite: false,
-      side: THREE.DoubleSide,
       vertexShader: `uniform float time, scale;\nuniform float on[${HEADS}];\nuniform float soon[${HEADS}];\n${vertex}`,
       fragmentShader: `uniform float time;\n${fragment}`,
     });
