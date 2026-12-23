@@ -138,6 +138,17 @@ export class Sounds {
     this.hiss(1200 + strain * 1500, 700, 0.05, 0.05 + strain * 0.08);
   }
 
+  /** The smoke alarm. */
+  alarm(): void {
+    for (let i = 0; i < 3; i++) {
+      this.tone("square", 1180, 1180, 0.12, SOUND.alarm, i * 0.24);
+    }
+  }
+
+  spray(length: number): void {
+    this.hiss(5200, 3000, length, SOUND.spray);
+  }
+
   boom(): void {
     this.hiss(3800, 70, 1.1, SOUND.boom);
     this.tone("sine", 130, 30, 0.7, SOUND.boom);

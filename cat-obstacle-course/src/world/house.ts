@@ -14,7 +14,7 @@ import {
 } from "../render/materials";
 import {books} from "./books";
 import {groundLight} from "./ground";
-import {hang, PICTURES} from "./pictures";
+import {BY_FEEDER, hang, PICTURES} from "./pictures";
 import {Kit, solid, type Solid} from "./kit";
 
 /** Water: touch it and it is a splash and back to dry floor. */
@@ -79,6 +79,35 @@ export const TV_ROOM = {d0: ATTIC.d1, d1: 169} as const;
 /** The picture on the big television, and the remote for it. */
 export const SCREEN = {x: -2.4, y: 3.3, d: 167.66, w: 6.4, h: 3.6} as const;
 export const REMOTE = {x: -1.2, d: 159.6, w: 0.8, long: 2.2} as const;
+
+/** The candles, and the sprinklers they set off. */
+export const CANDLE_ROOM = {d0: TV_ROOM.d1, d1: TV_ROOM.d1 + 24} as const;
+/** Where the water comes down: rows right across the room, and lanes. */
+export const SPRINKLERS = {
+  rows: [174.2, 178.9, 183.6, 188.3],
+  lanes: [-5.25, -1.75, 1.75, 5.25],
+  /** Height of the pipe, which the camera has to fit under. */
+  pipe: 5.7,
+} as const;
+/** Each big candle: where, how high and how thick. All in the dry strips, by
+ *  the walls, so there is always a way past. */
+export const CANDLES: ReadonlyArray<{
+  x: number;
+  d: number;
+  tall: number;
+  r: number;
+}> = [170.6, 176.55, 181.25, 185.95].flatMap((d, i) =>
+  [-1, 1].flatMap(side => [
+    {x: side * 6.5, d: d - 0.35, tall: 1.9 - (i % 2) * 0.3, r: 0.3},
+    {x: side * 6.45, d: d + 0.35, tall: 1.2 + (i % 2) * 0.2, r: 0.26},
+  ]),
+);
+
+/** The last room of all. */
+export const CAT_CORNER = {
+  d0: CANDLE_ROOM.d1,
+  d1: CANDLE_ROOM.d1 + 12,
+} as const;
 
 export const DOG_BED = {x: 3.6, d: 133.6, top: 0.2} as const;
 
@@ -185,10 +214,23 @@ export const ROOMS: ReadonlyArray<Room> = [
     floor0: UPSTAIRS,
   },
   {
+    name: "The candle room",
+    hint: "Smoky candles! Watch where the water goes, then run!",
+    d0: CANDLE_ROOM.d0,
+    d1: CANDLE_ROOM.d1,
+    doorX: -3,
+    wall: 0xc98f86,
+    skirting: C.white,
+    floor: [0xe9e2d2, 0x8fa9ad],
+    tiles: "tiles",
+    curtain: [0x7a3f6b, 0x874a78],
+    floor0: UPSTAIRS,
+  },
+  {
     name: "The cat corner",
     hint: "There it is! Dinner!",
-    d0: TV_ROOM.d1,
-    d1: 181,
+    d0: CAT_CORNER.d0,
+    d1: CAT_CORNER.d1,
     doorX: 0,
     wall: 0xa6cf92,
     skirting: C.white,
@@ -200,10 +242,15 @@ export const ROOMS: ReadonlyArray<Room> = [
 ];
 
 export const START_D = 1;
-export const FEEDER_D = 176;
+export const FEEDER_D = CAT_CORNER.d0 + 7;
 /** As far as the cat can go: just short of the end wall. */
-const LAST_D = 180.4;
+const LAST_D = CAT_CORNER.d1 - 0.6;
 const FIRST_D = -1.5;
+
+/** One place in this many has a real picture in it, so that they turn up all
+ *  through the house and not all at once. */
+const PICTURE_EVERY = 3;
+const CANDLE_TURN = ROOMS.findIndex(r => r.d0 === CANDLE_ROOM.d0);
 
 /** Fishy treats: x, d, and how high the floor under them is. A row of them is
  *  also the hint for which way to go. */
@@ -245,6 +292,10 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   [2, 151, UPSTAIRS + 1.7],
   [-5.4, 159.5, UPSTAIRS + 0.9],
   [-0.6, 166, UPSTAIRS],
+  // The candle room: two under the sprinklers, and one by the candles.
+  [-1.75, 178.9, UPSTAIRS],
+  [5.25, 183.6, UPSTAIRS],
+  [-4.4, 185.95, UPSTAIRS],
 ];
 
 /** How dry the cat has to be to be standing in it. */
@@ -277,7 +328,7 @@ export const MICE: ReadonlyArray<{
   {x: 3.5, d0: 80.6, d1: 93.6, y: 0},
   {x: -4, d0: 87, d1: 94, y: 0},
   {x: 0, d0: 154.6, d1: 165.5, y: UPSTAIRS},
-  {x: 3, d0: TV_ROOM.d1 + 0.5, d1: 175, y: UPSTAIRS},
+  {x: 3, d0: CAT_CORNER.d0 + 0.5, d1: FEEDER_D - 1, y: UPSTAIRS},
 ];
 
 const POOL_SIDE = 0x4f9dbb;
@@ -315,12 +366,10 @@ interface DoorWall {
   material: THREE.MeshStandardMaterial;
   mesh: THREE.Mesh;
   shown: number;
-  /** Hung on it, so they come and go with it. */
-  pictures: Array<ReturnType<typeof hang>>;
 }
 
 /**
- * The house: six rooms one behind the other, open at the top like a doll's
+ * The house: ten rooms one behind the other, open at the top like a doll's
  * house, with the furniture that makes the course.
  */
 export class House {
@@ -365,6 +414,7 @@ export class House {
       this.stairs,
       this.attic,
       this.tvRoom,
+      this.candleRoom,
       this.catCorner,
     ];
     rooms.forEach((furnish, i) => {
@@ -491,7 +541,11 @@ export class House {
           0,
         );
       }
-      this.decorate(sides, room, i);
+      // The candle room was built last, and nothing already hung was to move:
+      // so it takes the turn after the cat corner, not the one before.
+      const smoky = room.d0 === CANDLE_ROOM.d0;
+      const turn = smoky ? i + 1 : i > CANDLE_TURN ? i - 1 : i;
+      this.decorate(sides, room, turn, !smoky);
 
       if (i < ROOMS.length - 1) {
         this.doorWall(room, ROOMS[i + 1]);
@@ -527,11 +581,14 @@ export class House {
     // The window over the feeder, and the sun going down in it.
     // To one side, to leave room for a picture on the other.
     this.window(sides, -2.7, end.d1 - 0.05, true);
-    this.group.add(...this.pictures(sides, end.d1, end.d1, end.floor0 ?? 0));
+    this.group.add(this.byFeeder(sides, end.d1, end.floor0 ?? 0));
   }
 
+  /** Places for a picture filled so far. */
+  private hung = 0;
+
   /** Windows and pictures down the side walls. */
-  private decorate(kit: Kit, room: Room, index: number): void {
+  private decorate(kit: Kit, room: Room, index: number, family: boolean): void {
     const long = room.d1 - room.d0;
     const count = Math.floor(long / 7);
     for (let i = 0; i < count; i++) {
@@ -575,10 +632,49 @@ export class House {
           kit.box(x - side * 0.1, d, 2.9, 0.14, 0.12, 2.3, C.white, 0);
           kit.box(x - side * 0.1, d, 4, 0.14, 2.6, 0.12, C.white, 0);
         } else {
+          const mine = family && PICTURES[this.hung++ / PICTURE_EVERY];
+          if (mine) {
+            // As big as fits the space a window would have had.
+            const h = Math.min(2.5, 2.7 / mine.shape);
+            const w = h * mine.shape;
+            // High enough to clear the television and the worktops.
+            const y = 4.5;
+            kit.box(
+              x,
+              d,
+              y - h / 2 - 0.16,
+              0.16,
+              w + 0.32,
+              h + 0.32,
+              C.gold,
+              0.04,
+            );
+            kit.box(
+              x - side * 0.03,
+              d,
+              y - h / 2 - 0.06,
+              0.16,
+              w + 0.12,
+              h + 0.12,
+              C.woodDark,
+              0.02,
+            );
+            const picture = hang(
+              mine.src,
+              x - side * 0.125,
+              kit.lift + y,
+              d,
+              w,
+              h,
+            );
+            picture.rotation.y = (-side * Math.PI) / 2;
+            this.group.add(picture);
+            continue;
+          }
           const art = [C.teal, C.red, C.purple, C.green, C.orange, C.blue];
           kit.box(x, d, 3, 0.14, 1.9, 1.7, C.woodDark, 0.03);
           kit.box(x - side * 0.05, d, 3.15, 0.14, 1.6, 1.4, C.cream, 0);
-          // A fish, in every one of these. It is a cat's house.
+          // A fish, in all the others. It is a cat's house.
           const colour = art[(i + index * 2) % art.length];
           kit.ball(x - side * 0.11, d, 3.85, 0.05, 0.32, 0.5, colour);
           kit.ball(x - side * 0.11, d - 0.52, 3.85, 0.05, 0.28, 0.16, colour);
@@ -596,35 +692,28 @@ export class House {
     kit.box(x, d - 0.2, 4.9, 5, 0.16, 0.14, C.white, 0);
   }
 
-  /** The family's pictures on one wall. They go on the walls you walk straight
-   *  toward, and not on the side ones, which are only ever seen edge on. */
-  private pictures(
-    kit: Kit,
-    wall: number,
-    face: number,
-    base: number,
-  ): Array<ReturnType<typeof hang>> {
-    return PICTURES.filter(p => p.wall === wall).map(p => {
-      const height = Math.min(3.5, 4 / p.shape);
-      const width = height * p.shape;
-      const y = 1.1 + height / 2;
-      const frame = (around: number, d: number, colour: number, r: number) =>
-        kit.box(
-          p.x,
-          d,
-          y - (height + around) / 2,
-          width + around,
-          0.2,
-          height + around,
-          colour,
-          r,
-        );
-      kit.of("metal");
-      frame(0.4, face, C.gold, 0.05);
-      kit.of("paint");
-      frame(0.14, face - 0.04, C.woodDark, 0.02);
-      return hang(p.src, p.x, base + y, face - 0.15, width, height);
-    });
+  /** The one on the end wall, beside the feeder. */
+  private byFeeder(kit: Kit, wall: number, base: number): THREE.Mesh {
+    const {src, shape, x} = BY_FEEDER;
+    const height = 3.5;
+    const width = height * shape;
+    const y = 1.1 + height / 2;
+    const frame = (around: number, d: number, colour: number, r: number) =>
+      kit.box(
+        x,
+        d,
+        y - (height + around) / 2,
+        width + around,
+        0.2,
+        height + around,
+        colour,
+        r,
+      );
+    kit.of("metal");
+    frame(0.4, wall, C.gold, 0.05);
+    kit.of("paint");
+    frame(0.14, wall - 0.04, C.woodDark, 0.02);
+    return hang(src, x, base + y, wall - 0.15, width, height);
   }
 
   /**
@@ -691,19 +780,16 @@ export class House {
       kit.ball(room.doorX + px, d - 0.4, h + py, 0.05, 0.065, 0.04, C.ink);
     }
 
-    const pictures = this.pictures(kit, d, d - t / 2, base);
-
     const material = surface();
     material.transparent = true;
     const mesh = kit.mesh(material, false);
-    this.group.add(mesh, ...pictures);
+    this.group.add(mesh);
     this.doorWalls.push({
       d,
       x: room.doorX,
       base,
       material,
       mesh,
-      pictures,
       shown: 1,
     });
   }
@@ -1523,6 +1609,60 @@ export class House {
     }
   }
 
+  private candleRoom(k: Kit): void {
+    const {rows, lanes, pipe} = SPRINKLERS;
+    const mid = (CANDLE_ROOM.d0 + CANDLE_ROOM.d1) / 2;
+    const long = CANDLE_ROOM.d1 - CANDLE_ROOM.d0;
+    // The pipes: one down each side, and one across for each row.
+    for (const side of [-1, 1]) {
+      k.of("gloss").box(
+        side * 6.8,
+        mid,
+        pipe,
+        0.16,
+        long - 0.6,
+        0.16,
+        C.red,
+        0.07,
+      );
+    }
+    for (const d of rows) {
+      k.of("gloss").box(0, d, pipe, 13.7, 0.16, 0.16, C.red, 0.07);
+      for (const x of lanes) {
+        k.cylinder(x, d, pipe - 0.2, 0.07, 0.24, C.gold);
+        k.cylinder(x, d, pipe - 0.26, 0.2, 0.06, C.gold, 0.12);
+        // Somewhere for it all to go.
+        k.cylinder(x, d, 0, 0.34, 0.025, C.grey);
+        for (let i = -2; i <= 2; i++) {
+          k.box(x + i * 0.11, d, 0.02, 0.05, 0.42, 0.012, C.greyDark, 0);
+        }
+      }
+    }
+    CANDLES.forEach(({x, d, tall, r}, i) => {
+      const wax = [0xf4ead2, 0xe7a7a0, 0xb9a3d6][i % 3];
+      k.cylinder(x, d, 0, r + 0.12, 0.08, C.gold);
+      k.of("gloss").cylinder(x, d, 0.08, r, tall - 0.08, wax);
+      // Wax that has run down the side of it.
+      for (let n = 0; n < 5; n++) {
+        const a = n * 1.9 + i;
+        const drip = 0.16 + ((n * 7 + i) % 4) * 0.08;
+        k.ball(
+          x + Math.cos(a) * r,
+          d + Math.sin(a) * r,
+          tall - drip * 0.8,
+          0.055,
+          drip,
+          0.055,
+          wax,
+        );
+      }
+      k.of("paint").cylinder(x, d, tall, 0.025, 0.13, C.ink);
+      this.block(x, d, r * 2, r * 2, tall);
+      // On fire at the top.
+      this.solids[this.solids.length - 1].hurts = true;
+    });
+  }
+
   private catCorner(k: Kit): void {
     k.of("wool").cylinder(0, FEEDER_D, 0, 3, 0.03, C.teal);
     k.cylinder(0, FEEDER_D, 0.01, 2.6, 0.04, 0x8bd6d0);
@@ -1573,9 +1713,6 @@ export class House {
       );
       wall.material.opacity = wall.shown;
       wall.material.depthWrite = wall.shown > 0.99;
-      for (const picture of wall.pictures) {
-        picture.material.opacity = wall.shown;
-      }
     }
     this.wet.value = time;
 
@@ -1585,15 +1722,15 @@ export class House {
       this.built[i].visible = seen;
       const between = room.d1 > from - 1 && room.d0 < to + 1;
       this.furniture[i].material = between ? this.fade.material : this.solid;
+      if (room.d0 === TV_ROOM.d0) {
+        this.furniture[i].visible = !this.pastScreen(d, eye);
+      }
       // The wall at the far end of the room, seen from either side.
       const wall = this.doorWalls[i];
       if (wall) {
         const shown = wall.shown > 0.01;
         wall.mesh.visible =
           shown && (seen || this.sees(room.d1, ROOMS[i + 1].d1));
-        for (const picture of wall.pictures) {
-          picture.visible = wall.mesh.visible;
-        }
       }
     });
   }
@@ -1639,6 +1776,12 @@ export class House {
   /** Whether anything from here to here might be in the shot. */
   sees(d0: number, d1 = d0): boolean {
     return d1 > this.view.from && d0 < this.view.to;
+  }
+
+  /** The back wall of the TV room is all television, far too big to see round.
+   *  Once the cat is through the door and the camera is not, out it goes. */
+  pastScreen(d: number, eye: Vec3Like): boolean {
+    return d > TV_ROOM.d1 + 0.2 && -eye.z < TV_ROOM.d1 + 0.2;
   }
 
   /** How high the bare floor is here. The steps are furniture. */

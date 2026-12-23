@@ -74,6 +74,28 @@ export const BUMP = {
   fade: 5,
 } as const;
 
+/** The sprinklers. All of it goes by one beat, which is what makes a pattern
+ *  that can be learnt. */
+export const SPRINKLER = {
+  /** Seconds from the cat coming in to the smoke setting them off. */
+  smoke: 1.8,
+  /** Seconds each part of the pattern lasts. A row is a third of a second to
+   *  run through, so this is plenty for someone who has been watching. */
+  beat: 1.6,
+  /** Seconds of dripping before the water comes. */
+  warn: 0.6,
+  /** Seconds for the water to come on or go off. */
+  tap: 0.18,
+  /** How far it reaches across and along. Across is more than half the space
+   *  between lanes, so there is no squeezing between two of them. */
+  wide: 2.05,
+  deep: 1.4,
+  /** A wet cat jumps out at whichever side is nearer: how far clear of it,
+   *  and how fast it has to go for each unit of the way. */
+  clear: 0.4,
+  leap: 6.5,
+} as const;
+
 export const SPLASH = {
   /** Seconds between going in the water and being back on dry floor: long
    *  enough to be seen going all the way down, and no longer. */
@@ -285,4 +307,6 @@ export const SOUND = {
   claws: 0.05,
   lick: 0.09,
   boom: 0.55,
+  spray: 0.06,
+  alarm: 0.05,
 } as const;

@@ -3,7 +3,8 @@
 It is dinner time, and the bowl is on the other side of the house. Get the cat
 there: over the bed, past the robot vacuums, across the flooded kitchen, over
 the bath on rubber ducks, over a wall of toy bricks, up the stairs, along the
-roof beams above a very friendly dog, and through the TV room.
+roof beams above a very friendly dog, through the TV room, and between the
+sprinklers in the candle room.
 
 A touch-native 3D web game. TypeScript + Three.js + Vite, built to one
 self-contained `index.html` and published by the gallery in the repo root.
@@ -18,8 +19,8 @@ code, but for the family's own pictures on the walls (`src/assets/pictures`).
   from you, whichever way that is.
 - **Curtain** — jump at it and keep pushing to climb.
 
-A cat has nine lives. Being knocked by something, landing in water or treading on
-something hot or spiky costs one; water puts you back at the edge you fell from.
+A cat has nine lives. Being knocked by something, sprayed, landing in water or treading
+on something hot or spiky costs one; water puts you back at the edge you fell from.
 If the dog gets you, that is one gone and back to the toy room. Lose all nine and
 it is back to the beginning.
 
@@ -55,7 +56,7 @@ src/
     rig.ts           every pose
   dog/             the same for the dog: body, face, rig
   entities/        the cat and the dog as things that move; mice, treats, cake,
-                   popcorn, the television, the feeder
+                   popcorn, the television, the sprinklers, the feeder
   world/
     house.ts         the rooms, the furniture, and what is solid
     books.ts         the bookcase, and what a cat reads

@@ -9,26 +9,24 @@ import sketchbook from "../assets/pictures/sketchbook.jpg";
 import sleepingCat from "../assets/pictures/sleeping-cat.jpg";
 import spottyDog from "../assets/pictures/spotty-dog.jpg";
 
-/** The family's own pictures: the width of each over its height, the wall
- *  across the house it hangs on (by where that is) and how far across. */
-export const PICTURES: ReadonlyArray<{
-  src: string;
-  shape: number;
-  wall: number;
-  x: number;
-}> = [
-  {src: sleepingCat, shape: 377 / 448, wall: 18, x: 1.6},
-  {src: cuddle, shape: 240 / 400, wall: 40, x: -2.4},
-  {src: drawing, shape: 448 / 329, wall: 62, x: 2.6},
-  {src: spottyDog, shape: 312 / 448, wall: 80, x: -2.4},
-  {src: sketchbook, shape: 448 / 391, wall: 104, x: -4.4},
-  {src: peace, shape: 448 / 409, wall: 104, x: 4.4},
-  {src: curlyDog, shape: 320 / 448, wall: 147, x: -4},
-  {src: sisters, shape: 329 / 448, wall: 147, x: 4},
-  {src: catGirl, shape: 332 / 448, wall: 181, x: 3},
+/** The family's own pictures, down the side walls in this order: the width of
+ *  each over its height. Not to be made easier to spot. Finding them is the
+ *  fun of it. */
+export const PICTURES: ReadonlyArray<{src: string; shape: number}> = [
+  {src: sleepingCat, shape: 377 / 448},
+  {src: cuddle, shape: 240 / 400},
+  {src: drawing, shape: 448 / 329},
+  {src: spottyDog, shape: 312 / 448},
+  {src: sketchbook, shape: 448 / 391},
+  {src: peace, shape: 448 / 409},
+  {src: curlyDog, shape: 320 / 448},
+  {src: sisters, shape: 329 / 448},
 ];
 
-/** The picture itself, flat, facing whoever is coming. */
+/** And the one at the very end. */
+export const BY_FEEDER = {src: catGirl, shape: 332 / 448, x: 3} as const;
+
+/** The picture itself, flat, facing along the house until it is turned. */
 export function hang(
   src: string,
   x: number,
@@ -36,16 +34,15 @@ export function hang(
   d: number,
   w: number,
   h: number,
-): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial> {
+): THREE.Mesh {
   const map = new THREE.TextureLoader().load(src);
   map.colorSpace = THREE.SRGBColorSpace;
+  // Mostly seen from along the wall, which smears a picture without this.
   map.anisotropy = 8;
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
-    new THREE.MeshStandardMaterial({map, roughness: 0.7, transparent: true}),
+    new THREE.MeshStandardMaterial({map, roughness: 0.7}),
   );
   mesh.position.set(x, y, -d);
-  // After the wall, which is see-through as well.
-  mesh.renderOrder = 1;
   return mesh;
 }

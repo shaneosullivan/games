@@ -417,6 +417,20 @@ export class Cat {
     this.sinceGround = CAT.coyote;
   }
 
+  /** Wet through! Out it jumps, along the house. Says whether it counted. */
+  soak(push: number): boolean {
+    if (this.rest > 0) {
+      return false;
+    }
+    this.velocity.set(0, BUMP.lift, push);
+    this.grounded = false;
+    this.standingOn = null;
+    this.dazed = BUMP.dazed;
+    this.rest = BUMP.rest;
+    this.rig.shake();
+    return true;
+  }
+
   private shove(fromX: number, fromZ: number): boolean {
     if (this.rest > 0) {
       return false;

@@ -6,7 +6,16 @@ import {
 } from "../../shared/particles";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick, TouchButton} from "../../shared/touchControls";
-import {CAMERA, CHOOSING, DOG, FEEDER, HOUSE, LIVES, SPLASH} from "./config";
+import {
+  CAMERA,
+  CHOOSING,
+  DOG,
+  FEEDER,
+  HOUSE,
+  LIVES,
+  SPLASH,
+  SPRINKLER,
+} from "./config";
 import {Sounds} from "./core/audio";
 import {LookAround} from "./core/lookAround";
 import {keepBreed, lastBreed} from "./cat/breeds";
@@ -15,6 +24,7 @@ import {Pace} from "./core/pace";
 import {GameLoop} from "./core/loop";
 import {Cat} from "./entities/cat";
 import {Cake, type Snack} from "./entities/cake";
+import {Sprinklers} from "./entities/sprinklers";
 import {Popcorn} from "./entities/popcorn";
 import {Dog} from "./entities/dog";
 import {Feeder} from "./entities/feeder";
@@ -27,6 +37,7 @@ import {Hud} from "./ui/hud";
 import {Overlay} from "./ui/overlays";
 import {
   ATTIC,
+  CANDLE_ROOM,
   FEEDER_D,
   House,
   type Pool,
@@ -69,6 +80,7 @@ export class Game {
   /** The one it is eating. */
   private snack: Snack = this.cake;
   readonly tv = new Television();
+  readonly sprinklers = new Sprinklers();
   readonly loop: GameLoop;
   readonly pace: Pace;
   readonly stick: Joystick;
@@ -127,12 +139,15 @@ export class Game {
       this.dog.group,
       ...this.snacks.map(s => s.group),
       this.tv.group,
+      this.sprinklers.group,
       this.puffs.mesh,
       this.bubbles.mesh,
       this.fireworks.mesh,
     );
 
     this.tv.onClick = () => this.sounds.click();
+    this.sprinklers.onAlarm = () => this.sounds.alarm();
+    this.sprinklers.onSpray = () => this.sounds.spray(SPRINKLER.beat);
     this.dog.onBark = loud => this.sounds.bark(loud);
     this.stick = new Joystick(ui, {shows: "always"});
     // After the stick, which has first call on any finger.
@@ -236,6 +251,7 @@ export class Game {
     this.snacks.forEach(s => s.reset());
     this.feeder.reset();
     this.tv.reset();
+    this.sprinklers.reset();
     this.around.reset();
     this.aim(this.eye, this.look);
   }
@@ -279,6 +295,7 @@ export class Game {
     this.hud.update(dt);
     this.mice.update(dt, this.cat.position, this.house.solids, this.movers);
     this.tv.update(dt, this.cat.position, this.cat.grounded);
+    this.sprinklers.update(dt, -this.cat.position.z);
     this.dog.update(dt, this.cat.position, this.phase === "licked");
     if (this.phase === "playing") {
       this.play(dt);
@@ -328,6 +345,18 @@ export class Game {
         color: [0xffd257, 0xffffff],
         count: 12,
         speed: 3,
+      });
+      this.loseLife();
+    }
+    const leap = this.sprinklers.wets(at);
+    if (leap && cat.soak(leap)) {
+      this.sounds.splash();
+      this.puffs.burst(this.scratch.copy(at).setY(at.y + 1), {
+        color: [0x9fe0f7, 0xffffff, PALETTE.water],
+        count: 22,
+        speed: 3,
+        lift: 2.5,
+        gravity: 9,
       });
       this.loseLife();
     }
@@ -607,7 +636,7 @@ export class Game {
     if (-this.cat.position.z > ROOMS[ROOMS.length - 1].d0) {
       return this.feeder.group.position;
     }
-    if (-this.cat.position.z > ATTIC.d0) {
+    if (-this.cat.position.z > ATTIC.d0 && -this.cat.position.z < ATTIC.d1) {
       return this.dog.position;
     }
     return (
@@ -718,6 +747,12 @@ export class Game {
     this.mice.render(alpha, dt, -this.cat.position.z);
     this.feeder.render(this.time, dt);
     this.tv.render(this.time, -this.cat.position.z);
+    if (this.house.pastScreen(-this.cat.position.z, this.eye)) {
+      this.tv.group.visible = false;
+    }
+    const {d0, d1} = CANDLE_ROOM;
+    this.sprinklers.group.visible = this.house.sees(d0, d1);
+    this.sprinklers.render(this.time);
     this.dog.render(dt, -this.cat.position.z);
     this.puffs.update(dt);
     this.bubbles.update(dt);
