@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import {BUMP, CAT, HOUSE} from "../config";
+import {BUMP, CAT, HOUSE, SPLASH} from "../config";
 import {Rig} from "../cat/rig";
-import {House} from "../world/house";
+import {House, type Pool} from "../world/house";
 import type {Solid} from "../world/kit";
 import type {Mover} from "../world/movers";
 
@@ -53,6 +53,8 @@ export class Cat {
   grounded = true;
   /** Head down in the bowl. */
   eating = false;
+  /** Going down in the water. */
+  sinking = false;
 
   private readonly prev = new THREE.Vector3();
   private prevHeading = Math.PI;
@@ -95,7 +97,7 @@ export class Cat {
     this.standingOn = null;
     this.sinceGround = this.grounded ? 0 : 1;
     this.wanted = this.dazed = this.rest = this.climb = 0;
-    this.eating = false;
+    this.eating = this.sinking = false;
     this.group.rotation.y = this.heading;
     this.rig.reset();
     this.group.visible = this.spot.visible = true;
@@ -109,6 +111,36 @@ export class Cat {
   hold(): void {
     this.prev.copy(this.position);
     this.prevHeading = this.heading;
+  }
+
+  /** In it goes: quickly at first, and then the water has hold of it. */
+  sink(dt: number, pool: Pool): void {
+    this.hold();
+    const p = this.position;
+    const v = this.velocity;
+    if (!this.sinking) {
+      this.sinking = true;
+      this.grounded = false;
+      this.standingOn = null;
+      this.dazed = 0;
+      v.y = Math.max(-SPLASH.plunge, Math.min(v.y, -SPLASH.sink));
+      this.spot.visible = false;
+    }
+    const slow = 1 - Math.exp(-SPLASH.drag * dt);
+    v.x -= v.x * slow;
+    v.z -= v.z * slow;
+    v.y += (-SPLASH.sink - v.y) * slow;
+    p.addScaledVector(v, dt);
+    p.y = Math.max(pool.bottom, p.y);
+    // Away from the sides, or its nose would go through them.
+    const wide = HOUSE.half - SPLASH.margin;
+    const x = Math.max(-wide, Math.min(wide, p.x));
+    const z = Math.max(
+      -pool.d1 + SPLASH.margin,
+      Math.min(-pool.d0 - SPLASH.margin, p.z),
+    );
+    p.x += (x - p.x) * slow;
+    p.z += (z - p.z) * slow;
   }
 
   /** `wx`, `wz` are the way it is being asked to go, no longer than 1. */
@@ -334,6 +366,7 @@ export class Cat {
       rising: this.velocity.y,
       dazed: this.dazed > 0,
       eating: this.eating,
+      sinking: this.sinking,
       interest: look,
     });
   }

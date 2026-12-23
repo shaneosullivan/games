@@ -19,6 +19,7 @@ import {Overlay} from "./ui/overlays";
 import {
   FEEDER_D,
   House,
+  type Pool,
   POOLS,
   ROOMS,
   SAFE_SPOTS,
@@ -50,6 +51,7 @@ export class Game {
   private readonly finish: Overlay;
   private readonly jumpButton: TouchButton;
   private readonly puffs = new ParticleBurst(200, 0.1);
+  private readonly bubbles = new ParticleBurst(90, 0.09);
   private readonly fireworks = createFireworks();
   private readonly solids: Array<Solid>;
 
@@ -59,6 +61,8 @@ export class Game {
   private beat = 0;
   private room = -1;
   private safeSpot = 0;
+  /** The water it is in, or was in last. */
+  private pool: Pool = POOLS[0];
   private readonly eye = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
   private readonly scratch = new THREE.Vector3();
@@ -73,6 +77,8 @@ export class Game {
         this.solids.push(m.solid);
       }
     }
+    // Under the surface, so drawn before it.
+    this.bubbles.mesh.renderOrder = 1;
     this.stage.scene.add(
       this.house.group,
       this.cat.group,
@@ -80,6 +86,7 @@ export class Game {
       this.treats.group,
       this.feeder.group,
       this.puffs.mesh,
+      this.bubbles.mesh,
       this.fireworks.mesh,
     );
 
@@ -178,11 +185,8 @@ export class Game {
       this.play(dt);
     } else {
       this.cat.hold();
-      if (this.phase === "splashed" && this.phaseTime > SPLASH.wait) {
-        const {x, d} = SAFE_SPOTS[this.safeSpot];
-        this.cat.place(x, SPLASH.drop, d);
-        this.cat.rig.shake();
-        this.enter("playing");
+      if (this.phase === "splashed") {
+        this.under(dt);
       } else if (this.phase === "eating") {
         this.eat();
       }
@@ -239,8 +243,14 @@ export class Game {
       this.treats.total,
     );
 
-    if (POOLS.some(p => d > p.d0 && d < p.d1 && at.y < p.level)) {
-      this.splash();
+    const pool = POOLS.find(p => d > p.d0 && d < p.d1);
+    if (pool) {
+      // Its shadow falls on the water, not on the bottom of the pool.
+      const spot = cat.spot.position;
+      spot.y = Math.max(spot.y, pool.level + 0.02);
+    }
+    if (pool && at.y < pool.level) {
+      this.splash(pool);
     } else if (
       cat.grounded &&
       Math.hypot(at.x, d - FEEDER_D + 0.65) < FEEDER.reach
@@ -249,7 +259,8 @@ export class Game {
     }
   }
 
-  private splash(): void {
+  private splash(pool: Pool): void {
+    this.pool = pool;
     this.sounds.splash();
     this.puffs.burst(this.cat.position, {
       color: [0x9fe0f7, 0xffffff, PALETTE.water],
@@ -259,8 +270,39 @@ export class Game {
       gravity: 11,
       size: 1.4,
     });
-    this.cat.group.visible = this.cat.spot.visible = false;
     this.enter("splashed");
+  }
+
+  /** Down it goes; and then it is on dry floor again, shaking itself. */
+  private under(dt: number): void {
+    const cat = this.cat;
+    cat.sink(dt, this.pool);
+    if (this.phaseTime > SPLASH.wait) {
+      const {x, d} = SAFE_SPOTS[this.safeSpot];
+      cat.place(x, SPLASH.drop, d);
+      cat.rig.shake();
+      this.enter("playing");
+      return;
+    }
+    if (this.phaseTime > this.beat) {
+      this.beat += SPLASH.bubbles;
+      const nose = this.scratch.copy(cat.position);
+      nose.x += Math.sin(cat.heading) * 0.6;
+      nose.z += Math.cos(cat.heading) * 0.6;
+      nose.y += 1.1;
+      // Not above the water, where they would be flies.
+      if (nose.y < this.pool.level - 0.1) {
+        this.bubbles.burst(nose, {
+          color: [0xffffff, 0xd8f6ff],
+          count: 2,
+          speed: 0.35,
+          lift: 1.1,
+          gravity: -1,
+          ttl: Math.min(1, (this.pool.level - nose.y) / 1.5),
+          size: 1.1,
+        });
+      }
+    }
   }
 
   private dinner(): void {
@@ -321,6 +363,13 @@ export class Game {
       -CAMERA.sideLimit,
       Math.min(CAMERA.sideLimit, p.x * CAMERA.sideways),
     );
+    if (this.phase === "splashed") {
+      // Over the edge and looking down in; from behind, the side of the pool
+      // would be in the way.
+      eye.set(x, this.pool.level + SPLASH.up, p.z + SPLASH.back);
+      look.set(x, p.y + 0.6, p.z - 0.3);
+      return;
+    }
     eye.set(x, p.y + CAMERA.up, p.z + CAMERA.back);
     look.set(x, p.y + 0.8, p.z - CAMERA.ahead);
   }
@@ -351,6 +400,7 @@ export class Game {
     this.treats.render(this.time);
     this.feeder.render(this.time);
     this.puffs.update(dt);
+    this.bubbles.update(dt);
     this.fireworks.update(dt);
     const at = this.cat.group.position;
     this.scratch.set(at.x, at.y + 0.6, at.z);

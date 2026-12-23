@@ -53,8 +53,21 @@ export const BUMP = {
 } as const;
 
 export const SPLASH = {
-  /** Seconds between going in the water and being back on dry floor. */
-  wait: 0.9,
+  /** Seconds between going in the water and being back on dry floor: long
+   *  enough to be seen going all the way down, and no longer. */
+  wait: 2.1,
+  /** The fastest it goes in, how hard the water slows that, and the gentle
+   *  rate it settles to. Together they reach the bottom just before `wait`. */
+  plunge: 5.5,
+  drag: 5,
+  sink: 0.8,
+  /** How far the cat keeps from the sides on its way down. */
+  margin: 0.95,
+  /** Where the camera goes meanwhile: higher and closer, to look down in. */
+  up: 5.6,
+  back: 3.4,
+  /** Seconds between bubbles. */
+  bubbles: 0.13,
   /** Height the cat drops from when it comes back. */
   drop: 1.6,
 } as const;

@@ -23,6 +23,7 @@ export interface Doing {
   rising: number;
   dazed: boolean;
   eating: boolean;
+  sinking: boolean;
   /** Which way, from straight ahead, the thing it is interested in is; and
    *  null when there is nothing. */
   interest: number | null;
@@ -126,6 +127,7 @@ export class Rig {
   private air = 0;
   private daze = 0;
   private munch = 0;
+  private swim = 0;
   private sit = 0;
   private wash = 0;
   private still = 0;
@@ -203,7 +205,7 @@ export class Rig {
   }
 
   reset(): void {
-    this.speed = this.lean = this.air = this.daze = this.munch = 0;
+    this.speed = this.lean = this.air = this.daze = this.munch = this.swim = 0;
     this.sit = this.wash = this.still = this.look = 0;
     this.dip = this.dipSpeed = this.shaking = this.meowing = 0;
   }
@@ -238,6 +240,7 @@ export class Rig {
     this.air += ((doing.grounded ? 0 : 1) - this.air) * ease(16);
     this.daze += ((doing.dazed ? 1 : 0) - this.daze) * ease(14);
     this.munch += ((doing.eating ? 1 : 0) - this.munch) * ease(6);
+    this.swim += ((doing.sinking ? 1 : 0) - this.swim) * ease(9);
     this.lean += (doing.turning - this.lean) * ease(9);
     this.shaking = Math.max(0, this.shaking - dt);
     this.meowing = Math.max(0, this.meowing - dt);
@@ -256,6 +259,7 @@ export class Rig {
     blend(pose, this.sitting(), this.sit);
     blend(pose, this.flying(doing.rising), this.air);
     blend(pose, this.eatingPose(), this.munch);
+    blend(pose, this.paddling(), this.swim);
     blend(pose, this.startled(), this.daze);
     pose.y += this.dip * (1 - this.air);
     // Bent legs tip the body forward over them.
@@ -417,6 +421,26 @@ export class Rig {
     p.curl = 0.07;
     p.paws[1] += 0.04;
     p.paws[4] -= 0.03;
+    return p;
+  }
+
+  /** Under water: bottom first, nose up, and all four paws going round. */
+  private paddling(): Pose {
+    const p = standing();
+    p.hips = -0.5 + Math.sin(this.time * 3) * 0.05;
+    p.spine = 0.06;
+    p.neck = 0.1;
+    p.head = 0.12;
+    p.roll = Math.sin(this.time * 2.6) * 0.14;
+    p.tail = 1.1;
+    p.curl = 0.06;
+    LEGS.forEach((_, i) => {
+      const fore = i < 2;
+      const turn = this.time * 9 + WALK[i] * TAU;
+      p.paws[i * 3] = (fore ? 0.3 : -0.12) + Math.sin(turn) * 0.1;
+      p.paws[i * 3 + 1] = (fore ? 0.36 : -0.2) + Math.cos(turn) * 0.16;
+      p.paws[i * 3 + 2] = 0.4 + Math.sin(turn) * 0.5;
+    });
     return p;
   }
 

@@ -234,7 +234,9 @@ export function waterMaterial(time: {value: number}): THREE.Material {
   const mat = new THREE.MeshStandardMaterial({
     color: PALETTE.water,
     transparent: true,
-    opacity: 0.6,
+    opacity: 0.4,
+    // Or it would hide what is under it from anything drawn after.
+    depthWrite: false,
     roughness: 0.06,
     envMapIntensity: 1.3,
   });
@@ -270,7 +272,7 @@ export function waterMaterial(time: {value: number}): THREE.Material {
          float b = sNoise(vec3(vWet.xz * 1.9 + 17.0, wet * 0.55 + 9.0));
          float net = pow(1.0 - abs(a - b), 14.0);
          outgoingLight += vec3(0.75, 0.95, 1.0) * net * 0.28;
-         diffuseColor.a = mix(diffuseColor.a, 0.92, net * 0.35);
+         diffuseColor.a = mix(diffuseColor.a, 0.92, net * 0.3);
          #include <opaque_fragment>`,
       );
   };

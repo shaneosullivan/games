@@ -18,6 +18,7 @@ const SPREAD = 0.55;
 export function groundLight(
   solids: ReadonlyArray<Solid>,
   windows: ReadonlyArray<{side: number; d: number}>,
+  pools: ReadonlyArray<{d0: number; d1: number}>,
   d0: number,
   d1: number,
 ): THREE.Mesh {
@@ -86,6 +87,11 @@ export function groundLight(
   for (const side of [-1, 1]) {
     const x = side * (HOUSE.half + 0.2);
     dark(x - 0.35, x + 0.35, d0, d1, 0.9, 0.5);
+  }
+
+  // No floor there to be painted on.
+  for (const p of pools) {
+    g.clearRect(0, py(p.d1), canvas.width, (p.d1 - p.d0) * DETAIL);
   }
 
   const tex = new THREE.CanvasTexture(canvas);

@@ -20,6 +20,8 @@ export interface Pool {
   d0: number;
   d1: number;
   level: number;
+  /** How far down it goes. */
+  bottom: number;
 }
 
 export interface Room {
@@ -154,8 +156,8 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
 
 /** How dry the cat has to be to be standing in it. */
 export const POOLS: ReadonlyArray<Pool> = [
-  {d0: 44.6, d1: 58, level: 0.08},
-  {d0: 66.6, d1: 75.4, level: 0.8},
+  {d0: 44.6, d1: 58, level: 0.08, bottom: -2.3},
+  {d0: 66.6, d1: 75.4, level: 0.8, bottom: -1.7},
 ];
 
 /** Where a wet cat is put back, in order: the last one it has walked past.
@@ -168,6 +170,33 @@ export const SAFE_SPOTS: ReadonlyArray<{x: number; d: number}> = [
   {x: -2, d: 64},
   {x: 2.5, d: 77.6},
 ];
+
+const POOL_SIDE = 0x4f9dbb;
+
+/** A colour as it looks through a couple of units of water. */
+function underwater(colour: number): number {
+  return new THREE.Color(colour)
+    .lerp(new THREE.Color(C.water), 0.38)
+    .multiplyScalar(0.86)
+    .getHex();
+}
+
+/** A stretch of floor, cut wherever a pool begins or ends in it. */
+function levels(
+  from: number,
+  to: number,
+): Array<{a: number; b: number; y: number; wet: boolean}> {
+  const cuts = [from, to];
+  for (const {d0, d1} of POOLS) {
+    cuts.push(...[d0, d1].filter(d => d > from && d < to));
+  }
+  cuts.sort((p, q) => p - q);
+  return cuts.slice(1).map((b, i) => {
+    const a = cuts[i];
+    const pool = POOLS.find(p => (a + b) / 2 > p.d0 && (a + b) / 2 < p.d1);
+    return {a, b, y: pool ? pool.bottom : 0, wet: !!pool};
+  });
+}
 
 interface DoorWall {
   d: number;
@@ -227,6 +256,7 @@ export class House {
       groundLight(
         this.solids,
         this.windows,
+        POOLS,
         ROOMS[0].d0,
         ROOMS[ROOMS.length - 1].d1,
       ),
@@ -280,24 +310,30 @@ export class House {
         floor.box(0, mid, -0.3, half * 2, long, 0.28, C.woodDark, 0);
       } else {
         const size = 2;
-        for (let x = 0; x < (half * 2) / size; x++) {
-          for (let d = 0; d < long / size; d++) {
-            floor.box(
-              -half + (x + 0.5) * size,
-              room.d0 + (d + 0.5) * size,
-              -0.2,
-              // A gap for the grout, and an edge that catches the light.
-              size - 0.05,
-              size - 0.05,
-              0.2,
-              room.floor[(x + d) % 2],
-              0.025,
-            );
+        for (let d = 0; d < long / size; d++) {
+          const from = room.d0 + d * size;
+          for (const {a, b, y, wet} of levels(from, from + size)) {
+            floor.of("tile");
+            for (let x = 0; x < (half * 2) / size; x++) {
+              const tone = room.floor[(x + d) % 2];
+              floor.box(
+                -half + (x + 0.5) * size,
+                (a + b) / 2,
+                y - 0.2,
+                // A gap for the grout, and an edge that catches the light.
+                size - 0.05,
+                b - a - 0.05,
+                0.2,
+                wet ? underwater(tone) : tone,
+                0.025,
+              );
+            }
+            const grout = wet ? underwater(0xb9b2a4) : 0xb9b2a4;
+            floor
+              .of("plaster")
+              .box(0, (a + b) / 2, y - 0.3, half * 2, b - a, 0.285, grout, 0);
           }
         }
-        floor
-          .of("plaster")
-          .box(0, mid, -0.3, half * 2, long, 0.285, 0xb9b2a4, 0);
       }
 
       const t = HOUSE.wallThick;
@@ -468,6 +504,28 @@ export class House {
 
   private water(pool: Pool): void {
     const long = pool.d1 - pool.d0;
+    // The four sides of the hole, from the floor down.
+    const sides = new Kit().of("tile");
+    const mid = (pool.d0 + pool.d1) / 2;
+    const {bottom} = pool;
+    for (const side of [-1, 1]) {
+      const x = side * (HOUSE.half + 0.1);
+      sides.box(x, mid, bottom, 0.2, long, -bottom, POOL_SIDE, 0);
+    }
+    for (const d of [pool.d0 - 0.1, pool.d1 + 0.1]) {
+      sides.box(
+        0,
+        d,
+        bottom,
+        HOUSE.half * 2,
+        0.2,
+        -bottom - 0.01,
+        POOL_SIDE,
+        0,
+      );
+    }
+    this.group.add(sides.mesh(surface(), false));
+
     const geo = new THREE.PlaneGeometry(HOUSE.half * 2, long);
     geo.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(geo, waterMaterial(this.wet));
@@ -593,8 +651,11 @@ export class House {
   private kitchen(k: Kit): void {
     // Worktops down both sides, too high from the floor. From a stool they
     // are not, and there is a treat up there for whoever finds that out.
+    const deep = POOLS[0].bottom;
     for (const side of [-1, 1]) {
       const x = side * 6.1;
+      // The cupboards go all the way down.
+      k.box(x, 52, deep, 1.7, 12, 0.02 - deep, 0xbfd8dc, 0);
       k.box(x, 52.5, 0, 1.7, 13, 2.35, C.white);
       k.box(x - side * 0.08, 52.5, 2.35, 1.9, 13.1, 0.25, C.wood);
       for (let i = 0; i < 6; i++) {
@@ -630,6 +691,8 @@ export class House {
 
     // The hops. First an upside-down washing basket,
     k.box(0, 46.6, 0, 2.6, 1.8, 0.8, C.orange, 0.16);
+    // propped on another one,
+    k.box(0, 46.6, deep, 1.7, 1.2, -deep, C.orange, 0.12);
     k.box(0, 46.6, 0.12, 2.68, 1.88, 0.12, C.yellow, 0.05);
     this.block(0, 46.6, 2.5, 1.7, 0.8);
     // then a stool on whichever side you fancy,
@@ -641,7 +704,14 @@ export class House {
         [-1, 1],
         [1, 1],
       ]) {
-        k.cylinder(x + a * 0.55, 48.9 + b * 0.55, 0, 0.1, 1.1, C.woodLight);
+        k.cylinder(
+          x + a * 0.55,
+          48.9 + b * 0.55,
+          deep,
+          0.1,
+          1.1 - deep,
+          C.woodLight,
+        );
       }
       this.block(x, 48.9, 1.8, 1.8, 1.3);
     }
@@ -654,7 +724,7 @@ export class House {
       [-1.9, 56.1],
       [1.9, 56.1],
     ]) {
-      k.box(x, d, 0, 0.22, 0.22, 1.35, C.woodDark, 0.03);
+      k.box(x, d, deep, 0.22, 0.22, 1.35 - deep, C.woodDark, 0.03);
     }
     this.block(0, 55.4, 4.4, 2, 1.5);
     k.of("cloth");
@@ -683,9 +753,9 @@ export class House {
       k.box(0, d, 0, 14, 0.8, 1.1, C.white, 0.18);
       this.block(0, d, 14, 0.8, 1.1);
     }
-    k.box(0, 71, -0.05, 14, 9, 0.1, 0xeaf6fa, 0);
     for (const x of [-6.8, 6.8]) {
       k.box(x, 71, 0, 0.4, 10, 1.3, C.white, 0.1);
+      k.box(x, 71, POOLS[1].bottom, 0.38, 8.8, 1.9, POOL_SIDE, 0);
       this.block(x, 71, 0.4, 10, 1.3);
     }
     k.cylinder(6.5, 71, 1.3, 0.12, 1.2, C.gold);
