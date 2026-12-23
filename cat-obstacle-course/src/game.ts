@@ -539,7 +539,7 @@ export class Game {
       this.dog.reset();
       this.around.reset();
       this.room = ROOMS.findIndex(r => TOY_ROOM.d < r.d1);
-      this.hud.say("The dog got you!", "Back to the toy room. Try again!");
+      this.hud.say("The puppy got you!", "Back to the toy room. Try again!");
       this.enter("playing");
     }
   }

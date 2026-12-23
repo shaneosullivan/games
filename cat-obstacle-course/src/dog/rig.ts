@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {makeSkeleton, type Skeleton} from "../cat/bones";
 import {coarser, dressInFur, thinFur} from "../cat/coat";
 import {type Leg, makeLegs, reachPaw} from "../cat/legs";
+import {DOG} from "../config";
 import {DOG_JOINTS, DOG_TAIL, sculptDog} from "./body";
 import {DogFace} from "./face";
 
@@ -16,6 +17,9 @@ const within = (x: number, most: number): number =>
 
 /** A shorter coat than the cat's needs fewer layers to look like hair. */
 const LAYERS = 9;
+const HEAD = 1.3;
+/** Wider and shorter than it was sculpted: across, up and along. */
+const BUILD = [1.08, 1, 0.88] as const;
 /** When in the stride each paw comes down. */
 const TROT = [0.5, 1, 0, 0.5];
 const GALLOP = [0.5, 0.63, 0, 0.13];
@@ -70,6 +74,11 @@ export class DogRig {
     this.fur = fur.geometry;
     this.skin = skin;
     this.group.add(root, hide, fur);
+    // A puppy is mostly head.
+    bones.head.scale.set(HEAD / BUILD[0], HEAD / BUILD[1], HEAD / BUILD[2]);
+    // And has hardly any neck to put it on.
+    bones.head.position.y -= 0.05;
+    this.group.scale.set(...BUILD).multiplyScalar(DOG.size);
     bones.head.add(this.face.head);
     bones.jaw.add(this.face.jaw);
     bones.neck.add(this.face.collar);
@@ -84,7 +93,7 @@ export class DogRig {
     thinFur(this.fur, Math.round(LAYERS * share));
     this.fine ??= this.skin.index!;
     this.coarse ??= plain
-      ? coarser(this.skin, 0.032, (_x, y, z) => y > 0.7 && z > 0.45)
+      ? coarser(this.skin, 0.032, (_x, y, z) => y > 0.6 && z > 0.45)
       : null;
     const index = plain ? this.coarse : this.fine;
     this.skin.setIndex(index);
@@ -112,9 +121,9 @@ export class DogRig {
     const v = this.speed;
     const go = smooth(0.1, 0.7, v);
     const run = smooth(2, 3, v);
-    const lap = mix(0.52, 0.42, run);
+    const lap = mix(0.42, 0.34, run);
     this.stride = (this.stride + dt / lap) % 1;
-    const duty = Math.min(0.62, 0.52 / Math.max(0.4, v * lap));
+    const duty = Math.min(0.62, 0.34 / Math.max(0.4, v * lap));
     const reach = v * lap * duty;
     const fold = Math.cos((this.stride + 0.04) * TAU) * run;
     const breath = Math.sin(this.time * 5.5) * (1 - go);
@@ -127,9 +136,9 @@ export class DogRig {
       0,
       restY +
         0.012 * bob -
-        0.03 * run +
-        Math.sin(this.stride * TAU) * 0.03 * run -
-        0.315 * sit -
+        0.012 * run +
+        Math.sin(this.stride * TAU) * 0.022 * run -
+        0.235 * sit -
         0.05 * this.lick,
       restZ - 0.01 * sit,
     );
@@ -139,20 +148,20 @@ export class DogRig {
     const wag = Math.sin(this.time * mix(5, 11, this.glee));
     const hipWag = wag * 0.07 * this.glee;
     bones.hips.rotation.set(
-      -0.22 * fold - 0.68 * sit + 0.07 * this.lick - 0.05 * bark,
+      -0.16 * fold - 0.68 * sit + 0.07 * this.lick - 0.05 * bark,
       -bend * 0.4 + hipWag,
       bank,
     );
-    bones.spine.rotation.set(0.24 * fold + 0.05 * sit, bend * 0.5 - hipWag, 0);
+    bones.spine.rotation.set(0.18 * fold + 0.05 * sit, bend * 0.5 - hipWag, 0);
     bones.chest.rotation.set(
-      0.17 * fold + 0.1 * sit + breath * 0.012 + 0.07 * this.lick,
+      0.13 * fold + 0.1 * sit + breath * 0.012 + 0.07 * this.lick,
       bend * 0.5,
       0,
     );
 
     const lap2 = Math.sin(this.time * 11) * this.lick;
     // Level at rest, whatever the back is doing; then toward what it sees.
-    const level = -0.12 * fold + 0.52 * sit + 0.12 * run;
+    const level = -0.09 * fold + 0.52 * sit + 0.12 * run;
     const up = this.pitch * (1 - this.lick);
     bones.neck.rotation.set(
       level * 0.6 - up * 0.5 + 0.55 * this.lick - 0.1 * bark,
@@ -216,11 +225,11 @@ export class DogRig {
       } else {
         const t = (phase - duty) / (1 - duty);
         z = reach * (t * t * (3 - 2 * t) - 0.5);
-        y = Math.sin(t * Math.PI) * mix(0.08, fore ? 0.17 : 0.13, run);
+        y = Math.sin(t * Math.PI) * mix(0.055, fore ? 0.1 : 0.06, run);
         tip = 0.5 * (1 - t) + Math.sin(t * Math.PI) * (fore ? 1 : 0.7);
       }
       // Sitting, the front feet come back under it and the hocks go down.
-      const z1 = leg.paw[2] + (fore ? -0.06 : 0.25) * sit;
+      const z1 = leg.paw[2] + (fore ? -0.05 : 0.2) * sit;
       reachPaw(
         leg,
         fore ? this.chest : this.hips,

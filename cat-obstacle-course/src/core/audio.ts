@@ -106,9 +106,9 @@ export class Sounds {
     }
   }
 
-  /** From the chest: a low growl of a note with a cough of breath on it. */
+  /** A puppy's: a yap, more than a woof, with a cough of breath on it. */
   bark(loud: number): void {
-    const deep = 0.92 + Math.random() * 0.16;
+    const deep = 1.5 + Math.random() * 0.25;
     const level = SOUND.bark * loud;
     this.tone("sawtooth", 330 * deep, 120 * deep, 0.17, level * 0.35);
     this.tone("square", 210 * deep, 90 * deep, 0.2, level * 0.2);

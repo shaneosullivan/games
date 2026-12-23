@@ -38,11 +38,10 @@ export class Dog {
   private licking = false;
 
   constructor() {
-    const spot = softSpot(3.2, 5.2);
+    const spot = softSpot(2.9, 4.2);
     spot.position.y = 0.07;
     underneath(spot);
     this.group.add(spot);
-    this.rig.group.scale.setScalar(DOG.size);
     this.group.add(this.rig.group);
     this.reset();
   }
@@ -155,7 +154,7 @@ export class Dog {
     p.y += (y - p.y) * Math.min(1, dt * 9);
 
     this.yaw = watch ? shortest(this.heading, Math.atan2(cx, cz)) : 0;
-    const eyes = p.y + 0.85 * DOG.size;
+    const eyes = p.y + 0.74 * DOG.size;
     this.pitch = watch
       ? Math.atan2(cat.y + 0.7 - eyes, Math.max(0.8, Math.hypot(cx, cz)))
       : 0;

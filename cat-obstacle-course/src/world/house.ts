@@ -201,7 +201,7 @@ export const ROOMS: ReadonlyArray<Room> = [
   },
   {
     name: "The attic",
-    hint: "A dog! Climb the cat trees, then up the curtain to the beams!",
+    hint: "A puppy! Climb the cat trees, then up the curtain to the beams!",
     d0: ATTIC.d0,
     d1: ATTIC.d1,
     doorX: 0,

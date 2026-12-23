@@ -1,6 +1,6 @@
 import {strapRound} from "../cat/strap";
 import * as THREE from "three";
-import {DOG_EYE, DOG_JOINTS} from "./body";
+import {DOG_DROP, DOG_EYE, DOG_JOINTS, snub} from "./body";
 
 /** Everything on the dog that is not fur: eyes, nose, mouth, tongue, collar. */
 export class DogFace {
@@ -49,7 +49,7 @@ export class DogFace {
     const inner = this.within(this.head, "head");
     for (const s of [-1, 1]) {
       const socket = new THREE.Group();
-      socket.position.set(s * ex, ey, ez);
+      socket.position.set(s * ex, ey + DOG_DROP, ez);
       // Tipped down at the outside: it is half of why a Labrador looks kind.
       socket.rotation.set(-0.05, s * 0.34, s * -0.14);
       const eye = new THREE.Mesh(ball, glass);
@@ -77,13 +77,13 @@ export class DogFace {
     pad.scale(0.036, 0.0265, 0.025);
     pad.computeVertexNormals();
     const nose = new THREE.Mesh(pad, leather);
-    nose.position.set(0, 0.823, 0.757);
+    nose.position.set(0, 0.823, snub(0.757));
     inner.add(nose);
     const black = new THREE.MeshStandardMaterial({color: 0x050303});
     for (const s of [-1, 1]) {
       const nostril = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), black);
       nostril.scale.set(0.0095, 0.007, 0.006);
-      nostril.position.set(s * 0.016, 0.8215, 0.7785);
+      nostril.position.set(s * 0.016, 0.8215, snub(0.757) + 0.0215);
       nostril.rotation.z = s * -0.5;
       inner.add(nostril);
     }
@@ -92,7 +92,7 @@ export class DogFace {
       new THREE.CapsuleGeometry(0.0028, 0.03, 4, 8),
       new THREE.MeshStandardMaterial({color: 0x4a2e1e}),
     );
-    crease.position.set(0, 0.785, 0.7505);
+    crease.position.set(0, 0.785, snub(0.757) - 0.006);
     crease.rotation.x = 0.12;
     inner.add(crease);
 
@@ -101,13 +101,13 @@ export class DogFace {
       new THREE.SphereGeometry(1, 20, 12),
       new THREE.MeshStandardMaterial({color: 0x4a1518, roughness: 0.5}),
     );
-    mouth.scale.set(0.034, 0.012, 0.07);
-    mouth.position.set(0, 0.76, 0.66);
+    mouth.scale.set(0.034, 0.012, 0.045);
+    mouth.position.set(0, 0.76, snub(0.66));
     wet.add(mouth);
     const lick = new THREE.SphereGeometry(1, 20, 14);
-    lick.scale(0.024, 0.006, 0.062);
+    lick.scale(0.025, 0.006, 0.05);
     // From its root, so that it can be put out.
-    lick.translate(0, 0, 0.05);
+    lick.translate(0, 0, 0.04);
     this.tongue = new THREE.Mesh(
       lick,
       new THREE.MeshPhysicalMaterial({
@@ -116,12 +116,12 @@ export class DogFace {
         clearcoat: 0.6,
       }),
     );
-    this.tongue.position.set(0, 0.756, 0.63);
+    this.tongue.position.set(0, 0.756, snub(0.63));
     wet.add(this.tongue);
 
-    const ring = this.within(this.collar, "neck");
+    const ring = this.within(this.collar, "neck", 0);
     const fit = strapRound(skin, {
-      middle: new THREE.Vector3(0, 0.69, 0.367),
+      middle: new THREE.Vector3(0, 0.69 - DOG_DROP, 0.367),
       along: new THREE.Vector3(0, 0.78, 0.63).normalize(),
       half: 0.021,
       proud: 0.012,
@@ -153,11 +153,16 @@ export class DogFace {
     this.set(0, 0, 0, 0, 0, 0);
   }
 
-  /** A group in which things are placed where they are on the standing dog. */
-  private within(outer: THREE.Group, joint: string): THREE.Group {
+  /** A group in which things are placed where they are on the standing dog:
+   *  the grown one, unless told there is no `drop`. */
+  private within(
+    outer: THREE.Group,
+    joint: string,
+    drop = DOG_DROP,
+  ): THREE.Group {
     const [x, y, z] = DOG_JOINTS[joint].at;
     const inner = new THREE.Group();
-    inner.position.set(-x, -y, -z);
+    inner.position.set(-x, -y - drop, -z);
     outer.add(inner);
     return inner;
   }

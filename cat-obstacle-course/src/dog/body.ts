@@ -10,7 +10,7 @@ import {
 } from "../cat/sculpt";
 
 /**
- * A yellow Labrador, sculpted the way the cat is (see cat/sculpt.ts): soft
+ * A yellow Labrador puppy, sculpted the way the cat is (see cat/sculpt.ts): soft
  * shapes melted together, and one skin drawn round them.
  *
  * Built to the cat's scale — feet at y = 0, nose toward +z, about one unit
@@ -18,7 +18,31 @@ import {
  * and the same legs.
  */
 export const DOG_TAIL = 7;
-const TAIL_STEP = 0.075;
+const TAIL_STEP = 0.058;
+
+/**
+ * It was measured as a grown dog, and is made young from that. The body comes
+ * down by this much and the legs are pressed up into it; the muzzle is pushed
+ * in; and rig.ts makes the whole head bigger. Those three, with the eyes, are
+ * nearly all there is to being a puppy.
+ */
+export const DOG_DROP = 0.105;
+const FOOT = 0.045;
+const SHOULDER = 0.48;
+const SHORT = (SHOULDER - DOG_DROP - FOOT) / (SHOULDER - FOOT);
+/** From a height on the grown dog to the same place on the puppy; and back. */
+const young = (y: number): number =>
+  y >= SHOULDER ? y - DOG_DROP : y > FOOT ? FOOT + (y - FOOT) * SHORT : y;
+const grown = (y: number): number =>
+  y >= SHOULDER - DOG_DROP
+    ? y + DOG_DROP
+    : y > FOOT
+      ? FOOT + (y - FOOT) / SHORT
+      : y;
+/** The same for how far forward something on the face is. */
+const STOP = 0.57;
+export const snub = (z: number): number =>
+  z > STOP ? STOP + (z - STOP) * 0.6 : z;
 
 export const DOG_JOINTS: Joints = {
   hips: {at: [0, 0.56, -0.32], parent: null},
@@ -60,9 +84,19 @@ for (const leg of LEGS) {
   });
 }
 
+for (const name of Object.keys(DOG_JOINTS)) {
+  const [x, y, z] = DOG_JOINTS[name].at;
+  DOG_JOINTS[name] = {...DOG_JOINTS[name], at: [x, young(y), z]};
+}
+
 const NAMES = Object.keys(DOG_JOINTS);
 
-export const DOG_EYE: Eye = {x: 0.061, y: 0.858, z: 0.598, r: 0.027};
+export const DOG_EYE: Eye = {
+  x: 0.066,
+  y: 0.858 - DOG_DROP,
+  z: 0.592,
+  r: 0.037,
+};
 
 /** An ear: a soft flap folded over at the top and hanging by the cheek. */
 function flap(side: number): Shape["distance"] {
@@ -71,7 +105,7 @@ function flap(side: number): Shape["distance"] {
   const s = Math.sin(side * 0.2);
   return (x, y, z) => {
     const dx = x - side * 0.134;
-    const dy = y - 0.832;
+    const dy = y - (0.832 - DOG_DROP);
     const dz = z - 0.482 - dy * 0.12;
     const rx = dx * c + dy * s;
     const ry = dy * c - dx * s;
@@ -82,69 +116,79 @@ function flap(side: number): Shape["distance"] {
 
 function shapes(): Array<Shape> {
   const list: Array<Shape> = [];
+  /** An egg or a sausage put where it would be on the grown dog. */
+  const at = ([x, y, z]: P): P => [x, young(y), snub(z)];
   const add = (bone: string, blend: number, distance: Shape["distance"]) => {
     list.push({bone: NAMES.indexOf(bone), blend, distance});
   };
 
-  // Barrel-chested, level along the back, and only a little tucked up behind.
-  add("hips", 0.07, egg([0, 0.525, -0.35], [0.132, 0.142, 0.155]));
-  add("spine", 0.08, egg([0, 0.515, -0.1], [0.144, 0.155, 0.25]));
-  add("chest", 0.08, egg([0, 0.485, 0.14], [0.156, 0.19, 0.21]));
-  add("chest", 0.06, egg([0, 0.47, 0.27], [0.105, 0.145, 0.095]));
-  add("neck", 0.07, capsule([0, 0.57, 0.27], [0, 0.78, 0.44], 0.128, 0.094));
+  // Round as a barrel, with a tummy that has had its breakfast.
+  add("hips", 0.07, egg(at([0, 0.525, -0.33]), [0.138, 0.142, 0.15]));
+  add("spine", 0.08, egg(at([0, 0.505, -0.1]), [0.162, 0.168, 0.235]));
+  add("chest", 0.08, egg(at([0, 0.49, 0.13]), [0.156, 0.178, 0.2]));
+  add("chest", 0.06, egg(at([0, 0.48, 0.25]), [0.105, 0.135, 0.095]));
+  const nape = at([0, 0.78, 0.44]);
+  add("neck", 0.07, capsule(at([0, 0.57, 0.27]), nape, 0.128, 0.1));
 
-  // A broad flat skull, a stop between the eyes, and a square muzzle.
-  add("head", 0.05, egg([0, 0.855, 0.49], [0.124, 0.098, 0.125]));
+  // A great round forehead, fat cheeks, and not much muzzle yet.
+  add("head", 0.05, egg(at([0, 0.868, 0.49]), [0.132, 0.122, 0.126]));
   for (const s of [-1, 1]) {
-    add("head", 0.04, egg([s * 0.058, 0.81, 0.52], [0.07, 0.068, 0.09]));
-    add("head", 0.022, egg([s * 0.05, 0.902, 0.575], [0.036, 0.017, 0.03]));
+    add("head", 0.04, egg(at([s * 0.064, 0.805, 0.53]), [0.076, 0.07, 0.084]));
+    add("head", 0.022, egg(at([s * 0.05, 0.915, 0.57]), [0.034, 0.015, 0.028]));
     // The lips, which hang.
-    add("head", 0.025, egg([s * 0.032, 0.775, 0.68], [0.038, 0.044, 0.072]));
+    add("head", 0.025, egg(at([s * 0.033, 0.777, 0.67]), [0.04, 0.043, 0.05]));
   }
-  add("head", 0.04, capsule([0, 0.82, 0.58], [0, 0.812, 0.72], 0.06, 0.047));
-  add("jaw", 0.012, capsule([0, 0.752, 0.57], [0, 0.742, 0.69], 0.04, 0.03));
+  const bridge = at([0, 0.817, 0.58]);
+  add("head", 0.035, capsule(bridge, at([0, 0.808, 0.72]), 0.056, 0.046));
+  const chin = at([0, 0.744, 0.69]);
+  add("jaw", 0.012, capsule(at([0, 0.752, 0.57]), chin, 0.042, 0.032));
   add("earL", 0.028, flap(1));
   add("earR", 0.028, flap(-1));
 
   for (const leg of LEGS) {
-    const at = [0, 1, 2, 3].map(i => DOG_JOINTS[`${leg}${i}`].at);
-    const s = Math.sign(at[0][0]);
+    const joint = [0, 1, 2, 3].map(i => DOG_JOINTS[`${leg}${i}`].at);
+    const s = Math.sign(joint[0][0]);
     if (leg[0] === "F") {
-      add(`${leg}0`, 0.06, egg([s * 0.092, 0.475, 0.215], [0.06, 0.14, 0.09]));
-      add(`${leg}0`, 0.04, capsule(at[0], at[1], 0.068, 0.056));
-      add(`${leg}1`, 0.025, capsule(at[1], at[2], 0.052, 0.038));
-      add(`${leg}2`, 0.02, capsule(at[2], at[3], 0.039, 0.041));
+      add(
+        `${leg}0`,
+        0.06,
+        egg(at([s * 0.092, 0.475, 0.215]), [0.064, 0.115, 0.088]),
+      );
+      add(`${leg}0`, 0.04, capsule(joint[0], joint[1], 0.07, 0.062));
+      add(`${leg}1`, 0.025, capsule(joint[1], joint[2], 0.058, 0.049));
+      add(`${leg}2`, 0.02, capsule(joint[2], joint[3], 0.049, 0.049));
     } else {
       add(
         `${leg}0`,
         0.06,
-        egg([s * 0.088, 0.45, -0.305], [0.074, 0.17, 0.132], -0.4),
+        egg(at([s * 0.088, 0.46, -0.305]), [0.08, 0.135, 0.128], -0.4),
       );
-      add(`${leg}1`, 0.075, capsule(at[1], at[2], 0.074, 0.036));
-      add(`${leg}2`, 0.022, capsule(at[2], at[3], 0.034, 0.037));
+      add(`${leg}1`, 0.075, capsule(joint[1], joint[2], 0.076, 0.045));
+      add(`${leg}2`, 0.022, capsule(joint[2], joint[3], 0.043, 0.046));
     }
-    const [px, , pz] = at[3];
+    const [px, , pz] = joint[3];
     const paw = `${leg}3`;
-    add(paw, 0.02, egg([px, 0.036, pz + 0.018], [0.049, 0.036, 0.06]));
-    [-0.034, -0.0118, 0.0118, 0.034].forEach((dx, i) => {
-      const out = i === 0 || i === 3 ? 0.05 : 0.067;
-      add(paw, 0.008, egg([px + dx, 0.026, pz + out], [0.0165, 0.0235, 0.027]));
+    // Paws it has yet to grow into.
+    add(paw, 0.02, egg([px, 0.042, pz + 0.018], [0.062, 0.043, 0.07]));
+    [-0.042, -0.0146, 0.0146, 0.042].forEach((dx, i) => {
+      const out = i === 0 || i === 3 ? 0.058 : 0.078;
+      add(paw, 0.008, egg([px + dx, 0.031, pz + out], [0.0205, 0.0285, 0.031]));
     });
   }
 
   // An otter's tail: thick where it starts, and tapering all the way.
   for (let i = 0; i < DOG_TAIL; i++) {
     const {at} = DOG_JOINTS[`tail${i}`];
-    const r = (n: number): number => 0.045 - 0.026 * (n / DOG_TAIL);
+    const r = (n: number): number => 0.043 - 0.024 * (n / DOG_TAIL);
     const end: P = [0, at[1] - 0.006, at[2] - TAIL_STEP];
     add(`tail${i}`, 0.02, capsule([0, at[1], at[2]], end, r(i), r(i + 1)));
   }
   return list;
 }
 
-const BUTTER = new THREE.Color(0xb98a52);
-const FOX = new THREE.Color(0x925c2b);
-const CREAM = new THREE.Color(0xd9bd92);
+const BUTTER = new THREE.Color(0xbd8f56);
+const FOX = new THREE.Color(0x9c6733);
+const CREAM = new THREE.Color(0xdcc197);
 const DARK = new THREE.Color(0x3a2418);
 
 const smooth = (a: number, b: number, x: number): number => {
@@ -152,7 +196,7 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** The whole dog: skin, colour, and a short thick coat. */
+/** The whole dog: skin, colour, and a short fluffy coat. */
 export function sculptDog(): THREE.BufferGeometry {
   const geo = drawSkin(
     shapes(),
@@ -161,7 +205,7 @@ export function sculptDog(): THREE.BufferGeometry {
     0.0165,
     [-0.3, -0.03, -1.1],
     [0.3, 1.06, 0.84],
-    // Looser than the cat's: a big dog's skin slides over what is under it.
+    // Looser than the cat's: a puppy's skin slides over what is under it.
     0.034,
   );
   const pos = geo.attributes.position;
@@ -173,7 +217,8 @@ export function sculptDog(): THREE.BufferGeometry {
   const lie = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
-    const y = pos.getY(i);
+    // As it would be on the grown dog, which is what these were chosen on.
+    const y = grown(pos.getY(i));
     const z = pos.getZ(i);
     const side = Math.abs(x);
     n.fromBufferAttribute(nor, i);
@@ -201,14 +246,18 @@ export function sculptDog(): THREE.BufferGeometry {
       lie.set(0, -1, 0);
     } else if (isHead) {
       fox = 0.3 * smooth(0.84, 0.94, y);
-      const muzzle = smooth(0.6, 0.7, z);
+      const muzzle = smooth(0.585, 0.65, z);
       cream = Math.max(cream, 0.45 * muzzle);
       // Dark lips, and dark rims to the eyes.
       const lip =
         1 - smooth(0.004, 0.013, Math.abs(y - 0.744 + muzzle * 0.004));
-      dark = lip * smooth(0.58, 0.63, z) * 0.75;
-      const eye = Math.hypot(side - DOG_EYE.x, y - DOG_EYE.y, z - DOG_EYE.z);
-      dark = Math.max(dark, 1 - smooth(0.03, 0.041, eye));
+      dark = lip * smooth(0.575, 0.605, z) * 0.75;
+      const eye = Math.hypot(
+        side - DOG_EYE.x,
+        y - DOG_DROP - DOG_EYE.y,
+        z - DOG_EYE.z,
+      );
+      dark = Math.max(dark, 1 - smooth(0.039, 0.049, eye));
       lie.set(x * 1.6, (y - 0.8) * 0.9, z - 0.78);
       len = 0.006 + 0.012 * smooth(0.58, 0.42, z);
     } else if (isLeg) {
@@ -234,6 +283,8 @@ export function sculptDog(): THREE.BufferGeometry {
     if (lie.lengthSq() > 1e-6) {
       lie.normalize();
     }
+    // Fluff, more than fur.
+    len *= isHead ? 1.2 : 1.45;
     fur.set([lie.x, lie.y, lie.z, len * (1 - dark * 0.8)], i * 4);
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colour, 3));

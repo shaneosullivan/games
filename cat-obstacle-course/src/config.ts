@@ -207,7 +207,7 @@ export const PACE = {
 /** The dog, in units and seconds. */
 export const DOG = {
   /** How much bigger it is drawn than it was sculpted. */
-  size: 2.4,
+  size: 2.05,
   trot: 3.6,
   /** Faster than the cat can run. There is no getting away on the floor. */
   run: 8.6,
@@ -216,9 +216,9 @@ export const DOG = {
   sitAfter: 0.9,
   /** How high above the floor is still not out of reach. */
   reachUp: 1.5,
-  catch: 2.5,
+  catch: 2.3,
   /** From the middle of the dog to the middle of the cat it is licking. */
-  beside: 1.95,
+  beside: 1.6,
   /** Seconds of being licked. */
   lickFor: 1.9,
   /** Keeps its nose out of the walls, the gates and the scratching post. */
