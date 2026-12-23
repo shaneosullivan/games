@@ -89,7 +89,9 @@ export class Dog {
       tx = cat.x;
       tz = cat.z;
       top = DOG.run;
-      near = DOG.beside;
+      // Right up to it. Told to stop beside a cat, it stopped short of the ones
+      // along the walls, and they could walk straight past.
+      near = 0.2;
     } else if (about) {
       tx = cat.x;
       // Further in than the cat, so that it looks back up at it and we get to

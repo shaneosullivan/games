@@ -75,6 +75,8 @@ export class Game {
   private readonly bubbles = new ParticleBurst(90, 0.09);
   private readonly fireworks = createFireworks();
   private readonly solids: Array<Solid>;
+  /** The ones the camera can get above, by height. */
+  private readonly lowFirst: Array<Solid>;
 
   /** Only ever counts up, and drives everything that moves by itself. */
   private time = 0;
@@ -99,6 +101,9 @@ export class Game {
         this.solids.push(m.solid);
       }
     }
+    this.lowFirst = this.solids
+      .filter(s => s.y1 < CAMERA.ceiling)
+      .sort((a, b) => a.y1 - b.y1);
     // Under the surface, so drawn before it.
     this.bubbles.mesh.renderOrder = 1;
     this.stage.scene.add(
@@ -520,6 +525,29 @@ export class Game {
   // ---- one picture --------------------------------------------------------
 
   /** Where the camera would like to be, and be looking. */
+  /** How high the camera has to be to be in the room, and not in the stairs or
+   *  the sofa. Things that reach the ceiling it is let into: they are seen
+   *  through from inside. */
+  private clearOf(eye: THREE.Vector3): number {
+    const gap = CAMERA.over;
+    let y = Math.max(eye.y, House.floorAt(-eye.z) + gap);
+    // Lowest first, since getting out of one thing can mean getting into the
+    // next one up.
+    for (const s of this.lowFirst) {
+      if (
+        eye.x > s.x0 - gap &&
+        eye.x < s.x1 + gap &&
+        eye.z > s.z0 - gap &&
+        eye.z < s.z1 + gap &&
+        y > s.y0 - gap &&
+        y < s.y1 + gap
+      ) {
+        y = s.y1 + gap;
+      }
+    }
+    return y;
+  }
+
   private aim(eye: THREE.Vector3, look: THREE.Vector3): void {
     const p = this.cat.position;
     const {yaw, pitch} = this.around;
@@ -552,6 +580,9 @@ export class Game {
       from + up,
       -House.clampEye(-p.z - cos * back),
     );
+    if (this.phase !== "splashed") {
+      eye.y = this.clearOf(eye);
+    }
     look.set(x - sin * ahead, to, p.z - cos * ahead);
   }
 

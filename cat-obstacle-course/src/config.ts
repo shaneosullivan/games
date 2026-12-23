@@ -111,6 +111,10 @@ export const CAMERA = {
   drag: 0.0065,
   /** Kept this far in from the walls when it is walked round the cat. */
   offWall: 0.5,
+  /** And this far above any furniture it would otherwise be inside. */
+  over: 0.5,
+  /** Anything taller than this goes all the way up. */
+  ceiling: 20,
   /** How far in front of the cat it looks. */
   ahead: 3,
   /** Follows sideways less than fully, and never through a side wall. */
