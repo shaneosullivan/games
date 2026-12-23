@@ -1683,25 +1683,47 @@ export class House {
       this.solids[this.solids.length - 1].springs = true;
     };
 
-    // By the door: a little sofa to sit on and watch the pattern from.
-    k.of("wool").box(-2.6, 171, 0, 6.4, 2.6, 0.03, plum, 0);
-    k.box(-2.6, 171, 0.01, 5.8, 2, 0.035, 0xf0d9b8, 0);
-    k.of("cloth").box(-3.2, 170.4, 0.2, 3.4, 1.4, 0.45, plum, 0.12);
-    for (const side of [-1, 1]) {
-      k.box(-3.2 + side * 0.75, 170.5, 0.6, 1.4, 1.2, 0.3, rose, 0.12);
-      k.box(-3.2 + side * 1.6, 170.4, 0.2, 0.4, 1.4, 1, plum, 0.16);
-      this.block(-3.2 + side * 1.6, 170.4, 0.4, 1.4, 1.2);
+    // Inside the door, where it is dry: a carpet from one side nearly to the
+    // other, with a fringe on it.
+    const near = 170.95;
+    k.of("wool").box(-0.9, near, 0, 10.2, 2.9, 0.03, plum, 0);
+    k.box(-0.9, near, 0.01, 9.7, 2.4, 0.034, C.gold, 0);
+    k.box(-0.9, near, 0.02, 9.4, 2.1, 0.038, 0xf0d9b8, 0);
+    for (let i = 0; i < 5; i++) {
+      const x = -4.5 + i * 1.8;
+      k.cylinder(x, near, 0.03, 0.62, 0.036, i % 2 ? rose : C.teal);
+      k.cylinder(x, near, 0.04, 0.34, 0.034, 0xf0d9b8);
     }
-    k.box(-3.2, 169.7, 0.2, 3.6, 0.4, 1.6, plum, 0.16);
-    k.box(-4.2, 169.98, 0.9, 0.7, 0.25, 0.6, C.yellow, 0.12);
-    for (const x of [-4.7, -1.7]) {
-      for (const d of [169.8, 170.95]) {
-        k.cylinder(x, d, 0, 0.08, 0.22, C.woodDark);
+    for (const end of [-6.08, 4.28]) {
+      for (let i = 0; i < 12; i++) {
+        const d = near - 1.32 + i * 0.24;
+        k.box(end, d, 0, 0.2, 0.07, 0.025, 0xf0d9b8, 0);
       }
     }
-    this.block(-3.2, 170.45, 2.8, 1.3, 0.9);
+
+    // A couch along the side of it. Turned that way it is the front of it that
+    // is seen on the way in, and it is out of the way of every lane.
+    const couch = 170.6;
+    k.of("cloth").box(-5.1, couch, 0.2, 1.4, 2.3, 0.42, plum, 0.12);
+    k.box(-5.72, couch, 0.2, 0.42, 2.5, 1.5, plum, 0.17);
+    for (const side of [-1, 1]) {
+      const arm = couch + side * 1.07;
+      k.box(-5.08, couch + side * 0.43, 0.58, 1.15, 0.84, 0.3, rose, 0.12);
+      k.box(-5.46, couch + side * 0.43, 0.82, 0.3, 0.82, 0.7, rose, 0.13);
+      k.box(-5.1, arm, 0.2, 1.42, 0.4, 0.95, plum, 0.17);
+      this.block(-5.1, arm, 1.42, 0.4, 1.12);
+      for (const x of [-5.6, -4.55]) {
+        k.of("wood").cylinder(x, couch + side * 0.95, 0, 0.08, 0.22, C.wood);
+      }
+      k.of("cloth");
+    }
+    k.box(-5.2, couch - 0.55, 0.87, 0.24, 0.56, 0.5, C.yellow, 0.11);
+    k.box(-5.2, couch + 0.57, 0.87, 0.24, 0.52, 0.46, C.teal, 0.11);
+    this.block(-4.95, couch, 1.1, 1.8, 0.88);
     springy();
-    this.block(-3.2, 169.7, 3.6, 0.4, 1.8);
+    this.block(-5.72, couch, 0.42, 2.5, 1.68);
+
+    this.cupboard(k, -5.3, CANDLE_ROOM.d1 - 0.65);
 
     // The first strip: a tea table, with the tea still on it.
     k.of("wood").cylinder(0, first, 0.72, 0.62, 0.1, C.wood);
@@ -1795,6 +1817,52 @@ export class House {
       );
     }
     this.block(PIANO_AT.x, PIANO_AT.d, 1.1, 0.7, 0.76);
+  }
+
+  /** A small cupboard with two doors, and a lamp on it. Low enough to be jumped up on. */
+  private cupboard(k: Kit, x: number, d: number): void {
+    const front = d - 0.42;
+    k.of("wood").box(x, d, 0.14, 2, 0.8, 1.36, C.wood, 0.04);
+    k.box(x, d, 1.5, 2.16, 0.94, 0.1, C.woodDark, 0.04);
+    for (const side of [-1, 1]) {
+      for (const deep of [-0.3, 0.3]) {
+        k.cylinder(x + side * 0.88, d + deep, 0, 0.07, 0.16, C.woodDark);
+      }
+      const at = x + side * 0.48;
+      k.of("paint").box(at, front, 0.24, 0.9, 0.06, 1.16, C.teal, 0.03);
+      k.box(at, front - 0.03, 0.36, 0.66, 0.04, 0.92, 0x8bd6d0, 0.02);
+      k.of("gloss").ball(
+        at - side * 0.36,
+        front - 0.08,
+        0.84,
+        0.05,
+        0.05,
+        0.05,
+        C.gold,
+      );
+      k.of("wood");
+    }
+    this.block(x, d, 2.1, 0.92, 1.6);
+
+    // A lamp at one end, and some books at the other.
+    k.of("gloss").cylinder(x - 0.62, d, 1.6, 0.17, 0.06, C.gold);
+    k.ball(x - 0.62, d, 1.8, 0.15, 0.17, 0.15, 0xd98ba0);
+    k.cylinder(x - 0.62, d, 1.94, 0.025, 0.2, C.gold);
+    k.of("cloth").cylinder(x - 0.62, d, 2.1, 0.32, 0.4, 0xffe6a8, 0.2);
+    this.block(x - 0.62, d, 0.42, 0.42, 2.5, 1.6);
+    [C.red, C.blue, C.gold].forEach((colour, i) => {
+      k.of("paint").box(
+        x + 0.5 + (i % 2) * 0.05,
+        d,
+        1.6 + i * 0.1,
+        0.66 - i * 0.08,
+        0.46,
+        0.09,
+        colour,
+        0.015,
+      );
+    });
+    this.block(x + 0.52, d, 0.66, 0.46, 1.89, 1.6);
   }
 
   private catCorner(k: Kit): void {
