@@ -26,8 +26,8 @@ it is back to the beginning.
 
 There are fishy treats and mice to catch along the way, and a cake in the
 kitchen and popcorn in the TV room that are there to be eaten. None of them are needed to finish. Leave the
-cat alone and it sits down, and then it has a wash. Leave it on the piano stool and it
-plays "The Entertainer" (Scott Joplin, 1902, so out of copyright).
+cat alone and it sits down, and then it has a wash. Put it on the piano, or the stool, and it
+sits itself down and plays "The Entertainer" (Scott Joplin, 1902, so out of copyright).
 
 ## Commands
 

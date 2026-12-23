@@ -339,10 +339,15 @@ export const SOUND = {
 
 /** The cat at the piano. */
 export const PIANO = {
-  /** Seconds left alone on the stool before it starts, and then before the
-   *  first note, for getting its paws up. */
-  wait: 0.45,
-  breath: 0.5,
+  /** Seconds on the stool before it starts, just enough not to catch a cat
+   *  running over it; and then before the first note, for getting its paws up. */
+  wait: 0.1,
+  breath: 0.35,
+  /** Seconds left alone up on the piano itself before it hops down to the
+   *  stool to play, how long the hop takes, and how high it goes. */
+  perch: 0.3,
+  hop: 0.42,
+  arc: 0.5,
   /** Seconds to a sixteenth note: 91 beats a minute. "It is never right to
    *  play ragtime fast", it says on the music. */
   sixteenth: 0.165,

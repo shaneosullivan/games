@@ -61,6 +61,7 @@ type Phase =
   | "waiting"
   | "playing"
   | "snack"
+  | "hopping"
   | "splashed"
   | "licked"
   | "bursting"
@@ -113,6 +114,9 @@ export class Game {
   private room = -1;
   /** The water it is in, or was in last. */
   private pool: Pool = POOLS[0];
+  /** Seconds it has been up on the piano, and where it hops down from. */
+  private perched = 0;
+  private readonly hopFrom = new THREE.Vector3();
   /** Seconds until its claws are heard again. */
   private scrabble = 0;
   private readonly eye = new THREE.Vector3();
@@ -316,6 +320,8 @@ export class Game {
         this.under(dt);
       } else if (this.phase === "licked") {
         this.slobber();
+      } else if (this.phase === "hopping") {
+        this.toStool();
       } else if (this.phase === "snack") {
         this.munch();
       } else if (this.phase === "bursting") {
@@ -371,13 +377,27 @@ export class Game {
       });
       this.loseLife();
     }
-    const still = cat.grounded && Math.hypot(x, y) < 0.1 && !events.hurt;
+    // On the stool and still pushing at the piano is as good as sitting still.
+    const pushing = Math.hypot(x, y) > 0.1;
+    const still =
+      cat.grounded &&
+      !events.hurt &&
+      (!pushing || Math.hypot(cat.velocity.x, cat.velocity.z) < 0.2);
     if (this.piano.update(dt, at, still)) {
       this.hud.say("Piano cat!", "It knows a whole tune by heart!");
     }
     cat.playing = this.piano.playing;
     if (cat.playing) {
       cat.settle(PIANO_AT.x, PIANO_AT.d + PIANO_AT.lean, dt);
+    }
+    const perched = still && !pushing && this.piano.isUnderneath(at);
+    this.perched = perched ? this.perched + dt : 0;
+    if (this.perched > PIANO.perch) {
+      this.perched = 0;
+      this.hopFrom.copy(at);
+      this.sounds.jump();
+      this.enter("hopping");
+      return;
     }
     this.scrabble -= dt;
     if (events.climbing && this.scrabble < 0) {
@@ -439,6 +459,18 @@ export class Game {
       Math.hypot(at.x, d - FEEDER_D + 0.65) < FEEDER.reach
     ) {
       this.dinner();
+    }
+  }
+
+  /** Down off the piano and on to its stool. */
+  private toStool(): void {
+    const {x, d, lean, seat} = PIANO_AT;
+    const t = Math.min(1, this.phaseTime / PIANO.hop);
+    this.scratch.set(x, UPSTAIRS + seat, -d - lean);
+    this.cat.hop(this.hopFrom, this.scratch, PIANO.arc, t);
+    if (t >= 1) {
+      this.sounds.land();
+      this.enter("playing");
     }
   }
 

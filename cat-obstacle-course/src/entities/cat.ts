@@ -119,6 +119,19 @@ export class Cat {
     this.heading += shortest(this.heading, Math.PI) * ease;
   }
 
+  /** Part way, from 0 to 1, through a hop from one place to another. */
+  hop(from: THREE.Vector3, to: THREE.Vector3, arc: number, t: number): void {
+    this.hold();
+    this.position.lerpVectors(from, to, t);
+    this.position.y += Math.sin(t * Math.PI) * arc;
+    this.velocity.set(0, Math.cos(t * Math.PI) * 5, 0);
+    this.heading += shortest(this.heading, Math.PI) * 0.2;
+    this.grounded = t >= 1;
+    if (this.grounded) {
+      this.velocity.set(0, 0, 0);
+    }
+  }
+
   /** For when the game has hold of it: nothing moves between two steps. */
   hold(): void {
     this.prev.copy(this.position);

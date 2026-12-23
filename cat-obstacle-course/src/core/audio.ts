@@ -16,25 +16,104 @@ export class Sounds {
   /** When, by the sound's own clock, the tune was at nought. */
   private downbeat = 0;
 
+  /** When it was last asked to wake up, which does not happen at once. */
+  private woken = -Infinity;
+  private asleep = false;
+  private checking = false;
+
+  constructor() {
+    // An iPad stops the sound whenever it likes: for a locked screen, another
+    // app, an alarm. It does not start it again, and will often only let it be
+    // started from a touch. So every touch makes sure, and so does coming
+    // back. A finger going *down* does not count as a touch to Safari.
+    for (const type of ["pointerup", "touchend", "click", "keydown"]) {
+      window.addEventListener(type, () => this.ctx && this.start(), true);
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        this.stop();
+      } else if (this.ctx) {
+        this.wake();
+      }
+    });
+  }
+
   /** Call from a real press. */
   start(): void {
-    if (!this.ctx) {
-      const Ctor =
-        window.AudioContext ??
-        (window as {webkitAudioContext?: typeof AudioContext})
-          .webkitAudioContext;
-      if (!Ctor) {
-        return;
-      }
-      this.ctx = new Ctor();
-      const {sampleRate} = this.ctx;
-      this.noise = this.ctx.createBuffer(1, sampleRate, sampleRate);
-      const data = this.noise.getChannelData(0);
-      for (let i = 0; i < data.length; i++) {
-        data[i] = Math.random() * 2 - 1;
-      }
+    if (!this.ctx && !this.make()) {
+      return;
     }
-    void this.ctx.resume();
+    this.wake();
+    this.check();
+  }
+
+  private make(): boolean {
+    const Ctor =
+      window.AudioContext ??
+      (window as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
+    if (!Ctor) {
+      return false;
+    }
+    const ctx = new Ctor();
+    this.ctx = ctx;
+    // Both belong to the one before, if there was one.
+    this.piano = this.strings = null;
+    const {sampleRate} = ctx;
+    this.noise = ctx.createBuffer(1, sampleRate, sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    // Whatever interrupted it is over.
+    ctx.addEventListener("statechange", () => {
+      if (ctx === this.ctx && ctx.state === "suspended" && !this.asleep) {
+        this.wake();
+      }
+    });
+    return true;
+  }
+
+  private wake(): void {
+    this.asleep = false;
+    if (this.ctx && this.ctx.state !== "running") {
+      this.woken = performance.now();
+      // It may say no, until it is asked from a touch.
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  /** Now and then one says it is running, and is not: its clock has stopped.
+   *  There is no mending those, only having a new one. */
+  private check(): void {
+    const ctx = this.ctx;
+    if (!ctx || this.checking || ctx.state !== "running") {
+      return;
+    }
+    this.checking = true;
+    const was = ctx.currentTime;
+    window.setTimeout(() => {
+      this.checking = false;
+      if (
+        ctx === this.ctx &&
+        ctx.state === "running" &&
+        ctx.currentTime === was
+      ) {
+        void ctx.close().catch(() => {});
+        this.make();
+        this.wake();
+      }
+    }, 500);
+  }
+
+  /** The way to make a noise now, if there is one. Anything asked for while it
+   *  is stopped is let go, or it would all come out at once afterwards. */
+  private get live(): AudioContext | null {
+    const {ctx} = this;
+    if (!ctx || this.muted) {
+      return null;
+    }
+    const waking = performance.now() - this.woken < 600;
+    return ctx.state === "running" || waking ? ctx : null;
   }
 
   setMuted(muted: boolean): void {
@@ -44,7 +123,9 @@ export class Sounds {
   }
 
   stop(): void {
-    void this.ctx?.suspend();
+    this.asleep = true;
+    this.woken = -Infinity;
+    void this.ctx?.suspend().catch(() => {});
   }
 
   jump(): void {
@@ -76,8 +157,8 @@ export class Sounds {
 
   /** Two buzzy voices through a filter that opens and shuts: "mi-aow". */
   meow(pitch = 1, wait = 0): void {
-    const ctx = this.ctx;
-    if (!ctx || this.muted) {
+    const ctx = this.live;
+    if (!ctx) {
       return;
     }
     const at = ctx.currentTime + wait;
@@ -191,6 +272,10 @@ export class Sounds {
    *  apart is the sound moved: nudging it every frame would be heard. */
   pianoAt(t: number): void {
     const ctx = this.ctx;
+    if (ctx && !this.piano) {
+      // The sound was made anew with the tune half way through.
+      this.openPiano(-t);
+    }
     if (ctx && Math.abs(ctx.currentTime - this.downbeat - t) > 0.12) {
       this.downbeat = ctx.currentTime - t;
     }
@@ -262,8 +347,8 @@ export class Sounds {
     level: number,
     wait = 0,
   ): void {
-    const ctx = this.ctx;
-    if (!ctx || this.muted) {
+    const ctx = this.live;
+    if (!ctx) {
       return;
     }
     const at = ctx.currentTime + wait;
@@ -283,8 +368,8 @@ export class Sounds {
     level: number,
     wait = 0,
   ): void {
-    const ctx = this.ctx;
-    if (!ctx || this.muted) {
+    const ctx = this.live;
+    if (!ctx) {
       return;
     }
     const at = ctx.currentTime + wait;

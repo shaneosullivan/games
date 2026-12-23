@@ -128,6 +128,16 @@ export class Piano {
     this.group.position.set(PIANO_AT.x, UPSTAIRS, -PIANO_AT.keysD);
   }
 
+  /** Is the cat on the piano itself, keys or lid? */
+  isUnderneath(cat: THREE.Vector3): boolean {
+    const d = -cat.z;
+    return (
+      Math.abs(cat.x - PIANO_AT.x) < 2.3 &&
+      d > PIANO_AT.d &&
+      cat.y - UPSTAIRS > PIANO_AT.keys - 0.05
+    );
+  }
+
   /** Is the cat up on the stool? */
   private within(cat: THREE.Vector3): boolean {
     return (
