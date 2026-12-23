@@ -36,17 +36,18 @@ const GOLD = ["#ffe98a", "#f2c12e", "#c98412", "#4a2a06"] as const;
 
 export const BREEDS: ReadonlyArray<Breed> = [
   {
-    // The family's own cat, from their drawing of it.
+    // The family's own cat: marked as in their drawing of it, and the ginger
+    // measured off its photograph as that looks on the bedroom wall.
     id: "ginger",
     name: "Ginger cat",
     pattern: "swirled",
-    back: 0xc65c14,
-    side: 0xe08c36,
-    mark: 0x6f2806,
+    back: 0xb8803c,
+    side: 0xd0984e,
+    mark: 0x7a4618,
     pale: 0xfffaf3,
     ear: 0xf6ded4,
     eyes: ["#eefab8", "#c3e67c", "#7db64c", "#27491d"],
-    lid: 0xd88a48,
+    lid: 0xcf9a56,
     nose: 0xdb7f7c,
     mouth: 0x6b3526,
     collar: 0x1379b8,
