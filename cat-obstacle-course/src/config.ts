@@ -193,6 +193,18 @@ export const CAKE = {
   bite: 0.42,
 } as const;
 
+/** The bucket of popcorn in the TV room. */
+export const POPCORN = {
+  tall: 1.3,
+  mouth: 0.75,
+  foot: 0.55,
+  /** How high the popcorn comes after each mouthful out of the bucket. */
+  levels: [1.42, 1.1, 0.75, 0.4],
+  /** Close enough to eat from the floor beside it, or from on top. */
+  reach: 1.4,
+  bite: 0.42,
+} as const;
+
 /** Mice. The cat does 6: a fresh mouse gets away and a tired one does not. */
 export const MOUSE = {
   size: 1.5,
@@ -247,6 +259,13 @@ export const TREAT = {
 export const FEEDER = {
   /** How near counts as having got there. */
   reach: 2.4,
+  /** Seconds it shakes for before it goes off; and that the cat stares at the
+   *  mess before it starts on it. */
+  rumble: 1.3,
+  stare: 1.1,
+  /** Pieces of kibble, and how fast they fall. */
+  bits: 190,
+  gravity: 15,
   /** Seconds of eating before the finish card comes up. */
   meal: 3.4,
 } as const;
@@ -265,4 +284,5 @@ export const SOUND = {
   squeak: 0.08,
   claws: 0.05,
   lick: 0.09,
+  boom: 0.55,
 } as const;

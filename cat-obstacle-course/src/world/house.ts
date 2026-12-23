@@ -256,6 +256,9 @@ export const POOLS: ReadonlyArray<Pool> = [
 /** At the far end of the left-hand worktop, past the hob. */
 export const CAKE_AT = {x: -6.05, y: 2.6, d: 57} as const;
 
+/** The bucket by the sofa in the TV room. */
+export const POPCORN_AT = {x: 5.7, y: UPSTAIRS, d: 155.3} as const;
+
 /** Just inside the toy room door, where the dog sends you back to. */
 export const TOY_ROOM = {x: 2.5, d: 81.6} as const;
 
@@ -1493,53 +1496,8 @@ export class House {
       this.solids[this.solids.length - 1].springs = true;
     }
 
-    // popcorn, some of it still in the bucket,
-    const [px, pd] = [5.7, 155.3];
-    for (let i = 0; i < 12; i++) {
-      const strip = new THREE.CylinderGeometry(
-        0.75,
-        0.55,
-        1.3,
-        6,
-        1,
-        true,
-        (i * Math.PI) / 6,
-        Math.PI / 6 + 0.01,
-      );
-      strip.translate(px, this.lift + 0.65, -pd);
-      k.of("paint").add(strip, i % 2 ? C.white : C.red);
-    }
-    const kernel = (x: number, d: number, y: number, i: number): void => {
-      const r = 0.12 + (i % 3) * 0.02;
-      k.of("plaster").ball(x, d, y, r, r * 0.9, r, 0xfff0c4);
-      k.ball(
-        x + r * 0.8,
-        d + 0.03,
-        y + 0.03,
-        r * 0.7,
-        r * 0.7,
-        r * 0.7,
-        0xffe08a,
-      );
-      k.ball(
-        x - r * 0.4,
-        d - r * 0.7,
-        y + 0.05,
-        r * 0.7,
-        r * 0.6,
-        r * 0.7,
-        0xfff7dd,
-      );
-    };
-    for (let i = 0; i < 34; i++) {
-      const a = i * 2.4;
-      const r = 0.6 * Math.sqrt(i / 34);
-      kernel(px + Math.cos(a) * r, pd + Math.sin(a) * r, 1.42 - r * 0.25, i);
-    }
-    for (let i = 0; i < 9; i++) {
-      kernel(4.7 - ((i * 0.37) % 1.4), 154.5 + ((i * 0.61) % 1.5), 0.11, i);
-    }
-    this.block(px, pd, 1.4, 1.4, 1.5);
+    // the popcorn, which is something of its own: it can be eaten,
+    this.block(POPCORN_AT.x, POPCORN_AT.d, 1.4, 1.4, 1.5);
 
     // and plugs, lying the way plugs always lie.
     for (const [x, d] of [

@@ -6,16 +6,7 @@ import {
 } from "../../shared/particles";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick, TouchButton} from "../../shared/touchControls";
-import {
-  CAKE,
-  CAMERA,
-  CHOOSING,
-  DOG,
-  FEEDER,
-  HOUSE,
-  LIVES,
-  SPLASH,
-} from "./config";
+import {CAMERA, CHOOSING, DOG, FEEDER, HOUSE, LIVES, SPLASH} from "./config";
 import {Sounds} from "./core/audio";
 import {LookAround} from "./core/lookAround";
 import {keepBreed, lastBreed} from "./cat/breeds";
@@ -23,7 +14,8 @@ import {CatPicker} from "./ui/catPicker";
 import {Pace} from "./core/pace";
 import {GameLoop} from "./core/loop";
 import {Cat} from "./entities/cat";
-import {Cake} from "./entities/cake";
+import {Cake, type Snack} from "./entities/cake";
+import {Popcorn} from "./entities/popcorn";
 import {Dog} from "./entities/dog";
 import {Feeder} from "./entities/feeder";
 import {Mice} from "./entities/mice";
@@ -53,9 +45,10 @@ const INTEREST = 4.5;
 type Phase =
   | "waiting"
   | "playing"
-  | "cake"
+  | "snack"
   | "splashed"
   | "licked"
+  | "bursting"
   | "eating"
   | "lost"
   | "done";
@@ -71,6 +64,10 @@ export class Game {
   readonly feeder = new Feeder();
   readonly dog = new Dog();
   readonly cake = new Cake();
+  readonly popcorn = new Popcorn();
+  private readonly snacks: ReadonlyArray<Snack> = [this.cake, this.popcorn];
+  /** The one it is eating. */
+  private snack: Snack = this.cake;
   readonly tv = new Television();
   readonly loop: GameLoop;
   readonly pace: Pace;
@@ -128,7 +125,7 @@ export class Game {
       this.mice.group,
       this.feeder.group,
       this.dog.group,
-      this.cake.group,
+      ...this.snacks.map(s => s.group),
       this.tv.group,
       this.puffs.mesh,
       this.bubbles.mesh,
@@ -236,7 +233,8 @@ export class Game {
     this.lives = LIVES;
     this.hud.setLives(LIVES);
     this.dog.reset();
-    this.cake.reset();
+    this.snacks.forEach(s => s.reset());
+    this.feeder.reset();
     this.tv.reset();
     this.around.reset();
     this.aim(this.eye, this.look);
@@ -290,8 +288,10 @@ export class Game {
         this.under(dt);
       } else if (this.phase === "licked") {
         this.slobber();
-      } else if (this.phase === "cake") {
+      } else if (this.phase === "snack") {
         this.munch();
+      } else if (this.phase === "bursting") {
+        this.goBang();
       } else if (this.phase === "eating") {
         this.eat();
       }
@@ -369,6 +369,7 @@ export class Game {
       this.mice.total,
     );
 
+    const snack = cat.grounded && this.snacks.find(s => s.within(at));
     const pool = POOLS.find(p => d > p.d0 && d < p.d1);
     if (pool) {
       // Its shadow falls on the water, not on the bottom of the pool.
@@ -377,9 +378,10 @@ export class Game {
     }
     if (pool && at.y < pool.level) {
       this.splash(pool);
-    } else if (cat.grounded && this.cake.within(at)) {
+    } else if (snack) {
       cat.eating = true;
-      this.enter("cake");
+      this.snack = snack;
+      this.enter("snack");
     } else if (this.dog.hasCaught(at)) {
       this.caught();
     } else if (this.lives === 0 && cat.grounded) {
@@ -496,24 +498,24 @@ export class Game {
 
   /** All of it, a slice at a time, and not one bit sorry. */
   private munch(): void {
-    const {cat, cake} = this;
-    cat.face(cake.group.position);
-    if (this.phaseTime < this.beat + CAKE.bite) {
+    const {cat, snack} = this;
+    cat.face(snack.group.position);
+    if (this.phaseTime < this.beat + snack.bite) {
       return;
     }
-    this.beat += CAKE.bite;
-    if (cake.left === 0) {
+    this.beat += snack.bite;
+    if (snack.left === 0) {
       cat.eating = false;
       this.sounds.meow(0.95);
       this.enter("playing");
       return;
     }
-    cake.bite();
+    snack.eat();
     this.sounds.crunch();
-    const at = this.scratch.copy(cake.group.position);
-    at.y += 0.5;
+    const at = this.scratch.copy(snack.group.position);
+    at.y += snack.top;
     this.puffs.burst(at, {
-      color: [0xf7b2cb, 0xe9b866, 0xffffff],
+      color: snack.crumbs,
       count: 9,
       speed: 1.6,
       lift: 1.6,
@@ -522,10 +524,47 @@ export class Game {
 
   private dinner(): void {
     this.cat.place(Feeder.eatAt.x, UPSTAIRS, Feeder.eatAt.d);
-    this.cat.eating = true;
     this.setControls(false);
-    this.sounds.win();
-    this.enter("eating");
+    this.enter("bursting");
+  }
+
+  /** The feeder shakes, and shakes, and goes off. Nobody is hurt. */
+  private goBang(): void {
+    const {rumble, stare} = FEEDER;
+    const {feeder, scratch} = this;
+    this.cat.face(feeder.group.position);
+    if (this.phaseTime < rumble) {
+      feeder.strain = this.phaseTime / rumble;
+      if (this.phaseTime > this.beat) {
+        this.beat += 0.09;
+        this.sounds.rattle(feeder.strain);
+      }
+      return;
+    }
+    // Once: the beat is not wanted again until the eating.
+    if (this.beat < rumble + stare) {
+      this.beat = rumble + stare;
+      feeder.explode();
+      this.sounds.boom();
+      this.sounds.meow(1.5);
+      this.cat.rig.shake();
+      scratch.copy(feeder.group.position);
+      scratch.y += 1.8;
+      this.fireworks.burst(scratch, {
+        color: [0xffd257, 0xff9a3c, 0xffffff],
+        count: 90,
+        speed: 7,
+        lift: 2,
+        ttl: 0.7,
+        spherical: 1,
+        size: 1.8,
+      });
+    }
+    if (this.phaseTime > rumble + stare) {
+      this.cat.eating = true;
+      this.sounds.win();
+      this.enter("eating");
+    }
   }
 
   private eat(): void {
@@ -672,9 +711,12 @@ export class Game {
       m.render(alpha, this.time);
       m.group.visible = this.house.sees(-m.group.position.z);
     }
+    for (const {group} of this.snacks) {
+      group.visible = this.house.sees(-group.position.z);
+    }
     this.treats.render(this.time);
     this.mice.render(alpha, dt, -this.cat.position.z);
-    this.feeder.render(this.time);
+    this.feeder.render(this.time, dt);
     this.tv.render(this.time, -this.cat.position.z);
     this.dog.render(dt, -this.cat.position.z);
     this.puffs.update(dt);

@@ -24,7 +24,7 @@ If the dog gets you, that is one gone and back to the toy room. Lose all nine an
 it is back to the beginning.
 
 There are fishy treats and mice to catch along the way, and a cake in the
-kitchen that is there to be eaten. None of them are needed to finish. Leave the
+kitchen and popcorn in the TV room that are there to be eaten. None of them are needed to finish. Leave the
 cat alone and it sits down, and then it has a wash.
 
 ## Commands
@@ -47,13 +47,15 @@ src/
   cat/             what the cat looks like and how it moves its body
     bones.ts         the skeleton
     sculpt.ts        the body, as soft shapes with one skin drawn round them
+    breeds.ts        the cats to choose from, and how each is coloured
+    figure.ts        the shape of each, out of the one sculpted body
     coat.ts          colours, stripes, and the fur
     face.ts          eyes, lids, nose, whiskers, collar
     legs.ts          joints worked back from where a paw is (the dog's too)
     rig.ts           every pose
   dog/             the same for the dog: body, face, rig
   entities/        the cat and the dog as things that move; mice, treats, cake,
-                   the television, the feeder
+                   popcorn, the television, the feeder
   world/
     house.ts         the rooms, the furniture, and what is solid
     books.ts         the bookcase, and what a cat reads
@@ -62,13 +64,19 @@ src/
     ground.ts        soft shading where furniture meets the floor
     kit.ts           collects painted shapes into one mesh
   render/          the stage, and what things are made of
-  core/, ui/       loop, sounds, zoom lock; readouts and cards
+  core/, ui/       loop, sounds, zoom lock, and pace.ts, which gives up
+                   looks for speed; readouts, cards, the cat picker
 ```
 
 ## Architecture
 
 Things that have to stay true, most of them because they once were not:
 
+- **The house is drawn for an old iPad.** A room no doorway shows is left out
+  (`House.look`), which holds only while the walls between rooms are too tall to
+  see over and have one opening each. Furniture is see-through only between the
+  camera and the cat. New things in a room belong in that room's group, or ask
+  `house.sees` whether to show.
 - **Distances through the house are `d`, and z is always `-d`.** Everything in
   `world/` is placed by x and d, with y its _underside_.
 - **What you see and what you hit are separate.** A piece of furniture is drawn

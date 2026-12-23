@@ -97,7 +97,14 @@ export class Stage {
   };
 
   render(): void {
-    this.renderer.shadowMap.needsUpdate = this.drawn++ % this.shadowEvery === 0;
+    const shadows = this.drawn++ % this.shadowEvery === 0;
+    this.renderer.shadowMap.needsUpdate = shadows;
+    if (!shadows) {
+      // Three moves the bones of an animal once for each new frame, and starts
+      // the new frame just before the shadows. Without them it thinks they
+      // have been moved already, and leaves the body behind the face.
+      this.renderer.info.render.frame++;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }

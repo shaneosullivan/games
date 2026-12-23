@@ -81,7 +81,6 @@ export class Cat {
   readonly spot: THREE.Mesh;
 
   constructor() {
-    this.rig.group.scale.setScalar(CAT.size);
     this.group.add(this.rig.group);
     const disc = new THREE.PlaneGeometry(1.7, 1.7);
     disc.rotateX(-Math.PI / 2);

@@ -4,10 +4,28 @@ import {PALETTE as C, surface} from "../render/materials";
 import {CAKE_AT} from "../world/house";
 import {Kit, solid, type Solid} from "../world/kit";
 
+/** Something in the house to stop and eat, a mouthful at a time. */
+export interface Snack {
+  readonly group: THREE.Group;
+  /** Mouthfuls. */
+  left: number;
+  /** Seconds each. */
+  readonly bite: number;
+  /** What flies up, and from how high. */
+  readonly crumbs: Array<number>;
+  readonly top: number;
+  within: (cat: THREE.Vector3) => boolean;
+  eat: () => void;
+  reset: () => void;
+}
+
 /** The cake on the worktop. It comes apart a slice at a time, because it is
  *  there to be eaten. */
-export class Cake {
+export class Cake implements Snack {
   readonly group = new THREE.Group();
+  readonly bite = CAKE.bite;
+  readonly crumbs = [0xf7b2cb, 0xe9b866, 0xffffff];
+  readonly top = 0.5;
   /** In the way for as long as there is any of it left. */
   readonly solid: Solid = solid(
     CAKE_AT.x,
@@ -93,7 +111,7 @@ export class Cake {
     );
   }
 
-  bite(): void {
+  eat(): void {
     this.left--;
     this.slices[this.left].visible = false;
     if (this.left === 0) {

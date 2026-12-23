@@ -1,6 +1,8 @@
+import type {Figure} from "./figure";
+
 /**
- * The cats you can be. One body and one set of moves between them: what
- * differs is the coat, the eyes and the trimmings.
+ * The cats you can be. One skeleton and one set of moves between them: what
+ * differs is the figure, the coat, the eyes and the trimmings.
  */
 export interface Breed {
   id: string;
@@ -26,6 +28,7 @@ export interface Breed {
   shaggy: number;
   /** How wide and how tall its ears are. */
   ears: readonly [number, number];
+  figure: Figure;
 }
 
 const BLUE = ["#bfe8ff", "#6fbdf2", "#2f7fd0", "#123a6b"] as const;
@@ -48,6 +51,15 @@ export const BREEDS: ReadonlyArray<Breed> = [
     collar: 0x1379b8,
     shaggy: 1,
     ears: [1, 1],
+    figure: {
+      build: [1, 1, 1],
+      body: 0,
+      neck: 0,
+      legs: 0,
+      paws: 0,
+      tail: 0,
+      cheeks: 0,
+    },
   },
   {
     id: "tiger",
@@ -66,6 +78,15 @@ export const BREEDS: ReadonlyArray<Breed> = [
     shaggy: 1.12,
     // Round little ears are most of what says tiger and not cat.
     ears: [1.3, 0.56],
+    figure: {
+      build: [1.13, 1.05, 1.05],
+      body: 0.022,
+      neck: 0.02,
+      legs: 0.018,
+      paws: 0.03,
+      tail: 0.01,
+      cheeks: 0.03,
+    },
   },
   {
     id: "ragdoll",
@@ -83,6 +104,15 @@ export const BREEDS: ReadonlyArray<Breed> = [
     collar: 0xc2417c,
     shaggy: 1.55,
     ears: [1, 0.94],
+    figure: {
+      build: [1.12, 1.06, 1.1],
+      body: 0.026,
+      neck: 0.03,
+      legs: 0.012,
+      paws: 0.014,
+      tail: 0.03,
+      cheeks: 0.022,
+    },
   },
   {
     id: "black",
@@ -100,6 +130,15 @@ export const BREEDS: ReadonlyArray<Breed> = [
     collar: 0xd4322c,
     shaggy: 0.95,
     ears: [1, 1],
+    figure: {
+      build: [0.97, 1.02, 1.03],
+      body: -0.01,
+      neck: -0.006,
+      legs: -0.004,
+      paws: -0.003,
+      tail: -0.004,
+      cheeks: -0.004,
+    },
   },
   {
     id: "white",
@@ -117,6 +156,15 @@ export const BREEDS: ReadonlyArray<Breed> = [
     collar: 0x7d56b5,
     shaggy: 1.15,
     ears: [1, 1],
+    figure: {
+      build: [1.06, 0.97, 0.98],
+      body: 0.02,
+      neck: 0.018,
+      legs: 0.008,
+      paws: 0.008,
+      tail: 0.012,
+      cheeks: 0.02,
+    },
   },
   {
     id: "siamese",
@@ -134,6 +182,15 @@ export const BREEDS: ReadonlyArray<Breed> = [
     collar: 0xe0a021,
     shaggy: 0.62,
     ears: [1.1, 1.14],
+    figure: {
+      build: [0.9, 1.13, 1.08],
+      body: -0.026,
+      neck: -0.02,
+      legs: -0.01,
+      paws: -0.008,
+      tail: -0.014,
+      cheeks: -0.02,
+    },
   },
 ];
 

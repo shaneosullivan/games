@@ -5,6 +5,8 @@ import {Face} from "./face";
 import {type Leg, makeLegs, reachPaw} from "./legs";
 import {sculpt} from "./sculpt";
 import type {Breed} from "./breeds";
+import {fillOut} from "./figure";
+import {CAT} from "../config";
 
 const TAU = Math.PI * 2;
 const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
@@ -135,6 +137,8 @@ export class Rig {
   private readonly fur: THREE.BufferGeometry;
 
   private readonly skin: THREE.BufferGeometry;
+  /** Every point of it as it was sculpted. */
+  private readonly sculpted: Float32Array;
 
   constructor(breed: Breed) {
     this.skeleton = makeSkeleton(JOINTS);
@@ -144,6 +148,7 @@ export class Rig {
     const geo = sculpt();
     growCoat(geo, breed);
     this.skin = geo;
+    this.sculpted = (geo.attributes.position.array as Float32Array).slice();
     const [skin, fur] = dressInFur(geo, skeleton, FUR_LAYERS);
     this.fur = fur.geometry;
     this.group.add(skin, fur);
@@ -160,11 +165,18 @@ export class Rig {
 
   /** Turns it into another kind of cat. */
   become(breed: Breed): void {
+    const at = this.skin.attributes.position as THREE.BufferAttribute;
+    at.copyArray(this.sculpted);
     growCoat(this.skin, breed);
     this.trim(breed);
   }
 
   private trim(breed: Breed): void {
+    // After the coat, which goes by where things were on the sculpture.
+    fillOut(this.skin, this.sculpted, breed);
+    const {build, neck} = breed.figure;
+    this.group.scale.set(...build).multiplyScalar(CAT.size);
+    this.face.collar.scale.setScalar(1 + neck * 6);
     const {earL, earR} = this.skeleton.bones;
     for (const ear of [earL, earR]) {
       ear.scale.set(breed.ears[0], breed.ears[1], 1);

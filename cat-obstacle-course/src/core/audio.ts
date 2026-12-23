@@ -132,6 +132,21 @@ export class Sounds {
     this.hiss(1500, 700, 0.06, SOUND.crunch, 0.09);
   }
 
+  /** Something with too much in it. Longer and louder as it goes. */
+  rattle(strain: number): void {
+    this.tone("square", 70 + strain * 60, 60, 0.05, 0.03 + strain * 0.05);
+    this.hiss(1200 + strain * 1500, 700, 0.05, 0.05 + strain * 0.08);
+  }
+
+  boom(): void {
+    this.hiss(3800, 70, 1.1, SOUND.boom);
+    this.tone("sine", 130, 30, 0.7, SOUND.boom);
+    // And the bits coming down.
+    for (let i = 0; i < 14; i++) {
+      this.hiss(2600, 1400, 0.03, 0.06, 0.8 + i * 0.07);
+    }
+  }
+
   win(): void {
     [523, 659, 784, 1047, 784, 1047].forEach((hz, i) => {
       this.tone("triangle", hz, hz, 0.34, SOUND.win, i * 0.13);
