@@ -1,0 +1,340 @@
+import * as THREE from "three";
+import {BUMP, CAT, HOUSE} from "../config";
+import {Rig} from "../cat/rig";
+import {House} from "../world/house";
+import type {Solid} from "../world/kit";
+import type {Mover} from "../world/movers";
+
+const TAU = Math.PI * 2;
+
+/** An angle difference the short way round. */
+function shortest(from: number, to: number): number {
+  return ((((to - from) % TAU) + TAU + Math.PI) % TAU) - Math.PI;
+}
+
+/** A dark smudge with no edge to it. */
+function softSpot(): THREE.Texture {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d");
+  if (!g) {
+    throw new Error("no 2d context for the shadow");
+  }
+  const mid = size / 2;
+  const fade = g.createRadialGradient(mid, mid, 0, mid, mid, mid);
+  fade.addColorStop(0, "rgba(35,18,8,.62)");
+  fade.addColorStop(0.45, "rgba(35,18,8,.4)");
+  fade.addColorStop(1, "rgba(35,18,8,0)");
+  g.fillStyle = fade;
+  g.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(canvas);
+}
+
+/** What happened to it this step, for the game to make a noise about. */
+export interface CatEvents {
+  jumped: boolean;
+  landed: boolean;
+  bumped: boolean;
+}
+
+/**
+ * The cat: how it moves, what it can stand on, and what it looks like.
+ *
+ * It collides as an upright box, square to the house whichever way it faces,
+ * so that turning round on a stool can never push it off one.
+ */
+export class Cat {
+  readonly group = new THREE.Group();
+  readonly position = new THREE.Vector3();
+  readonly velocity = new THREE.Vector3();
+  /** Zero is facing the camera; the house runs the other way. */
+  heading = Math.PI;
+  grounded = true;
+  /** Head down in the bowl. */
+  eating = false;
+
+  private readonly prev = new THREE.Vector3();
+  private prevHeading = Math.PI;
+  private standingOn: Solid | null = null;
+  private sinceGround = 0;
+  private wanted = 0;
+  private dazed = 0;
+  private rest = 0;
+  /** How far it still has to be seen climbing. */
+  private climb = 0;
+
+  readonly rig = new Rig();
+  /** A dark spot straight below, so you can see where you will come down. */
+  readonly spot: THREE.Mesh;
+
+  constructor() {
+    this.rig.group.scale.setScalar(CAT.size);
+    this.group.add(this.rig.group);
+    const disc = new THREE.PlaneGeometry(1.7, 1.7);
+    disc.rotateX(-Math.PI / 2);
+    this.spot = new THREE.Mesh(
+      disc,
+      new THREE.MeshBasicMaterial({
+        map: softSpot(),
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    // On top of the water and the floor's own shading.
+    this.spot.renderOrder = 3;
+  }
+
+  place(x: number, y: number, d: number): void {
+    this.position.set(x, y, -d);
+    this.prev.copy(this.position);
+    this.spot.position.set(x, 0.075, -d);
+    this.velocity.set(0, 0, 0);
+    this.heading = this.prevHeading = Math.PI;
+    this.grounded = y <= 0;
+    this.standingOn = null;
+    this.sinceGround = this.grounded ? 0 : 1;
+    this.wanted = this.dazed = this.rest = this.climb = 0;
+    this.eating = false;
+    this.group.rotation.y = this.heading;
+    this.rig.reset();
+    this.group.visible = this.spot.visible = true;
+  }
+
+  askJump(): void {
+    this.wanted = CAT.remember;
+  }
+
+  /** For when the game has hold of it: nothing moves between two steps. */
+  hold(): void {
+    this.prev.copy(this.position);
+    this.prevHeading = this.heading;
+  }
+
+  /** `wx`, `wz` are the way it is being asked to go, no longer than 1. */
+  update(
+    dt: number,
+    wx: number,
+    wz: number,
+    solids: ReadonlyArray<Solid>,
+    movers: ReadonlyArray<Mover>,
+  ): CatEvents {
+    this.hold();
+    const events = {jumped: false, landed: false, bumped: false};
+    const p = this.position;
+    const v = this.velocity;
+    this.wanted = Math.max(0, this.wanted - dt);
+    this.rest = Math.max(0, this.rest - dt);
+    this.dazed = Math.max(0, this.dazed - dt);
+
+    // Whatever it is riding takes it along first.
+    if (this.standingOn) {
+      p.x += this.standingOn.dx;
+    }
+
+    if (this.dazed > 0) {
+      const keep = Math.max(0, 1 - BUMP.fade * dt);
+      v.x *= keep;
+      v.z *= keep;
+    } else {
+      const rate = (this.grounded ? CAT.accel : CAT.airAccel) * dt;
+      const ax = wx * CAT.speed - v.x;
+      const az = wz * CAT.speed - v.z;
+      const gap = Math.hypot(ax, az);
+      const share = gap > rate ? rate / gap : 1;
+      v.x += ax * share;
+      v.z += az * share;
+      if (Math.hypot(wx, wz) > 0.1) {
+        const turn = shortest(this.heading, Math.atan2(wx, wz));
+        this.heading += turn * Math.min(1, CAT.turnRate * dt);
+      }
+    }
+
+    this.sinceGround = this.grounded ? 0 : this.sinceGround + dt;
+    if (this.wanted > 0 && this.sinceGround < CAT.coyote && !this.dazed) {
+      v.y = CAT.jump;
+      this.wanted = 0;
+      // Used up, or a second press inside the coyote time jumps off nothing.
+      this.sinceGround = CAT.coyote;
+      this.grounded = false;
+      events.jumped = true;
+    }
+    v.y -= CAT.gravity * dt;
+
+    // Things that move may have moved into it: they shove or nudge it aside.
+    for (const s of solids) {
+      if (s.dx !== 0 && this.overlaps(s) && s.y1 - p.y > CAT.stepUp) {
+        const mid = (s.x0 + s.x1) / 2;
+        p.x = p.x > mid ? s.x1 + CAT.half + 0.001 : s.x0 - CAT.half - 0.001;
+        if (s.shoves) {
+          events.bumped = this.shove(mid, (s.z0 + s.z1) / 2) || events.bumped;
+        }
+      }
+    }
+    for (const m of movers) {
+      if (m.radius > 0) {
+        const dx = p.x - m.x;
+        const dz = p.z + m.d;
+        const near = m.radius + CAT.half * 0.7;
+        const over = p.y - m.radius * 2;
+        if (Math.hypot(dx, dz) < near && over < 0) {
+          events.bumped = this.shove(m.x, -m.d) || events.bumped;
+        }
+      }
+    }
+
+    // One direction at a time, which is what lets it slide along a wall.
+    events.bumped = this.slide("x", dt, solids) || events.bumped;
+    events.bumped = this.slide("z", dt, solids) || events.bumped;
+    const wall = HOUSE.half - CAT.half;
+    p.x = Math.max(-wall, Math.min(wall, p.x));
+    p.z = -House.clampD(-p.z);
+
+    // Down, or up. Only the floor under it and the tops of things matter.
+    const was = p.y;
+    p.y += v.y * dt;
+    const before = this.grounded;
+    this.grounded = false;
+    this.standingOn = null;
+    let floor = 0;
+    for (const s of solids) {
+      if (!this.above(s)) {
+        continue;
+      }
+      if (s.y1 <= was + 0.001 && s.y1 >= floor) {
+        floor = s.y1;
+        if (p.y <= floor) {
+          this.standingOn = s;
+        }
+      } else if (
+        v.y > 0 &&
+        was + CAT.height <= s.y0 &&
+        p.y + CAT.height > s.y0
+      ) {
+        p.y = s.y0 - CAT.height;
+        v.y = 0;
+      }
+    }
+    if (p.y <= floor) {
+      p.y = floor;
+      if (!before && v.y < -3) {
+        events.landed = true;
+        this.rig.land(-v.y);
+      }
+      v.y = 0;
+      this.grounded = true;
+    }
+    this.spot.position.set(p.x, floor + 0.075, p.z);
+
+    return events;
+  }
+
+  private above(s: Solid): boolean {
+    const p = this.position;
+    const h = CAT.half;
+    return p.x + h > s.x0 && p.x - h < s.x1 && p.z + h > s.z0 && p.z - h < s.z1;
+  }
+
+  private overlaps(s: Solid): boolean {
+    const y = this.position.y;
+    return this.above(s) && y < s.y1 - 0.001 && y + CAT.height > s.y0;
+  }
+
+  /** Moves along one axis and stops at anything too tall to step onto. */
+  private slide(
+    axis: "x" | "z",
+    dt: number,
+    solids: ReadonlyArray<Solid>,
+  ): boolean {
+    const p = this.position;
+    const v = this.velocity;
+    const step = v[axis] * dt;
+    p[axis] += step;
+    let bumped = false;
+    for (const s of solids) {
+      if (!this.overlaps(s)) {
+        continue;
+      }
+      if (s.y1 - p.y <= CAT.stepUp && this.clearAt(s.y1, solids)) {
+        this.climb += s.y1 - p.y;
+        p.y = s.y1;
+        v.y = Math.max(0, v.y);
+        continue;
+      }
+      const lo = axis === "x" ? s.x0 : s.z0;
+      const hi = axis === "x" ? s.x1 : s.z1;
+      p[axis] = step > 0 ? lo - CAT.half - 0.001 : hi + CAT.half + 0.001;
+      v[axis] = 0;
+      if (s.shoves) {
+        bumped = this.shove((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2) || bumped;
+      }
+    }
+    return bumped;
+  }
+
+  /** Is there room to be standing here at this height? Without asking, a cat
+   *  could step up onto a ledge and into the wall behind it. */
+  private clearAt(y: number, solids: ReadonlyArray<Solid>): boolean {
+    return !solids.some(
+      s => this.above(s) && y < s.y1 - 0.001 && y + CAT.height > s.y0,
+    );
+  }
+
+  /** Knocked away from a point. Says whether it counted. */
+  private shove(fromX: number, fromZ: number): boolean {
+    if (this.rest > 0) {
+      return false;
+    }
+    const p = this.position;
+    const away = Math.atan2(p.x - fromX, p.z - fromZ);
+    this.velocity.set(
+      Math.sin(away) * BUMP.push,
+      BUMP.lift,
+      Math.cos(away) * BUMP.push,
+    );
+    this.grounded = false;
+    this.standingOn = null;
+    this.dazed = BUMP.dazed;
+    this.rest = BUMP.rest;
+    return true;
+  }
+
+  // ---- the look of it -----------------------------------------------------
+
+  /** `interest` is something worth turning its head for, in the world. */
+  render(alpha: number, dt: number, interest: THREE.Vector3 | null): void {
+    this.group.position.lerpVectors(this.prev, this.position, alpha);
+    // Climbing onto something low is one jump of the numbers; the eye gets to
+    // see the cat step up it.
+    this.climb *= Math.exp(-14 * dt);
+    this.group.position.y -= this.climb;
+    const heading =
+      this.prevHeading + shortest(this.prevHeading, this.heading) * alpha;
+    const turned = shortest(this.group.rotation.y, heading);
+    this.group.rotation.y = heading;
+
+    let look: number | null = null;
+    if (interest) {
+      const at = this.group.position;
+      const off = shortest(
+        heading,
+        Math.atan2(interest.x - at.x, interest.z - at.z),
+      );
+      // Not over its own shoulder.
+      look = Math.abs(off) < 1.7 ? off : null;
+    }
+    this.rig.update(dt, {
+      // In the rig's own units, or a bigger cat's paws would slide.
+      speed:
+        this.dazed > 0
+          ? 0
+          : Math.hypot(this.velocity.x, this.velocity.z) / CAT.size,
+      turning: dt > 0 ? Math.max(-9, Math.min(9, turned / dt)) : 0,
+      grounded: this.grounded,
+      rising: this.velocity.y,
+      dazed: this.dazed > 0,
+      eating: this.eating,
+      interest: look,
+    });
+  }
+}

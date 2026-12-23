@@ -1,0 +1,171 @@
+import {SOUND} from "../config";
+
+/**
+ * Every sound in the house, made rather than loaded.
+ *
+ * Nothing exists until the player has pressed something: a browser will not
+ * start an audio context before a gesture.
+ */
+export class Sounds {
+  private ctx: AudioContext | null = null;
+  private noise: AudioBuffer | null = null;
+  private muted = false;
+
+  /** Call from a real press. */
+  start(): void {
+    if (!this.ctx) {
+      const Ctor =
+        window.AudioContext ??
+        (window as {webkitAudioContext?: typeof AudioContext})
+          .webkitAudioContext;
+      if (!Ctor) {
+        return;
+      }
+      this.ctx = new Ctor();
+      const {sampleRate} = this.ctx;
+      this.noise = this.ctx.createBuffer(1, sampleRate, sampleRate);
+      const data = this.noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+    }
+    void this.ctx.resume();
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+  }
+
+  stop(): void {
+    void this.ctx?.suspend();
+  }
+
+  jump(): void {
+    this.tone("sine", 300, 560, 0.14, SOUND.jump);
+  }
+
+  land(): void {
+    this.hiss(500, 200, 0.09, SOUND.land);
+  }
+
+  /** Goes up a note each time, so a row of treats is a tune. */
+  treat(nth: number): void {
+    const scale = [523, 587, 659, 784, 880];
+    const hz = scale[nth % scale.length];
+    this.tone("triangle", hz, hz, 0.16, SOUND.treat);
+    this.tone("triangle", hz * 1.5, hz * 1.5, 0.24, SOUND.treat, 0.07);
+  }
+
+  bump(): void {
+    this.tone("sine", 210, 70, 0.2, SOUND.bump);
+    this.meow(1.25, 0.08);
+  }
+
+  splash(): void {
+    this.hiss(2600, 350, 0.55, SOUND.splash);
+    this.tone("sine", 420, 110, 0.18, SOUND.splash * 0.5);
+    this.meow(1.1, 0.25);
+  }
+
+  /** Two buzzy voices through a filter that opens and shuts: "mi-aow". */
+  meow(pitch = 1, wait = 0): void {
+    const ctx = this.ctx;
+    if (!ctx || this.muted) {
+      return;
+    }
+    const at = ctx.currentTime + wait;
+    const mouth = ctx.createBiquadFilter();
+    mouth.type = "bandpass";
+    mouth.Q.value = 2.2;
+    mouth.frequency.setValueAtTime(700, at);
+    mouth.frequency.linearRampToValueAtTime(2000, at + 0.14);
+    mouth.frequency.linearRampToValueAtTime(800, at + 0.5);
+    const gain = this.envelope(at, 0.06, 0.52, SOUND.meow);
+    mouth.connect(gain);
+    for (const [type, level] of [
+      ["sawtooth", 1],
+      ["triangle", 1.6],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(480 * pitch, at);
+      osc.frequency.linearRampToValueAtTime(720 * pitch, at + 0.16);
+      osc.frequency.linearRampToValueAtTime(430 * pitch, at + 0.52);
+      const share = ctx.createGain();
+      share.gain.value = level;
+      osc.connect(share).connect(mouth);
+      osc.start(at);
+      osc.stop(at + 0.56);
+    }
+  }
+
+  crunch(): void {
+    this.hiss(1900, 900, 0.07, SOUND.crunch);
+    this.hiss(1500, 700, 0.06, SOUND.crunch, 0.09);
+  }
+
+  win(): void {
+    [523, 659, 784, 1047, 784, 1047].forEach((hz, i) => {
+      this.tone("triangle", hz, hz, 0.34, SOUND.win, i * 0.13);
+    });
+  }
+
+  private envelope(
+    at: number,
+    attack: number,
+    length: number,
+    level: number,
+  ): GainNode {
+    const gain = this.ctx!.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(level, at + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    gain.connect(this.ctx!.destination);
+    return gain;
+  }
+
+  private tone(
+    type: OscillatorType,
+    from: number,
+    to: number,
+    length: number,
+    level: number,
+    wait = 0,
+  ): void {
+    const ctx = this.ctx;
+    if (!ctx || this.muted) {
+      return;
+    }
+    const at = ctx.currentTime + wait;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + length);
+    osc.connect(this.envelope(at, 0.012, length, level));
+    osc.start(at);
+    osc.stop(at + length + 0.02);
+  }
+
+  private hiss(
+    from: number,
+    to: number,
+    length: number,
+    level: number,
+    wait = 0,
+  ): void {
+    const ctx = this.ctx;
+    if (!ctx || this.muted) {
+      return;
+    }
+    const at = ctx.currentTime + wait;
+    const source = ctx.createBufferSource();
+    source.buffer = this.noise;
+    const low = ctx.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.setValueAtTime(from, at);
+    low.frequency.exponentialRampToValueAtTime(to, at + length);
+    source.connect(low).connect(this.envelope(at, 0.01, length, level));
+    source.start(at, Math.random() * 0.3);
+    source.stop(at + length + 0.02);
+  }
+}

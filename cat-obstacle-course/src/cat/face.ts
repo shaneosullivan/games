@@ -1,0 +1,264 @@
+import * as THREE from "three";
+import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import {JOINTS} from "./bones";
+import {EYE} from "./sculpt";
+
+/** The bits that are not fur: eyes and their lids, nose, mouth, whiskers, and
+ *  the collar with its bell. */
+export class Face {
+  /** Hung on the head bone. */
+  readonly head = new THREE.Group();
+  /** Hung on the neck bone. */
+  readonly collar = new THREE.Group();
+
+  private readonly lids: Array<THREE.Mesh> = [];
+  private readonly eyes: Array<THREE.Mesh> = [];
+  private readonly mouth: THREE.Mesh;
+  private readonly bell = new THREE.Group();
+
+  constructor() {
+    // Everything is placed where it is on the standing cat, and the group
+    // takes the bone's own place back off.
+    const [hx, hy, hz] = JOINTS.head.at;
+    const inner = new THREE.Group();
+    inner.position.set(-hx, -hy, -hz);
+    this.head.add(inner);
+
+    const glass = new THREE.MeshPhysicalMaterial({
+      map: irisTexture(),
+      roughness: 0.12,
+      clearcoat: 1,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 1.2,
+    });
+    const lidMat = new THREE.MeshStandardMaterial({
+      color: 0xd88a48,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+    });
+    const ball = new THREE.SphereGeometry(EYE.r, 32, 24);
+    // The picture is thrown straight onto the front of the eye.
+    const at = ball.attributes.position;
+    const uv = ball.attributes.uv;
+    for (let i = 0; i < at.count; i++) {
+      uv.setXY(
+        i,
+        0.5 + (at.getX(i) / EYE.r) * 0.5,
+        0.5 + (at.getY(i) / EYE.r) * 0.5,
+      );
+    }
+    const lidShape = new THREE.SphereGeometry(
+      EYE.r * 1.045,
+      28,
+      12,
+      0,
+      Math.PI * 2,
+      0,
+      Math.PI / 2,
+    );
+    for (const s of [-1, 1]) {
+      const socket = new THREE.Group();
+      socket.position.set(s * EYE.x, EYE.y, EYE.z);
+      // Turned out a little, as they are, and tipped up at the corners.
+      socket.rotation.set(-0.04, s * 0.3, s * 0.16);
+      const eye = new THREE.Mesh(ball, glass);
+      const lid = new THREE.Mesh(lidShape, lidMat);
+      const under = new THREE.Mesh(lidShape, lidMat);
+      under.rotation.x = Math.PI + 1.02;
+      socket.add(eye, lid, under);
+      inner.add(socket);
+      this.eyes.push(eye);
+      this.lids.push(lid);
+    }
+
+    const nose = new THREE.SphereGeometry(1, 20, 14);
+    const np = nose.attributes.position;
+    for (let i = 0; i < np.count; i++) {
+      // Wide at the top and narrow below: a little triangle, softened.
+      const y = np.getY(i);
+      np.setX(i, np.getX(i) * (0.62 + 0.38 * y));
+    }
+    nose.scale(0.026, 0.0175, 0.015);
+    nose.computeVertexNormals();
+    const noseMesh = new THREE.Mesh(
+      nose,
+      new THREE.MeshPhysicalMaterial({
+        color: 0xdb7f7c,
+        roughness: 0.38,
+        clearcoat: 0.5,
+        clearcoatRoughness: 0.35,
+      }),
+    );
+    noseMesh.position.set(0, 0.803, 0.686);
+    inner.add(noseMesh);
+
+    // The line under the nose, and the smile.
+    const line = (points: Array<[number, number, number]>, r: number) =>
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))),
+        12,
+        r,
+        6,
+      );
+    const smile = mergeGeometries([
+      line(
+        [
+          [0, 0.79, 0.69],
+          [0, 0.762, 0.688],
+        ],
+        0.0028,
+      ),
+      ...[-1, 1].map(s =>
+        line(
+          [
+            [0, 0.763, 0.688],
+            [s * 0.018, 0.747, 0.688],
+            [s * 0.042, 0.748, 0.674],
+            [s * 0.062, 0.766, 0.652],
+          ],
+          0.0028,
+        ),
+      ),
+    ]);
+    inner.add(
+      new THREE.Mesh(
+        smile,
+        new THREE.MeshStandardMaterial({color: 0x6b3526, roughness: 0.8}),
+      ),
+    );
+    this.mouth = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 18, 12),
+      new THREE.MeshStandardMaterial({color: 0x8c2f33, roughness: 0.5}),
+    );
+    this.mouth.position.set(0, 0.744, 0.668);
+    inner.add(this.mouth);
+
+    const whiskers: Array<THREE.BufferGeometry> = [];
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 6; i++) {
+        const up = (i % 3) * 0.013;
+        const back = Math.floor(i / 3) * 0.014;
+        const lift = ((i % 3) - 0.8) * 0.07;
+        whiskers.push(
+          line(
+            [
+              [s * (0.05 + back), 0.757 + up, 0.676 - back],
+              [s * 0.15, 0.768 + up + lift * 0.6, 0.692 - back],
+              [s * 0.265, 0.745 + up + lift * 1.3, 0.64 - back],
+            ],
+            0.0016,
+          ),
+        );
+      }
+    }
+    inner.add(
+      new THREE.Mesh(
+        mergeGeometries(whiskers),
+        new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.4}),
+      ),
+    );
+
+    this.makeCollar();
+    this.set(0, 0, 0, 0);
+  }
+
+  private makeCollar(): void {
+    const [x, y, z] = JOINTS.neck.at;
+    const ring = new THREE.Group();
+    ring.position.set(-x, 0.655 - y, 0.375 - z);
+    ring.rotation.x = Math.PI / 2 - 0.88;
+    const strap = new THREE.TorusGeometry(0.114, 0.017, 12, 48);
+    strap.scale(1, 1, 1.5);
+    const leather = new THREE.Mesh(
+      strap,
+      new THREE.MeshPhysicalMaterial({
+        color: 0x1379b8,
+        roughness: 0.45,
+        clearcoat: 0.3,
+      }),
+    );
+    leather.castShadow = true;
+    ring.add(leather);
+    const gold = new THREE.MeshStandardMaterial({
+      color: 0xffc23d,
+      metalness: 1,
+      roughness: 0.22,
+    });
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.03, 24, 18), gold);
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(0.03, 0.004, 8, 24),
+      gold,
+    );
+    band.rotation.x = Math.PI / 2;
+    this.bell.add(bell, band);
+    this.bell.position.set(0, 0.615 - y, 0.492 - z);
+    this.collar.add(ring, this.bell);
+  }
+
+  /**
+   * `shut` 0..1 for the lids, `open` 0..1 for the mouth, and where the eyes
+   * are looking. The bell swings by `swing`.
+   */
+  set(shut: number, open: number, lookX: number, swing: number): void {
+    for (const lid of this.lids) {
+      lid.rotation.x = -0.86 + shut * 1.7;
+    }
+    for (const eye of this.eyes) {
+      eye.rotation.y = lookX;
+    }
+    this.mouth.scale.set(0.026, 0.001 + open * 0.024, 0.02);
+    this.bell.rotation.z = swing;
+  }
+}
+
+/** A big green-gold iris with a soft-edged pupil and the light already in it:
+ *  the window behind the camera, wherever the cat is. */
+function irisTexture(): THREE.Texture {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d");
+  if (!g) {
+    throw new Error("no 2d context for the eyes");
+  }
+  const mid = size / 2;
+  g.fillStyle = "#2a1a10";
+  g.fillRect(0, 0, size, size);
+  const iris = g.createRadialGradient(mid, mid, 10, mid, mid, mid * 0.86);
+  iris.addColorStop(0, "#f2d64a");
+  iris.addColorStop(0.45, "#b9cf3f");
+  iris.addColorStop(0.8, "#5f9a35");
+  iris.addColorStop(1, "#1f3a16");
+  g.fillStyle = iris;
+  g.beginPath();
+  g.arc(mid, mid, mid * 0.86, 0, Math.PI * 2);
+  g.fill();
+  for (let i = 0; i < 150; i++) {
+    const a = (i / 150) * Math.PI * 2;
+    const r = mid * (0.5 + ((i * 37) % 30) / 100);
+    g.strokeStyle = i % 2 ? "rgba(255,240,140,.2)" : "rgba(30,60,10,.2)";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(mid + Math.cos(a) * 40, mid + Math.sin(a) * 40);
+    g.lineTo(mid + Math.cos(a) * r, mid + Math.sin(a) * r);
+    g.stroke();
+  }
+  g.shadowColor = "#0b0705";
+  g.shadowBlur = 10;
+  g.fillStyle = "#0b0705";
+  g.beginPath();
+  g.ellipse(mid, mid, mid * 0.33, mid * 0.56, 0, 0, Math.PI * 2);
+  g.fill();
+  g.shadowBlur = 0;
+  g.fillStyle = "rgba(255,255,255,.92)";
+  g.beginPath();
+  g.ellipse(mid - 26, mid - 38, 17, 21, 0.4, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "rgba(255,255,255,.4)";
+  g.beginPath();
+  g.ellipse(mid + 28, mid + 36, 9, 11, 0.4, 0, Math.PI * 2);
+  g.fill();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
