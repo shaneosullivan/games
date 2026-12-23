@@ -21,6 +21,8 @@ export function groundLight(
   pools: ReadonlyArray<{d0: number; d1: number}>,
   d0: number,
   d1: number,
+  /** The height of the floor it is for. */
+  floor: number,
 ): THREE.Mesh {
   const canvas = document.createElement("canvas");
   canvas.width = HOUSE.half * 2 * DETAIL;
@@ -35,7 +37,7 @@ export function groundLight(
 
   // Sunlight through each window, slanting in and leaning down the room.
   for (const {side, d} of windows) {
-    if (side < 0) {
+    if (side < 0 || d < d0 || d > d1) {
       // The sun is round on the right, and only comes in on that side.
       continue;
     }
@@ -79,7 +81,8 @@ export function groundLight(
   for (const s of solids) {
     // Not the walls between the rooms: they come and go, and this cannot.
     const wall = s.y1 >= 40 && s.z1 - s.z0 <= HOUSE.wallThick + 0.01;
-    if (s.y0 < 0.3 && !wall) {
+    const here = -s.z0 > d0 && -s.z1 < d1 && Math.abs(s.y0 - floor) < 0.3;
+    if (here && !wall) {
       dark(s.x0, s.x1, -s.z1, -s.z0, SPREAD, 0.62);
       dark(s.x0 - 0.05, s.x1 + 0.05, -s.z1 - 0.05, -s.z0 + 0.05, 0.16, 0.5);
     }
@@ -108,7 +111,7 @@ export function groundLight(
       polygonOffsetFactor: -2,
     }),
   );
-  mesh.position.set(0, 0.06, -(d0 + d1) / 2);
+  mesh.position.set(0, floor + 0.06, -(d0 + d1) / 2);
   mesh.renderOrder = 1;
   return mesh;
 }

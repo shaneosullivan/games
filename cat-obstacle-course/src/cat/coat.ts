@@ -155,8 +155,42 @@ float furNoise(vec3 p) {
     f.z);
 }`;
 
+/** A skin and the fur on it, both hung on the same bones. */
+export function dressInFur(
+  geo: THREE.BufferGeometry,
+  skeleton: THREE.Skeleton,
+  layers: number,
+  fine = 1,
+): Array<THREE.SkinnedMesh> {
+  const skin = new THREE.SkinnedMesh(geo, coatMaterial(false, fine));
+  skin.castShadow = true;
+  const shells = new THREE.InstancedBufferGeometry();
+  shells.index = geo.index;
+  for (const name of Object.keys(geo.attributes)) {
+    shells.setAttribute(name, geo.attributes[name]);
+  }
+  const heights = new Float32Array(layers);
+  for (let i = 0; i < layers; i++) {
+    heights[i] = (i + 1) / layers;
+  }
+  shells.setAttribute("shell", new THREE.InstancedBufferAttribute(heights, 1));
+  shells.instanceCount = layers;
+  const fur = new THREE.SkinnedMesh(shells, coatMaterial(true, fine));
+  for (const mesh of [skin, fur]) {
+    mesh.bind(skeleton, new THREE.Matrix4());
+    mesh.receiveShadow = true;
+    // Its bounds are those of the animal standing, and it does not stay so.
+    mesh.frustumCulled = false;
+  }
+  return [skin, fur];
+}
+
 /** The skin under the fur; and, with `shells`, the fur. */
-export function coatMaterial(shells: boolean): THREE.MeshStandardMaterial {
+export function coatMaterial(
+  shells: boolean,
+  /** For an animal sculpted at one size and drawn at another. */
+  fine = 1,
+): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.82,
@@ -197,9 +231,9 @@ export function coatMaterial(shells: boolean): THREE.MeshStandardMaterial {
         `#include <color_fragment>
          // Hairs finer than a pixel would only sparkle, so from far off they
          // give way to the coarser tufts, and those to a plain soft edge.
-         float hairPx = length(fwidth(vSkin));
-         float hair = mix(furNoise(vSkin * 260.0), 0.5, smoothstep(0.0025, 0.008, hairPx)) * 0.8
-           + mix(furNoise(vSkin * 75.0), 0.5, smoothstep(0.008, 0.024, hairPx)) * 0.27;
+         float hairPx = length(fwidth(vSkin)) * ${fine.toFixed(2)};
+         float hair = mix(furNoise(vSkin * ${(260 * fine).toFixed(1)}), 0.5, smoothstep(0.0025, 0.008, hairPx)) * 0.8
+           + mix(furNoise(vSkin * ${(75 * fine).toFixed(1)}), 0.5, smoothstep(0.008, 0.024, hairPx)) * 0.27;
          ${
            shells
              ? `float hairEdge = vShell * 0.86 + 0.1;
@@ -228,6 +262,6 @@ export function coatMaterial(shells: boolean): THREE.MeshStandardMaterial {
          ${shells ? "gl_FragColor.a = diffuseColor.a;" : ""}`,
       );
   };
-  mat.customProgramCacheKey = () => (shells ? "cat-fur" : "cat-skin");
+  mat.customProgramCacheKey = () => `${shells ? "fur" : "skin"}-${fine}`;
   return mat;
 }

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import {JOINTS, LEGS, makeSkeleton, type Skeleton, TAIL_BONES} from "./bones";
-import {coatMaterial, FUR_LAYERS, growCoat} from "./coat";
+import {dressInFur, FUR_LAYERS, growCoat} from "./coat";
 import {Face} from "./face";
+import {type Leg, makeLegs, reachPaw} from "./legs";
 import {sculpt} from "./sculpt";
 
 const TAU = Math.PI * 2;
@@ -24,6 +25,8 @@ export interface Doing {
   dazed: boolean;
   eating: boolean;
   sinking: boolean;
+  /** Going up a curtain, claws in. */
+  climbing: boolean;
   /** Which way, from straight ahead, the thing it is interested in is; and
    *  null when there is nothing. */
   interest: number | null;
@@ -98,21 +101,6 @@ const SIT_AFTER = 2.6;
 const WASH_AFTER = 5.5;
 const WASH_FOR = 4;
 
-/** Angle of a direction hanging down, positive toward the tail: the same
- *  sense a turn about x has. */
-const hang = (y: number, z: number): number => Math.atan2(-z, -y);
-
-interface Leg {
-  bones: Array<THREE.Bone>;
-  parent: "chest" | "hips";
-  /** The first joint from its parent bone. */
-  socket: THREE.Vector3;
-  lengths: [number, number, number];
-  rest: [number, number, number];
-  /** Which way the middle joint bends: elbows back, knees forward. */
-  bend: 1 | -1;
-}
-
 export class Rig {
   readonly group = new THREE.Group();
 
@@ -128,6 +116,8 @@ export class Rig {
   private daze = 0;
   private munch = 0;
   private swim = 0;
+  private cling = 0;
+  private reachUp = 0;
   private sit = 0;
   private wash = 0;
   private still = 0;
@@ -142,63 +132,18 @@ export class Rig {
   private readonly swish: Array<number> = [];
 
   constructor() {
-    this.skeleton = makeSkeleton();
+    this.skeleton = makeSkeleton(JOINTS);
     const {root, bones, skeleton} = this.skeleton;
     this.group.add(root);
 
     const geo = sculpt();
     growCoat(geo);
-    const skin = new THREE.SkinnedMesh(geo, coatMaterial(false));
-    skin.bind(skeleton, new THREE.Matrix4());
-    skin.castShadow = skin.receiveShadow = true;
-    // Its bounds are those of the standing cat, and it does not stay standing.
-    skin.frustumCulled = false;
-
-    const shells = new THREE.InstancedBufferGeometry();
-    shells.index = geo.index;
-    for (const name of Object.keys(geo.attributes)) {
-      shells.setAttribute(name, geo.attributes[name]);
-    }
-    const heights = new Float32Array(FUR_LAYERS);
-    for (let i = 0; i < FUR_LAYERS; i++) {
-      heights[i] = (i + 1) / FUR_LAYERS;
-    }
-    shells.setAttribute(
-      "shell",
-      new THREE.InstancedBufferAttribute(heights, 1),
-    );
-    shells.instanceCount = FUR_LAYERS;
-    const fur = new THREE.SkinnedMesh(shells, coatMaterial(true));
-    fur.bind(skeleton, new THREE.Matrix4());
-    fur.receiveShadow = true;
-    fur.frustumCulled = false;
-    this.group.add(skin, fur);
+    this.group.add(...dressInFur(geo, skeleton, FUR_LAYERS));
 
     bones.head.add(this.face.head);
     bones.neck.add(this.face.collar);
 
-    this.legs = LEGS.map(name => {
-      const at = [0, 1, 2, 3].map(i => JOINTS[`${name}${i}`].at);
-      const fore = name[0] === "F";
-      const parent = fore ? "chest" : "hips";
-      const from = JOINTS[parent].at;
-      const seg = (i: number): [number, number] => [
-        at[i + 1][1] - at[i][1],
-        at[i + 1][2] - at[i][2],
-      ];
-      return {
-        bones: [0, 1, 2, 3].map(i => bones[`${name}${i}`]),
-        parent,
-        socket: new THREE.Vector3(
-          at[0][0] - from[0],
-          at[0][1] - from[1],
-          at[0][2] - from[2],
-        ),
-        lengths: [0, 1, 2].map(i => Math.hypot(...seg(i))) as Leg["lengths"],
-        rest: [0, 1, 2].map(i => hang(...seg(i))) as Leg["rest"],
-        bend: fore ? 1 : -1,
-      };
-    });
+    this.legs = makeLegs(JOINTS, bones);
     for (let i = 0; i < TAIL_BONES; i++) {
       this.swish.push(0);
     }
@@ -206,6 +151,7 @@ export class Rig {
 
   reset(): void {
     this.speed = this.lean = this.air = this.daze = this.munch = this.swim = 0;
+    this.cling = 0;
     this.sit = this.wash = this.still = this.look = 0;
     this.dip = this.dipSpeed = this.shaking = this.meowing = 0;
   }
@@ -241,6 +187,9 @@ export class Rig {
     this.daze += ((doing.dazed ? 1 : 0) - this.daze) * ease(14);
     this.munch += ((doing.eating ? 1 : 0) - this.munch) * ease(6);
     this.swim += ((doing.sinking ? 1 : 0) - this.swim) * ease(9);
+    this.cling += ((doing.climbing ? 1 : 0) - this.cling) * ease(14);
+    // Paw over paw, as fast as it is going up.
+    this.reachUp += Math.abs(doing.rising) * this.cling * dt * 5;
     this.lean += (doing.turning - this.lean) * ease(9);
     this.shaking = Math.max(0, this.shaking - dt);
     this.meowing = Math.max(0, this.meowing - dt);
@@ -259,6 +208,7 @@ export class Rig {
     blend(pose, this.sitting(), this.sit);
     blend(pose, this.flying(doing.rising), this.air);
     blend(pose, this.eatingPose(), this.munch);
+    blend(pose, this.clinging(), this.cling);
     blend(pose, this.paddling(), this.swim);
     blend(pose, this.startled(), this.daze);
     pose.y += this.dip * (1 - this.air);
@@ -424,6 +374,28 @@ export class Rig {
     return p;
   }
 
+  /** Flat against something upright, hauling itself up it. */
+  private clinging(): Pose {
+    const p = standing();
+    p.y = 0.1;
+    p.z = 0.1;
+    p.hips = -1.2;
+    p.spine = -0.05;
+    p.neck = 0.35;
+    p.head = 0.3;
+    p.roll = Math.sin(this.reachUp) * 0.08;
+    p.tail = 0.35;
+    p.curl = 0.06;
+    LEGS.forEach((_, i) => {
+      const fore = i < 2;
+      const go = Math.sin(this.reachUp + WALK[i] * TAU);
+      p.paws[i * 3] = (fore ? 1.12 : 0.28) + go * 0.13;
+      p.paws[i * 3 + 1] = 0.27;
+      p.paws[i * 3 + 2] = -1.25;
+    });
+    return p;
+  }
+
   /** Under water: bottom first, nose up, and all four paws going round. */
   private paddling(): Pose {
     const p = standing();
@@ -468,9 +440,6 @@ export class Rig {
     hips: new THREE.Matrix4(),
     chest: new THREE.Matrix4(),
   };
-  private readonly socket = new THREE.Vector3();
-  private readonly parentTurn = new THREE.Quaternion();
-  private readonly want = new THREE.Quaternion();
 
   private apply(p: Pose, dt: number, doing: Doing): void {
     const {bones} = this.skeleton;
@@ -528,7 +497,8 @@ export class Rig {
       .multiply(bones.spine.matrix)
       .multiply(bones.chest.matrix);
     this.legs.forEach((leg, i) => {
-      this.reach(leg, i, p.paws[i * 3], p.paws[i * 3 + 1], p.paws[i * 3 + 2]);
+      const [y, z, tip] = p.paws.slice(i * 3, i * 3 + 3);
+      reachPaw(leg, this.matrix[leg.parent], y, z, tip);
     });
 
     this.nextBlink -= dt;
@@ -579,45 +549,4 @@ export class Rig {
     const upright = smooth(0.5, 0.9, p.tail) * (1 - this.sit);
     return upright * (i < 4 ? 0.1 : -0.2);
   }
-
-  /** Puts a paw somewhere, and works the joints out backwards from it. */
-  private reach(
-    leg: Leg,
-    index: number,
-    pawY: number,
-    pawZ: number,
-    tip: number,
-  ): void {
-    const matrix = this.matrix[leg.parent];
-    this.socket.copy(leg.socket).applyMatrix4(matrix);
-    const foot = leg.rest[2] + tip;
-    const [a, b, c] = leg.lengths;
-    // Where the ankle must be, for the foot to be tipped like that.
-    const y = REST_PAWS[index][1] + pawY + Math.cos(foot) * c - this.socket.y;
-    const z = pawZ + Math.sin(foot) * c - this.socket.z;
-    const far = Math.max(
-      Math.abs(a - b) + 0.004,
-      Math.min(a + b - 0.002, Math.hypot(y, z)),
-    );
-    const line = hang(y, z);
-    const open = Math.acos((a * a + far * far - b * b) / (2 * a * far));
-    const upper = line + leg.bend * open;
-    // From the middle joint on to the ankle.
-    const ey = -Math.cos(line) * far + Math.cos(upper) * a;
-    const ez = -Math.sin(line) * far + Math.sin(upper) * a;
-    const lower = hang(ey, ez);
-
-    const turnA = upper - leg.rest[0];
-    const turnB = lower - leg.rest[1];
-    const turnC = foot - leg.rest[2];
-    this.parentTurn.setFromRotationMatrix(matrix).invert();
-    this.want.setFromAxisAngle(ACROSS, turnA);
-    leg.bones[0].quaternion.multiplyQuaternions(this.parentTurn, this.want);
-    leg.bones[1].quaternion.setFromAxisAngle(ACROSS, turnB - turnA);
-    leg.bones[2].quaternion.setFromAxisAngle(ACROSS, turnC - turnB);
-    // The toes stay flat until the foot is well off the floor.
-    leg.bones[3].quaternion.setFromAxisAngle(ACROSS, -turnC * 0.75);
-  }
 }
-
-const ACROSS = new THREE.Vector3(1, 0, 0);

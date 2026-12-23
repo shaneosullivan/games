@@ -26,6 +26,12 @@ export const CAT = {
   /** In the air: enough to correct a jump, not enough to turn it round. */
   airAccel: 24,
   turnRate: 14,
+  /** Up a curtain; and back down it, when nobody is pushing. */
+  climb: 3,
+  slip: 0.7,
+  /** Seconds to get its breath at the top, still pushing forward or not: a
+   *  beam is narrow, and it was all too easy to run straight off it. */
+  breath: 0.45,
   /** Tops out at jump² / 2·gravity = 1.96 units, and is in the air 0.78s — so
    *  a running jump covers about 4.7 on the flat. Every height and gap in
    *  house.ts is set against those two numbers. */
@@ -40,6 +46,19 @@ export const CAT = {
   stepUp: 0.35,
 } as const;
 
+/** The bed and the sofa. Bouncy to land on, and only just worth more than the
+ *  floor to jump off: 12% higher, so nothing can be skipped by it. */
+export const SPRINGS = {
+  /** The share of a fall that comes back, and the most that ever does. */
+  back: 0.36,
+  most: 3.8,
+  /** Falls slower than this just settle. */
+  least: 2.4,
+  boost: 1.06,
+  /** Seconds into a bounce that a jump still counts as off the bed. */
+  grace: 0.24,
+} as const;
+
 export const BUMP = {
   /** How hard a vacuum, a ball of wool or the train shoves you. */
   push: 9,
@@ -48,6 +67,9 @@ export const BUMP = {
    *  the second is longer so you always get a chance to walk away. */
   dazed: 0.32,
   rest: 1,
+  /** Standing on something that hurts: up and off it again. */
+  yelp: 7,
+  hop: 7,
   /** How quickly the shove dies away. */
   fade: 5,
 } as const;
@@ -79,8 +101,16 @@ export const CAMERA = {
   minHorizontalFov: 46,
   near: 0.1,
   far: 90,
-  back: 6.3,
-  up: 4.5,
+  /** How far off it is, and how high up it goes to look down: radians above
+   *  level. Dragging changes the second between these two. */
+  away: 7.74,
+  pitch: 0.62,
+  lowest: 0.16,
+  highest: 1.3,
+  /** Radians for each pixel of a drag. */
+  drag: 0.0065,
+  /** Kept this far in from the walls when it is walked round the cat. */
+  offWall: 0.5,
   /** How far in front of the cat it looks. */
   ahead: 3,
   /** Follows sideways less than fully, and never through a side wall. */
@@ -104,6 +134,60 @@ export const PACE = {
   sharpest: 2,
   softest: 1,
 } as const;
+
+/** The dog, in units and seconds. */
+export const DOG = {
+  /** How much bigger it is drawn than it was sculpted. */
+  size: 2.4,
+  trot: 3.6,
+  /** Faster than the cat can run. There is no getting away on the floor. */
+  run: 8.6,
+  accel: 26,
+  turn: 5.5,
+  sitAfter: 0.9,
+  /** How high above the floor is still not out of reach. */
+  reachUp: 1.5,
+  catch: 2.5,
+  /** From the middle of the dog to the middle of the cat it is licking. */
+  beside: 1.95,
+  /** Seconds of being licked. */
+  lickFor: 1.9,
+  /** Keeps its nose out of the walls, the gates and the scratching post. */
+  side: 5.2,
+  fromGate: 1.6,
+  around: 1.5,
+  /** Seconds between lots of barking, and how far off it hears a cat. */
+  barkEvery: 2.6,
+  hears: 11,
+} as const;
+
+/** The cake on the kitchen worktop. */
+export const CAKE = {
+  slices: 6,
+  tall: 0.6,
+  /** From the middle of it to the middle of a cat that can smell it. */
+  reach: 1.15,
+  /** Seconds a slice. */
+  bite: 0.42,
+} as const;
+
+/** Mice. The cat does 6: a fresh mouse gets away and a tired one does not. */
+export const MOUSE = {
+  size: 1.5,
+  fast: 7.6,
+  tired: 3.6,
+  /** Seconds of running until it is worn out, and to get its breath back. */
+  lasts: 3.4,
+  rest: 5,
+  /** Just scurrying about. */
+  potter: 2.2,
+  hears: 5.6,
+  half: 0.3,
+  catch: 0.85,
+} as const;
+
+/** Every cat has nine. */
+export const LIVES = 9;
 
 export const SHADOW = {
   mapSize: 2048,
@@ -152,4 +236,8 @@ export const SOUND = {
   meow: 0.13,
   win: 0.15,
   crunch: 0.12,
+  bark: 0.5,
+  squeak: 0.08,
+  claws: 0.05,
+  lick: 0.09,
 } as const;

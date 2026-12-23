@@ -14,7 +14,7 @@ import {BONE_NAMES, JOINTS, LEGS, TAIL_BONES, TAIL_STEP} from "./bones";
  * bones move which bit of skin.
  */
 
-interface Shape {
+export interface Shape {
   bone: number;
   /** How widely it melts into its neighbours. */
   blend: number;
@@ -22,9 +22,9 @@ interface Shape {
 }
 
 /** How fine the skin is, in units. */
-const CELL = 0.0125;
-const MIN = [-0.36, -0.03, -1.36] as const;
-const MAX = [0.36, 1.26, 0.86] as const;
+const CAT_CELL = 0.0125;
+const CAT_MIN: P = [-0.36, -0.03, -1.36];
+const CAT_MAX: P = [0.36, 1.26, 0.86];
 /** How far a bone's pull on the skin reaches past its own shape. */
 const SKIN_SOFTNESS = 0.022;
 
@@ -33,9 +33,9 @@ const SKIN_SOFTNESS = 0.022;
 const hyp = (a: number, b: number, c = 0): number =>
   Math.sqrt(a * a + b * b + c * c);
 
-type P = readonly [number, number, number];
+export type P = readonly [number, number, number];
 
-function capsule(a: P, b: P, ra: number, rb: number): Shape["distance"] {
+export function capsule(a: P, b: P, ra: number, rb: number): Shape["distance"] {
   const bx = b[0] - a[0];
   const by = b[1] - a[1];
   const bz = b[2] - a[2];
@@ -49,7 +49,7 @@ function capsule(a: P, b: P, ra: number, rb: number): Shape["distance"] {
   };
 }
 
-function egg(c: P, r: P, tilt = 0): Shape["distance"] {
+export function egg(c: P, r: P, tilt = 0): Shape["distance"] {
   const cos = Math.cos(tilt);
   const sin = Math.sin(tilt);
   return (x, y, z) => {
@@ -157,28 +157,48 @@ function shapes(): Array<Shape> {
 /** Where each eye is, and how big. The skull is hollowed out to seat it. */
 export const EYE = {x: 0.079, y: 0.858, z: 0.596, r: 0.06} as const;
 
+export interface Eye {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+
 const smin = (a: number, b: number, k: number): number => {
   const h = Math.max(0, k - Math.abs(a - b)) / k;
   return Math.min(a, b) - h * h * k * 0.25;
 };
 
-function field(list: ReadonlyArray<Shape>) {
+function field(list: ReadonlyArray<Shape>, eye: Eye) {
   return (x: number, y: number, z: number): number => {
     let d = 1e3;
     for (const s of list) {
       d = smin(d, s.distance(x, y, z), s.blend);
     }
     const socket =
-      hyp(Math.abs(x) - EYE.x, y - EYE.y, z - EYE.z) - EYE.r * 1.01;
+      hyp(Math.abs(x) - eye.x, y - eye.y, z - eye.z) - eye.r * 1.01;
     return Math.max(d, -socket);
   };
 }
 
-/** The skin, still bare: position, normal, triangles, and which bones have
- *  hold of each point. */
+/** The cat's skin, still bare. */
 export function sculpt(): THREE.BufferGeometry {
-  const list = shapes();
-  const dist = field(list);
+  return drawSkin(shapes(), BONE_NAMES.length, EYE, CAT_CELL, CAT_MIN, CAT_MAX);
+}
+
+/** A skin round any set of shapes: position, normal, triangles, and which
+ *  bones have hold of each point. `cell` is how fine, and the box from MIN to
+ *  MAX has to have the whole animal in it. */
+export function drawSkin(
+  list: ReadonlyArray<Shape>,
+  boneCount: number,
+  eye: Eye,
+  CELL: number,
+  MIN: P,
+  MAX: P,
+  softness = SKIN_SOFTNESS,
+): THREE.BufferGeometry {
+  const dist = field(list, eye);
   const nx = Math.ceil((MAX[0] - MIN[0]) / CELL);
   const ny = Math.ceil((MAX[1] - MIN[1]) / CELL);
   const nz = Math.ceil((MAX[2] - MIN[2]) / CELL);
@@ -298,7 +318,7 @@ export function sculpt(): THREE.BufferGeometry {
   const normal = new Float32Array(count * 3);
   const skinIndex = new Uint16Array(count * 4);
   const skinWeight = new Float32Array(count * 4);
-  const pull = new Float32Array(BONE_NAMES.length);
+  const pull = new Float32Array(boneCount);
   const e = 0.004;
   for (let i = 0; i < count; i++) {
     let x = pos[i * 3];
@@ -336,7 +356,7 @@ export function sculpt(): THREE.BufferGeometry {
       nearest = Math.min(nearest, d);
     }
     list.forEach((s, n) => {
-      const w = Math.exp(-(each[n] - nearest) / SKIN_SOFTNESS);
+      const w = Math.exp(-(each[n] - nearest) / softness);
       pull[s.bone] = Math.max(pull[s.bone], w);
     });
     const best = [...pull.keys()].sort((a, b) => pull[b] - pull[a]).slice(0, 4);

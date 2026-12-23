@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BUMP, CAT, HOUSE, SPLASH} from "../config";
+import {BUMP, CAT, HOUSE, SPLASH, SPRINGS} from "../config";
 import {Rig} from "../cat/rig";
 import {House, type Pool} from "../world/house";
 import type {Solid} from "../world/kit";
@@ -34,6 +34,10 @@ function softSpot(): THREE.Texture {
 /** What happened to it this step, for the game to make a noise about. */
 export interface CatEvents {
   jumped: boolean;
+  /** Has trodden on something it should not have. */
+  hurt: boolean;
+  /** Has its claws in a curtain. */
+  climbing: boolean;
   landed: boolean;
   bumped: boolean;
 }
@@ -65,6 +69,11 @@ export class Cat {
   private rest = 0;
   /** How far it still has to be seen climbing. */
   private climb = 0;
+  private breath = 0;
+  /** What it last landed on was a mattress. */
+  private sprung = false;
+  /** The curtain it has its claws in. */
+  private cloth: Solid | null = null;
 
   readonly rig = new Rig();
   /** A dark spot straight below, so you can see where you will come down. */
@@ -90,12 +99,14 @@ export class Cat {
   place(x: number, y: number, d: number): void {
     this.position.set(x, y, -d);
     this.prev.copy(this.position);
-    this.spot.position.set(x, 0.075, -d);
+    this.spot.position.set(x, House.floorAt(d) + 0.075, -d);
     this.velocity.set(0, 0, 0);
     this.heading = this.prevHeading = Math.PI;
-    this.grounded = y <= 0;
-    this.standingOn = null;
+    const floor = House.floorAt(d);
+    this.grounded = y <= floor;
+    this.standingOn = this.cloth = null;
     this.sinceGround = this.grounded ? 0 : 1;
+    this.breath = 0;
     this.wanted = this.dazed = this.rest = this.climb = 0;
     this.eating = this.sinking = false;
     this.group.rotation.y = this.heading;
@@ -105,6 +116,21 @@ export class Cat {
 
   askJump(): void {
     this.wanted = CAT.remember;
+  }
+
+  /** The dog has got it. It is only being licked, but it does not know that. */
+  pounced(): void {
+    this.velocity.set(0, 0, 0);
+    this.cloth = null;
+    this.dazed = 1;
+  }
+
+  /** Turns to look at something it is standing next to. */
+  face(what: THREE.Vector3): void {
+    this.velocity.set(0, 0, 0);
+    const p = this.position;
+    const to = Math.atan2(what.x - p.x, what.z - p.z);
+    this.heading += shortest(this.heading, to) * 0.2;
   }
 
   /** For when the game has hold of it: nothing moves between two steps. */
@@ -152,7 +178,13 @@ export class Cat {
     movers: ReadonlyArray<Mover>,
   ): CatEvents {
     this.hold();
-    const events = {jumped: false, landed: false, bumped: false};
+    const events = {
+      jumped: false,
+      hurt: false,
+      climbing: false,
+      landed: false,
+      bumped: false,
+    };
     const p = this.position;
     const v = this.velocity;
     this.wanted = Math.max(0, this.wanted - dt);
@@ -170,8 +202,10 @@ export class Cat {
       v.z *= keep;
     } else {
       const rate = (this.grounded ? CAT.accel : CAT.airAccel) * dt;
-      const ax = wx * CAT.speed - v.x;
-      const az = wz * CAT.speed - v.z;
+      // Just enough to be on top of it, until it has its breath back.
+      const speed = this.breath > 0 ? 1.6 : CAT.speed;
+      const ax = wx * speed - v.x;
+      const az = wz * speed - v.z;
       const gap = Math.hypot(ax, az);
       const share = gap > rate ? rate / gap : 1;
       v.x += ax * share;
@@ -184,14 +218,25 @@ export class Cat {
 
     this.sinceGround = this.grounded ? 0 : this.sinceGround + dt;
     if (this.wanted > 0 && this.sinceGround < CAT.coyote && !this.dazed) {
-      v.y = CAT.jump;
+      v.y = CAT.jump * (this.sprung ? SPRINGS.boost : 1);
+      this.sprung = false;
       this.wanted = 0;
       // Used up, or a second press inside the coyote time jumps off nothing.
       this.sinceGround = CAT.coyote;
       this.grounded = false;
       events.jumped = true;
     }
-    v.y -= CAT.gravity * dt;
+    this.breath = Math.max(0, this.breath - dt);
+    const held = this.cloth;
+    this.cloth = this.grab(solids, wz);
+    if (held && !this.cloth && p.y > held.y1 - 0.5) {
+      this.breath = CAT.breath;
+    }
+    if (this.cloth) {
+      this.haul(wz);
+    } else {
+      v.y -= CAT.gravity * dt;
+    }
 
     // Things that move may have moved into it: they shove or nudge it aside.
     for (const s of solids) {
@@ -208,8 +253,9 @@ export class Cat {
         const dx = p.x - m.x;
         const dz = p.z + m.d;
         const near = m.radius + CAT.half * 0.7;
-        const over = p.y - m.radius * 2;
-        if (Math.hypot(dx, dz) < near && over < 0) {
+        const over = p.y > m.y + m.radius * 2;
+        const under = p.y + CAT.height < m.y;
+        if (Math.hypot(dx, dz) < near && !over && !under) {
           events.bumped = this.shove(m.x, -m.d) || events.bumped;
         }
       }
@@ -228,7 +274,7 @@ export class Cat {
     const before = this.grounded;
     this.grounded = false;
     this.standingOn = null;
-    let floor = 0;
+    let floor = House.floorAt(-p.z);
     for (const s of solids) {
       if (!this.above(s)) {
         continue;
@@ -253,12 +299,58 @@ export class Cat {
         events.landed = true;
         this.rig.land(-v.y);
       }
+      const fall = -v.y;
       v.y = 0;
       this.grounded = true;
+      this.sprung = !!this.standingOn?.springs;
+      if (this.sprung && !before && fall > SPRINGS.least) {
+        v.y = Math.min(SPRINGS.most, fall * SPRINGS.back);
+        this.grounded = false;
+        this.standingOn = null;
+        // Going up again already, but a jump now is still a jump off the bed.
+        this.sinceGround = -SPRINGS.grace;
+      }
+      if (this.standingOn?.hurts && this.rest === 0) {
+        events.hurt = true;
+        this.yelp(this.standingOn);
+      }
     }
     this.spot.position.set(p.x, floor + 0.075, p.z);
 
+    events.climbing = this.cloth !== null;
     return events;
+  }
+
+  /** Is there a curtain right in front of it to hold on to? Pulling away
+   *  lets go. */
+  private grab(solids: ReadonlyArray<Solid>, wz: number): Solid | null {
+    const p = this.position;
+    if (this.grounded || wz > 0.4 || this.dazed > 0) {
+      return null;
+    }
+    const gap = (s: Solid): number => p.z - CAT.half - s.z1;
+    return (
+      solids.find(
+        s =>
+          s.climbs &&
+          p.x > s.x0 &&
+          p.x < s.x1 &&
+          Math.abs(gap(s)) < 0.06 &&
+          p.y < s.y1 &&
+          p.y + CAT.height > s.y0,
+      ) ?? null
+    );
+  }
+
+  /** Up it, or slowly back down. A press of the button is a bound. */
+  private haul(wz: number): void {
+    const v = this.velocity;
+    v.y = wz < -0.2 ? CAT.climb : -CAT.slip;
+    if (this.wanted > 0) {
+      v.y = CAT.climb * 2;
+    }
+    v.x *= 0.7;
+    this.heading += shortest(this.heading, Math.PI) * 0.3;
   }
 
   private above(s: Solid): boolean {
@@ -313,6 +405,18 @@ export class Cat {
   }
 
   /** Knocked away from a point. Says whether it counted. */
+  /** Straight up, and off whichever side of it is nearer. */
+  private yelp(s: Solid): void {
+    const p = this.position;
+    const near = p.z - s.z0 < s.z1 - p.z ? -1 : 1;
+    this.velocity.set(0, BUMP.hop, near * BUMP.yelp);
+    this.grounded = false;
+    this.standingOn = null;
+    this.dazed = BUMP.dazed;
+    this.rest = BUMP.rest;
+    this.sinceGround = CAT.coyote;
+  }
+
   private shove(fromX: number, fromZ: number): boolean {
     if (this.rest > 0) {
       return false;
@@ -367,6 +471,7 @@ export class Cat {
       dazed: this.dazed > 0,
       eating: this.eating,
       sinking: this.sinking,
+      climbing: this.cloth !== null,
       interest: look,
     });
   }

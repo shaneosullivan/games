@@ -2,7 +2,8 @@
 
 It is dinner time, and the bowl is on the other side of the house. Get the cat
 there: over the bed, past the robot vacuums, across the flooded kitchen, over
-the bath on rubber ducks, through the playroom and up the blocks.
+the bath on rubber ducks, over a wall of toy bricks, up the stairs, along the
+roof beams above a very friendly dog, and through the TV room.
 
 A touch-native 3D web game. TypeScript + Three.js + Vite, built to one
 self-contained `index.html` and published by the gallery in the repo root.
@@ -13,10 +14,17 @@ code; there are no model, picture or sound files.
 
 - **Thumbstick** (or arrows / WASD) — run. Push it a little to walk.
 - **Jump** (or space).
+- **Drag** anywhere else to look round the cat. Up on the stick is always away
+  from you, whichever way that is.
+- **Curtain** — jump at it and keep pushing to climb.
 
-Bumping into something that moves shoves you. Falling in water puts you back on
-the last dry floor. There are twenty treats, one of them somewhere you have to
-think about. Leave the cat alone and it sits down, and then it has a wash.
+A cat has nine lives. Being knocked by something, landing in water or treading on
+something hot or spiky costs one; water puts you back at the edge you fell from.
+Lose all nine, or let the dog get you, and it is back to the beginning.
+
+There are fishy treats and mice to catch along the way, and a cake in the
+kitchen that is there to be eaten. None of them are needed to finish. Leave the
+cat alone and it sits down, and then it has a wash.
 
 ## Commands
 
@@ -40,12 +48,15 @@ src/
     sculpt.ts        the body, as soft shapes with one skin drawn round them
     coat.ts          colours, stripes, and the fur
     face.ts          eyes, lids, nose, whiskers, collar
-    rig.ts           every pose, and the legs worked back from the paws
-  entities/        the cat as a thing that collides; the treats; the feeder
+    legs.ts          joints worked back from where a paw is (the dog's too)
+    rig.ts           every pose
+  dog/             the same for the dog: body, face, rig
+  entities/        the cat and the dog as things that move; mice, treats, cake,
+                   the television, the feeder
   world/
     house.ts         the rooms, the furniture, and what is solid
     books.ts         the bookcase, and what a cat reads
-    movers.ts        vacuums, tray, ducks, wool, train
+    movers.ts        vacuums, tray, ducks, wool, train, balls, cars
     ground.ts        soft shading where furniture meets the floor
     kit.ts           collects painted shapes into one mesh
   render/          the stage, and what things are made of
@@ -60,10 +71,16 @@ Things that have to stay true, most of them because they once were not:
   `world/` is placed by x and d, with y its _underside_.
 - **What you see and what you hit are separate.** A piece of furniture is drawn
   with `k.box(...)` and made solid with `this.block(...)`, next to each other.
-  Move one and move the other.
+  Move one and move the other. Nothing may be drawn that can be walked
+  through; only bubbles, rugs and spilt popcorn are left out on purpose.
+- **There are two floors.** Upstairs is `UPSTAIRS` high. A room gives its own
+  height (`floor0`), and both the kit and `block` count from it; `TREATS`,
+  `MICE` and movers are given in heights from the ground.
+- **A solid can be more than solid**: `climbs` (a curtain), `springs` (a
+  mattress), `hurts` (a hob, a plug, small bricks), `shoves` (a vacuum).
 - **Heights and gaps are set against `CAT.jump`.** A jump clears 1.96 units and
-  the cat pulls itself up another 0.35, so 2.3 is a wall. The playroom blocks
-  and the worktops rely on that.
+  the cat pulls itself up another 0.35, so 2.3 is a wall. The playroom bricks,
+  the worktops and the stair gates rely on that.
 - **The paws lead and the legs follow.** A pose says where each paw is; the
   joints are solved from it. On the ground a paw moves back exactly as fast as
   the cat moves forward, so it does not slide — which is why speed is divided
@@ -74,6 +91,8 @@ Things that have to stay true, most of them because they once were not:
   to go on after it. The other way round, everything loses its grain.
 - **A door wall vanishes once the cat is through it**, since the camera is
   still on the far side. A hole just around the cat would hide the next room.
+- **`LookAround` is made after the stick**, because a finger the stick has taken
+  is one whose default it has prevented, and it can only see that second.
 - **The first frame can be stamped before the loop started.** `loop.ts` never
   passes on a negative frame.
 

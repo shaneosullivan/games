@@ -1,6 +1,10 @@
 import * as THREE from "three";
 
-type V3 = readonly [number, number, number];
+export type V3 = readonly [number, number, number];
+
+/** Each joint by name: where it is on the standing animal, and what it hangs
+ *  from. */
+export type Joints = Record<string, {at: V3; parent: string | null}>;
 
 /**
  * The cat's skeleton, standing square with its tail straight out behind.
@@ -11,7 +15,7 @@ type V3 = readonly [number, number, number];
  * Nothing is rotated at rest, which keeps every rotation later on a plain
  * turn about the cat's own axes.
  */
-export const JOINTS: Record<string, {at: V3; parent: string | null}> = {
+export const JOINTS: Joints = {
   hips: {at: [0, 0.55, -0.3], parent: null},
   spine: {at: [0, 0.57, -0.08], parent: "hips"},
   chest: {at: [0, 0.56, 0.14], parent: "spine"},
@@ -65,13 +69,14 @@ export interface Skeleton {
   skeleton: THREE.Skeleton;
 }
 
-export function makeSkeleton(): Skeleton {
+export function makeSkeleton(joints: Joints): Skeleton {
+  const names = Object.keys(joints);
   const bones: Record<string, THREE.Bone> = {};
-  for (const name of BONE_NAMES) {
-    const {at, parent} = JOINTS[name];
+  for (const name of names) {
+    const {at, parent} = joints[name];
     const bone = new THREE.Bone();
     bone.name = name;
-    const from = parent ? JOINTS[parent].at : [0, 0, 0];
+    const from = parent ? joints[parent].at : [0, 0, 0];
     bone.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
     bones[name] = bone;
     if (parent) {
@@ -79,15 +84,15 @@ export function makeSkeleton(): Skeleton {
     }
   }
   // The rest pose is only shifted, never turned, so undoing it is a shift.
-  const inverses = BONE_NAMES.map(name => {
-    const [x, y, z] = JOINTS[name].at;
+  const inverses = names.map(name => {
+    const [x, y, z] = joints[name].at;
     return new THREE.Matrix4().makeTranslation(-x, -y, -z);
   });
   return {
     root: bones.hips,
     bones,
     skeleton: new THREE.Skeleton(
-      BONE_NAMES.map(n => bones[n]),
+      names.map(n => bones[n]),
       inverses,
     ),
   };

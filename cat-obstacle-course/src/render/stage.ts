@@ -61,11 +61,11 @@ export class Stage {
 
   /** Steep, so a jumping cat's shadow stays nearly underneath it: that is how
    *  you see where you are going to land. */
-  followSun(x: number, z: number): void {
+  followSun(x: number, z: number, floor = 0): void {
     // Whole units, or the edges of every shadow shimmer as the box slides.
     const at = Math.round(z - 5);
-    this.sun.target.position.set(Math.round(x * 0.5), 0, at);
-    this.sun.position.set(this.sun.target.position.x + 7, 28, at + 6);
+    this.sun.target.position.set(Math.round(x * 0.5), floor, at);
+    this.sun.position.set(this.sun.target.position.x + 7, floor + 28, at + 6);
   }
 
   /** Told how it is getting on, every frame. */

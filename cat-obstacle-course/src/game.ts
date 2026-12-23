@@ -6,24 +6,30 @@ import {
 } from "../../shared/particles";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick, TouchButton} from "../../shared/touchControls";
-import {CAMERA, FEEDER, SPLASH} from "./config";
+import {CAKE, CAMERA, DOG, FEEDER, HOUSE, LIVES, SPLASH} from "./config";
 import {Sounds} from "./core/audio";
+import {LookAround} from "./core/lookAround";
 import {GameLoop} from "./core/loop";
 import {Cat} from "./entities/cat";
+import {Cake} from "./entities/cake";
+import {Dog} from "./entities/dog";
 import {Feeder} from "./entities/feeder";
+import {Mice} from "./entities/mice";
+import {Television} from "./entities/television";
 import {Treats} from "./entities/treats";
 import {PALETTE} from "./render/materials";
 import {Stage} from "./render/stage";
 import {Hud} from "./ui/hud";
 import {Overlay} from "./ui/overlays";
 import {
+  ATTIC,
   FEEDER_D,
   House,
   type Pool,
   POOLS,
   ROOMS,
-  SAFE_SPOTS,
   START_D,
+  UPSTAIRS,
 } from "./world/house";
 import type {Solid} from "./world/kit";
 import {makeMovers} from "./world/movers";
@@ -31,7 +37,15 @@ import {makeMovers} from "./world/movers";
 /** How near a treat has to be for the cat to look at it. */
 const INTEREST = 4.5;
 
-type Phase = "waiting" | "playing" | "splashed" | "eating" | "done";
+type Phase =
+  | "waiting"
+  | "playing"
+  | "cake"
+  | "splashed"
+  | "licked"
+  | "eating"
+  | "lost"
+  | "done";
 
 /** Owns everything, and says what happens when. */
 export class Game {
@@ -40,15 +54,22 @@ export class Game {
   readonly movers = makeMovers();
   readonly cat = new Cat();
   readonly treats = new Treats();
+  readonly mice = new Mice();
   readonly feeder = new Feeder();
+  readonly dog = new Dog();
+  readonly cake = new Cake();
+  readonly tv = new Television();
   readonly loop: GameLoop;
   readonly stick: Joystick;
+  readonly around: LookAround;
+  lives = LIVES;
   phase: Phase = "waiting";
 
   private readonly sounds = new Sounds();
   private readonly hud: Hud;
   private readonly intro: Overlay;
   private readonly finish: Overlay;
+  private readonly over: Overlay;
   private readonly jumpButton: TouchButton;
   private readonly puffs = new ParticleBurst(200, 0.1);
   private readonly bubbles = new ParticleBurst(90, 0.09);
@@ -60,16 +81,17 @@ export class Game {
   private phaseTime = 0;
   private beat = 0;
   private room = -1;
-  private safeSpot = 0;
   /** The water it is in, or was in last. */
   private pool: Pool = POOLS[0];
+  /** Seconds until its claws are heard again. */
+  private scrabble = 0;
   private readonly eye = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
   private readonly scratch = new THREE.Vector3();
 
   constructor(host: HTMLElement, ui: HTMLElement) {
     this.stage = new Stage(host);
-    this.solids = [...this.house.solids, this.feeder.solid];
+    this.solids = [...this.house.solids, this.feeder.solid, this.cake.solid];
     for (const m of this.movers) {
       m.reset(0);
       this.stage.scene.add(m.group);
@@ -84,13 +106,21 @@ export class Game {
       this.cat.group,
       this.cat.spot,
       this.treats.group,
+      this.mice.group,
       this.feeder.group,
+      this.dog.group,
+      this.cake.group,
+      this.tv.group,
       this.puffs.mesh,
       this.bubbles.mesh,
       this.fireworks.mesh,
     );
 
+    this.tv.onClick = () => this.sounds.click();
+    this.dog.onBark = loud => this.sounds.bark(loud);
     this.stick = new Joystick(ui, {shows: "always"});
+    // After the stick, which has first call on any finger.
+    this.around = new LookAround();
     this.jumpButton = new TouchButton(ui, {
       label: "Jump",
       onPress: () => this.cat.askJump(),
@@ -114,6 +144,8 @@ export class Game {
     );
     this.finish = new Overlay(ui, "", "", "Play again", () => this.begin());
     this.finish.hide();
+    this.over = new Overlay(ui, "", "", "Start again", () => this.begin());
+    this.over.hide();
 
     const corner = document.createElement("div");
     corner.className = "corner-buttons";
@@ -146,13 +178,20 @@ export class Game {
     this.stick.setVisible(on);
     this.jumpButton.setVisible(on);
     this.hud.setVisible(on);
+    this.around.enabled = on;
   }
 
   private reset(): void {
     this.cat.place(0, 0, START_D);
     this.treats.reset();
+    this.mice.reset();
     this.room = -1;
-    this.safeSpot = 0;
+    this.lives = LIVES;
+    this.hud.setLives(LIVES);
+    this.dog.reset();
+    this.cake.reset();
+    this.tv.reset();
+    this.around.reset();
     this.aim(this.eye, this.look);
   }
 
@@ -162,6 +201,7 @@ export class Game {
     this.reset();
     this.intro.hide();
     this.finish.hide();
+    this.over.hide();
     this.setControls(true);
     this.enter("playing");
   }
@@ -181,12 +221,19 @@ export class Game {
       m.step(this.time, dt);
     }
     this.hud.update(dt);
+    this.mice.update(dt, this.cat.position, this.house.solids, this.movers);
+    this.tv.update(dt, this.cat.position, this.cat.grounded);
+    this.dog.update(dt, this.cat.position, this.phase === "licked");
     if (this.phase === "playing") {
       this.play(dt);
     } else {
       this.cat.hold();
       if (this.phase === "splashed") {
         this.under(dt);
+      } else if (this.phase === "licked") {
+        this.slobber();
+      } else if (this.phase === "cake") {
+        this.munch();
       } else if (this.phase === "eating") {
         this.eat();
       }
@@ -196,12 +243,14 @@ export class Game {
   private play(dt: number): void {
     const cat = this.cat;
     const at = cat.position;
-    // The camera only ever looks down the house, so up on the stick is always
-    // further in.
+    // Up on the stick is always away from the camera, wherever that is.
+    const {x, y} = this.stick;
+    const sin = Math.sin(this.around.yaw);
+    const cos = Math.cos(this.around.yaw);
     const events = cat.update(
       dt,
-      this.stick.x,
-      this.stick.y,
+      x * cos + y * sin,
+      y * cos - x * sin,
       this.solids,
       this.movers,
     );
@@ -212,16 +261,37 @@ export class Game {
       this.sounds.land();
       this.puffs.burst(at, {color: 0xf3e2c8, count: 7, speed: 1.4, lift: 0.5});
     }
-    if (events.bumped) {
+    if (events.hurt) {
+      this.sounds.meow(1.5);
+    }
+    if (events.bumped || events.hurt) {
       this.sounds.bump();
       this.puffs.burst(this.scratch.copy(at).setY(at.y + 1), {
         color: [0xffd257, 0xffffff],
         count: 12,
         speed: 3,
       });
+      this.loseLife();
+    }
+    this.scrabble -= dt;
+    if (events.climbing && this.scrabble < 0) {
+      this.scrabble = 0.16;
+      this.sounds.claws();
     }
 
     const d = -at.z;
+    const mouse = this.mice.pounce(at);
+    if (mouse) {
+      this.sounds.squeak();
+      this.scratch.copy(mouse);
+      this.scratch.y += 0.4;
+      this.puffs.burst(this.scratch, {
+        color: [0xffd76a, 0xffffff, 0xf7a9b8],
+        count: 16,
+        speed: 2.4,
+        lift: 2,
+      });
+    }
     const treat = this.treats.collect(at);
     if (treat) {
       this.sounds.treat(this.treats.got - 1);
@@ -233,14 +303,12 @@ export class Game {
       this.room = room;
       this.hud.say(ROOMS[room].name, ROOMS[room].hint);
     }
-    const next = SAFE_SPOTS[this.safeSpot + 1];
-    if (next && cat.grounded && d >= next.d) {
-      this.safeSpot++;
-    }
     this.hud.set(
       (d - START_D) / (Feeder.eatAt.d - START_D),
       this.treats.got,
       this.treats.total,
+      this.mice.got,
+      this.mice.total,
     );
 
     const pool = POOLS.find(p => d > p.d0 && d < p.d1);
@@ -251,6 +319,13 @@ export class Game {
     }
     if (pool && at.y < pool.level) {
       this.splash(pool);
+    } else if (cat.grounded && this.cake.within(at)) {
+      cat.eating = true;
+      this.enter("cake");
+    } else if (this.dog.hasCaught(at)) {
+      this.caught();
+    } else if (this.lives === 0 && cat.grounded) {
+      this.lose();
     } else if (
       cat.grounded &&
       Math.hypot(at.x, d - FEEDER_D + 0.65) < FEEDER.reach
@@ -261,6 +336,7 @@ export class Game {
 
   private splash(pool: Pool): void {
     this.pool = pool;
+    this.loseLife();
     this.sounds.splash();
     this.puffs.burst(this.cat.position, {
       color: [0x9fe0f7, 0xffffff, PALETTE.water],
@@ -278,8 +354,14 @@ export class Game {
     const cat = this.cat;
     cat.sink(dt, this.pool);
     if (this.phaseTime > SPLASH.wait) {
-      const {x, d} = SAFE_SPOTS[this.safeSpot];
-      cat.place(x, SPLASH.drop, d);
+      if (this.lives === 0) {
+        this.lose();
+        return;
+      }
+      // Out at the edge it was trying to leave from, on whichever side it was,
+      // but clear of the fridge and the sink.
+      const x = Math.max(-3.8, Math.min(3.8, cat.position.x));
+      cat.place(x, SPLASH.drop, this.pool.edge);
       cat.rig.shake();
       this.enter("playing");
       return;
@@ -305,8 +387,81 @@ export class Game {
     }
   }
 
+  private loseLife(): void {
+    this.lives = Math.max(0, this.lives - 1);
+    this.hud.setLives(this.lives);
+  }
+
+  private lose(
+    title = "Oh no! That was nine!",
+    words = "All nine lives are gone. Never mind: a cat always gets nine more.",
+  ): void {
+    this.over.setTitle(title);
+    this.over.setBody(words);
+    this.setControls(false);
+    this.over.show();
+    this.sounds.meow(0.75);
+    this.enter("lost");
+  }
+
+  /** The dog has it, and is delighted. That is all nine lives at once. */
+  private caught(): void {
+    this.lives = 0;
+    this.hud.setLives(0);
+    this.sounds.meow(1.2);
+    this.cat.pounced();
+    this.enter("licked");
+  }
+
+  private slobber(): void {
+    if (this.phaseTime > this.beat) {
+      this.beat += 0.38;
+      this.sounds.lick();
+      const at = this.scratch.copy(this.cat.position);
+      at.y += 1.2;
+      this.puffs.burst(at, {
+        color: [0xff8fa3, 0xffffff, 0xbfe9ff],
+        count: 7,
+        speed: 1.3,
+        lift: 2,
+      });
+    }
+    if (this.phaseTime > DOG.lickFor) {
+      this.lose(
+        "The dog got you!",
+        "It only wanted to give you a great big lick. Back to the beginning!",
+      );
+    }
+  }
+
+  /** All of it, a slice at a time, and not one bit sorry. */
+  private munch(): void {
+    const {cat, cake} = this;
+    cat.face(cake.group.position);
+    if (this.phaseTime < this.beat + CAKE.bite) {
+      return;
+    }
+    this.beat += CAKE.bite;
+    if (cake.left === 0) {
+      cat.eating = false;
+      this.sounds.meow(0.95);
+      this.enter("playing");
+      return;
+    }
+    cake.bite();
+    this.sounds.crunch();
+    const at = this.scratch.copy(cake.group.position);
+    at.y += 0.5;
+    this.puffs.burst(at, {
+      color: [0xf7b2cb, 0xe9b866, 0xffffff],
+      count: 9,
+      speed: 1.6,
+      lift: 1.6,
+    });
+  }
+
   private dinner(): void {
-    this.cat.place(Feeder.eatAt.x, 0, Feeder.eatAt.d);
+    this.cat.place(Feeder.eatAt.x, UPSTAIRS, Feeder.eatAt.d);
     this.cat.eating = true;
     this.setControls(false);
     this.sounds.win();
@@ -319,7 +474,7 @@ export class Game {
       this.sounds.crunch();
       this.scratch.set(
         (Math.random() - 0.5) * 9,
-        3 + Math.random() * 2.5,
+        UPSTAIRS + 3 + Math.random() * 2.5,
         -FEEDER_D - 1 - Math.random() * 2,
       );
       this.fireworks.burst(this.scratch, {
@@ -334,11 +489,13 @@ export class Game {
     }
     if (this.phaseTime > FEEDER.meal) {
       const {got, total} = this.treats;
-      this.finish.setTitle(got === total ? "Purrfect!" : "Yum! Dinner!");
+      const mice = this.mice;
+      const all = got === total && mice.got === mice.total;
+      this.finish.setTitle(all ? "Purrfect!" : "Yum! Dinner!");
       this.finish.setBody(
-        got === total
-          ? `You found every single treat — all ${total} of them. What a clever cat!`
-          : `You made it all the way across the house, and found ${got} of the ${total} fishy treats. Can you find them all?`,
+        all
+          ? `Every fishy treat and every single mouse. What a clever cat!`
+          : `You found ${got} of the ${total} fishy treats and caught ${mice.got} of the ${mice.total} mice. Can you get them all?`,
       );
       this.finish.show();
       this.sounds.meow(0.9);
@@ -351,7 +508,13 @@ export class Game {
     if (-this.cat.position.z > ROOMS[ROOMS.length - 1].d0) {
       return this.feeder.group.position;
     }
-    return this.treats.nearest(this.cat.position, INTEREST);
+    if (-this.cat.position.z > ATTIC.d0) {
+      return this.dog.position;
+    }
+    return (
+      this.mice.nearest(this.cat.position, INTEREST) ??
+      this.treats.nearest(this.cat.position, INTEREST)
+    );
   }
 
   // ---- one picture --------------------------------------------------------
@@ -359,19 +522,37 @@ export class Game {
   /** Where the camera would like to be, and be looking. */
   private aim(eye: THREE.Vector3, look: THREE.Vector3): void {
     const p = this.cat.position;
-    const x = Math.max(
+    const {yaw, pitch} = this.around;
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    // Seen from behind, it need not follow the cat all the way to each side.
+    // Seen from the side, that would be lagging behind it.
+    const easy = Math.max(
       -CAMERA.sideLimit,
       Math.min(CAMERA.sideLimit, p.x * CAMERA.sideways),
     );
+    const x = easy + (p.x - easy) * Math.abs(sin);
+    let up = Math.sin(pitch) * CAMERA.away;
+    let back = Math.cos(pitch) * CAMERA.away;
+    let ahead: number = CAMERA.ahead;
+    let from = p.y;
+    let to = p.y + 0.8;
     if (this.phase === "splashed") {
       // Over the edge and looking down in; from behind, the side of the pool
       // would be in the way.
-      eye.set(x, this.pool.level + SPLASH.up, p.z + SPLASH.back);
-      look.set(x, p.y + 0.6, p.z - 0.3);
-      return;
+      up = SPLASH.up;
+      back = SPLASH.back;
+      ahead = 0.3;
+      from = this.pool.level;
+      to = p.y + 0.6;
     }
-    eye.set(x, p.y + CAMERA.up, p.z + CAMERA.back);
-    look.set(x, p.y + 0.8, p.z - CAMERA.ahead);
+    const wall = HOUSE.half - CAMERA.offWall;
+    eye.set(
+      Math.max(-wall, Math.min(wall, x + sin * back)),
+      from + up,
+      -House.clampEye(-p.z - cos * back),
+    );
+    look.set(x - sin * ahead, to, p.z - cos * ahead);
   }
 
   private readonly wantEye = new THREE.Vector3();
@@ -398,14 +579,17 @@ export class Game {
       m.render(alpha, this.time);
     }
     this.treats.render(this.time);
+    this.mice.render(alpha, dt, -this.cat.position.z);
     this.feeder.render(this.time);
+    this.tv.render(this.time, -this.cat.position.z);
+    this.dog.render(dt, -this.cat.position.z);
     this.puffs.update(dt);
     this.bubbles.update(dt);
     this.fireworks.update(dt);
     const at = this.cat.group.position;
     this.scratch.set(at.x, at.y + 0.6, at.z);
     this.house.render(this.time, dt, -at.z, this.eye, this.scratch);
-    this.stage.followSun(at.x, at.z);
+    this.stage.followSun(at.x, at.z, House.floorAt(-at.z));
     this.stage.keepPace(this.loop.fps, dt);
     this.stage.render();
   };

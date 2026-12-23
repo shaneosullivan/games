@@ -1,11 +1,14 @@
 import * as THREE from "three";
 import {PALETTE as C, surface} from "../render/materials";
+import {STAIRS, UPSTAIRS} from "./house";
 import {Kit, solid, type Solid} from "./kit";
 
 /** Anything in the house that goes from side to side by itself. */
 export abstract class Mover {
   readonly group = new THREE.Group();
   x = 0;
+  /** Height of its underside. */
+  y = 0;
   private prevX = 0;
   /** What it is to stand on or walk into. A ball of wool has none: it is
    *  round, and only ever knocks you. */
@@ -13,7 +16,7 @@ export abstract class Mover {
   /** For a ball: how big, and it shoves anything it touches. */
   radius = 0;
 
-  constructor(readonly d: number) {
+  constructor(public d: number) {
     this.group.position.z = -d;
   }
 
@@ -101,6 +104,64 @@ export class Vacuum extends Drifter {
   }
 }
 
+/** A radio-controlled car, driven by nobody you can see. */
+export class Car extends Drifter {
+  private readonly body = new THREE.Group();
+  private lastX = 0;
+
+  constructor(
+    d: number,
+    swing: number,
+    seconds: number,
+    phase: number,
+    colour: number,
+  ) {
+    super(d, swing, seconds, phase);
+    const k = new Kit();
+    // Nose toward +x.
+    k.of("gloss").box(0, 0, 0.3, 2.3, 1.15, 0.36, colour, 0.14);
+    k.box(-0.15, 0, 0.6, 1.15, 0.95, 0.4, C.ink, 0.16);
+    k.box(-0.15, 0, 0.9, 0.95, 0.85, 0.12, colour, 0.05);
+    k.box(0, 0, 0.62, 2.2, 0.3, 0.06, C.white, 0.03);
+    k.box(-1.08, 0, 0.75, 0.24, 1.2, 0.07, colour, 0.03);
+    for (const z of [-0.36, 0.36]) {
+      k.ball(1.12, z, 0.5, 0.07, 0.1, 0.13, 0xfff3b0);
+      k.box(-1.08, z, 0.55, 0.12, 0.08, 0.24, C.ink, 0.02);
+    }
+    for (const x of [-0.72, 0.72]) {
+      for (const z of [-0.6, 0.6]) {
+        const tyre = new THREE.CylinderGeometry(0.31, 0.31, 0.26, 20);
+        tyre.rotateX(Math.PI / 2);
+        tyre.translate(x, 0.31, z);
+        k.of("wool").add(tyre, C.ink);
+        const hub = new THREE.CylinderGeometry(0.15, 0.15, 0.28, 12);
+        hub.rotateX(Math.PI / 2);
+        hub.translate(x, 0.31, z);
+        k.of("metal").add(hub, C.grey);
+      }
+    }
+    k.cylinder(-0.8, 0.35, 0.6, 0.012, 1.1, C.greyDark);
+    k.of("gloss").ball(-0.8, 0.35, 1.72, 0.05, 0.05, 0.05, C.red);
+    this.body.add(k.mesh(surface()));
+    this.group.add(this.body);
+    this.group.position.y = UPSTAIRS;
+    this.solid = solid(0, d, 2.2, 1.3, UPSTAIRS, UPSTAIRS + 1);
+    this.solid.shoves = true;
+  }
+
+  protected override animate(time: number): void {
+    const x = this.group.position.x;
+    const way = x - this.lastX;
+    this.lastX = x;
+    // Skids round at each end.
+    if (Math.abs(way) > 0.002) {
+      const want = way > 0 ? 0 : Math.PI;
+      this.body.rotation.y += (want - this.body.rotation.y) * 0.12;
+    }
+    this.body.position.y = Math.abs(Math.sin(time * 23)) * 0.015;
+  }
+}
+
 /** The tea tray, adrift on the kitchen floor. */
 export class Tray extends Drifter {
   constructor(d: number, swing: number, seconds: number) {
@@ -185,6 +246,76 @@ function kitMesh(kit: Kit): THREE.Mesh {
   return kit.mesh(surface());
 }
 
+/** Where a ball coming downstairs can be, from side to side. */
+const LANES = [-3.4, 1.8, 4.2, -1, 3, -4.6];
+
+/** A ball that comes bouncing down the stairs, a step at a time, and then
+ *  does it again somewhere else. */
+export class Bouncer extends Mover {
+  private readonly ball = new THREE.Group();
+  private readonly was = new THREE.Vector3();
+  private size = 0;
+
+  constructor(
+    private readonly phase: number,
+    colour: number,
+    stripe: number,
+  ) {
+    super(STAIRS.d1);
+    const k = new Kit();
+    k.of("gloss").ball(0, 0, 0, 0.55, 0.55, 0.55, colour);
+    const band = new THREE.TorusGeometry(0.5, 0.09, 10, 40);
+    band.scale(1.02, 1.02, 1.6);
+    k.add(band, stripe);
+    this.ball.add(kitMesh(k));
+    this.group.add(this.ball);
+  }
+
+  protected at(): number {
+    return this.x;
+  }
+
+  override reset(time: number): void {
+    this.step(time);
+    this.was.set(this.x, this.y, -this.d);
+  }
+
+  override step(time: number): void {
+    this.was.set(this.x, this.y, -this.d);
+    const lap = 7.4;
+    const t = time / lap + this.phase;
+    const nth = Math.floor(t);
+    const u = (t - nth) * lap;
+    const from = STAIRS.d1 - 0.8;
+    // Off the middle of one step and onto the middle of the next.
+    const along = u * 2.5;
+    this.d = Math.max(STAIRS.d0 + 0.8, from - along);
+    this.x = LANES[(nth * 5 + (this.phase > 0 ? 2 : 0)) % LANES.length];
+    const s = (this.d - STAIRS.first) / STAIRS.deep - 0.5;
+    const low = Math.floor(s);
+    const f = s - low;
+    const top = (n: number): number =>
+      Math.max(0, Math.min(STAIRS.count, n + 1)) * STAIRS.rise;
+    this.y = top(low) + (top(low + 1) - top(low)) * f + 3.4 * f * (1 - f);
+    // Grows out of nothing at the top and is gone again at the bottom.
+    const end = from - STAIRS.d0 - 0.8;
+    this.size = Math.max(0, Math.min(1, along * 1.4, (end - along) * 1.4));
+    this.radius = this.size > 0.9 ? 0.55 : 0;
+    if (Math.abs(this.was.z + this.d) > 1) {
+      this.was.set(this.x, this.y, -this.d);
+    }
+  }
+
+  override render(alpha: number): void {
+    const p = this.group.position;
+    p.set(this.x, this.y, -this.d);
+    p.lerpVectors(this.was, p.clone(), alpha);
+    this.ball.position.y = 0.55;
+    this.ball.rotation.x = -this.d * 1.8;
+    this.group.scale.setScalar(Math.max(0.001, this.size));
+  }
+}
+
 /** The toy train: in at one tunnel, out at the other, for ever. */
 export class Train extends Mover {
   constructor(
@@ -239,5 +370,9 @@ export function makeMovers(): Array<Mover> {
     new Wool(87.5, 5, 0.4, C.blue, 0x8bb8ee),
     new Wool(90.5, 4.4, 0.7, C.green, 0x9ad892),
     new Train(101.3, 5),
+    new Bouncer(0, C.red, C.yellow),
+    new Bouncer(0.5, C.blue, C.white),
+    new Car(156.8, 4.5, 6.2, 0, C.red),
+    new Car(162.3, 4.5, 5.2, 0.35, C.teal),
   ];
 }

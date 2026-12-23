@@ -99,6 +99,34 @@ export class Sounds {
     }
   }
 
+  /** From the chest: a low growl of a note with a cough of breath on it. */
+  bark(loud: number): void {
+    const deep = 0.92 + Math.random() * 0.16;
+    const level = SOUND.bark * loud;
+    this.tone("sawtooth", 330 * deep, 120 * deep, 0.17, level * 0.35);
+    this.tone("square", 210 * deep, 90 * deep, 0.2, level * 0.2);
+    this.tone("sine", 240 * deep, 85 * deep, 0.22, level);
+    this.hiss(1100 * deep, 380, 0.13, level * 0.7);
+  }
+
+  click(): void {
+    this.tone("square", 900, 700, 0.04, SOUND.treat * 0.5);
+    this.hiss(3000, 2200, 0.26, SOUND.treat * 0.6, 0.04);
+  }
+
+  squeak(): void {
+    this.tone("sine", 2300, 3100, 0.07, SOUND.squeak);
+    this.tone("sine", 2700, 2000, 0.11, SOUND.squeak, 0.09);
+  }
+
+  lick(): void {
+    this.hiss(700, 1900, 0.16, SOUND.lick);
+  }
+
+  claws(): void {
+    this.hiss(3200, 2200, 0.05, SOUND.claws);
+  }
+
   crunch(): void {
     this.hiss(1900, 900, 0.07, SOUND.crunch);
     this.hiss(1500, 700, 0.06, SOUND.crunch, 0.09);

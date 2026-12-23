@@ -1,12 +1,19 @@
 import * as THREE from "three";
-import {FEEDER_D} from "../world/house";
+import {FEEDER_D, UPSTAIRS} from "../world/house";
 import {Kit, solid, type Solid} from "../world/kit";
 import {PALETTE as C, surface} from "../render/materials";
 
 /** The cat feeder: the whole reason for crossing the house. */
 export class Feeder {
   readonly group = new THREE.Group();
-  readonly solid: Solid = solid(0, FEEDER_D + 0.5, 1.8, 1.3, 0, 3.4);
+  readonly solid: Solid = solid(
+    0,
+    FEEDER_D + 0.5,
+    1.8,
+    1.3,
+    UPSTAIRS,
+    UPSTAIRS + 3.4,
+  );
   /** Where a cat stands to eat out of it. */
   static readonly eatAt = {x: 0, d: FEEDER_D - 1.92};
 
@@ -49,7 +56,7 @@ export class Feeder {
       );
     }
     this.group.add(k.mesh(surface()));
-    this.group.position.z = -FEEDER_D;
+    this.group.position.set(0, UPSTAIRS, -FEEDER_D);
 
     // A ring on the floor that breathes: here, this is it.
     const ring = new THREE.RingGeometry(1.75, 2, 40);

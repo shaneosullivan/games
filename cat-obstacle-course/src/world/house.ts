@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {RoundedBoxGeometry} from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {CAMERA, HOUSE} from "../config";
 import {
   fadeInFront,
@@ -20,6 +21,8 @@ export interface Pool {
   d0: number;
   d1: number;
   level: number;
+  /** The dry floor just before it, where a wet cat gets out. */
+  edge: number;
   /** How far down it goes. */
   bottom: number;
 }
@@ -38,7 +41,45 @@ export interface Room {
   floor: [number, number];
   tiles: "boards" | "tiles";
   curtain: [number, number];
+  /** How high up its floor is. */
+  floor0?: number;
 }
+
+/** The height of the upper floor. */
+export const UPSTAIRS = 6;
+
+/** The staircase: `first` is where the bottom step starts. Each step is too
+ *  high to walk up, so every one is a jump. */
+export const STAIRS = {
+  d0: 104,
+  d1: 120,
+  first: 106,
+  deep: 1.5,
+  count: 8,
+  rise: UPSTAIRS / 8,
+} as const;
+
+/** The dog has the floor between the two gates. */
+export const ATTIC = {
+  d0: 120,
+  d1: 147,
+  gate0: 125,
+  gate1: 143.4,
+  /** The scratching post in its half of the room. */
+  post: {x: -4.6, d: 127.75},
+  beams: 7,
+} as const;
+
+/** The big toy bricks: from one stud to the next, and how wide a stud is. */
+const BRICK = {pitch: 14 / 18, stud: 0.23} as const;
+const BRICKS = [0xd9281f, 0xf7c61d, 0x1c66c4, 0x2f9e44, 0xf08a1d] as const;
+
+export const TV_ROOM = {d0: ATTIC.d1, d1: 169} as const;
+/** The picture on the big television, and the remote for it. */
+export const SCREEN = {x: -2.4, y: 3.3, d: 167.66, w: 6.4, h: 3.6} as const;
+export const REMOTE = {x: -1.2, d: 159.6, w: 0.8, long: 2.2} as const;
+
+export const DOG_BED = {x: 3.6, d: 133.6, top: 0.2} as const;
 
 /** Where the bookcase stands, against the right-hand wall. */
 const BOOKCASE_D = 29.4;
@@ -70,7 +111,7 @@ export const ROOMS: ReadonlyArray<Room> = [
   },
   {
     name: "The kitchen",
-    hint: "The sink has overflowed! Keep your paws dry.",
+    hint: "Keep your paws dry! And who left that cake up there?",
     d0: 40,
     d1: 62,
     doorX: -2,
@@ -94,7 +135,7 @@ export const ROOMS: ReadonlyArray<Room> = [
   },
   {
     name: "The playroom",
-    hint: "Dodge the wool, climb the blocks!",
+    hint: "Dodge the wool, climb the bricks, and don't tread on the little ones!",
     d0: 80,
     d1: 104,
     doorX: 0,
@@ -105,23 +146,62 @@ export const ROOMS: ReadonlyArray<Room> = [
     curtain: [0x6f4aa6, 0x7d57b5],
   },
   {
+    name: "The stairs",
+    hint: "Up you go! Watch out for bouncing balls!",
+    d0: STAIRS.d0,
+    d1: STAIRS.d1,
+    doorX: 0,
+    wall: 0x9db7d9,
+    skirting: C.white,
+    floor: [0xb9824c, 0xab7541],
+    tiles: "boards",
+    curtain: [0x3c68a8, 0x4676b8],
+  },
+  {
+    name: "The attic",
+    hint: "A dog! Climb the cat trees, then up the curtain to the beams!",
+    d0: ATTIC.d0,
+    d1: ATTIC.d1,
+    doorX: 0,
+    wall: 0xd9b48c,
+    skirting: C.wood,
+    floor: [0xa8743f, 0x9a6836],
+    tiles: "boards",
+    curtain: [0x2f8a6b, 0x37997a],
+    floor0: UPSTAIRS,
+  },
+  {
+    name: "The TV room",
+    hint: "Mind the cars and the plugs! Can you find the remote?",
+    d0: TV_ROOM.d0,
+    d1: TV_ROOM.d1,
+    doorX: 4.4,
+    wall: 0x8c86c9,
+    skirting: C.white,
+    floor: [0x8f5630, 0x844d2a],
+    tiles: "boards",
+    curtain: [0xd0457a, 0xda5688],
+    floor0: UPSTAIRS,
+  },
+  {
     name: "The cat corner",
     hint: "There it is! Dinner!",
-    d0: 104,
-    d1: 116,
+    d0: TV_ROOM.d1,
+    d1: 181,
     doorX: 0,
     wall: 0xa6cf92,
     skirting: C.white,
     floor: [0xb9824c, 0xab7541],
     tiles: "boards",
     curtain: [0xd98a2b, 0xe59a3c],
+    floor0: UPSTAIRS,
   },
 ];
 
 export const START_D = 1;
-export const FEEDER_D = 111;
+export const FEEDER_D = 176;
 /** As far as the cat can go: just short of the end wall. */
-const LAST_D = 115.4;
+const LAST_D = 180.4;
 const FIRST_D = -1.5;
 
 /** Fishy treats: x, d, and how high the floor under them is. A row of them is
@@ -140,7 +220,7 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   // Kitchen: every hop, and a secret up on the worktop.
   [2.2, 48.9, 1.3],
   [-2.2, 48.9, 1.3],
-  [-6, 53.6, 2.6],
+  [-6, 50.8, 2.6],
   [0, 55.4, 1.5],
   // Bathroom.
   [-4.5, 64.5, 0],
@@ -149,26 +229,48 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   // Playroom.
   [-4, 86, 0],
   [4, 89, 0],
-  [-1.2, 95.5, 2.5],
-  [4.5, 97.6, 3.6],
+  [-1.5, 95.6, 2.5],
+  [4.5, 97.6, 3.7],
   [-4, 102.8, 0],
+  // The stairs.
+  [-3, 110, 2.25],
+  [3, 114.5, 4.5],
+  // The attic: up the first tree, over the gate, and along the beams.
+  [-2.2, 123, UPSTAIRS + 3],
+  [-4.6, 127, UPSTAIRS + 4.5],
+  [2.5, 132.6, UPSTAIRS + ATTIC.beams],
+  [-2.5, 139.2, UPSTAIRS + ATTIC.beams],
+  // The TV room: the back of the sofa, the popcorn, and under the telly.
+  [2, 151, UPSTAIRS + 1.7],
+  [-5.4, 159.5, UPSTAIRS + 0.9],
+  [-0.6, 166, UPSTAIRS],
 ];
 
 /** How dry the cat has to be to be standing in it. */
 export const POOLS: ReadonlyArray<Pool> = [
-  {d0: 44.6, d1: 58, level: 0.08, bottom: -2.3},
-  {d0: 66.6, d1: 75.4, level: 0.8, bottom: -1.7},
+  {d0: 44.6, d1: 58, level: 0.08, edge: 43.55, bottom: -2.3},
+  {d0: 66.6, d1: 75.4, level: 0.8, edge: 65, bottom: -1.7},
 ];
 
-/** Where a wet cat is put back, in order: the last one it has walked past.
- *  Each is on dry floor with nothing rolling over it. */
-export const SAFE_SPOTS: ReadonlyArray<{x: number; d: number}> = [
-  {x: 0, d: START_D},
-  {x: -3, d: 19.6},
-  {x: 2.5, d: 41.8},
-  {x: 0, d: 59.6},
-  {x: -2, d: 64},
-  {x: 2.5, d: 77.6},
+/** At the far end of the left-hand worktop, past the hob. */
+export const CAKE_AT = {x: -6.05, y: 2.6, d: 57} as const;
+
+/** Each mouse, and the stretch of floor it lives on. */
+export const MICE: ReadonlyArray<{
+  x: number;
+  d0: number;
+  d1: number;
+  y: number;
+}> = [
+  {x: -3, d0: 13.7, d1: 17.7, y: 0},
+  {x: -4, d0: 18.6, d1: 27.6, y: 0},
+  {x: 1, d0: 31, d1: 39.6, y: 0},
+  {x: 3, d0: 58.5, d1: 61.6, y: 0},
+  {x: -3, d0: 62.5, d1: 65.7, y: 0},
+  {x: 3.5, d0: 80.6, d1: 93.6, y: 0},
+  {x: -4, d0: 87, d1: 94, y: 0},
+  {x: 0, d0: 154.6, d1: 165.5, y: UPSTAIRS},
+  {x: 3, d0: TV_ROOM.d1 + 0.5, d1: 175, y: UPSTAIRS},
 ];
 
 const POOL_SIDE = 0x4f9dbb;
@@ -242,26 +344,34 @@ export class House {
       this.kitchen,
       this.bathroom,
       this.playroom,
+      this.stairs,
+      this.attic,
+      this.tvRoom,
       this.catCorner,
     ];
-    for (const furnish of rooms) {
-      const kit = new Kit();
+    rooms.forEach((furnish, i) => {
+      this.lift = ROOMS[i].floor0 ?? 0;
+      const kit = new Kit(this.lift);
       furnish.call(this, kit);
       this.group.add(kit.mesh(this.fade.material));
-    }
+    });
+    this.lift = 0;
     for (const pool of POOLS) {
       this.water(pool);
     }
-    this.group.add(
-      groundLight(
-        this.solids,
-        this.windows,
-        POOLS,
-        ROOMS[0].d0,
-        ROOMS[ROOMS.length - 1].d1,
-      ),
-    );
+    for (const [from, to, floor] of [
+      [ROOMS[0].d0, STAIRS.first, 0],
+      [ATTIC.d0, ROOMS[ROOMS.length - 1].d1, UPSTAIRS],
+    ]) {
+      this.group.add(
+        groundLight(this.solids, this.windows, POOLS, from, to, floor),
+      );
+    }
   }
+
+  /** The floor of the room being furnished: `block` stands things on it, as
+   *  the kit does. */
+  private lift = 0;
 
   /** Puts a block in the way, and draws nothing. */
   private block(
@@ -272,7 +382,8 @@ export class House {
     top: number,
     under = 0,
   ): void {
-    this.solids.push(solid(x, d, w, depth, under, top));
+    const y = this.lift;
+    this.solids.push(solid(x, d, w, depth, y + under, y + top));
   }
 
   // ---- floors and walls ---------------------------------------------------
@@ -280,9 +391,13 @@ export class House {
   private shell(): void {
     const floor = new Kit();
     const sides = new Kit();
-    const H = HOUSE.wallHeight;
     const half = HOUSE.half;
     ROOMS.forEach((room, i) => {
+      const base = room.floor0 ?? 0;
+      this.lift = floor.lift = sides.lift = base;
+      // The walls of the staircase have to reach the top of the room it goes
+      // up to.
+      const H = HOUSE.wallHeight + (room.d0 === STAIRS.d0 ? UPSTAIRS : 0);
       const long = room.d1 - room.d0;
       const mid = (room.d0 + room.d1) / 2;
       floor.of(room.tiles === "boards" ? "wood" : "tile");
@@ -364,12 +479,23 @@ export class House {
     const end = ROOMS[ROOMS.length - 1];
     sides
       .of("plaster")
-      .box(0, end.d1 + 0.2, 0, half * 2 + 0.8, 0.4, H, end.wall, 0);
+      .box(
+        0,
+        end.d1 + 0.2,
+        0,
+        half * 2 + 0.8,
+        0.4,
+        HOUSE.wallHeight,
+        end.wall,
+        0,
+      );
     sides
       .of("paint")
       .box(0, end.d1 - 0.05, 0, half * 2, 0.1, 0.45, end.skirting, 0);
     // The window over the feeder, and the sun going down in it.
     this.window(sides, 0, end.d1 - 0.05, true);
+
+    this.lift = 0;
 
     this.group.add(floor.mesh(surface(), false));
     this.group.add(sides.mesh(surface(), false));
@@ -387,8 +513,14 @@ export class House {
           continue;
         }
         const x = side * (HOUSE.half - 0.05);
+        if (room.d0 === STAIRS.d0) {
+          // They go up the wall as the steps do.
+          kit.lift = House.stepTop(d);
+        }
         if ((i + index + (side > 0 ? 1 : 0)) % 2 === 0) {
-          this.windows.push({side, d});
+          if (room.d0 !== STAIRS.d0) {
+            this.windows.push({side, d});
+          }
           kit.box(x, d, 2.7, 0.14, 3, 2.7, C.white, 0.04);
           kit.of("gloss");
           kit.box(x - side * 0.05, d, 2.9, 0.14, 2.6, 2.3, 0x9fd6f5, 0);
@@ -443,7 +575,9 @@ export class House {
    * and a hole just big enough to see the cat would hide the room ahead.
    */
   private doorWall(room: Room, next: Room): void {
-    const kit = new Kit();
+    const base = next.floor0 ?? 0;
+    this.lift = base;
+    const kit = new Kit(base);
     const {half, wallHeight: H, wallThick: t} = HOUSE;
     const w = HOUSE.doorWidth;
     const h = HOUSE.doorHeight;
@@ -468,7 +602,7 @@ export class House {
       depth: t,
       bevelEnabled: false,
     });
-    slab.translate(0, 0, -d - t / 2);
+    slab.translate(0, base, -d - t / 2);
     kit.of("plaster").add(slab, room.wall);
     kit.of("paint");
     for (const [a, b] of [
@@ -477,8 +611,10 @@ export class House {
     ]) {
       const x = (a + b) / 2;
       kit.box(x, d - t / 2, 0, b - a, 0.1, 0.45, room.skirting, 0);
-      this.block(x, d, b - a, t, 40);
+      // As far as the frame, which sticks out into the doorway.
+      this.block(x - Math.sign(x - room.doorX) * 0.08, d, b - a + 0.16, t, 40);
     }
+    this.block(room.doorX, d, w, t, 40, h);
     // The frame, in the colour of the room you are going to.
     for (const x of [left, right]) {
       kit.box(x, d, 0, 0.3, t + 0.2, h + 0.15, C.white, 0.04);
@@ -536,6 +672,12 @@ export class House {
     this.group.add(mesh);
   }
 
+  /** A block that hurts to stand on. */
+  private sore(x: number, d: number, w: number, depth: number, top: number) {
+    this.block(x, d, w, depth, top);
+    this.solids[this.solids.length - 1].hurts = true;
+  }
+
   // ---- the rooms ----------------------------------------------------------
 
   private bedroom(k: Kit): void {
@@ -545,6 +687,11 @@ export class House {
     rim.rotateX(Math.PI / 2);
     rim.translate(0, 0.18, -START_D);
     k.add(rim, 0xb594e0);
+    // Low enough to step over.
+    for (const side of [-1, 1]) {
+      this.block(side * 1.2, START_D, 0.45, 2.1, 0.33);
+      this.block(0, START_D + side * 1.2, 2.1, 0.45, 0.33);
+    }
 
     // A stripy draught snake, wall to wall: the first jump, and there is no
     // way round it.
@@ -556,6 +703,7 @@ export class House {
     k.of("gloss").ball(-6, 5.05, 0.85, 0.12, 0.14, 0.1, C.ink);
     k.ball(-5.6, 5.05, 0.85, 0.12, 0.14, 0.1, C.ink);
     this.block(0, 5.5, 14, 0.7, 0.68);
+    this.block(-6.1, 5.4, 1.4, 1, 1);
 
     // The bed, right across the room, head against the left-hand wall.
     k.box(-1.9, 11.5, 0.25, 10, 4, 0.5, C.wood);
@@ -569,6 +717,9 @@ export class House {
       k.ball(-2.2 + i * 1.05, 9.47, 1.1, 0.16, 0.16, 0.04, C.yellow);
     }
     this.block(-1.9, 11.5, 10.2, 4.1, 1.5);
+    this.solids[this.solids.length - 1].springs = true;
+    this.block(-5.6, 11.5, 1.6, 3.6, 1.6, 1.5);
+    this.block(-6.8, 11.5, 0.4, 4.2, 2.7);
 
     // The wardrobe takes up what is left, so it is the bed or nothing.
     k.box(5.1, 11.5, 0, 3.7, 4, 6, C.woodLight);
@@ -583,11 +734,13 @@ export class House {
     for (const x of [1.3, 2.1]) {
       k.box(x, 15.6, 0, 0.6, 1.2, 0.18, C.red, 0.08);
       k.box(x, 15.9, 0.08, 0.62, 0.6, 0.26, C.pink, 0.12);
+      this.block(x, 15.6, 0.62, 1.2, 0.3);
     }
     k.box(5.9, 16, 0, 1.6, 1.6, 1.4, C.wood);
     this.block(5.9, 16, 1.6, 1.6, 1.4);
     k.of("gloss").cylinder(5.9, 16, 1.4, 0.35, 0.7, C.teal, 0.15);
     k.of("cloth").cylinder(5.9, 16, 2, 0.7, 0.7, C.yellow, 0.42);
+    this.block(5.9, 16, 1.2, 1.2, 2.7);
   }
 
   private livingRoom(k: Kit): void {
@@ -603,7 +756,9 @@ export class House {
     k.box(-2.2, 30.2, 0.15, 9.6, 0.9, 1.95, C.teal, 0.2);
     k.box(-5.4, 29.55, 0.95, 1.1, 0.35, 0.85, C.yellow, 0.16);
     this.block(-2.2, 28.9, 9.6, 1.8, 1);
+    this.solids[this.solids.length - 1].springs = true;
     this.block(-2.2, 30.2, 9.6, 0.9, 2.1);
+    this.block(-5.4, 29.55, 1.1, 0.35, 1.8);
 
     k.of("paint");
     // A bookcase fills the rest of the wall.
@@ -631,6 +786,7 @@ export class House {
     k.box(-6.55, 24, 1.55, 0.1, 3.1, 1.7, 0x6fc3e8, 0);
     k.box(-6.4, 24, 0, 1, 3.8, 1.2, C.woodLight);
     this.block(-6.4, 24, 1.1, 3.8, 1.2);
+    this.block(-6.7, 24, 0.5, 3.4, 3.4);
   }
 
   private plant(k: Kit, x: number, d: number): void {
@@ -645,7 +801,7 @@ export class House {
       leaf.translate(x, 0.8, -d);
       k.add(leaf, i % 2 ? C.green : C.greenDark);
     }
-    this.block(x, d, 0.95, 0.95, 1.6);
+    this.block(x, d, 1.3, 1.3, 2.1);
   }
 
   private kitchen(k: Kit): void {
@@ -677,9 +833,24 @@ export class House {
     // A kettle and a cake on the other one.
     k.cylinder(-6.2, 48.4, 2.6, 0.45, 0.7, C.red, 0.32);
     k.ball(-6.2, 48.4, 3.35, 0.1, 0.1, 0.1, C.ink);
-    k.of("plaster").cylinder(-6.2, 57, 2.6, 0.6, 0.4, 0xf7c6d4);
-    k.cylinder(-6.2, 57, 3, 0.6, 0.12, C.white);
-    k.ball(-6.2, 57, 3.2, 0.13, 0.13, 0.13, C.red);
+    this.block(-6.2, 48.4, 0.9, 0.9, 3.4);
+    // The hob, still on. The only way past is over the top.
+    k.box(-6.05, 53.6, 2.58, 1.75, 2, 0.06, C.ink, 0.02);
+    for (const [x, d, r] of [
+      [-6.45, 53.1, 0.33],
+      [-5.6, 53.1, 0.27],
+      [-6.45, 54.1, 0.27],
+      [-5.6, 54.1, 0.33],
+    ]) {
+      for (const share of [1, 0.66, 0.3]) {
+        const ring = new THREE.TorusGeometry(r * share, 0.026, 8, 36);
+        ring.rotateX(Math.PI / 2);
+        ring.translate(x, 2.645, -d);
+        k.add(ring, share < 0.5 ? 0xffb03a : 0xff4a1c);
+      }
+    }
+    this.sore(-6.05, 53.6, 1.85, 1.9, 2.66);
+    this.block(6.45, 51, 0.7, 0.3, 3.65);
 
     k.of("gloss");
     // The fridge, by the door.
@@ -760,6 +931,7 @@ export class House {
     }
     k.cylinder(6.5, 71, 1.3, 0.12, 1.2, C.gold);
     k.box(6.1, 71, 2.4, 1, 0.24, 0.24, C.gold, 0.08);
+    this.block(6.1, 71, 1, 0.3, 2.64, 1.3);
     // The big sponge in the middle: the one thing in the bath that keeps
     // still.
     k.of("wool").box(0, 70.7, 0.45, 3, 1.7, 0.7, C.yellow, 0.2);
@@ -783,6 +955,19 @@ export class House {
 
     k.of("wool").box(-2, 63.9, 0, 3.4, 1.7, 0.04, 0xf7a9b8, 0);
     k.box(2.5, 77.8, 0, 3.4, 1.7, 0.04, 0xf7a9b8, 0);
+    // A hairbrush, left the wrong way up.
+    k.of("wood").box(-1.7, 78, 0, 2.3, 1.1, 0.16, C.purple, 0.08);
+    k.box(0.35, 78, 0.02, 2, 0.34, 0.13, C.purple, 0.06);
+    k.of("gloss").box(-1.7, 78, 0.12, 2.1, 0.9, 0.06, C.pink, 0.03);
+    for (let i = 0; i < 12; i++) {
+      for (let j = 0; j < 5; j++) {
+        const [x, d] = [-2.62 + i * 0.167, 77.66 + j * 0.17];
+        k.cylinder(x, d, 0.16, 0.016, 0.2, C.ink, 0.01);
+        k.ball(x, d, 0.36, 0.022, 0.022, 0.022, C.white);
+      }
+    }
+    this.sore(-1.7, 78, 2.3, 1.1, 0.3);
+    this.block(0.35, 78, 2, 0.34, 0.15);
     // Sink on one side, laundry on the other.
     k.of("gloss").cylinder(6, 64, 0, 0.35, 1.5, C.white);
     k.box(6, 64, 1.4, 1.7, 1.5, 0.5, C.white, 0.2);
@@ -800,21 +985,50 @@ export class House {
     });
 
     k.of("paint");
-    // Building blocks: up, across, up, and over the top.
-    const colours = [C.red, C.yellow, C.blue, C.green, C.purple, C.orange];
-    const w = 14 / 6;
-    for (let row = 0; row < 3; row++) {
-      for (let i = 0; i < 6; i++) {
-        const x = -7 + (i + 0.5) * w;
-        this.toyBlock(k, x, 97.6, row * 1.2, w, 1.6, 1.2, colours, i + row * 2);
+    // Toy bricks as big as the cat: up, across, up, and over the top. Built as
+    // a wall should be, with no two joins in a line.
+    const p = BRICK.pitch;
+    for (let row = 0; row < 4; row++) {
+      let from = 0;
+      for (let i = 0; from < 18; i++) {
+        const long = row % 2 && i === 0 ? 2 : Math.min(4, 18 - from);
+        const x = -7 + (from + long / 2) * p;
+        const colour = BRICKS[(i * 2 + row * 3) % BRICKS.length];
+        this.brick(k, x, 97.6, row * 0.9, long, 2, 0.9, colour, row === 3);
+        from += long;
       }
     }
-    this.block(0, 97.6, 14, 1.6, 3.6);
-    this.toyBlock(k, -4.2, 95.5, 0, 2.6, 2.6, 1.3, colours, 4);
-    this.block(-4.2, 95.5, 2.6, 2.6, 1.3);
-    this.toyBlock(k, -1.4, 95.5, 0, 2.6, 2.6, 1.25, colours, 3);
-    this.toyBlock(k, -1.4, 95.5, 1.25, 2.6, 2.6, 1.25, colours, 0);
-    this.block(-1.4, 95.5, 2.6, 2.6, 2.5);
+    this.block(0, 97.6, 14, 1.6, 3.7);
+    const [ax, bx, sd] = [-7 + 3 * p, -7 + 7 * p, 95.6];
+    this.brick(k, ax, sd, 0, 4, 3, 0.9, BRICKS[2], false);
+    this.brick(k, ax, sd, 0.9, 4, 3, 0.3, BRICKS[1], true);
+    this.block(ax, sd, 4 * p, 3 * p, 1.3);
+    this.brick(k, bx, sd, 0, 4, 3, 0.9, BRICKS[3], false);
+    this.brick(k, bx, sd, 0.9, 4, 3, 0.9, BRICKS[0], false);
+    this.brick(k, bx, sd, 1.8, 4, 3, 0.6, BRICKS[4], true);
+    this.block(bx, sd, 4 * p, 3 * p, 2.5);
+
+    // And the ones nobody tidied up. There is nothing worse to tread on.
+    for (const [x, d, w, depth] of [
+      [-4.4, 92.8, 3, 1],
+      [1.9, 94.6, 2.4, 1.6],
+      [-4, 99.5, 3, 1],
+    ]) {
+      const many = Math.round(w * depth * 5);
+      for (let i = 0; i < many; i++) {
+        // Spread evenly, but not in rows.
+        const u = (i * 0.618) % 1;
+        const at = d - depth / 2 + ((i + 0.5) / many) * depth;
+        this.looseBrick(
+          k,
+          x - w / 2 + 0.2 + u * (w - 0.4),
+          at,
+          i * 2.4,
+          BRICKS[i % BRICKS.length],
+        );
+      }
+      this.sore(x, d, w, depth, 0.26);
+    }
 
     // The train line, and the two tunnels it goes in and out of.
     for (let i = 0; i < 28; i++) {
@@ -842,26 +1056,446 @@ export class House {
       k.ball(5.6 + s * 0.45, 92, 0.25, 0.27, 0.27, 0.5, fur);
       k.ball(5.6 + s * 0.72, 92.4, 0.95, 0.2, 0.45, 0.22, fur);
     }
-    this.block(5.6, 92.5, 1.5, 1.3, 2.2);
+    this.block(5.6, 92.3, 1.8, 1.7, 2.3);
   }
 
-  /** A wooden block with a paler panel let into its front. */
-  private toyBlock(
+  /** A toy brick, so many studs by so many. The studs are only put on where
+   *  they will be seen. */
+  private brick(
     k: Kit,
     x: number,
     d: number,
     y: number,
-    w: number,
-    depth: number,
+    long: number,
+    deep: number,
     h: number,
-    colours: ReadonlyArray<number>,
-    pick: number,
+    colour: number,
+    studs: boolean,
   ): void {
-    const colour = colours[pick % colours.length];
-    k.box(x, d, y, w - 0.03, depth, h - 0.02, colour, 0.08);
-    const front = d - depth / 2;
-    k.box(x, front, y + 0.16, w - 0.4, 0.05, h - 0.34, C.cream, 0);
-    k.ball(x, front - 0.03, y + h / 2, 0.28, 0.28, 0.04, colour);
+    const p = BRICK.pitch;
+    k.of("gloss").box(
+      x,
+      d,
+      y,
+      long * p - 0.025,
+      deep * p - 0.025,
+      h - 0.02,
+      colour,
+      0.035,
+    );
+    for (let i = 0; studs && i < long * deep; i++) {
+      k.cylinder(
+        x + ((i % long) - (long - 1) / 2) * p,
+        d + (Math.floor(i / long) - (deep - 1) / 2) * p,
+        y + h - 0.03,
+        BRICK.stud,
+        0.16,
+        colour,
+      );
+    }
+  }
+
+  private looseBrick(
+    k: Kit,
+    x: number,
+    d: number,
+    turn: number,
+    colour: number,
+  ): void {
+    const parts: Array<THREE.BufferGeometry> = [
+      new RoundedBoxGeometry(0.44, 0.19, 0.22, 2, 0.015),
+    ];
+    for (let i = 0; i < 8; i++) {
+      const stud = new THREE.CylinderGeometry(0.033, 0.033, 0.05, 10);
+      stud.translate(-0.165 + (i % 4) * 0.11, 0.115, i < 4 ? -0.055 : 0.055);
+      parts.push(stud);
+    }
+    for (const part of parts) {
+      part.rotateY(turn);
+      part.translate(x, 0.12, -d);
+      k.of("gloss").add(part, colour);
+    }
+  }
+
+  private stairs(k: Kit): void {
+    const {first, deep, count, rise, d1} = STAIRS;
+    for (let i = 0; i < count; i++) {
+      const top = (i + 1) * rise;
+      const from = first + i * deep;
+      const long = d1 - from;
+      k.of("wood").box(
+        0,
+        from + long / 2,
+        top - rise,
+        14,
+        long,
+        rise,
+        i % 2 ? 0xa9713c : 0xb17a43,
+        0,
+      );
+      // The lip of each step, and white below it so that you can see how
+      // high it is.
+      k.box(0, from + 0.1, top - 0.1, 14, 0.34, 0.12, C.woodLight, 0.05);
+      k.of("paint");
+      k.box(0, from - 0.02, top - rise, 14, 0.05, rise - 0.1, C.white, 0);
+      // The carpet up the middle, held down with a brass rod.
+      const last = i === count - 1;
+      const run = last ? d1 - from + 0.05 : deep + 0.05;
+      k.of("wool").box(
+        0,
+        from + run / 2 - 0.09,
+        top - 0.02,
+        4.2,
+        run,
+        0.06,
+        C.red,
+        0.02,
+      );
+      k.box(0, from - 0.06, top - rise + 0.04, 4.2, 0.06, rise, C.red, 0.02);
+      const rod = new THREE.CylinderGeometry(0.035, 0.035, 4.5, 12);
+      rod.rotateZ(Math.PI / 2);
+      rod.translate(0, top - rise + 0.09, -(from - 0.1));
+      k.of("metal").add(rod, C.gold);
+      this.block(0, from + long / 2, 14, long, top);
+      // Banisters, against both walls.
+      for (const x of [-6.75, 6.75]) {
+        k.of("paint").box(x, from + 0.75, top, 0.14, 0.14, 1.5, C.white, 0.03);
+        this.block(x, from + 0.75, 0.3, deep, top + 2);
+      }
+    }
+    for (const x of [-6.75, 6.75]) {
+      const long = count * deep;
+      const rail = new RoundedBoxGeometry(
+        0.24,
+        0.18,
+        Math.hypot(long, UPSTAIRS),
+        3,
+        0.07,
+      );
+      rail.rotateX(Math.atan2(UPSTAIRS, long));
+      rail.translate(x, UPSTAIRS / 2 + 1.9, -(first + long / 2));
+      k.of("wood").add(rail, C.woodDark);
+      k.box(x, first + 0.1, 0, 0.36, 0.36, 2.5, C.woodDark, 0.05);
+      k.ball(x, first + 0.1, 2.65, 0.24, 0.24, 0.24, C.woodLight);
+    }
+  }
+
+  /** A cat tree: a carpeted base, a post wound with rope, and platforms. The
+   *  post is at the back, where it is out from under your feet. */
+  private catTree(
+    k: Kit,
+    x: number,
+    d: number,
+    platforms: ReadonlyArray<number>,
+    colour: number,
+  ): void {
+    const tall = platforms[platforms.length - 1];
+    const back = d + 0.75;
+    k.of("wool").box(x, d + 0.1, 0, 2.2, 2, 0.24, colour, 0.08);
+    this.block(x, d + 0.1, 2.2, 2, 0.24);
+    const turns = Math.round((tall - 0.2) / 0.11);
+    for (let i = 0; i < turns; i++) {
+      const wind = new THREE.TorusGeometry(0.2, 0.065, 8, 22);
+      wind.rotateX(Math.PI / 2);
+      wind.translate(x, this.lift + 0.28 + i * 0.11, -back);
+      k.add(wind, i % 2 ? 0xc9a673 : 0xbb935f);
+    }
+    this.block(x, back, 0.5, 0.5, tall);
+    for (const y of platforms) {
+      k.of("wool").box(x, d, y - 0.28, 1.95, 1.95, 0.28, colour, 0.12);
+      k.box(x, d, y - 0.06, 1.6, 1.6, 0.07, 0xf3e3c4, 0.03);
+      this.block(x, d, 1.9, 1.9, y, y - 0.28);
+    }
+  }
+
+  /** Bars from wall to wall, too high to jump: dog on one side. */
+  private gate(k: Kit, d: number): void {
+    k.of("paint");
+    for (const y of [0.12, 2.42]) {
+      k.box(0, d, y, 14, 0.14, 0.18, C.white, 0.04);
+    }
+    for (let i = 0; i < 28; i++) {
+      k.box(-6.75 + i * 0.5, d, 0.1, 0.1, 0.1, 2.4, C.white, 0.03);
+    }
+    for (const x of [-2.4, 2.4]) {
+      k.box(x, d, 0, 0.24, 0.24, 2.85, C.wood, 0.05);
+    }
+    this.block(0, d, 14, 0.2, 2.62);
+  }
+
+  /** One roof beam, its top at the height of all of them. */
+  private beam(k: Kit, x: number, d: number, w: number, long: number): void {
+    const top = ATTIC.beams;
+    k.of("wood").box(x, d, top - 0.6, w, long, 0.6, C.woodDark, 0.06);
+    this.block(x, d, w, long, top, top - 0.6);
+  }
+
+  private attic(k: Kit): void {
+    const {gate0, gate1, beams: top} = ATTIC;
+    // The dog is behind bars, more or less. The cat is not.
+    this.gate(k, gate0);
+    this.gate(k, gate1);
+
+    // Up: left, right, and left again above the first one.
+    this.catTree(k, -4.6, 123, [1.5, 4.5], C.teal);
+    this.catTree(k, -2.2, 123, [3], C.purple);
+    // Over the gate, onto this; and off this, onto the curtain.
+    this.catTree(k, ATTIC.post.x, 127, [4.5], C.orange);
+
+    // The curtain hangs from the first beam that goes right across.
+    const first = 130.4;
+    const [cx, wide, hem] = [-4.6, 3.6, 2.9];
+    for (let i = 0; i < 15; i++) {
+      const x = cx - wide / 2 + 0.13 + (i * (wide - 0.26)) / 14;
+      const z = first - 0.28 + (i % 2) * 0.1;
+      k.of("cloth").cylinder(
+        x,
+        z,
+        hem,
+        i % 2 ? 0.17 : 0.2,
+        top - hem - 0.3,
+        i % 2 ? 0xa32638 : 0xbf3145,
+        0.13,
+      );
+    }
+    k.box(cx, first - 0.26, hem, wide, 0.5, 0.2, C.gold, 0.08);
+    const pole = new THREE.CylinderGeometry(0.09, 0.09, wide + 0.7, 16);
+    pole.rotateZ(Math.PI / 2);
+    pole.translate(cx, this.lift + top - 0.28, -(first - 0.3));
+    k.of("metal").add(pole, C.gold);
+    this.block(cx, first, wide, 0.9, top, hem);
+    this.solids[this.solids.length - 1].climbs = true;
+
+    // The first is the widest, for a cat that has only just got up there.
+    for (const [d, wide] of [
+      [first + 0.25, 1.4],
+      [137.2, 1.2],
+      [141.9, 1.2],
+    ]) {
+      this.beam(k, 0, d, 14, wide);
+      for (const side of [-1, 1]) {
+        // What holds it up: a post in the wall, and a brace.
+        k.box(side * 6.8, d, 0, 0.4, 0.6, top - 0.5, C.woodDark, 0.05);
+        const brace = new RoundedBoxGeometry(0.3, 2.3, 0.34, 2, 0.05);
+        brace.rotateZ(side * -0.78);
+        brace.translate(side * 6, this.lift + top - 1.35, -d);
+        k.add(brace, C.wood);
+        this.block(side * 6.8, d, 0.4, 0.6, top - 0.5);
+      }
+    }
+    // Ones to walk along, each with a gap to jump at the end of it.
+    this.beam(k, 2.5, 132.9, 1.1, 3.2);
+    this.beam(k, -2.5, 138.9, 1.1, 2.8);
+
+    // Down the other side: a heap of cushions to land on.
+    k.of("cloth");
+    k.box(0, 145.1, 0, 4.4, 2, 0.4, C.purple, 0.18);
+    k.box(-1.1, 145.2, 0.3, 1.9, 1.5, 0.4, C.yellow, 0.18);
+    k.box(1.1, 145, 0.3, 1.9, 1.5, 0.4, C.teal, 0.18);
+    this.block(0, 145.1, 4.2, 1.8, 0.35);
+    this.block(0, 145.1, 4, 1.4, 0.65);
+
+    // Everything a dog needs. Its bed,
+    const {x: bx, d: bd} = DOG_BED;
+    k.of("wool").cylinder(bx, bd, 0, 1.75, 0.2, 0xe9d8b8);
+    const rim = new THREE.TorusGeometry(1.75, 0.34, 20, 64);
+    rim.rotateX(Math.PI / 2);
+    rim.scale(1, 0.95, 1);
+    rim.translate(bx, this.lift + 0.3, -bd);
+    k.add(rim, 0x3f6f9f);
+    // with a bone on the front of it, so that nobody can be in any doubt;
+    k.of("gloss").box(bx, bd - 2.07, 0.24, 0.62, 0.08, 0.16, C.white, 0.04);
+    for (const a of [-1, 1]) {
+      for (const b of [-1, 1]) {
+        k.ball(
+          bx + a * 0.34,
+          bd - 2.07,
+          0.32 + b * 0.08,
+          0.12,
+          0.11,
+          0.07,
+          C.white,
+        );
+      }
+    }
+    // a bowl of water, a ball, and another bone for later.
+    k.cylinder(5.9, 127.6, 0, 0.62, 0.34, C.blue, 0.5);
+    k.cylinder(5.9, 127.6, 0.31, 0.44, 0.04, 0x9fe0f7);
+    for (const s of [-1, 1]) {
+      this.block(bx + s * 1.75, bd, 0.6, 3, 0.6);
+      this.block(bx, bd + s * 1.66, 3, 0.6, 0.6);
+    }
+    this.block(bx, bd, 3, 2.8, 0.2);
+    this.block(5.9, 127.6, 1.1, 1.1, 0.35);
+    this.block(-0.6, 135.3, 0.4, 0.4, 0.46);
+    this.block(-5.6, 134, 1.1, 0.5, 0.3);
+    k.of("wool").ball(-0.6, 135.3, 0.24, 0.24, 0.24, 0.24, 0xc9e04a);
+    k.of("gloss").box(-5.6, 134, 0.05, 0.8, 0.16, 0.16, C.cream, 0.06);
+    for (const a of [-1, 1]) {
+      k.ball(-5.6 + a * 0.42, 133.88, 0.14, 0.15, 0.13, 0.14, C.cream);
+      k.ball(-5.6 + a * 0.42, 134.12, 0.14, 0.15, 0.13, 0.14, C.cream);
+    }
+    // Boxes nobody has opened since they moved in.
+    k.of("cloth");
+    for (const [x, d, size] of [
+      [5.7, 122, 1.7],
+      [5.9, 123.8, 1.2],
+    ]) {
+      k.box(x, d, 0, size, size, size * 0.85, 0xc79a63, 0.04);
+      k.box(x, d, size * 0.85 - 0.02, size * 0.24, size, 0.04, 0xe5cfa0, 0);
+      this.block(x, d, size, size, size * 0.85);
+    }
+  }
+
+  private tvRoom(k: Kit): void {
+    // The sofa, seen from behind and right across the room: over the back of
+    // it, bounce on the seat, and off.
+    const sofa = 0x4f8f9c;
+    k.of("cloth").box(0, 151, 0.1, 13.7, 0.9, 1.6, sofa, 0.25);
+    k.box(0, 152.5, 0.1, 13.7, 2.2, 0.5, sofa, 0.15);
+    for (let i = 0; i < 4; i++) {
+      k.box(-5.1 + i * 3.4, 152.5, 0.5, 3.3, 2.15, 0.5, 0x64aab7, 0.2);
+    }
+    this.block(0, 151, 14, 0.9, 1.7);
+    this.block(0, 152.5, 14, 2.1, 1);
+    this.solids[this.solids.length - 1].springs = true;
+
+    k.box(0, 160, 0, 11.5, 9.4, 0.03, 0x3f3a7a, 0);
+    k.box(0, 160, 0.01, 10.7, 8.6, 0.04, 0xf2c14e, 0);
+    k.box(0, 160, 0.02, 10, 7.9, 0.05, 0x5a54a4, 0);
+
+    // The television, and what it stands on.
+    const {x: tx, w, h, y: ty, d: td} = SCREEN;
+    k.of("wood").box(tx, 167.9, 0, 7.6, 1.6, 1.15, C.woodDark, 0.06);
+    for (const x of [-2.4, 0, 2.4]) {
+      k.box(tx + x, 167.08, 0.18, 2.2, 0.06, 0.78, C.wood, 0.03);
+      k.of("metal").ball(tx + x, 167, 0.58, 0.07, 0.07, 0.07, C.gold);
+      k.of("wood");
+    }
+    k.of("gloss").box(
+      tx,
+      td + 0.17,
+      ty - h / 2 - 0.16,
+      w + 0.32,
+      0.3,
+      h + 0.32,
+      C.ink,
+      0.07,
+    );
+    k.box(tx, td + 0.2, 1.1, 2, 0.5, 0.45, C.ink, 0.05);
+    this.block(tx, 167.9, 7.6, 1.6, 1.15);
+    this.block(tx, td + 0.2, w + 0.3, 0.36, ty + h / 2 + 0.16);
+    for (const side of [-1, 1]) {
+      const x = tx + side * 3.5;
+      k.box(x, 167.9, 1.15, 0.5, 0.6, 1.5, 0x2b2733, 0.06);
+      for (const [y, r] of [
+        [1.55, 0.18],
+        [2.2, 0.13],
+      ]) {
+        k.ball(x, 167.58, y, r, r, 0.04, C.greyDark);
+      }
+      this.block(x, 167.9, 0.5, 0.6, 2.65);
+    }
+
+    // The remote. Everybody else has been looking for it for a week.
+    const {x: rx, d: rd, long} = REMOTE;
+    k.box(rx, rd, 0.03, REMOTE.w, long, 0.17, C.ink, 0.07);
+    k.ball(rx - 0.2, rd + 0.85, 0.2, 0.09, 0.05, 0.09, C.red);
+    for (let i = 0; i < 12; i++) {
+      const colour = i > 8 ? [C.green, C.yellow, C.blue][i - 9] : C.white;
+      k.ball(
+        rx - 0.22 + (i % 3) * 0.22,
+        rd + 0.5 - Math.floor(i / 3) * 0.36,
+        0.19,
+        0.075,
+        0.05,
+        0.09,
+        colour,
+      );
+    }
+    this.block(rx, rd, REMOTE.w, long, 0.2);
+
+    // Beanbags,
+    for (const [x, d, colour] of [
+      [-5.4, 159.5, C.orange],
+      [5.3, 159.6, C.green],
+    ]) {
+      k.of("cloth").ball(x, d, 0.42, 1.15, 0.5, 1.15, colour);
+      k.ball(x, d + 0.45, 0.72, 0.8, 0.5, 0.6, colour);
+      this.block(x, d, 1.9, 1.9, 0.9);
+      this.solids[this.solids.length - 1].springs = true;
+    }
+
+    // popcorn, some of it still in the bucket,
+    const [px, pd] = [5.7, 155.3];
+    for (let i = 0; i < 12; i++) {
+      const strip = new THREE.CylinderGeometry(
+        0.75,
+        0.55,
+        1.3,
+        6,
+        1,
+        true,
+        (i * Math.PI) / 6,
+        Math.PI / 6 + 0.01,
+      );
+      strip.translate(px, this.lift + 0.65, -pd);
+      k.of("paint").add(strip, i % 2 ? C.white : C.red);
+    }
+    const kernel = (x: number, d: number, y: number, i: number): void => {
+      const r = 0.12 + (i % 3) * 0.02;
+      k.of("plaster").ball(x, d, y, r, r * 0.9, r, 0xfff0c4);
+      k.ball(
+        x + r * 0.8,
+        d + 0.03,
+        y + 0.03,
+        r * 0.7,
+        r * 0.7,
+        r * 0.7,
+        0xffe08a,
+      );
+      k.ball(
+        x - r * 0.4,
+        d - r * 0.7,
+        y + 0.05,
+        r * 0.7,
+        r * 0.6,
+        r * 0.7,
+        0xfff7dd,
+      );
+    };
+    for (let i = 0; i < 34; i++) {
+      const a = i * 2.4;
+      const r = 0.6 * Math.sqrt(i / 34);
+      kernel(px + Math.cos(a) * r, pd + Math.sin(a) * r, 1.42 - r * 0.25, i);
+    }
+    for (let i = 0; i < 9; i++) {
+      kernel(4.7 - ((i * 0.37) % 1.4), 154.5 + ((i * 0.61) % 1.5), 0.11, i);
+    }
+    this.block(px, pd, 1.4, 1.4, 1.5);
+
+    // and plugs, lying the way plugs always lie.
+    for (const [x, d] of [
+      [4.2, 165],
+      [1.9, 164.8],
+      [-3.4, 164.9],
+    ]) {
+      k.of("gloss").box(x, d, 0, 0.8, 0.8, 0.24, C.white, 0.09);
+      k.of("metal").box(x, d + 0.2, 0.22, 0.1, 0.17, 0.34, C.gold, 0.02);
+      for (const s of [-1, 1]) {
+        k.box(x + s * 0.2, d - 0.14, 0.22, 0.16, 0.09, 0.28, C.gold, 0.02);
+      }
+      const flex = new THREE.CatmullRomCurve3(
+        [
+          [x, d + 0.35],
+          [x - 0.4, d + 0.9],
+          [x - 0.2, d + 1.5],
+          [tx + (x - tx) * 0.55, 167.2],
+        ].map(([a, b]) => new THREE.Vector3(a, this.lift + 0.06, -b)),
+      );
+      k.of("gloss").add(new THREE.TubeGeometry(flex, 30, 0.05, 8), C.white);
+      this.sore(x, d, 0.8, 0.8, 0.33);
+    }
   }
 
   private catCorner(k: Kit): void {
@@ -871,21 +1505,21 @@ export class House {
     // A scratching post with a shelf on it, on each side.
     for (const side of [-1, 1]) {
       const x = side * 5.4;
-      k.box(x, 112, 0, 2, 2, 0.25, C.purple, 0.08);
+      k.box(x, FEEDER_D + 1, 0, 2, 2, 0.25, C.purple, 0.08);
       for (let i = 0; i < 9; i++) {
         k.cylinder(
           x,
-          112,
+          FEEDER_D + 1,
           0.25 + i * 0.25,
           0.3,
           0.25,
           i % 2 ? 0xc9a673 : 0xb8925e,
         );
       }
-      k.box(x, 112, 2.5, 1.9, 1.7, 0.25, C.purple, 0.1);
-      this.block(x, 112, 2, 2, 0.25);
-      this.block(x, 112, 0.7, 0.7, 2.5);
-      this.block(x, 112, 1.9, 1.7, 2.75, 2.5);
+      k.box(x, FEEDER_D + 1, 2.5, 1.9, 1.7, 0.25, C.purple, 0.1);
+      this.block(x, FEEDER_D + 1, 2, 2, 0.25);
+      this.block(x, FEEDER_D + 1, 0.7, 0.7, 2.5);
+      this.block(x, FEEDER_D + 1, 1.9, 1.7, 2.75, 2.5);
     }
   }
 
@@ -899,10 +1533,14 @@ export class House {
     eye: Vec3Like,
     cat: Vec3Like,
   ): void {
+    // Whatever is between the two of them is in the way: the walls it has come
+    // through, and, seen from in front, the ones it has not.
+    const from = Math.min(d + 0.4, -eye.z - 0.6);
+    const to = Math.max(d + 0.4, -eye.z + 0.6);
     this.fade.setFocus(eye, cat, CAMERA.clearRadius);
     this.lettering.setFocus(eye, cat, CAMERA.clearRadius);
     for (const wall of this.doorWalls) {
-      const want = d > wall.d - 0.4 ? 0 : 1;
+      const want = wall.d > from && wall.d < to ? 0 : 1;
       const step = dt / HOUSE.wallFade;
       wall.shown = Math.max(
         0,
@@ -913,6 +1551,24 @@ export class House {
       wall.mesh.visible = wall.shown > 0.01;
     }
     this.wet.value = time;
+  }
+
+  /** How high the bare floor is here. The steps are furniture. */
+  static floorAt(d: number): number {
+    return d >= ATTIC.d0 ? UPSTAIRS : 0;
+  }
+
+  /** How high the stairs have got to by here. */
+  static stepTop(d: number): number {
+    const {first, deep, count, rise} = STAIRS;
+    const n = Math.floor((d - first) / deep) + 1;
+    return Math.max(0, Math.min(count, n)) * rise;
+  }
+
+  /** As far as the camera can go without backing through an end wall. The
+   *  near end has none, so there it only has to see the bed. */
+  static clampEye(d: number): number {
+    return Math.max(-7, Math.min(LAST_D + 0.2, d));
   }
 
   static clampD(d: number): number {
