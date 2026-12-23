@@ -183,8 +183,7 @@ export function growCoat(geo: THREE.BufferGeometry, breed: Breed): void {
       c.lerp(MARK, marks * 0.48);
       // Only a little lighter underneath.
       c.lerp(SIDE, trunk ? cream * 0.7 : 0);
-      // The tail is creamier than the rest of it, all the way along.
-      c.lerp(PALE, isTail ? 0.16 : isEar ? 0 : white(x, y, z, w));
+      c.lerp(PALE, isTail || isEar ? 0 : white(x, y, z, w));
     } else {
       const trunk = !isTail && !isHead && !isLeg;
       c.lerp(PALE, trunk ? cream : 0);

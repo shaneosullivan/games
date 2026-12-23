@@ -9,6 +9,8 @@ import type {Breed} from "./breeds";
 import {fillOut} from "./figure";
 import {CAT} from "../config";
 
+/** Seconds its mouth is open for: as long as the recording is loud. */
+const MEOW = 1.4;
 const TAU = Math.PI * 2;
 const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -231,7 +233,7 @@ export class Rig {
   }
 
   meow(): void {
-    this.meowing = 0.6;
+    this.meowing = MEOW;
   }
 
   /** In short steps however long the frame was: the landing spring would
@@ -611,7 +613,7 @@ export class Rig {
     );
     const shut = Math.max(blink, drowsy, this.shaking > 0.1 ? 1 : 0);
     const chew = this.munch * (0.5 + 0.5 * Math.sin(time * 13));
-    const cry = Math.sin((this.meowing / 0.6) * Math.PI);
+    const cry = Math.sin((this.meowing / MEOW) * Math.PI);
     this.face.set(
       shut,
       Math.max(chew * 0.6, cry, this.daze * 0.7),

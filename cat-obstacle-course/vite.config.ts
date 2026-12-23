@@ -1,6 +1,20 @@
+import {readFileSync} from "node:fs";
 import {fileURLToPath, URL} from "node:url";
-import {defineConfig} from "vite";
+import {defineConfig, type Plugin} from "vite";
 import {viteSingleFile} from "vite-plugin-singlefile";
+
+/** Puts the few small recordings inside the page, as base64. Vite's `?inline`
+ *  would do, but gives way to the inline limit of nought below, and is not
+ *  done at all by the dev server. */
+const recordings: Plugin = {
+  name: "recordings",
+  enforce: "pre",
+  load(id) {
+    return id.endsWith(".mp3")
+      ? `export default ${JSON.stringify(readFileSync(id, "base64"))}`
+      : undefined;
+  },
+};
 
 // The same single-file setup the gallery expects of every game: one built
 // index.html with the JS and CSS inlined, images and models left as siblings
@@ -24,7 +38,7 @@ export default defineConfig({
   // Relative URLs so the built file works from any sub-path, not just a root.
   base: "./",
 
-  plugins: [viteSingleFile({useRecommendedBuildConfig: false})],
+  plugins: [recordings, viteSingleFile({useRecommendedBuildConfig: false})],
 
   // Vite's built-in asset list doesn't include models, so a bare `.glb` import
   // would be handed to the JS parser and the build would die. This treats them

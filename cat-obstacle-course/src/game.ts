@@ -353,9 +353,6 @@ export class Game {
       this.sounds.land();
       this.puffs.burst(at, {color: 0xf3e2c8, count: 7, speed: 1.4, lift: 0.5});
     }
-    if (events.hurt) {
-      this.sounds.meow(1.5);
-    }
     if (events.bumped || events.hurt) {
       this.sounds.bump();
       this.puffs.burst(this.scratch.copy(at).setY(at.y + 1), {
@@ -535,14 +532,14 @@ export class Game {
   private lose(): void {
     this.setControls(false);
     this.over.show();
-    this.sounds.meow(0.75);
+    this.sounds.meow(0.85);
     this.enter("lost");
   }
 
   /** The dog has it, and is delighted. */
   private caught(): void {
     this.loseLife();
-    this.sounds.meow(1.2);
+    this.sounds.angry();
     this.cat.pounced();
     this.enter("licked");
   }
@@ -626,7 +623,7 @@ export class Game {
       this.beat = rumble + stare;
       feeder.explode();
       this.sounds.boom();
-      this.sounds.meow(1.5);
+      this.sounds.angry(0.5);
       this.cat.rig.shake();
       scratch.copy(feeder.group.position);
       scratch.y += 1.8;

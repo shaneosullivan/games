@@ -1,7 +1,9 @@
 import {SOUND} from "../config";
+import {type Clip, record} from "./clips";
 
 /**
- * Every sound in the house, made rather than loaded.
+ * Every sound in the house, made rather than loaded: all but the cat and the
+ * dog, which are the family's own recordings (see clips.ts).
  *
  * Nothing exists until the player has pressed something: a browser will not
  * start an audio context before a gesture.
@@ -13,6 +15,9 @@ export class Sounds {
   /** Everything the piano plays goes through here, to be cut short. */
   private piano: GainNode | null = null;
   private strings: PeriodicWave | null = null;
+  private readonly clips = record();
+  /** What the cat is in the middle of saying. It has only the one voice. */
+  private voice: GainNode | null = null;
   /** When, by the sound's own clock, the tune was at nought. */
   private downbeat = 0;
 
@@ -57,7 +62,7 @@ export class Sounds {
     const ctx = new Ctor();
     this.ctx = ctx;
     // Both belong to the one before, if there was one.
-    this.piano = this.strings = null;
+    this.piano = this.strings = this.voice = null;
     const {sampleRate} = ctx;
     this.noise = ctx.createBuffer(1, sampleRate, sampleRate);
     const data = this.noise.getChannelData(0);
@@ -118,8 +123,11 @@ export class Sounds {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    // The one sound long enough to be switched off half way through.
+    // The ones long enough to be switched off half way through.
     this.hush(this.piano, muted ? 0 : 1);
+    if (muted) {
+      this.hush(this.voice, 0);
+    }
   }
 
   stop(): void {
@@ -146,55 +154,54 @@ export class Sounds {
 
   bump(): void {
     this.tone("sine", 210, 70, 0.2, SOUND.bump);
-    this.meow(1.25, 0.08);
+    this.angry(0.08);
   }
 
   splash(): void {
     this.hiss(2600, 350, 0.55, SOUND.splash);
     this.tone("sine", 420, 110, 0.18, SOUND.splash * 0.5);
-    this.meow(1.1, 0.25);
+    this.angry(0.25);
   }
 
-  /** Two buzzy voices through a filter that opens and shuts: "mi-aow". */
-  meow(pitch = 1, wait = 0): void {
-    const ctx = this.live;
-    if (!ctx) {
-      return;
-    }
-    const at = ctx.currentTime + wait;
-    const mouth = ctx.createBiquadFilter();
-    mouth.type = "bandpass";
-    mouth.Q.value = 2.2;
-    mouth.frequency.setValueAtTime(700, at);
-    mouth.frequency.linearRampToValueAtTime(2000, at + 0.14);
-    mouth.frequency.linearRampToValueAtTime(800, at + 0.5);
-    const gain = this.envelope(at, 0.06, 0.52, SOUND.meow);
-    mouth.connect(gain);
-    for (const [type, level] of [
-      ["sawtooth", 1],
-      ["triangle", 1.6],
-    ] as const) {
-      const osc = ctx.createOscillator();
-      osc.type = type;
-      osc.frequency.setValueAtTime(480 * pitch, at);
-      osc.frequency.linearRampToValueAtTime(720 * pitch, at + 0.16);
-      osc.frequency.linearRampToValueAtTime(430 * pitch, at + 0.52);
-      const share = ctx.createGain();
-      share.gain.value = level;
-      osc.connect(share).connect(mouth);
-      osc.start(at);
-      osc.stop(at + 0.56);
-    }
+  /** A lower pitch is a sorrier cat, and a slower one. */
+  meow(pitch = 1): void {
+    this.say("meow", SOUND.meow, pitch);
   }
 
-  /** A puppy's: a yap, more than a woof, with a cough of breath on it. */
+  /** Hurt, soaked or sat on. */
+  angry(wait = 0): void {
+    this.say("angry", SOUND.angry, 0.96 + Math.random() * 0.1, wait);
+  }
+
+  private say(clip: Clip, level: number, pitch: number, wait = 0): void {
+    this.hush(this.voice, 0);
+    this.voice = this.play(clip, level, pitch, wait);
+  }
+
+  /** Never quite the same twice, or two in a row sound like a machine. */
   bark(loud: number): void {
-    const deep = 1.5 + Math.random() * 0.25;
-    const level = SOUND.bark * loud;
-    this.tone("sawtooth", 330 * deep, 120 * deep, 0.17, level * 0.35);
-    this.tone("square", 210 * deep, 90 * deep, 0.2, level * 0.2);
-    this.tone("sine", 240 * deep, 85 * deep, 0.22, level);
-    this.hiss(1100 * deep, 380, 0.13, level * 0.7);
+    this.play("bark", SOUND.bark * loud, 0.95 + Math.random() * 0.14);
+  }
+
+  private play(
+    clip: Clip,
+    level: number,
+    pitch: number,
+    wait = 0,
+  ): GainNode | null {
+    const ctx = this.live;
+    const sound = this.clips.get(clip);
+    if (!ctx || !sound) {
+      return null;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = sound;
+    source.playbackRate.value = pitch;
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    source.connect(gain).connect(ctx.destination);
+    source.start(ctx.currentTime + wait);
+    return gain;
   }
 
   click(): void {

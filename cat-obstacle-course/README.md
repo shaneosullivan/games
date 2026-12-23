@@ -9,7 +9,8 @@ sprinklers in the candle room.
 A touch-native 3D web game. TypeScript + Three.js + Vite, built to one
 self-contained `index.html` and published by the gallery in the repo root.
 Everything in it — the cat, the house, the textures and the sounds — is made in
-code, but for the family's own pictures on the walls (`src/assets/pictures`).
+code, but for the family's own: the pictures on the walls (`src/assets/pictures`)
+and the voices of the cat and the dog (`src/assets/sounds`).
 
 ## Playing it
 
