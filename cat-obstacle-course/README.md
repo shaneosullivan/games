@@ -8,7 +8,7 @@ roof beams above a very friendly dog, and through the TV room.
 A touch-native 3D web game. TypeScript + Three.js + Vite, built to one
 self-contained `index.html` and published by the gallery in the repo root.
 Everything in it — the cat, the house, the textures and the sounds — is made in
-code; there are no model, picture or sound files.
+code, but for the family's own pictures on the walls (`src/assets/pictures`).
 
 ## Playing it
 
@@ -56,6 +56,7 @@ src/
   world/
     house.ts         the rooms, the furniture, and what is solid
     books.ts         the bookcase, and what a cat reads
+    pictures.ts      the family's pictures, and how one is hung
     movers.ts        vacuums, tray, ducks, wool, train, balls, cars
     ground.ts        soft shading where furniture meets the floor
     kit.ts           collects painted shapes into one mesh

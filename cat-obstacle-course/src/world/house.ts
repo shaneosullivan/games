@@ -14,6 +14,7 @@ import {
 } from "../render/materials";
 import {books} from "./books";
 import {groundLight} from "./ground";
+import {hang, PICTURES} from "./pictures";
 import {Kit, solid, type Solid} from "./kit";
 
 /** Water: touch it and it is a splash and back to dry floor. */
@@ -69,6 +70,10 @@ export const ATTIC = {
   post: {x: -4.6, d: 127.75},
   beams: 7,
 } as const;
+
+/** One place in this many has a real picture in it, so that they turn up all
+ *  through the house and not all at once. */
+const PICTURE_EVERY = 3;
 
 /** The big toy bricks: from one stud to the next, and how wide a stud is. */
 const BRICK = {pitch: 14 / 18, stud: 0.23} as const;
@@ -501,6 +506,9 @@ export class House {
     this.group.add(sides.mesh(surface(), false));
   }
 
+  /** Places for a picture filled so far. */
+  private hung = 0;
+
   /** Windows and pictures down the side walls. */
   private decorate(kit: Kit, room: Room, index: number): void {
     const long = room.d1 - room.d0;
@@ -546,10 +554,43 @@ export class House {
           kit.box(x - side * 0.1, d, 2.9, 0.14, 0.12, 2.3, C.white, 0);
           kit.box(x - side * 0.1, d, 4, 0.14, 2.6, 0.12, C.white, 0);
         } else {
+          const nth = this.hung++;
+          const mine = PICTURES[nth / PICTURE_EVERY];
+          if (mine) {
+            // As big as fits the space a window would have had.
+            const h = Math.min(2.5, 2.7 / mine.shape);
+            const w = h * mine.shape;
+            // High enough to clear the television and the worktops.
+            const y = 4.5;
+            kit.box(
+              x,
+              d,
+              y - h / 2 - 0.16,
+              0.16,
+              w + 0.32,
+              h + 0.32,
+              C.gold,
+              0.04,
+            );
+            kit.box(
+              x - side * 0.03,
+              d,
+              y - h / 2 - 0.06,
+              0.16,
+              w + 0.12,
+              h + 0.12,
+              C.woodDark,
+              0.02,
+            );
+            this.group.add(
+              hang(mine.src, x - side * 0.125, kit.lift + y, d, w, h),
+            );
+            continue;
+          }
           const art = [C.teal, C.red, C.purple, C.green, C.orange, C.blue];
           kit.box(x, d, 3, 0.14, 1.9, 1.7, C.woodDark, 0.03);
           kit.box(x - side * 0.05, d, 3.15, 0.14, 1.6, 1.4, C.cream, 0);
-          // A fish, in every picture in the house. It is a cat's house.
+          // A fish, in all the others. It is a cat's house.
           const colour = art[(i + index * 2) % art.length];
           kit.ball(x - side * 0.11, d, 3.85, 0.05, 0.32, 0.5, colour);
           kit.ball(x - side * 0.11, d - 0.52, 3.85, 0.05, 0.28, 0.16, colour);
