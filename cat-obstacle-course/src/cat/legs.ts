@@ -49,6 +49,8 @@ export function makeLegs(
 }
 
 const ACROSS = new THREE.Vector3(1, 0, 0);
+const UPRIGHT = new THREE.Vector3(0, 1, 0);
+const aside = new THREE.Quaternion();
 const socket = new THREE.Vector3();
 const parentTurn = new THREE.Quaternion();
 const want = new THREE.Quaternion();
@@ -65,6 +67,8 @@ export function reachPaw(
   pawY: number,
   pawZ: number,
   tip: number,
+  /** Radians out to its left, for a paw held up in front of it. */
+  swing = 0,
 ): void {
   socket.copy(leg.socket).applyMatrix4(matrix);
   const foot = leg.rest[2] + tip;
@@ -89,6 +93,9 @@ export function reachPaw(
   const turnC = foot - leg.rest[2];
   parentTurn.setFromRotationMatrix(matrix).invert();
   want.setFromAxisAngle(ACROSS, turnA);
+  if (swing !== 0) {
+    want.premultiply(aside.setFromAxisAngle(UPRIGHT, swing));
+  }
   leg.bones[0].quaternion.multiplyQuaternions(parentTurn, want);
   leg.bones[1].quaternion.setFromAxisAngle(ACROSS, turnB - turnA);
   leg.bones[2].quaternion.setFromAxisAngle(ACROSS, turnC - turnB);

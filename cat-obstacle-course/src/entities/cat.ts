@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {BUMP, CAT, HOUSE, SPLASH, SPRINGS} from "../config";
 import {Rig} from "../cat/rig";
 import {lastBreed} from "../cat/breeds";
+import type {Playing} from "./piano";
 import {softSpot} from "../render/spot";
 import {House, type Pool} from "../world/house";
 import type {Solid} from "../world/kit";
@@ -42,6 +43,8 @@ export class Cat {
   eating = false;
   /** Going down in the water. */
   sinking = false;
+  /** Paws on the piano. */
+  playing: Playing | null = null;
 
   private readonly prev = new THREE.Vector3();
   private prevHeading = Math.PI;
@@ -82,6 +85,7 @@ export class Cat {
     this.breath = 0;
     this.wanted = this.dazed = this.rest = this.climb = 0;
     this.eating = this.sinking = false;
+    this.playing = null;
     this.group.rotation.y = this.heading;
     this.rig.reset();
     this.group.visible = this.spot.visible = true;
@@ -104,6 +108,15 @@ export class Cat {
     const p = this.position;
     const to = Math.atan2(what.x - p.x, what.z - p.z);
     this.heading += shortest(this.heading, to) * 0.2;
+  }
+
+  /** Shuffles along to exactly here, and faces down the house. */
+  settle(x: number, d: number, dt: number): void {
+    const ease = 1 - Math.exp(-7 * dt);
+    const p = this.position;
+    p.x += (x - p.x) * ease;
+    p.z += (-d - p.z) * ease;
+    this.heading += shortest(this.heading, Math.PI) * ease;
   }
 
   /** For when the game has hold of it: nothing moves between two steps. */
@@ -459,6 +472,7 @@ export class Cat {
       eating: this.eating,
       sinking: this.sinking,
       climbing: this.cloth !== null,
+      playing: this.playing,
       interest: look,
     });
   }

@@ -104,6 +104,17 @@ export const CANDLES: ReadonlyArray<{
   ]),
 );
 
+/** The piano stool, how high its seat is, and the keys in front of it. */
+export const PIANO_AT = {
+  x: 3.4,
+  d: CANDLE_ROOM.d1 - 2.4,
+  seat: 0.76,
+  keysD: CANDLE_ROOM.d1 - 1.62,
+  keys: 1.36,
+  /** How far forward on the stool a cat sits to play. */
+  lean: 0.12,
+} as const;
+
 /** The last room of all. */
 export const CAT_CORNER = {
   d0: CANDLE_ROOM.d1,
@@ -1739,10 +1750,10 @@ export class House {
 
     // Past the last of the water: a piano, and a stool to reach it from.
     const end = CANDLE_ROOM.d1 - 0.75;
-    k.of("gloss").box(3.4, end, 0, 3.6, 0.9, 2.5, C.woodDark, 0.06);
-    k.box(3.4, end - 0.05, 2.5, 3.8, 1.05, 0.12, C.woodDark, 0.04);
-    k.box(3.4, end - 0.75, 1.1, 3.6, 0.75, 0.2, C.woodDark, 0.05);
-    k.box(3.4, end - 0.78, 1.3, 3.2, 0.5, 0.06, C.white, 0);
+    k.of("gloss").box(PIANO_AT.x, end, 0, 3.6, 0.9, 2.5, C.woodDark, 0.06);
+    k.box(PIANO_AT.x, end - 0.05, 2.5, 3.8, 1.05, 0.12, C.woodDark, 0.04);
+    k.box(PIANO_AT.x, end - 0.75, 1.1, 3.6, 0.75, 0.2, C.woodDark, 0.05);
+    k.box(PIANO_AT.x, end - 0.78, 1.3, 3.2, 0.5, 0.06, C.white, 0);
     for (let i = 0; i < 18; i++) {
       const x = 1.8 + ((i + 1) * 3.2) / 19;
       k.box(x, end - 0.78, 1.31, 0.012, 0.51, 0.056, C.grey, 0);
@@ -1755,17 +1766,26 @@ export class House {
       k.box(x, end - 0.98, 0, 0.16, 0.16, 1.15, C.woodDark, 0.03);
     }
     // The tune it is open at.
-    k.of("paint").box(3.4, end - 0.5, 1.5, 1.1, 0.05, 0.75, C.cream, 0);
+    k.of("paint").box(PIANO_AT.x, end - 0.5, 1.5, 1.1, 0.05, 0.75, C.cream, 0);
     for (let i = 0; i < 4; i++) {
-      k.box(3.4, end - 0.535, 1.65 + i * 0.14, 0.9, 0.03, 0.02, C.ink, 0);
+      k.box(
+        PIANO_AT.x,
+        end - 0.535,
+        1.65 + i * 0.14,
+        0.9,
+        0.03,
+        0.02,
+        C.ink,
+        0,
+      );
     }
-    this.block(3.4, end, 3.8, 1, 2.62);
-    this.block(3.4, end - 0.75, 3.6, 0.75, 1.36);
-    k.of("cloth").box(3.4, end - 1.85, 0.6, 1.1, 0.7, 0.16, plum, 0.07);
+    this.block(PIANO_AT.x, end, 3.8, 1, 2.62);
+    this.block(PIANO_AT.x, end - 0.75, 3.6, 0.75, 1.36);
+    k.of("cloth").box(PIANO_AT.x, PIANO_AT.d, 0.6, 1.1, 0.7, 0.16, plum, 0.07);
     for (const side of [-1, 1]) {
       k.box(
         3.4 + side * 0.42,
-        end - 1.85,
+        PIANO_AT.d,
         0,
         0.12,
         0.55,
@@ -1774,7 +1794,7 @@ export class House {
         0.03,
       );
     }
-    this.block(3.4, end - 1.85, 1.1, 0.7, 0.76);
+    this.block(PIANO_AT.x, PIANO_AT.d, 1.1, 0.7, 0.76);
   }
 
   private catCorner(k: Kit): void {

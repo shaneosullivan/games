@@ -1,3 +1,4 @@
+import type {Playing} from "../entities/piano";
 import * as THREE from "three";
 import {JOINTS, LEGS, makeSkeleton, type Skeleton, TAIL_BONES} from "./bones";
 import {coarser, dressInFur, FUR_LAYERS, growCoat, thinFur} from "./coat";
@@ -30,6 +31,8 @@ export interface Doing {
   sinking: boolean;
   /** Going up a curtain, claws in. */
   climbing: boolean;
+  /** At the piano, and where its paws are on it. */
+  playing: Playing | null;
   /** Which way, from straight ahead, the thing it is interested in is; and
    *  null when there is nothing. */
   interest: number | null;
@@ -58,6 +61,9 @@ interface Pose {
   curl: number;
   /** For each leg: paw height, paw z, and how far the foot is tipped. */
   paws: Array<number>;
+  /** How far each front leg is swung out to the cat's left. */
+  left: number;
+  right: number;
 }
 
 const REST_PAWS = LEGS.map(leg => JOINTS[`${leg}3`].at);
@@ -75,6 +81,8 @@ function standing(): Pose {
     tail: 0.95,
     curl: 0.05,
     paws: REST_PAWS.flatMap(p => [0, p[2], 0]),
+    left: 0,
+    right: 0,
   };
 }
 
@@ -104,6 +112,9 @@ const SIT_AFTER = 2.6;
 const WASH_AFTER = 5.5;
 const WASH_FOR = 4;
 
+/** How a front foot is tipped to lie along a key, and not stand on it. */
+const PALMS_DOWN = -0.75;
+
 export class Rig {
   readonly group = new THREE.Group();
 
@@ -123,6 +134,9 @@ export class Rig {
   private reachUp = 0;
   private sit = 0;
   private wash = 0;
+  private tune = 0;
+  /** What it was playing last, for putting its paws down from. */
+  private keys: Playing | null = null;
   private still = 0;
   private look = 0;
   /** The legs giving under a landing: a spring, and its speed. */
@@ -201,7 +215,7 @@ export class Rig {
 
   reset(): void {
     this.speed = this.lean = this.air = this.daze = this.munch = this.swim = 0;
-    this.cling = 0;
+    this.cling = this.tune = 0;
     this.sit = this.wash = this.still = this.look = 0;
     this.dip = this.dipSpeed = this.shaking = this.meowing = 0;
   }
@@ -240,13 +254,16 @@ export class Rig {
     this.cling += ((doing.climbing ? 1 : 0) - this.cling) * ease(14);
     // Paw over paw, as fast as it is going up.
     this.reachUp += Math.abs(doing.rising) * this.cling * dt * 5;
+    this.tune += ((doing.playing ? 1 : 0) - this.tune) * ease(7);
+    this.keys = doing.playing ?? this.keys;
     this.lean += (doing.turning - this.lean) * ease(9);
     this.shaking = Math.max(0, this.shaking - dt);
     this.meowing = Math.max(0, this.meowing - dt);
     this.dipSpeed += (-this.dip * 260 - this.dipSpeed * 21) * dt;
     this.dip = Math.max(-0.2, this.dip + this.dipSpeed * dt);
 
-    const idle = doing.grounded && doing.speed < 0.3 && !doing.eating;
+    const idle =
+      doing.grounded && doing.speed < 0.3 && !doing.eating && !doing.playing;
     this.still = idle && this.shaking <= 0 ? this.still + dt : 0;
     const sitting = this.still > SIT_AFTER;
     this.sit += ((sitting ? 1 : 0) - this.sit) * ease(sitting ? 4 : 14);
@@ -256,6 +273,9 @@ export class Rig {
 
     const pose = this.moving(dt);
     blend(pose, this.sitting(), this.sit);
+    if (this.keys && this.tune > 0.001) {
+      blend(pose, this.atPiano(this.keys), this.tune);
+    }
     blend(pose, this.flying(doing.rising), this.air);
     blend(pose, this.eatingPose(), this.munch);
     blend(pose, this.clinging(), this.cling);
@@ -408,6 +428,31 @@ export class Rig {
     return p;
   }
 
+  /** Sat up at the keys, a paw on each half of them, nodding along. */
+  private atPiano(keys: Playing): Pose {
+    const p = this.sitting();
+    const nod = Math.cos(keys.beat * TAU);
+    const sway = Math.sin(this.time * 2.4);
+    p.hips = -0.62;
+    p.chest = 0.16 + nod * 0.02;
+    p.neck = 0.24 + nod * 0.05;
+    p.head = 0.24 + nod * 0.09;
+    p.roll = sway * 0.05;
+    p.tail = 1.35 + sway * 0.1;
+    const {x: wide, y: tall, z: long} = this.group.scale;
+    [keys.left, keys.right].forEach((on, i) => {
+      p.paws[i * 3] = (keys.y + on.up) / tall;
+      p.paws[i * 3 + 1] = keys.z / long;
+      p.paws[i * 3 + 2] = PALMS_DOWN;
+      // Across the piano is the other way about from the cat's own left.
+      const out = -on.x / wide - REST_PAWS[i][0];
+      const reach = Math.max(0.2, keys.z / long - REST_PAWS[i][2] + 0.1);
+      const swing = Math.max(-0.75, Math.min(0.75, Math.atan2(out, reach)));
+      p[i === 0 ? "left" : "right"] = swing;
+    });
+    return p;
+  }
+
   private eatingPose(): Pose {
     const p = standing();
     const chew = Math.sin(this.time * 13);
@@ -549,7 +594,8 @@ export class Rig {
       .multiply(bones.chest.matrix);
     this.legs.forEach((leg, i) => {
       const [y, z, tip] = p.paws.slice(i * 3, i * 3 + 3);
-      reachPaw(leg, this.matrix[leg.parent], y, z, tip);
+      const swing = i === 0 ? p.left : i === 1 ? p.right : 0;
+      reachPaw(leg, this.matrix[leg.parent], y, z, tip, swing);
     });
 
     this.nextBlink -= dt;

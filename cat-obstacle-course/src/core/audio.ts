@@ -10,6 +10,11 @@ export class Sounds {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
   private muted = false;
+  /** Everything the piano plays goes through here, to be cut short. */
+  private piano: GainNode | null = null;
+  private strings: PeriodicWave | null = null;
+  /** When, by the sound's own clock, the tune was at nought. */
+  private downbeat = 0;
 
   /** Call from a real press. */
   start(): void {
@@ -34,6 +39,8 @@ export class Sounds {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    // The one sound long enough to be switched off half way through.
+    this.hush(this.piano, muted ? 0 : 1);
   }
 
   stop(): void {
@@ -162,6 +169,75 @@ export class Sounds {
     [523, 659, 784, 1047, 784, 1047].forEach((hz, i) => {
       this.tone("triangle", hz, hz, 0.34, SOUND.win, i * 0.13);
     });
+  }
+
+  openPiano(wait: number): void {
+    const ctx = this.ctx;
+    if (!ctx) {
+      return;
+    }
+    // A bright note with a lot of overtones, dying off as they go up.
+    this.strings ??= ctx.createPeriodicWave(
+      new Float32Array(9),
+      new Float32Array([0, 1, 0.55, 0.3, 0.2, 0.1, 0.07, 0.03, 0.02]),
+    );
+    this.piano = ctx.createGain();
+    this.piano.gain.value = this.muted ? 0 : 1;
+    this.piano.connect(ctx.destination);
+    this.downbeat = ctx.currentTime + wait;
+  }
+
+  /** The game says the tune has got to `t`. Only if the two have come well
+   *  apart is the sound moved: nudging it every frame would be heard. */
+  pianoAt(t: number): void {
+    const ctx = this.ctx;
+    if (ctx && Math.abs(ctx.currentTime - this.downbeat - t) > 0.12) {
+      this.downbeat = ctx.currentTime - t;
+    }
+  }
+
+  /** A key, as MIDI numbers them, struck `at` seconds into the tune. */
+  pianoNote(key: number, at: number, lasts: number, share: number): void {
+    const {ctx, piano, strings} = this;
+    if (!ctx || !piano || !strings) {
+      return;
+    }
+    const start = this.downbeat + at;
+    if (start < ctx.currentTime - 0.05) {
+      return;
+    }
+    const from = Math.max(start, ctx.currentTime);
+    const hz = 440 * 2 ** ((key - 69) / 12);
+    // High strings are short, and ring for less time.
+    const ring = Math.min(lasts + 0.25, 1.6 * 2 ** ((60 - key) / 24));
+    const gain = ctx.createGain();
+    const loud = SOUND.piano * (0.4 + 0.6 * share);
+    gain.gain.setValueAtTime(0.0001, from);
+    gain.gain.exponentialRampToValueAtTime(loud, from + 0.006);
+    gain.gain.exponentialRampToValueAtTime(loud * 0.35, from + ring * 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, from + ring);
+    gain.connect(piano);
+    // Two strings to a note, not quite in tune: it is that sort of piano.
+    for (const cents of [-4, 5]) {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(strings);
+      osc.frequency.value = hz;
+      osc.detune.value = cents;
+      osc.connect(gain);
+      osc.start(from);
+      osc.stop(from + ring + 0.02);
+    }
+  }
+
+  shutPiano(): void {
+    this.hush(this.piano, 0);
+    this.piano = null;
+  }
+
+  private hush(what: GainNode | null, to: number): void {
+    if (this.ctx && what) {
+      what.gain.setTargetAtTime(to, this.ctx.currentTime, 0.04);
+    }
   }
 
   private envelope(

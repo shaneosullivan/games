@@ -334,4 +334,33 @@ export const SOUND = {
   boom: 0.55,
   spray: 0.06,
   alarm: 0.05,
+  piano: 0.16,
+} as const;
+
+/** The cat at the piano. */
+export const PIANO = {
+  /** Seconds left alone on the stool before it starts, and then before the
+   *  first note, for getting its paws up. */
+  wait: 0.45,
+  breath: 0.5,
+  /** Seconds to a sixteenth note: 91 beats a minute. "It is never right to
+   *  play ragtime fast", it says on the music. */
+  sixteenth: 0.165,
+  /** Seconds of notes handed to the speaker early. More than the slowest
+   *  frame, or there would be holes in the tune. */
+  ahead: 0.3,
+  /** How far a paw comes up between notes, how long it takes to get to the
+   *  next one, and the longest a key is seen to stay down. */
+  lift: 0.2,
+  travel: 0.26,
+  press: 0.2,
+  /** The width of a key, and how near and far from the middle a paw goes. */
+  key: 0.168,
+  near: 0.1,
+  far: 0.52,
+  /** Seconds a musical note floats for. */
+  float: 1.5,
+  /** Where it is watched from: radians round to the left of behind it, up
+   *  from level, and how far off. */
+  view: {yaw: -1.1, pitch: 0.52, away: 3.1},
 } as const;

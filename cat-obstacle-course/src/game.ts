@@ -13,6 +13,7 @@ import {
   FEEDER,
   HOUSE,
   LIVES,
+  PIANO,
   SPLASH,
   SPRINKLER,
 } from "./config";
@@ -27,6 +28,7 @@ import {Cake, type Snack} from "./entities/cake";
 import {Sprinklers} from "./entities/sprinklers";
 import {Popcorn} from "./entities/popcorn";
 import {Dog} from "./entities/dog";
+import {Piano} from "./entities/piano";
 import {Feeder} from "./entities/feeder";
 import {Mice} from "./entities/mice";
 import {Television} from "./entities/television";
@@ -41,6 +43,7 @@ import {
   CANDLE_ROOM,
   FEEDER_D,
   House,
+  PIANO_AT,
   type Pool,
   POOLS,
   ROOMS,
@@ -90,6 +93,7 @@ export class Game {
   phase: Phase = "waiting";
 
   private readonly sounds = new Sounds();
+  readonly piano = new Piano(this.sounds);
   private readonly hud: Hud;
   private readonly intro: CatPicker;
   private readonly finish: Overlay;
@@ -141,6 +145,7 @@ export class Game {
       ...this.snacks.map(s => s.group),
       this.tv.group,
       this.sprinklers.group,
+      this.piano.group,
       this.puffs.mesh,
       this.bubbles.mesh,
       this.fireworks.mesh,
@@ -257,6 +262,7 @@ export class Game {
     this.feeder.reset();
     this.tv.reset();
     this.sprinklers.reset();
+    this.piano.reset();
     this.around.reset();
     this.aim(this.eye, this.look);
   }
@@ -364,6 +370,14 @@ export class Game {
         gravity: 9,
       });
       this.loseLife();
+    }
+    const still = cat.grounded && Math.hypot(x, y) < 0.1 && !events.hurt;
+    if (this.piano.update(dt, at, still)) {
+      this.hud.say("Piano cat!", "It knows a whole tune by heart!");
+    }
+    cat.playing = this.piano.playing;
+    if (cat.playing) {
+      cat.settle(PIANO_AT.x, PIANO_AT.d + PIANO_AT.lean, dt);
     }
     this.scrabble -= dt;
     if (events.climbing && this.scrabble < 0) {
@@ -638,6 +652,9 @@ export class Game {
 
   /** What the cat has its eye on: the nearest treat, or its dinner. */
   private interest(): THREE.Vector3 | null {
+    if (this.cat.playing) {
+      return null;
+    }
     if (-this.cat.position.z > ROOMS[ROOMS.length - 1].d0) {
       return this.feeder.group.position;
     }
@@ -685,7 +702,16 @@ export class Game {
       look.set(p.x, p.y + at, p.z);
       return;
     }
-    const {yaw, pitch} = this.around;
+    let {yaw, pitch} = this.around;
+    let away: number = CAMERA.away;
+    const {view} = PIANO;
+    if (this.cat.playing) {
+      // Round to where its paws can be seen; and from there it can still be
+      // looked round.
+      yaw += view.yaw;
+      pitch += view.pitch - CAMERA.pitch;
+      away = view.away;
+    }
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
     // Seen from behind, it need not follow the cat all the way to each side.
@@ -695,9 +721,9 @@ export class Game {
       Math.min(CAMERA.sideLimit, p.x * CAMERA.sideways),
     );
     const x = easy + (p.x - easy) * Math.abs(sin);
-    let up = Math.sin(pitch) * CAMERA.away;
-    let back = Math.cos(pitch) * CAMERA.away;
-    let ahead: number = CAMERA.ahead;
+    let up = Math.sin(pitch) * away;
+    let back = Math.cos(pitch) * away;
+    let ahead: number = this.cat.playing ? 0.3 : CAMERA.ahead;
     let from = p.y;
     let to = p.y + 0.8;
     if (this.phase === "splashed") {
@@ -759,6 +785,7 @@ export class Game {
     const {d0, d1} = CANDLE_ROOM;
     this.sprinklers.group.visible = this.house.sees(d0, d1);
     this.sprinklers.render(this.time);
+    this.piano.render(dt, this.sprinklers.group.visible);
     this.dog.render(dt, -this.cat.position.z);
     this.puffs.update(dt);
     this.bubbles.update(dt);

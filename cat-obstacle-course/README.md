@@ -26,7 +26,8 @@ it is back to the beginning.
 
 There are fishy treats and mice to catch along the way, and a cake in the
 kitchen and popcorn in the TV room that are there to be eaten. None of them are needed to finish. Leave the
-cat alone and it sits down, and then it has a wash.
+cat alone and it sits down, and then it has a wash. Leave it on the piano stool and it
+plays "The Entertainer" (Scott Joplin, 1902, so out of copyright).
 
 ## Commands
 
@@ -57,7 +58,8 @@ src/
     rig.ts           every pose
   dog/             the same for the dog: body, face, rig
   entities/        the cat and the dog as things that move; mice, treats, cake,
-                   popcorn, the television, the sprinklers, the feeder
+                   popcorn, the television, the sprinklers, the piano, the
+                   feeder
   world/
     house.ts         the rooms, the furniture, and what is solid
     books.ts         the bookcase, and what a cat reads
@@ -67,7 +69,8 @@ src/
     kit.ts           collects painted shapes into one mesh
   render/          the stage, what things are made of, and the plain way of
                    drawing it all
-  core/, ui/       loop, sounds, zoom lock, and pace.ts, which gives up
+  core/, ui/       loop, sounds, zoom lock, tune.ts (what the piano plays, as
+                   MIDI notes), and pace.ts, which gives up
                    looks for speed; readouts, cards, the cat picker
 ```
 
