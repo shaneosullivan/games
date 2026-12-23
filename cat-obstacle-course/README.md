@@ -44,6 +44,7 @@ src/
   entities/        the cat as a thing that collides; the treats; the feeder
   world/
     house.ts         the rooms, the furniture, and what is solid
+    books.ts         the bookcase, and what a cat reads
     movers.ts        vacuums, tray, ducks, wool, train
     ground.ts        soft shading where furniture meets the floor
     kit.ts           collects painted shapes into one mesh

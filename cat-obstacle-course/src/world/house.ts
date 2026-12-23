@@ -11,6 +11,7 @@ import {
   texture,
   waterMaterial,
 } from "../render/materials";
+import {books} from "./books";
 import {groundLight} from "./ground";
 import {Kit, solid, type Solid} from "./kit";
 
@@ -36,6 +37,9 @@ export interface Room {
   tiles: "boards" | "tiles";
   curtain: [number, number];
 }
+
+/** Where the bookcase stands, against the right-hand wall. */
+const BOOKCASE_D = 29.4;
 
 export const ROOMS: ReadonlyArray<Room> = [
   {
@@ -181,6 +185,7 @@ export class House {
   readonly solids: Array<Solid> = [];
 
   private readonly fade: NearFade<THREE.MeshStandardMaterial>;
+  private readonly lettering: NearFade<THREE.MeshStandardMaterial>;
   private readonly doorWalls: Array<DoorWall> = [];
   private readonly windows: Array<{side: number; d: number}> = [];
   private readonly wet = {value: 0};
@@ -193,6 +198,11 @@ export class House {
         cutoff: 0.05,
         cacheKey: "cat-furniture",
       },
+    );
+    // The titles have to go when the books behind them do.
+    this.lettering = fadeInFront(
+      new THREE.MeshStandardMaterial({roughness: 0.7, depthWrite: false}),
+      {band: 1.2, cutoff: 0.05, cacheKey: "cat-lettering"},
     );
     // After the fade, which would otherwise be written over.
     texture(this.fade.material);
@@ -336,6 +346,10 @@ export class House {
     for (let i = 0; i < count; i++) {
       const d = room.d0 + ((i + 0.5) * long) / count;
       for (const side of [-1, 1]) {
+        if (side > 0 && Math.abs(d - BOOKCASE_D) < 2) {
+          // Anything hung here would stick out from behind the books.
+          continue;
+        }
         const x = side * (HOUSE.half - 0.05);
         if ((i + index + (side > 0 ? 1 : 0)) % 2 === 0) {
           this.windows.push({side, d});
@@ -535,25 +549,12 @@ export class House {
 
     k.of("paint");
     // A bookcase fills the rest of the wall.
-    k.box(4.8, 29.4, 0, 4.3, 2.4, 6, C.woodDark);
-    const spines = [C.red, C.blue, C.yellow, C.green, C.purple, C.orange];
+    k.box(4.8, BOOKCASE_D, 0, 4.3, 2.4, 6, C.woodDark);
     for (let shelf = 0; shelf < 4; shelf++) {
       k.box(4.8, 28.18, 0.3 + shelf * 1.4, 3.9, 0.1, 1.2, 0x6f4526, 0);
-      for (let b = 0; b < 9; b++) {
-        const tall = 0.75 + ((b * 7 + shelf * 3) % 4) * 0.1;
-        k.box(
-          3.1 + b * 0.42,
-          28.12,
-          0.32 + shelf * 1.4,
-          0.36,
-          0.2,
-          tall,
-          spines[(b + shelf * 2) % 6],
-          0.03,
-        );
-      }
     }
-    this.block(4.8, 29.4, 4.4, 2.6, 40);
+    this.group.add(books(k, 4.8, 28.12, this.lettering.material));
+    this.block(4.8, BOOKCASE_D, 4.4, 2.6, 40);
 
     // Coffee table, plant, and a television nobody is watching.
     k.box(4.4, 35, 0.8, 3, 1.8, 0.2, C.wood);
@@ -829,6 +830,7 @@ export class House {
     cat: Vec3Like,
   ): void {
     this.fade.setFocus(eye, cat, CAMERA.clearRadius);
+    this.lettering.setFocus(eye, cat, CAMERA.clearRadius);
     for (const wall of this.doorWalls) {
       const want = d > wall.d - 0.4 ? 0 : 1;
       const step = dt / HOUSE.wallFade;

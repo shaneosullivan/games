@@ -332,34 +332,43 @@ export class Rig {
     return p;
   }
 
-  /** Off the ground: stretched out going up, tucked over the top, and front
-   *  paws reaching for the floor on the way down. */
+  /** Off the ground: at full stretch the whole way over, front paws out ahead
+   *  and back legs streaming behind, and the front ones coming down to meet
+   *  the floor. Never tucked — a leap should look like reaching for something.
+   */
   private flying(rising: number): Pose {
     const up = smooth(1, 7, rising);
     const down = smooth(-1, -8, rising);
     const p = standing();
-    p.hips = -0.36 * up + 0.24 * down;
-    p.spine = 0.08 - 0.12 * up + 0.05 * down;
-    p.chest = 0.1 - 0.12 * up + 0.04 * down;
-    p.neck = 0.16 * up - 0.2 * down;
-    p.head = 0.1 * up - 0.12 * down;
-    p.tail = 0.55 - 0.15 * up + 0.75 * down;
+    p.hips = -0.34 * up + 0.2 * down;
+    p.spine = -0.05 * up + 0.05 * down;
+    p.chest = -0.06 * up + 0.05 * down;
+    p.neck = 0.12 + 0.1 * up - 0.24 * down;
+    p.head = 0.06 * up - 0.1 * down;
+    p.tail = 0.4 - 0.1 * up + 0.7 * down;
     p.curl = 0.03 - 0.05 * down;
     const paw = (i: number, y: number, z: number, tip: number): void => {
+      // One of each pair a little ahead of the other, or it is a diver.
       const off = i % 2 ? 0.035 : -0.035;
-      p.paws[i * 3] = y + off * 0.6;
+      p.paws[i * 3] = y + off * 0.8;
       p.paws[i * 3 + 1] = z + off;
       p.paws[i * 3 + 2] = tip;
     };
+    // The toes point the way the leg does: forward in front, back behind.
     for (const i of [0, 1]) {
-      paw(i, 0.2 + 0.14 * up - 0.24 * down, 0.4 + 0.04 * up, 1 - 0.9 * down);
+      paw(
+        i,
+        0.32 + 0.24 * up - 0.24 * down,
+        0.66 - 0.04 * up - 0.12 * down,
+        -0.8 - 0.2 * up + 0.5 * down,
+      );
     }
     for (const i of [2, 3]) {
       paw(
         i,
-        0.15 - 0.2 * up + 0.06 * down,
-        -0.32 - 0.26 * up + 0.1 * down,
-        0.7,
+        0.22 - 0.2 * up + 0.12 * down,
+        -0.86 + 0.06 * up + 0.08 * down,
+        1.2,
       );
     }
     return p;
