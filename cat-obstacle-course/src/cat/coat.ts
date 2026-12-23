@@ -27,6 +27,31 @@ function wander(x: number, y: number, z: number): number {
   );
 }
 
+/** Where the ginger cat is white: its muzzle, and all four legs, as if it had
+ *  waded through milk. */
+function white(x: number, y: number, z: number, w: number): number {
+  const muzzle = Math.hypot(x * 0.95, (y - 0.755) * 1.1, (z - 0.67) * 0.9);
+  if (y > 0.65) {
+    return 1 - smooth(0.082, 0.1, muzzle + w * 0.004);
+  }
+  // Higher up in front than behind, where the thigh is still ginger.
+  const top = z > 0 ? 0.4 : 0.31;
+  const leg =
+    smooth(0.03, 0.055, Math.abs(x)) *
+    Math.max(smooth(0.05, 0.09, z), smooth(-0.13, -0.18, z));
+  return leg * (1 - smooth(-0.012, 0.012, y - top + w * 0.01));
+}
+
+/** Its markings: rings about the middle of each side, and bars across the
+ *  shoulder. Broad and soft, and not a tiger's lines. */
+function swirl(y: number, z: number, w: number): number {
+  const out = Math.hypot((z + 0.13) * 0.8, y - 0.54);
+  const rings = smooth(-0.05, 0.75, Math.sin(out * 78 + w * 0.7 + 1.2));
+  const bars = smooth(0, 0.7, Math.sin(z * 58 + y * 16 + w * 0.8));
+  const shoulder = smooth(0.08, 0.15, z);
+  return (rings + (bars - rings) * shoulder) * smooth(0.4, 0.46, y);
+}
+
 /** Can be done again to the same skin, for a different cat. */
 export function growCoat(geo: THREE.BufferGeometry, breed: Breed): void {
   const {pattern} = breed;
@@ -148,12 +173,17 @@ export function growCoat(geo: THREE.BufferGeometry, breed: Breed): void {
 
     c.copy(SIDE).lerp(BACK, 0.45 + 0.4 * smooth(0.35, 0.62, y));
     cream = Math.max(0, Math.min(1, cream));
-    if (pattern === "tabby" || tiger) {
-      if (tiger) {
-        cream *= 1 - stripe;
-      }
-      c.lerp(MARK, stripe * (tiger ? 1 : 0.85));
-      c.lerp(PALE, cream);
+    if (tiger) {
+      c.lerp(MARK, stripe);
+      c.lerp(PALE, cream * (1 - stripe));
+    } else if (pattern === "swirled") {
+      const trunk = !isTail && !isHead && !isLeg;
+      const bands = isTail ? smooth(0, 0.6, Math.sin(z * 42 + w * 0.6)) : 0;
+      const marks = trunk ? swirl(y, z, w) : isTail ? bands : stripe * 0.8;
+      c.lerp(MARK, marks * 0.48);
+      // Only a little lighter underneath.
+      c.lerp(SIDE, trunk ? cream * 0.7 : 0);
+      c.lerp(PALE, isTail || isEar ? 0 : white(x, y, z, w));
     } else {
       const trunk = !isTail && !isHead && !isLeg;
       c.lerp(PALE, trunk ? cream : 0);

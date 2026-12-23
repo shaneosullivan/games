@@ -88,9 +88,11 @@ function portrait(b: Breed): string {
       : `<path d="M14 46 19 8 47 27Z M86 46 81 8 53 27Z" fill="${outer}" stroke="${outer}" stroke-width="4" stroke-linejoin="round"/>
          <path d="M21 34 23 17 36 27Z M79 34 77 17 64 27Z" fill="${css(b.ear)}"/>`;
   const stripes =
-    b.pattern === "tabby" || b.pattern === "tiger"
+    b.pattern === "tiger"
       ? `<path d="M50 21v15M40 23l2 11M60 23l-2 11M12 52l13 3M12 64l13-1M88 52l-13 3M88 64l-13-1" stroke="${mark}" stroke-width="4.5" stroke-linecap="round" fill="none"/>`
-      : "";
+      : b.pattern === "swirled"
+        ? `<path d="M50 22v13M40 24l2 10M60 24l-2 10M13 53l12 3M87 53l-12 3" stroke="${mark}" stroke-width="5" stroke-linecap="round" fill="none" opacity=".42"/>`
+        : "";
   const mask =
     b.pattern === "points"
       ? `<ellipse cx="50" cy="62" rx="27" ry="25" fill="${mark}"/>`

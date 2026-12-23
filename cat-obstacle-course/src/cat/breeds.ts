@@ -8,7 +8,7 @@ export interface Breed {
   id: string;
   name: string;
   /** Which markings: see growCoat. */
-  pattern: "tabby" | "tiger" | "points" | "mitted" | "plain";
+  pattern: "swirled" | "tiger" | "points" | "mitted" | "plain";
   /** The back, and the lighter sides. */
   back: number;
   side: number;
@@ -24,7 +24,7 @@ export interface Breed {
   nose: number;
   mouth: number;
   collar: number;
-  /** How long its fur is, against the ginger cat's. */
+  /** How long its fur is, against how it was first drawn. */
   shaggy: number;
   /** How wide and how tall its ears are. */
   ears: readonly [number, number];
@@ -36,28 +36,29 @@ const GOLD = ["#ffe98a", "#f2c12e", "#c98412", "#4a2a06"] as const;
 
 export const BREEDS: ReadonlyArray<Breed> = [
   {
+    // The family's own cat, from their drawing of it.
     id: "ginger",
     name: "Ginger cat",
-    pattern: "tabby",
+    pattern: "swirled",
     back: 0xc65c14,
     side: 0xe08c36,
     mark: 0x6f2806,
-    pale: 0xf6e6d0,
-    ear: 0xe8948f,
-    eyes: ["#f2d64a", "#b9cf3f", "#5f9a35", "#1f3a16"],
+    pale: 0xfffaf3,
+    ear: 0xf6ded4,
+    eyes: ["#eefab8", "#c3e67c", "#7db64c", "#27491d"],
     lid: 0xd88a48,
     nose: 0xdb7f7c,
     mouth: 0x6b3526,
     collar: 0x1379b8,
-    shaggy: 1,
+    shaggy: 1.45,
     ears: [1, 1],
     figure: {
       build: [1, 1, 1],
-      body: 0,
-      neck: 0,
+      body: 0.016,
+      neck: 0.014,
       legs: 0,
       paws: 0,
-      tail: 0,
+      tail: 0.068,
       cheeks: 0,
     },
   },
