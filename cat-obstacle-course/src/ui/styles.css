@@ -449,3 +449,11 @@ canvas {
     top: calc(var(--safe-t) + 158px);
   }
 }
+
+/* Inside a wall. */
+.dark {
+  position: absolute;
+  inset: 0;
+  background: #0d0806;
+  pointer-events: none;
+}

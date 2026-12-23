@@ -30,6 +30,13 @@ kitchen and popcorn in the TV room that are there to be eaten. None of them are 
 cat alone and it sits down, and then it has a wash. Put it on the piano, or the stool, and it
 sits itself down and plays "The Entertainer" (Scott Joplin, 1902, so out of copyright).
 
+There are three secret passages, and nothing to show where. Push at one end (jump,
+for a picture) and the cat pops out of the other; go back in and it comes back:
+
+- the bedroom cupboard, and the kitchen drawing of two people
+- the spotty dog in the bathroom, and the curly dog in the TV room
+- the big television, from up on its stand, and the picture beyond the sprinklers
+
 ## Commands
 
 ```bash

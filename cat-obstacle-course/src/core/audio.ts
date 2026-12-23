@@ -222,6 +222,13 @@ export class Sounds {
     this.hiss(3200, 2200, 0.05, SOUND.claws);
   }
 
+  /** Little feet, somewhere in the walls. */
+  scamper(length: number): void {
+    for (let at = 0; at < length; at += 0.085) {
+      this.hiss(900, 400, 0.05, SOUND.land, at);
+    }
+  }
+
   crunch(): void {
     this.hiss(1900, 900, 0.07, SOUND.crunch);
     this.hiss(1500, 700, 0.06, SOUND.crunch, 0.09);

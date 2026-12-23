@@ -338,6 +338,26 @@ export const SOUND = {
   piano: 0.16,
 } as const;
 
+/** The secret ways through the house. */
+export const PASSAGE = {
+  /** Seconds of shoving at it before it gives: long enough that brushing past
+   *  does nothing, and inside the half second that a jump from the floor is
+   *  high enough for. */
+  push: 0.18,
+  /** How far over its head a cat can hook its paws. */
+  reach: 1.1,
+  /** How far behind the wall it goes. */
+  deep: 1,
+  /** Seconds going in, being in the dark, and coming out. */
+  enter: 0.38,
+  dark: 0.75,
+  leave: 0.5,
+  arc: 0.5,
+  /** Seconds a stick that is still held is taken no notice of afterwards. It
+   *  was pushed for the last room, and there is a hob in this one. */
+  settle: 1,
+} as const;
+
 /** The cat at the piano. */
 export const PIANO = {
   /** Seconds on the stool before it starts, just enough not to catch a cat

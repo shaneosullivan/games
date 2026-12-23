@@ -91,6 +91,11 @@ export class Cat {
     this.group.visible = this.spot.visible = true;
   }
 
+  /** All at once, for when nobody is looking. */
+  turn(heading: number): void {
+    this.heading = this.prevHeading = this.group.rotation.y = heading;
+  }
+
   askJump(): void {
     this.wanted = CAT.remember;
   }
@@ -120,12 +125,18 @@ export class Cat {
   }
 
   /** Part way, from 0 to 1, through a hop from one place to another. */
-  hop(from: THREE.Vector3, to: THREE.Vector3, arc: number, t: number): void {
+  hop(
+    from: THREE.Vector3,
+    to: THREE.Vector3,
+    arc: number,
+    t: number,
+    facing = Math.PI,
+  ): void {
     this.hold();
     this.position.lerpVectors(from, to, t);
     this.position.y += Math.sin(t * Math.PI) * arc;
     this.velocity.set(0, Math.cos(t * Math.PI) * 5, 0);
-    this.heading += shortest(this.heading, Math.PI) * 0.2;
+    this.heading += shortest(this.heading, facing) * 0.2;
     this.grounded = t >= 1;
     if (this.grounded) {
       this.velocity.set(0, 0, 0);

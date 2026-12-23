@@ -123,6 +123,9 @@ export const CAT_CORNER = {
 
 export const DOG_BED = {x: 3.6, d: 133.6, top: 0.2} as const;
 
+/** The bedroom one, by its middle. */
+export const WARDROBE = {x: 5.1, d: 11.5, w: 3.8, depth: 4} as const;
+
 /** Where the bookcase stands, against the right-hand wall. */
 const BOOKCASE_D = 29.4;
 
@@ -370,6 +373,15 @@ function levels(
   });
 }
 
+/** Where one of the family's pictures went: its middle and its size. */
+export interface Hung {
+  side: number;
+  y: number;
+  d: number;
+  w: number;
+  h: number;
+}
+
 interface DoorWall {
   d: number;
   /** The doorway: its middle, and the height of its step. */
@@ -387,6 +399,8 @@ interface DoorWall {
 export class House {
   readonly group = new THREE.Group();
   readonly solids: Array<Solid> = [];
+  /** The family's pictures, by what is in them. */
+  readonly hung = new Map<string, Hung>();
 
   private readonly fade: NearFade<THREE.MeshStandardMaterial>;
   private readonly lettering: NearFade<THREE.MeshStandardMaterial>;
@@ -598,7 +612,7 @@ export class House {
   }
 
   /** Places for a picture filled so far. */
-  private hung = 0;
+  private places = 0;
 
   /** Windows and pictures down the side walls. */
   private decorate(kit: Kit, room: Room, index: number, family: boolean): void {
@@ -645,7 +659,7 @@ export class House {
           kit.box(x - side * 0.1, d, 2.9, 0.14, 0.12, 2.3, C.white, 0);
           kit.box(x - side * 0.1, d, 4, 0.14, 2.6, 0.12, C.white, 0);
         } else {
-          const mine = family && PICTURES[this.hung++ / PICTURE_EVERY];
+          const mine = family && PICTURES[this.places++ / PICTURE_EVERY];
           if (mine) {
             // As big as fits the space a window would have had.
             const h = Math.min(2.5, 2.7 / mine.shape);
@@ -681,6 +695,7 @@ export class House {
               h,
             );
             picture.rotation.y = (-side * Math.PI) / 2;
+            this.hung.set(mine.src, {side, y: kit.lift + y, d, w, h});
             this.group.add(picture);
             continue;
           }
@@ -896,7 +911,8 @@ export class House {
     k.box(6, 9.5, 0.3, 1.6, 0.1, 5.3, C.wood, 0.03);
     k.ball(4.8, 9.4, 2.8, 0.1, 0.1, 0.1, C.gold);
     k.ball(5.4, 9.4, 2.8, 0.1, 0.1, 0.1, C.gold);
-    this.block(5.1, 11.5, 3.8, 4, 40);
+    const {x: wx, d: wd, w: wide, depth} = WARDROBE;
+    this.block(wx, wd, wide, depth, 40);
 
     k.of("cloth");
     // Slippers, and a little table with a lamp.

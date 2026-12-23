@@ -17,6 +17,8 @@ export class Hud {
     doneColour: "#6dbb63",
   });
   private readonly hearts = document.createElement("div");
+  /** What it looks like inside a wall. */
+  private readonly dark = document.createElement("div");
   private signLeft = 0;
 
   constructor(host: HTMLElement) {
@@ -30,7 +32,16 @@ export class Hud {
       heart.textContent = "❤️";
       this.hearts.append(heart);
     }
+    this.dark.className = "dark";
+    this.setDark(0);
+    // Behind the hearts and the stick, which do not go anywhere.
+    host.prepend(this.dark);
     host.append(this.root, this.sign, this.hearts);
+  }
+
+  setDark(share: number): void {
+    this.dark.style.opacity = share.toFixed(2);
+    this.dark.style.display = share > 0 ? "" : "none";
   }
 
   setVisible(visible: boolean): void {

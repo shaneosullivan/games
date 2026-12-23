@@ -23,6 +23,12 @@ export const PICTURES: ReadonlyArray<{src: string; shape: number}> = [
   {src: sisters, shape: 329 / 448},
 ];
 
+/** The ones with a secret behind them (see passages.ts). */
+export const CURLY_DOG = curlyDog;
+export const DRAWING = drawing;
+export const SISTERS = sisters;
+export const SPOTTY_DOG = spottyDog;
+
 /** And the one at the very end. */
 export const BY_FEEDER = {src: catGirl, shape: 332 / 448, x: 3} as const;
 

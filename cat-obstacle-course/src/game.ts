@@ -13,6 +13,7 @@ import {
   FEEDER,
   HOUSE,
   LIVES,
+  PASSAGE,
   PIANO,
   SPLASH,
   SPRINKLER,
@@ -53,6 +54,7 @@ import {
 } from "./world/house";
 import type {Solid} from "./world/kit";
 import {makeMovers} from "./world/movers";
+import {type Doorway, passages, shoving} from "./world/passages";
 
 /** How near a treat has to be for the cat to look at it. */
 const INTEREST = 4.5;
@@ -62,6 +64,7 @@ type Phase =
   | "playing"
   | "snack"
   | "hopping"
+  | "tunnel"
   | "splashed"
   | "licked"
   | "bursting"
@@ -73,6 +76,12 @@ type Phase =
 export class Game {
   readonly stage: Stage;
   readonly house = new House();
+  private readonly passages = passages(this.house);
+  /** In at the first and out at the second; and how long it has been shoving. */
+  private going: readonly [Doorway, Doorway] = this.passages[0];
+  private shoved = 0;
+  /** Seconds left of not listening to a stick nobody has let go of. */
+  private deaf = 0;
   readonly movers = makeMovers();
   readonly cat = new Cat();
   readonly treats = new Treats();
@@ -268,6 +277,8 @@ export class Game {
     this.sprinklers.reset();
     this.piano.reset();
     this.around.reset();
+    this.shoved = this.deaf = 0;
+    this.hud.setDark(0);
     this.aim(this.eye, this.look);
   }
 
@@ -322,6 +333,8 @@ export class Game {
         this.slobber();
       } else if (this.phase === "hopping") {
         this.toStool();
+      } else if (this.phase === "tunnel") {
+        this.tunnel();
       } else if (this.phase === "snack") {
         this.munch();
       } else if (this.phase === "bursting") {
@@ -336,16 +349,16 @@ export class Game {
     const cat = this.cat;
     const at = cat.position;
     // Up on the stick is always away from the camera, wherever that is.
-    const {x, y} = this.stick;
+    let {x, y} = this.stick;
+    this.deaf = Math.hypot(x, y) < 0.1 ? 0 : Math.max(0, this.deaf - dt);
+    if (this.deaf > 0) {
+      x = y = 0;
+    }
     const sin = Math.sin(this.around.yaw);
     const cos = Math.cos(this.around.yaw);
-    const events = cat.update(
-      dt,
-      x * cos + y * sin,
-      y * cos - x * sin,
-      this.solids,
-      this.movers,
-    );
+    const wx = x * cos + y * sin;
+    const wz = y * cos - x * sin;
+    const events = cat.update(dt, wx, wz, this.solids, this.movers);
     if (events.jumped) {
       this.sounds.jump();
     }
@@ -449,6 +462,11 @@ export class Game {
       this.enter("snack");
     } else if (this.dog.hasCaught(at)) {
       this.caught();
+    } else if (this.givesWay(dt, wx, wz)) {
+      this.hopFrom.copy(at);
+      this.sounds.jump();
+      this.sounds.scamper(PASSAGE.enter + PASSAGE.dark);
+      this.enter("tunnel");
     } else if (this.lives === 0 && cat.grounded) {
       this.lose();
     } else if (
@@ -456,6 +474,70 @@ export class Game {
       Math.hypot(at.x, d - FEEDER_D + 0.65) < FEEDER.reach
     ) {
       this.dinner();
+    }
+  }
+
+  /** Has it found a secret way through, and shoved at it for long enough? */
+  private givesWay(dt: number, wx: number, wz: number): boolean {
+    const at = this.cat.position;
+    const found =
+      this.lives > 0 &&
+      this.passages
+        .flatMap(([a, b]) => [[a, b] as const, [b, a] as const])
+        .find(([near]) => shoving(near, at, wx, wz));
+    this.shoved = found ? this.shoved + dt : 0;
+    if (!found || this.shoved < PASSAGE.push) {
+      return false;
+    }
+    this.shoved = 0;
+    this.going = found;
+    return true;
+  }
+
+  /** In, along in the dark, and out somewhere else. */
+  private tunnel(): void {
+    const {cat, hud, scratch} = this;
+    const {enter, dark, leave, arc} = PASSAGE;
+    const [{into, inside}, {inside: mouth, land}] = this.going;
+    const t = this.phaseTime;
+    if (t < enter) {
+      const share = t / enter;
+      scratch.set(inside.x, inside.y, -inside.d);
+      cat.hop(this.hopFrom, scratch, 0, share, Math.atan2(into.x, -into.d));
+      cat.spot.visible = false;
+      hud.setDark(share * share);
+      return;
+    }
+    if (t < enter + dark) {
+      cat.group.visible = false;
+      hud.setDark(1);
+      return;
+    }
+    this.hopFrom.set(mouth.x, mouth.y, -mouth.d);
+    scratch.set(land.x, land.y, -land.d);
+    const facing = Math.atan2(land.x - mouth.x, mouth.d - land.d);
+    // Once, while it is still dark: the beat is not wanted for anything else.
+    if (this.beat === 0) {
+      this.beat = 1;
+      cat.place(mouth.x, mouth.y, mouth.d);
+      cat.turn(facing);
+      cat.spot.position.set(land.x, land.y + 0.075, -land.d);
+      // Seen from where it will land. From behind the wall is no view at all.
+      this.around.reset();
+      cat.position.copy(scratch);
+      this.aim(this.eye, this.look);
+      cat.position.copy(this.hopFrom);
+      this.room = ROOMS.findIndex(r => land.d < r.d1);
+      const where = ROOMS[this.room].name.replace("The", "the");
+      hud.say("A secret passage!", `You popped out in ${where}!`);
+    }
+    const share = Math.min(1, (t - enter - dark) / leave);
+    cat.hop(this.hopFrom, scratch, arc, share, facing);
+    hud.setDark(1 - share);
+    if (share >= 1) {
+      this.sounds.land();
+      this.deaf = PASSAGE.settle;
+      this.enter("playing");
     }
   }
 
