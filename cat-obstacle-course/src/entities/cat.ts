@@ -171,6 +171,10 @@ export class Cat {
     }
   }
 
+  isOn(what: Solid | null): boolean {
+    return what !== null && this.standingOn === what;
+  }
+
   /** For when the game has hold of it: nothing moves between two steps. */
   hold(): void {
     this.prev.copy(this.position);

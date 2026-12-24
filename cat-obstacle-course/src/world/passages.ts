@@ -1,7 +1,12 @@
 import {CAT, HOUSE, PASSAGE} from "../config";
 import {
-  QUIET_ROOM,
-  type House,
+  CAT_CORNER,
+  CLOCK,
+  LAUNDRY,
+  LAVA_ROOM,
+  MORE_STAIRS,
+  WASHERS,
+  House,
   SCREEN,
   UPSTAIRS,
   type Hung,
@@ -10,7 +15,7 @@ import {
   CUPBOARD,
   TOP,
 } from "./house";
-import {DRAWING, SPOTTY_DOG} from "./pictures";
+import {CURLY_DOG, DRAWING, PEACE, SPOTTY_DOG} from "./pictures";
 
 /** Where a cat goes, and which way: `x` across and `d` along the house. */
 interface Spot {
@@ -37,7 +42,7 @@ export interface Doorway {
   otherwise?: Doorway;
 }
 
-/** Behind a picture on a side wall. `land` is somewhere to stand by it. */
+/** Behind a picture on a side wall, or out of a window. `land` is somewhere to stand by it. */
 function behind(p: Hung, land: Spot): Doorway {
   const bottom = p.y - p.h / 2;
   return {
@@ -57,17 +62,17 @@ function behind(p: Hung, land: Spot): Doorway {
   };
 }
 
-/** Each passage, by its two ends, the second in the next room along (or, up a
- *  flight of stairs, the next but one). In at either is out at the other, always, so
- *  that turning round and going back in does what anyone would expect. */
+/** Every way in, and the way out that it leads to. They make a chain: for
+ *  most of the house, turning round and going back in where you came out is not
+ *  the way back, but the way on. */
 export function passages(
   house: House,
 ): ReadonlyArray<readonly [Doorway, Doorway]> {
   const picture = (src: string, x: number, y: number, d: number): Doorway =>
     behind(house.hung.get(src)!, {x, y, d});
-  // The nearest fish on the same wall as wherever the cat is to land.
-  const fish = (x: number, y: number, d: number): Doorway => {
-    const near = house.fish
+  // The nearest window on the same wall as wherever the cat is to land.
+  const pane = (x: number, y: number, d: number): Doorway => {
+    const near = house.panes
       .filter(p => p.side === Math.sign(x))
       .sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d));
     return behind(near[0], {x, y, d});
@@ -126,21 +131,111 @@ export function passages(
     otherwise,
   });
   const left = hole(-1);
-  const dog = picture(SPOTTY_DOG, 5.6, 1.1, 75.8);
+  const right = hole(1, left);
+
+  // The rest are all on the top floor, and have to be jumped at: brushing past
+  // the side of a washing machine is not asking to go through it.
+  const jumped = {low: TOP + 0.35, high: TOP + 3};
+  const dial = CLOCK.d - CLOCK.depth / 2;
+  const clock: Doorway = {
+    ...jumped,
+    into: {x: 0, d: 1},
+    face: dial - CAT.half,
+    from: CLOCK.x - CLOCK.w / 2,
+    to: CLOCK.x + CLOCK.w / 2 + 0.1,
+    inside: {x: CLOCK.x, y: TOP + 0.8, d: dial + PASSAGE.deep},
+    land: {x: CLOCK.x + 0.4, y: TOP, d: dial - 1.3},
+  };
+  // Either side of the machines, or the doors of them.
+  const washer = {
+    ...jumped,
+    inside: {x: WASHERS.x, y: TOP + 0.8, d: (WASHERS.d0 + WASHERS.d1) / 2},
+    land: {x: 5.7, y: TOP, d: WASHERS.d0 - 0.65},
+  };
+  const washers: ReadonlyArray<Doorway> = [
+    ...[
+      {into: 1, face: WASHERS.d0 - CAT.half},
+      {into: -1, face: WASHERS.d1 + CAT.half},
+    ].map(({into, face}) => ({
+      ...washer,
+      into: {x: 0, d: into},
+      face,
+      from: WASHERS.x - WASHERS.w / 2 - 0.1,
+      to: HOUSE.half,
+    })),
+    {
+      ...washer,
+      into: {x: 1, d: 0},
+      face: WASHERS.x - WASHERS.w / 2 - CAT.half,
+      from: WASHERS.d0 - 0.1,
+      to: WASHERS.d1 + 0.1,
+    },
+  ];
+  // Out of the wall on the dry side of the lava, to the right of the door; and
+  // the corner on the left of it, by either of its walls.
+  const step = LAVA_ROOM.d0 + 1.5;
+  const hatch: Doorway = {
+    ...jumped,
+    into: {x: 1, d: 0},
+    face: HOUSE.half - CAT.half,
+    from: step - 0.8,
+    to: step + 0.8,
+    inside: {x: HOUSE.half + PASSAGE.deep, y: TOP + 0.8, d: step},
+    land: {x: 5.7, y: TOP, d: step},
+  };
+  const corner = {
+    ...jumped,
+    inside: {x: -HOUSE.half - 0.7, y: TOP + 0.8, d: LAVA_ROOM.d0 - 0.4},
+    land: {x: -5.4, y: TOP, d: step},
+  };
+  const corners: ReadonlyArray<Doorway> = [
+    {
+      ...corner,
+      into: {x: -1, d: 0},
+      face: -HOUSE.half + CAT.half,
+      from: LAVA_ROOM.d0,
+      to: LAVA_ROOM.d0 + 1.7,
+    },
+    {
+      ...corner,
+      into: {x: 0, d: -1},
+      face: LAVA_ROOM.d0 + HOUSE.wallThick / 2 + CAT.half,
+      from: -HOUSE.half,
+      to: -HOUSE.half + 1.7,
+    },
+  ];
+
+  // On the worktop, well short of the hob.
+  const drawing = picture(DRAWING, -5.75, 2.6, 50.4);
+  // On a cardboard box, this side of the gate, where the puppy cannot reach.
+  const peace = picture(PEACE, 5.9, UPSTAIRS + 1.02, 123.8);
+  // On the back of the sofa.
+  const curly = picture(CURLY_DOG, -5.4, UPSTAIRS + 1.7, 151);
+  const lower = pane(-5.6, UPSTAIRS, MORE_STAIRS.d0 + 2);
+  const stair = MORE_STAIRS.d0 + 12;
+  const upper = pane(5.4, House.stepTop(stair), stair);
+  const laundry = pane(5.7, TOP, LAUNDRY.d0 + 8.5);
+  const last = pane(-5.6, TOP, CAT_CORNER.d0 + 5);
   return [
-    // Close to the wall, where the robot vacuum does not reach.
-    [wardrobe, fish(-6.3, 0, 36)],
-    // On the worktop, well short of the hob; and the rim of the bath.
-    [picture(DRAWING, -5.75, 2.6, 50.4), fish(-5.5, 1.1, 66.2)],
-    // From the other end of the bath to where the toy train goes. Either hole
-    // leads back.
-    [dog, hole(1, left)],
-    [left, dog],
-    // Beyond the last of the sprinklers, and dry.
-    [telly, fish(-5.4, UPSTAIRS, 190.3)],
-    // Up inside the wall, and out behind the head of the bed: past whoever is
-    // in it, but not out of earshot.
-    [cupboard, fish(-6.2, TOP, QUIET_ROOM.d0 + 19.9)],
+    [wardrobe, drawing],
+    [drawing, right],
+    // Not one of the chain, but it goes to the same place.
+    [picture(SPOTTY_DOG, 5.6, 1.1, 75.8), right],
+    [left, peace],
+    [right, peace],
+    [peace, curly],
+    [curly, peace],
+    [telly, cupboard],
+    [cupboard, lower],
+    [lower, cupboard],
+    // Past whoever is asleep.
+    [upper, laundry],
+    [laundry, upper],
+    [clock, laundry],
+    ...washers.map(side => [side, hatch] as const),
+    [hatch, washers[0]],
+    ...corners.map(side => [side, last] as const),
+    [last, corners[0]],
   ];
 }
 

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {SACK} from "../config";
+import {SACK, WOBBLE} from "../config";
 import {PALETTE as C, surface} from "../render/materials";
 import {underneath} from "../render/plain";
 import {softSpot} from "../render/spot";
@@ -27,6 +27,9 @@ export abstract class Mover {
   solid: Solid | null = null;
   /** For a ball: how big, and it shoves anything it touches. */
   radius = 0;
+
+  /** The cat is on it. */
+  ridden = false;
 
   constructor(public d: number) {
     this.group.position.z = -d;
@@ -437,7 +440,118 @@ export class Train extends Mover {
   }
 }
 
-export function makeMovers(): Array<Mover> {
+/** One thing in a stack: how high it is, and what it looks like, standing on
+ *  its own middle. */
+interface Case {
+  h: number;
+  draw: (k: Kit) => void;
+}
+
+const suitcase = (h: number, w: number, colour: number): Case => ({
+  h,
+  draw: k => {
+    k.of("cloth").box(0, 0, 0, w, 1.7, h - 0.03, colour, 0.14);
+    for (const side of [-1, 1]) {
+      const x = side * w * 0.3;
+      k.of("wood").box(x, 0, 0, 0.16, 1.74, h - 0.01, C.woodDark, 0.03);
+    }
+    k.of("gloss").box(0, -0.9, h * 0.42, 0.5, 0.12, 0.12, C.gold, 0.04);
+  },
+});
+
+const CASES: ReadonlyArray<Case> = [
+  suitcase(1.2, 2.1, C.red),
+  suitcase(1.1, 1.9, C.teal),
+  suitcase(1.2, 2, C.orange),
+  suitcase(1, 1.8, C.blue),
+  suitcase(1.1, 1.9, C.purple),
+];
+
+const TRUNKS: ReadonlyArray<Case> = [
+  {
+    h: 2.9,
+    draw: k => {
+      k.of("wood").box(0, 0, 0, 2.2, 1.7, 2.9, C.wood, 0.05);
+      for (let row = 0; row < 3; row++) {
+        const y = 0.2 + row * 0.9;
+        k.of("wood").box(0, -0.88, y, 1.9, 0.08, 0.78, C.woodLight, 0.03);
+        k.of("gloss").ball(0, -0.96, y + 0.4, 0.09, 0.09, 0.09, C.gold);
+      }
+    },
+  },
+  {
+    h: 1.7,
+    draw: k => {
+      k.of("wood").box(0, 0, 0, 2.1, 1.6, 1.7, 0x3f7a6b, 0.1);
+      for (const side of [-0.8, 0, 0.8]) {
+        k.of("metal").box(side, 0, -0.01, 0.14, 1.64, 1.72, C.gold, 0.03);
+      }
+    },
+  },
+];
+
+/** Luggage, piled up in a hurry. The bottom one stays where it is, and the
+ *  higher up the rest are the more they sway; what there is to stand on goes
+ *  with the top one, and so does whoever is on it. */
+class Pile extends Mover {
+  private readonly layers: Array<{thing: THREE.Mesh; share: number}> = [];
+  /** How far it is swaying at the moment. */
+  private sway: number = WOBBLE.alone;
+
+  constructor(
+    private readonly middle: number,
+    d: number,
+    cases: ReadonlyArray<Case>,
+    private readonly phase: number,
+    material: THREE.Material,
+  ) {
+    super(d);
+    this.shade(3, 2.6);
+    const top = cases.reduce((sum, {h}) => sum + h, 0);
+    const last = top - cases[cases.length - 1].h;
+    let y = 0;
+    for (const {h, draw} of cases) {
+      const k = new Kit();
+      draw(k);
+      const thing = k.mesh(material);
+      thing.position.y = TOP + y;
+      this.group.add(thing);
+      this.layers.push({thing, share: (y / last) ** WOBBLE.bend});
+      y += h;
+    }
+    this.x = middle;
+    this.solid = solid(middle, d, 1.95, 1.7, TOP, TOP + top);
+  }
+
+  override reset(time: number): void {
+    this.sway = WOBBLE.alone;
+    super.reset(time);
+  }
+
+  override step(time: number, dt: number): void {
+    const want = this.ridden ? WOBBLE.ridden : WOBBLE.alone;
+    this.sway += (want - this.sway) * (1 - Math.exp(-dt / WOBBLE.notices));
+    super.step(time, dt);
+  }
+
+  protected at(time: number): number {
+    const t = (time / WOBBLE.seconds + this.phase) * Math.PI * 2;
+    // Two swings that do not quite agree, or it would be a metronome.
+    const swing = Math.sin(t) * 0.8 + Math.sin(t * 1.62 + 1) * 0.2;
+    return this.middle + swing * this.sway;
+  }
+
+  protected override animate(): void {
+    const off = this.group.position.x - this.middle;
+    for (const {thing, share} of this.layers) {
+      thing.position.x = off * share - off;
+      thing.rotation.z = -off * share * WOBBLE.lean;
+    }
+  }
+}
+
+/** `dissolves` is for what a cat can go behind. */
+export function makeMovers(dissolves: THREE.Material): Array<Mover> {
   return [
     new Vacuum(22.6, 4.6, 6.5),
     new Vacuum(36.6, 4.6, 5.6, 0.4),
@@ -451,6 +565,8 @@ export function makeMovers(): Array<Mover> {
     new Bouncer(0, C.red, C.yellow),
     new Bouncer(0.5, C.blue, C.white),
     new Bouncer(0.25, C.yellow, C.purple, MORE_STAIRS),
+    new Pile(-3, STORE_ROOM.d0 + 19.2, CASES, 0, dissolves),
+    new Pile(1.4, STORE_ROOM.d0 + 20.3, TRUNKS, 0.4, dissolves),
     new Sack(STORE_ROOM.sacks[0], 4.4, 0.1, 0xb98d5b),
     new Sack(STORE_ROOM.sacks[1], 3.8, 0.55, 0x8d9a5b),
     new Sack(STORE_ROOM.sacks[2], 4.1, 0.85, 0xa87068),

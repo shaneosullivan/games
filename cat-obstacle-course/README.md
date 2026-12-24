@@ -37,28 +37,36 @@ to the door of the room.
 
 Next to that is the laundry room, and the dog is loose in it. It digs in a heap of
 washing for a while, barks, and then comes looking: a cat down in a basket is not
-seen, with only its eyes looking out of the washing, and any other is caught, which is a life and back to the door. The way out is
-shut until the cat has caught the red dot of a laser pointer, which darts away six times and then lets itself be caught.
+seen, with only its eyes looking out of the washing, and any other is caught, which is a life and back to the door.
+
+Then comes the lava room, where the floor is lava. Jump onto the table and run into the
+stacks of bricks: each one flies off the end and lands as the next bit of a bridge, and all
+twelve reach the door. A cat that touches the lava leaps back to the table with
+its tail smoking, one life down.
 
 After that is the storage room: wait between the swinging sacks, go up the boxes
-and the dust sheet onto the shelves, and jump from stack to stack over the holly. Go
+and the dust sheet onto the shelves, and jump from stack to stack over the holly (they wobble, more so with a cat on them). Go
 round the spiders' webs: one of those holds on to a cat for five seconds, and then
 breaks, and the spider runs for it; the cat has web in its eyes for a bit after. Jump over the red strings: each is a tripwire, and what hangs above it
 comes down on the cat, which is a life. A
 cat that falls off can walk round the holly to the box in the far corner.
 
-There are five secret passages, and nothing to show where. Push at one end (jump,
-for a picture) and the cat pops out of the other, which is in the next
-room; go back in and it comes back:
+There are secret passages, and nothing to show where. Push at one (jump, for a
+picture, a window or anything on the top floor) and the cat pops out somewhere
+else. Turning round and going back in is mostly the way on, not the way back:
 
-- the bedroom cupboard, and a fish picture half way along the living room
-- the kitchen drawing of two people, and a fish picture at the start of the bathroom
-- the spotty dog in the bathroom, and the holes the toy train goes in and out of in the
-  playroom, whichever the train is not in
-- the big television, from up on its stand, and a fish picture in the candle room,
-  beyond the last of the sprinklers
-- the small cupboard in the candle room, and a fish picture behind the bed in the
-  quiet room, past whoever is asleep
+- the bedroom cupboard leads to the drawing of two people in the kitchen
+- the drawing, and the spotty dog in the bathroom, lead to the toy train's tunnel in
+  the playroom, whichever end the train is not in
+- the tunnel leads to the picture of a person in the puppy's room, short of the gate
+- that leads to the curly dog in the TV room
+- the big television, from up on its stand, leads to the small cupboard by the piano
+- the small cupboard leads to the left-hand window at the bottom of the purple stairs
+- the right-hand window, further up them, leads to the first window in the laundry
+  room, past the quiet room
+- the first tall clock in the storage room leads back to that same window
+- the washing machines, from any side, lead to the lava room
+- the near left corner of the lava room leads to the last room of all
 
 ## Commands
 

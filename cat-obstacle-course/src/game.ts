@@ -17,6 +17,7 @@ import {
   PASSAGE,
   PEEK,
   PIANO,
+  SCORCH,
   SPLASH,
   SPRINKLER,
   WEB,
@@ -31,11 +32,11 @@ import {Cat} from "./entities/cat";
 import {Cake, type Snack} from "./entities/cake";
 import {Sprinklers} from "./entities/sprinklers";
 import {Tripwires} from "./entities/tripwires";
+import {Tumble} from "./entities/tumble";
 import {Webs} from "./entities/webs";
 import {Peek} from "./entities/peek";
 import {Popcorn} from "./entities/popcorn";
 import {Dog} from "./entities/dog";
-import {Laser} from "./entities/laser";
 import {LooseDog} from "./entities/looseDog";
 import {Piano} from "./entities/piano";
 import {Sleeper} from "./entities/sleeper";
@@ -64,6 +65,8 @@ import {
   TOY_ROOM,
   UPSTAIRS,
   LAUNDRY,
+  LAVA,
+  LAVA_ROOM,
   BASKET,
   BASKETS,
 } from "./world/house";
@@ -83,6 +86,7 @@ type Phase =
   | "woken"
   | "stuck"
   | "splashed"
+  | "scorched"
   | "licked"
   | "bursting"
   | "eating"
@@ -104,7 +108,7 @@ export class Game {
   private blind = 0;
   private counted = 0;
   private deaf = 0;
-  readonly movers = makeMovers();
+  readonly movers = makeMovers(this.house.dissolves);
   readonly cat = new Cat();
   readonly treats = new Treats();
   readonly mice = new Mice();
@@ -121,7 +125,11 @@ export class Game {
   readonly sleeper = new Sleeper();
   readonly webs = new Webs();
   readonly tripwires = new Tripwires();
-  readonly laser: Laser;
+  readonly tumble = new Tumble(this.house.dissolves);
+  /** Seconds its tail will go on smoking; and to the next puff, and spark. */
+  private smoking = 0;
+  private puffIn = 0;
+  private sparkIn = 0;
   private readonly peek = new Peek(
     this.cat.rig.face.another(PEEK.eye, PEEK.apart),
   );
@@ -156,6 +164,7 @@ export class Game {
   /** Seconds it has been up on the piano, and where it hops down from. */
   private perched = 0;
   private readonly hopFrom = new THREE.Vector3();
+  private readonly hopTo = new THREE.Vector3();
   /** Seconds until its claws are heard again. */
   private scrabble = 0;
   private readonly eye = new THREE.Vector3();
@@ -164,8 +173,12 @@ export class Game {
 
   constructor(host: HTMLElement, ui: HTMLElement) {
     this.stage = new Stage(host);
-    this.laser = new Laser(this.house.shut);
-    this.solids = [...this.house.solids, this.feeder.solid, this.cake.solid];
+    this.solids = [
+      ...this.house.solids,
+      ...this.tumble.solids,
+      this.feeder.solid,
+      this.cake.solid,
+    ];
     for (const m of this.movers) {
       m.reset(0);
       this.stage.scene.add(m.group);
@@ -192,7 +205,7 @@ export class Game {
       this.sleeper.group,
       this.webs.group,
       this.tripwires.group,
-      this.laser.group,
+      this.tumble.mesh,
       this.peek.group,
       this.piano.group,
       this.puffs.mesh,
@@ -208,6 +221,16 @@ export class Game {
     this.sleeper.onSqueak = () => this.sounds.squeak();
     this.sleeper.onStir = () => this.sounds.mumble();
     this.dog.onBark = loud => this.sounds.bark(loud);
+    this.tumble.onDown = at => {
+      this.sounds.plop();
+      this.puffs.burst(this.scratch.copy(at).setY(LAVA.level + 0.1), {
+        color: [0xffd257, 0xff7a1a, 0xff3d10],
+        count: 6,
+        speed: 1.8,
+        lift: 2.6,
+        gravity: 7,
+      });
+    };
     this.loose.onBark = loud => this.sounds.bark(loud);
     this.loose.onComing = () =>
       this.hud.say("Woof! The dog is coming!", "Quick, jump in a basket!");
@@ -286,7 +309,7 @@ export class Game {
       }
     });
 
-    learn(this.stage.scene);
+    learn(this.stage.scene, ...this.tumble.materials);
     this.pace = new Pace(
       level => {
         this.stage.setPace(level);
@@ -317,7 +340,6 @@ export class Game {
     this.hud.setLives(LIVES);
     this.dog.reset();
     this.loose.reset();
-    this.laser.reset();
     this.blind = 0;
     this.snacks.forEach(s => s.reset());
     this.feeder.reset();
@@ -326,6 +348,8 @@ export class Game {
     this.sleeper.reset();
     this.webs.reset();
     this.tripwires.reset();
+    this.tumble.reset();
+    this.smoking = 0;
     this.piano.reset();
     this.around.reset();
     this.shoved = this.deaf = 0;
@@ -367,6 +391,7 @@ export class Game {
     this.time += dt;
     this.phaseTime += dt;
     for (const m of this.movers) {
+      m.ridden = this.cat.isOn(m.solid);
       m.step(this.time, dt);
     }
     this.hud.update(dt);
@@ -378,6 +403,7 @@ export class Game {
     const {position, hidden} = this.cat;
     this.dog.update(dt, position, licked && !this.loose.has);
     this.loose.update(dt, position, hidden, licked && this.loose.has);
+    this.melt(dt);
     if (this.phase === "playing") {
       this.play(dt);
     } else {
@@ -390,6 +416,8 @@ export class Game {
         this.toStool();
       } else if (this.phase === "tunnel") {
         this.tunnel();
+      } else if (this.phase === "scorched") {
+        this.leapOut();
       } else if (this.phase === "woken") {
         this.caughtAwake();
       } else if (this.phase === "stuck") {
@@ -436,7 +464,7 @@ export class Game {
       this.loseLife();
     }
     this.trips(dt);
-    this.wash(dt);
+    cat.hidden = this.inBasket();
     const leap = this.sprinklers.wets(at);
     if (leap && cat.soak(leap)) {
       this.sounds.splash();
@@ -518,6 +546,8 @@ export class Game {
     }
     if (pool && at.y < pool.level) {
       this.splash(pool);
+    } else if (d > LAVA.d0 && d < LAVA.d1 && at.y < LAVA.level) {
+      this.scorch();
     } else if (snack) {
       cat.eating = true;
       this.snack = snack;
@@ -545,31 +575,121 @@ export class Game {
     }
   }
 
-  /** Baskets, and the dot. */
-  private wash(dt: number): void {
-    const {cat, laser, scratch} = this;
-    const at = cat.position;
-    cat.hidden =
-      cat.grounded &&
+  /** Down in the washing, where the dog cannot see it. */
+  private inBasket(): boolean {
+    const {grounded, position: at} = this.cat;
+    return (
+      grounded &&
       Math.abs(at.y - TOP - BASKET.clothes) < 0.05 &&
       BASKETS.some(
         b =>
           Math.abs(at.x - b.x) < BASKET.half &&
           Math.abs(-at.z - b.d) < BASKET.half,
+      )
+    );
+  }
+
+  /** The bricks, whether or not the cat is up to anything; and the smoke and
+   *  the sparks. */
+  private melt(dt: number): void {
+    const {cat, tumble, scratch} = this;
+    const at = cat.position;
+    const {built, total} = tumble;
+    if (tumble.update(dt, at)) {
+      this.sounds.clatter();
+    }
+    if (tumble.built > built) {
+      if (tumble.built === total) {
+        this.sounds.win();
+        this.hud.say("You built a bridge!", "Quick, over it to the door!");
+      } else if (built === 0) {
+        this.hud.say("Crash! A bit of a bridge!", "Knock over some more!");
+      }
+    }
+
+    this.smoking = Math.max(0, this.smoking - dt);
+    this.puffIn -= dt;
+    if (this.smoking > 0 && this.puffIn < 0) {
+      this.puffIn = SCORCH.puffs;
+      scratch.set(
+        at.x - Math.sin(cat.heading) * 0.75,
+        at.y + 0.7,
+        at.z - Math.cos(cat.heading) * 0.75,
       );
-    const news = laser.update(dt, at);
-    if (news === "caught") {
-      this.sounds.win();
-      this.puffs.burst(scratch.copy(at).setY(at.y + 0.4), {
-        color: [0xff4a3a, 0xffd257, 0xffffff],
-        count: 26,
-        speed: 3.4,
-        lift: 2.5,
+      this.puffs.burst(scratch, {
+        color: [0x5b5250, 0x8d8480],
+        count: 1,
+        speed: 0.3,
+        lift: 1,
+        gravity: -1.5,
+        size: 1.5,
       });
-      this.hud.say("You caught the red dot!", "The door is open. Go, go, go!");
-    } else if (news === "shut") {
-      this.sounds.click();
-      this.hud.say("The door is shut!", "Catch the red dot to open it.");
+    }
+    this.sparkIn -= dt;
+    const d = -at.z;
+    if (this.sparkIn < 0 && d > LAVA_ROOM.d0 - 3 && d < LAVA_ROOM.d1) {
+      this.sparkIn = SCORCH.sparks;
+      const far = Math.max(LAVA.d0, d - 3) + Math.random() * 14;
+      scratch.set(
+        (Math.random() - 0.5) * 2 * HOUSE.half,
+        LAVA.level,
+        -Math.min(LAVA.d1, far),
+      );
+      this.puffs.burst(scratch, {
+        color: [0xffb52e, 0xff6a14],
+        count: 1,
+        speed: 0.4,
+        lift: 2.2,
+        gravity: 0.6,
+        size: 0.6,
+      });
+    }
+  }
+
+  private scorch(): void {
+    const at = this.cat.position;
+    this.loseLife();
+    this.sounds.sizzle();
+    this.puffs.burst(at, {
+      color: [0xffd257, 0xff7a1a, 0x5b5250],
+      count: 26,
+      speed: 2.6,
+      lift: 4,
+      gravity: 9,
+    });
+    this.hud.say("Hot! Hot! Hot!", "The floor is lava! Stay up off it!");
+    this.hopFrom.copy(at);
+    // Back to the table, or to the door if it never got as far as that.
+    const {table} = LAVA_ROOM;
+    const d = -at.z;
+    const wide = table.half - SCORCH.inside;
+    if (d < table.d0) {
+      this.hopTo.set(at.x, TOP, -LAVA.d0 + SCORCH.inside * 2);
+    } else {
+      this.hopTo.set(
+        Math.max(-wide, Math.min(wide, at.x)),
+        TOP + table.top,
+        -Math.max(
+          table.d0 + SCORCH.inside,
+          Math.min(table.d1 - SCORCH.inside, d),
+        ),
+      );
+    }
+    this.enter("scorched");
+  }
+
+  /** Straight up, and a long way. */
+  private leapOut(): void {
+    const t = Math.min(1, this.phaseTime / SCORCH.takes);
+    this.smoking = SCORCH.after;
+    this.cat.hop(this.hopFrom, this.hopTo, SCORCH.arc, t);
+    if (t === 1) {
+      this.sounds.land();
+      if (this.lives === 0) {
+        this.lose();
+      } else {
+        this.enter("playing");
+      }
     }
   }
 
@@ -648,9 +768,7 @@ export class Game {
     const at = this.cat.position;
     const found =
       this.lives > 0 &&
-      this.passages
-        .flatMap(([a, b]) => [[a, b] as const, [b, a] as const])
-        .find(([near]) => shoving(near, at, wx, wz));
+      this.passages.find(([near]) => shoving(near, at, wx, wz));
     this.shoved = found ? this.shoved + dt : 0;
     if (!found || this.shoved < PASSAGE.push) {
       return false;
@@ -959,7 +1077,6 @@ export class Game {
       return this.dog.position;
     }
     return (
-      this.laser.nearest(this.cat.position) ??
       this.mice.nearest(this.cat.position, INTEREST) ??
       this.treats.nearest(this.cat.position, INTEREST)
     );
@@ -1114,6 +1231,8 @@ export class Game {
     const stored = this.house.sees(STORE_ROOM.d0, STORE_ROOM.d1);
     this.webs.group.visible = this.tripwires.group.visible = stored;
     this.tripwires.render(this.time);
+    this.tumble.mesh.visible = this.house.sees(LAVA_ROOM.d0, LAVA_ROOM.d1);
+    this.tumble.render();
     this.webs.render(dt, this.time);
     if (this.phase === "stuck") {
       this.hud.setWebbed(Math.min(1, this.phaseTime * 3));
@@ -1121,8 +1240,6 @@ export class Game {
       this.blind = Math.max(0, this.blind - dt);
       this.hud.setWebbed(this.blind / WEB.blind);
     }
-    this.laser.group.visible = this.house.sees(LAUNDRY.d0, LAUNDRY.d1);
-    this.laser.render(dt, this.time);
     this.sleeper.group.visible = this.house.sees(QUIET_ROOM.d0, QUIET_ROOM.d1);
     this.sleeper.outOfTheWay(this.cat.position);
     this.sleeper.render(dt, this.time);

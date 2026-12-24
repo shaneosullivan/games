@@ -412,14 +412,14 @@ export const LOOSE = {
   /** Seconds it digs in the heap, minding nobody; seconds of barking before
    *  it comes, which is a warning; and seconds of nosing about at each place
    *  it looks. */
-  digs: 5.5,
+  digs: 8,
   /** The first time it hears a cat come in, it is not nearly so busy: long
    *  enough to see it there, and not to run right through. */
-  soon: 1.8,
-  warns: 1.9,
-  sniffs: 1,
+  soon: 1.2,
+  warns: 2.6,
+  sniffs: 0.8,
   /** Places it looks, once there is no cat to be seen. */
-  places: 3,
+  places: 2,
   trot: 6.4,
   /** How close it comes to the middle of a basket, and to the walls. */
   around: 1.45,
@@ -448,22 +448,48 @@ export const PEEK = {
   glance: 0.5,
 } as const;
 
-/** The red dot, and nobody knows who is holding the other end. */
-export const LASER = {
-  /** How fast it goes from place to place, and how long it stays there. */
-  speed: 5,
-  waits: 1.6,
-  /** A cat this near makes it dart off, this fast; but only so many times,
-   *  after which whoever is holding it lets the cat win. */
-  shy: 1.7,
-  darts: 13,
-  dodges: 6,
-  /** How near is near enough to have a paw on it. */
-  paw: 0.72,
-  size: 1.05,
-  /** Seconds the door takes to swing open, and how far. */
-  opens: 0.9,
-  swing: 1.75,
+/** The stacks of luggage in the storage room. */
+export const WOBBLE = {
+  /** How far the top goes to each side: left alone, and with a cat on it. A
+   *  stack is 0.95 from its middle to its edge, so there is always somewhere
+   *  to land. */
+  alone: 0.2,
+  ridden: 0.42,
+  /** Seconds there and back, and that it takes to notice the cat. */
+  seconds: 2.3,
+  notices: 0.7,
+  /** How much more the top sways than the middle, and how far each leans. */
+  bend: 1.3,
+  lean: 0.13,
+} as const;
+
+/** The bricks on the table in the lava room. */
+export const TUMBLE = {
+  /** How near the middle of a stack is running into it: half of one is 0.94
+   *  at the corners, and there is some cat as well. */
+  near: 1.1,
+  /** Seconds between one brick going and the next, that each is in the air
+   *  for, and that is added for every unit it has to go. */
+  apart: 0.07,
+  takes: 0.55,
+  further: 0.035,
+  /** How high they are thrown. */
+  arc: 1.7,
+} as const;
+
+/** Lava is very hot, and a cat is out of it again before it has gone in. */
+export const SCORCH = {
+  /** Seconds it is in the air, and how high it goes. */
+  takes: 0.8,
+  arc: 3.4,
+  /** How far in from the edge of wherever it comes down. */
+  inside: 0.7,
+  /** Seconds between puffs of smoke from its tail, and that it goes on
+   *  smoking for once it is down. */
+  puffs: 0.05,
+  after: 1.2,
+  /** Seconds between one spark and the next coming up off the floor. */
+  sparks: 0.16,
 } as const;
 
 /** The swinging sacks in the storage room. */

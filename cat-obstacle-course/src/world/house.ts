@@ -15,6 +15,8 @@ import {books} from "./books";
 import {groundLight} from "./ground";
 import {BY_FEEDER, hang, PICTURES} from "./pictures";
 import {Kit, solid, type Solid} from "./kit";
+import {lavaMaterial} from "../render/lava";
+import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {learn} from "../render/plain";
 import {roundBox} from "./roundBox";
 
@@ -96,7 +98,9 @@ export const ATTIC = {
 
 /** The big toy bricks: from one stud to the next, and how wide a stud is. */
 const BRICK = {pitch: 14 / 18, stud: 0.23} as const;
-const BRICKS = [0xd9281f, 0xf7c61d, 0x1c66c4, 0x2f9e44, 0xf08a1d] as const;
+export const BRICKS = [
+  0xd9281f, 0xf7c61d, 0x1c66c4, 0x2f9e44, 0xf08a1d,
+] as const;
 
 export const TV_ROOM = {d0: ATTIC.d1, d1: 169} as const;
 /** The picture on the big television, and the remote for it. */
@@ -209,8 +213,7 @@ export const SQUEAKERS: ReadonlyArray<{x: number; d: number}> = [
   {x: 2, d: QUIET_ROOM.d0 + 20},
 ];
 
-/** The dog has got in here. The door at the far end is shut until the red dot
- *  has been caught. */
+/** The dog has got in here. */
 export const LAUNDRY = {
   d0: QUIET_ROOM.d1,
   d1: QUIET_ROOM.d1 + 26,
@@ -236,18 +239,75 @@ export const BASKETS: ReadonlyArray<{x: number; d: number}> = [
   [0, 20],
   [5, 22],
 ].map(([x, along]) => ({x, d: LAUNDRY.d0 + along}));
+/** The washing machines against the right-hand wall, all four together. */
+export const WASHERS = {
+  x: 6.38,
+  w: 1.24,
+  d0: LAUNDRY.d0 + 12.55,
+  d1: LAUNDRY.d0 + 15.65,
+} as const;
 export const BASKET = {half: 0.85, clothes: 0.5} as const;
+
+/** The floor is lava. A step inside each door is not, and in between there is
+ *  a table, and whatever can be knocked off it. */
+export const LAVA_ROOM = {
+  d0: LAUNDRY.d1,
+  d1: LAUNDRY.d1 + 28,
+  table: {
+    d0: LAUNDRY.d1 + 4.2,
+    d1: LAUNDRY.d1 + 14.9,
+    half: 3.6,
+    top: 1.25,
+  },
+} as const;
+
+export const LAVA = {
+  d0: LAVA_ROOM.d0 + 3,
+  d1: LAVA_ROOM.d0 + 25,
+  /** A cat with its paws lower than this is in it. */
+  level: TOP + 0.08,
+  /** Where it is drawn, a little below the step at each end. */
+  shows: TOP - 0.1,
+} as const;
+
+/** What the bricks come down as. Each is four studs by two, `pitch` apart, and
+ *  a row of the bridge is two of them end to end: twelve rows, one for each
+ *  stack, are just what it takes to get from the table to the far side. */
+export const BRIDGE = {
+  x: 0,
+  d0: LAVA_ROOM.table.d1 + 0.02,
+  pitch: 0.42,
+  high: 0.5,
+  top: 0.7,
+} as const;
+
+/** The stacks on the table, by their middles. The near end is left clear to
+ *  land on. */
+export const STACKS: ReadonlyArray<{x: number; d: number}> = [
+  [-2, 6.7],
+  [1.5, 6.5],
+  [-0.2, 8.1],
+  [2.6, 8.3],
+  [-2.6, 8.7],
+  [1, 10],
+  [-1.3, 10.4],
+  [2.6, 11.2],
+  [-2.7, 12],
+  [0.4, 12.1],
+  [2.2, 13.5],
+  [-1.3, 13.7],
+].map(([x, along]) => ({x, d: LAVA_ROOM.d0 + along}));
 
 /** Everything nobody knew where to put. The shelves and the wall of boxes both
  *  go right across, so the way through is over them. */
 export const STORE_ROOM = {
-  d0: LAUNDRY.d1,
-  d1: LAUNDRY.d1 + 27,
-  shelves: {d0: LAUNDRY.d1 + 14, d1: LAUNDRY.d1 + 16.2, top: 6.6},
-  boxes: {d0: LAUNDRY.d1 + 22.4, d1: LAUNDRY.d1 + 23.8, top: 3.6},
+  d0: LAVA_ROOM.d1,
+  d1: LAVA_ROOM.d1 + 27,
+  shelves: {d0: LAVA_ROOM.d1 + 14, d1: LAVA_ROOM.d1 + 16.2, top: 6.6},
+  boxes: {d0: LAVA_ROOM.d1 + 22.4, d1: LAVA_ROOM.d1 + 23.8, top: 3.6},
   /** How far along the swinging sacks are. Between two of them there is just
    *  room for a cat to wait. */
-  sacks: [3.6, 6.7, 9.8].map(along => LAUNDRY.d1 + along),
+  sacks: [3.6, 6.7, 9.8].map(along => LAVA_ROOM.d1 + along),
 } as const;
 
 /** A spider's web, from a wall to a broom: how far across it goes, and the
@@ -316,6 +376,9 @@ export const WIRES: ReadonlyArray<WireSpot> = [
 
 /** Where the toy train runs, and the height of the holes it goes in at. */
 export const RAILS = {d: 101.3, hole: 1.8} as const;
+
+/** The first of the two tall clocks, on the left by the first sack. */
+export const CLOCK = {x: -6.38, d: STORE_ROOM.sacks[0], w: 1.24, depth: 1.6};
 
 /** The last room of all. */
 export const CAT_CORNER = {
@@ -476,7 +539,7 @@ export const ROOMS: ReadonlyArray<Room> = [
   },
   {
     name: "The laundry room",
-    hint: "The dog is out! Hide in a basket when it barks, and catch the red dot!",
+    hint: "The dog is out! When it barks, hide in a basket!",
     d0: LAUNDRY.d0,
     d1: LAUNDRY.d1,
     doorX: LAUNDRY.doorX,
@@ -488,6 +551,22 @@ export const ROOMS: ReadonlyArray<Room> = [
     floor0: TOP,
     late: 13,
     hangs: [LAUNDRY.d0 + 8.5, LAUNDRY.d0 + 21],
+  },
+  {
+    name: "The lava room",
+    hint: "The floor is lava! Hop on the table, and knock all the bricks over!",
+    d0: LAVA_ROOM.d0,
+    d1: LAVA_ROOM.d1,
+    // The storage room is laid out for a cat coming in just there.
+    doorX: 3.5,
+    wall: 0xe9a487,
+    skirting: C.white,
+    floor: [0xf3e6cf, 0xd9a877],
+    tiles: "tiles",
+    curtain: [0xb8432f, 0xc7523b],
+    floor0: TOP,
+    late: 14,
+    hangs: [LAVA_ROOM.d0 + 6, LAVA_ROOM.d0 + 14, LAVA_ROOM.d0 + 22],
   },
   {
     name: "The storage room",
@@ -582,6 +661,9 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   // The laundry room: down in a basket, and in the far corner.
   [5, LAUNDRY.d0 + 11, TOP + BASKET.clothes],
   [-5.4, LAUNDRY.d0 + 23.8, TOP],
+  // The lava room: the corner of the table, and the far side.
+  [-3, LAVA_ROOM.d0 + 5, TOP + LAVA_ROOM.table.top],
+  [-4.5, LAVA_ROOM.d0 + 26.4, TOP],
   // The storage room: between two sacks, along the top of the shelves, and
   // on the stacks beyond them.
   [-3, STORE_ROOM.d0 + 8.25, TOP],
@@ -634,24 +716,28 @@ function underwater(colour: number): number {
     .getHex();
 }
 
-/** A stretch of floor, cut wherever a pool begins or ends in it. */
+/** A stretch of floor, cut wherever a pool begins or ends in it, and with none
+ *  at all where the lava is. */
 function levels(
   from: number,
   to: number,
 ): Array<{a: number; b: number; y: number; wet: boolean}> {
   const cuts = [from, to];
-  for (const {d0, d1} of POOLS) {
+  for (const {d0, d1} of [...POOLS, LAVA]) {
     cuts.push(...[d0, d1].filter(d => d > from && d < to));
   }
   cuts.sort((p, q) => p - q);
-  return cuts.slice(1).map((b, i) => {
-    const a = cuts[i];
-    const pool = POOLS.find(p => (a + b) / 2 > p.d0 && (a + b) / 2 < p.d1);
-    return {a, b, y: pool ? pool.bottom : 0, wet: !!pool};
-  });
+  return cuts
+    .slice(1)
+    .map((b, i) => {
+      const a = cuts[i];
+      const pool = POOLS.find(p => (a + b) / 2 > p.d0 && (a + b) / 2 < p.d1);
+      return {a, b, y: pool ? pool.bottom : 0, wet: !!pool};
+    })
+    .filter(({a, b}) => (a + b) / 2 < LAVA.d0 || (a + b) / 2 > LAVA.d1);
 }
 
-/** Where one of the family's pictures went: its middle and its size. */
+/** Where a window or one of the family's pictures went: its middle and its size. */
 export interface Hung {
   side: number;
   y: number;
@@ -671,18 +757,16 @@ interface DoorWall {
 }
 
 /**
- * The house: fourteen rooms one behind the other, open at the top like a doll's
+ * The house: fifteen rooms one behind the other, open at the top like a doll's
  * house, with the furniture that makes the course.
  */
 export class House {
   readonly group = new THREE.Group();
-  /** What is in the way out of the laundry room, until it is not. */
-  shut!: Solid;
   readonly solids: Array<Solid> = [];
   /** The family's pictures, by what is in them. */
   readonly hung = new Map<string, Hung>();
-  /** And all the others, which are of fish. */
-  readonly fish: Array<Hung> = [];
+  /** The glass of every window down the sides. */
+  readonly panes: Array<Hung> = [];
 
   private readonly fade: NearFade<THREE.MeshStandardMaterial>;
   private readonly lettering: NearFade<THREE.MeshStandardMaterial>;
@@ -695,6 +779,7 @@ export class House {
   private readonly furniture: Array<THREE.Mesh> = [];
   private readonly windows: Array<{side: number; d: number}> = [];
   private readonly wet = {value: 0};
+  private readonly molten = new THREE.Group();
 
   constructor() {
     this.fade = fadeInFront(
@@ -727,6 +812,7 @@ export class House {
       this.moreStairs,
       this.quietRoom,
       this.laundry,
+      this.lavaRoom,
       this.storeRoom,
       this.catCorner,
     ];
@@ -742,13 +828,21 @@ export class House {
     for (const pool of POOLS) {
       this.water(pool);
     }
+    this.lava();
     for (const [from, to, floor] of [
       [ROOMS[0].d0, STAIRS.first, 0],
       [ATTIC.d0, MORE_STAIRS.first, UPSTAIRS],
       [QUIET_ROOM.d0, ROOMS[ROOMS.length - 1].d1, TOP],
     ]) {
       this.group.add(
-        groundLight(this.solids, this.windows, POOLS, from, to, floor),
+        groundLight(
+          this.solids,
+          this.windows,
+          [...POOLS, LAVA],
+          from,
+          to,
+          floor,
+        ),
       );
     }
   }
@@ -756,6 +850,11 @@ export class House {
   /** The floor of the room being furnished: `block` stands things on it, as
    *  the kit does. */
   private lift = 0;
+
+  /** For anything else that the cat can go behind. */
+  get dissolves(): THREE.Material {
+    return this.fade.material;
+  }
 
   /** Puts a block in the way, and draws nothing. */
   private block(
@@ -931,6 +1030,7 @@ export class House {
           if (!climbs && !room.night) {
             this.windows.push({side, d});
           }
+          this.panes.push({side, y: kit.lift + 4.05, d, w: 2.6, h: 2.3});
           kit.box(x, d, 2.7, 0.14, 3, 2.7, C.white, 0.04);
           kit.of("gloss");
           kit.box(x - side * 0.05, d, 2.9, 0.14, 2.6, 2.3, pane, 0);
@@ -999,7 +1099,6 @@ export class House {
             this.group.add(picture);
             continue;
           }
-          this.fish.push({side, y: kit.lift + 3.85, d, w: 1.9, h: 1.7});
           const art = [C.teal, C.red, C.purple, C.green, C.orange, C.blue];
           kit.box(x, d, 3, 0.14, 1.9, 1.7, C.woodDark, 0.03);
           kit.box(x - side * 0.05, d, 3.15, 0.14, 1.6, 1.4, C.cream, 0);
@@ -1155,6 +1254,45 @@ export class House {
     // Over the floor's painted shadows, which are see-through as well.
     mesh.renderOrder = 2;
     this.group.add(mesh);
+  }
+
+  private lava(): void {
+    const {d0, d1, shows} = LAVA;
+    const {half} = HOUSE;
+    const mid = (d0 + d1) / 2;
+    const geo = new THREE.PlaneGeometry(half * 2, d1 - d0);
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, lavaMaterial(this.wet));
+    mesh.position.set(0, shows, -mid);
+    this.molten.add(mesh);
+
+    // The light of it on the bottom of each wall, fading out as it goes up.
+    const glow: Array<THREE.BufferGeometry> = [];
+    for (const side of [-1, 1]) {
+      const strip = new THREE.PlaneGeometry(d1 - d0, 3);
+      strip.rotateY((-side * Math.PI) / 2);
+      strip.translate(side * (half - 0.11), shows + 1.5, -mid);
+      const at = strip.attributes.position;
+      const shade = Array.from({length: at.count}, (_, i) =>
+        at.getY(i) > shows + 1.5 ? [1, 0.45, 0.1, 0] : [1, 0.35, 0.05, 0.55],
+      );
+      strip.setAttribute(
+        "color",
+        new THREE.Float32BufferAttribute(shade.flat(), 4),
+      );
+      glow.push(strip);
+    }
+    this.molten.add(
+      new THREE.Mesh(
+        mergeGeometries(glow),
+        new THREE.MeshBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          depthWrite: false,
+        }),
+      ),
+    );
+    this.group.add(this.molten);
   }
 
   /** A block that hurts to stand on. */
@@ -2347,8 +2485,7 @@ export class House {
     this.block(6.1, chest, 1.6, 3.2, 1.8);
   }
 
-  /** What is left to do is the dog's, in entities/looseDog.ts, and the door's,
-   *  in entities/laser.ts. */
+  /** The rest of it is the dog's, in entities/looseDog.ts. */
   private laundry(k: Kit): void {
     const at = (along: number): number => LAUNDRY.d0 + along;
     const colours = [
@@ -2417,9 +2554,6 @@ export class House {
       );
       this.block(x, d, half * 2 - 0.2, half * 2 - 0.2, clothes);
     }
-
-    this.block(LAUNDRY.doorX, LAUNDRY.d1 - 0.1, 3.4, 0.4, 6);
-    this.shut = this.solids[this.solids.length - 1];
 
     // The heap.
     const {heap} = LAUNDRY;
@@ -2508,6 +2642,79 @@ export class House {
         for (const s of [-0.22, 0.22]) {
           k.of("wood").box(x + s, d, 7.08, 0.06, 0.1, 0.22, C.wood, 0.01);
         }
+      }
+    }
+  }
+
+  /** The bricks themselves are in entities/tumble.ts. */
+  private lavaRoom(k: Kit): void {
+    const {table} = LAVA_ROOM;
+    const {half, top} = table;
+    const at = (along: number): number => LAVA_ROOM.d0 + along;
+    const mid = (table.d0 + table.d1) / 2;
+    const long = table.d1 - table.d0;
+    // Planks, and a rim round them.
+    k.of("wood");
+    for (let i = 0; i < 6; i++) {
+      const w = (half * 2) / 6;
+      const x = -half + (i + 0.5) * w;
+      const tone = i % 2 ? 0xc48a4f : 0xb87d44;
+      k.box(x, mid, top - 0.16, w - 0.02, long, 0.16, tone, 0.02);
+    }
+    k.box(0, mid, top - 0.42, half * 2 - 0.5, long - 0.5, 0.26, C.wood, 0.04);
+    for (const x of [-half + 0.5, half - 0.5]) {
+      for (const d of [table.d0 + 0.5, table.d1 - 0.5]) {
+        k.box(x, d, -0.3, 0.42, 0.42, top - 0.1, C.wood, 0.06);
+      }
+    }
+    this.block(0, mid, half * 2, long, top);
+
+    // What it was all meant to be: a castle, by the picture.
+    k.of("paint").box(-2.6, at(5), top, 0.9, 1.2, 0.02, C.white, 0);
+    k.box(-2.6, at(5.2), top + 0.02, 0.7, 0.5, 0.01, 0x8fc8ef, 0);
+    k.box(-2.6, at(5.14), top + 0.03, 0.4, 0.26, 0.01, C.red, 0);
+
+    // Two chairs, which will do for a cat that misses.
+    for (const [side, along] of [
+      [-1, 9.5],
+      [1, 7],
+    ]) {
+      const x = side * 5;
+      const d = at(along);
+      k.of("wood");
+      for (const lx of [-0.65, 0.65]) {
+        for (const ld of [-0.65, 0.65]) {
+          k.box(x + lx, d + ld, -0.3, 0.18, 0.18, 1.1, C.woodDark, 0.04);
+        }
+      }
+      k.box(x, d, 0.78, 1.6, 1.6, 0.14, C.wood, 0.05);
+      for (const ld of [-0.65, 0, 0.65]) {
+        k.box(x + side * 0.7, d + ld, 0.9, 0.14, 0.2, 1.7, C.woodDark, 0.04);
+      }
+      k.box(x + side * 0.7, d, 2.4, 0.2, 1.6, 0.45, C.wood, 0.06);
+      k.of("cloth").box(x - side * 0.08, d, 0.9, 1.3, 1.35, 0.14, C.blue, 0.07);
+      this.block(x, d, 1.6, 1.6, 1.02);
+      this.block(x + side * 0.7, d, 0.2, 1.6, 2.85);
+    }
+
+    // Stripes along the edge of each step, as there would be.
+    for (const [along, way] of [
+      [3, -1],
+      [25, 1],
+    ]) {
+      for (let i = 0; i < 14; i++) {
+        const colour = i % 2 ? C.ink : C.yellow;
+        const x = -6.5 + i;
+        k.of("paint").box(
+          x,
+          at(along) + way * 0.15,
+          0,
+          1,
+          0.3,
+          0.03,
+          colour,
+          0,
+        );
       }
     }
   }
@@ -2621,72 +2828,8 @@ export class House {
     this.block(middle, shelves.d0 + 0.42, wide, 1.2, shelves.top, hem);
     this.solids[this.solids.length - 1].climbs = true;
 
-    // Across: suitcases, and then a chest with a trunk on it.
-    const cases: ReadonlyArray<readonly [number, number, number]> = [
-      [1.2, 2.1, C.red],
-      [1.1, 1.9, C.teal],
-      [1.2, 2, C.orange],
-      [1, 1.8, C.blue],
-      [1.1, 1.9, C.purple],
-    ];
-    let y = 0;
-    for (const [h, w, colour] of cases) {
-      const d = at(19.2);
-      k.of("cloth").box(-3, d, y, w, 1.7, h - 0.03, colour, 0.14);
-      for (const side of [-1, 1]) {
-        k.of("wood").box(
-          -3 + side * w * 0.3,
-          d,
-          y,
-          0.16,
-          1.74,
-          h - 0.01,
-          C.woodDark,
-          0.03,
-        );
-      }
-      k.of("gloss").box(
-        -3,
-        d - 0.9,
-        y + h * 0.42,
-        0.5,
-        0.12,
-        0.12,
-        C.gold,
-        0.04,
-      );
-      y += h;
-    }
-    this.block(-3, at(19.2), 1.9, 1.7, y);
-    k.of("wood").box(1.4, at(20.3), 0, 2.2, 1.7, 2.9, C.wood, 0.05);
-    for (let row = 0; row < 3; row++) {
-      const front = at(20.3) - 0.88;
-      k.box(1.4, front, 0.2 + row * 0.9, 1.9, 0.08, 0.78, C.woodLight, 0.03);
-      k.of("gloss").ball(
-        1.4,
-        front - 0.08,
-        0.6 + row * 0.9,
-        0.09,
-        0.09,
-        0.09,
-        C.gold,
-      );
-      k.of("wood");
-    }
-    k.box(1.4, at(20.3), 2.9, 2.1, 1.6, 1.7, 0x3f7a6b, 0.1);
-    for (const side of [-1, 0, 1]) {
-      k.of("metal").box(
-        1.4 + side * 0.8,
-        at(20.3),
-        2.89,
-        0.14,
-        1.64,
-        1.72,
-        C.gold,
-        0.03,
-      );
-    }
-    this.block(1.4, at(20.3), 2.1, 1.7, 4.6);
+    // Across: suitcases, and then a chest with a trunk on it. They wobble, so
+    // they are in movers.ts.
 
     // The last of it: a wall of boxes, and one to get back up by.
     const middleD = (boxes.d0 + boxes.d1) / 2;
@@ -2906,6 +3049,7 @@ export class House {
           shown && (seen || this.sees(room.d1, ROOMS[i + 1].d1));
       }
     });
+    this.molten.visible = this.sees(LAVA.d0, LAVA.d1);
   }
 
   /** How far each way can be seen: past there, no two doorways line up. */

@@ -243,6 +243,28 @@ export class Sounds {
     this.tone("sine", 1500, 420, 0.42, SOUND.web, 0.08);
   }
 
+  /** A stack of bricks going over. */
+  clatter(): void {
+    for (let i = 0; i < 9; i++) {
+      const hz = 900 + Math.random() * 1500;
+      const at = i * 0.045 + Math.random() * 0.03;
+      this.tone("square", hz, hz * 0.7, 0.03, SOUND.treat * 0.35, at);
+      this.hiss(3400, 1800, 0.035, SOUND.treat * 0.9, at);
+    }
+  }
+
+  /** One of them landing in something very hot. */
+  plop(): void {
+    this.tone("sine", 240, 90, 0.12, SOUND.land);
+    this.hiss(5200, 2600, 0.3, SOUND.web * 0.9, 0.03);
+  }
+
+  /** Paws, on lava. */
+  sizzle(): void {
+    this.hiss(6500, 2400, 0.9, SOUND.splash * 0.7);
+    this.angry(0.04);
+  }
+
   /** Sticky. */
   web(): void {
     this.hiss(5200, 1500, 0.22, SOUND.web * 1.4);

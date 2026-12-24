@@ -26,6 +26,8 @@ export const PICTURES: ReadonlyArray<{src: string; shape: number}> = [
 /** The ones with a secret behind them (see passages.ts). */
 export const DRAWING = drawing;
 export const SPOTTY_DOG = spottyDog;
+export const PEACE = peace;
+export const CURLY_DOG = curlyDog;
 
 /** And the one at the very end. */
 export const BY_FEEDER = {src: catGirl, shape: 332 / 448, x: 3} as const;
