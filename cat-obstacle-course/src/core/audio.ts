@@ -317,6 +317,39 @@ export class Sounds {
     this.hiss(1500, 700, 0.06, SOUND.crunch, 0.09);
   }
 
+  /** One biscuit after another: up, and down, and up. */
+  nibble(nth: number): void {
+    const up = nth % 2 === 1;
+    this.tone(
+      "triangle",
+      up ? 300 : 560,
+      up ? 560 : 300,
+      0.085,
+      SOUND.treat * 0.75,
+    );
+  }
+
+  /** All of a sudden, very brave. */
+  brave(): void {
+    for (let i = 0; i < 8; i++) {
+      const hz = 330 * 2 ** ((i * 2) / 12);
+      this.tone("triangle", hz, hz * 1.5, 0.11, SOUND.treat, i * 0.06);
+    }
+  }
+
+  /** Got one! Higher for each. */
+  boop(nth: number): void {
+    const hz = 260 * 2 ** (nth / 3);
+    this.tone("sine", hz, hz * 3, 0.24, SOUND.treat * 1.4);
+    this.tone("triangle", hz * 3, hz * 4, 0.2, SOUND.treat, 0.2);
+  }
+
+  /** Somebody has switched on the vacuum. */
+  vroom(): void {
+    this.tone("sawtooth", 55, 150, 0.7, SOUND.bump * 0.35);
+    this.hiss(700, 1700, 0.8, SOUND.bump * 0.5);
+  }
+
   /** Something with too much in it. Longer and louder as it goes. */
   rattle(strain: number): void {
     this.tone("square", 70 + strain * 60, 60, 0.05, 0.03 + strain * 0.05);

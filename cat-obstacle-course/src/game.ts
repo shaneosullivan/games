@@ -13,6 +13,7 @@ import {
   FEEDER,
   HOUSE,
   LIVES,
+  MAZE,
   NOISE,
   PASSAGE,
   PEEK,
@@ -30,6 +31,7 @@ import {CatPicker} from "./ui/catPicker";
 import {Pace} from "./core/pace";
 import {GameLoop} from "./core/loop";
 import {Cat} from "./entities/cat";
+import {Maze, type MazeNews, type Who} from "./entities/maze";
 import {Cake, type Snack} from "./entities/cake";
 import {Sprinklers} from "./entities/sprinklers";
 import {Tripwires} from "./entities/tripwires";
@@ -69,15 +71,31 @@ import {
   LAUNDRY,
   LAVA,
   LAVA_ROOM,
+  MAZE_ROOM,
   BASKET,
   BASKETS,
 } from "./world/house";
 import type {Solid} from "./world/kit";
+import {GAP, laneX} from "./world/maze";
 import {makeMovers, Train} from "./world/movers";
 import {type Doorway, passages, shoving} from "./world/passages";
 
 /** How near a treat has to be for the cat to look at it. */
 const INTEREST = 4.5;
+
+/** What to say as each of them comes out, which is also how to beat it. */
+const MEET: Record<Who, readonly [string, string]> = {
+  vacuum: ["Vroom! The vacuum!", "It always comes straight for you!"],
+  puppy: ["Here comes the puppy!", "It runs round to get in front of you!"],
+  hose: ["Hiss! The garden hose!", "Nobody knows where it will slither next!"],
+  cucumber: ["Eek! A cucumber!", "It looks brave, but up close it is shy!"],
+};
+const GOT: Record<Who, readonly [string, string]> = {
+  vacuum: ["The vacuum got you!", "Go round a corner to lose it!"],
+  puppy: ["The puppy got you!", "Turn round when it gets in front!"],
+  hose: ["Splosh! The hose got you!", "Keep away from both ends of it!"],
+  cucumber: ["EEK! A CUCUMBER!", "It is only a vegetable!"],
+};
 
 type Phase =
   | "waiting"
@@ -89,6 +107,7 @@ type Phase =
   | "stuck"
   | "splashed"
   | "scorched"
+  | "spooked"
   | "licked"
   | "bursting"
   | "eating"
@@ -129,6 +148,7 @@ export class Game {
   readonly tripwires = new Tripwires();
   readonly spill = new Spill(this.house.dissolves);
   readonly spits = new Spits();
+  readonly maze = new Maze(this.dog);
   /** Seconds its tail will go on smoking; and to the next puff, and spark. */
   private smoking = 0;
   private puffIn = 0;
@@ -185,6 +205,7 @@ export class Game {
     this.solids = [
       ...this.house.solids,
       ...this.spill.solids,
+      ...this.maze.solids,
       this.feeder.solid,
       this.cake.solid,
     ];
@@ -216,6 +237,7 @@ export class Game {
       this.tripwires.group,
       this.spill.group,
       this.spits.group,
+      this.maze.group,
       this.peek.group,
       this.piano.group,
       this.puffs.mesh,
@@ -274,6 +296,7 @@ export class Game {
         size: 1.4,
       });
     };
+    this.maze.onNews = this.gossip;
     this.loose.onBark = loud => this.sounds.bark(loud);
     this.loose.onComing = () =>
       this.hud.say("Woof! The dog is coming!", "Quick, jump in a basket!");
@@ -284,13 +307,13 @@ export class Game {
     this.around = new LookAround();
     this.jumpButton = new TouchButton(ui, {
       label: "Jump",
-      onPress: () => this.cat.askJump(),
+      onPress: () => this.jump(),
     });
     window.addEventListener("keydown", e => {
       if (e.key === " " && this.phase === "playing") {
         e.preventDefault();
         if (!e.repeat) {
-          this.cat.askJump();
+          this.jump();
         }
       }
     });
@@ -367,7 +390,23 @@ export class Game {
     this.loop.start();
   }
 
+  /** In the maze, or on the floor at either end of it: seen from above, and
+   *  with all four paws on the ground. A cat that could jump could jump over
+   *  everything in it. */
+  private get above(): boolean {
+    const d = -this.cat.position.z;
+    return this.phase !== "waiting" && d > MAZE_ROOM.d0 && d < MAZE_ROOM.d1;
+  }
+
+  private jump(): void {
+    if (!this.above) {
+      this.cat.askJump();
+    }
+  }
+
+  private controls = false;
   private setControls(on: boolean): void {
+    this.controls = on;
     this.stick.setVisible(on);
     this.jumpButton.setVisible(on);
     this.hud.setVisible(on);
@@ -393,6 +432,7 @@ export class Game {
     this.tripwires.reset();
     this.spill.reset();
     this.spits.reset();
+    this.maze.reset();
     this.smoking = 0;
     this.calm = false;
     this.piano.reset();
@@ -449,7 +489,10 @@ export class Game {
     this.dog.update(dt, position, licked && !this.loose.has);
     this.loose.update(dt, position, hidden, licked && this.loose.has);
     this.melt(dt);
-    if (this.phase === "playing") {
+    this.maze.update(dt, position, this.phase === "playing");
+    if (this.phase === "playing" && this.maze.stopped > 0) {
+      this.cat.hold();
+    } else if (this.phase === "playing") {
       this.play(dt);
     } else {
       this.cat.hold();
@@ -463,6 +506,8 @@ export class Game {
         this.tunnel();
       } else if (this.phase === "scorched") {
         this.leapOut();
+      } else if (this.phase === "spooked") {
+        this.skyHigh();
       } else if (this.phase === "woken") {
         this.caughtAwake();
       } else if (this.phase === "stuck") {
@@ -487,11 +532,19 @@ export class Game {
     if (this.deaf > 0) {
       x = y = 0;
     }
-    const sin = Math.sin(this.around.yaw);
-    const cos = Math.cos(this.around.yaw);
-    const wx = x * cos + y * sin;
-    const wz = y * cos - x * sin;
+    const {above} = this;
+    const yaw = above ? 0 : this.around.yaw;
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    let wx = x * cos + y * sin;
+    let wz = y * cos - x * sin;
+    if (above) {
+      ({x: wx, z: wz} = this.maze.steer(at, wx, wz));
+    }
     const events = cat.update(dt, wx, wz, this.solids, this.movers);
+    if (above && this.maze.wraps(at)) {
+      cat.hold();
+    }
     this.calm &&= Math.hypot(x, y) < 0.1 && !events.jumped;
     if (events.jumped) {
       this.sounds.jump();
@@ -582,6 +635,9 @@ export class Game {
       this.mice.got,
       this.mice.total,
     );
+    if (above) {
+      this.hud.setMaze(this.maze.left, this.maze.score);
+    }
 
     const snack = cat.grounded && this.snacks.find(s => s.within(at));
     if (cat.grounded && at.y > this.spill.level + LAVA.over) {
@@ -630,6 +686,139 @@ export class Game {
     ) {
       this.dinner();
     }
+  }
+
+  /** What is going on in the maze. */
+  private readonly gossip = (news: MazeNews): void => {
+    const {sounds, hud, puffs, scratch, maze} = this;
+    const at = this.cat.position;
+    switch (news.what) {
+      case "biscuit":
+        sounds.nibble(news.nth);
+        break;
+      case "catnip":
+        sounds.brave();
+        hud.say("Catnip! You are SO brave!", "Quick, boop the blue ones!");
+        puffs.burst(scratch.copy(at).setY(at.y + 0.6), {
+          color: [0x7ddb5f, 0xb6f28d, 0xffffff],
+          count: 26,
+          speed: 3,
+          lift: 2.5,
+        });
+        break;
+      case "extra":
+        if (this.lives < LIVES) {
+          this.lives++;
+          hud.setLives(this.lives);
+          sounds.treat(3);
+          sounds.treat(4);
+          this.worth(at, "+❤️");
+        }
+        break;
+      case "bonus out":
+        sounds.treat(2);
+        hud.say("Ooh! A snack!", "Under the pen, in the middle. Be quick!");
+        break;
+      case "bonus": {
+        sounds.win();
+        const hurt = this.lives < LIVES;
+        this.lives = Math.min(LIVES, this.lives + 1);
+        hud.setLives(this.lives);
+        this.worth(news.at, hurt ? `+${news.points} ❤️` : `+${news.points}`);
+        hud.say(
+          "Yum yum yum!",
+          hurt ? "That gave you a life back!" : "What a treat!",
+        );
+        break;
+      }
+      case "out": {
+        const [title, words] = MEET[news.who];
+        if (news.who === "vacuum") {
+          sounds.vroom();
+        } else if (news.who === "puppy") {
+          sounds.bark(0.5);
+        } else if (news.who === "hose") {
+          sounds.spray(0.9);
+        }
+        hud.say(title, words);
+        break;
+      }
+      case "eaten":
+        sounds.boop(Math.log2(news.points / MAZE.points.chaser));
+        this.worth(news.at, `+${news.points}`);
+        puffs.burst(news.at, {
+          color: [0x6f8bff, 0xffffff, 0xffd257],
+          count: 22,
+          speed: 3,
+          lift: 2,
+        });
+        break;
+      case "caught": {
+        const [title, words] = GOT[news.who];
+        this.loseLife();
+        sounds.angry();
+        if (news.who === "hose") {
+          sounds.splash();
+        }
+        hud.say(title, words);
+        this.hopFrom.copy(at);
+        this.enter("spooked");
+        break;
+      }
+      case "cleared":
+        sounds.win();
+        sounds.meow(1.1);
+        hud.say(
+          "Every last biscuit!",
+          "They are all your friends now. The gate is open!",
+        );
+        this.worth(at, `⭐ ${maze.score}`);
+        for (const x of [-4, 0, 4]) {
+          this.fireworks.burst(scratch.set(x, TOP + 3, at.z - 2), {
+            color: FIREWORK_PALETTE,
+            count: 40,
+            speed: 4,
+            lift: 1,
+            ttl: 1.3,
+            spherical: 1,
+            size: 1.3,
+          });
+        }
+        break;
+      default:
+    }
+  };
+
+  /** Says what something was worth, where it was. */
+  private worth(at: THREE.Vector3, text: string): void {
+    const p = this.scratch.copy(at).project(this.stage.camera);
+    this.hud.pop(text, (p.x + 1) / 2, (1 - p.y) / 2);
+  }
+
+  /** What any cat does when there is a cucumber behind it: straight up, with
+   *  its legs out, and round. */
+  private skyHigh(): void {
+    const {cat, hopFrom} = this;
+    const t = Math.min(1, this.phaseTime / MAZE.leap);
+    if (t < 1) {
+      cat.hop(hopFrom, hopFrom, MAZE.high, t, cat.heading + 0.9);
+    } else if (this.beat === 0) {
+      this.beat = 1;
+      cat.hop(hopFrom, hopFrom, 0, 1, cat.heading);
+      cat.rig.shake();
+      this.sounds.land();
+    }
+    if (this.phaseTime < MAZE.after) {
+      return;
+    }
+    if (this.lives === 0) {
+      this.lose();
+      return;
+    }
+    cat.place(laneX(GAP), TOP, MAZE_ROOM.d0 + 1.2);
+    this.maze.regroup();
+    this.deaf = PASSAGE.settle;
+    this.enter("playing");
   }
 
   /** Down in the washing, where the dog cannot see it. */
@@ -1143,6 +1332,9 @@ export class Game {
     if (this.cat.playing) {
       return null;
     }
+    if (this.above) {
+      return this.maze.nearest(this.cat.position);
+    }
     if (-this.cat.position.z > ROOMS[ROOMS.length - 1].d0) {
       return this.feeder.group.position;
     }
@@ -1206,6 +1398,15 @@ export class Game {
       );
       eye.y = this.clearOf(eye);
       look.lerpVectors(p, face, 0.85);
+      return;
+    }
+    if (this.above) {
+      const {up, back, sideways, near, far} = MAZE.view;
+      const {d0, d1} = MAZE_ROOM;
+      const d = Math.max(d0 + near, Math.min(d1 - far, -p.z + 0.6));
+      const x = p.x * sideways;
+      eye.set(x, TOP + up, back - d);
+      look.set(x, TOP, -d);
       return;
     }
     let {yaw, pitch} = this.around;
@@ -1301,7 +1502,8 @@ export class Game {
     const {d0, d1} = CANDLE_ROOM;
     this.sprinklers.group.visible = this.house.sees(d0, d1);
     this.sprinklers.render(this.time);
-    const stored = this.house.sees(STORE_ROOM.d0, STORE_ROOM.d1);
+    // Not from the maze: what hangs up here would hang in front of the camera.
+    const stored = !this.above && this.house.sees(STORE_ROOM.d0, STORE_ROOM.d1);
     this.webs.group.visible = this.tripwires.group.visible = stored;
     this.tripwires.render(this.time);
     this.spill.group.visible = this.spits.group.visible = this.house.sees(
@@ -1309,6 +1511,14 @@ export class Game {
       LAVA_ROOM.d1,
     );
     this.house.flood(this.spill.level);
+    // Four animals and all their dinner: not until the cat is past the shelves
+    // in the room before, which are what is in the way of them.
+    const mazed =
+      -position.z > MAZE_ROOM.d0 - MAZE.seenFrom &&
+      this.house.sees(MAZE_ROOM.d0, MAZE_ROOM.d1);
+    this.maze.render(alpha, dt, this.time, position, mazed);
+    this.jumpButton.setVisible(this.controls && !this.above);
+    this.hud.setLow(this.above);
     this.spill.render(this.time);
     this.webs.render(dt, this.time);
     if (this.phase === "stuck") {
@@ -1325,7 +1535,9 @@ export class Game {
       this.hud.setNoise(this.sleeper.listening ? this.sleeper.noise : null);
     }
     this.piano.render(dt, this.sprinklers.group.visible);
-    if (this.loose.isAbout(-this.cat.position.z)) {
+    if (mazed) {
+      // It has the dog.
+    } else if (this.loose.isAbout(-this.cat.position.z)) {
       this.loose.render(dt, this.house.sees(LAUNDRY.d0, LAUNDRY.d1));
     } else {
       this.dog.render(dt, -this.cat.position.z);
@@ -1335,8 +1547,9 @@ export class Game {
     this.fireworks.update(dt);
     const at = this.cat.group.position;
     this.scratch.set(at.x, at.y + 0.6, at.z);
-    if (this.phase === "waiting") {
-      // Its bed is in front of it and not in the way of it.
+    if (this.phase === "waiting" || this.above) {
+      // Its bed is in front of it and not in the way of it; and nothing is in
+      // the way of it from overhead.
       this.scratch.copy(this.eye);
     } else if (this.peek.covers) {
       // Nor is the basket it is hiding in: only what is this side of that.

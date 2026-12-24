@@ -102,6 +102,32 @@ export class Hud {
     }
   }
 
+  /** In the maze, what is left to eat matters more than what was caught on the
+   *  way there. */
+  setMaze(left: number, score: number): void {
+    const text = `🍪 ${left} left   ⭐ ${score}`;
+    if (this.treats.textContent !== text) {
+      this.treats.textContent = text;
+    }
+  }
+
+  /** Signs go at the bottom where the top of the screen is what to watch. */
+  setLow(low: boolean): void {
+    this.sign.classList.toggle("low", low);
+  }
+
+  /** A number, floating up from where it was won: 0 to 1 across the screen
+   *  and down it. */
+  pop(text: string, x: number, y: number): void {
+    const it = document.createElement("div");
+    it.className = "pop";
+    it.textContent = text;
+    it.style.left = `${(x * 100).toFixed(1)}%`;
+    it.style.top = `${(y * 100).toFixed(1)}%`;
+    it.addEventListener("animationend", () => it.remove());
+    this.root.parentElement?.append(it);
+  }
+
   /** The lost ones stay as gaps, so that you can count them. */
   setLives(lives: number): void {
     this.hearts.setAttribute("aria-label", `${lives} lives left`);

@@ -409,6 +409,40 @@ canvas {
   font-size: 1.15em;
 }
 
+/* What something in the maze was worth. */
+.pop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: #fff3b0;
+  font-size: clamp(22px, 3.6vw, 34px);
+  font-weight: 900;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 #1b2050,
+    0 0 10px #1b2050;
+  pointer-events: none;
+  animation: pop 1.1s ease-out forwards;
+}
+
+@keyframes pop {
+  0% {
+    transform: translate(-50%, -20%) scale(0.5);
+  }
+
+  20% {
+    transform: translate(-50%, -60%) scale(1.15);
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(-50%, -160%) scale(1);
+    opacity: 0;
+  }
+}
+
 /* ---------- The stick and the jump button ---------- */
 
 /* The shared pair, made darker: they are white rings, and this house has pale
@@ -447,6 +481,20 @@ canvas {
 
   .sign {
     top: calc(var(--safe-t) + 158px);
+  }
+}
+
+/* Between the stick and the corner, or above the stick if there is no room. */
+.sign.low {
+  top: auto;
+  bottom: calc(var(--safe-b) + 14px);
+  max-width: min(calc(100vw - 340px), 520px);
+}
+
+@media (max-width: 700px) {
+  .sign.low {
+    bottom: calc(var(--safe-b) + 170px);
+    max-width: 92vw;
   }
 }
 

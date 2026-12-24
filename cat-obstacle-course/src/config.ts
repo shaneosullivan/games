@@ -598,3 +598,89 @@ export const PIANO = {
    *  from level, and how far off. */
   view: {yaw: -1.1, pitch: 0.52, away: 3.1},
 } as const;
+
+/**
+ * The maze, which is the arcade one with a cat in it.
+ *
+ * The timings, the order they come out in and the share of the cat's speed
+ * that each of them goes at are the first level of the 1980 machine, scaled
+ * to a maze with about two thirds as many things to eat in it. Anything
+ * gentler than that says so.
+ */
+export const MAZE = {
+  /** The cat, in lanes this narrow; and the share of that it does with its
+   *  mouth full, and with its nose full of catnip. */
+  cat: 4.7,
+  munching: 0.89,
+  brave: 1.13,
+  /** The rest, as shares of the cat's speed: out and about, in the tunnel,
+   *  frightened, and as a pair of eyes. In the arcade the first was .94, for
+   *  people with a stick that clicked and nothing to lose but a coin. */
+  chase: 0.74,
+  tunnel: 0.5,
+  scared: 0.6,
+  eyes: 2.4,
+  /** The vacuum gets quicker when this many biscuits are left, twice. In the
+   *  arcade it stopped going home to its corner as well, which was too much. */
+  hurry: [
+    {left: 24, speed: 0.8},
+    {left: 10, speed: 0.86},
+  ],
+  /** Seconds of going home to their corners, then of coming after the cat, by
+   *  turns. The arcade had 7 and 20, and stopped going home after four. */
+  turns: [8, 14],
+  /** Seconds the catnip lasts, and of flashing at the end of that. The arcade
+   *  gave 6. */
+  catnip: 7.5,
+  warning: 2.2,
+  /** Biscuits eaten before the vacuum is pointed out, which is out already. */
+  meet: 5,
+  /** Biscuits eaten before each of the three in the pen comes out; the same
+   *  after a cat has been caught; and seconds of eating nothing before one
+   *  comes out anyway. */
+  out: [14, 32, 60],
+  outAgain: [5, 11, 21],
+  idle: 4,
+  /** They all go at this share of their speed after each time the cat is
+   *  caught, down to the least. The arcade did not: it wanted another coin. */
+  mercy: 0.87,
+  least: 0.45,
+  /** How far off two things have to be to touch. */
+  touch: 0.64,
+  /** Lanes in front of the cat that the puppy aims for; that the hose starts
+   *  its sum from; and how near the cucumber dares to come. */
+  ahead: 2,
+  aside: 1,
+  shy: 2.6,
+  /** Biscuits eaten when there is something nice under the pen, and seconds
+   *  before it is gone again. */
+  bonus: [46, 108],
+  bonusFor: 9.5,
+  /** What it is all worth. Each one caught on the same catnip is worth twice
+   *  the last. */
+  points: {biscuit: 10, catnip: 50, chaser: 200, bonus: [100, 300]},
+  /** Another life for every so many points. The arcade gave one, at 10,000. */
+  extra: 500,
+  /** How near the cat's middle a thing is eaten from. */
+  reach: 0.62,
+  /** Seconds everything stops for when one is caught. */
+  stop: 0.5,
+  /** Being caught: seconds in the air, how high, and until it can go again. */
+  leap: 0.8,
+  high: 2.6,
+  after: 1.5,
+  /** How far short of the door the cat is before any of it is drawn. */
+  seenFrom: 10,
+  /** The puppy's size, as a share of what it is upstairs. */
+  pup: 0.6,
+  /** How long the hose is, how wiggly, and how far it squirts. */
+  hose: 2.7,
+  wiggle: 4.6,
+  squirt: 1.15,
+  /** Not the blue of the hedges, or they would be lost against them. */
+  blue: 0x8fbcff,
+  glow: 0x2f55e0,
+  /** The camera: straight up from the cat, nearly, to see over the hedges; and
+   *  how near the ends of the room it still follows. */
+  view: {up: 15, back: 6.8, sideways: 0.4, near: 3.4, far: 5.5},
+} as const;

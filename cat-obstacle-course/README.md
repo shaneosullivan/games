@@ -3,8 +3,8 @@
 It is dinner time, and the bowl is on the other side of the house. Get the cat
 there: over the bed, past the robot vacuums, across the flooded kitchen, over
 the bath on rubber ducks, over a wall of toy bricks, up the stairs, along the
-roof beams above a very friendly puppy, through the TV room, and between the
-sprinklers in the candle room.
+roof beams above a very friendly puppy, through the TV room, between the
+sprinklers in the candle room, and round a maze with a cucumber after it.
 
 A touch-native 3D web game. TypeScript + Three.js + Vite, built to one
 self-contained `index.html` and published by the gallery in the repo root.
@@ -55,6 +55,24 @@ breaks, and the spider runs for it; the cat has web in its eyes for a bit after.
 comes down on the cat, which is a life. A
 cat that falls off can walk round the holly to the box in the far corner.
 
+Last is the midnight maze, seen from above, which is Pac-Man with a cat in it. Eat every
+biscuit and all four lots of catnip and the gate at the far end opens. The stick works as an
+arcade one did: push the way you want to go next and the cat takes the turning when it gets there.
+There is no jumping. Four things live in the pen, and each has the mind of one of the arcade's four:
+
+- the vacuum cleaner always comes straight for the cat, and hurries near the end (Blinky)
+- the puppy heads for where the cat is about to be, to get in front of it (Pinky)
+- the garden hose goes by where both the cat and the vacuum are, so nobody can tell (Inky)
+- the cucumber comes boldly up, loses its nerve and runs home (Clyde)
+
+Every so often they all give up and go to their corners, and all turn round at once when they
+do. Catnip makes the cat brave for a few seconds: they go blue and run, and can be booped for 200,
+400, 800 and 1600 points, after which a pair of eyes goes home for a new body. A snack turns up under
+the pen twice, and gives a life back; so does every 500 points. The tunnel goes out at one side of
+the room and in at the other, and slows down everything but the cat. Being caught is a life,
+and back to the doormat, but what is eaten stays eaten,
+and they all go a little slower after it.
+
 There are secret passages, and nothing to show where. Push at one (jump, for a
 picture, a window or anything on the top floor) and the cat pops out somewhere
 else. Turning round and going back in is mostly the way on, not the way back:
@@ -102,10 +120,12 @@ src/
   dog/             the same for the dog: body, face, rig
   entities/        the cat and the dog as things that move; mice, treats, cake,
                    popcorn, the television, the sprinklers, the piano, the
-                   feeder, and whoever is asleep
+                   feeder, whoever is asleep, the maze, and the four
+                   (chasers.ts) that live in it
   world/
     house.ts         the rooms, the furniture, and what is solid
     books.ts         the bookcase, and what a cat reads
+    maze.ts          the plan of the maze
     pictures.ts      the family's pictures, and how one is hung
     movers.ts        vacuums, tray, ducks, wool, train, balls, cars
     ground.ts        soft shading where furniture meets the floor
@@ -160,6 +180,8 @@ Things that have to stay true, most of them because they once were not:
   to go on after it. The other way round, everything loses its grain.
 - **A door wall vanishes once the cat is through it**, since the camera is
   still on the far side. A hole just around the cat would hide the next room.
+- **There is only one dog.** The attic, the laundry room and the maze take turns with
+  its body, and the maze gives it back the size and colour it was (`Pup.release`).
 - **`LookAround` is made after the stick**, because a finger the stick has taken
   is one whose default it has prevented, and it can only see that second.
 - **The first frame can be stamped before the loop started.** `loop.ts` never

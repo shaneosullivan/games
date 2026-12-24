@@ -15,6 +15,17 @@ import {books} from "./books";
 import {groundLight} from "./ground";
 import {BY_FEEDER, hang, PICTURES} from "./pictures";
 import {Kit, solid, type Solid} from "./kit";
+import {
+  COLS,
+  GAP,
+  HEDGE,
+  hedges,
+  laneX,
+  PEN,
+  PITCH,
+  pouffes,
+  ROWS,
+} from "./maze";
 import {lavaMaterial} from "../render/lava";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {learn} from "../render/plain";
@@ -391,10 +402,22 @@ export const RAILS = {d: 101.3, hole: 1.8} as const;
 /** The first of the two tall clocks, on the left by the first sack. */
 export const CLOCK = {x: -6.38, d: STORE_ROOM.sacks[0], w: 1.24, depth: 1.6};
 
+/** The maze: see maze.ts for the plan of it. `first` is how far in the first of
+ *  its lanes is, which leaves a strip of floor at each end where nothing can get
+ *  at a cat. */
+export const MAZE_ROOM = {
+  d0: STORE_ROOM.d1,
+  d1: STORE_ROOM.d1 + 26.2,
+  first: 3.2,
+  /** How tall the hedges are: low enough to look over from above, and too
+   *  tall for a cat to step up on. */
+  hedge: 0.9,
+} as const;
+
 /** The last room of all. */
 export const CAT_CORNER = {
-  d0: STORE_ROOM.d1,
-  d1: STORE_ROOM.d1 + 12,
+  d0: MAZE_ROOM.d1,
+  d1: MAZE_ROOM.d1 + 12,
 } as const;
 
 export const DOG_BED = {x: 3.6, d: 133.6, top: 0.2} as const;
@@ -596,6 +619,23 @@ export const ROOMS: ReadonlyArray<Room> = [
     hangs: [],
   },
   {
+    name: "The midnight maze",
+    hint: "Eat all the biscuits to open the gate! Don't get caught!",
+    d0: MAZE_ROOM.d0,
+    d1: MAZE_ROOM.d1,
+    doorX: laneX(GAP),
+    wall: 0x5d63b8,
+    skirting: 0x8fdcff,
+    floor: [0x262c63, 0x2c3370],
+    tiles: "tiles",
+    curtain: [0x8a4fb0, 0x9a5cc0],
+    floor0: TOP,
+    late: 15,
+    night: true,
+    // Clear of the mouths of the tunnel, half way along.
+    hangs: [MAZE_ROOM.d0 + 6, MAZE_ROOM.d0 + 20],
+  },
+  {
     name: "The cat corner",
     hint: "There it is! Dinner!",
     d0: CAT_CORNER.d0,
@@ -768,7 +808,7 @@ interface DoorWall {
 }
 
 /**
- * The house: fifteen rooms one behind the other, open at the top like a doll's
+ * The house: sixteen rooms one behind the other, open at the top like a doll's
  * house, with the furniture that makes the course.
  */
 export class House {
@@ -826,6 +866,7 @@ export class House {
       this.laundry,
       this.lavaRoom,
       this.storeRoom,
+      this.maze,
       this.catCorner,
     ];
     rooms.forEach((furnish, i) => {
@@ -3003,6 +3044,73 @@ export class House {
       }
     }
     this.block(0, mid, width, deep, top);
+  }
+
+  /** Fat cushions for hedges, with a line of light along the top of each. */
+  private maze(k: Kit): void {
+    const {d0, first, hedge: tall} = MAZE_ROOM;
+    const post = (i: number): number => laneX(i) - PITCH / 2;
+    const line = (j: number): number => d0 + first + (j - 0.5) * PITCH;
+    for (const {across, line: at, from, to} of hedges()) {
+      const long = (to - from) * PITCH + HEDGE;
+      const mid = (from + to) / 2;
+      const [x, d] = across ? [post(mid), line(at)] : [post(at), line(mid)];
+      const [w, depth] = across ? [long, HEDGE] : [HEDGE, long];
+      // One way is a hair taller than the other, or where they cross would
+      // flicker.
+      const h = across ? tall : tall - 0.02;
+      const edge = at === 0 || at === (across ? ROWS : COLS);
+      k.of("cloth").box(x, d, 0, w, depth, h, edge ? 0x3049b8 : 0x3a5bd6, 0.16);
+      k.of("gloss").box(
+        x,
+        d,
+        h - 0.03,
+        w - 0.44,
+        depth - 0.44,
+        0.07,
+        0x9be8ff,
+        0.02,
+      );
+      this.block(x, d, w, depth, h);
+    }
+    for (const [i, j] of pouffes()) {
+      const [x, d] = [post(i), line(j)];
+      k.of("cloth").cylinder(x, d, 0, 0.42, tall - 0.1, C.pink, 0.36);
+      k.ball(x, d, tall - 0.1, 0.36, 0.12, 0.36, 0xf7b3c0);
+      k.of("gloss").ball(x, d, tall + 0.02, 0.07, 0.05, 0.07, C.white);
+      this.block(x, d, 0.7, 0.7, tall);
+    }
+    // The gate of the pen. They can get under it.
+    const gate = line(PEN.row + 1);
+    k.of("gloss").box(
+      laneX(PEN.door),
+      gate,
+      0.42,
+      PITCH - HEDGE,
+      0.12,
+      0.14,
+      0xff9ecb,
+      0.04,
+    );
+    this.block(laneX(PEN.door), gate, PITCH - HEDGE, 0.3, tall);
+    // Somebody lives there, so there is a mat, and a bowl.
+    const lane = d0 + first + PEN.row * PITCH;
+    k.of("wool").box(0, lane, 0, 5.1, 1.2, 0.05, 0x7a3f8c, 0.02);
+    // Both ends of the tunnel.
+    for (const side of [-1, 1]) {
+      const x = side * (HOUSE.half - 0.03);
+      k.of("paint");
+      for (const [r, out, colour] of [
+        [0.98, 0.05, 0x9be8ff],
+        [0.82, 0.08, 0x0b0d24],
+      ]) {
+        const hole = new THREE.CylinderGeometry(r, r, out, 28);
+        hole.rotateZ(Math.PI / 2);
+        hole.scale(1, 1.25, 1);
+        hole.translate(x - (side * out) / 2, k.lift + 0.3, -lane);
+        k.add(hole, colour);
+      }
+    }
   }
 
   private catCorner(k: Kit): void {
