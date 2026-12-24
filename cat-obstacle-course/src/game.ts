@@ -18,6 +18,7 @@ import {
   PIANO,
   SPLASH,
   SPRINKLER,
+  WEB,
 } from "./config";
 import {Sounds} from "./core/audio";
 import {LookAround} from "./core/lookAround";
@@ -28,6 +29,7 @@ import {GameLoop} from "./core/loop";
 import {Cat} from "./entities/cat";
 import {Cake, type Snack} from "./entities/cake";
 import {Sprinklers} from "./entities/sprinklers";
+import {Webs} from "./entities/webs";
 import {Popcorn} from "./entities/popcorn";
 import {Dog} from "./entities/dog";
 import {Piano} from "./entities/piano";
@@ -52,6 +54,7 @@ import {
   QUIET_ROOM,
   ROOMS,
   START_D,
+  STORE_ROOM,
   TOP,
   TOY_ROOM,
   UPSTAIRS,
@@ -70,6 +73,7 @@ type Phase =
   | "hopping"
   | "tunnel"
   | "woken"
+  | "stuck"
   | "splashed"
   | "licked"
   | "bursting"
@@ -86,6 +90,9 @@ export class Game {
   private going: readonly [Doorway, Doorway] = this.passages[0];
   private shoved = 0;
   /** Seconds left of not listening to a stick nobody has let go of. */
+  /** Which way it was going when it met the web, and the last number shown. */
+  private tangledAt = 0;
+  private counted = 0;
   private deaf = 0;
   readonly movers = makeMovers();
   readonly cat = new Cat();
@@ -101,6 +108,7 @@ export class Game {
   readonly tv = new Television();
   readonly sprinklers = new Sprinklers();
   readonly sleeper = new Sleeper();
+  readonly webs = new Webs();
   readonly loop: GameLoop;
   readonly pace: Pace;
   readonly stick: Joystick;
@@ -165,6 +173,7 @@ export class Game {
       this.tv.group,
       this.sprinklers.group,
       this.sleeper.group,
+      this.webs.group,
       this.piano.group,
       this.puffs.mesh,
       this.bubbles.mesh,
@@ -287,6 +296,7 @@ export class Game {
     this.tv.reset();
     this.sprinklers.reset();
     this.sleeper.reset();
+    this.webs.reset();
     this.piano.reset();
     this.around.reset();
     this.shoved = this.deaf = 0;
@@ -350,6 +360,8 @@ export class Game {
         this.tunnel();
       } else if (this.phase === "woken") {
         this.caughtAwake();
+      } else if (this.phase === "stuck") {
+        this.wriggle();
       } else if (this.phase === "snack") {
         this.munch();
       } else if (this.phase === "bursting") {
@@ -479,6 +491,10 @@ export class Game {
       this.caught();
     } else if (this.sleeper.hears(dt, at, cat, events.landed)) {
       this.wake();
+    } else if (this.webs.catches(at)) {
+      this.tangledAt = cat.heading;
+      this.sounds.web();
+      this.enter("stuck");
     } else if (this.givesWay(dt, wx, wz)) {
       this.hopFrom.copy(at);
       this.sounds.jump();
@@ -492,6 +508,27 @@ export class Game {
     ) {
       this.dinner();
     }
+  }
+
+  /** In a web, for as long as it takes. */
+  private wriggle(): void {
+    const t = this.phaseTime;
+    const left = Math.ceil(WEB.stuck - t);
+    if (left <= 0) {
+      this.webs.snap();
+      this.cat.untangle();
+      this.sounds.web();
+      this.hud.say("Free again!", "Mind the other webs!");
+      this.enter("playing");
+      return;
+    }
+    if (left !== this.counted) {
+      this.counted = left;
+      this.hud.say("Stuck in a spider web!", `Wriggle, wriggle! ${left}`);
+    }
+    // In bursts, with a breath between.
+    const effort = Math.max(0, Math.sin(t * 3.1));
+    this.cat.tangle(this.tangledAt, Math.sin(t * WEB.pace) * effort);
   }
 
   /** Too much noise! */
@@ -959,6 +996,8 @@ export class Game {
     const {d0, d1} = CANDLE_ROOM;
     this.sprinklers.group.visible = this.house.sees(d0, d1);
     this.sprinklers.render(this.time);
+    this.webs.group.visible = this.house.sees(STORE_ROOM.d0, STORE_ROOM.d1);
+    this.webs.render(dt, this.time);
     this.sleeper.group.visible = this.house.sees(QUIET_ROOM.d0, QUIET_ROOM.d1);
     this.sleeper.render(dt, this.time);
     this.hud.setNight(this.sleeper.dusk(-this.cat.position.z));

@@ -35,6 +35,12 @@ boards (look for the gaps and the nails) and rubber mice all make noise; rugs an
 slowly, or in short dashes. Fill the bar and they wake up: that is a life, and back
 to the door of the room.
 
+Next to that is the storage room: wait between the swinging sacks, go up the boxes
+and the dust sheet onto the shelves, and jump from stack to stack over the holly. Go
+round the spiders' webs: one of those holds on to a cat for five seconds, and then
+breaks. A
+cat that falls off can walk round the holly to the box in the far corner.
+
 There are four secret passages, and nothing to show where. Push at one end (jump,
 for a picture) and the cat pops out of the other, which is always in the very next
 room; go back in and it comes back:

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BUMP, CAT, HOUSE, SPLASH, SPRINGS} from "../config";
+import {BUMP, CAT, HOUSE, SPLASH, SPRINGS, WEB} from "../config";
 import {Rig} from "../cat/rig";
 import {lastBreed} from "../cat/breeds";
 import type {Playing} from "./piano";
@@ -113,6 +113,21 @@ export class Cat {
     const p = this.position;
     const to = Math.atan2(what.x - p.x, what.z - p.z);
     this.heading += shortest(this.heading, to) * 0.2;
+  }
+
+  /** Held fast, facing `way`, and not at all pleased about it. Its legs go,
+   *  and it does not. */
+  tangle(way: number, wriggle: number): void {
+    this.hold();
+    this.velocity.set(0, 0, WEB.wriggle * 8);
+    this.cloth = null;
+    this.wanted = 0;
+    this.heading = way + wriggle * WEB.wriggle;
+  }
+
+  /** And off it goes again. */
+  untangle(): void {
+    this.velocity.set(0, 0, 0);
   }
 
   /** Shuffles along to exactly here, and faces down the house. */

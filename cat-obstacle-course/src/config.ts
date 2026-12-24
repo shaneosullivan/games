@@ -338,6 +338,7 @@ export const SOUND = {
   piano: 0.16,
   snore: 0.16,
   creak: 0.12,
+  web: 0.1,
   mumble: 0.12,
 } as const;
 
@@ -369,6 +370,31 @@ export const NOISE = {
   up: 3,
   /** How dark the room is. */
   night: 0.34,
+} as const;
+
+/** Spiders' webs. No harm in them, but they do hold on to a cat. */
+export const WEB = {
+  /** Seconds it is stuck for. Then that web is broken, until the next go. */
+  stuck: 5,
+  tall: 2.75,
+  /** How near its middle has to come, along the house; and how far past the
+   *  end of one across it can brush without sticking. */
+  near: 0.3,
+  brush: 0.12,
+  /** How far it wriggles from side to side, and how fast. */
+  wriggle: 0.3,
+  pace: 13,
+} as const;
+
+/** The swinging sacks in the storage room. */
+export const SACK = {
+  /** Height of the beam, and how far below it the middle of the sack hangs:
+   *  at the bottom of its swing that is just off the floor. */
+  beam: 9.9,
+  rope: 8.85,
+  /** To either side. With the radius it all but touches what is there. */
+  swing: 4.7,
+  radius: 0.8,
 } as const;
 
 /** The secret ways through the house. */

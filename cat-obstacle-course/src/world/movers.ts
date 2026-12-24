@@ -1,8 +1,17 @@
 import * as THREE from "three";
+import {SACK} from "../config";
 import {PALETTE as C, surface} from "../render/materials";
 import {underneath} from "../render/plain";
 import {softSpot} from "../render/spot";
-import {type Flight, House, MORE_STAIRS, STAIRS, UPSTAIRS} from "./house";
+import {
+  type Flight,
+  House,
+  MORE_STAIRS,
+  STAIRS,
+  STORE_ROOM,
+  TOP,
+  UPSTAIRS,
+} from "./house";
 import {Kit, solid, type Solid} from "./kit";
 
 /** Anything in the house that goes from side to side by itself. */
@@ -255,6 +264,59 @@ export class Wool extends Mover {
   }
 }
 
+/** A sack of old clothes, swinging on a rope from the beam it was tied to. */
+export class Sack extends Drifter {
+  private readonly rope = new THREE.Group();
+
+  constructor(d: number, seconds: number, phase: number, colour: number) {
+    super(d, SACK.swing, seconds, phase);
+    this.radius = SACK.radius;
+    this.shade(2.4, 2);
+    const k = new Kit();
+    k.of("wool").cylinder(
+      0,
+      0,
+      0.6 - SACK.rope,
+      0.05,
+      SACK.rope - 0.6,
+      C.cream,
+    );
+    k.of("cloth").ball(0, 0, -SACK.rope, 0.8, 0.86, 0.72, colour);
+    k.cylinder(0, 0, 0.5 - SACK.rope, 0.5, 0.42, colour, 0.16);
+    k.cylinder(0, 0, 0.92 - SACK.rope, 0.16, 0.26, colour, 0.36);
+    k.of("wool").cylinder(0, 0, 0.84 - SACK.rope, 0.2, 0.12, C.cream);
+    // Patched, more than once.
+    k.of("cloth").box(-0.2, -0.68, -0.2 - SACK.rope, 0.5, 0.1, 0.45, C.yellow);
+    k.box(0.3, 0.68, -0.1 - SACK.rope, 0.4, 0.1, 0.5, C.pink);
+    this.rope.add(kitMesh(k));
+    this.rope.position.y = TOP + SACK.beam;
+    this.group.add(this.rope);
+  }
+
+  override reset(time: number): void {
+    super.reset(time);
+    this.lift();
+  }
+
+  override step(time: number, dt: number): void {
+    super.step(time, dt);
+    this.lift();
+  }
+
+  /** Higher at the ends of its swing, as it would be. */
+  private lift(): void {
+    const drop = Math.sqrt(SACK.rope ** 2 - this.x ** 2);
+    this.y = TOP + SACK.beam - drop - this.radius;
+  }
+
+  protected override animate(): void {
+    // The rest of this follows the sack along, and the knot stays put.
+    const x = this.group.position.x;
+    this.rope.position.x = -x;
+    this.rope.rotation.z = Math.asin(x / SACK.rope);
+  }
+}
+
 function kitMesh(kit: Kit): THREE.Mesh {
   return kit.mesh(surface());
 }
@@ -388,6 +450,9 @@ export function makeMovers(): Array<Mover> {
     new Bouncer(0, C.red, C.yellow),
     new Bouncer(0.5, C.blue, C.white),
     new Bouncer(0.25, C.yellow, C.purple, MORE_STAIRS),
+    new Sack(STORE_ROOM.sacks[0], 4.4, 0.1, 0xb98d5b),
+    new Sack(STORE_ROOM.sacks[1], 3.8, 0.55, 0x8d9a5b),
+    new Sack(STORE_ROOM.sacks[2], 4.1, 0.85, 0xa87068),
     new Car(156.8, 4.5, 6.2, 0, C.red),
     new Car(162.3, 4.5, 5.2, 0.35, C.teal),
   ];

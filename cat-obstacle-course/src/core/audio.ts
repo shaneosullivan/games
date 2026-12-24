@@ -237,6 +237,13 @@ export class Sounds {
     }
   }
 
+  /** Sticky. */
+  web(): void {
+    this.hiss(5200, 1500, 0.22, SOUND.web * 1.4);
+    this.tone("triangle", 330, 520, 0.16, SOUND.web);
+    this.tone("triangle", 520, 300, 0.2, SOUND.web, 0.15);
+  }
+
   creak(): void {
     for (let i = 0; i < 7; i++) {
       const hz = 210 + i * 34 + Math.random() * 30;

@@ -201,10 +201,49 @@ export const SQUEAKERS: ReadonlyArray<{x: number; d: number}> = [
   {x: 2, d: QUIET_ROOM.d0 + 20},
 ];
 
+/** Everything nobody knew where to put. The shelves and the wall of boxes both
+ *  go right across, so the way through is over them. */
+export const STORE_ROOM = {
+  d0: QUIET_ROOM.d1,
+  d1: QUIET_ROOM.d1 + 27,
+  shelves: {d0: QUIET_ROOM.d1 + 14, d1: QUIET_ROOM.d1 + 16.2, top: 6.6},
+  boxes: {d0: QUIET_ROOM.d1 + 22.4, d1: QUIET_ROOM.d1 + 23.8, top: 3.6},
+  /** How far along the swinging sacks are. Between two of them there is just
+   *  room for a cat to wait. */
+  sacks: [3.6, 6.7, 9.8].map(along => QUIET_ROOM.d1 + along),
+} as const;
+
+/** A spider's web, from a wall to a broom: how far across it goes, and the
+ *  height of the floor under it. All are too tall to jump, and every one
+ *  leaves a way past, on alternate sides to begin with. */
+export interface WebSpot {
+  x0: number;
+  x1: number;
+  d: number;
+  y: number;
+}
+export const WEBS: ReadonlyArray<WebSpot> = [
+  {x0: -5.75, x1: -0.6, d: STORE_ROOM.d0 + 5.15, y: TOP},
+  {x0: 0.4, x1: 5.75, d: STORE_ROOM.d0 + 8.25, y: TOP},
+  {x0: 3.6, x1: 6.95, d: STORE_ROOM.d0 + 11.35, y: TOP},
+  {
+    x0: -6.95,
+    x1: -4.4,
+    d: STORE_ROOM.d0 + 15.1,
+    y: TOP + STORE_ROOM.shelves.top,
+  },
+  {
+    x0: 2.7,
+    x1: 6.95,
+    d: STORE_ROOM.d0 + 23.5,
+    y: TOP + STORE_ROOM.boxes.top,
+  },
+];
+
 /** The last room of all. */
 export const CAT_CORNER = {
-  d0: QUIET_ROOM.d1,
-  d1: QUIET_ROOM.d1 + 12,
+  d0: STORE_ROOM.d1,
+  d1: STORE_ROOM.d1 + 12,
 } as const;
 
 export const DOG_BED = {x: 3.6, d: 133.6, top: 0.2} as const;
@@ -359,6 +398,22 @@ export const ROOMS: ReadonlyArray<Room> = [
     night: true,
   },
   {
+    name: "The storage room",
+    hint: "What a lot of stuff! Dodge the sacks, climb the shelves, and jump!",
+    d0: STORE_ROOM.d0,
+    d1: STORE_ROOM.d1,
+    doorX: -2,
+    wall: 0xd8c3a0,
+    skirting: C.wood,
+    floor: [0xb58a5c, 0xaa7f52],
+    tiles: "boards",
+    curtain: [0x8a6d4a, 0x957856],
+    floor0: TOP,
+    late: 12,
+    // Things stand against every wall.
+    hangs: [],
+  },
+  {
     name: "The cat corner",
     hint: "There it is! Dinner!",
     d0: CAT_CORNER.d0,
@@ -432,6 +487,12 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   [4.4, QUIET_ROOM.d0 + 9.9, TOP],
   [-1.9, BIG_BED.d, TOP + BIG_BED.top],
   [6, QUIET_ROOM.d0 + 15.6, TOP + 1.8],
+  // The storage room: between two sacks, along the top of the shelves, and
+  // on the stacks beyond them.
+  [-3, STORE_ROOM.d0 + 8.25, TOP],
+  [4.8, STORE_ROOM.d0 + 15.1, TOP + STORE_ROOM.shelves.top],
+  [-3, STORE_ROOM.d0 + 19.2, TOP + 5.6],
+  [1.4, STORE_ROOM.d0 + 20.3, TOP + 4.6],
 ];
 
 /** How dry the cat has to be to be standing in it. */
@@ -464,6 +525,7 @@ export const MICE: ReadonlyArray<{
   {x: 3.5, d0: 80.6, d1: 93.6, y: 0},
   {x: -4, d0: 87, d1: 94, y: 0},
   {x: 0, d0: 154.6, d1: 165.5, y: UPSTAIRS},
+  {x: -4, d0: STORE_ROOM.d0 + 11.2, d1: STORE_ROOM.d0 + 13.6, y: TOP},
   {x: 3, d0: CAT_CORNER.d0 + 0.5, d1: FEEDER_D - 1, y: TOP},
 ];
 
@@ -514,7 +576,7 @@ interface DoorWall {
 }
 
 /**
- * The house: twelve rooms one behind the other, open at the top like a doll's
+ * The house: thirteen rooms one behind the other, open at the top like a doll's
  * house, with the furniture that makes the course.
  */
 export class House {
@@ -567,6 +629,7 @@ export class House {
       this.candleRoom,
       this.moreStairs,
       this.quietRoom,
+      this.storeRoom,
       this.catCorner,
     ];
     rooms.forEach((furnish, i) => {
@@ -2184,6 +2247,330 @@ export class House {
       }
     }
     this.block(6.1, chest, 1.6, 3.2, 1.8);
+  }
+
+  /** A cardboard box, taped shut. */
+  private carton(
+    k: Kit,
+    x: number,
+    d: number,
+    y: number,
+    [w, depth, h]: readonly [number, number, number],
+    tone = 0,
+  ): void {
+    const card = [0xc99a62, 0xd8ab74, 0xb98850][tone % 3];
+    k.of("cloth").box(x, d, y, w, depth, h, card, 0.05);
+    k.of("gloss").box(
+      x,
+      d,
+      y + 0.03,
+      0.26,
+      depth + 0.03,
+      h - 0.02,
+      0xead9b0,
+      0,
+    );
+    k.of("cloth").box(
+      x + w * 0.27,
+      d - depth / 2,
+      y + h * 0.2,
+      w * 0.24,
+      0.04,
+      h * 0.24,
+      [C.red, C.blue, C.green][tone % 3],
+      0,
+    );
+  }
+
+  /** Dodge, then climb, then jump. The sacks move, so they are in
+   *  entities/movers.ts. */
+  private storeRoom(k: Kit): void {
+    const {d0, shelves, boxes, sacks} = STORE_ROOM;
+    const at = (along: number): number => d0 + along;
+
+    // What stops anyone creeping round the ends of the sacks: things far too
+    // tall to jump on. A clock, rolled-up carpets, and boxes to the ceiling.
+    for (const [i, d] of sacks.entries()) {
+      // The beam each hangs from.
+      k.of("wood").box(0, d, 9.9, HOUSE.half * 2, 0.5, 0.5, C.woodDark, 0.05);
+      for (const side of [-1, 1]) {
+        const x = side * 6.38;
+        const what = (i + (side > 0 ? 1 : 0)) % 3;
+        if (what === 0) {
+          k.of("wood").box(x, d, 0, 1.2, 1.4, 4.6, C.wood, 0.06);
+          k.box(x, d, 4.5, 1.24, 1.6, 0.25, C.woodDark, 0.05);
+          k.box(x, d, 0, 1.24, 1.6, 0.4, C.woodDark, 0.05);
+          const front = d - 0.7;
+          k.of("gloss").ball(x, front, 3.7, 0.46, 0.46, 0.07, C.gold);
+          k.ball(x, front - 0.04, 3.7, 0.38, 0.38, 0.06, C.white);
+          k.box(x, front - 0.1, 3.7, 0.05, 0.03, 0.3, C.ink, 0);
+          k.box(x + 0.09, front - 0.1, 3.67, 0.22, 0.03, 0.05, C.ink, 0);
+          k.box(x, front - 0.01, 0.8, 0.66, 0.05, 2.1, C.ink, 0.02);
+          k.box(x, front - 0.05, 1.5, 0.05, 0.03, 1.3, C.gold, 0);
+          k.ball(x, front - 0.06, 1.4, 0.2, 0.2, 0.04, C.gold);
+        } else if (what === 1) {
+          for (const [n, colour] of [C.red, C.teal, C.purple].entries()) {
+            const off = (n - 1) * 0.5;
+            k.of("wool").cylinder(x, d + off, 0, 0.3, 4 + n * 0.3, colour);
+            k.cylinder(x, d + off, 0.6, 0.32, 0.12, C.cream);
+            k.cylinder(x, d + off, 3 + n * 0.3, 0.32, 0.12, C.cream);
+          }
+        } else {
+          this.carton(k, x, d, 0, [1.2, 1.5, 1.4], i);
+          this.carton(k, x, d, 1.4, [1.1, 1.3, 1.3], i + 1);
+          this.carton(k, x, d, 2.7, [1.15, 1.4, 1.1], i + 2);
+        }
+        this.block(x, d, 1.24, 1.6, 4.6);
+      }
+    }
+
+    // Up: a crate, a taller stack, and the dust sheet above that.
+    this.carton(k, 4.2, at(13.1), 0, [2, 1.7, 1.7], 1);
+    this.block(4.2, at(13.1), 2, 1.7, 1.7);
+    this.carton(k, 1.4, at(13.1), 0, [2, 1.7, 1.8], 0);
+    this.carton(k, 1.4, at(13.1), 1.8, [1.9, 1.6, 1.6], 2);
+    this.block(1.4, at(13.1), 1.95, 1.7, 3.4);
+    this.shelving(k);
+    const [hem, wide, middle] = [3.5, 4.2, 0.6];
+    for (let i = 0; i < 16; i++) {
+      const x = middle - wide / 2 + 0.14 + (i * (wide - 0.28)) / 15;
+      k.of("cloth").cylinder(
+        x,
+        shelves.d0 - 0.1 + (i % 2) * 0.08,
+        hem + (i % 3) * 0.07,
+        0.17,
+        shelves.top - hem - (i % 3) * 0.07 + 0.02,
+        i % 2 ? 0xe9e4d6 : 0xf8f5ec,
+        0.15,
+      );
+    }
+    k.box(
+      middle,
+      shelves.d0 + 0.7,
+      shelves.top,
+      wide,
+      1.8,
+      0.05,
+      0xf8f5ec,
+      0.02,
+    );
+    // Its front is just proud of the shelves, so it is what the claws meet.
+    this.block(middle, shelves.d0 + 0.42, wide, 1.2, shelves.top, hem);
+    this.solids[this.solids.length - 1].climbs = true;
+
+    // Across: suitcases, and then a chest with a trunk on it.
+    const cases: ReadonlyArray<readonly [number, number, number]> = [
+      [1.2, 2.1, C.red],
+      [1.1, 1.9, C.teal],
+      [1.2, 2, C.orange],
+      [1, 1.8, C.blue],
+      [1.1, 1.9, C.purple],
+    ];
+    let y = 0;
+    for (const [h, w, colour] of cases) {
+      const d = at(19.2);
+      k.of("cloth").box(-3, d, y, w, 1.7, h - 0.03, colour, 0.14);
+      for (const side of [-1, 1]) {
+        k.of("wood").box(
+          -3 + side * w * 0.3,
+          d,
+          y,
+          0.16,
+          1.74,
+          h - 0.01,
+          C.woodDark,
+          0.03,
+        );
+      }
+      k.of("gloss").box(
+        -3,
+        d - 0.9,
+        y + h * 0.42,
+        0.5,
+        0.12,
+        0.12,
+        C.gold,
+        0.04,
+      );
+      y += h;
+    }
+    this.block(-3, at(19.2), 1.9, 1.7, y);
+    k.of("wood").box(1.4, at(20.3), 0, 2.2, 1.7, 2.9, C.wood, 0.05);
+    for (let row = 0; row < 3; row++) {
+      const front = at(20.3) - 0.88;
+      k.box(1.4, front, 0.2 + row * 0.9, 1.9, 0.08, 0.78, C.woodLight, 0.03);
+      k.of("gloss").ball(
+        1.4,
+        front - 0.08,
+        0.6 + row * 0.9,
+        0.09,
+        0.09,
+        0.09,
+        C.gold,
+      );
+      k.of("wood");
+    }
+    k.box(1.4, at(20.3), 2.9, 2.1, 1.6, 1.7, 0x3f7a6b, 0.1);
+    for (const side of [-1, 0, 1]) {
+      k.of("metal").box(
+        1.4 + side * 0.8,
+        at(20.3),
+        2.89,
+        0.14,
+        1.64,
+        1.72,
+        C.gold,
+        0.03,
+      );
+    }
+    this.block(1.4, at(20.3), 2.1, 1.7, 4.6);
+
+    // The last of it: a wall of boxes, and one to get back up by.
+    const middleD = (boxes.d0 + boxes.d1) / 2;
+    const deep = boxes.d1 - boxes.d0;
+    for (let row = 0; row < 2; row++) {
+      for (let i = 0; i < 7; i++) {
+        const w = 1.96;
+        this.carton(
+          k,
+          -6 + i * 2,
+          middleD,
+          row * 1.8,
+          [w, deep, 1.8],
+          i * 2 + row,
+        );
+      }
+    }
+    this.block(0, middleD, HOUSE.half * 2, deep, boxes.top);
+    this.carton(k, 5.6, at(21.55), 0, [1.8, 1.6, 1.8], 1);
+    this.block(5.6, at(21.55), 1.8, 1.6, 1.8);
+
+    // The Christmas things have come out of their box, holly first.
+    this.carton(k, -6, at(17.6), 0, [1.5, 1.3, 1.1], 2);
+    this.block(-6, at(17.6), 1.5, 1.3, 1.1);
+    for (const [x, along] of [
+      [-0.5, 17.8],
+      [4, 18.4],
+      [-0.9, 21],
+      [-5.5, 20.4],
+    ]) {
+      this.holly(k, x, at(along));
+    }
+    k.of("gloss");
+    for (const [i, [x, along]] of [
+      [-4.9, 18.6],
+      [2.2, 17.4],
+      [6.2, 19.6],
+      [-3.6, 21.7],
+      [3.4, 21.6],
+    ].entries()) {
+      const colour = [C.red, C.gold, C.blue, C.green, C.purple][i];
+      k.ball(x, at(along), 0.24, 0.24, 0.24, 0.24, colour);
+      k.cylinder(x, at(along), 0.46, 0.06, 0.08, C.gold);
+    }
+
+    // Something for the spiders to tie their webs to.
+    for (const web of WEBS) {
+      const x = web.x0 + web.x1 < 0 ? web.x1 : web.x0;
+      const y = web.y - TOP;
+      k.of("wood").cylinder(x, web.d, y, 0.06, 2.9, C.woodLight);
+      k.of("wool").box(x, web.d, y, 0.5, 0.26, 0.42, C.gold, 0.06);
+      k.of("gloss").box(x, web.d, y + 0.38, 0.36, 0.2, 0.14, C.red, 0.05);
+      this.block(x, web.d, 0.3, 0.26, y + 2.9, y);
+    }
+
+    // Through the last bit: a rug nobody unrolled all the way, and a bulb.
+    k.of("wool").box(-2, at(25.4), 0, 3, 2, 0.05, C.teal, 0.02);
+    k.box(-2, at(25.4), 0.01, 2.5, 1.6, 0.06, 0x8bd6d0, 0.02);
+    k.of("metal").cylinder(4.6, at(25.4), 7.4, 0.02, 4.6, C.ink);
+    k.cylinder(4.6, at(25.4), 7.2, 0.12, 0.28, C.greyDark);
+    k.of("gloss").ball(4.6, at(25.4), 7, 0.27, 0.33, 0.27, 0xfff1b8);
+  }
+
+  /** A wreath of it. Soft to look at and not to stand on. */
+  private holly(k: Kit, x: number, d: number): void {
+    k.of("cloth");
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const leaf = new THREE.ConeGeometry(0.17, 0.62, 4);
+      leaf.rotateX(i % 2 ? 1 : 0.35);
+      leaf.rotateY(a * 2.3);
+      leaf.translate(
+        x + Math.sin(a) * 0.72,
+        this.lift + 0.24,
+        -d - Math.cos(a) * 0.6,
+      );
+      k.add(leaf, i % 3 ? C.greenDark : C.green);
+    }
+    k.of("gloss");
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      k.ball(
+        x + Math.sin(a) * 0.72,
+        d + Math.cos(a) * 0.6,
+        0.46,
+        0.1,
+        0.1,
+        0.1,
+        C.red,
+      );
+    }
+    this.sore(x, d, 1.8, 1.5, 0.3);
+  }
+
+  /** Right across the room, and full. */
+  private shelving(k: Kit): void {
+    const {d0, d1, top} = STORE_ROOM.shelves;
+    const mid = (d0 + d1) / 2;
+    const deep = d1 - d0;
+    const width = HOUSE.half * 2;
+    k.of("wood").box(0, d1 - 0.1, 0, width, 0.2, top, 0x7a5232, 0);
+    for (const y of [0.05, 1.75, 3.45, 5.1]) {
+      k.box(0, mid, y, width, deep, 0.14, C.woodLight, 0.02);
+    }
+    k.box(0, mid, top - 0.2, width, deep, 0.2, C.woodLight, 0.03);
+    for (const x of [-6.9, -4.2, -1.4, 1.4, 4.2, 6.9]) {
+      k.box(x, mid, 0, 0.18, deep, top - 0.05, C.wood, 0.02);
+    }
+    const front = d0 + 0.75;
+    for (let bay = 0; bay < 5; bay++) {
+      for (let row = 0; row < 4; row++) {
+        const x = -5.55 + bay * 2.78;
+        const y = [0.19, 1.89, 3.59, 5.24][row];
+        const tone = bay * 3 + row;
+        const kind = (bay * 2 + row) % 4;
+        if (kind === 0) {
+          this.carton(k, x, front, y, [1.9, 1.2, row === 3 ? 0.9 : 1.2], tone);
+        } else if (kind === 1) {
+          // Paint, with a drip down the side of each.
+          for (const [i, colour] of [C.blue, C.yellow, C.pink].entries()) {
+            const px = x - 0.75 + i * 0.75;
+            k.of("metal").cylinder(px, front, y, 0.32, 0.65, C.grey);
+            k.of("paint").cylinder(px, front, y + 0.62, 0.3, 0.05, colour);
+            k.box(
+              px + 0.1,
+              front - 0.31,
+              y + 0.25,
+              0.13,
+              0.06,
+              0.4,
+              colour,
+              0.03,
+            );
+          }
+        } else if (kind === 2) {
+          for (let i = 0; i < 3; i++) {
+            const colour = [C.red, C.teal, C.purple][(tone + i) % 3];
+            k.of("cloth").box(x, front, y + i * 0.3, 1.8, 1, 0.28, colour, 0.1);
+          }
+        } else {
+          const colour = [C.green, C.orange, C.blue][tone % 3];
+          k.of("gloss").ball(x - 0.45, front, y + 0.5, 0.5, 0.5, 0.5, colour);
+          k.ball(x + 0.55, front, y + 0.36, 0.36, 0.36, 0.36, C.white);
+        }
+      }
+    }
+    this.block(0, mid, width, deep, top);
   }
 
   private catCorner(k: Kit): void {
