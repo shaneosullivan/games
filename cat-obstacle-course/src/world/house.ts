@@ -209,16 +209,45 @@ export const SQUEAKERS: ReadonlyArray<{x: number; d: number}> = [
   {x: 2, d: QUIET_ROOM.d0 + 20},
 ];
 
+/** The dog has got in here. The door at the far end is shut until the red dot
+ *  has been caught. */
+export const LAUNDRY = {
+  d0: QUIET_ROOM.d1,
+  d1: QUIET_ROOM.d1 + 26,
+  doorX: 3.5,
+  /** The dog runs up and down between the baskets, along these. */
+  lanes: [-2.5, 2.5],
+  /** The heap of washing it cannot leave alone, and where it stands to dig. */
+  heap: {x: -5.5, d: QUIET_ROOM.d1 + 13},
+  digs: {x: -3, d: QUIET_ROOM.d1 + 13},
+} as const;
+
+/** Baskets of washing, by their middles, in three rows. Never further apart
+ *  than a cat can run while the dog is still making up its mind. */
+export const BASKETS: ReadonlyArray<{x: number; d: number}> = [
+  [0, 3.6],
+  [-5, 5],
+  [5, 6],
+  [0, 9],
+  [5, 11],
+  [0, 14.5],
+  [5, 17],
+  [-5, 18.5],
+  [0, 20],
+  [5, 22],
+].map(([x, along]) => ({x, d: LAUNDRY.d0 + along}));
+export const BASKET = {half: 0.85, clothes: 0.5} as const;
+
 /** Everything nobody knew where to put. The shelves and the wall of boxes both
  *  go right across, so the way through is over them. */
 export const STORE_ROOM = {
-  d0: QUIET_ROOM.d1,
-  d1: QUIET_ROOM.d1 + 27,
-  shelves: {d0: QUIET_ROOM.d1 + 14, d1: QUIET_ROOM.d1 + 16.2, top: 6.6},
-  boxes: {d0: QUIET_ROOM.d1 + 22.4, d1: QUIET_ROOM.d1 + 23.8, top: 3.6},
+  d0: LAUNDRY.d1,
+  d1: LAUNDRY.d1 + 27,
+  shelves: {d0: LAUNDRY.d1 + 14, d1: LAUNDRY.d1 + 16.2, top: 6.6},
+  boxes: {d0: LAUNDRY.d1 + 22.4, d1: LAUNDRY.d1 + 23.8, top: 3.6},
   /** How far along the swinging sacks are. Between two of them there is just
    *  room for a cat to wait. */
-  sacks: [3.6, 6.7, 9.8].map(along => QUIET_ROOM.d1 + along),
+  sacks: [3.6, 6.7, 9.8].map(along => LAUNDRY.d1 + along),
 } as const;
 
 /** A spider's web, from a wall to a broom: how far across it goes, and the
@@ -446,6 +475,21 @@ export const ROOMS: ReadonlyArray<Room> = [
     night: true,
   },
   {
+    name: "The laundry room",
+    hint: "The dog is out! Hide in a basket when it barks, and catch the red dot!",
+    d0: LAUNDRY.d0,
+    d1: LAUNDRY.d1,
+    doorX: LAUNDRY.doorX,
+    wall: 0xbfe0ea,
+    skirting: C.white,
+    floor: [0xf4f7f8, 0xa9d3dd],
+    tiles: "tiles",
+    curtain: [0xf2b84b, 0xf6c66b],
+    floor0: TOP,
+    late: 13,
+    hangs: [LAUNDRY.d0 + 8.5, LAUNDRY.d0 + 21],
+  },
+  {
     name: "The storage room",
     hint: "Dodge the sacks, go round the webs, and jump over the red strings!",
     d0: STORE_ROOM.d0,
@@ -535,6 +579,9 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   [4.4, QUIET_ROOM.d0 + 9.9, TOP],
   [-1.9, BIG_BED.d, TOP + BIG_BED.top],
   [6, QUIET_ROOM.d0 + 15.6, TOP + 1.8],
+  // The laundry room: down in a basket, and in the far corner.
+  [5, LAUNDRY.d0 + 11, TOP + BASKET.clothes],
+  [-5.4, LAUNDRY.d0 + 23.8, TOP],
   // The storage room: between two sacks, along the top of the shelves, and
   // on the stacks beyond them.
   [-3, STORE_ROOM.d0 + 8.25, TOP],
@@ -624,11 +671,13 @@ interface DoorWall {
 }
 
 /**
- * The house: thirteen rooms one behind the other, open at the top like a doll's
+ * The house: fourteen rooms one behind the other, open at the top like a doll's
  * house, with the furniture that makes the course.
  */
 export class House {
   readonly group = new THREE.Group();
+  /** What is in the way out of the laundry room, until it is not. */
+  shut!: Solid;
   readonly solids: Array<Solid> = [];
   /** The family's pictures, by what is in them. */
   readonly hung = new Map<string, Hung>();
@@ -677,6 +726,7 @@ export class House {
       this.candleRoom,
       this.moreStairs,
       this.quietRoom,
+      this.laundry,
       this.storeRoom,
       this.catCorner,
     ];
@@ -2295,6 +2345,171 @@ export class House {
       }
     }
     this.block(6.1, chest, 1.6, 3.2, 1.8);
+  }
+
+  /** What is left to do is the dog's, in entities/looseDog.ts, and the door's,
+   *  in entities/laser.ts. */
+  private laundry(k: Kit): void {
+    const at = (along: number): number => LAUNDRY.d0 + along;
+    const colours = [
+      C.red,
+      C.blue,
+      C.yellow,
+      C.pink,
+      C.green,
+      C.white,
+      C.purple,
+      C.orange,
+    ];
+    for (const [i, {x, d}] of BASKETS.entries()) {
+      const {half, clothes} = BASKET;
+      const weave = i % 2 ? 0xe2bd83 : 0xcfa468;
+      // Open at the top: a floor to it, and sides made of hoops.
+      for (let hoop = 0; hoop < 6; hoop++) {
+        const r = half * (0.86 + hoop * 0.028);
+        const ring = new THREE.TorusGeometry(r, 0.085, 5, 20);
+        ring.rotateX(Math.PI / 2);
+        ring.translate(x, this.lift + 0.08 + hoop * 0.15, -d);
+        k.of("wool").add(ring, hoop === 5 ? 0xa97b43 : weave);
+      }
+      for (const side of [-1, 1]) {
+        const handle = new THREE.TorusGeometry(0.2, 0.05, 5, 8, Math.PI);
+        handle.rotateY(Math.PI / 2);
+        handle.translate(x + side * half * 1.03, this.lift + 0.85, -d);
+        k.add(handle, 0xa97b43);
+      }
+      k.of("cloth").cylinder(x, d, 0.05, 0.76, clothes - 0.08, colours[i % 8]);
+      // Heaped up round the edge, with a hollow just the size of a cat.
+      for (let n = 0; n < 9; n++) {
+        const a = (n / 9) * Math.PI * 2 + i;
+        const out = 0.56 + (n % 2) * 0.08;
+        k.ball(
+          x + Math.sin(a) * out,
+          d + Math.cos(a) * out,
+          clothes + 0.18 + (n % 3) * 0.07,
+          0.27,
+          0.25,
+          0.19,
+          colours[(n * 3 + i) % 8],
+          10,
+        );
+      }
+      // A sock over the side.
+      k.box(
+        x + 0.3,
+        d - half - 0.09,
+        0.42,
+        0.2,
+        0.07,
+        0.5,
+        colours[(i + 3) % 8],
+        0.03,
+      );
+      k.box(
+        x + 0.38,
+        d - half - 0.09,
+        0.38,
+        0.34,
+        0.08,
+        0.17,
+        colours[(i + 3) % 8],
+        0.03,
+      );
+      this.block(x, d, half * 2 - 0.2, half * 2 - 0.2, clothes);
+    }
+
+    this.block(LAUNDRY.doorX, LAUNDRY.d1 - 0.1, 3.4, 0.4, 6);
+    this.shut = this.solids[this.solids.length - 1];
+
+    // The heap.
+    const {heap} = LAUNDRY;
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4;
+      const out = Math.sqrt(i / 26) * 1.35;
+      k.of("cloth").ball(
+        heap.x + Math.sin(a) * out * 0.85,
+        heap.d + Math.cos(a) * out * 1.15,
+        0.95 - out * 0.52 + (i % 3) * 0.08,
+        0.5,
+        0.46,
+        0.3,
+        colours[(i * 5) % 8],
+        12,
+      );
+    }
+    this.block(heap.x, heap.d, 2.4, 3, 1);
+
+    // Washing machines, with dryers on top of them, and something going round.
+    for (const along of [13.3, 14.9]) {
+      const d = at(along);
+      for (const [n, y] of [0, 2.05].entries()) {
+        const face = 5.72;
+        k.of("gloss").box(6.38, d, y, 1.24, 1.5, 2, C.white, 0.1);
+        k.box(face + 0.03, d, y + 1.62, 0.06, 1.4, 0.3, 0xd5e3ea, 0.02);
+        const door = new THREE.TorusGeometry(0.47, 0.08, 8, 28);
+        door.rotateY(Math.PI / 2);
+        door.translate(face, this.lift + y + 0.88, -d);
+        k.of("metal").add(door, C.grey);
+        k.of("gloss").ball(face + 0.03, d, y + 0.88, 0.1, 0.44, 0.44, 0x4f86a8);
+        for (let sock = 0; sock < 4; sock++) {
+          const a = sock * 1.6 + n;
+          k.of("cloth").ball(
+            face - 0.04,
+            d + Math.cos(a) * 0.22,
+            y + 0.84 + Math.sin(a) * 0.2,
+            0.05,
+            0.16,
+            0.12,
+            colours[(sock * 3 + n) % 8],
+            8,
+          );
+        }
+        for (const [b, colour] of [C.red, C.green].entries()) {
+          k.of("gloss").ball(
+            face - 0.01,
+            d - 0.5 + b * 0.24,
+            y + 1.77,
+            0.05,
+            0.07,
+            0.07,
+            colour,
+          );
+        }
+      }
+      this.block(6.38, d, 1.24, 1.5, 4.05);
+    }
+
+    // Two lines of washing, hung high enough to run about under.
+    for (const [line, along] of [6.5, 17.8].entries()) {
+      const d = at(along);
+      const rope = new THREE.CylinderGeometry(0.025, 0.025, 14, 6);
+      rope.rotateZ(Math.PI / 2);
+      rope.translate(0, this.lift + 7.2, -d);
+      k.of("wool").add(rope, C.cream);
+      for (let i = 0; i < 9; i++) {
+        const x = -5.6 + i * 1.4;
+        const colour = colours[(i * 3 + line * 2) % 8];
+        k.of("cloth");
+        if (i % 3 === 0) {
+          // A shirt.
+          k.box(x, d, 5.95, 0.85, 0.07, 1.2, colour, 0.03);
+          k.box(x - 0.52, d, 6.72, 0.34, 0.07, 0.4, colour, 0.03);
+          k.box(x + 0.52, d, 6.72, 0.34, 0.07, 0.4, colour, 0.03);
+        } else if (i % 3 === 1) {
+          // A pair of socks, for once.
+          for (const s of [-0.18, 0.18]) {
+            k.box(x + s, d, 6.4, 0.2, 0.07, 0.75, colour, 0.03);
+            k.box(x + s + 0.07, d, 6.35, 0.34, 0.08, 0.2, colour, 0.03);
+          }
+        } else {
+          k.box(x, d, 6.05, 1, 0.06, 1.1, colour, 0.02);
+          k.box(x, d - 0.01, 6.2, 1.02, 0.06, 0.12, C.white, 0);
+        }
+        for (const s of [-0.22, 0.22]) {
+          k.of("wood").box(x + s, d, 7.08, 0.06, 0.1, 0.22, C.wood, 0.01);
+        }
+      }
+    }
   }
 
   /** A cardboard box, taped shut. */

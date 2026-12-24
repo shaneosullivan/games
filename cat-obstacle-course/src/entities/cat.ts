@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BUMP, CAT, HOUSE, SPLASH, SPRINGS, TRIP, WEB} from "../config";
+import {BUMP, CAT, HOUSE, SPLASH, SPRINGS, TRIP, WEB, LOOSE} from "../config";
 import {Rig} from "../cat/rig";
 import {lastBreed} from "../cat/breeds";
 import type {Playing} from "./piano";
@@ -43,6 +43,9 @@ export class Cat {
   eating = false;
   /** Going down in the water. */
   sinking = false;
+  /** Down in the washing, with only its ears out. */
+  hidden = false;
+  private nestled = 0;
   /** Paws on the piano. */
   playing: Playing | null = null;
 
@@ -84,7 +87,8 @@ export class Cat {
     this.sinceGround = this.grounded ? 0 : 1;
     this.breath = 0;
     this.wanted = this.dazed = this.rest = this.climb = 0;
-    this.eating = this.sinking = false;
+    this.eating = this.sinking = this.hidden = false;
+    this.nestled = 0;
     this.playing = null;
     this.group.rotation.y = this.heading;
     this.rig.reset();
@@ -491,7 +495,10 @@ export class Cat {
     // Climbing onto something low is one jump of the numbers; the eye gets to
     // see the cat step up it.
     this.climb *= Math.exp(-14 * dt);
-    this.group.position.y -= this.climb;
+    this.nestled +=
+      ((this.hidden ? LOOSE.nestle : 0) - this.nestled) *
+      (1 - Math.exp(-12 * dt));
+    this.group.position.y -= this.climb + this.nestled;
     const heading =
       this.prevHeading + shortest(this.prevHeading, this.heading) * alpha;
     const turned = shortest(this.group.rotation.y, heading);

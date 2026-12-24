@@ -20,6 +20,7 @@ export class Hud {
   /** What it looks like inside a wall. */
   private readonly dark = document.createElement("div");
   private readonly night = document.createElement("div");
+  private readonly webbed = document.createElement("div");
   private readonly noise = document.createElement("div");
   private readonly loud = document.createElement("i");
   private signLeft = 0;
@@ -40,7 +41,9 @@ export class Hud {
     // Behind the hearts and the stick, which do not go anywhere.
     this.night.className = "night";
     this.setNight(0);
-    host.prepend(this.night, this.dark);
+    this.webbed.className = "webbed";
+    this.setWebbed(0);
+    host.prepend(this.night, this.webbed, this.dark);
     // Quiet at one end, and somebody awake at the other.
     this.noise.className = "noise hidden";
     this.noise.setAttribute("aria-label", "How much noise you are making");
@@ -59,6 +62,12 @@ export class Hud {
   setNight(share: number): void {
     this.night.style.opacity = share.toFixed(2);
     this.night.style.display = share > 0 ? "" : "none";
+  }
+
+  /** Web in its eyes. */
+  setWebbed(share: number): void {
+    this.webbed.style.opacity = share.toFixed(2);
+    this.webbed.style.display = share > 0 ? "" : "none";
   }
 
   /** From 0 to 1; or null where nobody is listening. */

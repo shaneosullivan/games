@@ -21,7 +21,7 @@ export class CatPicker {
     const top = document.createElement("div");
     top.className = "picker-title";
     const h = document.createElement("h1");
-    h.textContent = "Cat Obstacle Course";
+    h.textContent = "Complicated Course";
     const p = document.createElement("p");
     p.textContent =
       "It's dinner time! Run, jump and climb to your bowl, all the way over on the other side of the house.";

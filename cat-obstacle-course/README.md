@@ -1,4 +1,4 @@
-# Cat Obstacle Course
+# Complicated Course
 
 It is dinner time, and the bowl is on the other side of the house. Get the cat
 there: over the bed, past the robot vacuums, across the flooded kitchen, over
@@ -35,10 +35,15 @@ boards (look for the gaps and the nails) and rubber mice all make noise; rugs an
 slowly, or in short dashes. Fill the bar and they wake up: that is a life, and back
 to the door of the room.
 
-Next to that is the storage room: wait between the swinging sacks, go up the boxes
+Next to that is the laundry room, and the dog is loose in it. It digs in a heap of
+washing for a while, barks, and then comes looking: a cat down in a basket is not
+seen, and any other is caught, which is a life and back to the door. The way out is
+shut until the cat has caught the red dot of a laser pointer, which darts away six times and then lets itself be caught.
+
+After that is the storage room: wait between the swinging sacks, go up the boxes
 and the dust sheet onto the shelves, and jump from stack to stack over the holly. Go
 round the spiders' webs: one of those holds on to a cat for five seconds, and then
-breaks. Jump over the red strings: each is a tripwire, and what hangs above it
+breaks, and the spider runs for it; the cat has web in its eyes for a bit after. Jump over the red strings: each is a tripwire, and what hangs above it
 comes down on the cat, which is a life. A
 cat that falls off can walk round the holly to the box in the far corner.
 

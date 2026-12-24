@@ -393,6 +393,10 @@ export const TRIP = {
 export const WEB = {
   /** Seconds it is stuck for. Then that web is broken, until the next go. */
   stuck: 5,
+  /** Seconds before it has got the last of it out of its eyes. */
+  blind: 4,
+  /** How fast the spider makes for the wall once its web has gone. */
+  flees: 4.5,
   tall: 2.75,
   /** How near its middle has to come, along the house; and how far past the
    *  end of one across it can brush without sticking. */
@@ -401,6 +405,46 @@ export const WEB = {
   /** How far it wriggles from side to side, and how fast. */
   wriggle: 0.3,
   pace: 13,
+} as const;
+
+/** The dog, when it is loose in the laundry room. How it runs is in DOG. */
+export const LOOSE = {
+  /** Seconds it digs in the heap, minding nobody; seconds of barking before
+   *  it comes, which is a warning; and seconds of nosing about at each place
+   *  it looks. */
+  digs: 5.5,
+  /** The first time it hears a cat come in, it is not nearly so busy: long
+   *  enough to see it there, and not to run right through. */
+  soon: 1.8,
+  warns: 1.9,
+  sniffs: 1,
+  /** Places it looks, once there is no cat to be seen. */
+  places: 3,
+  trot: 6.4,
+  /** How close it comes to the middle of a basket, and to the walls. */
+  around: 1.45,
+  side: 4.9,
+  wall: 1.9,
+  /** How far down into the washing a cat goes. */
+  nestle: 0.45,
+} as const;
+
+/** The red dot, and nobody knows who is holding the other end. */
+export const LASER = {
+  /** How fast it goes from place to place, and how long it stays there. */
+  speed: 5,
+  waits: 1.6,
+  /** A cat this near makes it dart off, this fast; but only so many times,
+   *  after which whoever is holding it lets the cat win. */
+  shy: 1.7,
+  darts: 13,
+  dodges: 6,
+  /** How near is near enough to have a paw on it. */
+  paw: 0.72,
+  size: 1.05,
+  /** Seconds the door takes to swing open, and how far. */
+  opens: 0.9,
+  swing: 1.75,
 } as const;
 
 /** The swinging sacks in the storage room. */

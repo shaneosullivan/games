@@ -9,7 +9,7 @@ thing deploys as a folder.
 ```
 .
 ├── bee/               Bee Quest — a 3D bee game for iPad (TypeScript + Three.js)
-├── cat-obstacle-course/  Cat Obstacle Course — a cat crossing a house to its dinner (in development)
+├── cat-obstacle-course/  Complicated Course — a cat crossing a house to its dinner (in development)
 ├── eat-em-up/         Eat em up — a 3D caterpillar game for iPad (TypeScript + Three.js)
 ├── froggy-jumping/    Froggy jumping — hop across a lake as a frog (TypeScript + Three.js)
 ├── penguin/           Penguin — slide down a snowy mountain on your tummy
@@ -25,17 +25,17 @@ thing deploys as a folder.
 
 ## The games
 
-| Game                                                     | What it is                                                                                                                                                                                                                     |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [**Bee Quest**](bee/README.md)                           | Fly a bee, found a hive, feed the brood, see off a wasp, get the honey home past a bear, hop a river of frogs and net the ants. Built for a child on an iPad.                                                                  |
-| [**Eat em up**](eat-em-up/README.md)                     | Be a caterpillar in a friendly wood. Eat leaves, flowers, berries, fruit, mushrooms and grass; climb the trees and the rocks for the ones out of reach; grow as you go, and turn into a butterfly. Nothing in it can hurt you. |
-| [**Froggy jumping**](froggy-jumping/README.md)           | Be a frog and hop from island to island across a lake. Hold to jump further, leap through the hoops and the flies for points, and bounce off the red toadstools.                                                               |
-| [**Penguin**](penguin/README.md)                         | Slide down a snowy mountain on your tummy. Scoop up the fish, go round the trees, burst through the snowmen, and shoot off the ice at the bottom into the sea.                                                                 |
-| [**Squirrel Glider**](squirrel-glider/README.md)         | Jump off a cliff as a flying squirrel and glide a whole mountain valley. Follow the acorns through the glowing arches, ride the rising air by the walls, and land in the big red net.                                          |
-| [**The Chase**](the-chase/README.md)                     | Be a hare with three Irish wolfhounds after you. Jump the logs and boulders, run through the hollow ones, go round the trees, and get home to the burrow.                                                                      |
-| [**Whale**](whale/README.md)                             | Swim a coral reef as a beluga. Eat the fish, dodge the plastic, come up for air and breach. Find the shipwreck, and the black hole where you hunt by sonar.                                                                    |
-| [**Cat Obstacle Course**](cat-obstacle-course/README.md) | Be a cat, and get across the house to your dinner: over the bed, past the robot vacuums, through a flooded kitchen, over the bath on rubber ducks and along the beams above the dog. _In development._                         |
-| [**Vroom**](vroom/README.md)                             | Race a lap, hold it sideways through the corners, then draw a track of your own. _In development._                                                                                                                             |
+| Game                                                    | What it is                                                                                                                                                                                                                     |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [**Bee Quest**](bee/README.md)                          | Fly a bee, found a hive, feed the brood, see off a wasp, get the honey home past a bear, hop a river of frogs and net the ants. Built for a child on an iPad.                                                                  |
+| [**Eat em up**](eat-em-up/README.md)                    | Be a caterpillar in a friendly wood. Eat leaves, flowers, berries, fruit, mushrooms and grass; climb the trees and the rocks for the ones out of reach; grow as you go, and turn into a butterfly. Nothing in it can hurt you. |
+| [**Froggy jumping**](froggy-jumping/README.md)          | Be a frog and hop from island to island across a lake. Hold to jump further, leap through the hoops and the flies for points, and bounce off the red toadstools.                                                               |
+| [**Penguin**](penguin/README.md)                        | Slide down a snowy mountain on your tummy. Scoop up the fish, go round the trees, burst through the snowmen, and shoot off the ice at the bottom into the sea.                                                                 |
+| [**Squirrel Glider**](squirrel-glider/README.md)        | Jump off a cliff as a flying squirrel and glide a whole mountain valley. Follow the acorns through the glowing arches, ride the rising air by the walls, and land in the big red net.                                          |
+| [**The Chase**](the-chase/README.md)                    | Be a hare with three Irish wolfhounds after you. Jump the logs and boulders, run through the hollow ones, go round the trees, and get home to the burrow.                                                                      |
+| [**Whale**](whale/README.md)                            | Swim a coral reef as a beluga. Eat the fish, dodge the plastic, come up for air and breach. Find the shipwreck, and the black hole where you hunt by sonar.                                                                    |
+| [**Complicated Course**](cat-obstacle-course/README.md) | Be a cat, and get across the house to your dinner: over the bed, past the robot vacuums, through a flooded kitchen, over the bath on rubber ducks and along the beams above the dog. _In development._                         |
+| [**Vroom**](vroom/README.md)                            | Race a lap, hold it sideways through the corners, then draw a track of your own. _In development._                                                                                                                             |
 
 The gallery also links out to native apps on the App Store (Mazers, Super
 Bubbly, Kidz Fun Art). Those aren't in this repo — they're listed by hand in

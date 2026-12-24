@@ -519,3 +519,28 @@ canvas {
     width: 40vw;
   }
 }
+
+/* Looking out through a web: a clear bit in the middle, and not much of it. */
+.webbed {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-conic-gradient(
+      from 4deg at 50% 60%,
+      rgba(255, 255, 255, 0.9) 0deg 0.7deg,
+      transparent 0.7deg 22.5deg
+    ),
+    repeating-radial-gradient(
+      circle at 50% 60%,
+      transparent 0 46px,
+      rgba(255, 255, 255, 0.75) 47px 49px,
+      transparent 50px
+    ),
+    radial-gradient(
+      circle at 50% 60%,
+      rgba(226, 226, 236, 0.1) 6%,
+      rgba(218, 218, 230, 0.72) 24%,
+      rgba(200, 200, 216, 0.96) 52%
+    );
+}

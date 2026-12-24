@@ -86,6 +86,8 @@ interface Web {
   broken: boolean;
   /** From 1 down to 0, once it is. */
   left: number;
+  /** Seconds the spider has been running for. */
+  ran: number;
 }
 
 /** Spiders' webs, each with its spider. */
@@ -121,6 +123,7 @@ export class Webs {
         home,
         broken: false,
         left: 1,
+        ran: 0,
       };
       web.spider.position.copy(home);
       this.group.add(mesh, web.spider);
@@ -133,6 +136,10 @@ export class Webs {
     for (const web of this.webs) {
       web.broken = false;
       web.left = 1;
+      web.ran = 0;
+      web.spider.visible = true;
+      web.spider.scale.setScalar(1);
+      web.spider.rotation.set(0, 0, 0);
       web.spider.position.copy(web.home);
     }
   }
@@ -174,11 +181,40 @@ export class Webs {
       web.silk.scale.set(1, Math.max(0.001, web.left) + shake, 1);
       web.silk.rotation.x = Math.sin(time * 1.3 + i) * 0.015 + shake;
       // Up and down on its thread; and right up out of the way of a cat.
-      const up = caught || web.broken ? 0.75 : Math.sin(time * 0.9 + i) * 0.18;
+      if (web.broken) {
+        this.flee(web, dt);
+        return;
+      }
+      const up = caught ? 0.75 : Math.sin(time * 0.9 + i) * 0.18;
       const want = web.home.y + up;
       web.spider.position.y +=
         (want - web.spider.position.y) * (1 - Math.exp(-4 * dt));
       web.spider.rotation.z = Math.sin(time * 1.7 + i * 2) * 0.12 + shake * 4;
     });
+  }
+
+  /** Down onto the floor, off to the wall, and gone. */
+  private flee(web: Web, dt: number): void {
+    const {spider, spot, home} = web;
+    if (!spider.visible) {
+      return;
+    }
+    web.ran += dt;
+    const p = spider.position;
+    const {x0, x1} = spot;
+    const wall = Math.abs(x0) > Math.abs(x1) ? x0 : x1;
+    const way = Math.sign(wall - home.x);
+    const floor = spot.y + 0.3;
+    if (p.y > floor && web.ran < 0.6) {
+      p.y = Math.max(floor, p.y - dt * 9);
+      return;
+    }
+    p.y = floor + Math.abs(Math.sin(web.ran * 24)) * 0.1;
+    p.x += way * WEB.flees * dt;
+    // Legs everywhere.
+    spider.rotation.set(0, way * 1.1, Math.sin(web.ran * 38) * 0.22);
+    const left = (wall - p.x) * way;
+    spider.scale.setScalar(Math.max(0.001, Math.min(1, left * 2)));
+    spider.visible = left > 0;
   }
 }

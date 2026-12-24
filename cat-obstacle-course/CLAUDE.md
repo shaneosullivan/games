@@ -1,4 +1,4 @@
-# Working on Cat Obstacle Course
+# Working on Complicated Course
 
 A self-contained 3D web game in this repo of games. TypeScript + Three.js +
 Vite, built to one `index.html` that the gallery in the repo root publishes.

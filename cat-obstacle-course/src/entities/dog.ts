@@ -24,7 +24,8 @@ export class Dog {
   /** Called every time it barks. */
   onBark: (loud: number) => void = () => {};
 
-  private readonly rig = new DogRig();
+  /** There is only the one dog: see looseDog.ts. */
+  readonly rig = new DogRig();
   private heading = 0;
   private speed = 0;
   private turning = 0;
