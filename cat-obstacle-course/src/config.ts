@@ -426,7 +426,26 @@ export const LOOSE = {
   side: 4.9,
   wall: 1.9,
   /** How far down into the washing a cat goes. */
-  nestle: 0.45,
+  nestle: 0.9,
+} as const;
+
+/** The washing that a hidden cat has over it, with only its eyes looking out. */
+export const PEEK = {
+  /** How high its middle is: so that the gap clears the rim of the basket,
+   *  which is at 0.92; and how far it is tipped up, to face the camera. */
+  high: 0.98,
+  tilt: 0.5,
+  /** How much in front of it is basket, and is not to be seen through. */
+  clear: 1.7,
+  /** Seconds it takes to pull it over. */
+  takes: 0.16,
+  /** Bigger than its own eyes, which from up there are two dots; and how far
+   *  each is from the middle. */
+  eye: 0.105,
+  apart: 0.145,
+  /** Seconds from one blink to the next, and how far it looks sideways. */
+  blinks: 3.1,
+  glance: 0.5,
 } as const;
 
 /** The red dot, and nobody knows who is holding the other end. */

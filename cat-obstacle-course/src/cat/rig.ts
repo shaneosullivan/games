@@ -121,7 +121,7 @@ export class Rig {
   readonly group = new THREE.Group();
 
   private readonly skeleton: Skeleton;
-  private readonly face = new Face();
+  readonly face = new Face();
   private readonly legs: Array<Leg>;
 
   private time = 0;

@@ -8,6 +8,13 @@ import {EYE} from "./sculpt";
 /** The middle of the collar, on a cat standing still. */
 const COLLAR = new THREE.Vector3(0, 0.682, 0.4);
 
+/** Two eyes with no cat round them. */
+export interface PairOfEyes {
+  group: THREE.Group;
+  /** `shut` 0..1, and where they are looking. */
+  set(shut: number, lookX: number): void;
+}
+
 /** The bits that are not fur: eyes and their lids, nose, mouth, whiskers, and
  *  the collar with its bell. */
 export class Face {
@@ -28,6 +35,23 @@ export class Face {
     roughness: 0.9,
     side: THREE.DoubleSide,
   });
+  private readonly glass = new THREE.MeshPhysicalMaterial({
+    map: this.irisMap,
+    roughness: 0.12,
+    clearcoat: 1,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 1.2,
+  });
+  private readonly ball = new THREE.SphereGeometry(EYE.r, 32, 24);
+  private readonly lidShape = new THREE.SphereGeometry(
+    EYE.r * 1.045,
+    28,
+    12,
+    0,
+    Math.PI * 2,
+    0,
+    Math.PI / 2,
+  );
   private readonly noseMat = new THREE.MeshPhysicalMaterial({
     roughness: 0.38,
     clearcoat: 0.5,
@@ -49,17 +73,9 @@ export class Face {
     inner.position.set(-hx, -hy, -hz);
     this.head.add(inner);
 
-    const glass = new THREE.MeshPhysicalMaterial({
-      map: this.irisMap,
-      roughness: 0.12,
-      clearcoat: 1,
-      clearcoatRoughness: 0.02,
-      envMapIntensity: 1.2,
-    });
-    const ball = new THREE.SphereGeometry(EYE.r, 32, 24);
     // The picture is thrown straight onto the front of the eye.
-    const at = ball.attributes.position;
-    const uv = ball.attributes.uv;
+    const at = this.ball.attributes.position;
+    const uv = this.ball.attributes.uv;
     for (let i = 0; i < at.count; i++) {
       uv.setXY(
         i,
@@ -67,23 +83,14 @@ export class Face {
         0.5 + (at.getY(i) / EYE.r) * 0.5,
       );
     }
-    const lidShape = new THREE.SphereGeometry(
-      EYE.r * 1.045,
-      28,
-      12,
-      0,
-      Math.PI * 2,
-      0,
-      Math.PI / 2,
-    );
     for (const s of [-1, 1]) {
       const socket = new THREE.Group();
       socket.position.set(s * EYE.x, EYE.y, EYE.z);
       // Turned out a little, as they are, and tipped up at the corners.
       socket.rotation.set(-0.04, s * 0.3, s * 0.16);
-      const eye = new THREE.Mesh(ball, glass);
-      const lid = new THREE.Mesh(lidShape, this.lidMat);
-      const under = new THREE.Mesh(lidShape, this.lidMat);
+      const eye = new THREE.Mesh(this.ball, this.glass);
+      const lid = new THREE.Mesh(this.lidShape, this.lidMat);
+      const under = new THREE.Mesh(this.lidShape, this.lidMat);
       under.rotation.x = Math.PI + 1.02;
       socket.add(eye, lid, under);
       inner.add(socket);
@@ -220,6 +227,37 @@ export class Face {
     this.strap.geometry.dispose();
     this.strap.geometry = strap;
     this.bell.position.set(0, front.y - 0.036, front.z + 0.006);
+  }
+
+  /** Another pair the same, which change colour whenever the cat does.
+   *  `apart` is from the middle to each. */
+  another(size: number, apart: number): PairOfEyes {
+    const group = new THREE.Group();
+    const balls: Array<THREE.Mesh> = [];
+    const lids: Array<THREE.Mesh> = [];
+    for (const s of [-1, 1]) {
+      const socket = new THREE.Group();
+      socket.position.x = s * apart;
+      socket.rotation.z = s * 0.16;
+      socket.scale.setScalar(size / EYE.r);
+      const eye = new THREE.Mesh(this.ball, this.glass);
+      const lid = new THREE.Mesh(this.lidShape, this.lidMat);
+      socket.add(eye, lid);
+      group.add(socket);
+      balls.push(eye);
+      lids.push(lid);
+    }
+    return {
+      group,
+      set: (shut, lookX) => {
+        lids.forEach(lid => {
+          lid.rotation.x = -0.86 + shut * 1.9;
+        });
+        balls.forEach(eye => {
+          eye.rotation.y = lookX;
+        });
+      },
+    };
   }
 
   /**

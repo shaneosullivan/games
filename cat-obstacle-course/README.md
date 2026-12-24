@@ -37,7 +37,7 @@ to the door of the room.
 
 Next to that is the laundry room, and the dog is loose in it. It digs in a heap of
 washing for a while, barks, and then comes looking: a cat down in a basket is not
-seen, and any other is caught, which is a life and back to the door. The way out is
+seen, with only its eyes looking out of the washing, and any other is caught, which is a life and back to the door. The way out is
 shut until the cat has caught the red dot of a laser pointer, which darts away six times and then lets itself be caught.
 
 After that is the storage room: wait between the swinging sacks, go up the boxes

@@ -43,7 +43,7 @@ export class Cat {
   eating = false;
   /** Going down in the water. */
   sinking = false;
-  /** Down in the washing, with only its ears out. */
+  /** Down in the washing, with only its eyes out: see peek.ts. */
   hidden = false;
   private nestled = 0;
   /** Paws on the piano. */

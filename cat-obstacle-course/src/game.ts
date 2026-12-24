@@ -15,6 +15,7 @@ import {
   LIVES,
   NOISE,
   PASSAGE,
+  PEEK,
   PIANO,
   SPLASH,
   SPRINKLER,
@@ -31,6 +32,7 @@ import {Cake, type Snack} from "./entities/cake";
 import {Sprinklers} from "./entities/sprinklers";
 import {Tripwires} from "./entities/tripwires";
 import {Webs} from "./entities/webs";
+import {Peek} from "./entities/peek";
 import {Popcorn} from "./entities/popcorn";
 import {Dog} from "./entities/dog";
 import {Laser} from "./entities/laser";
@@ -120,6 +122,9 @@ export class Game {
   readonly webs = new Webs();
   readonly tripwires = new Tripwires();
   readonly laser: Laser;
+  private readonly peek = new Peek(
+    this.cat.rig.face.another(PEEK.eye, PEEK.apart),
+  );
   readonly loop: GameLoop;
   readonly pace: Pace;
   readonly stick: Joystick;
@@ -188,6 +193,7 @@ export class Game {
       this.webs.group,
       this.tripwires.group,
       this.laser.group,
+      this.peek.group,
       this.piano.group,
       this.puffs.mesh,
       this.bubbles.mesh,
@@ -1075,7 +1081,18 @@ export class Game {
     camera.position.copy(this.eye);
     camera.lookAt(this.look);
 
-    this.cat.render(alpha, dt, this.interest());
+    const {cat} = this;
+    cat.render(alpha, dt, this.interest());
+    const {hidden, position} = cat;
+    this.peek.render(
+      dt,
+      this.time,
+      hidden,
+      position,
+      this.eye,
+      this.loose.position,
+    );
+    cat.rig.group.visible = !this.peek.covers;
     for (const m of this.movers) {
       m.render(alpha, this.time);
       m.group.visible = this.house.sees(-m.group.position.z);
@@ -1127,6 +1144,12 @@ export class Game {
     if (this.phase === "waiting") {
       // Its bed is in front of it and not in the way of it.
       this.scratch.copy(this.eye);
+    } else if (this.peek.covers) {
+      // Nor is the basket it is hiding in: only what is this side of that.
+      const {x, y, z} = this.cat.position;
+      this.scratch.set(x, y + 0.5, z);
+      const far = this.scratch.distanceTo(this.eye);
+      this.scratch.lerp(this.eye, Math.min(1, PEEK.clear / far));
     }
     this.house.render(this.time, dt, -at.z, this.eye, this.scratch);
     this.stage.followSun(at.x, at.z, House.floorAt(-at.z));
