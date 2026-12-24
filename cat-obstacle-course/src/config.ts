@@ -602,10 +602,10 @@ export const PIANO = {
 /**
  * The maze, which is the arcade one with a cat in it.
  *
- * The timings, the order they come out in and the share of the cat's speed
- * that each of them goes at are the first level of the 1980 machine, scaled
- * to a maze with about two thirds as many things to eat in it. Anything
- * gentler than that says so.
+ * The rules and the order they come out in are the first level of the 1980
+ * machine. The numbers started there too, scaled to a maze with about two
+ * thirds as many things to eat, and have been made a good deal easier twice
+ * since: it is one room of many, and running out of lives in it loses them all.
  */
 export const MAZE = {
   /** The cat, in lanes this narrow; and the share of that it does with its
@@ -616,37 +616,37 @@ export const MAZE = {
   /** The rest, as shares of the cat's speed: out and about, in the tunnel,
    *  frightened, and as a pair of eyes. In the arcade the first was .94, for
    *  people with a stick that clicked and nothing to lose but a coin. */
-  chase: 0.74,
+  chase: 0.56,
   tunnel: 0.5,
-  scared: 0.6,
+  scared: 0.42,
   eyes: 2.4,
   /** The vacuum gets quicker when this many biscuits are left, twice. In the
    *  arcade it stopped going home to its corner as well, which was too much. */
   hurry: [
-    {left: 24, speed: 0.8},
-    {left: 10, speed: 0.86},
+    {left: 24, speed: 0.6},
+    {left: 10, speed: 0.64},
   ],
   /** Seconds of going home to their corners, then of coming after the cat, by
    *  turns. The arcade had 7 and 20, and stopped going home after four. */
-  turns: [8, 14],
+  turns: [10, 10],
   /** Seconds the catnip lasts, and of flashing at the end of that. The arcade
    *  gave 6. */
-  catnip: 7.5,
-  warning: 2.2,
+  catnip: 11,
+  warning: 2.6,
   /** Biscuits eaten before the vacuum is pointed out, which is out already. */
   meet: 5,
   /** Biscuits eaten before each of the three in the pen comes out; the same
    *  after a cat has been caught; and seconds of eating nothing before one
    *  comes out anyway. */
-  out: [14, 32, 60],
-  outAgain: [5, 11, 21],
-  idle: 4,
+  out: [20, 50, 85],
+  outAgain: [10, 25, 45],
+  idle: 8,
   /** They all go at this share of their speed after each time the cat is
    *  caught, down to the least. The arcade did not: it wanted another coin. */
   mercy: 0.87,
-  least: 0.45,
+  least: 0.55,
   /** How far off two things have to be to touch. */
-  touch: 0.64,
+  touch: 0.54,
   /** Lanes in front of the cat that the puppy aims for; that the hose starts
    *  its sum from; and how near the cucumber dares to come. */
   ahead: 2,
@@ -655,12 +655,12 @@ export const MAZE = {
   /** Biscuits eaten when there is something nice under the pen, and seconds
    *  before it is gone again. */
   bonus: [46, 108],
-  bonusFor: 9.5,
+  bonusFor: 14,
   /** What it is all worth. Each one caught on the same catnip is worth twice
    *  the last. */
   points: {biscuit: 10, catnip: 50, chaser: 200, bonus: [100, 300]},
   /** Another life for every so many points. The arcade gave one, at 10,000. */
-  extra: 500,
+  extra: 300,
   /** How near the cat's middle a thing is eaten from. */
   reach: 0.62,
   /** Seconds everything stops for when one is caught. */
