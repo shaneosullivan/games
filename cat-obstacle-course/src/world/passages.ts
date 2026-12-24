@@ -1,13 +1,6 @@
 import {CAT, HOUSE, PASSAGE} from "../config";
-import {
-  LANDING,
-  type House,
-  SCREEN,
-  UPSTAIRS,
-  type Hung,
-  WARDROBE,
-} from "./house";
-import {CURLY_DOG, DRAWING, SPOTTY_DOG} from "./pictures";
+import {type House, SCREEN, UPSTAIRS, type Hung, WARDROBE} from "./house";
+import {DRAWING, SPOTTY_DOG} from "./pictures";
 
 /** Where a cat goes, and which way: `x` across and `d` along the house. */
 interface Spot {
@@ -52,13 +45,21 @@ function behind(p: Hung, land: Spot): Doorway {
   };
 }
 
-/** Each passage, by its two ends. In at either is out at the other, always, so
+/** Each passage, by its two ends, the second always in the very next room: a
+ *  short cut, but not one that misses anything out. In at either is out at the other, always, so
  *  that turning round and going back in does what anyone would expect. */
 export function passages(
   house: House,
 ): ReadonlyArray<readonly [Doorway, Doorway]> {
   const picture = (src: string, x: number, y: number, d: number): Doorway =>
     behind(house.hung.get(src)!, {x, y, d});
+  // The nearest fish on the same wall as wherever the cat is to land.
+  const fish = (x: number, y: number, d: number): Doorway => {
+    const near = house.fish
+      .filter(p => p.side === Math.sign(x))
+      .sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d));
+    return behind(near[0], {x, y, d});
+  };
   const {x, d, w, depth} = WARDROBE;
   const front = d - depth / 2;
   const wardrobe: Doorway = {
@@ -88,15 +89,14 @@ export function passages(
     land: {x: -1.2, y: UPSTAIRS, d: 166.2},
   };
   return [
-    // On the worktop, well short of the hob.
-    [wardrobe, picture(DRAWING, -5.75, 2.6, 50.4)],
-    // From one dog to another: the rim of the bath, and the back of the sofa.
-    [
-      picture(SPOTTY_DOG, 5.6, 1.1, 75.8),
-      picture(CURLY_DOG, -5.4, UPSTAIRS + 1.7, 151),
-    ],
-    // The landing just beyond the sprinklers.
-    [telly, picture(LANDING, 5.3, UPSTAIRS, 195)],
+    // Close to the wall, where the robot vacuum does not reach.
+    [wardrobe, fish(-6.3, 0, 36)],
+    // On the worktop, well short of the hob; and the rim of the bath.
+    [picture(DRAWING, -5.75, 2.6, 50.4), fish(-5.5, 1.1, 66.2)],
+    // From the other end of the bath to just short of the first ball.
+    [picture(SPOTTY_DOG, 5.6, 1.1, 75.8), fish(5.3, 0, 83.25)],
+    // Beyond the last of the sprinklers, and dry.
+    [telly, fish(-5.4, UPSTAIRS, 190.3)],
   ];
 }
 

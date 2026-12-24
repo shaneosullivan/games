@@ -35,13 +35,15 @@ boards (look for the gaps and the nails) and rubber mice all make noise; rugs an
 slowly, or in short dashes. Fill the bar and they wake up: that is a life, and back
 to the door of the room.
 
-There are three secret passages, and nothing to show where. Push at one end (jump,
-for a picture) and the cat pops out of the other; go back in and it comes back:
+There are four secret passages, and nothing to show where. Push at one end (jump,
+for a picture) and the cat pops out of the other, which is always in the very next
+room; go back in and it comes back:
 
-- the bedroom cupboard, and the kitchen drawing of two people
-- the spotty dog in the bathroom, and the curly dog in the TV room
-- the big television, from up on its stand, and the picture on the landing just
-  beyond the sprinklers
+- the bedroom cupboard, and a fish picture half way along the living room
+- the kitchen drawing of two people, and a fish picture at the start of the bathroom
+- the spotty dog in the bathroom, and a fish picture at the start of the playroom
+- the big television, from up on its stand, and a fish picture in the candle room,
+  beyond the last of the sprinklers
 
 ## Commands
 

@@ -148,8 +148,6 @@ export const MORE_STAIRS: Flight = {
   count: 8,
   rise: (TOP - UPSTAIRS) / 8,
 };
-/** The picture on that landing, which is not one of the family's. */
-export const LANDING = "landing";
 
 /** Somebody is asleep in here. */
 export const QUIET_ROOM = {
@@ -524,6 +522,8 @@ export class House {
   readonly solids: Array<Solid> = [];
   /** The family's pictures, by what is in them. */
   readonly hung = new Map<string, Hung>();
+  /** And all the others, which are of fish. */
+  readonly fish: Array<Hung> = [];
 
   private readonly fade: NearFade<THREE.MeshStandardMaterial>;
   private readonly lettering: NearFade<THREE.MeshStandardMaterial>;
@@ -838,15 +838,7 @@ export class House {
             this.group.add(picture);
             continue;
           }
-          if (d < MORE_STAIRS.first && d > MORE_STAIRS.d0) {
-            this.hung.set(LANDING, {
-              side,
-              y: kit.lift + 3.85,
-              d,
-              w: 1.9,
-              h: 1.7,
-            });
-          }
+          this.fish.push({side, y: kit.lift + 3.85, d, w: 1.9, h: 1.7});
           const art = [C.teal, C.red, C.purple, C.green, C.orange, C.blue];
           kit.box(x, d, 3, 0.14, 1.9, 1.7, C.woodDark, 0.03);
           kit.box(x - side * 0.05, d, 3.15, 0.14, 1.6, 1.4, C.cream, 0);
