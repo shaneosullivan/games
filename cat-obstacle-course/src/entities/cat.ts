@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BUMP, CAT, HOUSE, SPLASH, SPRINGS, WEB} from "../config";
+import {BUMP, CAT, HOUSE, SPLASH, SPRINGS, TRIP, WEB} from "../config";
 import {Rig} from "../cat/rig";
 import {lastBreed} from "../cat/breeds";
 import type {Playing} from "./piano";
@@ -105,6 +105,15 @@ export class Cat {
     this.velocity.set(0, 0, 0);
     this.cloth = null;
     this.dazed = 1;
+  }
+
+  /** Something has landed on its head. */
+  bonk(): void {
+    const v = this.velocity;
+    v.set(0, Math.min(0, v.y), 0);
+    this.cloth = null;
+    this.wanted = 0;
+    this.dazed = TRIP.dazed;
   }
 
   /** Turns to look at something it is standing next to. */

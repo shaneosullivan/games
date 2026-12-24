@@ -372,6 +372,23 @@ export const NOISE = {
   night: 0.34,
 } as const;
 
+/** Tripwires, and what comes down on whoever trips. */
+export const TRIP = {
+  /** Height of the string: every jump clears it, and no walk does. */
+  high: 0.26,
+  near: 0.24,
+  /** How high up the thing hangs, and the seconds it takes to arrive. It
+   *  follows the cat down, so there is no outrunning it. */
+  hangs: 4.4,
+  fall: 0.5,
+  /** Seconds the cat sees stars. */
+  dazed: 0.7,
+  /** How it bounces off, and seconds until it has gone. */
+  bounce: 4.5,
+  aside: 2.6,
+  gone: 1.3,
+} as const;
+
 /** Spiders' webs. No harm in them, but they do hold on to a cat. */
 export const WEB = {
   /** Seconds it is stuck for. Then that web is broken, until the next go. */

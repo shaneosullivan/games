@@ -126,6 +126,14 @@ export const CANDLES: ReadonlyArray<{
   ]),
 );
 
+/** The small cupboard by the door out of there. */
+export const CUPBOARD = {
+  x: -5.3,
+  d: CANDLE_ROOM.d1 - 0.65,
+  w: 2.1,
+  depth: 0.92,
+} as const;
+
 /** The piano stool, how high its seat is, and the keys in front of it. */
 export const PIANO_AT = {
   x: 3.4,
@@ -239,6 +247,46 @@ export const WEBS: ReadonlyArray<WebSpot> = [
     y: TOP + STORE_ROOM.boxes.top,
   },
 ];
+
+/** A string to trip over, from one end to the other, and what hangs above. It
+ *  runs across the room, or, where both `x` are the same, along it. */
+export interface WireSpot {
+  x0: number;
+  x1: number;
+  d0: number;
+  d1: number;
+  y: number;
+  /** Where whatever it is hangs. */
+  over: {x: number; d: number};
+}
+const across = (
+  x0: number,
+  x1: number,
+  along: number,
+  over: number,
+): WireSpot => {
+  const d = STORE_ROOM.d0 + along;
+  return {x0, x1, d0: d, d1: d, y: TOP, over: {x: over, d}};
+};
+const alongShelves = (x: number): WireSpot => ({
+  x0: x,
+  x1: x,
+  d0: STORE_ROOM.shelves.d0 + 0.1,
+  d1: STORE_ROOM.shelves.d1 - 0.1,
+  y: TOP + STORE_ROOM.shelves.top,
+  over: {x, d: STORE_ROOM.d0 + 15.1},
+});
+export const WIRES: ReadonlyArray<WireSpot> = [
+  // In the way of the mouse; either side of the top of the dust sheet; and
+  // one more when it looks as if it is all over.
+  across(-6.9, -1.2, 11.75, -4),
+  alongShelves(-2.1),
+  alongShelves(3.3),
+  across(-6.9, 6.9, 25.7, -2),
+];
+
+/** Where the toy train runs, and the height of the holes it goes in at. */
+export const RAILS = {d: 101.3, hole: 1.8} as const;
 
 /** The last room of all. */
 export const CAT_CORNER = {
@@ -399,7 +447,7 @@ export const ROOMS: ReadonlyArray<Room> = [
   },
   {
     name: "The storage room",
-    hint: "What a lot of stuff! Dodge the sacks, climb the shelves, and jump!",
+    hint: "Dodge the sacks, go round the webs, and jump over the red strings!",
     d0: STORE_ROOM.d0,
     d1: STORE_ROOM.d1,
     doorX: -2,
@@ -1420,15 +1468,15 @@ export class House {
 
     // The train line, and the two tunnels it goes in and out of.
     for (let i = 0; i < 28; i++) {
-      k.box(-6.75 + i * 0.5, 101.3, 0, 0.2, 1.5, 0.05, C.woodDark, 0);
+      k.box(-6.75 + i * 0.5, RAILS.d, 0, 0.2, 1.5, 0.05, C.woodDark, 0);
     }
-    for (const d of [100.85, 101.75]) {
+    for (const d of [RAILS.d - 0.45, RAILS.d + 0.45]) {
       k.box(0, d, 0.04, 14, 0.12, 0.08, C.greyDark, 0);
     }
     for (const side of [-1, 1]) {
       const arch = new THREE.CylinderGeometry(1.05, 1.05, 0.24, 24);
       arch.rotateZ(Math.PI / 2);
-      arch.translate(side * 6.98, 0.75, -101.3);
+      arch.translate(side * 6.98, 0.75, -RAILS.d);
       k.add(arch, C.ink);
     }
 
@@ -1951,7 +1999,7 @@ export class House {
     springy();
     this.block(-5.72, couch, 0.42, 2.5, 1.68);
 
-    this.cupboard(k, -5.3, CANDLE_ROOM.d1 - 0.65);
+    this.cupboard(k, CUPBOARD.x, CUPBOARD.d);
 
     // The first strip: a tea table, with the tea still on it.
     k.of("wood").cylinder(0, first, 0.72, 0.62, 0.1, C.wood);
@@ -2070,7 +2118,7 @@ export class House {
       );
       k.of("wood");
     }
-    this.block(x, d, 2.1, 0.92, 1.6);
+    this.block(x, d, CUPBOARD.w, CUPBOARD.depth, 1.6);
 
     // A lamp at one end, and some books at the other.
     k.of("gloss").cylinder(x - 0.62, d, 1.6, 0.17, 0.06, C.gold);

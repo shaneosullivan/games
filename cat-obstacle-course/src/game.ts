@@ -29,6 +29,7 @@ import {GameLoop} from "./core/loop";
 import {Cat} from "./entities/cat";
 import {Cake, type Snack} from "./entities/cake";
 import {Sprinklers} from "./entities/sprinklers";
+import {Tripwires} from "./entities/tripwires";
 import {Webs} from "./entities/webs";
 import {Popcorn} from "./entities/popcorn";
 import {Dog} from "./entities/dog";
@@ -60,7 +61,7 @@ import {
   UPSTAIRS,
 } from "./world/house";
 import type {Solid} from "./world/kit";
-import {makeMovers} from "./world/movers";
+import {makeMovers, Train} from "./world/movers";
 import {type Doorway, passages, shoving} from "./world/passages";
 
 /** How near a treat has to be for the cat to look at it. */
@@ -109,6 +110,7 @@ export class Game {
   readonly sprinklers = new Sprinklers();
   readonly sleeper = new Sleeper();
   readonly webs = new Webs();
+  readonly tripwires = new Tripwires();
   readonly loop: GameLoop;
   readonly pace: Pace;
   readonly stick: Joystick;
@@ -174,6 +176,7 @@ export class Game {
       this.sprinklers.group,
       this.sleeper.group,
       this.webs.group,
+      this.tripwires.group,
       this.piano.group,
       this.puffs.mesh,
       this.bubbles.mesh,
@@ -297,6 +300,7 @@ export class Game {
     this.sprinklers.reset();
     this.sleeper.reset();
     this.webs.reset();
+    this.tripwires.reset();
     this.piano.reset();
     this.around.reset();
     this.shoved = this.deaf = 0;
@@ -361,6 +365,7 @@ export class Game {
       } else if (this.phase === "woken") {
         this.caughtAwake();
       } else if (this.phase === "stuck") {
+        this.trips(dt);
         this.wriggle();
       } else if (this.phase === "snack") {
         this.munch();
@@ -402,6 +407,7 @@ export class Game {
       });
       this.loseLife();
     }
+    this.trips(dt);
     const leap = this.sprinklers.wets(at);
     if (leap && cat.soak(leap)) {
       this.sounds.splash();
@@ -510,6 +516,26 @@ export class Game {
     }
   }
 
+  /** Strings to trip on. What falls keeps falling, web or no web. */
+  private trips(dt: number): void {
+    const {cat} = this;
+    const at = cat.position;
+    const wire = this.tripwires.update(dt, at);
+    if (wire === "tripped") {
+      this.sounds.trip();
+    } else if (wire === "hit") {
+      cat.bonk();
+      this.sounds.bump();
+      this.puffs.burst(this.scratch.copy(at).setY(at.y + 1.1), {
+        color: [0xffd257, 0xffffff],
+        count: 16,
+        speed: 3,
+      });
+      this.hud.say("Bonk! That was a tripwire!", "Jump over the red strings!");
+      this.loseLife();
+    }
+  }
+
   /** In a web, for as long as it takes. */
   private wriggle(): void {
     const t = this.phaseTime;
@@ -580,9 +606,19 @@ export class Game {
   private tunnel(): void {
     const {cat, hud, scratch} = this;
     const {enter, dark, leave, arc} = PASSAGE;
-    const [{into, inside}, {inside: mouth, land}] = this.going;
     const t = this.phaseTime;
+    if (this.beat === 0 && t >= enter + dark) {
+      const [from, to] = this.going;
+      // It goes from left to right, so in this half it is about to be, or is,
+      // in the right-hand hole, and well clear of the other.
+      const train = this.movers.find(m => m instanceof Train);
+      if (to.otherwise && train && train.x > 0) {
+        this.going = [from, to.otherwise];
+      }
+    }
+    const [{into, inside}, {inside: mouth, land}] = this.going;
     if (t < enter) {
+      hud.setNoise(null);
       const share = t / enter;
       scratch.set(inside.x, inside.y, -inside.d);
       cat.hop(this.hopFrom, scratch, 0, share, Math.atan2(into.x, -into.d));
@@ -996,9 +1032,12 @@ export class Game {
     const {d0, d1} = CANDLE_ROOM;
     this.sprinklers.group.visible = this.house.sees(d0, d1);
     this.sprinklers.render(this.time);
-    this.webs.group.visible = this.house.sees(STORE_ROOM.d0, STORE_ROOM.d1);
+    const stored = this.house.sees(STORE_ROOM.d0, STORE_ROOM.d1);
+    this.webs.group.visible = this.tripwires.group.visible = stored;
+    this.tripwires.render(this.time);
     this.webs.render(dt, this.time);
     this.sleeper.group.visible = this.house.sees(QUIET_ROOM.d0, QUIET_ROOM.d1);
+    this.sleeper.outOfTheWay(this.cat.position);
     this.sleeper.render(dt, this.time);
     this.hud.setNight(this.sleeper.dusk(-this.cat.position.z));
     if (this.phase === "playing") {

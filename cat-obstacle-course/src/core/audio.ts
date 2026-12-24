@@ -237,6 +237,12 @@ export class Sounds {
     }
   }
 
+  /** A twang, and then something on its way down. */
+  trip(): void {
+    this.tone("triangle", 880, 620, 0.12, SOUND.web * 1.3);
+    this.tone("sine", 1500, 420, 0.42, SOUND.web, 0.08);
+  }
+
   /** Sticky. */
   web(): void {
     this.hiss(5200, 1500, 0.22, SOUND.web * 1.4);

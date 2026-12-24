@@ -11,6 +11,7 @@ import {
   STORE_ROOM,
   TOP,
   UPSTAIRS,
+  RAILS,
 } from "./house";
 import {Kit, solid, type Solid} from "./kit";
 
@@ -446,7 +447,7 @@ export function makeMovers(): Array<Mover> {
     new Wool(84.5, 4.2, 0, C.red, 0xf08a80),
     new Wool(87.5, 5, 0.4, C.blue, 0x8bb8ee),
     new Wool(90.5, 4.4, 0.7, C.green, 0x9ad892),
-    new Train(101.3, 5),
+    new Train(RAILS.d, 5),
     new Bouncer(0, C.red, C.yellow),
     new Bouncer(0.5, C.blue, C.white),
     new Bouncer(0.25, C.yellow, C.purple, MORE_STAIRS),

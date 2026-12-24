@@ -38,18 +38,22 @@ to the door of the room.
 Next to that is the storage room: wait between the swinging sacks, go up the boxes
 and the dust sheet onto the shelves, and jump from stack to stack over the holly. Go
 round the spiders' webs: one of those holds on to a cat for five seconds, and then
-breaks. A
+breaks. Jump over the red strings: each is a tripwire, and what hangs above it
+comes down on the cat, which is a life. A
 cat that falls off can walk round the holly to the box in the far corner.
 
-There are four secret passages, and nothing to show where. Push at one end (jump,
-for a picture) and the cat pops out of the other, which is always in the very next
+There are five secret passages, and nothing to show where. Push at one end (jump,
+for a picture) and the cat pops out of the other, which is in the next
 room; go back in and it comes back:
 
 - the bedroom cupboard, and a fish picture half way along the living room
 - the kitchen drawing of two people, and a fish picture at the start of the bathroom
-- the spotty dog in the bathroom, and a fish picture at the start of the playroom
+- the spotty dog in the bathroom, and the holes the toy train goes in and out of in the
+  playroom, whichever the train is not in
 - the big television, from up on its stand, and a fish picture in the candle room,
   beyond the last of the sprinklers
+- the small cupboard in the candle room, and a fish picture behind the bed in the
+  quiet room, past whoever is asleep
 
 ## Commands
 

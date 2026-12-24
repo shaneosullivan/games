@@ -75,6 +75,7 @@ export class Sleeper {
   private readonly mouth: THREE.Mesh;
   private readonly zeds: Array<THREE.Sprite> = [];
   private readonly toys: Array<{mesh: THREE.Mesh; trodden: boolean}> = [];
+  private readonly inBed: Array<THREE.Object3D>;
   private awake = false;
   private stirring = false;
   private onBoard = false;
@@ -196,6 +197,8 @@ export class Sleeper {
     );
     this.mouth.position.set(0, -0.36, 0.68);
     this.head.add(this.shut, this.open, this.mouth);
+
+    this.inBed = [...this.group.children];
 
     const map = zed();
     for (let i = 0; i < ZEDS; i++) {
@@ -339,6 +342,16 @@ export class Sleeper {
     }
   }
 
+  /** For a cat behind the head of the bed, whoever is in it is between it and
+   *  the camera, and a face that size is all there would be to see. */
+  outOfTheWay(cat: THREE.Vector3): void {
+    const behind = -cat.z > BIG_BED.d + BIG_BED.long / 2 && cat.x < 0;
+    const shown = this.awake || !behind;
+    this.inBed.forEach(part => {
+      part.visible = shown;
+    });
+  }
+
   render(dt: number, time: number): void {
     if (!this.group.visible) {
       return;
@@ -362,7 +375,7 @@ export class Sleeper {
 
     this.zeds.forEach((z, i) => {
       const t = (time / 3.6 + i / ZEDS) % 1;
-      z.visible = !awake && !stirring;
+      z.visible = !awake && !stirring && this.body.visible;
       z.position.set(0.9 + t * 1.5 + Math.sin(t * 9) * 0.16, 2.2 + t * 2.6, -3);
       z.scale.setScalar(0.4 + t * 0.75);
       z.material.opacity = Math.min(1, t * 5, (1 - t) * 3);
