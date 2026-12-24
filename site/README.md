@@ -53,6 +53,10 @@ the same origin, tapping one stays inside the installed app.
 Each game also gets its own manifest, so a game page can be installed directly
 as its own app if you'd rather skip the gallery.
 
+Tapping a card puts a turning rainbow round it and changes Play to Loading until
+the game arrives (`CARD_LOADING` in `build.mjs`, `.card.loading` in
+`styles.css`).
+
 The icons in `site/assets/icons/` are generated from `assets/web-app-manifest-512x512.png`
 (Chofter's own mark) flattened onto the site's cream — iOS drops transparency,
 so an unflattened icon would sit on black. To regenerate them after a logo

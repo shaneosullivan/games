@@ -216,6 +216,60 @@ main {
   box-shadow: 0 1px 0 var(--honey-deep);
 }
 
+/* ---- a game on its way --------------------------------------------------- */
+
+/*
+ * A game is one big file, so there can be a wait between tapping its card and
+ * seeing it. A rainbow runs round the card until the page is replaced; the
+ * class is put on by CARD_LOADING in build.mjs.
+ *
+ * The rainbow is a big turning square behind the card's contents, and the
+ * contents are clipped back to uncover its edge. Nothing changes size, so the
+ * page doesn't jump under the finger. It turns by `transform`, not by animating
+ * the gradient's angle, so it keeps going while the browser is busy loading.
+ */
+.card.loading {
+  position: relative;
+  /* Keeps the rainbow's -1 inside the card, and Safari's corners round. */
+  isolation: isolate;
+  border-color: transparent;
+  box-shadow: 0 0 26px rgba(178, 107, 255, 0.55);
+}
+
+.card.loading::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  /* Wider than the card's diagonal, or its corners go bare as this turns. */
+  width: 240%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    #ff4d4d,
+    #ff9f1c,
+    #ffe14d,
+    #3ddc84,
+    #35b8ff,
+    #7a6bff,
+    #ff5ecb,
+    #ff4d4d
+  );
+  transform: translate(-50%, -50%);
+  animation: card-rainbow 1.6s linear infinite;
+}
+
+.card.loading a {
+  background: var(--card);
+  clip-path: inset(5px round 17px);
+}
+
+@keyframes card-rainbow {
+  to {
+    transform: translate(-50%, -50%) rotate(1turn);
+  }
+}
+
 .empty {
   grid-column: 1 / -1;
   padding: 48px 24px;
@@ -240,6 +294,10 @@ footer {
   .card:hover,
   .card:focus-within {
     transform: none;
+  }
+  /* The rainbow and the word "Loading" still say it, standing still. */
+  .card.loading::before {
+    animation: none;
   }
 }
 

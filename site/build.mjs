@@ -385,7 +385,7 @@ function renderCard(game) {
             <h2>${escapeHtml(game.title)}</h2>
             ${game.description ? `<p>${escapeHtml(game.description)}</p>` : ""}
           </div>
-          <span class="card-play">Play<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l6 5-6 5z"/></svg></span>
+          <span class="card-play"><span class="card-play-word">Play</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l6 5-6 5z"/></svg></span>
         </a>
       </li>`;
 }
@@ -752,6 +752,32 @@ const UPDATE_WATCH = `      (function () {
         });
       })();`;
 
+/**
+ * Says a tapped game is coming; `.card.loading` in styles.css is the rainbow.
+ *
+ * Only the games: an App Store link opens another app and leaves this page
+ * where it was, so nothing would ever take the rainbow off again. Nor would it
+ * for a tap that opens a new tab, hence the check on the click. `pageshow` is
+ * for coming back: Safari returns to the page exactly as it was left, mid-load.
+ */
+const CARD_LOADING = `      (function () {
+        function mark(card, loading) {
+          card.classList.toggle('loading', loading);
+          card.setAttribute('aria-busy', String(loading));
+          card.querySelector('.card-play-word').textContent = loading ? 'Loading…' : 'Play';
+        }
+        function clear() {
+          document.querySelectorAll('.card.loading').forEach(function (card) { mark(card, false); });
+        }
+        document.addEventListener('click', function (e) {
+          var link = e.target.closest('.card a');
+          if (!link || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          clear();
+          mark(link.closest('.card'), true);
+        });
+        window.addEventListener('pageshow', clear);
+      })();`;
+
 /** Registration snippet, inlined so the gallery stays two files. */
 const SW_REGISTER = `      if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
@@ -844,6 +870,7 @@ ${inDevelopment}
     </button>
 
     <script>
+${CARD_LOADING}
 ${UPDATE_WATCH}
     </script>
     <script defer src="https://chofterstats.com/cs.js" data-website-id="cd2d0762-aafe-4430-988b-eb208a43fdc2" data-domains="games.chofter.com"></script>
