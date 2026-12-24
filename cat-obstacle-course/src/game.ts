@@ -34,7 +34,7 @@ import {Cake, type Snack} from "./entities/cake";
 import {Sprinklers} from "./entities/sprinklers";
 import {Tripwires} from "./entities/tripwires";
 import {Spits} from "./entities/spits";
-import {Tumble} from "./entities/tumble";
+import {Spill} from "./entities/spill";
 import {Webs} from "./entities/webs";
 import {Peek} from "./entities/peek";
 import {Popcorn} from "./entities/popcorn";
@@ -127,11 +127,17 @@ export class Game {
   readonly sleeper = new Sleeper();
   readonly webs = new Webs();
   readonly tripwires = new Tripwires();
-  readonly tumble = new Tumble(this.house.dissolves);
+  readonly spill = new Spill(this.house.dissolves);
   readonly spits = new Spits();
   /** Seconds its tail will go on smoking; and to the next puff, and spark. */
   private smoking = 0;
   private puffIn = 0;
+  /** The last place it had its paws on something. */
+  private readonly footing = new THREE.Vector3();
+  /** Put back on the rock after a scorching, and nobody has touched anything
+   *  since. Left like that it would go in again, and again, until there were
+   *  no lives left. */
+  private calm = false;
   private sparkIn = 0;
   private readonly peek = new Peek(
     this.cat.rig.face.another(PEEK.eye, PEEK.apart),
@@ -178,7 +184,7 @@ export class Game {
     this.stage = new Stage(host);
     this.solids = [
       ...this.house.solids,
-      ...this.tumble.solids,
+      ...this.spill.solids,
       this.feeder.solid,
       this.cake.solid,
     ];
@@ -208,7 +214,7 @@ export class Game {
       this.sleeper.group,
       this.webs.group,
       this.tripwires.group,
-      this.tumble.mesh,
+      this.spill.group,
       this.spits.group,
       this.peek.group,
       this.piano.group,
@@ -235,14 +241,37 @@ export class Game {
         gravity: 9,
       });
     };
-    this.tumble.onDown = at => {
-      this.sounds.plop();
-      this.puffs.burst(this.scratch.copy(at).setY(LAVA.level + 0.1), {
+    this.spill.onPour = at => {
+      this.puffs.burst(at, {
+        color: [PALETTE.water, 0x9fe0f7, 0xffffff],
+        count: 1,
+        speed: 0.5,
+        lift: 0.4,
+        gravity: 9,
+      });
+    };
+    this.spill.onDown = (at, water) => {
+      if (water) {
+        this.sounds.steam();
+        this.puffs.burst(at, {
+          color: [0xffffff, 0xdfeef4, 0x9fe0f7],
+          count: 24,
+          speed: 1.5,
+          lift: 2.6,
+          gravity: -0.6,
+          size: 1.7,
+          ttl: 1.2,
+        });
+        return;
+      }
+      this.sounds.rumble();
+      this.puffs.burst(at, {
         color: [0xffd257, 0xff7a1a, 0xff3d10],
-        count: 6,
-        speed: 1.8,
-        lift: 2.6,
-        gravity: 7,
+        count: 34,
+        speed: 3,
+        lift: 5,
+        gravity: 8,
+        size: 1.4,
       });
     };
     this.loose.onBark = loud => this.sounds.bark(loud);
@@ -323,7 +352,7 @@ export class Game {
       }
     });
 
-    learn(this.stage.scene, ...this.tumble.materials);
+    learn(this.stage.scene, this.house.dissolves);
     this.pace = new Pace(
       level => {
         this.stage.setPace(level);
@@ -362,9 +391,10 @@ export class Game {
     this.sleeper.reset();
     this.webs.reset();
     this.tripwires.reset();
-    this.tumble.reset();
+    this.spill.reset();
     this.spits.reset();
     this.smoking = 0;
+    this.calm = false;
     this.piano.reset();
     this.around.reset();
     this.shoved = this.deaf = 0;
@@ -462,6 +492,7 @@ export class Game {
     const wx = x * cos + y * sin;
     const wz = y * cos - x * sin;
     const events = cat.update(dt, wx, wz, this.solids, this.movers);
+    this.calm &&= Math.hypot(x, y) < 0.1 && !events.jumped;
     if (events.jumped) {
       this.sounds.jump();
     }
@@ -553,7 +584,14 @@ export class Game {
     );
 
     const snack = cat.grounded && this.snacks.find(s => s.within(at));
+    if (cat.grounded && at.y > this.spill.level + LAVA.over) {
+      this.footing.copy(at);
+    }
     const pool = POOLS.find(p => d > p.d0 && d < p.d1);
+    if (d > LAVA.d0 && d < LAVA.d1) {
+      const spot = cat.spot.position;
+      spot.y = Math.max(spot.y, this.spill.level + 0.1);
+    }
     if (pool) {
       // Its shadow falls on the water, not on the bottom of the pool.
       const spot = cat.spot.position;
@@ -561,7 +599,11 @@ export class Game {
     }
     if (pool && at.y < pool.level) {
       this.splash(pool);
-    } else if (d > LAVA.d0 && d < LAVA.d1 && at.y < LAVA.level) {
+    } else if (
+      d > LAVA.d0 &&
+      d < LAVA.d1 &&
+      at.y < this.spill.level + LAVA.over
+    ) {
       this.scorch();
     } else if (snack) {
       cat.eating = true;
@@ -604,28 +646,36 @@ export class Game {
     );
   }
 
-  /** The bricks, whether or not the cat is up to anything; and the smoke and
+  /** The water and the lava, whether or not the cat is up to anything; and the smoke and
    *  the sparks. */
   private melt(dt: number): void {
-    const {cat, tumble, scratch} = this;
+    const {cat, spill, scratch} = this;
     const at = cat.position;
-    const {built, total} = tumble;
-    if (tumble.update(dt, at)) {
-      this.sounds.clatter();
-    }
-    if (tumble.built > built) {
-      if (tumble.built === total) {
-        this.sounds.win();
-        this.hud.say(
-          "You built a bridge!",
-          "Quick, before it sinks! Mind the jumping lava!",
-        );
-      } else if (built === 0) {
-        this.hud.say("Crash! A bit of a bridge!", "Knock over some more!");
+    const {hit, flared, across} = spill.update(dt, at, this.calm);
+    if (hit) {
+      // To the left of the way it is facing, or the right.
+      const {heading} = cat;
+      const dx = hit.x - at.x;
+      const dz = -hit.d - at.z;
+      cat.rig.swipe(dx * Math.cos(heading) - dz * Math.sin(heading) > 0);
+      this.sounds.swish();
+      this.sounds.clink();
+      if (spill.built === 0 && hit.kind !== "lamp") {
+        this.hud.say("Splash! That cools it!", "Knock over some more water!");
       }
     }
+    if (flared) {
+      this.hud.say("Oh no, not the lamp!", "The lava is coming up!");
+    } else if (across) {
+      this.sounds.win();
+      this.hud.say(
+        "You made a way across!",
+        "Quick, before it sinks! Mind the jumping lava!",
+      );
+    }
     if (
-      this.spits.update(dt, at) &&
+      this.spits.update(dt, at, spill.level) &&
+      !this.calm &&
       this.phase === "playing" &&
       cat.soak(SPIT.push)
     ) {
@@ -667,7 +717,7 @@ export class Game {
       const far = Math.max(LAVA.d0, d - 3) + Math.random() * 14;
       scratch.set(
         (Math.random() - 0.5) * 2 * HOUSE.half,
-        LAVA.level,
+        this.spill.level,
         -Math.min(LAVA.d1, far),
       );
       this.puffs.burst(scratch, {
@@ -694,22 +744,8 @@ export class Game {
     });
     this.hud.say("Hot! Hot! Hot!", "The floor is lava! Stay up off it!");
     this.hopFrom.copy(at);
-    // Back to the table, or to the door if it never got as far as that.
-    const {table} = LAVA_ROOM;
-    const d = -at.z;
-    const wide = table.half - SCORCH.inside;
-    if (d < table.d0) {
-      this.hopTo.set(at.x, TOP, -LAVA.d0 + SCORCH.inside * 2);
-    } else {
-      this.hopTo.set(
-        Math.max(-wide, Math.min(wide, at.x)),
-        TOP + table.top,
-        -Math.max(
-          table.d0 + SCORCH.inside,
-          Math.min(table.d1 - SCORCH.inside, d),
-        ),
-      );
-    }
+    // Back on whatever it was last on, and not to the beginning.
+    this.hopTo.copy(this.spill.refuge(this.footing));
     this.enter("scorched");
   }
 
@@ -720,6 +756,8 @@ export class Game {
     this.cat.hop(this.hopFrom, this.hopTo, SCORCH.arc, t);
     if (t === 1) {
       this.sounds.land();
+      this.cat.spare();
+      this.calm = true;
       if (this.lives === 0) {
         this.lose();
       } else {
@@ -1266,11 +1304,12 @@ export class Game {
     const stored = this.house.sees(STORE_ROOM.d0, STORE_ROOM.d1);
     this.webs.group.visible = this.tripwires.group.visible = stored;
     this.tripwires.render(this.time);
-    this.tumble.mesh.visible = this.spits.group.visible = this.house.sees(
+    this.spill.group.visible = this.spits.group.visible = this.house.sees(
       LAVA_ROOM.d0,
       LAVA_ROOM.d1,
     );
-    this.tumble.render();
+    this.house.flood(this.spill.level);
+    this.spill.render(this.time);
     this.webs.render(dt, this.time);
     if (this.phase === "stuck") {
       this.hud.setWebbed(Math.min(1, this.phaseTime * 3));

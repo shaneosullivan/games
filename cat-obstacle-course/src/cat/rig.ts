@@ -117,6 +117,9 @@ const WASH_FOR = 4;
 /** How a front foot is tipped to lie along a key, and not stand on it. */
 const PALMS_DOWN = -0.75;
 
+/** Seconds that a swipe of a paw takes, there and back. */
+const SWIPE = 0.54;
+
 export class Rig {
   readonly group = new THREE.Group();
 
@@ -146,6 +149,9 @@ export class Rig {
   private dipSpeed = 0;
   private shaking = 0;
   private meowing = 0;
+  /** Seconds left of a swipe, and the paw it is with: 0 is the left. */
+  private swiping = 0;
+  private swiper = 0;
   private nextBlink = 2;
   private nextTwitch = 1.2;
   private readonly swish: Array<number> = [];
@@ -220,6 +226,7 @@ export class Rig {
     this.cling = this.tune = 0;
     this.sit = this.wash = this.still = this.look = 0;
     this.dip = this.dipSpeed = this.shaking = this.meowing = 0;
+    this.swiping = 0;
   }
 
   /** Came down, at this many units a second. */
@@ -234,6 +241,13 @@ export class Rig {
 
   meow(): void {
     this.meowing = MEOW;
+  }
+
+  /** At something to its left, or its right. If it is still busy with the last
+   *  one it uses the other paw. */
+  swipe(left: boolean): void {
+    this.swiper = this.swiping > 0 ? 1 - this.swiper : left ? 0 : 1;
+    this.swiping = SWIPE;
   }
 
   /** In short steps however long the frame was: the landing spring would
@@ -261,6 +275,7 @@ export class Rig {
     this.lean += (doing.turning - this.lean) * ease(9);
     this.shaking = Math.max(0, this.shaking - dt);
     this.meowing = Math.max(0, this.meowing - dt);
+    this.swiping = Math.max(0, this.swiping - dt);
     this.dipSpeed += (-this.dip * 260 - this.dipSpeed * 21) * dt;
     this.dip = Math.max(-0.2, this.dip + this.dipSpeed * dt);
 
@@ -283,6 +298,9 @@ export class Rig {
     blend(pose, this.clinging(), this.cling);
     blend(pose, this.paddling(), this.swim);
     blend(pose, this.startled(), this.daze);
+    if (this.swiping > 0) {
+      this.swat(pose);
+    }
     pose.y += this.dip * (1 - this.air);
     // Bent legs tip the body forward over them.
     pose.hips -= this.dip * 0.6;
@@ -511,6 +529,25 @@ export class Rig {
       p.paws[i * 3 + 2] = 0.4 + Math.sin(turn) * 0.5;
     });
     return p;
+  }
+
+  /** One front paw up, right out to the side, and round across the front of
+   *  it. The rest of the cat goes on with whatever it was doing. */
+  private swat(p: Pose): void {
+    const t = 1 - this.swiping / SWIPE;
+    const up = smooth(0, 0.12, t) * smooth(1, 0.78, t);
+    const across = smooth(0.18, 0.72, t);
+    const i = this.swiper;
+    const out = i === 0 ? 1 : -1;
+    p.paws[i * 3] = mix(p.paws[i * 3], 0.52 - across * 0.12, up);
+    p.paws[i * 3 + 1] = mix(p.paws[i * 3 + 1], 0.8, up);
+    // Toes out in front, to hit it with.
+    p.paws[i * 3 + 2] = mix(p.paws[i * 3 + 2], -1.1, up);
+    p[i === 0 ? "left" : "right"] = out * mix(1.3, -0.85, across) * up;
+    // It leans away to lift the paw, and then in behind it.
+    p.roll += out * mix(-0.16, 0.14, across) * up;
+    p.chest -= 0.16 * up;
+    p.neck += 0.14 * up;
   }
 
   /** Knocked: back up in an arch and everything on end. */

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {CAT, SPIT} from "../config";
-import {LAVA, LAVA_ROOM, SPITS} from "../world/house";
+import {LAVA, LAVA_ROOM, SPITS, TOP} from "../world/house";
 
 interface Blob {
   mesh: THREE.Mesh;
@@ -12,7 +12,7 @@ interface Blob {
 }
 
 /**
- * Lava that jumps over the bridge, from one side to the other and back. Each
+ * Lava that jumps over the way across, from one side to the other and back. Each
  * bubbles up for a while where it is about to leap from, which is the time to
  * stop, or to run.
  */
@@ -21,6 +21,8 @@ export class Spits {
   /** Called as each one goes in or out, with where. */
   onSplash: (at: THREE.Vector3, up: boolean) => void = () => {};
   private readonly blobs: Array<Blob>;
+  /** How high the lava is that they come out of. */
+  private level: number = LAVA.low;
 
   constructor() {
     const geo = new THREE.SphereGeometry(SPIT.radius, 16, 12);
@@ -48,7 +50,7 @@ export class Spits {
 
   reset(): void {
     this.blobs.forEach((b, i) => {
-      // One after another, along the bridge.
+      // One after another, along it.
       b.t = SPIT.every * (1 - i / this.blobs.length);
       b.side = i % 2 ? 1 : -1;
       this.place(b);
@@ -62,7 +64,7 @@ export class Spits {
     if (k < 0) {
       // A dome of it, swelling and wobbling.
       const grown = t / bubbles;
-      mesh.position.set(side * wide, LAVA.shows - radius * (1 - grown), -d);
+      mesh.position.set(side * wide, this.level - radius * (1 - grown), -d);
       const fat = 1 + Math.sin(t * 22) * 0.12;
       mesh.scale.set(fat, 0.6 + grown * 0.4, fat);
       return;
@@ -70,7 +72,8 @@ export class Spits {
     const along = Math.min(1, k);
     mesh.position.set(
       side * wide * (1 - 2 * along),
-      LAVA.shows + (k > 1 ? -2 : high * 4 * along * (1 - along)),
+      this.level +
+        (k > 1 ? -2 : (TOP + high - this.level) * 4 * along * (1 - along)),
       -d,
     );
     // Drawn out going up and coming down, and round at the top.
@@ -79,7 +82,8 @@ export class Spits {
   }
 
   /** Says when one has hit the cat. */
-  update(dt: number, cat: THREE.Vector3): boolean {
+  update(dt: number, cat: THREE.Vector3, level: number): boolean {
+    this.level = level;
     const d = -cat.z;
     if (d < LAVA_ROOM.d0 || d > LAVA_ROOM.d1) {
       return false;

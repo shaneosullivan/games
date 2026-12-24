@@ -39,12 +39,14 @@ Next to that is the laundry room, and the dog is loose in it. It digs in a heap 
 washing for a while, barks, and then comes looking: a cat down in a basket is not
 seen, with only its eyes looking out of the washing, and any other is caught, which is a life and back to the door.
 
-Then comes the lava room, where the floor is lava. Jump onto the table and run into the
-stacks of bricks: each one flies off the end and lands as the next bit of a bridge, and all
-twelve reach the door. The bridge only floats: a row sinks under a cat that stops on it for
-nearly three seconds, and comes up again after. Three blobs of lava leap across it by turns,
-and bubble first to say where from; being hit by one is a life. A cat that touches the lava leaps back to the table with
-its tail smoking, one life down.
+Then comes the lava room, where the floor is lava. Jump onto the table and run at the
+cups and jugs of water: the cat swipes them off, and where the water lands the lava turns to
+rock. A cup makes one step of the way across, a jug makes two, and all of them together reach
+the far side. Keep away from the lamp: if that goes in, the lava comes up. The rock only
+floats, so a step sinks under a cat that stops on it, sooner if the lava is high, and comes up
+again after. Three blobs of lava leap across by turns, and bubble first to say where from;
+being hit by one is a life. A cat that touches the lava leaps
+back onto whatever it was last standing on, with its tail smoking and one life down. The lava rolls on the same swell as the sea in the whale's game.
 
 After that is the storage room: wait between the swinging sacks, go up the boxes
 and the dust sheet onto the shelves, and jump from stack to stack over the holly (they wobble, more so with a cat on them). Go

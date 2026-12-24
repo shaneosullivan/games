@@ -81,6 +81,10 @@ export interface NearFade<M extends FadeableMaterial = FadeableMaterial> {
  * @param spareFloor leave up-facing surfaces solid, so a fading mesh that also
  *   contains ground never has a hole punched in it. The bee's cottage needs it:
  *   its model has the yard in the same mesh as the walls.
+ * @param spareBelow leave solid whatever is lower than this far under the
+ *   focus. Seen from above, what the player is standing on can never hide
+ *   them, and without this the near edge of a table top dissolves under their
+ *   feet. Part of what `cacheKey` has to be unique to.
  */ export function fadeInFront<M extends FadeableMaterial>(
   material: M,
   {
@@ -88,7 +92,14 @@ export interface NearFade<M extends FadeableMaterial = FadeableMaterial> {
     cutoff,
     cacheKey,
     spareFloor = false,
-  }: {band: number; cutoff: number; cacheKey: string; spareFloor?: boolean},
+    spareBelow,
+  }: {
+    band: number;
+    cutoff: number;
+    cacheKey: string;
+    spareFloor?: boolean;
+    spareBelow?: number;
+  },
 ): NearFade<M> {
   material.transparent = true;
   // World space, so a caller needs nothing but two points it already has —
@@ -129,6 +140,10 @@ export interface NearFade<M extends FadeableMaterial = FadeableMaterial> {
     const spare = spareFloor
       ? "if (vUpFacing > 0.5) { nearFade = 1.0; }\n         "
       : "";
+    const under =
+      spareBelow === undefined
+        ? ""
+        : `if (fadeEye.y > fadeFocus.y && vWorldPos.y < fadeFocus.y - ${spareBelow.toFixed(4)}) { nearFade = 1.0; }\n         `;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
@@ -161,7 +176,7 @@ export interface NearFade<M extends FadeableMaterial = FadeableMaterial> {
          nearFade = max(nearFade, smoothstep(allowed * 0.72, allowed * 1.08, offAxis));
          nearFade = mix(1.0, nearFade, fadeOn);
 
-         ${spare}if (nearFade < ${cutoff.toFixed(4)}) discard;
+         ${spare}${under}if (nearFade < ${cutoff.toFixed(4)}) discard;
          gl_FragColor.a *= nearFade;
          #include <dithering_fragment>`,
       );

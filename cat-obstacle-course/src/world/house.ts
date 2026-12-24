@@ -264,21 +264,26 @@ export const LAVA_ROOM = {
 export const LAVA = {
   d0: LAVA_ROOM.d0 + 3,
   d1: LAVA_ROOM.d0 + 25,
-  /** A cat with its paws lower than this is in it. */
-  level: TOP + 0.08,
-  /** Where it is drawn, a little below the step at each end. */
-  shows: TOP - 0.1,
+  /** Where the top of it is to begin with, and once the lamp is in it. Both
+   *  are below the step at each end, waves and all. */
+  low: TOP - 0.62,
+  high: TOP - 0.18,
+  /** A cat with its paws no further over it than this is in it. */
+  over: 0.2,
+  /** The rock underneath. */
+  bed: TOP - 1.4,
 } as const;
 
-/** What the bricks come down as. Each is four studs by two, `pitch` apart, and
- *  a row of the bridge is two of them end to end: twelve rows, one for each
- *  stack, are just what it takes to get from the table to the far side. */
-export const BRIDGE = {
-  x: 0,
+/** What the water makes of it: rows of rock, that are just enough to get from
+ *  the table to the far side. */
+export const ROCKS = {
   d0: LAVA_ROOM.table.d1 + 0.02,
-  pitch: 0.42,
-  high: 0.5,
-  top: 0.7,
+  count: 12,
+  long: 0.84,
+  half: 1.68,
+  /** How high the top of it floats, and how thick it is. */
+  top: 0.45,
+  deep: 1.3,
 } as const;
 
 /** How far along the lava leaps over it: far enough apart to stop between. */
@@ -286,22 +291,23 @@ export const SPITS: ReadonlyArray<number> = [17.4, 20.2, 23].map(
   along => LAVA_ROOM.d0 + along,
 );
 
-/** The stacks on the table, by their middles. The near end is left clear to
- *  land on. */
-export const STACKS: ReadonlyArray<{x: number; d: number}> = [
-  [-2, 6.7],
-  [1.5, 6.5],
-  [-0.2, 8.1],
-  [2.6, 8.3],
-  [-2.6, 8.7],
-  [1, 10],
-  [-1.3, 10.4],
-  [2.6, 11.2],
-  [-2.7, 12],
-  [0.4, 12.1],
-  [2.2, 13.5],
-  [-1.3, 13.7],
-].map(([x, along]) => ({x, d: LAVA_ROOM.d0 + along}));
+/** The cups and jugs on the table, by their middles. The near end is left
+ *  clear to land on. A cup makes a row of rock and a jug makes two, and there
+ *  are six and three of them: twelve rows. */
+export const VESSELS: ReadonlyArray<{x: number; d: number; jug: boolean}> = [
+  {x: -2.3, along: 6.8, jug: false},
+  {x: 1.7, along: 6.5, jug: false},
+  {x: -0.4, along: 8.3, jug: true},
+  {x: 2.8, along: 8.9, jug: false},
+  {x: -2.8, along: 9.9, jug: false},
+  {x: 2.7, along: 11.6, jug: true},
+  {x: -1.8, along: 12.2, jug: false},
+  {x: 1.4, along: 13.9, jug: false},
+  {x: -2.7, along: 14.1, jug: true},
+].map(({x, along, jug}) => ({x, d: LAVA_ROOM.d0 + along, jug}));
+
+/** Right in the middle of them, where it is a nuisance. */
+export const LAMP_AT = {x: 0.4, d: LAVA_ROOM.d0 + 11} as const;
 
 /** Everything nobody knew where to put. The shelves and the wall of boxes both
  *  go right across, so the way through is over them. */
@@ -559,7 +565,7 @@ export const ROOMS: ReadonlyArray<Room> = [
   },
   {
     name: "The lava room",
-    hint: "The floor is lava! Hop on the table, and knock all the bricks over!",
+    hint: "The floor is lava! Knock the water off the table, but mind the lamp!",
     d0: LAVA_ROOM.d0,
     d1: LAVA_ROOM.d1,
     // The storage room is laid out for a cat coming in just there.
@@ -793,6 +799,7 @@ export class House {
         band: 1.2,
         cutoff: 0.05,
         cacheKey: "cat-furniture",
+        spareBelow: CAMERA.underfoot,
       },
     );
     // The titles have to go when the books behind them do.
@@ -1262,13 +1269,16 @@ export class House {
   }
 
   private lava(): void {
-    const {d0, d1, shows} = LAVA;
+    const {d0, d1} = LAVA;
     const {half} = HOUSE;
     const mid = (d0 + d1) / 2;
-    const geo = new THREE.PlaneGeometry(half * 2, d1 - d0);
+    // Enough corners for the smallest of the waves.
+    const geo = new THREE.PlaneGeometry(half * 2, d1 - d0, 32, 50);
     geo.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(geo, lavaMaterial(this.wet));
-    mesh.position.set(0, shows, -mid);
+    // The whole group goes up and down with it.
+    mesh.position.set(0, 0, -mid);
+    mesh.frustumCulled = false;
     this.molten.add(mesh);
 
     // The light of it on the bottom of each wall, fading out as it goes up.
@@ -1276,10 +1286,10 @@ export class House {
     for (const side of [-1, 1]) {
       const strip = new THREE.PlaneGeometry(d1 - d0, 3);
       strip.rotateY((-side * Math.PI) / 2);
-      strip.translate(side * (half - 0.11), shows + 1.5, -mid);
+      strip.translate(side * (half - 0.11), 1.5, -mid);
       const at = strip.attributes.position;
       const shade = Array.from({length: at.count}, (_, i) =>
-        at.getY(i) > shows + 1.5 ? [1, 0.45, 0.1, 0] : [1, 0.35, 0.05, 0.55],
+        at.getY(i) > 1.5 ? [1, 0.45, 0.1, 0] : [1, 0.35, 0.05, 0.55],
       );
       strip.setAttribute(
         "color",
@@ -2669,15 +2679,14 @@ export class House {
     k.box(0, mid, top - 0.42, half * 2 - 0.5, long - 0.5, 0.26, C.wood, 0.04);
     for (const x of [-half + 0.5, half - 0.5]) {
       for (const d of [table.d0 + 0.5, table.d1 - 0.5]) {
-        k.box(x, d, -0.3, 0.42, 0.42, top - 0.1, C.wood, 0.06);
+        k.box(x, d, -1.2, 0.42, 0.42, top + 0.8, C.wood, 0.06);
       }
     }
     this.block(0, mid, half * 2, long, top);
 
-    // What it was all meant to be: a castle, by the picture.
-    k.of("paint").box(-2.6, at(5), top, 0.9, 1.2, 0.02, C.white, 0);
-    k.box(-2.6, at(5.2), top + 0.02, 0.7, 0.5, 0.01, 0x8fc8ef, 0);
-    k.box(-2.6, at(5.14), top + 0.03, 0.4, 0.26, 0.01, C.red, 0);
+    // Somebody was having their tea.
+    k.of("cloth").box(-2.6, at(5), top, 1.5, 1.1, 0.03, C.blue, 0);
+    k.box(-2.6, at(5), top + 0.02, 1.2, 0.8, 0.02, 0x8fc8ef, 0);
 
     // Two chairs, which will do for a cat that misses.
     for (const [side, along] of [
@@ -2689,7 +2698,7 @@ export class House {
       k.of("wood");
       for (const lx of [-0.65, 0.65]) {
         for (const ld of [-0.65, 0.65]) {
-          k.box(x + lx, d + ld, -0.3, 0.18, 0.18, 1.1, C.woodDark, 0.04);
+          k.box(x + lx, d + ld, -1.2, 0.18, 0.18, 2, C.woodDark, 0.04);
         }
       }
       k.box(x, d, 0.78, 1.6, 1.6, 0.14, C.wood, 0.05);
@@ -2700,6 +2709,18 @@ export class House {
       k.of("cloth").box(x - side * 0.08, d, 0.9, 1.3, 1.35, 0.14, C.blue, 0.07);
       this.block(x, d, 1.6, 1.6, 1.02);
       this.block(x + side * 0.7, d, 0.2, 1.6, 2.85);
+    }
+
+    // The sides of the hole that it is all in.
+    const {d0, d1, bed} = LAVA;
+    const deep = TOP - bed;
+    const {half: wall} = HOUSE;
+    k.of("tile");
+    k.box(0, d0 - 0.15, -deep, wall * 2, 0.3, deep - 0.01, 0x7a4636, 0);
+    k.box(0, d1 + 0.15, -deep, wall * 2, 0.3, deep - 0.01, 0x7a4636, 0);
+    for (const side of [-1, 1]) {
+      const x = side * (wall + 0.1);
+      k.box(x, (d0 + d1) / 2, -deep, 0.3, d1 - d0, deep + 0.02, 0x7a4636, 0);
     }
 
     // Stripes along the edge of each step, as there would be.
@@ -3095,6 +3116,11 @@ export class House {
     }
   }
 
+  /** How high the lava has got. */
+  flood(level: number): void {
+    this.molten.position.y = level;
+  }
+
   /** Whether anything from here to here might be in the shot. */
   sees(d0: number, d1 = d0): boolean {
     return d1 > this.view.from && d0 < this.view.to;
@@ -3108,6 +3134,9 @@ export class House {
 
   /** How high the bare floor is here. The steps are furniture. */
   static floorAt(d: number): number {
+    if (d > LAVA.d0 && d < LAVA.d1) {
+      return LAVA.bed;
+    }
     return d >= QUIET_ROOM.d0 ? TOP : d >= ATTIC.d0 ? UPSTAIRS : 0;
   }
 

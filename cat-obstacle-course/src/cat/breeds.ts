@@ -132,13 +132,14 @@ export const BREEDS: ReadonlyArray<Breed> = [
     shaggy: 0.95,
     ears: [1, 1],
     figure: {
-      build: [0.97, 1.02, 1.03],
-      body: -0.01,
-      neck: -0.006,
-      legs: -0.004,
-      paws: -0.003,
-      tail: -0.004,
-      cheeks: -0.004,
+      // Sleek, but well fed. Black hides a lot: it looks thinner than it is.
+      build: [1.03, 1.01, 1.02],
+      body: 0.01,
+      neck: 0.008,
+      legs: 0.004,
+      paws: 0.004,
+      tail: 0.003,
+      cheeks: 0.01,
     },
   },
   {

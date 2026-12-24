@@ -120,6 +120,11 @@ export class Cat {
     this.dazed = TRIP.dazed;
   }
 
+  /** Nothing else is to happen to it until it has got its bearings. */
+  spare(): void {
+    this.rest = BUMP.rest;
+  }
+
   /** Turns to look at something it is standing next to. */
   face(what: THREE.Vector3): void {
     this.velocity.set(0, 0, 0);

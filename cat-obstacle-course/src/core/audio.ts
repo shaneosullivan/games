@@ -243,20 +243,28 @@ export class Sounds {
     this.tone("sine", 1500, 420, 0.42, SOUND.web, 0.08);
   }
 
-  /** A stack of bricks going over. */
-  clatter(): void {
-    for (let i = 0; i < 9; i++) {
-      const hz = 900 + Math.random() * 1500;
-      const at = i * 0.045 + Math.random() * 0.03;
-      this.tone("square", hz, hz * 0.7, 0.03, SOUND.treat * 0.35, at);
-      this.hiss(3400, 1800, 0.035, SOUND.treat * 0.9, at);
-    }
+  /** A paw, going past fast. */
+  swish(): void {
+    this.hiss(900, 3000, 0.14, SOUND.claws);
   }
 
-  /** One of them landing in something very hot. */
-  plop(): void {
-    this.tone("sine", 240, 90, 0.12, SOUND.land);
-    this.hiss(5200, 2600, 0.3, SOUND.web * 0.9, 0.03);
+  /** Something off the table: a clink. */
+  clink(): void {
+    [2300, 3100, 1900].forEach((hz, i) => {
+      this.tone("sine", hz, hz * 0.94, 0.16, SOUND.treat * 0.7, i * 0.05);
+    });
+  }
+
+  /** Water, on something very hot. */
+  steam(): void {
+    this.hiss(7000, 1500, 0.8, SOUND.splash * 0.7);
+    this.tone("sine", 240, 90, 0.16, SOUND.splash * 0.6);
+  }
+
+  /** Up it comes. */
+  rumble(): void {
+    this.hiss(260, 90, 2.1, SOUND.splash * 1.6);
+    this.tone("sine", 48, 80, 2, SOUND.splash * 0.9);
   }
 
   /** A blob of lava, out of it or back in. */

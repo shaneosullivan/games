@@ -147,6 +147,9 @@ export const CAMERA = {
   followY: 3.2,
   /** Clear this much around the cat when furniture is in the way. */
   clearRadius: 1.5,
+  /** And leave solid what is this far below the middle of it, which is .6 up:
+   *  the table it is standing on cannot be hiding it. */
+  underfoot: 0.55,
 } as const;
 
 /** The light in the house, for both ways of drawing it. */
@@ -463,30 +466,44 @@ export const WOBBLE = {
   lean: 0.13,
 } as const;
 
-/** The bricks on the table in the lava room. */
-export const TUMBLE = {
-  /** How near the middle of a stack is running into it: half of one is 0.94
-   *  at the corners, and there is some cat as well. */
-  near: 1.1,
-  /** Seconds between one brick going and the next, that each is in the air
-   *  for, and that is added for every unit it has to go. */
-  apart: 0.07,
+/** The cups and jugs of water in the lava room, and the lamp. */
+export const SPILL = {
+  /** How near the middle of each is near enough to get a paw to it. It takes
+   *  more of a nudge to have the lamp over. */
+  near: {cup: 1.05, jug: 1.15, lamp: 0.72},
+  /** How high it is, for a cat that jumps over. */
+  tall: {cup: 0.55, jug: 1.05, lamp: 1.35},
+  /** Rows of rock the water in each will make. All of it together has to come
+   *  to ROCKS.count: see house.ts. */
+  rows: {cup: 1, jug: 2, lamp: 0},
+  /** Seconds the paw takes to get to it; that it is in the air for, and that
+   *  is added for every unit it has to go. */
+  swipe: 0.09,
   takes: 0.55,
   further: 0.035,
-  /** How high they are thrown. */
-  arc: 1.7,
+  /** How high it is thrown, how far over it turns, and seconds it takes to go
+   *  under. */
+  arc: 1.5,
+  over: 8,
+  gone: 0.5,
+  /** Seconds before the rock can be stood on, and before it stops glowing. */
+  sets: 0.4,
+  cools: 1.6,
   /** How fast a row goes down with a cat on it, and comes up again without.
-   *  Its top is 0.62 over the lava, so that is nearly three seconds of standing
-   *  still; running, a cat is off it in a seventh of one. */
-  sinks: 0.22,
+   *  With the lava low that is near enough four seconds of standing still, and
+   *  with it high a little over two; running, a cat is off it in a seventh of
+   *  one. */
+  sinks: 0.2,
   floats: 0.5,
   /** How much of that the rows either side go down with it. The step up to
-   *  them is never more than 0.28 then, which a cat can walk up: without, a
+   *  them is never more than 0.35 then, which a cat can walk up: without, a
    *  cat that stopped for a moment was down a hole. */
-  drags: 0.55,
+  drags: 0.58,
+  /** How fast the lava comes up, once the lamp has gone in. */
+  rises: 0.22,
 } as const;
 
-/** The blobs of lava that leap over the bridge. */
+/** The blobs of lava that leap over the way across. */
 export const SPIT = {
   radius: 0.42,
   /** Seconds it bubbles first, for a warning; that it is in the air; and from
@@ -494,11 +511,11 @@ export const SPIT = {
   bubbles: 1,
   leaps: 1,
   every: 3.6,
-  /** How far to each side it comes up, clear of the bridge's 1.68; and how
-   *  high it goes. Over the middle that is level with a cat's ears, so it is
-   *  no good ducking, but a good jump clears it. */
+  /** How far to each side it comes up, clear of the rock's 1.68; and how
+   *  high it goes over the floor. In the middle that is level with a cat's
+   *  ears, so it is no good ducking, but a good jump clears it. */
   wide: 2.9,
-  high: 1.6,
+  high: 1.3,
   /** How hard it knocks a cat back towards the table. */
   push: 2.5,
 } as const;
