@@ -19,6 +19,9 @@ export class Hud {
   private readonly hearts = document.createElement("div");
   /** What it looks like inside a wall. */
   private readonly dark = document.createElement("div");
+  private readonly night = document.createElement("div");
+  private readonly noise = document.createElement("div");
+  private readonly loud = document.createElement("i");
   private signLeft = 0;
 
   constructor(host: HTMLElement) {
@@ -35,7 +38,16 @@ export class Hud {
     this.dark.className = "dark";
     this.setDark(0);
     // Behind the hearts and the stick, which do not go anywhere.
-    host.prepend(this.dark);
+    this.night.className = "night";
+    this.setNight(0);
+    host.prepend(this.night, this.dark);
+    // Quiet at one end, and somebody awake at the other.
+    this.noise.className = "noise hidden";
+    this.noise.setAttribute("aria-label", "How much noise you are making");
+    const track = document.createElement("div");
+    track.append(this.loud);
+    this.noise.append("😴", track, "😳");
+    host.append(this.noise);
     host.append(this.root, this.sign, this.hearts);
   }
 
@@ -44,11 +56,26 @@ export class Hud {
     this.dark.style.display = share > 0 ? "" : "none";
   }
 
+  setNight(share: number): void {
+    this.night.style.opacity = share.toFixed(2);
+    this.night.style.display = share > 0 ? "" : "none";
+  }
+
+  /** From 0 to 1; or null where nobody is listening. */
+  setNoise(level: number | null): void {
+    this.noise.classList.toggle("hidden", level === null);
+    if (level !== null) {
+      this.loud.style.transform = `scaleX(${Math.min(1, level).toFixed(3)})`;
+      this.noise.classList.toggle("much", level > 0.55);
+    }
+  }
+
   setVisible(visible: boolean): void {
     this.root.classList.toggle("hidden", !visible);
     this.hearts.classList.toggle("hidden", !visible);
     if (!visible) {
       this.sign.classList.add("hidden");
+      this.noise.classList.add("hidden");
     }
   }
 

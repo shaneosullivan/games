@@ -3,7 +3,7 @@ import {PIANO} from "../config";
 import type {Sounds} from "../core/audio";
 import {entertainer, type Note, type Tune} from "../core/tune";
 import {PALETTE as C, surface} from "../render/materials";
-import {PIANO_AT, UPSTAIRS} from "../world/house";
+import {CANDLE_ROOM, PIANO_AT, UPSTAIRS} from "../world/house";
 import {Kit} from "../world/kit";
 
 /** Where one paw is over the keys: how far along from the middle of them, and
@@ -134,6 +134,8 @@ export class Piano {
     return (
       Math.abs(cat.x - PIANO_AT.x) < 2.3 &&
       d > PIANO_AT.d &&
+      // It stands against the far wall. There are stairs beyond that.
+      d < CANDLE_ROOM.d1 &&
       cat.y - UPSTAIRS > PIANO_AT.keys - 0.05
     );
   }

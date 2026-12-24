@@ -136,7 +136,7 @@ export const CAMERA = {
   /** And this far above any furniture it would otherwise be inside. */
   over: 0.5,
   /** Anything taller than this goes all the way up. */
-  ceiling: 20,
+  ceiling: 30,
   /** How far in front of the cat it looks. */
   ahead: 3,
   /** Follows sideways less than fully, and never through a side wall. */
@@ -336,6 +336,39 @@ export const SOUND = {
   spray: 0.06,
   alarm: 0.05,
   piano: 0.16,
+  snore: 0.16,
+  creak: 0.12,
+  mumble: 0.12,
+} as const;
+
+/** The quiet room. Noise goes from 0 to 1, and at 1 somebody wakes up. */
+export const NOISE = {
+  /** As fast as a cat can go without a sound: a bit under half the stick. */
+  tiptoe: 2.9,
+  /** A second of flat-out running on bare boards. It dies away again at
+   *  `fades`, so short dashes with a wait between them work as well. */
+  running: 0.62,
+  fades: 0.34,
+  /** Coming down from a jump, treading on a loose board, and each second of
+   *  walking about on one. */
+  landing: 0.28,
+  creak: 0.36,
+  creaking: 0.3,
+  squeak: 0.5,
+  /** Every second of standing on the human. */
+  onTop: 1.1,
+  /** The share of it heard from a rug or the bed. */
+  soft: 0.12,
+  /** From here it stirs. */
+  stirs: 0.55,
+  /** Seconds a breath takes, in and out; and of being stared at. */
+  breath: 4.2,
+  stare: 2.3,
+  /** Where the camera goes for that: behind the cat as the human sees it. */
+  away: 6.2,
+  up: 3,
+  /** How dark the room is. */
+  night: 0.34,
 } as const;
 
 /** The secret ways through the house. */

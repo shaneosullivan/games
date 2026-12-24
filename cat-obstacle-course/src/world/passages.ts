@@ -1,6 +1,13 @@
 import {CAT, HOUSE, PASSAGE} from "../config";
-import {type House, SCREEN, UPSTAIRS, type Hung, WARDROBE} from "./house";
-import {CURLY_DOG, DRAWING, SISTERS, SPOTTY_DOG} from "./pictures";
+import {
+  LANDING,
+  type House,
+  SCREEN,
+  UPSTAIRS,
+  type Hung,
+  WARDROBE,
+} from "./house";
+import {CURLY_DOG, DRAWING, SPOTTY_DOG} from "./pictures";
 
 /** Where a cat goes, and which way: `x` across and `d` along the house. */
 interface Spot {
@@ -88,8 +95,8 @@ export function passages(
       picture(SPOTTY_DOG, 5.6, 1.1, 75.8),
       picture(CURLY_DOG, -5.4, UPSTAIRS + 1.7, 151),
     ],
-    // The one beyond the sprinklers.
-    [telly, picture(SISTERS, 5.3, UPSTAIRS, 198.8)],
+    // The landing just beyond the sprinklers.
+    [telly, picture(LANDING, 5.3, UPSTAIRS, 195)],
   ];
 }
 

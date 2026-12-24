@@ -2,7 +2,7 @@ import * as THREE from "three";
 import {PALETTE as C, surface} from "../render/materials";
 import {underneath} from "../render/plain";
 import {softSpot} from "../render/spot";
-import {House, STAIRS, UPSTAIRS} from "./house";
+import {type Flight, House, MORE_STAIRS, STAIRS, UPSTAIRS} from "./house";
 import {Kit, solid, type Solid} from "./kit";
 
 /** Anything in the house that goes from side to side by itself. */
@@ -273,8 +273,9 @@ export class Bouncer extends Mover {
     private readonly phase: number,
     colour: number,
     stripe: number,
+    private readonly flight: Flight = STAIRS,
   ) {
-    super(STAIRS.d1);
+    super(flight.d1);
     const k = new Kit();
     k.of("gloss").ball(0, 0, 0, 0.55, 0.55, 0.55, colour);
     const band = new THREE.TorusGeometry(0.5, 0.09, 10, 40);
@@ -296,22 +297,23 @@ export class Bouncer extends Mover {
   override step(time: number): void {
     this.was.set(this.x, this.y, -this.d);
     const lap = 7.4;
+    const {d0, d1, first, deep, count, rise, base} = this.flight;
     const t = time / lap + this.phase;
     const nth = Math.floor(t);
     const u = (t - nth) * lap;
-    const from = STAIRS.d1 - 0.8;
+    const from = d1 - 0.8;
     // Off the middle of one step and onto the middle of the next.
     const along = u * 2.5;
-    this.d = Math.max(STAIRS.d0 + 0.8, from - along);
+    this.d = Math.max(d0 + 0.8, from - along);
     this.x = LANES[(nth * 5 + (this.phase > 0 ? 2 : 0)) % LANES.length];
-    const s = (this.d - STAIRS.first) / STAIRS.deep - 0.5;
+    const s = (this.d - first) / deep - 0.5;
     const low = Math.floor(s);
     const f = s - low;
     const top = (n: number): number =>
-      Math.max(0, Math.min(STAIRS.count, n + 1)) * STAIRS.rise;
+      base + Math.max(0, Math.min(count, n + 1)) * rise;
     this.y = top(low) + (top(low + 1) - top(low)) * f + 3.4 * f * (1 - f);
     // Grows out of nothing at the top and is gone again at the bottom.
-    const end = from - STAIRS.d0 - 0.8;
+    const end = from - d0 - 0.8;
     this.size = Math.max(0, Math.min(1, along * 1.4, (end - along) * 1.4));
     this.radius = this.size > 0.9 ? 0.55 : 0;
     if (Math.abs(this.was.z + this.d) > 1) {
@@ -385,6 +387,7 @@ export function makeMovers(): Array<Mover> {
     new Train(101.3, 5),
     new Bouncer(0, C.red, C.yellow),
     new Bouncer(0.5, C.blue, C.white),
+    new Bouncer(0.25, C.yellow, C.purple, MORE_STAIRS),
     new Car(156.8, 4.5, 6.2, 0, C.red),
     new Car(162.3, 4.5, 5.2, 0.35, C.teal),
   ];

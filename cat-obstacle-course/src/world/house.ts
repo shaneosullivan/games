@@ -45,21 +45,43 @@ export interface Room {
   curtain: [number, number];
   /** How high up its floor is. */
   floor0?: number;
+  /** Which turn it takes at windows and pictures, for a room built after they
+   *  were hung: nothing already on a wall was to move. None of the family's
+   *  pictures go in these. */
+  late?: number;
+  /** Where along it they go, if not evenly. */
+  hangs?: ReadonlyArray<number>;
+  night?: boolean;
 }
 
-/** The height of the upper floor. */
+/** The heights of the upper floors. */
 export const UPSTAIRS = 6;
+export const TOP = 12;
 
-/** The staircase: `first` is where the bottom step starts. Each step is too
+/** A staircase: `first` is where the bottom step starts. Each step is too
  *  high to walk up, so every one is a jump. */
-export const STAIRS = {
+export interface Flight {
+  /** The floor it goes up from. */
+  base: number;
+  d0: number;
+  d1: number;
+  first: number;
+  deep: number;
+  count: number;
+  rise: number;
+  carpet: number;
+}
+
+export const STAIRS: Flight = {
+  base: 0,
+  carpet: C.red,
   d0: 104,
   d1: 120,
   first: 106,
   deep: 1.5,
   count: 8,
   rise: UPSTAIRS / 8,
-} as const;
+};
 
 /** The dog has the floor between the two gates. */
 export const ATTIC = {
@@ -115,10 +137,76 @@ export const PIANO_AT = {
   lean: 0.12,
 } as const;
 
+/** Up to the third floor, with a landing first to get dry on. */
+export const MORE_STAIRS: Flight = {
+  base: UPSTAIRS,
+  carpet: C.purple,
+  d0: CANDLE_ROOM.d1,
+  d1: CANDLE_ROOM.d1 + 16,
+  first: CANDLE_ROOM.d1 + 4,
+  deep: 1.5,
+  count: 8,
+  rise: (TOP - UPSTAIRS) / 8,
+};
+/** The picture on that landing, which is not one of the family's. */
+export const LANDING = "landing";
+
+/** Somebody is asleep in here. */
+export const QUIET_ROOM = {
+  d0: MORE_STAIRS.d1,
+  d1: MORE_STAIRS.d1 + 24,
+} as const;
+/** Their bed, by its middle, with the head at the far end; and the height of
+ *  the mattress. */
+export const BIG_BED = {
+  x: -3.7,
+  d: QUIET_ROOM.d0 + 12.2,
+  w: 5.2,
+  long: 10.4,
+  top: 1.5,
+} as const;
+
+/** A patch of floor, by its middle. */
+export interface Patch {
+  x: number;
+  d: number;
+  w: number;
+  long: number;
+}
+const patch = (x: number, along: number, w: number, long: number): Patch => ({
+  x,
+  d: QUIET_ROOM.d0 + along,
+  w,
+  long,
+});
+/** Where paws make next to no noise. */
+export const RUGS: ReadonlyArray<Patch> = [
+  patch(0, 1.5, 4.4, 2.2),
+  patch(4.4, 9.9, 4, 3.2),
+  patch(1, 15, 3, 2.2),
+  patch(4.6, 20.6, 3.4, 2.6),
+];
+/** Loose boards, in rows with one gap in each, on alternate sides. The floor's
+ *  boards are 1 wide, and these are cut from them, so they begin and end on
+ *  whole numbers. */
+export const CREAKS: ReadonlyArray<Patch> = [
+  patch(-4, 4.6, 6, 1.06),
+  patch(4.5, 4.6, 5, 1.06),
+  patch(1, 7.6, 4, 1.06),
+  patch(5, 12.7, 4, 1.06),
+  patch(1, 17.6, 4, 1.06),
+];
+/** Things that squeak, just where a cat in a hurry would tread. */
+export const SQUEAKERS: ReadonlyArray<{x: number; d: number}> = [
+  {x: 5.3, d: QUIET_ROOM.d0 + 7.2},
+  {x: 0.3, d: QUIET_ROOM.d0 + 12.4},
+  {x: 2, d: QUIET_ROOM.d0 + 20},
+];
+
 /** The last room of all. */
 export const CAT_CORNER = {
-  d0: CANDLE_ROOM.d1,
-  d1: CANDLE_ROOM.d1 + 12,
+  d0: QUIET_ROOM.d1,
+  d1: QUIET_ROOM.d1 + 12,
 } as const;
 
 export const DOG_BED = {x: 3.6, d: 133.6, top: 0.2} as const;
@@ -240,6 +328,37 @@ export const ROOMS: ReadonlyArray<Room> = [
     tiles: "tiles",
     curtain: [0x7a3f6b, 0x874a78],
     floor0: UPSTAIRS,
+    late: 9,
+  },
+  {
+    name: "The top stairs",
+    hint: "Phew, dry again! Up you go. Shh, somebody is asleep up there!",
+    d0: MORE_STAIRS.d0,
+    d1: MORE_STAIRS.d1,
+    doorX: 0,
+    wall: 0xa9a0cf,
+    skirting: C.white,
+    floor: [0xb9824c, 0xab7541],
+    tiles: "boards",
+    curtain: [0x4d4a94, 0x5956a3],
+    floor0: UPSTAIRS,
+    late: 10,
+    hangs: [MORE_STAIRS.d0 + 2, MORE_STAIRS.d0 + 12],
+  },
+  {
+    name: "The quiet room",
+    hint: "Shhh! Push the stick just a little, and tiptoe past the human!",
+    d0: QUIET_ROOM.d0,
+    d1: QUIET_ROOM.d1,
+    doorX: 3.5,
+    wall: 0x6f7fb8,
+    skirting: C.white,
+    floor: [0x8f5f3a, 0x845533],
+    tiles: "boards",
+    curtain: [0x39407f, 0x434b8f],
+    floor0: TOP,
+    late: 11,
+    night: true,
   },
   {
     name: "The cat corner",
@@ -252,7 +371,7 @@ export const ROOMS: ReadonlyArray<Room> = [
     floor: [0xb9824c, 0xab7541],
     tiles: "boards",
     curtain: [0xd98a2b, 0xe59a3c],
-    floor0: UPSTAIRS,
+    floor0: TOP,
   },
 ];
 
@@ -265,7 +384,7 @@ const FIRST_D = -1.5;
 /** One place in this many has a real picture in it, so that they turn up all
  *  through the house and not all at once. */
 const PICTURE_EVERY = 3;
-const CANDLE_TURN = ROOMS.findIndex(r => r.d0 === CANDLE_ROOM.d0);
+const FLIGHTS = [STAIRS, MORE_STAIRS];
 
 /** Fishy treats: x, d, and how high the floor under them is. A row of them is
  *  also the hint for which way to go. */
@@ -311,6 +430,10 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   [-1.75, 178.9, UPSTAIRS],
   [5.25, 183.6, UPSTAIRS],
   [-4.4, 185.95, UPSTAIRS],
+  // The quiet room: on a rug, and for the very brave, on the bed itself.
+  [4.4, QUIET_ROOM.d0 + 9.9, TOP],
+  [-1.9, BIG_BED.d, TOP + BIG_BED.top],
+  [6, QUIET_ROOM.d0 + 15.6, TOP + 1.8],
 ];
 
 /** How dry the cat has to be to be standing in it. */
@@ -343,7 +466,7 @@ export const MICE: ReadonlyArray<{
   {x: 3.5, d0: 80.6, d1: 93.6, y: 0},
   {x: -4, d0: 87, d1: 94, y: 0},
   {x: 0, d0: 154.6, d1: 165.5, y: UPSTAIRS},
-  {x: 3, d0: CAT_CORNER.d0 + 0.5, d1: FEEDER_D - 1, y: UPSTAIRS},
+  {x: 3, d0: CAT_CORNER.d0 + 0.5, d1: FEEDER_D - 1, y: TOP},
 ];
 
 const POOL_SIDE = 0x4f9dbb;
@@ -393,7 +516,7 @@ interface DoorWall {
 }
 
 /**
- * The house: ten rooms one behind the other, open at the top like a doll's
+ * The house: twelve rooms one behind the other, open at the top like a doll's
  * house, with the furniture that makes the course.
  */
 export class House {
@@ -442,6 +565,8 @@ export class House {
       this.attic,
       this.tvRoom,
       this.candleRoom,
+      this.moreStairs,
+      this.quietRoom,
       this.catCorner,
     ];
     rooms.forEach((furnish, i) => {
@@ -458,7 +583,8 @@ export class House {
     }
     for (const [from, to, floor] of [
       [ROOMS[0].d0, STAIRS.first, 0],
-      [ATTIC.d0, ROOMS[ROOMS.length - 1].d1, UPSTAIRS],
+      [ATTIC.d0, MORE_STAIRS.first, UPSTAIRS],
+      [QUIET_ROOM.d0, ROOMS[ROOMS.length - 1].d1, TOP],
     ]) {
       this.group.add(
         groundLight(this.solids, this.windows, POOLS, from, to, floor),
@@ -496,7 +622,8 @@ export class House {
       this.lift = floor.lift = sides.lift = base;
       // The walls of the staircase have to reach the top of the room it goes
       // up to.
-      const H = HOUSE.wallHeight + (room.d0 === STAIRS.d0 ? UPSTAIRS : 0);
+      const climbs = FLIGHTS.find(f => f.d0 === room.d0);
+      const H = HOUSE.wallHeight + (climbs ? climbs.count * climbs.rise : 0);
       const long = room.d1 - room.d0;
       const mid = (room.d0 + room.d1) / 2;
       floor.of(room.tiles === "boards" ? "wood" : "tile");
@@ -568,11 +695,13 @@ export class House {
           0,
         );
       }
-      // The candle room was built last, and nothing already hung was to move:
-      // so it takes the turn after the cat corner, not the one before.
-      const smoky = room.d0 === CANDLE_ROOM.d0;
-      const turn = smoky ? i + 1 : i > CANDLE_TURN ? i - 1 : i;
-      this.decorate(sides, room, turn, !smoky);
+      const before = ROOMS.slice(0, i).filter(r => r.late === undefined);
+      this.decorate(
+        sides,
+        room,
+        room.late ?? before.length,
+        room.late === undefined,
+      );
 
       if (i < ROOMS.length - 1) {
         this.doorWall(room, ROOMS[i + 1]);
@@ -618,26 +747,36 @@ export class House {
   private decorate(kit: Kit, room: Room, index: number, family: boolean): void {
     const long = room.d1 - room.d0;
     const count = Math.floor(long / 7);
-    for (let i = 0; i < count; i++) {
-      const d = room.d0 + ((i + 0.5) * long) / count;
+    const hangs =
+      room.hangs ??
+      Array.from(
+        {length: count},
+        (_, i) => room.d0 + ((i + 0.5) * long) / count,
+      );
+    const climbs = FLIGHTS.some(f => f.d0 === room.d0);
+    for (const [i, d] of hangs.entries()) {
       for (const side of [-1, 1]) {
         if (side > 0 && Math.abs(d - BOOKCASE_D) < 2) {
           // Anything hung here would stick out from behind the books.
           continue;
         }
         const x = side * (HOUSE.half - 0.05);
-        if (room.d0 === STAIRS.d0) {
+        const pane = room.night ? 0x27336f : 0x9fd6f5;
+        if (climbs) {
           // They go up the wall as the steps do.
           kit.lift = House.stepTop(d);
         }
         if ((i + index + (side > 0 ? 1 : 0)) % 2 === 0) {
-          if (room.d0 !== STAIRS.d0) {
+          if (!climbs && !room.night) {
             this.windows.push({side, d});
           }
           kit.box(x, d, 2.7, 0.14, 3, 2.7, C.white, 0.04);
           kit.of("gloss");
-          kit.box(x - side * 0.05, d, 2.9, 0.14, 2.6, 2.3, 0x9fd6f5, 0);
+          kit.box(x - side * 0.05, d, 2.9, 0.14, 2.6, 2.3, pane, 0);
           kit.of("paint");
+          if (room.night) {
+            kit.ball(x - side * 0.1, d + 0.55, 4.5, 0.05, 0.32, 0.32, 0xfff3c4);
+          }
           // A sill, and a pair of curtains pushed back.
           kit.box(x - side * 0.14, d, 2.58, 0.42, 3.3, 0.14, C.white, 0.04);
           kit.box(x - side * 0.22, d, 5.62, 0.1, 4.6, 0.1, C.gold, 0.04);
@@ -698,6 +837,15 @@ export class House {
             this.hung.set(mine.src, {side, y: kit.lift + y, d, w, h});
             this.group.add(picture);
             continue;
+          }
+          if (d < MORE_STAIRS.first && d > MORE_STAIRS.d0) {
+            this.hung.set(LANDING, {
+              side,
+              y: kit.lift + 3.85,
+              d,
+              w: 1.9,
+              h: 1.7,
+            });
           }
           const art = [C.teal, C.red, C.purple, C.green, C.orange, C.blue];
           kit.box(x, d, 3, 0.14, 1.9, 1.7, C.woodDark, 0.03);
@@ -1303,7 +1451,15 @@ export class House {
   }
 
   private stairs(k: Kit): void {
-    const {first, deep, count, rise, d1} = STAIRS;
+    this.flight(k, STAIRS);
+  }
+
+  private moreStairs(k: Kit): void {
+    this.flight(k, MORE_STAIRS);
+  }
+
+  private flight(k: Kit, flight: Flight): void {
+    const {first, deep, count, rise, d1, carpet, base} = flight;
     for (let i = 0; i < count; i++) {
       const top = (i + 1) * rise;
       const from = first + i * deep;
@@ -1333,13 +1489,13 @@ export class House {
         4.2,
         run,
         0.06,
-        C.red,
+        carpet,
         0.02,
       );
-      k.box(0, from - 0.06, top - rise + 0.04, 4.2, 0.06, rise, C.red, 0.02);
+      k.box(0, from - 0.06, top - rise + 0.04, 4.2, 0.06, rise, carpet, 0.02);
       const rod = new THREE.CylinderGeometry(0.035, 0.035, 4.5, 12);
       rod.rotateZ(Math.PI / 2);
-      rod.translate(0, top - rise + 0.09, -(from - 0.1));
+      rod.translate(0, base + top - rise + 0.09, -(from - 0.1));
       k.of("metal").add(rod, C.gold);
       this.block(0, from + long / 2, 14, long, top);
       // Banisters, against both walls.
@@ -1350,9 +1506,10 @@ export class House {
     }
     for (const x of [-6.75, 6.75]) {
       const long = count * deep;
-      const rail = roundBox(0.24, 0.18, Math.hypot(long, UPSTAIRS), 0.07);
-      rail.rotateX(Math.atan2(UPSTAIRS, long));
-      rail.translate(x, UPSTAIRS / 2 + 1.9, -(first + long / 2));
+      const tall = count * rise;
+      const rail = roundBox(0.24, 0.18, Math.hypot(long, tall), 0.07);
+      rail.rotateX(Math.atan2(tall, long));
+      rail.translate(x, base + tall / 2 + 1.9, -(first + long / 2));
       k.of("wood").add(rail, C.woodDark);
       k.box(x, first + 0.1, 0, 0.36, 0.36, 2.5, C.woodDark, 0.05);
       k.ball(x, first + 0.1, 2.65, 0.24, 0.24, 0.24, C.woodLight);
@@ -1881,6 +2038,162 @@ export class House {
     this.block(x + 0.52, d, 0.66, 0.46, 1.89, 1.6);
   }
 
+  /** Everything here is soft, or noisy, or a bed. What is heard, and who hears
+   *  it, is in entities/sleeper.ts. */
+  private quietRoom(k: Kit): void {
+    const {x, d, w, long, top} = BIG_BED;
+    const foot = d - long / 2;
+    const head = d + long / 2;
+    const night = 0x4a56a6;
+    k.box(x, d, 0.3, w, long, 0.5, C.wood, 0.08);
+    for (const side of [-1, 1]) {
+      for (const end of [foot + 0.2, head - 0.2]) {
+        k.box(x + side * (w / 2 - 0.2), end, 0, 0.3, 0.3, 0.5, C.woodDark);
+      }
+    }
+    k.box(x, foot - 0.05, 0, w + 0.2, 0.3, 1.9, C.woodDark, 0.1);
+    k.box(x, head + 0.05, 0, w + 0.2, 0.35, 4, C.woodDark, 0.14);
+    k.of("cloth").box(x, d, 0.7, w - 0.1, long - 0.3, 0.72, C.white, 0.2);
+    // The quilt, hanging over both sides, and squares sewn on it.
+    k.box(x, foot + 3.7, 0.62, w + 0.16, 7, 0.88, night, 0.2);
+    for (let i = 0; i < 6; i++) {
+      for (const side of [-1, 1]) {
+        k.box(
+          x + side * 1.85,
+          foot + 0.95 + i * 1.12,
+          1.46,
+          0.8,
+          0.8,
+          0.055,
+          [C.yellow, 0x8fa0e8, C.pink][(i + (side > 0 ? 1 : 0)) % 3],
+          0.02,
+        );
+      }
+    }
+    k.box(x, foot + 7.2, 0.68, w + 0.18, 0.7, 0.86, 0xdfe6fb, 0.2);
+    for (const side of [-1, 1]) {
+      k.box(x + side * 1.1, head - 1.1, 1.3, 2.3, 1.7, 0.75, C.white, 0.3);
+    }
+    this.block(x, d, w, long, top);
+    this.block(x, foot - 0.05, w + 0.2, 0.3, 1.9);
+    this.block(x, head + 0.05, w + 0.2, 0.35, 4);
+    // Whoever is in it.
+    this.block(x, foot + 4.2, 1.9, 6.2, top + 1.1);
+    this.block(x, head - 1.6, 2.2, 2.7, top + 2);
+
+    for (const [i, rug] of RUGS.entries()) {
+      const colours = [
+        [0x7d56b5, 0xc9b3ea],
+        [0x2f7f86, 0xa8dcd8],
+        [0xb5527a, 0xf0bccd],
+        [0x4a56a6, 0xc3cbf4],
+      ][i];
+      k.of("wool");
+      k.box(rug.x, rug.d, 0, rug.w, rug.long, 0.05, colours[0], 0.02);
+      k.box(
+        rug.x,
+        rug.d,
+        0.01,
+        rug.w - 0.5,
+        rug.long - 0.5,
+        0.06,
+        colours[1],
+        0.02,
+      );
+      k.box(
+        rug.x,
+        rug.d,
+        0.02,
+        rug.w - 0.9,
+        rug.long - 0.9,
+        0.07,
+        colours[0],
+        0.02,
+      );
+    }
+    // Loose boards, in the floor's own colours and with the grain running its
+    // way: a cut across at either end and a pair of nails are all there is to
+    // go by, for a cat that is looking where it puts its paws.
+    const planks = ROOMS.find(r => r.d0 === QUIET_ROOM.d0)?.floor ?? [0, 0];
+    for (const row of CREAKS) {
+      k.of("wood").box(
+        row.x,
+        row.d,
+        -0.05,
+        row.w,
+        row.long,
+        0.054,
+        0x5e3b22,
+        0,
+      );
+      for (let i = 0; i < row.w; i++) {
+        const at = row.x - row.w / 2 + i + 0.5;
+        const tone = planks[Math.abs(Math.floor(at)) % 2 ? 0 : 1];
+        const long = row.long - 0.04;
+        k.of("wood").box(at, row.d, -0.05, 0.97, long, 0.06, tone, 0);
+        for (const end of [-1, 1]) {
+          const nail = row.d + end * 0.4;
+          k.of("metal").cylinder(at, nail, 0, 0.022, 0.016, C.greyDark);
+        }
+      }
+    }
+
+    // A bedside table, with the clock that nobody wants to hear.
+    const by = {x: 0.1, d: head - 0.5};
+    k.box(by.x, by.d, 0, 1.5, 1.4, 1.5, C.wood, 0.06);
+    k.box(by.x, by.d - 0.72, 0.8, 1.2, 0.06, 0.5, C.woodLight, 0.03);
+    k.of("gloss").ball(by.x, by.d - 0.78, 1.05, 0.07, 0.07, 0.07, C.gold);
+    k.cylinder(by.x + 0.4, by.d, 1.5, 0.2, 0.1, C.teal);
+    k.cylinder(by.x + 0.4, by.d, 1.6, 0.05, 0.5, C.gold);
+    k.of("cloth").cylinder(by.x + 0.4, by.d, 2, 0.42, 0.5, 0xffe08a, 0.26);
+    k.of("gloss").ball(by.x - 0.35, by.d - 0.2, 1.8, 0.3, 0.3, 0.16, C.red);
+    k.ball(by.x - 0.35, by.d - 0.33, 1.8, 0.23, 0.23, 0.08, C.white);
+    k.box(by.x - 0.35, by.d - 0.42, 1.8, 0.035, 0.02, 0.17, C.ink, 0);
+    k.box(by.x - 0.29, by.d - 0.42, 1.785, 0.14, 0.02, 0.035, C.ink, 0);
+    for (const side of [-1, 1]) {
+      const bell = by.x - 0.35 + side * 0.18;
+      k.ball(bell, by.d - 0.2, 2.1, 0.11, 0.1, 0.11, C.gold);
+    }
+    this.block(by.x, by.d, 1.5, 1.4, 1.5);
+    this.block(by.x, by.d - 0.1, 1.4, 0.7, 2.4, 1.5);
+
+    // Slippers by the bed, and a chest of drawers against the other wall.
+    for (const side of [0, 1]) {
+      const sx = -0.5;
+      const sd = foot + 1.2 + side * 0.75;
+      k.of("cloth").box(sx, sd, 0, 1.1, 0.55, 0.16, C.pink, 0.07);
+      k.box(sx - 0.25, sd, 0.06, 0.58, 0.57, 0.26, 0xf6c6cf, 0.12);
+      this.block(sx, sd, 1.1, 0.57, 0.3);
+    }
+    const chest = QUIET_ROOM.d0 + 15.6;
+    k.box(6.1, chest, 0, 1.6, 3.2, 1.8, C.wood, 0.06);
+    for (let row = 0; row < 2; row++) {
+      for (const side of [-1, 1]) {
+        const at = chest + side * 0.77;
+        k.of("paint").box(
+          5.29,
+          at,
+          0.2 + row * 0.78,
+          0.06,
+          1.4,
+          0.68,
+          0xdfe6fb,
+          0.03,
+        );
+        k.of("gloss").ball(
+          5.22,
+          at,
+          0.54 + row * 0.78,
+          0.07,
+          0.07,
+          0.07,
+          C.gold,
+        );
+      }
+    }
+    this.block(6.1, chest, 1.6, 3.2, 1.8);
+  }
+
   private catCorner(k: Kit): void {
     k.of("wool").cylinder(0, FEEDER_D, 0, 3, 0.03, C.teal);
     k.cylinder(0, FEEDER_D, 0.01, 2.6, 0.04, 0x8bd6d0);
@@ -2004,14 +2317,15 @@ export class House {
 
   /** How high the bare floor is here. The steps are furniture. */
   static floorAt(d: number): number {
-    return d >= ATTIC.d0 ? UPSTAIRS : 0;
+    return d >= QUIET_ROOM.d0 ? TOP : d >= ATTIC.d0 ? UPSTAIRS : 0;
   }
 
   /** How high the stairs have got to by here. */
   static stepTop(d: number): number {
-    const {first, deep, count, rise} = STAIRS;
+    const flight = d >= MORE_STAIRS.d0 ? MORE_STAIRS : STAIRS;
+    const {first, deep, count, rise, base} = flight;
     const n = Math.floor((d - first) / deep) + 1;
-    return Math.max(0, Math.min(count, n)) * rise;
+    return base + Math.max(0, Math.min(count, n)) * rise;
   }
 
   /** As far as the camera can go without backing through an end wall. The

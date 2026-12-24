@@ -457,3 +457,65 @@ canvas {
   background: #0d0806;
   pointer-events: none;
 }
+
+.night {
+  position: absolute;
+  inset: 0;
+  background: #0b1448;
+  pointer-events: none;
+}
+
+/* How loud the cat is being. Low in the middle, between the two thumbs, where
+   the eye already is. */
+.noise {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 26px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--stroke);
+  font-size: 24px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.noise.hidden {
+  display: none;
+}
+
+.noise div {
+  width: min(210px, 24vw);
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(60, 40, 20, 0.16);
+  overflow: hidden;
+}
+
+.noise i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #6dbb63;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+.noise.much i {
+  background: #e4572e;
+}
+
+/* Upright, the thumbs have the whole of the bottom edge. */
+@media (max-width: 620px) {
+  .noise {
+    bottom: calc(var(--safe-b) + 178px);
+  }
+
+  .noise div {
+    width: 40vw;
+  }
+}

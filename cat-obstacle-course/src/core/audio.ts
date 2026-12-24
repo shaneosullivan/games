@@ -222,6 +222,41 @@ export class Sounds {
     this.hiss(3200, 2200, 0.05, SOUND.claws);
   }
 
+  /** In, with a rattle to it; or out, with a whistle. */
+  snore(inwards: boolean, loud: number): void {
+    const level = SOUND.snore * loud;
+    if (inwards) {
+      for (let i = 0; i < 14; i++) {
+        const swell = Math.sin(((i + 1) / 15) * Math.PI);
+        this.hiss(340 + i * 16, 180, 0.09, level * 1.6 * swell, i * 0.085);
+        this.tone("sawtooth", 74, 62, 0.07, level * 0.2 * swell, i * 0.085);
+      }
+    } else {
+      this.hiss(900, 380, 1.1, level * 0.5);
+      this.tone("sine", 760, 520, 0.9, level * 0.12, 0.1);
+    }
+  }
+
+  creak(): void {
+    for (let i = 0; i < 7; i++) {
+      const hz = 210 + i * 34 + Math.random() * 30;
+      this.tone("sawtooth", hz, hz * 1.12, 0.04, SOUND.creak * 0.6, i * 0.036);
+    }
+  }
+
+  /** Turning over. */
+  mumble(): void {
+    this.tone("triangle", 150, 118, 0.22, SOUND.mumble);
+    this.tone("triangle", 138, 104, 0.3, SOUND.mumble, 0.24);
+  }
+
+  /** "Huh?" */
+  huh(): void {
+    this.hiss(1500, 700, 0.12, SOUND.mumble);
+    this.tone("triangle", 150, 290, 0.32, SOUND.mumble * 1.8, 0.05);
+    this.tone("sawtooth", 150, 290, 0.32, SOUND.mumble * 0.25, 0.05);
+  }
+
   /** Little feet, somewhere in the walls. */
   scamper(length: number): void {
     for (let at = 0; at < length; at += 0.085) {

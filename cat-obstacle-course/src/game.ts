@@ -13,6 +13,7 @@ import {
   FEEDER,
   HOUSE,
   LIVES,
+  NOISE,
   PASSAGE,
   PIANO,
   SPLASH,
@@ -30,6 +31,7 @@ import {Sprinklers} from "./entities/sprinklers";
 import {Popcorn} from "./entities/popcorn";
 import {Dog} from "./entities/dog";
 import {Piano} from "./entities/piano";
+import {Sleeper} from "./entities/sleeper";
 import {Feeder} from "./entities/feeder";
 import {Mice} from "./entities/mice";
 import {Television} from "./entities/television";
@@ -47,8 +49,10 @@ import {
   PIANO_AT,
   type Pool,
   POOLS,
+  QUIET_ROOM,
   ROOMS,
   START_D,
+  TOP,
   TOY_ROOM,
   UPSTAIRS,
 } from "./world/house";
@@ -65,6 +69,7 @@ type Phase =
   | "snack"
   | "hopping"
   | "tunnel"
+  | "woken"
   | "splashed"
   | "licked"
   | "bursting"
@@ -95,6 +100,7 @@ export class Game {
   private snack: Snack = this.cake;
   readonly tv = new Television();
   readonly sprinklers = new Sprinklers();
+  readonly sleeper = new Sleeper();
   readonly loop: GameLoop;
   readonly pace: Pace;
   readonly stick: Joystick;
@@ -158,6 +164,7 @@ export class Game {
       ...this.snacks.map(s => s.group),
       this.tv.group,
       this.sprinklers.group,
+      this.sleeper.group,
       this.piano.group,
       this.puffs.mesh,
       this.bubbles.mesh,
@@ -167,6 +174,10 @@ export class Game {
     this.tv.onClick = () => this.sounds.click();
     this.sprinklers.onAlarm = () => this.sounds.alarm();
     this.sprinklers.onSpray = () => this.sounds.spray(SPRINKLER.beat);
+    this.sleeper.onSnore = (inwards, loud) => this.sounds.snore(inwards, loud);
+    this.sleeper.onCreak = () => this.sounds.creak();
+    this.sleeper.onSqueak = () => this.sounds.squeak();
+    this.sleeper.onStir = () => this.sounds.mumble();
     this.dog.onBark = loud => this.sounds.bark(loud);
     this.stick = new Joystick(ui, {shows: "always"});
     // After the stick, which has first call on any finger.
@@ -275,6 +286,7 @@ export class Game {
     this.feeder.reset();
     this.tv.reset();
     this.sprinklers.reset();
+    this.sleeper.reset();
     this.piano.reset();
     this.around.reset();
     this.shoved = this.deaf = 0;
@@ -322,6 +334,7 @@ export class Game {
     this.mice.update(dt, this.cat.position, this.house.solids, this.movers);
     this.tv.update(dt, this.cat.position, this.cat.grounded);
     this.sprinklers.update(dt, -this.cat.position.z);
+    this.sleeper.update(dt, -this.cat.position.z);
     this.dog.update(dt, this.cat.position, this.phase === "licked");
     if (this.phase === "playing") {
       this.play(dt);
@@ -335,6 +348,8 @@ export class Game {
         this.toStool();
       } else if (this.phase === "tunnel") {
         this.tunnel();
+      } else if (this.phase === "woken") {
+        this.caughtAwake();
       } else if (this.phase === "snack") {
         this.munch();
       } else if (this.phase === "bursting") {
@@ -462,6 +477,8 @@ export class Game {
       this.enter("snack");
     } else if (this.dog.hasCaught(at)) {
       this.caught();
+    } else if (this.sleeper.hears(dt, at, cat, events.landed)) {
+      this.wake();
     } else if (this.givesWay(dt, wx, wz)) {
       this.hopFrom.copy(at);
       this.sounds.jump();
@@ -475,6 +492,34 @@ export class Game {
     ) {
       this.dinner();
     }
+  }
+
+  /** Too much noise! */
+  private wake(): void {
+    this.loseLife();
+    this.sounds.huh();
+    this.sleeper.wake(this.cat.position);
+    this.hud.setNoise(1);
+    this.hud.say("Oops! You woke the human!", "Back to the door, on tiptoe!");
+    this.enter("woken");
+  }
+
+  /** Stared at, until it is let off. */
+  private caughtAwake(): void {
+    const {cat, sleeper} = this;
+    cat.face(sleeper.group.position);
+    if (this.phaseTime < NOISE.stare) {
+      return;
+    }
+    sleeper.reset();
+    if (this.lives === 0) {
+      this.lose();
+      return;
+    }
+    cat.place(0, TOP, QUIET_ROOM.d0 + 1.3);
+    this.around.reset();
+    this.deaf = PASSAGE.settle;
+    this.enter("playing");
   }
 
   /** Has it found a secret way through, and shoved at it for long enough? */
@@ -529,7 +574,8 @@ export class Game {
       cat.position.copy(this.hopFrom);
       this.room = ROOMS.findIndex(r => land.d < r.d1);
       const where = ROOMS[this.room].name.replace("The", "the");
-      hud.say("A secret passage!", `You popped out in ${where}!`);
+      const on = where.includes("stairs") ? "on" : "in";
+      hud.say("A secret passage!", `You popped out ${on} ${where}!`);
     }
     const share = Math.min(1, (t - enter - dark) / leave);
     cat.hop(this.hopFrom, scratch, arc, share, facing);
@@ -682,7 +728,7 @@ export class Game {
   }
 
   private dinner(): void {
-    this.cat.place(Feeder.eatAt.x, UPSTAIRS, Feeder.eatAt.d);
+    this.cat.place(Feeder.eatAt.x, TOP, Feeder.eatAt.d);
     this.setControls(false);
     this.enter("bursting");
   }
@@ -732,7 +778,7 @@ export class Game {
       this.sounds.crunch();
       this.scratch.set(
         (Math.random() - 0.5) * 9,
-        UPSTAIRS + 3 + Math.random() * 2.5,
+        TOP + 3 + Math.random() * 2.5,
         -FEEDER_D - 1 - Math.random() * 2,
       );
       this.fireworks.burst(this.scratch, {
@@ -813,6 +859,24 @@ export class Game {
       look.set(p.x, p.y + at, p.z);
       return;
     }
+    const wall = HOUSE.half - CAMERA.offWall;
+    if (this.phase === "woken") {
+      // Over the cat's shoulder, at the face looking down at it.
+      const {face} = this.sleeper;
+      const dx = p.x - face.x;
+      const dz = p.z - face.z;
+      const off = Math.max(0.1, Math.hypot(dx, dz));
+      const {d0, d1} = QUIET_ROOM;
+      const back = -p.z - (dz / off) * NOISE.away;
+      eye.set(
+        Math.max(-wall, Math.min(wall, p.x + (dx / off) * NOISE.away)),
+        p.y + NOISE.up,
+        -Math.max(d0 + 0.5, Math.min(d1 - 0.5, back)),
+      );
+      eye.y = this.clearOf(eye);
+      look.lerpVectors(p, face, 0.85);
+      return;
+    }
     let {yaw, pitch} = this.around;
     let away: number = CAMERA.away;
     const {view} = PIANO;
@@ -846,7 +910,6 @@ export class Game {
       from = this.pool.level;
       to = p.y + 0.6;
     }
-    const wall = HOUSE.half - CAMERA.offWall;
     eye.set(
       Math.max(-wall, Math.min(wall, x + sin * back)),
       from + up,
@@ -896,6 +959,12 @@ export class Game {
     const {d0, d1} = CANDLE_ROOM;
     this.sprinklers.group.visible = this.house.sees(d0, d1);
     this.sprinklers.render(this.time);
+    this.sleeper.group.visible = this.house.sees(QUIET_ROOM.d0, QUIET_ROOM.d1);
+    this.sleeper.render(dt, this.time);
+    this.hud.setNight(this.sleeper.dusk(-this.cat.position.z));
+    if (this.phase === "playing") {
+      this.hud.setNoise(this.sleeper.listening ? this.sleeper.noise : null);
+    }
     this.piano.render(dt, this.sprinklers.group.visible);
     this.dog.render(dt, -this.cat.position.z);
     this.puffs.update(dt);

@@ -30,12 +30,18 @@ kitchen and popcorn in the TV room that are there to be eaten. None of them are 
 cat alone and it sits down, and then it has a wash. Put it on the piano, or the stool, and it
 sits itself down and plays "The Entertainer" (Scott Joplin, 1902, so out of copyright).
 
+On the top floor somebody is asleep. Running, landing on bare boards, loose
+boards (look for the gaps and the nails) and rubber mice all make noise; rugs and the bed do not. Go
+slowly, or in short dashes. Fill the bar and they wake up: that is a life, and back
+to the door of the room.
+
 There are three secret passages, and nothing to show where. Push at one end (jump,
 for a picture) and the cat pops out of the other; go back in and it comes back:
 
 - the bedroom cupboard, and the kitchen drawing of two people
 - the spotty dog in the bathroom, and the curly dog in the TV room
-- the big television, from up on its stand, and the picture beyond the sprinklers
+- the big television, from up on its stand, and the picture on the landing just
+  beyond the sprinklers
 
 ## Commands
 
@@ -67,7 +73,7 @@ src/
   dog/             the same for the dog: body, face, rig
   entities/        the cat and the dog as things that move; mice, treats, cake,
                    popcorn, the television, the sprinklers, the piano, the
-                   feeder
+                   feeder, and whoever is asleep
   world/
     house.ts         the rooms, the furniture, and what is solid
     books.ts         the bookcase, and what a cat reads
@@ -105,9 +111,11 @@ Things that have to stay true, most of them because they once were not:
   with `k.box(...)` and made solid with `this.block(...)`, next to each other.
   Move one and move the other. Nothing may be drawn that can be walked
   through; only bubbles, rugs and spilt popcorn are left out on purpose.
-- **There are two floors.** Upstairs is `UPSTAIRS` high. A room gives its own
+- **There are three floors.** The upper two are `UPSTAIRS` and `TOP` high. A room gives its own
   height (`floor0`), and both the kit and `block` count from it; `TREATS`,
   `MICE` and movers are given in heights from the ground.
+- **A room added later says so** (`late`). Windows and pictures take turns along
+  the house, and without that every one after it would change places.
 - **A solid can be more than solid**: `climbs` (a curtain), `springs` (a
   mattress), `hurts` (a hob, a plug, small bricks), `shoves` (a vacuum).
 - **Heights and gaps are set against `CAT.jump`.** A jump clears 1.96 units and
