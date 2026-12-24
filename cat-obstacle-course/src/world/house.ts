@@ -281,6 +281,11 @@ export const BRIDGE = {
   top: 0.7,
 } as const;
 
+/** How far along the lava leaps over it: far enough apart to stop between. */
+export const SPITS: ReadonlyArray<number> = [17.4, 20.2, 23].map(
+  along => LAVA_ROOM.d0 + along,
+);
+
 /** The stacks on the table, by their middles. The near end is left clear to
  *  land on. */
 export const STACKS: ReadonlyArray<{x: number; d: number}> = [

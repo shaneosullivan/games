@@ -76,6 +76,8 @@ export class Tumble {
 
   private readonly stacks: Array<Stack>;
   private readonly whole = surface();
+  /** How far down each row has been trodden. */
+  private readonly sunk = STACKS.map(() => 0);
   private rows = 0;
   private stale = true;
   private readonly at = new THREE.Vector3();
@@ -163,6 +165,7 @@ export class Tumble {
         b.down = false;
       });
     }
+    this.sunk.fill(0);
     for (const s of this.solids) {
       s.y0 = s.y1 = -99;
     }
@@ -197,7 +200,42 @@ export class Tumble {
         }
       }
     }
+    this.bob(dt, cat);
     return hit;
+  }
+
+  /** It only floats. Down goes whatever the cat is on, and up comes what it is
+   *  not. */
+  private bob(dt: number, cat: THREE.Vector3): void {
+    this.solids.forEach((s, row) => {
+      if (s.y1 < 0) {
+        return;
+      }
+      const was = this.sunk[row];
+      const {half} = CAT;
+      const over =
+        cat.x + half > s.x0 &&
+        cat.x - half < s.x1 &&
+        cat.z + half > s.z0 &&
+        cat.z - half < s.z1 &&
+        cat.y > s.y1 - 0.05;
+      const full = TOP + BRIDGE.top;
+      let now = Math.max(0, was - TUMBLE.floats * dt);
+      if (over && cat.y < s.y1 + 0.05) {
+        now = was + TUMBLE.sinks * dt;
+      } else if (over) {
+        // Beside a higher one that the cat is on: up to its paws, and not
+        // through them.
+        now = Math.max(now, Math.min(was, full - cat.y));
+      }
+      const beside = Math.max(this.sunk[row - 1] ?? 0, this.sunk[row + 1] ?? 0);
+      now = Math.max(now, beside * TUMBLE.drags);
+      if (now !== was) {
+        this.sunk[row] = now;
+        s.y1 = full - now;
+        this.stale = true;
+      }
+    });
   }
 
   private knock(stack: Stack): void {
@@ -241,6 +279,9 @@ export class Tumble {
         const k = b.down ? 1 : Math.max(0, Math.min(1, raw));
         at.lerpVectors(b.from, b.to, k);
         at.y += TUMBLE.arc * 4 * k * (1 - k);
+        if (b.down) {
+          at.y -= this.sunk[row];
+        }
         face.setFromAxisAngle(this.up, b.turn + (b.lies - b.turn) * k);
         // Whole turns, so that it comes down the right way up.
         spin.setFromAxisAngle(b.axis, k * b.over * Math.PI * 2);

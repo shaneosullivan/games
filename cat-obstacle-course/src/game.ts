@@ -18,6 +18,7 @@ import {
   PEEK,
   PIANO,
   SCORCH,
+  SPIT,
   SPLASH,
   SPRINKLER,
   WEB,
@@ -32,6 +33,7 @@ import {Cat} from "./entities/cat";
 import {Cake, type Snack} from "./entities/cake";
 import {Sprinklers} from "./entities/sprinklers";
 import {Tripwires} from "./entities/tripwires";
+import {Spits} from "./entities/spits";
 import {Tumble} from "./entities/tumble";
 import {Webs} from "./entities/webs";
 import {Peek} from "./entities/peek";
@@ -126,6 +128,7 @@ export class Game {
   readonly webs = new Webs();
   readonly tripwires = new Tripwires();
   readonly tumble = new Tumble(this.house.dissolves);
+  readonly spits = new Spits();
   /** Seconds its tail will go on smoking; and to the next puff, and spark. */
   private smoking = 0;
   private puffIn = 0;
@@ -206,6 +209,7 @@ export class Game {
       this.webs.group,
       this.tripwires.group,
       this.tumble.mesh,
+      this.spits.group,
       this.peek.group,
       this.piano.group,
       this.puffs.mesh,
@@ -221,6 +225,16 @@ export class Game {
     this.sleeper.onSqueak = () => this.sounds.squeak();
     this.sleeper.onStir = () => this.sounds.mumble();
     this.dog.onBark = loud => this.sounds.bark(loud);
+    this.spits.onSplash = (at, up) => {
+      this.sounds.spout(up);
+      this.puffs.burst(at, {
+        color: [0xffd257, 0xff7a1a],
+        count: 9,
+        speed: 1.4,
+        lift: 2.4,
+        gravity: 9,
+      });
+    };
     this.tumble.onDown = at => {
       this.sounds.plop();
       this.puffs.burst(this.scratch.copy(at).setY(LAVA.level + 0.1), {
@@ -349,6 +363,7 @@ export class Game {
     this.webs.reset();
     this.tripwires.reset();
     this.tumble.reset();
+    this.spits.reset();
     this.smoking = 0;
     this.piano.reset();
     this.around.reset();
@@ -601,10 +616,30 @@ export class Game {
     if (tumble.built > built) {
       if (tumble.built === total) {
         this.sounds.win();
-        this.hud.say("You built a bridge!", "Quick, over it to the door!");
+        this.hud.say(
+          "You built a bridge!",
+          "Quick, before it sinks! Mind the jumping lava!",
+        );
       } else if (built === 0) {
         this.hud.say("Crash! A bit of a bridge!", "Knock over some more!");
       }
+    }
+    if (
+      this.spits.update(dt, at) &&
+      this.phase === "playing" &&
+      cat.soak(SPIT.push)
+    ) {
+      this.smoking = SCORCH.after;
+      this.sounds.sizzle();
+      this.puffs.burst(scratch.copy(at).setY(at.y + 0.8), {
+        color: [0xffd257, 0xff7a1a, 0x5b5250],
+        count: 20,
+        speed: 2.6,
+        lift: 2.5,
+        gravity: 9,
+      });
+      this.hud.say("Ouch! Jumping lava!", "Wait for it to go over, then run!");
+      this.loseLife();
     }
 
     this.smoking = Math.max(0, this.smoking - dt);
@@ -1231,7 +1266,10 @@ export class Game {
     const stored = this.house.sees(STORE_ROOM.d0, STORE_ROOM.d1);
     this.webs.group.visible = this.tripwires.group.visible = stored;
     this.tripwires.render(this.time);
-    this.tumble.mesh.visible = this.house.sees(LAVA_ROOM.d0, LAVA_ROOM.d1);
+    this.tumble.mesh.visible = this.spits.group.visible = this.house.sees(
+      LAVA_ROOM.d0,
+      LAVA_ROOM.d1,
+    );
     this.tumble.render();
     this.webs.render(dt, this.time);
     if (this.phase === "stuck") {

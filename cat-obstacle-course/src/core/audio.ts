@@ -259,6 +259,11 @@ export class Sounds {
     this.hiss(5200, 2600, 0.3, SOUND.web * 0.9, 0.03);
   }
 
+  /** A blob of lava, out of it or back in. */
+  spout(up: boolean): void {
+    this.tone("sine", up ? 130 : 260, up ? 300 : 90, 0.16, SOUND.splash * 0.5);
+  }
+
   /** Paws, on lava. */
   sizzle(): void {
     this.hiss(6500, 2400, 0.9, SOUND.splash * 0.7);

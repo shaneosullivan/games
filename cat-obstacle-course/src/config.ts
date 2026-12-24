@@ -475,6 +475,32 @@ export const TUMBLE = {
   further: 0.035,
   /** How high they are thrown. */
   arc: 1.7,
+  /** How fast a row goes down with a cat on it, and comes up again without.
+   *  Its top is 0.62 over the lava, so that is nearly three seconds of standing
+   *  still; running, a cat is off it in a seventh of one. */
+  sinks: 0.22,
+  floats: 0.5,
+  /** How much of that the rows either side go down with it. The step up to
+   *  them is never more than 0.28 then, which a cat can walk up: without, a
+   *  cat that stopped for a moment was down a hole. */
+  drags: 0.55,
+} as const;
+
+/** The blobs of lava that leap over the bridge. */
+export const SPIT = {
+  radius: 0.42,
+  /** Seconds it bubbles first, for a warning; that it is in the air; and from
+   *  the start of one turn to the next. */
+  bubbles: 1,
+  leaps: 1,
+  every: 3.6,
+  /** How far to each side it comes up, clear of the bridge's 1.68; and how
+   *  high it goes. Over the middle that is level with a cat's ears, so it is
+   *  no good ducking, but a good jump clears it. */
+  wide: 2.9,
+  high: 1.6,
+  /** How hard it knocks a cat back towards the table. */
+  push: 2.5,
 } as const;
 
 /** Lava is very hot, and a cat is out of it again before it has gone in. */
