@@ -1,10 +1,23 @@
 import * as THREE from "three";
-import {BALLS, BARBELL, DANGLES, HOUSE, SACK, WOBBLE} from "../config";
+import {
+  BALLS,
+  BARBELL,
+  BOOKS,
+  DANGLES,
+  LOGS,
+  HOUSE,
+  SACK,
+  WOBBLE,
+} from "../config";
 import {PALETTE as C, surface} from "../render/materials";
 import {underneath} from "../render/plain";
 import {softSpot} from "../render/spot";
 import {
   type Flight,
+  EAVES,
+  INK,
+  LAST_STAIRS,
+  LOG_PILE,
   GYM,
   HIGH_STAIRS,
   LOFT,
@@ -424,6 +437,193 @@ class Dangle extends Drifter {
     }
     this.dress(k);
     this.solid = solid(0, d, w, long, LOFT + top - 0.3, LOFT + top);
+  }
+}
+
+/** A book, open, flapping its covers to stay up. */
+class FlyingBook extends Drifter {
+  private readonly covers: Array<THREE.Group> = [];
+  private readonly all = new THREE.Group();
+
+  constructor(
+    private readonly nth: number,
+    colour: number,
+  ) {
+    super(INK.books[nth], BOOKS.swing, BOOKS.seconds, nth * 0.37);
+    const {w, long, top} = INK.book;
+    this.shade(w, long);
+    const k = new Kit();
+    k.of("cloth").box(0, 0, -0.34, 0.34, long, 0.14, colour, 0.05);
+    // The pages, which stay flat enough to stand on.
+    for (const side of [-1, 1]) {
+      k.of("paint").box(
+        (side * w) / 4,
+        0,
+        -0.2,
+        w / 2 - 0.04,
+        long - 0.16,
+        0.2,
+        0xfbf4df,
+        0.06,
+      );
+      for (let i = 0; i < 7; i++) {
+        const wide = i === 6 ? 0.6 : 1.1;
+        k.box(
+          side * 0.8 - (1.1 - wide) / 2,
+          0.85 - i * 0.28,
+          -0.002,
+          wide,
+          0.05,
+          0.008,
+          0xb9ac92,
+          0,
+        );
+      }
+    }
+    this.all.add(kitMesh(k));
+    for (const side of [-1, 1]) {
+      const c = new Kit();
+      c.of("cloth").box(
+        (side * w) / 4,
+        0,
+        -0.06,
+        w / 2 + 0.1,
+        long + 0.12,
+        0.1,
+        colour,
+        0.04,
+      );
+      for (const end of [-1, 1]) {
+        c.of("metal").box(
+          side * (w / 2 - 0.1),
+          (end * long) / 2,
+          -0.08,
+          0.34,
+          0.3,
+          0.14,
+          C.gold,
+          0.03,
+        );
+      }
+      const cover = new THREE.Group();
+      cover.add(kitMesh(c));
+      cover.position.set(side * 0.12, -0.24, 0);
+      this.covers.push(cover);
+      this.all.add(cover);
+    }
+    this.all.position.y = EAVES + top;
+    this.group.add(this.all);
+    this.solid = solid(0, this.d, w, long, EAVES + top - 0.3, EAVES + top);
+  }
+
+  protected override animate(time: number): void {
+    const beat = Math.sin(time * BOOKS.flaps + this.nth * 2);
+    this.covers.forEach((cover, i) => {
+      // Down from where the pages are, never up through them.
+      const down = BOOKS.flap * (0.5 + 0.5 * beat);
+      cover.rotation.z = i ? -down : down;
+    });
+    this.all.rotation.z = Math.sin(time * 1.3 + this.nth) * 0.025;
+  }
+}
+
+/** A log that has got away from the pile, and rolls the length of the room. */
+class LooseLog extends Mover {
+  private readonly log = new THREE.Group();
+  private readonly was = new THREE.Vector3();
+  private size = 0;
+
+  constructor(
+    private readonly phase: number,
+    side: number,
+  ) {
+    super(LOG_PILE.from);
+    this.x = side * LOGS.off;
+    this.wide = LOGS.wide;
+    const k = new Kit();
+    const r = LOGS.radius;
+    const round = (
+      size: number,
+      long: number,
+      x: number,
+    ): THREE.BufferGeometry => {
+      const geo = new THREE.CylinderGeometry(size, size, long, 18);
+      geo.rotateZ(Math.PI / 2);
+      geo.translate(x, 0, 0);
+      return geo;
+    };
+    const long = LOGS.wide * 2;
+    k.of("wood").add(round(r, long, 0), 0x7b5233);
+    for (const end of [-1, 1]) {
+      const x = (end * long) / 2;
+      k.of("paint").add(round(r * 0.9, 0.02, x + end * 0.012), 0xe3bd85);
+      k.add(round(r * 0.55, 0.02, x + end * 0.02), 0xc99a62);
+      k.add(round(r * 0.42, 0.02, x + end * 0.028), 0xe3bd85);
+    }
+    // Moss and the stubs of twigs, so that it can be seen to turn.
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4;
+      const x = -long / 2 + 0.5 + i * 0.66;
+      const y = Math.sin(a) * r * 0.93;
+      const z = Math.cos(a) * r * 0.93;
+      if (i % 3 === 1) {
+        k.of("wood").ball(x, z, y, 0.1, 0.12, 0.12, 0x5c3a22);
+      } else {
+        k.of("wool").ball(
+          x,
+          z,
+          y,
+          0.42,
+          0.12,
+          0.12,
+          i % 2 ? 0x7f9a3f : 0x6c8a3a,
+        );
+      }
+    }
+    this.log.add(kitMesh(k));
+    this.log.position.y = r;
+    const spot = softSpot(long + 0.6, 1.4);
+    spot.position.y = 0.07;
+    underneath(spot);
+    this.group.add(this.log, spot);
+  }
+
+  protected at(): number {
+    return this.x;
+  }
+
+  override reset(time: number): void {
+    this.step(time);
+    this.was.set(this.x, this.y, -this.d);
+  }
+
+  override step(time: number): void {
+    this.was.set(this.x, this.y, -this.d);
+    const {from, to, rows} = LOG_PILE;
+    const lap = (from - to) / LOGS.speed;
+    const t = (((time / lap + this.phase) % 1) + 1) % 1;
+    const secs = t * lap;
+    this.d = from - secs * LOGS.speed;
+    // Off the front of the pile, and down.
+    const fall = Math.min(1, secs / LOGS.drops);
+    this.y = EAVES + rows[0].top * (1 - fall * fall);
+    this.size = Math.max(0, Math.min(1, secs * 5, (lap - secs) * 4));
+    this.radius = this.size > 0.9 ? LOGS.radius : 0;
+    if (Math.abs(this.was.z + this.d) > 1) {
+      this.was.set(this.x, this.y, -this.d);
+    }
+  }
+
+  override render(alpha: number): void {
+    const p = this.group.position;
+    p.set(this.x, this.y, -this.d);
+    p.lerpVectors(this.was, p.clone(), alpha);
+    this.log.rotation.x = -this.d / LOGS.radius;
+    this.group.scale.set(
+      1,
+      Math.max(0.001, this.size),
+      Math.max(0.001, this.size),
+    );
   }
 }
 
@@ -895,6 +1095,13 @@ export function makeMovers(dissolves: THREE.Material): Array<Mover> {
     new Bottle(NURSERY.d0 + 10, 2.8, 0.4, C.teal),
     new Dangle(NURSERY.dangles[0], 0, true),
     new Dangle(NURSERY.dangles[1], 0.5, false),
+    new Bouncer(0.15, C.orange, C.purple, LAST_STAIRS),
+    new FlyingBook(0, C.red),
+    new FlyingBook(1, C.blue),
+    new FlyingBook(2, C.greenDark),
+    new LooseLog(0, 1),
+    new LooseLog(1 / 3, -1),
+    new LooseLog(2 / 3, 1),
     new StretchBall(0, C.pink),
     new StretchBall(1, C.purple),
     new StretchBall(2, C.green),

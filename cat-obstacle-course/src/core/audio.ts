@@ -333,6 +333,33 @@ export class Sounds {
     });
   }
 
+  /** Tick, and tock. */
+  tick(tock: boolean): void {
+    const hz = tock ? 760 : 1020;
+    this.tone("square", hz, hz * 0.7, 0.045, SOUND.chime * 0.45);
+    this.hiss(3000, 1800, 0.03, SOUND.pop * 0.8);
+  }
+
+  /** A big drum, or a smaller one. */
+  drum(nth: number): void {
+    const hz = 82 + nth * 26;
+    this.tone("sine", hz * 1.9, hz, 0.4, SOUND.boom * 0.8);
+    this.hiss(900, 300, 0.1, SOUND.boom * 0.35);
+  }
+
+  /** One note of the tune, with a chord's worth between them. */
+  key(nth: number): void {
+    const hz = [392, 494, 587, 784][nth % 4];
+    this.tone("triangle", hz, hz, 0.6, SOUND.chime);
+    this.tone("sine", hz * 2, hz * 2, 0.35, SOUND.chime * 0.4);
+  }
+
+  /** Not that one. */
+  wrong(): void {
+    this.tone("triangle", 220, 175, 0.28, SOUND.chime * 0.8, 0.18);
+    this.tone("triangle", 175, 140, 0.34, SOUND.chime * 0.8, 0.42);
+  }
+
   pop(): void {
     this.tone("sine", 700, 1900, 0.06, SOUND.pop);
     this.hiss(3800, 2600, 0.05, SOUND.pop * 0.6);

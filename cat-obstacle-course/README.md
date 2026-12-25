@@ -4,8 +4,8 @@ It is dinner time, and the bowl is on the other side of the house. Get the cat
 there: over the bed, past the robot vacuums, across the flooded kitchen, over
 the bath on rubber ducks, over a wall of toy bricks, up the stairs, along the
 roof beams above a very friendly puppy, through the TV room, between the
-sprinklers in the candle room, round a maze with a cucumber after it, and through
-the gym on the fourth floor.
+sprinklers in the candle room, round a maze with a cucumber after it, through
+the gym on the fourth floor, and out of a library by a secret door on the fifth.
 
 A touch-native 3D web game. TypeScript + Three.js + Vite, built to one
 self-contained `index.html` and published by the gallery in the repo root.
@@ -96,7 +96,7 @@ in one, and it costs a life, and the paws it slopped over go on steaming. Nobody
 cleared up, so the mugs are all over the place and there are spoons, tea bags and biscuits on
 the floor. There is always a way between; the mugs steam a little, and the fishy treats are on the way.
 
-Last comes the nursery. Milk has been spilt all over the first part of it, which is as slippery
+Then comes the nursery. Milk has been spilt all over the first part of it, which is as slippery
 as the gym floor and leaves white paw prints behind the cat, and two bottles are still rolling
 about: being rolled into is a life. The saucer by the wall is for the cat, and gives a life back.
 Then there is a baby, who crawls after the cat to give it a cuddle. That only costs three seconds,
@@ -105,6 +105,25 @@ first and it falls asleep for a bit. Behind it a whale blows bubbles, and poppin
 gives a life back too; and standing on the box in the corner winds it up, until the mouse in it
 throws the cat as high as the mobile. Otherwise, at the far end, go up the blocks, along
 the moon and the cloud that hang from the mobile, and over the chest of drawers.
+
+Up on the fifth floor there are three rooms before the feeder.
+
+The library has a bottle of ink tipped over in it, too wide to jump. Magic books flap about over
+it: ride on one, and jump to the next. Falling in is a life, and inky paw prints for a while. There
+looks to be no way out at the other end, but the bookcase is a door. Climb the piles of big
+books to the golden one and it swings open.
+
+The log room keeps the wood for the fires. Logs come rolling down it, one on the left and then one
+on the right: jump them or go round. Climb over the pile they come from, creep through the hollow
+log in the stack behind, and cross the hot coals on the tree stumps. The fire roars, and a second
+later spits a spark across the middle of the coals. Coals and sparks each cost a life, and a smoking
+bottom, and put the cat back on the stump it was on.
+
+In the music room a big metronome ticks its arm along the floor, to be jumped over. A
+drum throws the cat up on top of the loudspeakers. Behind them are four big keys: watch which light
+up and step on the same ones in the same order, two of them, then three, then four, and the curtain
+opens. A wrong one costs nothing. It just plays again, as it does if nobody has done anything for a
+while.
 
 There are secret passages, and nothing to show where. Push at one (jump, for a
 picture, a window or anything on the top floor) and the cat pops out somewhere

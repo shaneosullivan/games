@@ -11,7 +11,8 @@ import {
   texture,
   waterMaterial,
 } from "../render/materials";
-import {books} from "./books";
+import {books, MORE_SHELVES} from "./books";
+import {library, logRoom, musicRoom} from "./fifth";
 import {groundLight} from "./ground";
 import {BY_FEEDER, hang, PICTURES} from "./pictures";
 import {Kit, solid, type Solid} from "./kit";
@@ -74,6 +75,7 @@ export interface Room {
 export const UPSTAIRS = 6;
 export const TOP = 12;
 export const LOFT = 18;
+export const EAVES = 24;
 
 /** A staircase: `first` is where the bottom step starts. Each step is too
  *  high to walk up, so every one is a jump. */
@@ -613,6 +615,135 @@ export const NURSERY = {
   drawers: {d0: TEA_ROOM.d1 + 31.6, d1: TEA_ROOM.d1 + 33.4, top: 4.4},
 } as const;
 
+/** Up to the fifth floor, which is the last. */
+export const LAST_STAIRS: Flight = {
+  base: LOFT,
+  carpet: C.purple,
+  d0: NURSERY.d1,
+  d1: NURSERY.d1 + 16,
+  first: NURSERY.d1 + 4,
+  deep: 1.5,
+  count: 8,
+  rise: (EAVES - LOFT) / 8,
+};
+
+/** Spilt ink with books flying about over it, and then a bookcase right across
+ *  that is really a door. */
+export const LIBRARY = {d0: LAST_STAIRS.d1, d1: LAST_STAIRS.d1 + 44} as const;
+
+/** No cat can jump over it. A running jump goes 4.7, and the books are 4.2
+ *  apart: one from the middle of the last comes down on the next. */
+export const INK = {
+  d0: LIBRARY.d0 + 9,
+  d1: LIBRARY.d0 + 23.4,
+  books: [12.6, 16.8, 21].map(along => LIBRARY.d0 + along),
+  book: {w: 3.2, long: 2.6, top: 0.55},
+} as const;
+
+/** The way up to the golden book, on the left. */
+export const BIG_BOOKS = [
+  {x: -4.4, d: LIBRARY.d0 + 26.9, w: 3.2, long: 2.6, top: 1.35},
+  {x: -5.1, d: LIBRARY.d0 + 30, w: 3.4, long: 2.8, top: 2.6},
+  {x: -5.4, d: LIBRARY.d0 + 34, w: 3, long: 4.4, top: 3.7},
+] as const;
+export const GOLDEN = {x: -5.6, d: LIBRARY.d0 + 35, y: 3.7} as const;
+
+/** The bookcase, and the part of it that swings. */
+export const SECRET = {
+  x: 0,
+  d: LIBRARY.d0 + 38.6,
+  w: 3,
+  depth: 1,
+  // A cat on top of the books can get its paws to 6.01.
+  high: 6.5,
+  tall: 3.5,
+} as const;
+
+/** Wood for the fires: some rolling, a pile to get over, a stack to get
+ *  through, and what is still burning. */
+export const LOG_ROOM = {d0: LIBRARY.d1, d1: LIBRARY.d1 + 47} as const;
+
+/** Across the room, in three rows two logs deep, one above another. */
+export const LOG_PILE = {
+  r: 0.47,
+  rows: [
+    {d: LOG_ROOM.d0 + 16.6, top: 0.94},
+    {d: LOG_ROOM.d0 + 18.48, top: 1.88},
+    {d: LOG_ROOM.d0 + 20.36, top: 0.94},
+  ],
+  /** Where the loose ones come from, and get to. */
+  from: LOG_ROOM.d0 + 15.2,
+  to: LOG_ROOM.d0 + 2.6,
+} as const;
+
+/** The stack, and the log in it that a cat fits through. */
+export const HOLLOW = {
+  x: -3,
+  r: 0.98,
+  d: LOG_ROOM.d0 + 26.6,
+  long: 3.4,
+  high: 5,
+} as const;
+
+/** Glowing, right across. The stumps are set out as the flying books are. */
+export const COALS = {
+  d0: LOG_ROOM.d0 + 31.4,
+  d1: LOG_ROOM.d0 + 41.8,
+  r: 1.4,
+  top: 0.55,
+  stumps: [
+    {x: -2.2, along: 35},
+    {x: 3.2, along: 35},
+    {x: 0.4, along: 39.2},
+    {x: 5, along: 39.2},
+  ].map(({x, along}) => ({x, d: LOG_ROOM.d0 + along})),
+  /** What it spits, and between which it does. */
+  spits: [LOG_ROOM.d0 + 37.1],
+} as const;
+export const HEARTH = {
+  d: LOG_ROOM.d0 + 37,
+  w: 5.6,
+  open: 2.9,
+  high: 4.2,
+  deep: 1.2,
+} as const;
+
+/** The music room: a metronome lying down, drums to bounce on, and a tune. */
+export const MUSIC_ROOM = {d0: LOG_ROOM.d1, d1: LOG_ROOM.d1 + 44} as const;
+
+/** `d` is what its arm turns about. */
+export const METRONOME = {
+  d: MUSIC_ROOM.d0 + 12.4,
+  w: 2.6,
+  long: 3,
+  high: 1.1,
+} as const;
+export const DRUMS = {
+  xs: [-4.2, 0, 4.2],
+  d: MUSIC_ROOM.d0 + 21,
+  r: 1.5,
+  top: 0.9,
+} as const;
+
+/** Far too high for a cat that has not been on a drum; and a step down. */
+export const AMPS = {
+  d0: MUSIC_ROOM.d0 + 24.2,
+  d1: MUSIC_ROOM.d0 + 26.2,
+  d2: MUSIC_ROOM.d0 + 28.2,
+  top: 4.4,
+  step: 2.2,
+} as const;
+
+/** The keys to copy a tune on. There is room to walk between any two of them,
+ *  and along in front. */
+export const KEYS = {
+  xs: [-5.1, -1.7, 1.7, 5.1],
+  d: MUSIC_ROOM.d0 + 33.8,
+  w: 2.1,
+  long: 2.4,
+} as const;
+export const CURTAIN = {d: MUSIC_ROOM.d0 + 37.6, high: 6} as const;
+
 /** All the floor the baby is allowed. */
 export const PLAY_MAT = {
   d0: NURSERY.d0 + 14.4,
@@ -678,8 +809,8 @@ const LETTERS: Record<string, ReadonlyArray<string>> = {
 
 /** The last room of all. */
 export const CAT_CORNER = {
-  d0: NURSERY.d1,
-  d1: NURSERY.d1 + 12,
+  d0: MUSIC_ROOM.d1,
+  d1: MUSIC_ROOM.d1 + 12,
 } as const;
 
 export const DOG_BED = {x: 3.6, d: 133.6, top: 0.2} as const;
@@ -962,6 +1093,67 @@ export const ROOMS: ReadonlyArray<Room> = [
     hangs: [NURSERY.d0 + 5, NURSERY.d0 + 13.4, NURSERY.d0 + 27],
   },
   {
+    name: "The very last stairs",
+    hint: "All the way up to the fifth floor!",
+    d0: LAST_STAIRS.d0,
+    d1: LAST_STAIRS.d1,
+    doorX: 0,
+    wall: 0xcdb6e6,
+    skirting: C.white,
+    floor: [0xb58a5c, 0xaa7f52],
+    tiles: "boards",
+    curtain: [0x7d56b5, 0x9470c9],
+    floor0: LOFT,
+    late: 20,
+    hangs: [LAST_STAIRS.d0 + 2, LAST_STAIRS.d0 + 12],
+  },
+  {
+    name: "The library",
+    hint: "Don't step in the ink! Ride on the magic books!",
+    d0: LIBRARY.d0,
+    d1: LIBRARY.d1,
+    doorX: 2.5,
+    wall: 0x5f8a78,
+    skirting: 0x4d2c18,
+    floor: [0x9a6840, 0x8f5f39],
+    tiles: "boards",
+    curtain: [0x8c2f39, 0xa03c47],
+    floor0: EAVES,
+    late: 21,
+    hangs: [LIBRARY.d0 + 6.6, LIBRARY.d0 + 28.4],
+  },
+  {
+    name: "The log room",
+    hint: "Logs for the fire! Jump the ones that roll!",
+    d0: LOG_ROOM.d0,
+    d1: LOG_ROOM.d1,
+    doorX: -3,
+    wall: 0xd9b382,
+    skirting: 0x5c3a22,
+    floor: [0x8a8f98, 0x7e838d],
+    tiles: "tiles",
+    curtain: [0xb5482f, 0xc65a3e],
+    floor0: EAVES,
+    late: 22,
+    // Not over the fire, nor behind the firewood.
+    hangs: [LOG_ROOM.d0 + 6, LOG_ROOM.d0 + 13, LOG_ROOM.d0 + 44],
+  },
+  {
+    name: "The music room",
+    hint: "Tick, tock! Jump over the metronome's arm!",
+    d0: MUSIC_ROOM.d0,
+    d1: MUSIC_ROOM.d1,
+    doorX: 0,
+    wall: 0x8aa4e0,
+    skirting: C.white,
+    floor: [0xd9b27c, 0xd0a870],
+    tiles: "boards",
+    curtain: [0xf2b52c, 0xf5c860],
+    floor0: EAVES,
+    late: 23,
+    hangs: [MUSIC_ROOM.d0 + 9, MUSIC_ROOM.d0 + 31.5],
+  },
+  {
     name: "The cat corner",
     hint: "There it is! Dinner!",
     d0: CAT_CORNER.d0,
@@ -972,7 +1164,7 @@ export const ROOMS: ReadonlyArray<Room> = [
     floor: [0xb9824c, 0xab7541],
     tiles: "boards",
     curtain: [0xd98a2b, 0xe59a3c],
-    floor0: LOFT,
+    floor0: EAVES,
   },
 ];
 
@@ -985,7 +1177,7 @@ const FIRST_D = -1.5;
 /** One place in this many has a real picture in it, so that they turn up all
  *  through the house and not all at once. */
 const PICTURE_EVERY = 3;
-const FLIGHTS = [STAIRS, MORE_STAIRS, HIGH_STAIRS];
+const FLIGHTS = [STAIRS, MORE_STAIRS, HIGH_STAIRS, LAST_STAIRS];
 
 /** Fishy treats: x, d, and how high the floor under them is. A row of them is
  *  also the hint for which way to go. */
@@ -1063,6 +1255,14 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   // The nursery: on the dry side of the milk, and up on the drawers.
   [-4, NURSERY.d0 + 8, LOFT],
   [1.2, NURSERY.drawers.d0 + 0.9, LOFT + NURSERY.drawers.top],
+  // The fifth floor.
+  [2, LIBRARY.d0 + 4.6, EAVES],
+  [5.4, LIBRARY.d0 + 35.6, EAVES],
+  [4.4, LOG_ROOM.d0 + 18.48, EAVES + 1.88],
+  [HOLLOW.x, HOLLOW.d, EAVES],
+  [5, LOG_ROOM.d0 + 39.2, EAVES + COALS.top],
+  [-3, (AMPS.d0 + AMPS.d1) / 2, EAVES + AMPS.top],
+  [-5, MUSIC_ROOM.d0 + 41.5, EAVES],
 ];
 
 /** How dry the cat has to be to be standing in it. */
@@ -1097,7 +1297,9 @@ export const MICE: ReadonlyArray<{
   {x: 0, d0: 154.6, d1: 165.5, y: UPSTAIRS},
   {x: -4, d0: STORE_ROOM.d0 + 11.2, d1: STORE_ROOM.d0 + 13.6, y: TOP},
   {x: 3, d0: GYM.d0 + 44.4, d1: GYM.d1 - 0.6, y: LOFT},
-  {x: 3, d0: CAT_CORNER.d0 + 0.5, d1: FEEDER_D - 1, y: LOFT},
+  {x: 3, d0: CAT_CORNER.d0 + 0.5, d1: FEEDER_D - 1, y: EAVES},
+  {x: 3.4, d0: LIBRARY.d0 + 25, d1: LIBRARY.d0 + 36.4, y: EAVES},
+  {x: 4.6, d0: MUSIC_ROOM.d0 + 5, d1: MUSIC_ROOM.d0 + 15, y: EAVES},
 ];
 
 const POOL_SIDE = 0x4f9dbb;
@@ -1150,8 +1352,15 @@ interface DoorWall {
   shown: number;
 }
 
+/** Titles have to go when the books behind them do. */
+const letters = (): NearFade<THREE.MeshStandardMaterial> =>
+  fadeInFront(
+    new THREE.MeshStandardMaterial({roughness: 0.7, depthWrite: false}),
+    {band: 1.2, cutoff: 0.05, cacheKey: "cat-lettering"},
+  );
+
 /**
- * The house: sixteen rooms one behind the other, open at the top like a doll's
+ * The house: two dozen rooms one behind the other, open at the top like a doll's
  * house, with the furniture that makes the course.
  */
 export class House {
@@ -1163,10 +1372,14 @@ export class House {
   readonly panes: Array<Hung> = [];
 
   private readonly fade: NearFade<THREE.MeshStandardMaterial>;
-  private readonly lettering: NearFade<THREE.MeshStandardMaterial>;
+  private readonly lettering = letters();
+  private readonly letterings = [this.lettering];
   private readonly doorWalls: Array<DoorWall> = [];
   /** The climbing wall, on its own so that it can get out of the way. */
   private cliff: THREE.Mesh | null = null;
+  /** Other things as tall, that do the same. The bookcase is the first. */
+  private readonly asides: Array<{mesh: THREE.Mesh; d0: number; d1: number}> =
+    [];
   /** For furniture that is not in the way. Whatever can be seen through has to
    *  be drawn back to front, every pixel of it, even what ends up hidden. */
   private readonly solid = surface();
@@ -1186,11 +1399,6 @@ export class House {
         cacheKey: "cat-furniture",
         spareBelow: CAMERA.underfoot,
       },
-    );
-    // The titles have to go when the books behind them do.
-    this.lettering = fadeInFront(
-      new THREE.MeshStandardMaterial({roughness: 0.7, depthWrite: false}),
-      {band: 1.2, cutoff: 0.05, cacheKey: "cat-lettering"},
     );
     // After the fade, which would otherwise be written over.
     texture(this.fade.material);
@@ -1216,6 +1424,10 @@ export class House {
       this.gym,
       this.teaRoom,
       this.nursery,
+      this.lastStairs,
+      this.library,
+      this.logRoom,
+      this.musicRoom,
       this.catCorner,
     ];
     rooms.forEach((furnish, i) => {
@@ -1235,7 +1447,8 @@ export class House {
       [ROOMS[0].d0, STAIRS.first, 0],
       [ATTIC.d0, MORE_STAIRS.first, UPSTAIRS],
       [QUIET_ROOM.d0, HIGH_STAIRS.first, TOP],
-      [GYM.d0, ROOMS[ROOMS.length - 1].d1, LOFT],
+      [GYM.d0, LAST_STAIRS.first, LOFT],
+      [LIBRARY.d0, ROOMS[ROOMS.length - 1].d1, EAVES],
     ]) {
       this.group.add(
         groundLight(
@@ -3490,6 +3703,57 @@ export class House {
     this.flight(k, HIGH_STAIRS);
   }
 
+  private lastStairs(k: Kit): void {
+    this.flight(k, LAST_STAIRS);
+  }
+
+  /** `block`, for the rooms in fifth.ts. */
+  private readonly put = (...it: Parameters<House["block"]>): Solid => {
+    this.block(...it);
+    return this.solids[this.solids.length - 1];
+  };
+
+  private library(k: Kit): void {
+    const tall = new Kit(k.lift);
+    library(k, tall, this.put);
+    const {d, depth, w, x} = SECRET;
+    const wide = HOUSE.half - w / 2;
+    const words: Array<THREE.Mesh> = [];
+    for (const side of [-1, 1]) {
+      const mine = MORE_SHELVES[side > 0 ? 1 : 0];
+      const at = x + side * (w / 2 + wide / 2);
+      const titles = letters();
+      this.letterings.push(titles);
+      words.push(books(tall, at, d - depth / 2 - 0.1, titles.material, mine));
+    }
+    this.aside(tall, d - depth / 2, d + depth / 2).add(...words);
+  }
+
+  private logRoom(k: Kit): void {
+    const tall = new Kit(k.lift);
+    logRoom(k, tall, this.put);
+    const {d, long} = HOLLOW;
+    this.aside(tall, d - long / 2, d + long / 2);
+  }
+
+  private musicRoom(k: Kit): void {
+    const tall = new Kit(k.lift);
+    musicRoom(k, tall, this.put);
+    this.aside(tall, AMPS.d0, AMPS.d1);
+  }
+
+  private aside(k: Kit, d0: number, d1: number): THREE.Mesh {
+    const mesh = k.mesh(this.fade.material);
+    this.asides.push({mesh, d0, d1});
+    this.group.add(mesh);
+    return mesh;
+  }
+
+  /** Whether the bookcase that is a door is being drawn. */
+  get shelved(): boolean {
+    return this.asides[0].mesh.visible;
+  }
+
   /** What stays where it is. The rest is in entities/gym.ts. */
   private gym(k: Kit): void {
     const at = (along: number): number => GYM.d0 + along;
@@ -4272,7 +4536,9 @@ export class House {
     const from = Math.min(d + 0.4, -eye.z - 0.6);
     const to = Math.max(d + 0.4, -eye.z + 0.6);
     this.fade.setFocus(eye, cat, CAMERA.clearRadius);
-    this.lettering.setFocus(eye, cat, CAMERA.clearRadius);
+    for (const titles of this.letterings) {
+      titles.setFocus(eye, cat, CAMERA.clearRadius);
+    }
     for (const wall of this.doorWalls) {
       const want = wall.d > from && wall.d < to ? 0 : 1;
       const step = dt / HOUSE.wallFade;
@@ -4308,6 +4574,12 @@ export class House {
     const over = CRAG.d1 + 0.7;
     this.cliff!.visible =
       this.sees(CRAG.d0, CRAG.d1) && !(d > over && -eye.z < over);
+    for (const {mesh, d0, d1} of this.asides) {
+      const past = d1 + 0.5;
+      mesh.visible = this.sees(d0, d1) && !(d > past && -eye.z < past);
+      mesh.material =
+        d1 > from - 1 && d0 < to + 1 ? this.fade.material : this.solid;
+    }
   }
 
   /** How far each way can be seen: past there, no two doorways line up. */
@@ -4370,6 +4642,7 @@ export class House {
       return LAVA.bed;
     }
     const floors = [
+      [LIBRARY.d0, EAVES],
       [GYM.d0, LOFT],
       [QUIET_ROOM.d0, TOP],
       [ATTIC.d0, UPSTAIRS],

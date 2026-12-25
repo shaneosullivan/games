@@ -37,6 +37,71 @@ const SHELVES: ReadonlyArray<ReadonlyArray<string>> = [
   ],
 ];
 
+/** And in the library, where there are two cases of them. */
+export const MORE_SHELVES: ReadonlyArray<ReadonlyArray<ReadonlyArray<string>>> =
+  [
+    [
+      [
+        "Charlie|& the|Catnip|Factory",
+        "Paw-|dington",
+        "The|Gruffa-|purr",
+        "Black|Mewty",
+        "Peter|Paw",
+      ],
+      [
+        "James|& the|Giant|Perch",
+        "Alice in|Wonder-|nap",
+        "Sherlock|Hisses",
+        "The|Hob-|kit",
+        "Oliver|Twitch",
+      ],
+      [
+        "Around|the House|in 80|Naps",
+        "Treasure|Tin",
+        "The|Jungle|Kit",
+        "The BFG:|Big Furry|Ginger",
+        "Heidi|& Go|Seek",
+      ],
+      [
+        "Green|Eggs|& Tuna",
+        "Franken-|feline",
+        "The Three|Mewska-|teers",
+        "Robinson|Mewsoe",
+        "Stuart|Little?|Yum!",
+      ],
+    ],
+    [
+      [
+        "The Tale|of Peter|Tabby",
+        "Dr|Do-|Litter",
+        "Mary|Pawpins",
+        "The|Railway|Kittens",
+        "Pippi|Long-|whisker",
+      ],
+      [
+        "Five Go|to the|Fridge",
+        "The|Borrowed|Slipper",
+        "Swallows|& Ama-|yawns",
+        "The Little|Prince-|ss Puss",
+        "Purrcy|Jackson",
+      ],
+      [
+        "Journey|to the|Top of the|Curtains",
+        "Don|Cat-|xote",
+        "The Call|of the|Dinner",
+        "Great|Eggs-|pectations",
+        "White|Fangs",
+      ],
+      [
+        "How the|Kitten|Stole the|Tinsel",
+        "The|Iron|Mew",
+        "Goose-|bumps|& Fluff",
+        "The Cat|in the|Box",
+        "The End|of my|Tail",
+      ],
+    ],
+  ];
+
 /** Five fat books to a shelf and not nine thin ones: they have to be read from
  *  across the room, the right way up, by somebody new to reading. */
 const BOOK = {
@@ -75,12 +140,13 @@ export function books(
   x: number,
   d: number,
   material: THREE.MeshStandardMaterial,
+  shelves = SHELVES,
 ): THREE.Mesh {
-  const across = SHELVES[0].length;
+  const across = shelves[0].length;
   const canvas = document.createElement("canvas");
   const cellH = Math.round((SPINE * Math.max(...BOOK.tall)) / BOOK.width);
   canvas.width = SPINE * across;
-  canvas.height = cellH * SHELVES.length;
+  canvas.height = cellH * shelves.length;
   const g = canvas.getContext("2d");
   if (!g) {
     throw new Error("no 2d context for the books");
@@ -89,8 +155,8 @@ export function books(
   const at: Array<number> = [];
   const uv: Array<number> = [];
   const normal: Array<number> = [];
-  SHELVES.forEach((titles, row) => {
-    const y = SHELF.bottom + (SHELVES.length - 1 - row) * SHELF.pitch;
+  shelves.forEach((titles, row) => {
+    const y = SHELF.bottom + (shelves.length - 1 - row) * SHELF.pitch;
     titles.forEach((title, i) => {
       const tall = BOOK.tall[(i + row * 2) % BOOK.tall.length];
       const bx = x + (i - (across - 1) / 2) * BOOK.pitch;
@@ -104,10 +170,11 @@ export function books(
 
       const [x0, x1] = [bx - BOOK.width / 2, bx + BOOK.width / 2];
       const z = -d + BOOK.depth / 2 + BOOK.proud;
+      const y0 = kit.lift + y;
       const [u0, u1] = [px / canvas.width, (px + SPINE) / canvas.width];
       const [v0, v1] = [1 - (py + h) / canvas.height, 1 - py / canvas.height];
-      at.push(x0, y, z, x1, y, z, x1, y + tall, z);
-      at.push(x0, y, z, x1, y + tall, z, x0, y + tall, z);
+      at.push(x0, y0, z, x1, y0, z, x1, y0 + tall, z);
+      at.push(x0, y0, z, x1, y0 + tall, z, x0, y0 + tall, z);
       uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
       for (let n = 0; n < 6; n++) {
         normal.push(0, 0, 1);
@@ -127,6 +194,9 @@ export function books(
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
+  // After the books, however far off the middle of the furniture they are in
+  // may be: they would be painted over it.
+  mesh.renderOrder = 1;
   return mesh;
 }
 

@@ -13,6 +13,7 @@ import {
   CAMERA,
   CHOOSING,
   DOG,
+  DRUM,
   FEEDER,
   HOUSE,
   JACK,
@@ -42,6 +43,9 @@ import {GameLoop} from "./core/loop";
 import {Baby} from "./entities/baby";
 import {Cafe} from "./entities/cafe";
 import {Toys} from "./entities/toys";
+import {Library} from "./entities/library";
+import {Embers} from "./entities/embers";
+import {Band, LIT} from "./entities/band";
 import {Milk} from "./entities/nursery";
 import {Cat} from "./entities/cat";
 import {Maze, type MazeNews, type Who} from "./entities/maze";
@@ -87,7 +91,13 @@ import {
   NURSERY,
   PLAY_MAT,
   TEA_ROOM,
+  EAVES,
+  INK,
+  LIBRARY,
+  LOG_ROOM,
   LOFT,
+  MUSIC_ROOM,
+  SECRET,
   LAUNDRY,
   LAVA,
   LAVA_ROOM,
@@ -175,10 +185,18 @@ export class Game {
   readonly milk = new Milk();
   readonly baby = new Baby();
   readonly toys = new Toys();
+  readonly library = new Library();
+  readonly embers = new Embers();
+  readonly band = new Band();
   readonly gym = new Gym();
   readonly maze = new Maze(this.dog);
   /** Seconds its tail will go on smoking; and to the next puff, and spark. */
   private smoking = 0;
+  /** Whether that is what it jumped out of; whether a spark has just hit it;
+   *  and whether it has been told about the golden book. */
+  private hot = true;
+  private singed = false;
+  private told = false;
   /** Seconds to the next puff off a paw, and off the floor. */
   private steamIn = 0;
   private whiffIn = 0;
@@ -244,6 +262,8 @@ export class Game {
       ...this.maze.solids,
       ...this.gym.solids,
       ...this.toys.solids,
+      ...this.library.solids,
+      ...this.band.solids,
       this.feeder.solid,
       this.cake.solid,
     ];
@@ -282,6 +302,9 @@ export class Game {
       this.milk.group,
       this.baby.group,
       this.toys.group,
+      this.library.group,
+      this.embers.group,
+      this.band.group,
       this.maze.group,
       this.peek.group,
       this.piano.group,
@@ -324,6 +347,7 @@ export class Game {
       });
       this.hud.say("BOING!", "Steer to the moon!");
     };
+    this.upstairs();
     this.dog.onBark = loud => this.sounds.bark(loud);
     this.spits.onSplash = (at, up) => {
       this.sounds.spout(up);
@@ -509,6 +533,10 @@ export class Game {
     this.milk.reset();
     this.baby.reset();
     this.toys.reset();
+    this.library.reset();
+    this.embers.reset();
+    this.band.reset();
+    this.told = false;
     this.musical = false;
     this.maze.reset();
     this.smoking = 0;
@@ -766,6 +794,7 @@ export class Game {
       this.lapUp();
     }
     this.toys.update(dt, this.time, at, cat.grounded);
+    this.fifth(dt);
     this.scald(dt);
     this.trips(dt);
     cat.hidden = this.inBasket();
@@ -865,6 +894,10 @@ export class Game {
       d < LAVA.d1 &&
       at.y < this.spill.level + LAVA.over
     ) {
+      this.scorch();
+    } else if (this.library.inInk(at)) {
+      this.ink();
+    } else if (this.embers.onCoals(at) || this.singed) {
       this.scorch();
     } else if (snack) {
       cat.eating = true;
@@ -1133,6 +1166,8 @@ export class Game {
 
   private scorch(): void {
     const at = this.cat.position;
+    const spat = this.singed;
+    this.singed = false;
     this.loseLife();
     this.sounds.sizzle();
     this.puffs.burst(at, {
@@ -1142,17 +1177,145 @@ export class Game {
       lift: 4,
       gravity: 9,
     });
-    this.hud.say("Hot! Hot! Hot!", "The floor is lava! Stay up off it!");
     this.hopFrom.copy(at);
+    this.hot = true;
+    if (House.floorAt(-at.z) === EAVES) {
+      this.hud.say(
+        spat ? "Ouch! A spark!" : "Hot! Hot! Hot!",
+        spat
+          ? "When the fire roars, wait for the spark to go by!"
+          : "Those are hot coals! Jump on the tree stumps!",
+      );
+      this.embers.refuge(this.footing, this.hopTo);
+      this.enter("scorched");
+      return;
+    }
+    this.hud.say("Hot! Hot! Hot!", "The floor is lava! Stay up off it!");
     // Back on whatever it was last on, and not to the beginning.
     this.hopTo.copy(this.spill.refuge(this.footing));
     this.enter("scorched");
   }
 
+  /** Splosh. Out again, and it is going to show everywhere it goes. */
+  private ink(): void {
+    const at = this.cat.position;
+    this.loseLife();
+    this.sounds.splash();
+    this.puffs.burst(at, {
+      color: [0x1c1f5a, 0x3a3f9a],
+      count: 26,
+      speed: 2.6,
+      lift: 3.4,
+      gravity: 9,
+    });
+    this.hud.say("Splosh! Inky paws!", "Jump on the flying books!");
+    this.library.dip();
+    this.hot = false;
+    this.hopFrom.copy(at);
+    this.library.refuge(this.footing, this.hopTo);
+    this.enter("scorched");
+  }
+
+  /** What to do about whatever goes on up on the fifth floor. */
+  private upstairs(): void {
+    this.library.onOpen = () => {
+      this.sounds.win();
+      this.sounds.rumble();
+      this.puffs.burst(this.cat.position, {
+        color: [0xffd257, 0xfff3b0, 0xffffff],
+        count: 40,
+        speed: 3.6,
+        lift: 3,
+      });
+      this.hud.say("The golden book!", "The bookcase is a secret door!");
+    };
+    this.embers.onRoar = () => this.sounds.spray(0.9);
+    this.embers.onSpit = at => {
+      this.sounds.spout(true);
+      this.puffs.burst(at, {
+        color: [0xffd257, 0xff7a1a],
+        count: 12,
+        speed: 1.8,
+        lift: 1.6,
+        gravity: 5,
+      });
+    };
+    this.band.onTick = tock => this.sounds.tick(tock);
+    this.band.onDrum = (nth, at) => {
+      this.sounds.drum(nth);
+      this.puffs.burst(at, {color: LIT, count: 12, speed: 2.4, lift: 1.5});
+    };
+    this.band.onNote = (nth, at) => {
+      this.sounds.key(nth);
+      this.puffs.burst(at, {
+        color: [LIT[nth], 0xffffff],
+        count: 9,
+        speed: 1.4,
+        lift: 2.4,
+        gravity: 2,
+      });
+    };
+    this.band.onNews = what => {
+      if (what === "listen") {
+        this.hud.say("Listen, and watch!", "Which keys light up?");
+      } else if (what === "turn") {
+        this.hud.say("Your turn!", "Step on the same keys, in the same order!");
+      } else if (what === "right") {
+        this.sounds.treat(4);
+        this.hud.say("That's it!", "Now one note more. Listen!");
+      } else if (what === "wrong") {
+        this.sounds.wrong();
+        this.hud.say("Oops, not that one!", "Never mind! Listen again.");
+      } else {
+        this.sounds.win();
+        this.puffs.burst(this.cat.position, {
+          color: LIT,
+          count: 50,
+          speed: 4.4,
+          lift: 4,
+        });
+        this.hud.say("Bravo!", "You played the whole tune! On with the show!");
+      }
+    };
+  }
+
+  /** The library, the log room and the music room. */
+  private fifth(dt: number): void {
+    const {cat, library, band} = this;
+    const at = cat.position;
+    library.update(dt, at, cat.grounded, cat.heading);
+    if (!this.told && !library.opened && -at.z > INK.d1 && at.y >= EAVES) {
+      this.told = -at.z < SECRET.d;
+      if (this.told) {
+        this.hud.say("No way out?", "Climb the big books to the golden one!");
+      }
+    }
+    if (this.embers.update(dt, at)) {
+      this.singed = true;
+    }
+    const arm = band.metronome(this.time, at);
+    if (arm && cat.scald(arm.x, arm.z)) {
+      this.sounds.bump();
+      this.puffs.burst(this.scratch.copy(at).setY(at.y + 1), {
+        color: [0xffd257, 0xffffff],
+        count: 12,
+        speed: 3,
+      });
+      this.hud.say("Tick, tock, bonk!", "Jump as the arm gets to you!");
+      this.loseLife();
+    }
+    if (band.drums(at, cat.grounded)) {
+      cat.fling(DRUM.up);
+    }
+    band.update(dt, at, cat.grounded);
+  }
+
   /** Straight up, and a long way. */
   private leapOut(): void {
     const t = Math.min(1, this.phaseTime / SCORCH.takes);
-    this.smoking = SCORCH.after;
+    if (this.hot) {
+      this.smoking = SCORCH.after;
+    }
     this.cat.hop(this.hopFrom, this.hopTo, SCORCH.arc, t);
     if (t === 1) {
       this.sounds.land();
@@ -1614,7 +1777,7 @@ export class Game {
   }
 
   private dinner(): void {
-    this.cat.place(Feeder.eatAt.x, LOFT, Feeder.eatAt.d);
+    this.cat.place(Feeder.eatAt.x, EAVES, Feeder.eatAt.d);
     this.setControls(false);
     this.enter("bursting");
   }
@@ -1890,6 +2053,12 @@ export class Game {
     this.baby.group.visible = nursery;
     this.toys.group.visible = nursery;
     this.toys.render(this.time);
+    this.library.group.visible = this.house.sees(LIBRARY.d0, LIBRARY.d1);
+    this.library.render(this.time, this.house.shelved);
+    this.embers.group.visible = this.house.sees(LOG_ROOM.d0, LOG_ROOM.d1);
+    this.embers.render(this.time);
+    this.band.group.visible = this.house.sees(MUSIC_ROOM.d0, MUSIC_ROOM.d1);
+    this.band.render(this.time);
     this.milk.render();
     this.baby.render(alpha, dt, this.time);
     this.cafe.group.visible = this.house.sees(TEA_ROOM.d0, TEA_ROOM.d1);

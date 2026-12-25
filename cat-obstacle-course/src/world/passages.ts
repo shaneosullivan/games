@@ -5,6 +5,7 @@ import {
   LAUNDRY,
   LAVA_ROOM,
   GYM,
+  EAVES,
   LOFT,
   MAZE_ROOM,
   NURSERY,
@@ -225,7 +226,7 @@ export function passages(
   const stair = MORE_STAIRS.d0 + 12;
   const upper = pane(5.4, House.stepTop(stair), stair);
   const laundry = pane(5.7, TOP, LAUNDRY.d0 + 8.5);
-  const last = pane(-5.6, LOFT, CAT_CORNER.d0 + 5);
+  const last = pane(-5.6, EAVES, CAT_CORNER.d0 + 5);
 
   // The corner of the maze to the left of the door in, from either wall of it.
   // There is no jumping in there, so walking into it has to do.

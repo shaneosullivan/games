@@ -160,8 +160,9 @@ export const CAMERA = {
   offWall: 0.5,
   /** And this far above any furniture it would otherwise be inside. */
   over: 0.5,
-  /** Anything taller than this goes all the way up. */
-  ceiling: 30,
+  /** Anything taller than this goes all the way up. The fifth floor is at 24,
+   *  and the bookcase up there is 6.5. */
+  ceiling: 38,
   /** How far in front of the cat it looks. */
   ahead: 3,
   /** Follows sideways less than fully, and never through a side wall. */
@@ -634,6 +635,101 @@ export const DANGLES = {
   /** How far each way, and seconds there and back: never faster than 1.6. */
   swing: 1.4,
   seconds: 5.6,
+} as const;
+
+/** The books that fly about over the ink. A cat can ride on one. */
+export const BOOKS = {
+  /** How far each way, and seconds there and back: never faster than 1.7. */
+  swing: 1.8,
+  seconds: 6.8,
+  /** How fast the covers go, and how far up and down, in radians. */
+  flaps: 7,
+  flap: 0.42,
+} as const;
+
+/** The golden book, and what it opens. */
+export const SECRETS = {
+  /** How high over the pile it floats, and how near is near enough. */
+  floats: 0.75,
+  reach: 1.35,
+  /** Seconds the bookcase takes to swing, and how far round it goes. */
+  swings: 1.6,
+  wide: 1.75,
+} as const;
+
+/** Inky paws. */
+export const PRINTS = {
+  many: 60,
+  /** Seconds they go on for, and how far from one to the next. */
+  lasts: 8,
+  stride: 0.42,
+  /** How far back from the ink it is put down again. */
+  back: 1,
+} as const;
+
+/** The logs that come rolling down the log room. */
+export const LOGS = {
+  radius: 0.42,
+  /** Half as long as one is: it leaves a way round, on one side or the
+   *  other. */
+  wide: 3.1,
+  off: 3.4,
+  speed: 3.4,
+  /** Seconds in the air, coming off the pile. */
+  drops: 0.55,
+} as const;
+
+/** What the fire in the log room spits. */
+export const EMBER = {
+  radius: 0.34,
+  /** Seconds to the start of it, the last of which are spent roaring; in the
+   *  air; and altogether. */
+  warns: 2.6,
+  flies: 0.9,
+  every: 3.9,
+  /** Low enough at both ends to catch a cat in the middle of its jump. */
+  high: 1.1,
+} as const;
+
+/** The arm of the metronome. */
+export const TICK = {
+  /** It stops 6 short of the door, and gets most of the way to the walls. */
+  long: 6.2,
+  wide: 1.3,
+  /** Seconds there and back. The end of it goes at 7.2, and a cat at 6. */
+  seconds: 7,
+  /** How high up it is, and how high a cat's paws have to be: a jump is over
+   *  that for more than half a second. */
+  low: 0.3,
+  over: 0.55,
+  near: 0.48,
+} as const;
+
+/** The drums. */
+export const DRUM = {
+  /** How fast one sends a cat up: 15.6 is 4.7, from 0.9 up, and what is behind
+   *  them is 4.4 tall. */
+  up: 15.6,
+} as const;
+
+/** Copying the tune. */
+export const TUNE = {
+  /** How many notes of it, each time. */
+  rounds: [2, 3, 4],
+  /** Seconds before it starts, from one note to the next, before the next
+   *  time, and of nothing happening before it is played again. */
+  settles: 1,
+  beat: 0.75,
+  rests: 1.7,
+  patience: 9,
+  /** Seconds a key stays lit for, how near to white it goes, and the light
+   *  that comes up out of it: how strong, and how high. */
+  glows: 0.65,
+  bright: 0.6,
+  beam: 0.75,
+  high: 2,
+  /** Seconds for the curtain to open. */
+  opens: 1.4,
 } as const;
 
 /** The barbell that nobody put away. */
