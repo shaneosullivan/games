@@ -186,6 +186,12 @@ export class Spill {
     return this.rows.length;
   }
 
+  /** How much of the width of the rock the lava has left. */
+  private get slim(): number {
+    const up = (this.level - LAVA.low) / (LAVA.high - LAVA.low);
+    return 1 - up * (1 - SPILL.slim);
+  }
+
   reset(): void {
     this.given = this.built = 0;
     this.lit = true;
@@ -240,6 +246,11 @@ export class Spill {
     }
     const to = this.lit ? LAVA.low : LAVA.high;
     this.level += Math.min(to - this.level, SPILL.rises * dt);
+    const half = ROCKS.half * this.slim;
+    for (const {solid} of this.rows) {
+      solid.x0 = -half;
+      solid.x1 = half;
+    }
 
     for (const row of this.rows) {
       if (row.t < 0) {
@@ -276,7 +287,8 @@ export class Spill {
         r.sunk = 0;
       });
       const mid = ROCKS.d0 + (row + 0.5) * ROCKS.long;
-      const x = within(from.x, -ROCKS.half, ROCKS.half);
+      const half = ROCKS.half * this.slim;
+      const x = within(from.x, -half, half);
       return at.set(x, TOP + ROCKS.top, -mid);
     }
     if (d < LAVA.d0 + CAT.half) {
@@ -350,7 +362,7 @@ export class Spill {
     for (const it of this.things) {
       this.fly(it);
     }
-    const {at, grown, spin, tint} = this;
+    const {at, grown, spin, tint, slim} = this;
     let n = 0;
     this.rows.forEach(({t, sunk}, i) => {
       const k = t < 0 ? 0 : Math.min(1, t / SPILL.sets);
@@ -372,7 +384,13 @@ export class Spill {
         if (size === 0) {
           grown.setScalar(0);
         }
-        this.rocks.setMatrixAt(n, this.grid.compose(at, spin, grown));
+        const e = this.grid.compose(at, spin, grown).elements;
+        // Thinner across the room and no shorter along it, whichever way round
+        // each lump is, or there would be gaps.
+        for (const across of [0, 4, 8, 12]) {
+          e[across] *= slim;
+        }
+        this.rocks.setMatrixAt(n, this.grid);
         const grey = 0.1 + (Math.sin(own * 3.7) + 1) * 0.035;
         tint.setRGB(grey * 1.12, grey, grey * 0.95);
         tint.lerp(this.hot, (1 - cool) ** 2);

@@ -249,8 +249,15 @@ export const DOG = {
   beside: 1.6,
   /** Seconds of being licked. */
   lickFor: 1.9,
-  /** How many of those a cat that fell spends flat on its tummy. */
+  /** Coming down to the attic floor at this many units a second, which is from
+   *  3.3 up and not just a jump, it lands flat on its tummy; `low` is as high
+   *  off the floor as that goes for, so as not to be on a cat tree. Seconds
+   *  it lies there, and of those, how many before it can do anything about
+   *  it. */
+  thump: 13,
+  low: 1.1,
   flat: 1.3,
+  winded: 0.7,
   /** Keeps its nose out of the walls, the gates and the scratching post. */
   side: 5.2,
   fromGate: 1.6,
@@ -421,6 +428,19 @@ export const NOISE = {
   night: 0.34,
 } as const;
 
+/** Seeing a cat that is behind the bed, without whoever is in it going away. */
+export const OVER_BED = {
+  /** Radians up from level, which is steep enough to clear a nightcap from
+   *  right behind the headboard; and how far in front of the cat to look. */
+  pitch: 1.32,
+  ahead: 0.5,
+  /** Units past the headboard that it is needed in full until, and that it is
+   *  not needed at all from; and how far out to the side of the bed. */
+  near: 1.6,
+  far: 4.4,
+  side: 1.6,
+} as const;
+
 /** Tripwires, and what comes down on whoever trips. */
 export const TRIP = {
   /** Height of the string: every jump clears it, and no walk does. */
@@ -545,6 +565,9 @@ export const SPILL = {
    *  them is never more than 0.35 then, which a cat can walk up: without, a
    *  cat that stopped for a moment was down a hole. */
   drags: 0.58,
+  /** How much of the width of the rock is left once the lava is all the way
+   *  up. That is from 3.36 units across to 1.85, for a cat that is 0.68. */
+  slim: 0.55,
   /** How fast the lava comes up, once the lamp has gone in. */
   rises: 0.22,
 } as const;

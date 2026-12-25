@@ -243,6 +243,10 @@ export class Rig {
     this.flopFor = length;
   }
 
+  get isFlat(): boolean {
+    return this.flopFor > 0;
+  }
+
   /** Fresh out of the water. */
   shake(): void {
     this.shaking = 0.95;

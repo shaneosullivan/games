@@ -15,6 +15,7 @@ import {
   LIVES,
   MAZE,
   NOISE,
+  OVER_BED,
   PASSAGE,
   PEEK,
   PIANO,
@@ -573,6 +574,11 @@ export class Game {
     if (events.landed) {
       this.sounds.land();
       this.puffs.burst(at, {color: 0xf3e2c8, count: 7, speed: 1.4, lift: 0.5});
+      const attic =
+        -at.z > ATTIC.d0 && -at.z < ATTIC.d1 && at.y < UPSTAIRS + DOG.low;
+      if (attic && events.thump > DOG.thump) {
+        this.flop();
+      }
     }
     if (events.bumped || events.hurt) {
       this.sounds.bump();
@@ -1198,13 +1204,26 @@ export class Game {
 
   /** The dog has it, and is delighted. */
   private caught(fell: boolean): void {
-    if (fell) {
+    if (fell || this.cat.rig.isFlat) {
+      // Whatever it had left of lying there starts again.
       this.cat.rig.splat(DOG.flat);
     }
     this.loseLife();
     this.sounds.angry();
     this.cat.pounced();
     this.enter("licked");
+  }
+
+  /** Off a beam and down onto the floorboards, all four paws at once. */
+  private flop(): void {
+    this.sounds.bump();
+    this.cat.flatten(DOG.flat, DOG.winded);
+    this.puffs.burst(this.cat.position, {
+      color: [0xf3e2c8, 0xffffff],
+      count: 18,
+      speed: 2.4,
+      lift: 0.8,
+    });
   }
 
   private slobber(dt: number): void {
@@ -1215,14 +1234,7 @@ export class Game {
       const {landed} = cat.update(dt, 0, 0, this.solids, this.movers);
       if (landed) {
         this.sounds.land();
-        this.sounds.bump();
-        cat.rig.splat(DOG.flat);
-        this.puffs.burst(cat.position, {
-          color: [0xf3e2c8, 0xffffff],
-          count: 18,
-          speed: 2.4,
-          lift: 0.8,
-        });
+        this.flop();
       }
       this.phaseTime = 0;
       return;
@@ -1498,6 +1510,9 @@ export class Game {
       pitch += view.pitch - CAMERA.pitch;
       away = view.away;
     }
+    // Over the top of whoever is in the bed, if that is what is in the way.
+    const over = this.sleeper.overBed(p) * Math.max(0, Math.cos(yaw));
+    pitch += Math.max(0, OVER_BED.pitch - pitch) * over;
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
     // Seen from behind, it need not follow the cat all the way to each side.
@@ -1510,6 +1525,7 @@ export class Game {
     let up = Math.sin(pitch) * away;
     let back = Math.cos(pitch) * away;
     let ahead: number = this.cat.playing ? 0.3 : CAMERA.ahead;
+    ahead += (OVER_BED.ahead - ahead) * over;
     let from = p.y;
     let to = p.y + 0.8;
     if (this.phase === "splashed") {
@@ -1609,7 +1625,6 @@ export class Game {
       this.hud.setWebbed(this.blind / WEB.blind);
     }
     this.sleeper.group.visible = this.house.sees(QUIET_ROOM.d0, QUIET_ROOM.d1);
-    this.sleeper.outOfTheWay(this.cat.position);
     this.sleeper.render(dt, this.time);
     this.hud.setNight(this.sleeper.dusk(-this.cat.position.z));
     if (this.phase === "playing") {

@@ -18,6 +18,8 @@ function shortest(from: number, to: number): number {
 /** What happened to it this step, for the game to make a noise about. */
 export interface CatEvents {
   jumped: boolean;
+  /** How fast it was coming down, if it has landed. */
+  thump: number;
   /** Has trodden on something it should not have. */
   hurt: boolean;
   /** Has its claws in a curtain. */
@@ -119,6 +121,14 @@ export class Cat {
     this.cloth = null;
     this.wanted = 0;
     this.dazed = TRIP.dazed;
+  }
+
+  /** Flat out on the floor, and in no state to go anywhere. */
+  flatten(lies: number, winded: number): void {
+    this.velocity.set(0, 0, 0);
+    this.dazed = Math.max(this.dazed, winded);
+    this.wanted = 0;
+    this.rig.splat(lies);
   }
 
   /** Nothing else is to happen to it until it has got its bearings. */
@@ -231,6 +241,7 @@ export class Cat {
       hurt: false,
       climbing: false,
       landed: false,
+      thump: 0,
       bumped: false,
     };
     const p = this.position;
@@ -347,6 +358,7 @@ export class Cat {
       p.y = floor;
       if (!before && v.y < -3) {
         events.landed = true;
+        events.thump = -v.y;
         this.rig.land(-v.y);
       }
       const fall = -v.y;

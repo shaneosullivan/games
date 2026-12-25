@@ -5,8 +5,9 @@ import {
   LAUNDRY,
   LAVA_ROOM,
   MORE_STAIRS,
+  QUIET_ROOM,
   WASHERS,
-  House,
+  type House,
   SCREEN,
   UPSTAIRS,
   type Hung,
@@ -171,8 +172,7 @@ export function passages(
       to: WASHERS.d1 + 0.1,
     },
   ];
-  // Out of the wall on the dry side of the lava, to the right of the door; and
-  // the corner on the left of it, by either of its walls.
+  // Out of the wall on the dry side of the lava, to the right of the door.
   const step = LAVA_ROOM.d0 + 1.5;
   const hatch: Doorway = {
     ...jumped,
@@ -183,26 +183,37 @@ export function passages(
     inside: {x: HOUSE.half + PASSAGE.deep, y: TOP + 0.8, d: step},
     land: {x: 5.7, y: TOP, d: step},
   };
-  const corner = {
-    ...jumped,
-    inside: {x: -HOUSE.half - 0.7, y: TOP + 0.8, d: LAVA_ROOM.d0 - 0.4},
-    land: {x: -5.4, y: TOP, d: step},
+  // A corner on the left of a room, by either of its walls: `end` is 1 for
+  // the ones by the way out of it, and -1 for the ones by the way in.
+  const cornersAt = (wall: number, end: 1 | -1): ReadonlyArray<Doorway> => {
+    const within = (far: number): number => wall - end * far;
+    const corner = {
+      ...jumped,
+      inside: {x: -HOUSE.half - 0.7, y: TOP + 0.8, d: within(-0.4)},
+      land: {x: -5.4, y: TOP, d: within(1.5)},
+    };
+    return [
+      {
+        ...corner,
+        into: {x: -1, d: 0},
+        face: -HOUSE.half + CAT.half,
+        from: Math.min(wall, within(1.7)),
+        to: Math.max(wall, within(1.7)),
+      },
+      {
+        ...corner,
+        into: {x: 0, d: end},
+        face: within(HOUSE.wallThick / 2 + CAT.half),
+        from: -HOUSE.half,
+        to: -HOUSE.half + 1.7,
+      },
+    ];
   };
-  const corners: ReadonlyArray<Doorway> = [
-    {
-      ...corner,
-      into: {x: -1, d: 0},
-      face: -HOUSE.half + CAT.half,
-      from: LAVA_ROOM.d0,
-      to: LAVA_ROOM.d0 + 1.7,
-    },
-    {
-      ...corner,
-      into: {x: 0, d: -1},
-      face: LAVA_ROOM.d0 + HOUSE.wallThick / 2 + CAT.half,
-      from: -HOUSE.half,
-      to: -HOUSE.half + 1.7,
-    },
+  const corners = cornersAt(LAVA_ROOM.d0, -1);
+  // On the left by the door, and the one past it that is behind the bed.
+  const bedroom = [
+    ...cornersAt(QUIET_ROOM.d0, -1),
+    ...cornersAt(QUIET_ROOM.d1, 1),
   ];
 
   // On the worktop, well short of the hob.
@@ -212,8 +223,6 @@ export function passages(
   // On the back of the sofa.
   const curly = picture(CURLY_DOG, -5.4, UPSTAIRS + 1.7, 151);
   const lower = pane(-5.6, UPSTAIRS, MORE_STAIRS.d0 + 2);
-  const stair = MORE_STAIRS.d0 + 12;
-  const upper = pane(5.4, House.stepTop(stair), stair);
   const laundry = pane(5.7, TOP, LAUNDRY.d0 + 8.5);
   const last = pane(-5.6, TOP, CAT_CORNER.d0 + 5);
   return [
@@ -229,8 +238,8 @@ export function passages(
     [cupboard, lower],
     [lower, cupboard],
     // Past whoever is asleep.
-    [upper, laundry],
-    [laundry, upper],
+    ...bedroom.map(side => [side, laundry] as const),
+    [laundry, bedroom[0]],
     [clock, laundry],
     ...washers.map(side => [side, hatch] as const),
     [hatch, washers[0]],

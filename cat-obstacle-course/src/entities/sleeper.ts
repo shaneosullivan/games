@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {CAT, NOISE} from "../config";
+import {CAT, OVER_BED, NOISE} from "../config";
 import {PALETTE as C, surface} from "../render/materials";
 import {
   BIG_BED,
@@ -75,10 +75,11 @@ export class Sleeper {
   private readonly mouth: THREE.Mesh;
   private readonly zeds: Array<THREE.Sprite> = [];
   private readonly toys: Array<{mesh: THREE.Mesh; trodden: boolean}> = [];
-  private readonly inBed: Array<THREE.Object3D>;
   private awake = false;
   private stirring = false;
   private onBoard = false;
+  /** What `overBed` last said. */
+  private over = 0;
   /** Part way through a breath, in seconds. */
   private breath = 0;
   private lean = ASLEEP;
@@ -197,8 +198,6 @@ export class Sleeper {
     );
     this.mouth.position.set(0, -0.36, 0.68);
     this.head.add(this.shut, this.open, this.mouth);
-
-    this.inBed = [...this.group.children];
 
     const map = zed();
     for (let i = 0; i < ZEDS; i++) {
@@ -342,14 +341,21 @@ export class Sleeper {
     }
   }
 
-  /** For a cat behind the head of the bed, whoever is in it is between it and
-   *  the camera, and a face that size is all there would be to see. */
-  outOfTheWay(cat: THREE.Vector3): void {
-    const behind = -cat.z > BIG_BED.d + BIG_BED.long / 2 && cat.x < 0;
-    const shown = this.awake || !behind;
-    this.inBed.forEach(part => {
-      part.visible = shown;
-    });
+  /**
+   * From 0 to 1, how much the camera has to go up and over: a cat behind the
+   * head of the bed has a face as big as itself between it and us.
+   */
+  overBed(cat: THREE.Vector3): number {
+    const past = -cat.z - (BIG_BED.d + BIG_BED.long / 2);
+    const beside = Math.abs(cat.x - BIG_BED.x) - BIG_BED.w / 2;
+    this.over = 0;
+    if (this.awake || past < 0) {
+      return 0;
+    }
+    const {near, far, side} = OVER_BED;
+    const part = (x: number): number => Math.max(0, Math.min(1, x));
+    this.over = part((far - past) / (far - near)) * part(1 - beside / side);
+    return this.over;
   }
 
   render(dt: number, time: number): void {
@@ -375,10 +381,11 @@ export class Sleeper {
 
     this.zeds.forEach((z, i) => {
       const t = (time / 3.6 + i / ZEDS) % 1;
-      z.visible = !awake && !stirring && this.body.visible;
+      z.visible = !awake && !stirring;
       z.position.set(0.9 + t * 1.5 + Math.sin(t * 9) * 0.16, 2.2 + t * 2.6, -3);
       z.scale.setScalar(0.4 + t * 0.75);
-      z.material.opacity = Math.min(1, t * 5, (1 - t) * 3);
+      // They go up right past a camera that is looking down from over the bed.
+      z.material.opacity = Math.min(1, t * 5, (1 - t) * 3) * (1 - this.over);
     });
     this.toys.forEach(({mesh, trodden}) => {
       const flat = trodden ? 0.45 : 1;

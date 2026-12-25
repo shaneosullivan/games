@@ -44,7 +44,8 @@ seen, with only its eyes looking out of the washing, and any other is caught, wh
 Then comes the lava room, where the floor is lava. Jump onto the table and run at the
 cups and jugs of water: the cat swipes them off, and where the water lands the lava turns to
 rock. A cup makes one step of the way across, a jug makes two, and all of them together reach
-the far side. Keep away from the lamp: if that goes in, the lava comes up. The rock only
+the far side. Keep away from the lamp: if that goes in, the lava comes up
+and the way across gets thinner. The rock only
 floats, so a step sinks under a cat that stops on it, sooner if the lava is high, and comes up
 again after. Three blobs of lava leap across by turns, and bubble first to say where from;
 being hit by one is a life. A cat that touches the lava leaps
@@ -87,8 +88,8 @@ else. Turning round and going back in is mostly the way on, not the way back:
 - that leads to the curly dog in the TV room
 - the big television, from up on its stand, leads to the small cupboard by the piano
 - the small cupboard leads to the left-hand window at the bottom of the purple stairs
-- the right-hand window, further up them, leads to the first window in the laundry
-  room, past the quiet room
+- the left-hand corners of the quiet room, by the door and behind the bed, lead to
+  the first window in the laundry room
 - the first tall clock in the storage room leads back to that same window
 - the washing machines, from any side, lead to the lava room
 - the near left corner of the lava room leads to the last room of all
