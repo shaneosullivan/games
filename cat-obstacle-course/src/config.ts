@@ -639,16 +639,16 @@ export const PEEK = {
 /** The stacks of luggage in the storage room. */
 export const WOBBLE = {
   /** How far the top goes to each side: left alone, and with a cat on it. A
-   *  stack is 0.95 from its middle to its edge, so there is always somewhere
-   *  to land. */
-  alone: 0.2,
-  ridden: 0.42,
+   *  stack is 1.3 from its middle to its edge, so it looks a good deal worse
+   *  than it is. */
+  alone: 0.14,
+  ridden: 0.28,
   /** Seconds there and back, and that it takes to notice the cat. */
   seconds: 2.3,
   notices: 0.7,
   /** How much more the top sways than the middle, and how far each leans. */
   bend: 1.3,
-  lean: 0.13,
+  lean: 0.2,
 } as const;
 
 /** The cups and jugs of water in the lava room, and the lamp. */

@@ -646,6 +646,8 @@ export class Train extends Mover {
   }
 }
 
+const STACK = STORE_ROOM.stack;
+
 /** One thing in a stack: how high it is, and what it looks like, standing on
  *  its own middle. */
 interface Case {
@@ -656,41 +658,60 @@ interface Case {
 const suitcase = (h: number, w: number, colour: number): Case => ({
   h,
   draw: k => {
-    k.of("cloth").box(0, 0, 0, w, 1.7, h - 0.03, colour, 0.14);
+    k.of("cloth").box(0, 0, 0, w, STACK.depth, h - 0.03, colour, 0.14);
     for (const side of [-1, 1]) {
       const x = side * w * 0.3;
-      k.of("wood").box(x, 0, 0, 0.16, 1.74, h - 0.01, C.woodDark, 0.03);
+      k.of("wood").box(
+        x,
+        0,
+        0,
+        0.16,
+        STACK.depth + 0.04,
+        h - 0.01,
+        C.woodDark,
+        0.03,
+      );
     }
-    k.of("gloss").box(0, -0.9, h * 0.42, 0.5, 0.12, 0.12, C.gold, 0.04);
+    k.of("gloss").box(
+      0,
+      -STACK.depth / 2 - 0.05,
+      h * 0.42,
+      0.5,
+      0.12,
+      0.12,
+      C.gold,
+      0.04,
+    );
   },
 });
 
 const CASES: ReadonlyArray<Case> = [
-  suitcase(1.2, 2.1, C.red),
-  suitcase(1.1, 1.9, C.teal),
-  suitcase(1.2, 2, C.orange),
-  suitcase(1, 1.8, C.blue),
-  suitcase(1.1, 1.9, C.purple),
+  suitcase(1.2, 2.8, C.red),
+  suitcase(1.1, 2.6, C.teal),
+  suitcase(1.2, 2.7, C.orange),
+  suitcase(1, 2.5, C.blue),
+  suitcase(1.1, 2.65, C.purple),
 ];
 
 const TRUNKS: ReadonlyArray<Case> = [
   {
     h: 2.9,
     draw: k => {
-      k.of("wood").box(0, 0, 0, 2.2, 1.7, 2.9, C.wood, 0.05);
+      k.of("wood").box(0, 0, 0, 2.8, STACK.depth, 2.9, C.wood, 0.05);
+      const front = -STACK.depth / 2 - 0.03;
       for (let row = 0; row < 3; row++) {
         const y = 0.2 + row * 0.9;
-        k.of("wood").box(0, -0.88, y, 1.9, 0.08, 0.78, C.woodLight, 0.03);
-        k.of("gloss").ball(0, -0.96, y + 0.4, 0.09, 0.09, 0.09, C.gold);
+        k.of("wood").box(0, front, y, 2.5, 0.08, 0.78, C.woodLight, 0.03);
+        k.of("gloss").ball(0, front - 0.08, y + 0.4, 0.09, 0.09, 0.09, C.gold);
       }
     },
   },
   {
     h: 1.7,
     draw: k => {
-      k.of("wood").box(0, 0, 0, 2.1, 1.6, 1.7, 0x3f7a6b, 0.1);
-      for (const side of [-0.8, 0, 0.8]) {
-        k.of("metal").box(side, 0, -0.01, 0.14, 1.64, 1.72, C.gold, 0.03);
+      k.of("wood").box(0, 0, 0, 2.7, 2.1, 1.7, 0x3f7a6b, 0.1);
+      for (const side of [-1.05, 0, 1.05]) {
+        k.of("metal").box(side, 0, -0.01, 0.14, 2.14, 1.72, C.gold, 0.03);
       }
     },
   },
@@ -701,18 +722,18 @@ const TRUNKS: ReadonlyArray<Case> = [
  *  with the top one, and so does whoever is on it. */
 class Pile extends Mover {
   private readonly layers: Array<{thing: THREE.Mesh; share: number}> = [];
+  private readonly middle: number;
   /** How far it is swaying at the moment. */
   private sway: number = WOBBLE.alone;
 
   constructor(
-    private readonly middle: number,
-    d: number,
+    {x: middle, d}: {x: number; d: number},
     cases: ReadonlyArray<Case>,
     private readonly phase: number,
     material: THREE.Material,
   ) {
     super(d);
-    this.shade(3, 2.6);
+    this.shade(3.6, 3.1);
     const top = cases.reduce((sum, {h}) => sum + h, 0);
     const last = top - cases[cases.length - 1].h;
     let y = 0;
@@ -725,8 +746,8 @@ class Pile extends Mover {
       this.layers.push({thing, share: (y / last) ** WOBBLE.bend});
       y += h;
     }
-    this.x = middle;
-    this.solid = solid(middle, d, 1.95, 1.7, TOP, TOP + top);
+    this.x = this.middle = middle;
+    this.solid = solid(middle, d, STACK.w, STACK.depth, TOP, TOP + top);
   }
 
   override reset(time: number): void {
@@ -771,8 +792,8 @@ export function makeMovers(dissolves: THREE.Material): Array<Mover> {
     new Bouncer(0, C.red, C.yellow),
     new Bouncer(0.5, C.blue, C.white),
     new Bouncer(0.25, C.yellow, C.purple, MORE_STAIRS),
-    new Pile(-3, STORE_ROOM.d0 + 19.2, CASES, 0, dissolves),
-    new Pile(1.4, STORE_ROOM.d0 + 20.3, TRUNKS, 0.4, dissolves),
+    new Pile(STORE_ROOM.cases, CASES, 0, dissolves),
+    new Pile(STORE_ROOM.trunks, TRUNKS, 0.4, dissolves),
     new Sack(STORE_ROOM.sacks[0], 4.4, 0.1, 0xb98d5b),
     new Sack(STORE_ROOM.sacks[1], 3.8, 0.55, 0x8d9a5b),
     new Sack(STORE_ROOM.sacks[2], 4.1, 0.85, 0xa87068),

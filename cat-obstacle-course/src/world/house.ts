@@ -333,6 +333,13 @@ export const STORE_ROOM = {
   d1: LAVA_ROOM.d1 + 27,
   shelves: {d0: LAVA_ROOM.d1 + 14, d1: LAVA_ROOM.d1 + 16.2, top: 6.6},
   boxes: {d0: LAVA_ROOM.d1 + 22.4, d1: LAVA_ROOM.d1 + 23.8, top: 3.6},
+  /** The two stacks in between, and how big the tops of them are. A cat that
+   *  is simply running goes 4.7 in a jump, which is clean over the cases: so
+   *  behind them is a box to come down on. */
+  cases: {x: -2.4, d: LAVA_ROOM.d1 + 18.9},
+  trunks: {x: 1.7, d: LAVA_ROOM.d1 + 20.2},
+  stack: {w: 2.6, depth: 2.2},
+  landing: {x: -2.4, d: LAVA_ROOM.d1 + 21.25, w: 2.8, depth: 2.3, top: 4.6},
   /** How far along the swinging sacks are. Between two of them there is just
    *  room for a cat to wait. */
   sacks: [3.6, 6.7, 9.8].map(along => LAVA_ROOM.d1 + along),
@@ -925,8 +932,8 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   // on the stacks beyond them.
   [-3, STORE_ROOM.d0 + 8.25, TOP],
   [4.8, STORE_ROOM.d0 + 15.1, TOP + STORE_ROOM.shelves.top],
-  [-3, STORE_ROOM.d0 + 19.2, TOP + 5.6],
-  [1.4, STORE_ROOM.d0 + 20.3, TOP + 4.6],
+  [STORE_ROOM.cases.x, STORE_ROOM.cases.d, TOP + 5.6],
+  [STORE_ROOM.trunks.x, STORE_ROOM.trunks.d, TOP + 4.6],
   // The highest stairs, and the gym: between the weights, at the end of a
   // running machine, where it is dry, among the towels, along the top of the wall,
   // and where the balls are.
@@ -3103,14 +3110,15 @@ export class House {
       }
     }
 
-    // Up: a crate, a taller stack, and the dust sheet above that.
-    this.carton(k, 4.2, at(13.1), 0, [2, 1.7, 1.7], 1);
-    this.block(4.2, at(13.1), 2, 1.7, 1.7);
-    this.carton(k, 1.4, at(13.1), 0, [2, 1.7, 1.8], 0);
-    this.carton(k, 1.4, at(13.1), 1.8, [1.9, 1.6, 1.6], 2);
-    this.block(1.4, at(13.1), 1.95, 1.7, 3.4);
+    // Up: a crate, a taller stack, and the dust sheet above that. Each step is
+    // a good half unit less than a cat can jump.
+    this.carton(k, 4, at(13.1), 0, [2.4, 1.7, 1.4], 1);
+    this.block(4, at(13.1), 2.4, 1.7, 1.4);
+    this.carton(k, 1.4, at(13.1), 0, [2.4, 1.7, 1.5], 0);
+    this.carton(k, 1.4, at(13.1), 1.5, [2.3, 1.6, 1.3], 2);
+    this.block(1.4, at(13.1), 2.35, 1.7, 2.8);
     this.shelving(k);
-    const [hem, wide, middle] = [3.5, 4.2, 0.6];
+    const [hem, wide, middle] = [2.95, 4.2, 0.6];
     for (let i = 0; i < 16; i++) {
       const x = middle - wide / 2 + 0.14 + (i * (wide - 0.28)) / 15;
       k.of("cloth").cylinder(
@@ -3137,10 +3145,14 @@ export class House {
     this.block(middle, shelves.d0 + 0.42, wide, 1.2, shelves.top, hem);
     this.solids[this.solids.length - 1].climbs = true;
 
-    // Across: suitcases, and then a chest with a trunk on it. They wobble, so
-    // they are in movers.ts.
+    // Across: suitcases, and beside them a chest with a trunk on it. They
+    // wobble, so they are in movers.ts. This does not.
+    const {x, d, w, depth, top} = STORE_ROOM.landing;
+    this.carton(k, x, d, 0, [w, depth, 2.4], 2);
+    this.carton(k, x, d, 2.4, [w - 0.1, depth - 0.1, top - 2.4], 1);
+    this.block(x, d, w, depth, top);
 
-    // The last of it: a wall of boxes, and one to get back up by.
+    // The last of it: a wall of boxes, and two to get back up by.
     const middleD = (boxes.d0 + boxes.d1) / 2;
     const deep = boxes.d1 - boxes.d0;
     for (let row = 0; row < 2; row++) {
@@ -3157,16 +3169,17 @@ export class House {
       }
     }
     this.block(0, middleD, HOUSE.half * 2, deep, boxes.top);
-    this.carton(k, 5.6, at(21.55), 0, [1.8, 1.6, 1.8], 1);
-    this.block(5.6, at(21.55), 1.8, 1.6, 1.8);
+    this.carton(k, 5.95, at(21.55), 0, [1.7, 1.6, 1.2], 1);
+    this.block(5.95, at(21.55), 1.7, 1.6, 1.2);
+    this.carton(k, 4.35, at(21.55), 0, [1.5, 1.6, 2.4], 0);
+    this.block(4.35, at(21.55), 1.5, 1.6, 2.4);
 
     // The Christmas things have come out of their box, holly first.
     this.carton(k, -6, at(17.6), 0, [1.5, 1.3, 1.1], 2);
     this.block(-6, at(17.6), 1.5, 1.3, 1.1);
     for (const [x, along] of [
-      [-0.5, 17.8],
+      [2.2, 18.2],
       [4, 18.4],
-      [-0.9, 21],
       [-5.5, 20.4],
     ]) {
       this.holly(k, x, at(along));
@@ -3174,10 +3187,10 @@ export class House {
     k.of("gloss");
     for (const [i, [x, along]] of [
       [-4.9, 18.6],
-      [2.2, 17.4],
+      [0, 17.4],
       [6.2, 19.6],
       [-3.6, 21.7],
-      [3.4, 21.6],
+      [6.3, 17.4],
     ].entries()) {
       const colour = [C.red, C.gold, C.blue, C.green, C.purple][i];
       k.ball(x, at(along), 0.24, 0.24, 0.24, 0.24, colour);

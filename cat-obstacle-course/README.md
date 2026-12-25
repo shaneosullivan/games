@@ -57,7 +57,7 @@ and the dust sheet onto the shelves, and jump from stack to stack over the holly
 round the spiders' webs: one of those holds on to a cat for five seconds, and then
 breaks, and the spider runs for it; the cat has web in its eyes for a bit after. Jump over the red strings: each is a tripwire, and what hangs above it
 comes down on the cat, which is a life. A
-cat that falls off can walk round the holly to the box in the far corner.
+cat that falls off can walk round the holly to the two boxes in the far corner.
 
 Then the midnight maze, seen from above, which is Pac-Man with a cat in it. Eat every
 biscuit and all four lots of catnip and the gate at the far end opens. The stick works as an
@@ -107,8 +107,8 @@ else. Turning round and going back in is mostly the way on, not the way back:
 - that leads to the curly dog in the TV room
 - the big television, from up on its stand, leads to the small cupboard by the piano
 - the small cupboard leads to the left-hand window at the bottom of the purple stairs
-- the left-hand corners of the quiet room, by the door and behind the bed, lead to
-  the first window in the laundry room
+- the right-hand window, further up them, leads to the first window in the laundry
+  room, past the quiet room
 - the first tall clock in the storage room leads back to that same window
 - the bottom washing machines, from the front or either side, lead to the lava room
 - the near left corner of the lava room leads to the last room of all
