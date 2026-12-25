@@ -79,6 +79,9 @@ const FUR = (fine: number, shell: string): string => /* glsl */ `
   c *= mix(1.3, 1.65, ${shell});
   float shine = 0.0;`;
 
+/** What the fog is, as it ends up on the screen. */
+const MIST = `vec3(${(["r", "g", "b"] as const).map(k => num(new THREE.Color(LIGHT.fog).convertLinearToSRGB()[k])).join(", ")})`;
+
 function vertex(kind: string, fine: number): string {
   const coat = kind === "fur" || kind === "skin";
   const shell = kind === "fur" ? "shell" : "0.0";
@@ -93,6 +96,9 @@ uniform float fogFar;
 varying vec3 vLit;
 varying vec2 vAt;
 varying vec4 vGrain;
+#ifdef USE_MAP
+  varying float vMist;
+#endif
 ${kind === "kit" ? "attribute vec3 made;" : ""}
 ${coat ? "attribute vec4 fur;" : ""}
 ${kind === "fur" ? "attribute float shell;\nvarying float vShell;" : ""}
@@ -150,7 +156,13 @@ void main() {
   // Ready for the screen, so that a pixel has nothing left to do.
   c = pow(rollOff(c), vec3(0.4545));
   float mist = smoothstep(fogNear, fogFar, -mvPosition.z);
-  vLit = mix(c, ${`vec3(${(["r", "g", "b"] as const).map(k => num(new THREE.Color(LIGHT.fog).convertLinearToSRGB()[k])).join(", ")})`}, mist);
+  // A picture is not in here to be hidden: it does its own.
+  #ifdef USE_MAP
+    vLit = c;
+    vMist = mist;
+  #else
+    vLit = mix(c, ${MIST}, mist);
+  #endif
   vGrain *= 1.0 - mist;
 }`;
 }
@@ -166,6 +178,7 @@ varying vec2 vAt;
 varying vec4 vGrain;
 #ifdef USE_MAP
   uniform sampler2D map;
+  varying float vMist;
 #endif
 ${kind === "fur" ? "varying float vShell;" : ""}
 ${kind === "water" ? "uniform float wet;" : ""}
@@ -174,6 +187,7 @@ void main() {
   #ifdef USE_MAP
     vec4 pic = texture2D(map, vMapUv);
     all *= vec4(pow(pic.rgb, vec3(0.4545)), pic.a);
+    all.rgb = mix(all.rgb, ${MIST}, vMist);
   #else
     ${
       kind === "water"

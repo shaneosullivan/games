@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {CAMERA, HOUSE} from "../config";
+import {CAFE, CAMERA, HOUSE} from "../config";
 import {
   fadeInFront,
   type NearFade,
@@ -65,6 +65,9 @@ export interface Room {
   /** Where along it they go, if not evenly. */
   hangs?: ReadonlyArray<number>;
   night?: boolean;
+  /** Has a fog in it. The plain way of drawing only works that out at the
+   *  corners of things, so what is long is given more of them. */
+  foggy?: boolean;
 }
 
 /** The heights of the upper floors. */
@@ -501,10 +504,49 @@ export const THROWERS = {
   ends: GYM.d0 + 46.4,
 } as const;
 
+/** Where they drink tea and coffee, out of mugs as big as a cat. */
+export const TEA_ROOM = {
+  d0: GYM.d1,
+  d1: GYM.d1 + 30,
+  tables: [
+    {x: 5.7, d: GYM.d1 + 14.4},
+    {x: -5.6, d: GYM.d1 + 18.2},
+  ],
+} as const;
+
+/** The mugs: x, how far along the room, how wide from the middle to the side,
+ *  how high, and what is in them. There is a way between them in every row,
+ *  though never in the same place as the row before. */
+export const MUGS = (
+  [
+    [1.6, 4.3, 1.3, 1.5, "tea"],
+    [-5.6, 4.6, 1.1, 1.3, "coffee"],
+    [5.2, 4.8, 1.1, 1.3, "tea"],
+    [-2.7, 7.9, 1.4, 1.6, "coffee"],
+    [3.7, 8.2, 1.1, 1.4, "tea"],
+    [0.4, 11.4, 1.35, 1.5, "tea"],
+    [4.8, 11.4, 1.15, 1.4, "coffee"],
+    [-3.3, 14.6, 1.35, 1.5, "coffee"],
+    [2.2, 14.9, 1.2, 1.4, "tea"],
+    [-0.7, 18.2, 1.4, 1.6, "tea"],
+    [5.1, 18.2, 1.2, 1.4, "coffee"],
+    [2.6, 21.6, 1.35, 1.5, "coffee"],
+    [-3.7, 21.6, 1.2, 1.4, "tea"],
+    [-0.8, 25, 1.3, 1.5, "tea"],
+    [4.9, 25, 1.15, 1.4, "coffee"],
+  ] as const
+).map(([x, along, r, high, drink]) => ({
+  x,
+  d: TEA_ROOM.d0 + along,
+  r,
+  high,
+  drink,
+}));
+
 /** The last room of all. */
 export const CAT_CORNER = {
-  d0: GYM.d1,
-  d1: GYM.d1 + 12,
+  d0: TEA_ROOM.d1,
+  d1: TEA_ROOM.d1 + 12,
 } as const;
 
 export const DOG_BED = {x: 3.6, d: 133.6, top: 0.2} as const;
@@ -755,6 +797,22 @@ export const ROOMS: ReadonlyArray<Room> = [
     hangs: [GYM.d0 + 9, GYM.d0 + 27, GYM.d0 + 35.5, GYM.d0 + 52],
   },
   {
+    name: "The tea room",
+    hint: "So foggy! Don't bump into the mugs of tea and coffee!",
+    d0: TEA_ROOM.d0,
+    d1: TEA_ROOM.d1,
+    doorX: 3,
+    wall: 0xd9b48c,
+    skirting: 0x5c3a22,
+    floor: [0xdcc09a, 0xd6b991],
+    tiles: "boards",
+    curtain: [0x7a3b2a, 0x8a4835],
+    floor0: LOFT,
+    late: 18,
+    foggy: true,
+    hangs: [TEA_ROOM.d0 + 3.6, TEA_ROOM.d0 + 17.5, TEA_ROOM.d0 + 25],
+  },
+  {
     name: "The cat corner",
     hint: "There it is! Dinner!",
     d0: CAT_CORNER.d0,
@@ -850,6 +908,9 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   [5.8, GYM.d0 + 33.9, LOFT],
   [5.4, GYM.d0 + 42.1, LOFT + CRAG.top],
   [-4.8, GYM.d0 + 52, LOFT],
+  // The tea room: both of them on the way through, which is worth knowing.
+  [-0.6, TEA_ROOM.d0 + 21.6, LOFT],
+  [2, TEA_ROOM.d0 + 25, LOFT],
 ];
 
 /** How dry the cat has to be to be standing in it. */
@@ -1001,6 +1062,7 @@ export class House {
       this.maze,
       this.highStairs,
       this.gym,
+      this.teaRoom,
       this.catCorner,
     ];
     rooms.forEach((furnish, i) => {
@@ -1084,7 +1146,9 @@ export class House {
             [room.d0, cut, b % 2],
             [cut, room.d1, b % 3 ? 1 - (b % 2) : b % 2],
           ]) {
-            floor.box(
+            this.strip(
+              floor,
+              room,
               -half + b + 0.5,
               (a + z) / 2,
               -0.2,
@@ -1092,7 +1156,6 @@ export class House {
               z - a - 0.03,
               0.2,
               room.floor[tone],
-              0,
             );
           }
         }
@@ -1101,7 +1164,12 @@ export class House {
         const size = 2;
         for (let d = 0; d < long / size; d++) {
           const from = room.d0 + d * size;
-          for (const {a, b, y, wet} of levels(from, from + size)) {
+          for (const {a, b, y, wet} of levels(
+            from,
+            // The last row is cut to fit, or it would come up through the
+            // floor of the next room.
+            Math.min(from + size, room.d1),
+          )) {
             floor.of("tile");
             for (let x = 0; x < (half * 2) / size; x++) {
               const tone = room.floor[(x + d) % 2];
@@ -1127,21 +1195,13 @@ export class House {
 
       const t = HOUSE.wallThick;
       for (const side of [-1, 1]) {
-        sides
-          .of("plaster")
-          .box(side * (half + t / 2), mid, 0, t, long, H, room.wall, 0);
+        sides.of("plaster");
+        const out = side * (half + t / 2);
+        this.strip(sides, room, out, mid, 0, t, long, H, room.wall);
         sides.of("paint");
         // Proud of the wall, or the two faces would flicker.
-        sides.box(
-          side * (half - 0.05),
-          mid,
-          0,
-          0.1,
-          long,
-          0.45,
-          room.skirting,
-          0,
-        );
+        const foot = side * (half - 0.05);
+        this.strip(sides, room, foot, mid, 0, 0.1, long, 0.45, room.skirting);
       }
       const before = ROOMS.slice(0, i).filter(r => r.late === undefined);
       this.decorate(
@@ -1163,6 +1223,24 @@ export class House {
     });
 
     this.lift = 0;
+  }
+
+  /** A plain box that goes a long way down the room. */
+  private strip(
+    k: Kit,
+    room: Room,
+    x: number,
+    d: number,
+    y: number,
+    w: number,
+    long: number,
+    h: number,
+    colour: number,
+  ): void {
+    const cuts = room.foggy ? Math.ceil(long / 1.5) : 1;
+    const geo = new THREE.BoxGeometry(w, h, long, 1, 1, cuts);
+    geo.translate(x, k.lift + y + h / 2, -d);
+    k.add(geo, colour, true);
   }
 
   private endWall(sides: Kit, end: Room): void {
@@ -3566,6 +3644,126 @@ export class House {
     room.box(0, d1 + 0.95, 0, 13.8, 1.8, 0.12, C.red, 0.05);
     this.block(0, d0 - 0.75, 13.8, 1.4, 0.12);
     this.block(0, d1 + 0.95, 13.8, 1.8, 0.12);
+  }
+
+  private teaRoom(k: Kit): void {
+    const at = (along: number): number => TEA_ROOM.d0 + along;
+    const cup = (x: number, d: number, y: number, colour: number): void => {
+      k.of("gloss").cylinder(x, d, y, 0.34, 0.04, C.white, 0.42);
+      k.cylinder(x, d, y + 0.04, 0.17, 0.3, colour, 0.25);
+      k.cylinder(x, d, y + 0.335, 0.21, 0.01, 0x4a2811);
+      const ear = new THREE.TorusGeometry(0.1, 0.03, 6, 14);
+      ear.translate(x + 0.28, this.lift + y + 0.2, -d);
+      k.add(ear, colour);
+    };
+    const pot = (
+      x: number,
+      d: number,
+      y: number,
+      r: number,
+      colour: number,
+    ): void => {
+      k.of("gloss").ball(x, d, y + r * 0.85, r, r * 0.85, r, colour);
+      k.cylinder(x, d, y + r * 1.62, r * 0.42, r * 0.14, C.cream, r * 0.34);
+      k.ball(x, d, y + r * 1.86, r * 0.14, r * 0.14, r * 0.14, C.gold);
+      const spout = new THREE.CylinderGeometry(r * 0.1, r * 0.22, r, 14);
+      spout.rotateZ(0.85);
+      spout.translate(x - r * 1.15, this.lift + y + r, -d);
+      k.add(spout, colour);
+      const handle = new THREE.TorusGeometry(r * 0.5, r * 0.1, 8, 24);
+      handle.translate(x + r * 1.05, this.lift + y + r * 0.9, -d);
+      k.add(handle, colour);
+    };
+
+    for (const {x, d, r, high, drink} of MUGS) {
+      const {mug} = CAFE;
+      k.of("gloss").cylinder(x, d, 0, r * 0.86, high - 0.06, mug, r * 0.96);
+      const rim = new THREE.TorusGeometry(r * 0.94, 0.07, 8, 40);
+      rim.rotateX(Math.PI / 2);
+      rim.translate(x, this.lift + high - 0.05, -d);
+      k.add(rim, mug);
+      k.cylinder(x, d, high - 0.07, r * 0.9, 0.03, CAFE[drink]);
+      // To the side that has the more room.
+      const side = x > 0 ? -1 : 1;
+      const ear = new THREE.TorusGeometry(high * 0.27, 0.1, 8, 20, Math.PI);
+      ear.rotateZ((-side * Math.PI) / 2);
+      ear.translate(x + side * r * 0.9, this.lift + high * 0.52, -d);
+      k.add(ear, mug);
+      // As near as boxes come to round.
+      for (const [w, long] of [
+        [0.96, 0.38],
+        [0.68, 0.68],
+        [0.38, 0.96],
+      ]) {
+        this.block(x, d, w * r * 2, long * r * 2, high - 0.1);
+      }
+    }
+
+    // Tables on one leg, too high to jump on and plenty high to go under.
+    TEA_ROOM.tables.forEach(({x, d}, i) => {
+      k.of("wood").cylinder(x, d, 0, 0.62, 0.1, C.woodDark, 0.5);
+      k.cylinder(x, d, 0.1, 0.13, 2.3, C.woodDark);
+      k.cylinder(x, d, 2.4, 1.5, 0.12, C.woodLight);
+      k.of("cloth").cylinder(x, d, 2.52, 1.2, 0.02, i ? C.teal : C.red);
+      pot(x - 0.1, d + 0.3, 2.54, 0.46, i ? C.blue : C.pink);
+      cup(x + 0.8, d - 0.35, 2.54, C.yellow);
+      cup(x - 0.75, d - 0.5, 2.54, C.green);
+      this.block(x, d, 0.5, 0.5, 2.4);
+      this.block(x, d, 2.3, 2.3, 2.54, 2.4);
+    });
+
+    // The counter, with the machine that makes all the noise.
+    const [from, to] = [at(8.2), at(13)];
+    const mid = (from + to) / 2;
+    k.of("wood").box(-6.35, mid, 0, 1.2, to - from, 2.7, 0x6b4426, 0.05);
+    k.of("tile").box(-6.3, mid, 2.7, 1.4, to - from + 0.2, 0.16, C.cream, 0.04);
+    for (let i = 0; i < 4; i++) {
+      const d = from + ((i + 0.5) * (to - from)) / 4;
+      k.of("wood").box(-5.73, d, 0.3, 0.06, 1, 2.1, 0x835734, 0.02);
+    }
+    this.block(-6.35, mid, 1.3, to - from + 0.1, 2.86);
+    k.of("metal").box(-6.4, at(11.6), 2.86, 1, 1.9, 1.3, C.grey, 0.12);
+    k.of("gloss").box(-5.88, at(11.6), 3.7, 0.1, 1.7, 0.36, C.red, 0.04);
+    for (const off of [-0.45, 0.45]) {
+      k.of("metal").cylinder(-5.8, at(11.6) + off, 3.4, 0.1, 0.24, C.greyDark);
+      cup(-5.8, at(11.6) + off, 2.87, C.white);
+    }
+    pot(-6.3, at(9.2), 2.86, 0.42, C.teal);
+
+    // Shelves of tea in tins on the other side.
+    for (const [row, y] of [3, 4.1].entries()) {
+      k.of("wood").box(6.6, at(10.6), y, 0.75, 4.4, 0.1, C.woodDark, 0.02);
+      for (let i = 0; i < 6; i++) {
+        const colour = [C.green, C.gold, C.red, C.blue, C.purple, C.orange][
+          (i + row * 2) % 6
+        ];
+        const d = at(8.8 + i * 0.72);
+        const h = 0.6 + 0.14 * ((i * 5 + row) % 3);
+        k.of("gloss").box(6.62, d, y + 0.1, 0.46, 0.5, h, colour, 0.05);
+        k.box(6.4, d, y + 0.24, 0.06, 0.34, 0.24, C.cream, 0.01);
+      }
+    }
+
+    // A pot for somebody very thirsty, and sacks of beans.
+    pot(5.8, at(1.7), 0, 0.85, C.purple);
+    this.block(5.8, at(1.7), 1.5, 1.5, 1.7);
+    for (const [x, along, r] of [
+      [-6, 28.7, 0.75],
+      [-4.7, 29, 0.6],
+    ]) {
+      k.of("cloth").ball(x, at(along), r * 0.8, r, r * 0.9, r, 0xb08a58);
+      k.cylinder(x, at(along), r * 1.45, r * 0.45, 0.3, 0xb08a58, r * 0.7);
+      k.of("paint").ball(
+        x,
+        at(along),
+        r * 1.45 + 0.27,
+        r * 0.6,
+        0.1,
+        r * 0.6,
+        0x3b2110,
+      );
+      this.block(x, at(along), r * 1.6, r * 1.6, r * 1.9);
+    }
   }
 
   private catCorner(k: Kit): void {

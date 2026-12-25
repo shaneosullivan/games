@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {RoomEnvironment} from "three/examples/jsm/environments/RoomEnvironment.js";
-import {CAMERA, HOUSE, LIGHT, SHADOW} from "../config";
+import {CAFE, CAMERA, HOUSE, LIGHT, SHADOW} from "../config";
 import type {PaceLevel} from "../core/pace";
 import {drawPlainly} from "./plain";
 import {cheaperShadows} from "./shadows";
@@ -49,6 +49,14 @@ export class Stage {
 
     this.resize();
     window.addEventListener("resize", this.resize);
+  }
+
+  /** Brings the fog in, from none to as thick as it gets. */
+  setMist(thick: number): void {
+    const fog = this.scene.fog as THREE.Fog;
+    const {fogNear, fogFar} = HOUSE;
+    fog.near = fogNear + (CAFE.fogNear - fogNear) * thick;
+    fog.far = fogFar + (CAFE.fogFar - fogFar) * thick;
   }
 
   followSun(x: number, z: number, floor = 0): void {

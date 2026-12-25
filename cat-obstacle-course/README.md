@@ -89,6 +89,11 @@ the middle, so climb and shuffle across; at the top keep going, and the cat turn
 climbs down the back of it. Jump off instead and it lands on its tummy. After it, two machines blow up great bouncy
 balls and send them at wherever the cat is: keep moving, and watch their shadows.
 
+Then the tea room, so full of steam that a cat cannot see much past its own nose. Mugs of tea
+and coffee as big as it is stand all about, the colour of the fog. Bump into one, or come down
+in one, and it costs a life, and the paws it slopped over go on steaming. There is a way
+between them in every row; the mugs steam a little, and the fishy treats are on the way.
+
 There are secret passages, and nothing to show where. Push at one (jump, for a
 picture, a window or anything on the top floor) and the cat pops out somewhere
 else. Turning round and going back in is mostly the way on, not the way back:

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {BUMP, CAT, HOUSE, SPLASH, SPRINGS, TRIP, WEB, LOOSE} from "../config";
+import {JOINTS, LEGS} from "../cat/bones";
 import {Rig} from "../cat/rig";
 import {lastBreed} from "../cat/breeds";
 import type {Playing} from "./piano";
@@ -27,6 +28,8 @@ export interface CatEvents {
   landed: boolean;
   bumped: boolean;
 }
+
+const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * The cat: how it moves, what it can stand on, and what it looks like.
@@ -143,6 +146,20 @@ export class Cat {
     this.dazed = lies;
     this.wanted = 0;
     this.rig.splat(lies);
+  }
+
+  /** Where its four paws are, more or less: how it would be standing. */
+  private readonly feet = LEGS.map(() => new THREE.Vector3());
+  get paws(): ReadonlyArray<THREE.Vector3> {
+    LEGS.forEach((leg, i) => {
+      const [x, , z] = JOINTS[`${leg}3`].at;
+      this.feet[i]
+        .set(x, 0, z)
+        .multiplyScalar(CAT.size)
+        .applyAxisAngle(UP, this.heading)
+        .add(this.position);
+    });
+    return this.feet;
   }
 
   /** Nothing else is to happen to it until it has got its bearings. */
@@ -602,6 +619,12 @@ export class Cat {
     this.rest = BUMP.rest;
     this.rig.shake();
     return true;
+  }
+
+  /** Something hot has gone over its paws: back it jumps from it. Says
+   *  whether it counted. */
+  scald(fromX: number, fromZ: number): boolean {
+    return this.shove(fromX, fromZ);
   }
 
   private shove(fromX: number, fromZ: number): boolean {

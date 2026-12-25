@@ -281,6 +281,12 @@ export class Rig {
     this.meowing = this.cry = length * MEOW;
   }
 
+  /** Where one of its feet is at this moment, in the world. */
+  paw(i: number, into: THREE.Vector3): THREE.Vector3 {
+    const bone = this.skeleton.bones[`${LEGS[i]}3`];
+    return into.setFromMatrixPosition(bone.matrixWorld);
+  }
+
   /** At something to its left, or its right. If it is still busy with the last
    *  one it uses the other paw. */
   swipe(left: boolean): void {

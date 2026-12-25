@@ -8,6 +8,7 @@ import {SoundButton} from "../../shared/soundButton";
 import {Joystick, TouchButton} from "../../shared/touchControls";
 import {
   BALLS,
+  CAFE,
   CAMERA,
   CHOOSING,
   DOG,
@@ -36,6 +37,7 @@ import {keepBreed, lastBreed} from "./cat/breeds";
 import {CatPicker} from "./ui/catPicker";
 import {Pace} from "./core/pace";
 import {GameLoop} from "./core/loop";
+import {Cafe} from "./entities/cafe";
 import {Cat} from "./entities/cat";
 import {Maze, type MazeNews, type Who} from "./entities/maze";
 import {Cake, type Snack} from "./entities/cake";
@@ -77,6 +79,7 @@ import {
   TOY_ROOM,
   UPSTAIRS,
   GYM,
+  TEA_ROOM,
   LOFT,
   LAUNDRY,
   LAVA,
@@ -158,10 +161,14 @@ export class Game {
   readonly tripwires = new Tripwires();
   readonly spill = new Spill(this.house.dissolves);
   readonly spits = new Spits();
+  readonly cafe = new Cafe();
   readonly gym = new Gym();
   readonly maze = new Maze(this.dog);
   /** Seconds its tail will go on smoking; and to the next puff, and spark. */
   private smoking = 0;
+  /** Seconds to the next puff off a paw, and off the floor. */
+  private steamIn = 0;
+  private whiffIn = 0;
   private puffIn = 0;
   /** The last place it had its paws on something. */
   private readonly footing = new THREE.Vector3();
@@ -256,6 +263,8 @@ export class Game {
       this.spill.group,
       this.spits.group,
       this.gym.group,
+      this.cafe.group,
+      this.cafe.puffs,
       this.maze.group,
       this.peek.group,
       this.piano.group,
@@ -452,6 +461,7 @@ export class Game {
     this.spill.reset();
     this.spits.reset();
     this.gym.reset();
+    this.cafe.reset();
     this.maze.reset();
     this.smoking = 0;
     this.calm = false;
@@ -559,6 +569,58 @@ export class Game {
     }
   };
 
+  /** Tea and coffee, and the paws that have been in it. */
+  private scald(dt: number): void {
+    const {cat, cafe, scratch} = this;
+    cafe.update(dt);
+    const at = cat.position;
+    const mug = cafe.knocked(at, cat.velocity, cat.grounded);
+    const inside = !!mug && at.y > LOFT + mug.high - 0.2;
+    // Where they were, and not where it is off to.
+    if (!mug || !cat.scald(mug.x, -mug.d)) {
+      return;
+    }
+    cafe.slop(mug, cat.paws, inside);
+    this.sounds.splash();
+    this.sounds.sizzle();
+    const near = Math.min(1, mug.r / Math.hypot(at.x - mug.x, at.z + mug.d));
+    scratch.set(
+      mug.x + (at.x - mug.x) * near,
+      LOFT + mug.high,
+      -mug.d + (at.z + mug.d) * near,
+    );
+    this.puffs.burst(scratch, {
+      color: [CAFE[mug.drink], 0xffffff],
+      count: 20,
+      speed: 2,
+      lift: 2.4,
+      gravity: 9,
+    });
+    this.hud.say(`Ouch! Hot ${mug.drink}!`, "Go slowly, and watch for steam!");
+    this.loseLife();
+  }
+
+  /** Off the paws, wherever they are by now, and out of the mugs. */
+  private steam(dt: number): void {
+    const {cafe, scratch} = this;
+    this.steamIn -= dt;
+    if (this.steamIn < 0) {
+      this.steamIn = CAFE.puffs;
+      cafe.steaming.forEach((left, i) => {
+        if (left > 0) {
+          cafe.puff(this.cat.rig.paw(i, scratch), CAFE.offPaw);
+        }
+      });
+    }
+    this.whiffIn -= dt;
+    if (cafe.group.visible && this.whiffIn < 0) {
+      this.whiffIn = CAFE.whiff;
+      if (cafe.whiff(-this.cat.position.z, scratch)) {
+        cafe.puff(scratch, CAFE.offMug);
+      }
+    }
+  }
+
   private play(dt: number): void {
     const cat = this.cat;
     const at = cat.position;
@@ -610,7 +672,7 @@ export class Game {
         count: 12,
         speed: 3,
       });
-      if (events.hurt && -at.z > GYM.d0) {
+      if (events.hurt && -at.z > GYM.d0 && -at.z < GYM.d1) {
         this.hud.say(
           "Ouch! Prickly towels!",
           "Find the gap and go round them!",
@@ -635,6 +697,7 @@ export class Game {
         "Go round the wet bits, or tiptoe!",
       );
     }
+    this.scald(dt);
     this.trips(dt);
     cat.hidden = this.inBasket();
     const leap = this.sprinklers.wets(at);
@@ -1656,6 +1719,10 @@ export class Game {
     this.house.flood(this.spill.level);
     this.gym.group.visible = this.house.sees(GYM.d0, GYM.d1);
     this.gym.render();
+    this.cafe.group.visible = this.house.sees(TEA_ROOM.d0, TEA_ROOM.d1);
+    this.cafe.render(dt, this.time, position, this.stage.camera.quaternion);
+    this.stage.setMist(Cafe.thick(-position.z));
+    this.steam(dt);
     // Four animals and all their dinner: not until the cat is past the shelves
     // in the room before, which are what is in the way of them.
     const mazed =

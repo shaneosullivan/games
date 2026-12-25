@@ -511,6 +511,42 @@ export const BALLS = {
   heard: 13,
 } as const;
 
+/** The tea room, and the mugs standing about in it. */
+export const CAFE = {
+  /** The mugs are the colour of the fog, and so is the floor, and everybody
+   *  here takes a great deal of milk: there is next to nothing to see until they are close. */
+  mug: 0xe6cfae,
+  tea: 0xcfa678,
+  coffee: 0xbd9166,
+  /** How near its middle has to come for a cat to have knocked one: half a cat
+   *  and a bit for the nose. */
+  reach: 0.46,
+  /** How fast it has to be going at it. Standing next to one is no crime. */
+  knock: 0.5,
+  /** Seconds a paw steams for, and between puffs of it. */
+  steams: 4,
+  puffs: 0.06,
+  /** Each puff: how many there can be at once, seconds it lasts, how fast it
+   *  goes up, how big it gets off a paw and out of a mug, and how solid. */
+  most: 110,
+  lasts: 1.3,
+  rises: 0.85,
+  offPaw: 0.95,
+  offMug: 0.6,
+  solid: 0.75,
+  /** How far ahead the mugs can be seen to steam, and seconds between one
+   *  breath of it and the next. It is the best clue there is. */
+  whiffs: 7,
+  whiff: 0.24,
+  /** Clouds drifting about, and how solid each is. */
+  clouds: 22,
+  cloud: 0.5,
+  /** Where the fog starts and where it hides everything. The camera is 7.7
+   *  from the cat, so that is just past its nose, and about three in front of it. */
+  fogNear: 6,
+  fogFar: 11.5,
+} as const;
+
 /** The barbell that nobody put away. */
 export const BARBELL = {
   /** Rolls this far each way, in this many seconds there and back. */
