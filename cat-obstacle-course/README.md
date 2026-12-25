@@ -24,7 +24,7 @@ and the voices of the cat and the dog (`src/assets/sounds`).
 
 A cat has nine lives. Being knocked by something, sprayed, landing in water or treading
 on something hot or spiky costs one; water puts you back at the edge you fell from.
-If the puppy gets you, it licks you, does a wee on you, and that is one gone and back to the toy room. Lose all nine and
+If the puppy gets you, it licks you (and the first time in a game, does a wee on you), and that is one gone and back to the toy room. Lose all nine and
 it is back to the beginning.
 
 There are fishy treats and mice to catch along the way, and a cake in the

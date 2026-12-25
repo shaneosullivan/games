@@ -193,6 +193,8 @@ export class Game {
   private beat = 0;
   /** Seconds since the puppy started on the cat, or -1. */
   private widdled = -1;
+  /** Has it been done this game? It is only funny once. */
+  private christened = false;
   private readonly widdle = new Widdle();
   private room = -1;
   /** The water it is in, or was in last. */
@@ -448,6 +450,7 @@ export class Game {
     this.around.reset();
     this.shoved = this.deaf = 0;
     this.widdled = -1;
+    this.christened = false;
     this.hud.setDark(0);
     this.aim(this.eye, this.look);
   }
@@ -1230,15 +1233,15 @@ export class Game {
     // Seconds since it had had enough of licking, and since it got going.
     const done = this.phaseTime - DOG.lickFor;
     const going = done - WIDDLE.ready;
-    if (done > 0 && !dog.wee) {
+    if (done > 0 && !dog.wee && !this.christened) {
       dog.wee = true;
       this.beat = DOG.lickFor + WIDDLE.ready;
-    } else if (going > 0 && this.widdled < 0) {
+    } else if (dog.wee && going > 0 && this.widdled < 0) {
       this.sounds.trickle(WIDDLE.lasts);
       this.sounds.angry(WIDDLE.flight);
       this.hud.say("Eww!", "The puppy did a wee on you!");
     }
-    this.widdled = going;
+    this.widdled = dog.wee ? going : -1;
     if (dog.wee) {
       // Splashing off its back, for as long as it is landing there.
       const lands = going > WIDDLE.flight && going < WIDDLE.lasts;
@@ -1255,7 +1258,7 @@ export class Game {
           size: 0.6,
         });
       }
-    } else if (this.phaseTime > this.beat) {
+    } else if (this.phaseTime > this.beat && done <= 0) {
       this.beat += 0.38;
       this.sounds.lick();
       const at = this.scratch.copy(this.cat.position);
@@ -1267,7 +1270,11 @@ export class Game {
         lift: 2,
       });
     }
-    if (going > WIDDLE.lasts + WIDDLE.flight + WIDDLE.after) {
+    const over = dog.wee
+      ? going > WIDDLE.lasts + WIDDLE.flight + WIDDLE.after
+      : done > 0;
+    if (over) {
+      this.christened = true;
       this.widdled = -1;
       if (this.lives === 0) {
         this.lose();
