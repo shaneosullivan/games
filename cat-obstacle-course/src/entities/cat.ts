@@ -248,12 +248,14 @@ export class Cat {
       v.x *= keep;
       v.z *= keep;
     } else {
-      const rate = (this.grounded ? CAT.accel : CAT.airAccel) * dt;
       // Just enough to be on top of it, until it has its breath back.
       const speed = this.breath > 0 ? 1.6 : CAT.speed;
       const ax = wx * speed - v.x;
       const az = wz * speed - v.z;
       const gap = Math.hypot(ax, az);
+      const slowing = ax * v.x + az * v.z < 0;
+      const rate =
+        (!this.grounded ? CAT.airAccel : slowing ? CAT.brake : CAT.accel) * dt;
       const share = gap > rate ? rate / gap : 1;
       v.x += ax * share;
       v.z += az * share;
@@ -432,6 +434,11 @@ export class Cat {
         v.y = Math.max(0, v.y);
         continue;
       }
+      if (axis === "z" && this.rounds(s, dt, solids)) {
+        // Held where it was until it is clear of it, but still running.
+        p.z -= step;
+        break;
+      }
       const lo = axis === "x" ? s.x0 : s.z0;
       const hi = axis === "x" ? s.x1 : s.z1;
       p[axis] = step > 0 ? lo - CAT.half - 0.001 : hi + CAT.half + 0.001;
@@ -441,6 +448,42 @@ export class Cat {
       }
     }
     return bumped;
+  }
+
+  /**
+   * Eases it round a door post or the corner of a box it has only clipped.
+   *
+   * Only sideways, which is what running through the house needs: easing it
+   * forwards could put it in a pool. And never off what it is standing on.
+   */
+  private rounds(s: Solid, dt: number, solids: ReadonlyArray<Solid>): boolean {
+    const p = this.position;
+    const v = this.velocity;
+    const left = p.x + CAT.half - s.x0;
+    const right = s.x1 - (p.x - CAT.half);
+    const over = Math.min(left, right);
+    const way = left < right ? -1 : 1;
+    // Not if it is being steered into it, or knocked.
+    if (
+      !this.grounded ||
+      this.dazed > 0 ||
+      s.shoves ||
+      s.dx !== 0 ||
+      over > CAT.corner ||
+      v.x * way < -1
+    ) {
+      return false;
+    }
+    const was = p.x;
+    p.x += way * Math.min(over + 0.001, CAT.round * dt);
+    const fits =
+      Math.abs(p.x) <= HOUSE.half - CAT.half &&
+      (!this.standingOn || this.above(this.standingOn)) &&
+      !solids.some(o => o !== s && this.overlaps(o) && o.y1 - p.y > CAT.stepUp);
+    if (!fits) {
+      p.x = was;
+    }
+    return fits;
   }
 
   /** Is there room to be standing here at this height? Without asking, a cat

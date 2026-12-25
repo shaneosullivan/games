@@ -34,6 +34,10 @@ export interface JoystickOptions {
   radius?: number;
   /** Which side of the screen the visible one sits on. */
   side?: "left" | "right";
+  /** A thumb that goes past the edge of the ring takes the middle along with
+   *  it, so that turning round works at once instead of only after coming all
+   *  the way back. */
+  trails?: boolean;
 }
 
 /** How far the knob travels for a full push, and how much of the middle is
@@ -69,6 +73,7 @@ export class Joystick {
 
   private readonly radius: number;
   private readonly always: boolean;
+  private readonly trails: boolean;
   private readonly root: HTMLDivElement;
   private readonly knob: HTMLDivElement;
 
@@ -76,6 +81,7 @@ export class Joystick {
     style();
     this.radius = options.radius ?? RADIUS;
     this.always = options.shows === "always";
+    this.trails = options.trails ?? false;
 
     this.root = document.createElement("div");
     this.root.className = this.always
@@ -154,6 +160,13 @@ export class Joystick {
     if (dist > this.radius) {
       dx = (dx / dist) * this.radius;
       dy = (dy / dist) * this.radius;
+      if (this.trails) {
+        this.baseX = e.clientX - dx;
+        this.baseY = e.clientY - dy;
+        if (!this.always) {
+          this.root.style.transform = `translate(${this.baseX}px, ${this.baseY}px)`;
+        }
+      }
     }
     this.setKnob(dx, dy);
 
@@ -279,6 +292,8 @@ export interface TouchButtonOptions {
   /** What it says, if anything. The ring on its own is the look from the
    *  reference; a word is for a button whose job is not obvious. */
   label?: string;
+  /** Pixels round the outside of the ring that press it too. */
+  reach?: number;
   onPress: () => void;
 }
 
@@ -303,6 +318,12 @@ export class TouchButton {
     ring.className = "stick-ring";
     size(ring, null, radius);
     place(this.root, side, radius);
+    if (options.reach) {
+      const reach = document.createElement("div");
+      reach.className = "tapper-reach";
+      size(reach, null, radius + options.reach);
+      this.root.append(reach);
+    }
     this.root.append(ring);
     if (options.label) {
       const word = document.createElement("div");
@@ -409,6 +430,10 @@ function style(): void {
 .tapper.pressed {
   opacity: 1;
   transform: scale(0.93);
+}
+.tapper-reach {
+  position: absolute;
+  border-radius: 50%;
 }
 .tapper-word {
   position: absolute;

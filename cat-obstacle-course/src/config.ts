@@ -23,8 +23,15 @@ export const CAT = {
   speed: 6,
   /** Units a second, every second. High, so it stops when you let go. */
   accel: 42,
+  /** The same for stopping, or turning back: 0.24 units from a flat run, where
+   *  42 took 0.43, which is most of the way across a stool. */
+  brake: 75,
   /** In the air: enough to correct a jump, not enough to turn it round. */
-  airAccel: 24,
+  airAccel: 32,
+  /** Clipping no more than this much of a corner, it goes round it instead of
+   *  stopping dead, sideways at this many units a second. */
+  corner: 0.3,
+  round: 3.2,
   turnRate: 14,
   /** Up a curtain; and back down it, when nobody is pushing. */
   climb: 3,
@@ -39,11 +46,25 @@ export const CAT = {
   gravity: 25.5,
   /** Seconds after walking off an edge that a jump still works, and seconds a
    *  press made too early is remembered. Both are for small thumbs. */
-  coyote: 0.14,
-  remember: 0.16,
+  coyote: 0.2,
+  remember: 0.24,
   /** Climbs anything this low without a jump. Works in the air too, so
    *  arriving a paw short of a ledge pulls the cat up onto it. */
   stepUp: 0.35,
+} as const;
+
+/** Reading the stick; see core/thumb.ts. */
+export const THUMB = {
+  /** Up to this share of the way out is walking, and the most that comes to.
+   *  Less than NOISE.tiptoe, so all of that half of the stick is silent. */
+  walk: 0.55,
+  walks: 0.45,
+  /** And from here it is flat out. */
+  run: 0.85,
+  /** Radians either side of dead straight that count as dead straight. */
+  straight: 0.2,
+  /** Pixels round the outside of the jump button that press it too. */
+  reach: 26,
 } as const;
 
 /** The bed and the sofa. Bouncy to land on, and only just worth more than the

@@ -23,9 +23,11 @@ import {
   SPLASH,
   SPRINKLER,
   WEB,
+  THUMB,
 } from "./config";
 import {Sounds} from "./core/audio";
 import {LookAround} from "./core/lookAround";
+import {eased, straightened} from "./core/thumb";
 import {keepBreed, lastBreed} from "./cat/breeds";
 import {CatPicker} from "./ui/catPicker";
 import {Pace} from "./core/pace";
@@ -302,11 +304,12 @@ export class Game {
       this.hud.say("Woof! The dog is coming!", "Quick, jump in a basket!");
     this.loose.onGone = () =>
       this.hud.say("Phew! It has gone.", "Off you go, before it comes back!");
-    this.stick = new Joystick(ui, {shows: "always"});
+    this.stick = new Joystick(ui, {shows: "always", trails: true});
     // After the stick, which has first call on any finger.
     this.around = new LookAround();
     this.jumpButton = new TouchButton(ui, {
       label: "Jump",
+      reach: THUMB.reach,
       onPress: () => this.jump(),
     });
     window.addEventListener("keydown", e => {
@@ -532,6 +535,12 @@ export class Game {
     if (this.deaf > 0) {
       x = y = 0;
     }
+    const push = Math.hypot(x, y);
+    if (push > 0) {
+      const share = eased(push) / push;
+      x *= share;
+      y *= share;
+    }
     const {above} = this;
     const yaw = above ? 0 : this.around.yaw;
     const sin = Math.sin(yaw);
@@ -540,6 +549,8 @@ export class Game {
     let wz = y * cos - x * sin;
     if (above) {
       ({x: wx, z: wz} = this.maze.steer(at, wx, wz));
+    } else {
+      ({x: wx, z: wz} = straightened(wx, wz));
     }
     const events = cat.update(dt, wx, wz, this.solids, this.movers);
     if (above && this.maze.wraps(at)) {

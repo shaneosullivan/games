@@ -14,7 +14,9 @@ and the voices of the cat and the dog (`src/assets/sounds`).
 
 ## Playing it
 
-- **Thumbstick** (or arrows / WASD) — run. Push it a little to walk.
+- **Thumbstick** (or arrows / WASD) — run. Push it a little to walk. Nearly
+  straight counts as straight, and a thumb that slides off the ring can still turn round
+  at once (`core/thumb.ts`).
 - **Jump** (or space).
 - **Drag** anywhere else to look round the cat. Up on the stick is always away
   from you, whichever way that is.
