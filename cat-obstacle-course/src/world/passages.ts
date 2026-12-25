@@ -148,22 +148,34 @@ export function passages(
     inside: {x: CLOCK.x, y: TOP + 0.8, d: dial + PASSAGE.deep},
     land: {x: CLOCK.x + 0.4, y: TOP, d: dial - 1.3},
   };
-  // In at the door of either of the bottom machines. Those are at the height
-  // of a cat, so there is no jumping to do, and up at the top ones there is
-  // nothing.
+  // In at the front of either of the bottom machines, or the side of the pair
+  // of them. Walked at or jumped at: whoever has been told there is a way in
+  // here will try both, and neither may be the wrong one.
   const each = (WASHERS.d1 - WASHERS.d0) / 2;
   const glass = WASHERS.x - WASHERS.w / 2;
+  const bottom = {low: TOP, high: TOP + WASHERS.high};
   const washers = [0.5, 1.5].map((nth): Doorway => {
     const mid = WASHERS.d0 + nth * each;
     return {
+      ...bottom,
       into: {x: 1, d: 0},
       face: glass - CAT.half,
-      from: mid - each / 2,
-      to: mid + each / 2,
-      low: TOP,
-      high: TOP + CAT.stepUp,
+      from: mid - each / 2 - CAT.half,
+      to: mid + each / 2 + CAT.half,
       inside: {x: glass + PASSAGE.deep, y: TOP + 0.25, d: mid},
       land: {x: glass - 1.2, y: TOP, d: mid},
+    };
+  });
+  const beside = ([1, -1] as const).map((way, i): Doorway => {
+    const {inside, land} = washers[i];
+    return {
+      ...bottom,
+      into: {x: 0, d: way},
+      face: (way > 0 ? WASHERS.d0 : WASHERS.d1) - way * CAT.half,
+      from: glass - CAT.half,
+      to: HOUSE.half,
+      inside,
+      land,
     };
   });
   // Out of the wall on the dry side of the lava, to the right of the door.
@@ -235,7 +247,7 @@ export function passages(
     ...bedroom.map(side => [side, laundry] as const),
     [laundry, bedroom[0]],
     [clock, laundry],
-    ...washers.map(side => [side, hatch] as const),
+    ...[...washers, ...beside].map(side => [side, hatch] as const),
     [hatch, washers[0]],
     ...corners.map(side => [side, last] as const),
     [last, corners[0]],

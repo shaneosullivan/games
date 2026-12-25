@@ -258,6 +258,8 @@ export const BASKETS: ReadonlyArray<{x: number; d: number}> = [
 export const WASHERS = {
   x: 6.38,
   w: 1.24,
+  /** Of the bottom ones. The dryers are on top of that. */
+  high: 2,
   d0: LAUNDRY.d0 + 12.55,
   d1: LAUNDRY.d0 + 15.65,
 } as const;
@@ -515,33 +517,60 @@ export const TEA_ROOM = {
 } as const;
 
 /** The mugs: x, how far along the room, how wide from the middle to the side,
- *  how high, and what is in them. There is a way between them in every row,
- *  though never in the same place as the row before. */
+ *  how high, what is in them, and which way the handle has ended up. Left
+ *  wherever they were finished with, so there are no rows to learn; but there
+ *  is always a way between them for a cat that goes carefully. */
 export const MUGS = (
   [
-    [1.6, 4.3, 1.3, 1.5, "tea"],
-    [-5.6, 4.6, 1.1, 1.3, "coffee"],
-    [5.2, 4.8, 1.1, 1.3, "tea"],
-    [-2.7, 7.9, 1.4, 1.6, "coffee"],
-    [3.7, 8.2, 1.1, 1.4, "tea"],
-    [0.4, 11.4, 1.35, 1.5, "tea"],
-    [4.8, 11.4, 1.15, 1.4, "coffee"],
-    [-3.3, 14.6, 1.35, 1.5, "coffee"],
-    [2.2, 14.9, 1.2, 1.4, "tea"],
-    [-0.7, 18.2, 1.4, 1.6, "tea"],
-    [5.1, 18.2, 1.2, 1.4, "coffee"],
-    [2.6, 21.6, 1.35, 1.5, "coffee"],
-    [-3.7, 21.6, 1.2, 1.4, "tea"],
-    [-0.8, 25, 1.3, 1.5, "tea"],
-    [4.9, 25, 1.15, 1.4, "coffee"],
+    [1.3, 3.9, 1.3, 1.5, "tea", 2.4],
+    [-5.4, 5.3, 1.1, 1.3, "coffee", 0.6],
+    [5.4, 5.5, 1.1, 1.3, "tea", 3.7],
+    [-2.4, 8.3, 1.4, 1.6, "coffee", -0.7],
+    [3.2, 7.7, 1.1, 1.4, "tea", 5.2],
+    [0.9, 11.9, 1.35, 1.5, "tea", 1.1],
+    [5, 10.8, 1.15, 1.4, "coffee", 2.9],
+    [-3.8, 14, 1.35, 1.5, "coffee", 0.3],
+    [2.6, 15.6, 1.2, 1.4, "tea", 4.1],
+    [-0.9, 17.8, 1.4, 1.6, "tea", 2.6],
+    [4.9, 18.9, 1.2, 1.4, "coffee", 1.9],
+    [2.3, 22.1, 1.35, 1.5, "coffee", 5.6],
+    [-4, 21.2, 1.2, 1.4, "tea", -0.4],
+    [-1.2, 25.3, 1.3, 1.5, "tea", 3.3],
+    [5.2, 24.7, 1.15, 1.4, "coffee", 2.2],
   ] as const
-).map(([x, along, r, high, drink]) => ({
+).map(([x, along, r, high, drink, turn]) => ({
   x,
   d: TEA_ROOM.d0 + along,
   r,
   high,
   drink,
+  turn,
 }));
+
+/** What has been dropped in there: what, x, and how far along. */
+const LITTER: ReadonlyArray<
+  readonly ["spoon" | "bag" | "biscuit" | "sugar", number, number]
+> = [
+  ["spoon", -1, 2.2],
+  ["biscuit", -4, 2.6],
+  ["sugar", 4.3, 2.4],
+  ["bag", -0.6, 5.9],
+  ["biscuit", 0.6, 8.9],
+  ["sugar", -1.2, 10.6],
+  ["spoon", 5.6, 8.4],
+  ["bag", -1.5, 12.7],
+  ["biscuit", -5.7, 11.4],
+  ["spoon", 0.4, 14.5],
+  ["sugar", 5.3, 15.9],
+  ["bag", 2.2, 18.6],
+  ["biscuit", -3.1, 18.4],
+  ["sugar", -1.2, 20.9],
+  ["spoon", 5.4, 21.8],
+  ["bag", 0.9, 24.5],
+  ["biscuit", 2.9, 26.1],
+  ["sugar", -4.4, 25.6],
+  ["spoon", 1, 28],
+];
 
 /** The last room of all. */
 export const CAT_CORNER = {
@@ -797,7 +826,7 @@ export const ROOMS: ReadonlyArray<Room> = [
     hangs: [GYM.d0 + 9, GYM.d0 + 27, GYM.d0 + 35.5, GYM.d0 + 52],
   },
   {
-    name: "The tea room",
+    name: "Teatime!",
     hint: "So foggy! Don't bump into the mugs of tea and coffee!",
     d0: TEA_ROOM.d0,
     d1: TEA_ROOM.d1,
@@ -1086,7 +1115,7 @@ export class House {
     ]) {
       this.group.add(
         groundLight(
-          this.solids,
+          this.solids.filter(s => !s.faint),
           this.windows,
           [...POOLS, LAVA],
           from,
@@ -3675,20 +3704,21 @@ export class House {
       k.add(handle, colour);
     };
 
-    for (const {x, d, r, high, drink} of MUGS) {
+    const m = new Kit(this.lift);
+    for (const {x, d, r, high, drink, turn} of MUGS) {
       const {mug} = CAFE;
-      k.of("gloss").cylinder(x, d, 0, r * 0.86, high - 0.06, mug, r * 0.96);
+      m.of("gloss").cylinder(x, d, 0, r * 0.86, high - 0.06, mug, r * 0.96);
       const rim = new THREE.TorusGeometry(r * 0.94, 0.07, 8, 40);
       rim.rotateX(Math.PI / 2);
       rim.translate(x, this.lift + high - 0.05, -d);
-      k.add(rim, mug);
-      k.cylinder(x, d, high - 0.07, r * 0.9, 0.03, CAFE[drink]);
-      // To the side that has the more room.
-      const side = x > 0 ? -1 : 1;
+      m.add(rim, mug);
+      m.cylinder(x, d, high - 0.07, r * 0.9, 0.03, CAFE[drink]);
       const ear = new THREE.TorusGeometry(high * 0.27, 0.1, 8, 20, Math.PI);
-      ear.rotateZ((-side * Math.PI) / 2);
-      ear.translate(x + side * r * 0.9, this.lift + high * 0.52, -d);
-      k.add(ear, mug);
+      ear.rotateZ(-Math.PI / 2);
+      ear.translate(r * 0.9, this.lift + high * 0.52, 0);
+      ear.rotateY(turn);
+      ear.translate(x, 0, -d);
+      m.add(ear, mug);
       // As near as boxes come to round.
       for (const [w, long] of [
         [0.96, 0.38],
@@ -3696,8 +3726,74 @@ export class House {
         [0.38, 0.96],
       ]) {
         this.block(x, d, w * r * 2, long * r * 2, high - 0.1);
+        this.solids[this.solids.length - 1].faint = true;
       }
     }
+    const ghost = surface();
+    ghost.transparent = true;
+    ghost.opacity = CAFE.ghost;
+    // After the shading on the floor, and before the steam.
+    const mugs = m.mesh(ghost, false);
+    mugs.renderOrder = 4;
+    this.built[ROOMS.findIndex(r => r.d0 === TEA_ROOM.d0)].add(mugs);
+
+    // Nobody has cleared up. All of it is small enough to walk through, and
+    // some of it is a pale thing on a pale floor, like everything else here.
+    const lying = (
+      geo: THREE.BufferGeometry,
+      x: number,
+      along: number,
+      turn: number,
+      colour: number,
+    ): void => {
+      geo.rotateY(turn);
+      geo.translate(x, this.lift, -(TEA_ROOM.d0 + along));
+      k.add(geo, colour);
+    };
+    LITTER.forEach(([what, x, along], i) => {
+      const turn = i * 2.4;
+      if (what === "spoon") {
+        k.of("metal");
+        const stem = new THREE.CylinderGeometry(0.035, 0.05, 0.9, 7);
+        stem.rotateZ(Math.PI / 2);
+        stem.translate(0.5, 0.06, 0);
+        lying(stem, x, along, turn, C.grey);
+        const bowl = new THREE.SphereGeometry(1, 14, 8);
+        bowl.scale(0.25, 0.06, 0.17);
+        bowl.translate(-0.1, 0.07, 0);
+        lying(bowl, x, along, turn, C.grey);
+      } else if (what === "bag") {
+        k.of("cloth");
+        const bag = roundBox(0.5, 0.13, 0.42, 0.06);
+        bag.translate(0, 0.08, 0);
+        lying(bag, x, along, turn, 0xb98a58);
+        const string = new THREE.TorusGeometry(0.34, 0.018, 5, 14, 2.2);
+        string.rotateX(Math.PI / 2);
+        string.translate(0.5, 0.03, 0.2);
+        lying(string, x, along, turn, C.white);
+        const label = new THREE.BoxGeometry(0.2, 0.02, 0.2);
+        label.translate(0.32, 0.03, 0.55);
+        lying(label, x, along, turn, i % 2 ? C.red : C.green);
+      } else if (what === "biscuit") {
+        k.of("wool");
+        const bitten = new THREE.CylinderGeometry(0.3, 0.3, 0.09, 18, 1);
+        bitten.translate(0, 0.055, 0);
+        lying(bitten, x, along, turn, 0xb87a3c);
+        for (let n = 0; n < 5; n++) {
+          const crumb = new THREE.SphereGeometry(0.03 + (n % 3) * 0.012, 6, 4);
+          crumb.translate(0.38 + n * 0.09, 0.03, Math.sin(n * 2.4) * 0.22);
+          lying(crumb, x, along, turn, 0xb87a3c);
+        }
+      } else {
+        k.of("paint");
+        for (let n = 0; n < 4; n++) {
+          const lump = roundBox(0.16, 0.16, 0.16, 0.03);
+          lump.rotateY(n * 1.3);
+          lump.translate(Math.cos(n * 2.4) * 0.12 * n, 0.09, n * 0.13);
+          lying(lump, x, along, turn, C.white);
+        }
+      }
+    });
 
     // Tables on one leg, too high to jump on and plenty high to go under.
     TEA_ROOM.tables.forEach(({x, d}, i) => {

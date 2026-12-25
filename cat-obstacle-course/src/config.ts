@@ -514,8 +514,11 @@ export const BALLS = {
 /** The tea room, and the mugs standing about in it. */
 export const CAFE = {
   /** The mugs are the colour of the fog, and so is the floor, and everybody
-   *  here takes a great deal of milk: there is next to nothing to see until they are close. */
+   *  here takes a great deal of milk. */
   mug: 0xe6cfae,
+  /** How solid they look. The fog only gets thicker with distance, and one
+   *  right beside the cat would be as plain as day. */
+  ghost: 0.2,
   tea: 0xcfa678,
   coffee: 0xbd9166,
   /** How near its middle has to come for a cat to have knocked one: half a cat
@@ -539,12 +542,13 @@ export const CAFE = {
   whiffs: 7,
   whiff: 0.24,
   /** Clouds drifting about, and how solid each is. */
-  clouds: 22,
-  cloud: 0.5,
+  clouds: 30,
+  cloud: 0.75,
   /** Where the fog starts and where it hides everything. The camera is 7.7
-   *  from the cat, so that is just past its nose, and about three in front of it. */
-  fogNear: 6,
-  fogFar: 11.5,
+   *  from the cat, so the cat itself is a bit lost in it, and there is nothing
+   *  at all to see two steps in front. */
+  fogNear: 6.6,
+  fogFar: 9.2,
 } as const;
 
 /** The barbell that nobody put away. */

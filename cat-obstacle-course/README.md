@@ -89,10 +89,12 @@ the middle, so climb and shuffle across; at the top keep going, and the cat turn
 climbs down the back of it. Jump off instead and it lands on its tummy. After it, two machines blow up great bouncy
 balls and send them at wherever the cat is: keep moving, and watch their shadows.
 
-Then the tea room, so full of steam that a cat cannot see much past its own nose. Mugs of tea
-and coffee as big as it is stand all about, the colour of the fog. Bump into one, or come down
-in one, and it costs a life, and the paws it slopped over go on steaming. There is a way
-between them in every row; the mugs steam a little, and the fishy treats are on the way.
+Then Teatime!, a room so full of steam that a cat cannot see much past its own nose. Mugs of tea
+and coffee as big as it is stand all about, the colour of the fog and
+barely there even from beside them. Bump into one, or come down
+in one, and it costs a life, and the paws it slopped over go on steaming. Nobody has
+cleared up, so the mugs are all over the place and there are spoons, tea bags and biscuits on
+the floor. There is always a way between; the mugs steam a little, and the fishy treats are on the way.
 
 There are secret passages, and nothing to show where. Push at one (jump, for a
 picture, a window or anything on the top floor) and the cat pops out somewhere
@@ -108,7 +110,7 @@ else. Turning round and going back in is mostly the way on, not the way back:
 - the left-hand corners of the quiet room, by the door and behind the bed, lead to
   the first window in the laundry room
 - the first tall clock in the storage room leads back to that same window
-- the bottom washing machines, in at the door, lead to the lava room
+- the bottom washing machines, from the front or either side, lead to the lava room
 - the near left corner of the lava room leads to the last room of all
 
 ## Commands

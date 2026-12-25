@@ -77,6 +77,8 @@ export class Cafe {
         transparent: true,
         opacity: CAFE.solid,
         depthWrite: false,
+        // Whiter than the fog, and so the one thing that shows through it.
+        fog: false,
       }),
       CAFE.most,
     );
@@ -125,7 +127,9 @@ export class Cafe {
     const rise = (from: number, to: number): number =>
       THREE.MathUtils.smoothstep(d, from, to);
     const {d0, d1} = TEA_ROOM;
-    return rise(d0 - 2, d0 + 2) * (1 - rise(d1 - 1, d1 + 3));
+    // All of it by the door, or there would be a good look round to be had
+    // from there first.
+    return rise(d0 - 4, d0 - 0.5) * (1 - rise(d1 - 1, d1 + 3));
   }
 
   /** Paws cooling down. */
@@ -207,10 +211,14 @@ export class Cafe {
       const d = TEA_ROOM.d0 + 1 + along * long;
       const x = Math.sin(i * 2.4 + time * 0.13) * 5;
       const ahead = d + cat.z;
-      // Never between the camera and the cat, nor out through a wall.
+      // All round the cat, for the fog only thickens with distance; but never
+      // between it and the camera, nor out through a wall.
       const seen =
-        THREE.MathUtils.smoothstep(ahead, 1, 3.5) *
-        Math.min(1, along * 8, (1 - along) * 8);
+        Math.max(
+          THREE.MathUtils.smoothstep(ahead, 0.8, 2.5),
+          THREE.MathUtils.smoothstep(Math.abs(x - cat.x), 2, 4) *
+            THREE.MathUtils.smoothstep(ahead, -4, -2),
+        ) * Math.min(1, along * 8, (1 - along) * 8);
       const wide = (4 + (i % 4)) * seen;
       this.at.set(x, LOFT + 0.9 + 0.4 * Math.sin(i + time * 0.4), -d);
       this.size.set(Math.max(0.001, wide), Math.max(0.001, wide * 0.5), 1);

@@ -25,6 +25,8 @@ export interface Solid {
   belt?: number;
   /** Hot, or spiky: no place for a paw. */
   hurts?: boolean;
+  /** Leaves no shade on the floor round it: it is not meant to be noticed. */
+  faint?: boolean;
   /** Sore to stand on, but not enough to be thrown off: it is danced on. */
   prickly?: boolean;
   /** A mattress. */
