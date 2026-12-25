@@ -3411,7 +3411,7 @@ export class House {
         k.box(at, d + end * (long / 2 - 0.04), 0, 0.07, 0.16, 0.05, pale, 0);
       }
     }
-    // Dark, so that they show up on every colour of towel.
+    // The towel's own colour: it is the towel that has gone prickly.
     k.of("paint");
     const across = Math.round(w / 0.36);
     for (let i = 0; i < across; i++) {
@@ -3426,7 +3426,7 @@ export class House {
           this.lift + thick - 0.05,
           -(d - long / 2 + ((j + 0.5) * long) / 4),
         );
-        k.add(prickle, 0x3d4a2c);
+        k.add(prickle, colour);
       }
     }
   }
