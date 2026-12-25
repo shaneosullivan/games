@@ -16,8 +16,8 @@ import type {Breed} from "./breeds";
 import {fillOut} from "./figure";
 import {CAT, PRICKLES} from "../config";
 
-/** Seconds its mouth is open for: as long as the recording is loud. */
-const MEOW = 1.4;
+/** The share of a meow that its mouth is open for: the rest dies away. */
+const MEOW = 0.85;
 const TAU = Math.PI * 2;
 const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -168,6 +168,7 @@ export class Rig {
   private flop = 0;
   private shaking = 0;
   private meowing = 0;
+  private cry = 1;
   /** Seconds left of a swipe, and the paw it is with: 0 is the left. */
   private swiping = 0;
   private swiper = 0;
@@ -275,8 +276,9 @@ export class Rig {
     this.shaking = 0.95;
   }
 
-  meow(): void {
-    this.meowing = MEOW;
+  /** One that goes on for this many seconds. */
+  meow(length: number): void {
+    this.meowing = this.cry = length * MEOW;
   }
 
   /** At something to its left, or its right. If it is still busy with the last
@@ -750,7 +752,7 @@ export class Rig {
     );
     const shut = Math.max(blink, drowsy, this.shaking > 0.1 ? 1 : 0);
     const chew = this.munch * (0.5 + 0.5 * Math.sin(time * 13));
-    const cry = Math.sin((this.meowing / MEOW) * Math.PI);
+    const cry = Math.sin((this.meowing / this.cry) * Math.PI);
     this.face.set(
       shut,
       Math.max(chew * 0.6, cry, this.daze * 0.7),

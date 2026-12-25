@@ -1,17 +1,19 @@
 import angry from "../assets/sounds/angry.mp3";
 import bark from "../assets/sounds/bark.mp3";
 import meow from "../assets/sounds/meow.mp3";
+import meow2 from "../assets/sounds/meow2.mp3";
+import meow3 from "../assets/sounds/meow3.mp3";
 
 /**
  * The cat and the dog, as recorded by the family. Each was cut down to the
- * noise itself and made as loud as the others; the meow was then drawn out to
- * twice as long without making it any lower.
+ * noise itself and made as loud as the others; the first meow was then drawn
+ * out to twice as long without making it any lower.
  *
  * They are inside the page, not beside it: small enough, and then there is no
  * such thing as a cat that has not arrived yet. vite.config.ts does that, and
  * hands each over as base64.
  */
-const CLIPS = {angry, bark, meow} as const;
+const CLIPS = {angry, bark, meow, meow2, meow3} as const;
 
 export type Clip = keyof typeof CLIPS;
 

@@ -346,8 +346,7 @@ export class Game {
         keepBreed(breed);
         this.cat.rig.become(breed);
         this.sounds.start();
-        this.sounds.meow();
-        this.cat.rig.meow();
+        this.cat.rig.meow(this.sounds.meow());
       },
       () => this.begin(),
     );

@@ -1,6 +1,8 @@
 import {SOUND} from "../config";
 import {type Clip, record} from "./clips";
 
+const MEOWS: ReadonlyArray<Clip> = ["meow", "meow2", "meow3"];
+
 /**
  * Every sound in the house, made rather than loaded: all but the cat and the
  * dog, which are the family's own recordings (see clips.ts).
@@ -18,6 +20,7 @@ export class Sounds {
   private readonly clips = record();
   /** What the cat is in the middle of saying. It has only the one voice. */
   private voice: GainNode | null = null;
+  private said: Clip | null = null;
   /** When, by the sound's own clock, the tune was at nought. */
   private downbeat = 0;
 
@@ -169,9 +172,13 @@ export class Sounds {
     this.angry(0.25);
   }
 
-  /** A lower pitch is a sorrier cat, and a slower one. */
-  meow(pitch = 1): void {
-    this.say("meow", SOUND.meow, pitch);
+  /** One of the three, and never the one it said last. A lower pitch is a
+   *  sorrier cat, and a slower one. Says how many seconds it goes on for. */
+  meow(pitch = 1): number {
+    const others = MEOWS.filter(clip => clip !== this.said);
+    this.said = others[Math.floor(Math.random() * others.length)];
+    this.say(this.said, SOUND.meow, pitch);
+    return (this.clips.get(this.said)?.duration ?? 1) / pitch;
   }
 
   /** Hurt, soaked or sat on. */
