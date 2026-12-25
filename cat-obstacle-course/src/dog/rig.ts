@@ -20,6 +20,7 @@ const LAYERS = 9;
 const HEAD = 1.3;
 /** Wider and shorter than it was sculpted: across, up and along. */
 const BUILD = [1.08, 1, 0.88] as const;
+const FORWARD = new THREE.Vector3(0, 0, 1);
 /** When in the stride each paw comes down. */
 const TROT = [0.5, 1, 0, 0.5];
 const GALLOP = [0.5, 0.63, 0, 0.13];
@@ -30,6 +31,8 @@ export interface DogDoing {
   turning: number;
   sitting: boolean;
   licking: boolean;
+  /** Which side it has a back leg up on, 1 or -1, or 0 for neither. */
+  cocked: number;
   /** Where what it is watching is, from straight ahead: round and up. */
   yaw: number;
   pitch: number;
@@ -51,6 +54,8 @@ export class DogRig {
   private lean = 0;
   private sit = 0;
   private lick = 0;
+  /** How far up that leg is, and less than nothing for the other one. */
+  private cock = 0;
   private yaw = 0;
   private pitch = 0;
   private glee = 0;
@@ -59,6 +64,7 @@ export class DogRig {
   private readonly sway: Array<number> = [];
   private readonly hips = new THREE.Matrix4();
   private readonly chest = new THREE.Matrix4();
+  private readonly aside = new THREE.Quaternion();
 
   private readonly fur: THREE.BufferGeometry;
   private readonly skin: THREE.BufferGeometry;
@@ -111,6 +117,7 @@ export class DogRig {
     this.lean += (doing.turning - this.lean) * ease(8);
     this.sit += ((doing.sitting ? 1 : 0) - this.sit) * ease(5);
     this.lick += ((doing.licking ? 1 : 0) - this.lick) * ease(8);
+    this.cock += (doing.cocked - this.cock) * ease(9);
     this.yaw += (within(doing.yaw, 1.15) - this.yaw) * ease(5);
     this.pitch +=
       (Math.max(-0.5, Math.min(1.15, doing.pitch)) - this.pitch) * ease(5);
@@ -150,9 +157,14 @@ export class DogRig {
     bones.hips.rotation.set(
       -0.16 * fold - 0.68 * sit + 0.07 * this.lick - 0.05 * bark,
       -bend * 0.4 + hipWag,
-      bank,
+      // Leaning off the leg that is up, or it would fall over.
+      bank + 0.16 * this.cock,
     );
-    bones.spine.rotation.set(0.18 * fold + 0.05 * sit, bend * 0.5 - hipWag, 0);
+    bones.spine.rotation.set(
+      0.18 * fold + 0.05 * sit,
+      bend * 0.5 - hipWag,
+      -0.16 * this.cock,
+    );
     bones.chest.rotation.set(
       0.13 * fold + 0.1 * sit + breath * 0.012 + 0.07 * this.lick,
       bend * 0.5,
@@ -230,13 +242,20 @@ export class DogRig {
       }
       // Sitting, the front feet come back under it and the hocks go down.
       const z1 = leg.paw[2] + (fore ? -0.05 : 0.2) * sit;
+      // Up at the back, on the side the leg is.
+      const up = fore ? 0 : Math.max(0, this.cock * Math.sign(leg.socket.x));
       reachPaw(
         leg,
         fore ? this.chest : this.hips,
-        y * go,
-        z1 + z * go,
-        tip * go + (fore ? 0 : -0.95 * sit),
+        y * go + 0.16 * up,
+        z1 + z * go - 0.04 * up,
+        tip * go + (fore ? 0 : -0.95 * sit) + 0.5 * up,
       );
+      if (up > 0.001) {
+        leg.bones[0].quaternion.premultiply(
+          this.aside.setFromAxisAngle(FORWARD, 1.15 * this.cock),
+        );
+      }
     });
 
     this.nextBlink -= dt;

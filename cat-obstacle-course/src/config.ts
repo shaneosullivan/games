@@ -260,6 +260,25 @@ export const DOG = {
   hears: 11,
 } as const;
 
+/** What comes after the licking. */
+export const WIDDLE = {
+  /** Seconds to turn round and get a leg up, and how long it goes on. */
+  ready: 0.6,
+  lasts: 1.7,
+  /** Seconds of looking pleased with itself afterwards. */
+  after: 0.7,
+  /** Seconds a drop is in the air, how many there are, how far above a
+   *  straight line they go, and how high up the cat they land. */
+  flight: 0.36,
+  drops: 44,
+  arc: 0.24,
+  back: 0.62,
+  /** How far in front of the cat the dog stands, to have its back end level
+   *  with the cat's middle; and how big a puddle it leaves. */
+  ahead: 0.45,
+  puddle: 0.95,
+} as const;
+
 /** The cake on the kitchen worktop. */
 export const CAKE = {
   slices: 6,

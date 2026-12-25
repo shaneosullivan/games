@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {underneath} from "../render/plain";
 import {softSpot} from "../render/spot";
-import {DOG} from "../config";
+import {DOG, WIDDLE} from "../config";
 import {DogRig} from "../dog/rig";
 import {ATTIC, DOG_BED, UPSTAIRS} from "../world/house";
 
@@ -37,6 +37,9 @@ export class Dog {
   private pitch = 0;
   private glee = 0;
   private licking = false;
+  /** Set by the game, while it has the cat: has it finished licking? */
+  wee = false;
+  private cocked = 0;
 
   constructor() {
     const spot = softSpot(2.9, 4.2);
@@ -54,7 +57,8 @@ export class Dog {
     this.still = 5;
     this.barkIn = 1;
     this.volley = 0;
-    this.licking = false;
+    this.licking = this.wee = false;
+    this.cocked = 0;
   }
 
   /** Is the cat down where the dog can get at it? */
@@ -88,7 +92,7 @@ export class Dog {
       // Beside the cat, so that it is not between it and the camera.
       const side = p.x < cat.x ? -1 : 1;
       tx = cat.x + side * DOG.beside;
-      tz = cat.z - 0.3;
+      tz = cat.z + (this.wee ? WIDDLE.ahead : -0.3);
       top = DOG.run;
       near = 0.1;
     } else if (chasing) {
@@ -126,6 +130,12 @@ export class Dog {
     if (far > near) {
       face = Math.atan2(dx, dz);
     }
+    const wee = lick && this.wee;
+    if (wee) {
+      // Side on, looking the other way as if it were nothing to do with it.
+      face = 0;
+    }
+    this.cocked = wee ? Math.sign(cx) || 1 : 0;
     const turn = clamp(
       shortest(this.heading, face),
       -DOG.turn * dt,
@@ -154,11 +164,12 @@ export class Dog {
     const y = UPSTAIRS + (onBed ? DOG_BED.top : 0);
     p.y += (y - p.y) * Math.min(1, dt * 9);
 
-    this.yaw = watch ? shortest(this.heading, Math.atan2(cx, cz)) : 0;
+    this.yaw = watch && !wee ? shortest(this.heading, Math.atan2(cx, cz)) : 0;
     const eyes = p.y + 0.74 * DOG.size;
-    this.pitch = watch
-      ? Math.atan2(cat.y + 0.7 - eyes, Math.max(0.8, Math.hypot(cx, cz)))
-      : 0;
+    this.pitch =
+      watch && !wee
+        ? Math.atan2(cat.y + 0.7 - eyes, Math.max(0.8, Math.hypot(cx, cz)))
+        : 0;
     this.glee = lick ? 1 : about ? 0.85 : 0.2;
     this.talk(dt, d, chasing, lick);
   }
@@ -203,7 +214,8 @@ export class Dog {
       speed: this.speed / DOG.size,
       turning: this.turning,
       sitting: this.still > DOG.sitAfter && !this.licking,
-      licking: this.licking,
+      licking: this.licking && !this.wee,
+      cocked: this.cocked,
       yaw: this.yaw,
       pitch: this.pitch,
       glee: this.glee,

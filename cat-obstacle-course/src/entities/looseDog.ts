@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {DOG, LOOSE} from "../config";
+import {DOG, WIDDLE, LOOSE} from "../config";
 import {BASKETS, LAUNDRY, TOP} from "../world/house";
 import type {Dog} from "./dog";
 
@@ -40,6 +40,9 @@ export class LooseDog {
   private pitch = 0;
   private glee = 0;
   private licking = false;
+  /** As in dog.ts. */
+  wee = false;
+  private cocked = 0;
 
   constructor(private readonly dog: Dog) {
     this.reset();
@@ -49,7 +52,7 @@ export class LooseDog {
     this.position.set(LAUNDRY.digs.x, TOP, -LAUNDRY.digs.d);
     this.heading = -Math.PI / 2;
     this.speed = this.turning = this.turnNo = 0;
-    this.has = this.chasing = this.licking = false;
+    this.has = this.chasing = this.licking = this.wee = false;
     this.places = [];
     this.enter("digging");
   }
@@ -102,7 +105,7 @@ export class LooseDog {
     if (lick) {
       const side = p.x < cat.x ? -1 : 1;
       tx = cat.x + side * DOG.beside;
-      tz = cat.z - 0.3;
+      tz = cat.z + (this.wee ? WIDDLE.ahead : -0.3);
       top = DOG.run;
       near = 0.1;
       watch = true;
@@ -202,6 +205,10 @@ export class LooseDog {
     if (far > near) {
       face = Math.atan2(dx, dz);
     }
+    const wee = this.licking && this.wee;
+    if (wee) {
+      face = 0;
+    }
     const turn = clamp(
       shortest(this.heading, face),
       -DOG.turn * dt,
@@ -232,7 +239,8 @@ export class LooseDog {
       }
       p.x = clamp(p.x, -LOOSE.side - 0.6, LOOSE.side + 0.6);
     }
-    if (cat) {
+    this.cocked = wee && cat ? Math.sign(cat.x - p.x) || 1 : 0;
+    if (cat && !wee) {
       const cx = cat.x - p.x;
       const cz = cat.z - p.z;
       this.yaw = shortest(this.heading, Math.atan2(cx, cz));
@@ -241,7 +249,7 @@ export class LooseDog {
         Math.max(0.8, Math.hypot(cx, cz)),
       );
     } else {
-      this.yaw = 0;
+      this.yaw = this.pitch = 0;
     }
   }
 
@@ -257,7 +265,8 @@ export class LooseDog {
       speed: this.speed / DOG.size,
       turning: this.turning,
       sitting: false,
-      licking: this.licking,
+      licking: this.licking && !this.wee,
+      cocked: this.cocked,
       yaw: this.yaw,
       pitch: this.pitch,
       glee: this.glee,

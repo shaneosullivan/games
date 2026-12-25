@@ -23,6 +23,7 @@ import {
   SPLASH,
   SPRINKLER,
   WEB,
+  WIDDLE,
   THUMB,
 } from "./config";
 import {Sounds} from "./core/audio";
@@ -44,6 +45,7 @@ import {Peek} from "./entities/peek";
 import {Popcorn} from "./entities/popcorn";
 import {Dog} from "./entities/dog";
 import {LooseDog} from "./entities/looseDog";
+import {Widdle} from "./entities/widdle";
 import {Piano} from "./entities/piano";
 import {Sleeper} from "./entities/sleeper";
 import {Feeder} from "./entities/feeder";
@@ -189,6 +191,9 @@ export class Game {
   private time = 0;
   private phaseTime = 0;
   private beat = 0;
+  /** Seconds since the puppy started on the cat, or -1. */
+  private widdled = -1;
+  private readonly widdle = new Widdle();
   private room = -1;
   /** The water it is in, or was in last. */
   private pool: Pool = POOLS[0];
@@ -231,6 +236,7 @@ export class Game {
       this.mice.group,
       this.feeder.group,
       this.dog.group,
+      this.widdle.group,
       ...this.snacks.map(s => s.group),
       this.tv.group,
       this.sprinklers.group,
@@ -441,6 +447,7 @@ export class Game {
     this.piano.reset();
     this.around.reset();
     this.shoved = this.deaf = 0;
+    this.widdled = -1;
     this.hud.setDark(0);
     this.aim(this.eye, this.look);
   }
@@ -1218,7 +1225,37 @@ export class Game {
       return;
     }
     cat.hold();
-    if (this.phaseTime > this.beat) {
+    const {has} = this.loose;
+    const dog = has ? this.loose : this.dog;
+    // Seconds since it had had enough of licking, and since it got going.
+    const done = this.phaseTime - DOG.lickFor;
+    const going = done - WIDDLE.ready;
+    if (done > 0 && !dog.wee) {
+      dog.wee = true;
+      this.beat = DOG.lickFor + WIDDLE.ready;
+    } else if (going > 0 && this.widdled < 0) {
+      this.sounds.trickle(WIDDLE.lasts);
+      this.sounds.angry(WIDDLE.flight);
+      this.hud.say("Eww!", "The puppy did a wee on you!");
+    }
+    this.widdled = going;
+    if (dog.wee) {
+      // Splashing off its back, for as long as it is landing there.
+      const lands = going > WIDDLE.flight && going < WIDDLE.lasts;
+      if (lands && this.phaseTime > this.beat) {
+        this.beat = this.phaseTime + 0.09;
+        const at = this.scratch.copy(cat.position);
+        at.y += WIDDLE.back;
+        this.puffs.burst(at, {
+          color: [0xffd93b, 0xfff0a0],
+          count: 3,
+          speed: 1.1,
+          lift: 1.3,
+          ttl: 0.45,
+          size: 0.6,
+        });
+      }
+    } else if (this.phaseTime > this.beat) {
       this.beat += 0.38;
       this.sounds.lick();
       const at = this.scratch.copy(this.cat.position);
@@ -1230,7 +1267,8 @@ export class Game {
         lift: 2,
       });
     }
-    if (this.phaseTime > DOG.lickFor) {
+    if (going > WIDDLE.lasts + WIDDLE.flight + WIDDLE.after) {
+      this.widdled = -1;
       if (this.lives === 0) {
         this.lose();
         return;
@@ -1578,6 +1616,11 @@ export class Game {
     } else {
       this.dog.render(dt, -this.cat.position.z);
     }
+    this.widdle.render(
+      this.phase === "licked" ? this.widdled : -1,
+      this.loose.has ? this.loose.position : this.dog.position,
+      this.cat.position,
+    );
     this.puffs.update(dt);
     this.bubbles.update(dt);
     this.fireworks.update(dt);

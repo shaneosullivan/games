@@ -367,6 +367,15 @@ export class Sounds {
     this.hiss(5200, 3000, length, SOUND.spray);
   }
 
+  /** Not as loud as the sprinklers, and with drips in it. */
+  trickle(length: number): void {
+    this.hiss(3600, 2500, length, SOUND.spray * 0.6);
+    for (let t = 0.1; t < length; t += 0.09 + Math.random() * 0.07) {
+      const note = 700 + Math.random() * 600;
+      this.tone("sine", note, note * 1.5, 0.05, SOUND.spray * 0.35, t);
+    }
+  }
+
   boom(): void {
     this.hiss(3800, 70, 1.1, SOUND.boom);
     this.tone("sine", 130, 30, 0.7, SOUND.boom);

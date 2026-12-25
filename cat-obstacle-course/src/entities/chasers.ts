@@ -531,6 +531,7 @@ export class Pup extends Creature {
       turning: Math.max(-6, Math.min(6, turning)),
       sitting: speed < 0.1,
       licking: false,
+      cocked: 0,
       yaw: Math.max(-1, Math.min(1, yaw)),
       pitch: 0.2,
       glee: scared ? 0 : 0.9,
