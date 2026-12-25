@@ -82,7 +82,9 @@ Up one more flight, on the fourth floor, is the gym. Jump the barbells: two lie 
 rolls to and fro, and being rolled into is a life. The three running machines go backwards;
 green is slow enough to run along, and red is not, unless the cat jumps. Nobody has mopped the
 floor after them: running over a wet patch ends flat out on it, and going round or tiptoeing
-does not. Last is the climbing wall. The holds going up are low on the left and then high in
+does not. Then three rows of prickly towels, with a gap in each to go round by. Treading
+on one costs a life, and has the cat hopping from foot to foot on bright red paws.
+Last is the climbing wall. The holds going up are low on the left and then high in
 the middle, so climb and shuffle across; at the top keep going, and the cat turns round and
 climbs down the back of it. Jump off instead and it lands on its tummy.
 

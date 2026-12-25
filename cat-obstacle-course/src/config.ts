@@ -474,6 +474,20 @@ export const SWEAT = {
   skids: 6.5,
 } as const;
 
+/** What the prickly towels do to a cat's feet. */
+export const PRICKLES = {
+  /** Hops a second, from one pair of feet to the other. */
+  hops: 5,
+  /** How high the feet that are up go, and how far the rest of it bounces, in
+   *  the cat's own units: its legs are half of one. */
+  lift: 0.21,
+  bounce: 0.05,
+  /** Red this quickly, and better this slowly: rates, a second. */
+  redden: 7,
+  soothe: 0.7,
+  colour: 0xd40010,
+} as const;
+
 /** The barbell that nobody put away. */
 export const BARBELL = {
   /** Rolls this far each way, in this many seconds there and back. */

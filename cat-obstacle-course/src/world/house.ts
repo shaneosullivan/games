@@ -428,10 +428,10 @@ export const HIGH_STAIRS: Flight = {
 };
 
 /** The gym: weights, then running machines, then a floor that wants mopping,
- *  then a wall to climb up one side of and down the other. */
+ *  then towels nobody would want to be dried with, then a wall to climb up one side of and down the other. */
 export const GYM = {
   d0: HIGH_STAIRS.d1,
-  d1: HIGH_STAIRS.d1 + 38,
+  d1: HIGH_STAIRS.d1 + 48,
   /** Barbells on the floor, right across; and the middle of where the loose one
    *  rolls. It leaves room to stand between it and either of the others. */
   weights: [4, 13.4].map(along => HIGH_STAIRS.d1 + along),
@@ -464,12 +464,26 @@ export const SWEATY: ReadonlyArray<Patch> = [
   [4.9, 29.4, 4, 1.7],
 ].map(([x, along, w, long]) => ({x, d: GYM.d0 + along, w, long}));
 
+/** Towels gone stiff and prickly, laid right across the room in three rows with
+ *  one way through each: `x` is the middle of that. There is room to stand
+ *  between them and look for the next. */
+export const TOWELS = {
+  rows: [
+    {x: -4.6, along: 32.2},
+    {x: 4.4, along: 35.6},
+    {x: -2.2, along: 39},
+  ].map(({x, along}) => ({x, d: GYM.d0 + along})),
+  gap: 2.5,
+  long: 1.3,
+  thick: 0.14,
+} as const;
+
 /** The climbing wall. Going up, there are only holds on some of it: low down
  *  they are on the left, and higher up they are in the middle, so a cat has to
  *  go across as well. Coming down, they are everywhere. */
 export const CRAG = {
-  d0: GYM.d0 + 31.4,
-  d1: GYM.d0 + 32.8,
+  d0: GYM.d0 + 41.4,
+  d1: GYM.d0 + 42.8,
   mid: 2.7,
   top: 5.4,
   low: {x0: -7, x1: -0.6},
@@ -727,7 +741,7 @@ export const ROOMS: ReadonlyArray<Room> = [
     late: 17,
     // Not over the running machines, which have screens there, nor on the wall
     // that is for climbing.
-    hangs: [GYM.d0 + 9, GYM.d0 + 27],
+    hangs: [GYM.d0 + 9, GYM.d0 + 27, GYM.d0 + 35.5],
   },
   {
     name: "The cat corner",
@@ -816,12 +830,14 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   [-3, STORE_ROOM.d0 + 19.2, TOP + 5.6],
   [1.4, STORE_ROOM.d0 + 20.3, TOP + 4.6],
   // The highest stairs, and the gym: between the weights, at the end of a
-  // running machine, where it is dry, and along the top of the wall.
+  // running machine, where it is dry, among the towels, and along the top of the
+  // wall.
   [-3, HIGH_STAIRS.first + 5.25, TOP + 3],
   [3, GYM.d0 + 5.4, LOFT],
   [4.6, GYM.d0 + 21.6, LOFT + BELTS.top],
   [5.9, GYM.d0 + 25.6, LOFT],
-  [5.4, GYM.d0 + 32.1, LOFT + CRAG.top],
+  [5.8, GYM.d0 + 33.9, LOFT],
+  [5.4, GYM.d0 + 42.1, LOFT + CRAG.top],
 ];
 
 /** How dry the cat has to be to be standing in it. */
@@ -855,7 +871,7 @@ export const MICE: ReadonlyArray<{
   {x: -4, d0: 87, d1: 94, y: 0},
   {x: 0, d0: 154.6, d1: 165.5, y: UPSTAIRS},
   {x: -4, d0: STORE_ROOM.d0 + 11.2, d1: STORE_ROOM.d0 + 13.6, y: TOP},
-  {x: 3, d0: GYM.d0 + 34.4, d1: GYM.d1 - 0.6, y: LOFT},
+  {x: 3, d0: GYM.d0 + 44.4, d1: GYM.d1 - 0.6, y: LOFT},
   {x: 3, d0: CAT_CORNER.d0 + 0.5, d1: FEEDER_D - 1, y: LOFT},
 ];
 
@@ -3333,16 +3349,85 @@ export class House {
     k.ball(6.3, at(23.86), 0.55, 0.14, 0.2, 0.05, C.blue);
     this.block(6.3, at(24.1), 0.7, 0.5, 1);
 
+    this.towels(k);
     this.crag(k);
 
     // Big bouncy balls, and mats rolled up in the corner by the way out.
     for (const [x, along, r, colour] of [
-      [5.9, 36.9, 0.85, C.pink],
-      [4.5, 37.1, 0.6, C.teal],
-      [-6.1, 36.9, 0.75, C.orange],
+      [5.9, 46.5, 0.85, C.pink],
+      [4.5, 46.7, 0.6, C.teal],
+      [-6.1, 46.5, 0.75, C.orange],
     ]) {
       k.of("gloss").ball(x, at(along), r, r, r, r, colour);
       this.block(x, at(along), r * 1.5, r * 1.5, r * 1.9);
+    }
+  }
+
+  private towels(k: Kit): void {
+    const {rows, gap, long, thick} = TOWELS;
+    const {half} = HOUSE;
+    const pairs = [
+      [C.pink, 0xf6d3d8],
+      [C.teal, 0xbfe6e2],
+      [C.yellow, 0xfbeec2],
+      [C.purple, 0xdccdf0],
+    ];
+    let n = 0;
+    for (const {x, d} of rows) {
+      for (const [from, to] of [
+        [-half, x - gap / 2],
+        [x + gap / 2, half],
+      ]) {
+        this.block((from + to) / 2, d, to - from, long, thick);
+        this.solids[this.solids.length - 1].prickly = true;
+        const count = Math.max(1, Math.round((to - from) / 2.3));
+        const w = (to - from) / count;
+        for (let i = 0; i < count; i++) {
+          this.towel(k, from + (i + 0.5) * w, d, w - 0.08, pairs[n % 4], n);
+          n++;
+        }
+      }
+    }
+  }
+
+  /** Stripes, a fringe, and far too many prickles. */
+  private towel(
+    k: Kit,
+    x: number,
+    d: number,
+    w: number,
+    [colour, pale]: ReadonlyArray<number>,
+    n: number,
+  ): void {
+    const {long, thick} = TOWELS;
+    k.of("wool").box(x, d, 0, w, long - 0.16, thick - 0.03, colour, 0.05);
+    for (const off of [-0.4, 0, 0.4]) {
+      k.box(x, d + off, 0.01, w + 0.01, 0.16, thick - 0.03, pale, 0.03);
+    }
+    const tufts = Math.round(w / 0.22);
+    for (let i = 0; i < tufts; i++) {
+      for (const end of [-1, 1]) {
+        const at = x - w / 2 + ((i + 0.5) * w) / tufts;
+        k.box(at, d + end * (long / 2 - 0.04), 0, 0.07, 0.16, 0.05, pale, 0);
+      }
+    }
+    // Dark, so that they show up on every colour of towel.
+    k.of("paint");
+    const across = Math.round(w / 0.36);
+    for (let i = 0; i < across; i++) {
+      for (let j = 0; j < 4; j++) {
+        const own = n * 31 + i * 7 + j * 3;
+        const prickle = new THREE.ConeGeometry(0.055, 0.3, 5, 1, true);
+        prickle.translate(0, 0.15, 0);
+        prickle.rotateX(Math.sin(own * 2.1) * 0.4);
+        prickle.rotateZ(Math.cos(own * 3.3) * 0.4);
+        prickle.translate(
+          x - w / 2 + ((i + (j % 2 ? 0.7 : 0.3)) * w) / across,
+          this.lift + thick - 0.05,
+          -(d - long / 2 + ((j + 0.5) * long) / 4),
+        );
+        k.add(prickle, 0x3d4a2c);
+      }
     }
   }
 

@@ -233,6 +233,30 @@ export function growCoat(geo: THREE.BufferGeometry, breed: Breed): void {
   }
 }
 
+/** Reddens the feet of a cat, from 0 to 1, over the top of whatever colour they
+ *  are: `coat` is that, as growCoat left it. */
+export function redden(
+  geo: THREE.BufferGeometry,
+  coat: Float32Array,
+  hex: number,
+  much: number,
+): void {
+  const pos = geo.attributes.position;
+  const colour = geo.getAttribute("color") as THREE.BufferAttribute;
+  const red = new THREE.Color(hex).toArray();
+  for (let i = 0; i < pos.count; i++) {
+    // Only feet are this low down on a cat that is standing.
+    const share = much * (1 - smooth(0.1, 0.17, pos.getY(i)));
+    if (pos.getY(i) < 0.17) {
+      for (let n = 0; n < 3; n++) {
+        const was = coat[i * 3 + n];
+        colour.setComponent(i, n, was + (red[n] - was) * share);
+      }
+    }
+  }
+  colour.needsUpdate = true;
+}
+
 const NOISE = /* glsl */ `
 float furHash(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1130, 0.0973));

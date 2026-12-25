@@ -597,6 +597,12 @@ export class Game {
         count: 12,
         speed: 3,
       });
+      if (events.hurt && -at.z > GYM.d0) {
+        this.hud.say(
+          "Ouch! Prickly towels!",
+          "Find the gap and go round them!",
+        );
+      }
       this.loseLife();
     }
     const running = Math.hypot(cat.velocity.x, cat.velocity.z);

@@ -60,6 +60,8 @@ export class Cat {
   private rest = 0;
   /** How far it still has to be seen climbing. */
   private climb = 0;
+  /** It has been pricked, and has not been off the towels since. */
+  private pricked = false;
   private breath = 0;
   /** What it last landed on was a mattress. */
   private sprung = false;
@@ -91,7 +93,7 @@ export class Cat {
     this.sinceGround = this.grounded ? 0 : 1;
     this.breath = 0;
     this.wanted = this.dazed = this.rest = this.climb = 0;
-    this.eating = this.sinking = this.hidden = false;
+    this.eating = this.sinking = this.hidden = this.pricked = false;
     this.nestled = 0;
     this.playing = null;
     this.group.rotation.y = this.heading;
@@ -393,6 +395,13 @@ export class Cat {
         events.hurt = true;
         this.yelp(this.standingOn);
       }
+      // Once for each time it goes on them, however long it stays to dance.
+      if (!this.standingOn?.prickly) {
+        this.pricked = false;
+      } else if (!this.pricked && this.rest === 0) {
+        this.pricked = events.hurt = true;
+        this.rest = BUMP.rest;
+      }
     }
     this.spot.position.set(p.x, floor + 0.075, p.z);
 
@@ -653,6 +662,7 @@ export class Cat {
       eating: this.eating,
       sinking: this.sinking,
       climbing: this.cloth !== null,
+      prickled: this.grounded && !!this.standingOn?.prickly,
       playing: this.playing,
       interest: look,
     });

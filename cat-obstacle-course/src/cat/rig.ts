@@ -1,13 +1,20 @@
 import type {Playing} from "../entities/piano";
 import * as THREE from "three";
 import {JOINTS, LEGS, makeSkeleton, type Skeleton, TAIL_BONES} from "./bones";
-import {coarser, dressInFur, FUR_LAYERS, growCoat, thinFur} from "./coat";
+import {
+  coarser,
+  dressInFur,
+  FUR_LAYERS,
+  growCoat,
+  redden,
+  thinFur,
+} from "./coat";
 import {Face} from "./face";
 import {type Leg, makeLegs, reachPaw} from "./legs";
 import {sculpt} from "./sculpt";
 import type {Breed} from "./breeds";
 import {fillOut} from "./figure";
-import {CAT} from "../config";
+import {CAT, PRICKLES} from "../config";
 
 /** Seconds its mouth is open for: as long as the recording is loud. */
 const MEOW = 1.4;
@@ -33,6 +40,8 @@ export interface Doing {
   sinking: boolean;
   /** Going up a curtain, claws in. */
   climbing: boolean;
+  /** On something that is sore to stand on. */
+  prickled: boolean;
   /** At the piano, and where its paws are on it. */
   playing: Playing | null;
   /** Which way, from straight ahead, the thing it is interested in is; and
@@ -137,6 +146,13 @@ export class Rig {
   private swim = 0;
   private cling = 0;
   private reachUp = 0;
+  /** How much it is dancing on sore feet, and how red they are. */
+  private dance = 0;
+  private red = 0;
+  /** How red they were last drawn, in tenths: colouring a cat in is too slow
+   *  to do for every little change. */
+  private drawnRed = 0;
+  private coat = new Float32Array(0);
   private sit = 0;
   private wash = 0;
   private tune = 0;
@@ -175,6 +191,7 @@ export class Rig {
 
     const geo = sculpt();
     growCoat(geo, breed);
+    this.keepCoat(geo);
     this.skin = geo;
     this.sculpted = (geo.attributes.position.array as Float32Array).slice();
     const [skin, fur] = dressInFur(geo, skeleton, FUR_LAYERS);
@@ -196,7 +213,13 @@ export class Rig {
     const at = this.skin.attributes.position as THREE.BufferAttribute;
     at.copyArray(this.sculpted);
     growCoat(this.skin, breed);
+    this.keepCoat(this.skin);
     this.trim(breed);
+  }
+
+  private keepCoat(skin: THREE.BufferGeometry): void {
+    this.coat = (skin.attributes.color.array as Float32Array).slice();
+    this.drawnRed = 0;
   }
 
   private trim(breed: Breed): void {
@@ -226,7 +249,7 @@ export class Rig {
 
   reset(): void {
     this.speed = this.lean = this.air = this.daze = this.munch = this.swim = 0;
-    this.cling = this.tune = 0;
+    this.cling = this.tune = this.dance = this.red = 0;
     this.sit = this.wash = this.still = this.look = 0;
     this.flopFor = this.flop = 0;
     this.dip = this.dipSpeed = this.shaking = this.meowing = 0;
@@ -270,6 +293,11 @@ export class Rig {
     for (let i = 0; i < steps; i++) {
       this.advance(frame / steps, doing);
     }
+    const red = Math.round(this.red * 10);
+    if (red !== this.drawnRed) {
+      this.drawnRed = red;
+      redden(this.skin, this.coat, PRICKLES.colour, red / 10);
+    }
   }
 
   private advance(dt: number, doing: Doing): void {
@@ -281,6 +309,10 @@ export class Rig {
     this.munch += ((doing.eating ? 1 : 0) - this.munch) * ease(6);
     this.swim += ((doing.sinking ? 1 : 0) - this.swim) * ease(9);
     this.cling += ((doing.climbing ? 1 : 0) - this.cling) * ease(14);
+    this.dance += ((doing.prickled ? 1 : 0) - this.dance) * ease(14);
+    this.red +=
+      ((doing.prickled ? 1 : 0) - this.red) *
+      ease(doing.prickled ? PRICKLES.redden : PRICKLES.soothe);
     // Paw over paw, as fast as it is going up.
     this.reachUp += Math.abs(doing.rising) * this.cling * dt * 5;
     this.tune += ((doing.playing ? 1 : 0) - this.tune) * ease(7);
@@ -297,7 +329,11 @@ export class Rig {
     this.dip = Math.max(-0.2, this.dip + this.dipSpeed * dt);
 
     const idle =
-      doing.grounded && doing.speed < 0.3 && !doing.eating && !doing.playing;
+      doing.grounded &&
+      doing.speed < 0.3 &&
+      !doing.eating &&
+      !doing.playing &&
+      !doing.prickled;
     this.still = idle && this.shaking <= 0 ? this.still + dt : 0;
     const sitting = this.still > SIT_AFTER;
     this.sit += ((sitting ? 1 : 0) - this.sit) * ease(sitting ? 4 : 14);
@@ -307,6 +343,8 @@ export class Rig {
 
     const pose = this.moving(dt);
     blend(pose, this.sitting(), this.sit);
+    // At a run its feet are hardly down anyway.
+    blend(pose, this.dancing(), this.dance * smooth(4, 1.5, this.speed));
     if (this.keys && this.tune > 0.001) {
       blend(pose, this.atPiano(this.keys), this.tune);
     }
@@ -391,6 +429,30 @@ export class Rig {
     p.y += breath * 0.004;
     p.chest += breath * 0.012;
     p.neck -= breath * 0.014;
+    return p;
+  }
+
+  /** Ow, ow, ow: from one pair of feet to the other, corner to corner, and
+   *  never all four of them down. */
+  private dancing(): Pose {
+    const p = standing();
+    const beat = Math.sin(this.time * PRICKLES.hops * Math.PI);
+    const hop = Math.abs(beat);
+    // Highest while a pair is at the top of its hop.
+    p.y = PRICKLES.bounce * (hop - 0.3);
+    p.roll = beat * 0.13;
+    p.hips = -beat * 0.04;
+    p.neck = -0.1;
+    p.head = 0.05 + 0.08 * hop;
+    p.tail = 1.35 + 0.15 * beat;
+    p.curl = 0.02;
+    LEGS.forEach((_, i) => {
+      const mine = i === 0 || i === 3 ? beat : -beat;
+      const up = Math.max(0, mine);
+      p.paws[i * 3] = PRICKLES.lift * up;
+      p.paws[i * 3 + 1] += (i < 2 ? 0.07 : 0.03) * up;
+      p.paws[i * 3 + 2] = 0.6 * up;
+    });
     return p;
   }
 
@@ -652,7 +714,9 @@ export class Rig {
     const flick =
       this.nextTwitch < 0 ? Math.sin(this.nextTwitch * 32) * 0.3 : 0;
     // Ears go back at a run and flat when it is upset.
-    const back = -0.12 * smooth(3, 6, this.speed) - 0.75 * this.daze;
+    const back =
+      -0.12 * smooth(3, 6, this.speed) -
+      0.75 * Math.max(this.daze, this.dance * 0.6);
     bones.earL.rotation.set(back, 0, flick - this.daze * 0.4);
     bones.earR.rotation.set(back, 0, this.daze * 0.4);
 
