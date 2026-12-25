@@ -513,14 +513,15 @@ export const BALLS = {
 
 /** The tea room, and the mugs standing about in it. */
 export const CAFE = {
-  /** The mugs are the colour of the fog, and so is the floor, and everybody
-   *  here takes a great deal of milk. */
+  /** The mugs are the colour of the fog, and so is the floor. What is in them
+   *  is not, and is what to look out for. */
   mug: 0xe6cfae,
   /** How solid they look. The fog only gets thicker with distance, and one
-   *  right beside the cat would be as plain as day. */
-  ghost: 0.2,
-  tea: 0xcfa678,
-  coffee: 0xbd9166,
+   *  right beside the cat would be as plain as day; but much less than this
+   *  and there is no telling what it was that burnt you. */
+  ghost: 0.5,
+  tea: 0xa85f24,
+  coffee: 0x5e3418,
   /** How near its middle has to come for a cat to have knocked one: half a cat
    *  and a bit for the nose. */
   reach: 0.46,

@@ -90,8 +90,8 @@ climbs down the back of it. Jump off instead and it lands on its tummy. After it
 balls and send them at wherever the cat is: keep moving, and watch their shadows.
 
 Then Teatime!, a room so full of steam that a cat cannot see much past its own nose. Mugs of tea
-and coffee as big as it is stand all about, the colour of the fog and
-barely there even from beside them. Bump into one, or come down
+and coffee as big as it is stand all about, the colour of the fog and half see-through, so it is
+the dark drink in them to look out for. Bump into one, or come down
 in one, and it costs a life, and the paws it slopped over go on steaming. Nobody has
 cleared up, so the mugs are all over the place and there are spoons, tea bags and biscuits on
 the floor. There is always a way between; the mugs steam a little, and the fishy treats are on the way.
