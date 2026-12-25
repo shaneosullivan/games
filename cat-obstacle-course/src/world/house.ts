@@ -579,10 +579,75 @@ const LITTER: ReadonlyArray<
   ["spoon", 1, 28],
 ];
 
+/** The shelves of weights by the door of the gym: this far to each side. */
+export const WEIGHTS = {
+  x: 6.45,
+  d: GYM.d0 + 1.7,
+  w: 0.9,
+  long: 2.5,
+  top: 1.3,
+} as const;
+
+/** The big teapot on the floor by the door of the tea room. The knob on its lid
+ *  is 1.7 up, but it is a way in: a cat that jumps at it is not to go over. */
+export const POT = {x: 5.8, d: TEA_ROOM.d0 + 1.7, w: 1.5, top: 2.7} as const;
+
+/** Where the baby lives. First milk, then the baby, and then up its blocks and
+ *  along what hangs from its mobile to the top of the chest of drawers, which
+ *  goes right across. */
+export const NURSERY = {
+  d0: TEA_ROOM.d1,
+  d1: TEA_ROOM.d1 + 36,
+  /** Heights a cat goes up by: 1.4, 1.3, 0.8 and 0.7, of the 1.96 it can. */
+  blocks: [
+    {x: 4.5, d: TEA_ROOM.d1 + 24.6, w: 2.4, top: 1.4},
+    {x: 1.6, d: TEA_ROOM.d1 + 24.6, w: 2.5, top: 2.7},
+  ],
+  /** Everything that hangs is this big, and where a running jump of 4.4 from
+   *  the one before comes down. */
+  dangles: [
+    {d: TEA_ROOM.d1 + 27.5, top: 3.5},
+    {d: TEA_ROOM.d1 + 30, top: 3.7},
+  ],
+  dangle: {w: 3.2, long: 2.2},
+  drawers: {d0: TEA_ROOM.d1 + 31.6, d1: TEA_ROOM.d1 + 33.4, top: 4.4},
+} as const;
+
+/** All the floor the baby is allowed. */
+export const PLAY_MAT = {
+  d0: NURSERY.d0 + 14.4,
+  d1: NURSERY.d0 + 21.8,
+  half: 4.2,
+} as const;
+
+/** Spilt milk, in three rows, each with a dry way through that is on the other
+ *  side from the last. */
+export const SPILT: ReadonlyArray<Patch> = [
+  [-4.7, 4, 4.4, 2],
+  [-1.1, 4.2, 4, 1.8],
+  [6, 3.9, 2.4, 1.7],
+  [-6.4, 7.9, 1.9, 1.6],
+  [0, 8.2, 4.6, 2.1],
+  [4.2, 7.9, 4.8, 2],
+  [-4.8, 11.9, 4.4, 2],
+  [-1, 12.2, 4.2, 1.9],
+  [6.3, 12, 1.6, 1.4],
+].map(([x, along, w, long]) => ({x, d: NURSERY.d0 + along, w, long}));
+
+/** Some that somebody put down for the cat. */
+export const SAUCER = {x: 5.7, d: NURSERY.d0 + 10.1} as const;
+
+/** What is on the blocks. */
+const LETTERS: Record<string, ReadonlyArray<string>> = {
+  C: [".####", "#....", "#....", "#....", ".####"],
+  A: [".###.", "#...#", "#####", "#...#", "#...#"],
+  T: ["#####", "..#..", "..#..", "..#..", "..#.."],
+};
+
 /** The last room of all. */
 export const CAT_CORNER = {
-  d0: TEA_ROOM.d1,
-  d1: TEA_ROOM.d1 + 12,
+  d0: NURSERY.d1,
+  d1: NURSERY.d1 + 12,
 } as const;
 
 export const DOG_BED = {x: 3.6, d: 133.6, top: 0.2} as const;
@@ -849,6 +914,22 @@ export const ROOMS: ReadonlyArray<Room> = [
     hangs: [TEA_ROOM.d0 + 3.6, TEA_ROOM.d0 + 17.5, TEA_ROOM.d0 + 25],
   },
   {
+    name: "The nursery",
+    hint: "Don't slip on the spilt milk! And baby loves kitties!",
+    d0: NURSERY.d0,
+    d1: NURSERY.d1,
+    doorX: -3,
+    wall: 0xf3cfd6,
+    skirting: C.white,
+    floor: [0x8fb0d6, 0x87a8cf],
+    tiles: "boards",
+    curtain: [0xf4c74a, 0xf7d98a],
+    floor0: LOFT,
+    late: 19,
+    // Clear of the cot, and not behind the drawers.
+    hangs: [NURSERY.d0 + 5, NURSERY.d0 + 13.4, NURSERY.d0 + 27],
+  },
+  {
     name: "The cat corner",
     hint: "There it is! Dinner!",
     d0: CAT_CORNER.d0,
@@ -947,6 +1028,9 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   // The tea room: both of them on the way through, which is worth knowing.
   [-0.6, TEA_ROOM.d0 + 21.6, LOFT],
   [2, TEA_ROOM.d0 + 25, LOFT],
+  // The nursery: on the dry side of the milk, and up on the drawers.
+  [-4, NURSERY.d0 + 8, LOFT],
+  [1.2, NURSERY.drawers.d0 + 0.9, LOFT + NURSERY.drawers.top],
 ];
 
 /** How dry the cat has to be to be standing in it. */
@@ -1099,6 +1183,7 @@ export class House {
       this.highStairs,
       this.gym,
       this.teaRoom,
+      this.nursery,
       this.catCorner,
     ];
     rooms.forEach((furnish, i) => {
@@ -1273,7 +1358,8 @@ export class House {
     h: number,
     colour: number,
   ): void {
-    const cuts = room.foggy ? Math.ceil(long / 1.5) : 1;
+    // And a very long one, near to, can come out in front of what is on it.
+    const cuts = Math.ceil(long / (room.foggy ? 1.5 : 6));
     const geo = new THREE.BoxGeometry(w, h, long, 1, 1, cuts);
     geo.translate(x, k.lift + y + h / 2, -d);
     k.add(geo, colour, true);
@@ -3412,7 +3498,7 @@ export class House {
 
     // A rack of dumbbells either side of the door in.
     for (const side of [-1, 1]) {
-      const x = side * 6.45;
+      const x = side * WEIGHTS.x;
       k.of("metal");
       for (const y of [0.35, 0.95]) {
         k.box(x, at(1.7), y, 0.8, 2.4, 0.1, C.greyDark, 0.03);
@@ -3432,7 +3518,7 @@ export class House {
       for (const d of [at(0.55), at(2.85)]) {
         k.box(x, d, 0, 0.8, 0.1, 1.2, C.greyDark, 0.03);
       }
-      this.block(x, at(1.7), 0.9, 2.5, 1.3);
+      this.block(x, WEIGHTS.d, WEIGHTS.w, WEIGHTS.long, WEIGHTS.top);
     }
 
     // The running machines: a deck each, rails for people to hold, and an arch
@@ -3854,8 +3940,8 @@ export class House {
     }
 
     // A pot for somebody very thirsty, and sacks of beans.
-    pot(5.8, at(1.7), 0, 0.85, C.purple);
-    this.block(5.8, at(1.7), 1.5, 1.5, 1.7);
+    pot(POT.x, POT.d, 0, 0.85, C.purple);
+    this.block(POT.x, POT.d, POT.w, POT.w, POT.top);
     for (const [x, along, r] of [
       [-6, 28.7, 0.75],
       [-4.7, 29, 0.6],
@@ -3873,6 +3959,219 @@ export class House {
       );
       this.block(x, at(along), r * 1.6, r * 1.6, r * 1.9);
     }
+  }
+
+  /** Milk, blocks, and somebody who is not as good at being quiet as the last
+   *  person in bed. */
+  private nursery(k: Kit): void {
+    const at = (along: number): number => NURSERY.d0 + along;
+    const {blocks, drawers} = NURSERY;
+
+    // The bottles it came out of, on their sides at the top of each spill.
+    const bottle = (x: number, along: number, turn: number): void => {
+      const lie = (
+        geo: THREE.BufferGeometry,
+        off: number,
+        colour: number,
+      ): void => {
+        geo.rotateZ(Math.PI / 2);
+        geo.translate(off, 0.3, 0);
+        geo.rotateY(turn);
+        geo.translate(x, this.lift, -at(along));
+        k.add(geo, colour);
+      };
+      k.of("gloss");
+      lie(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 20), 0, 0xd9ecf5);
+      lie(new THREE.CylinderGeometry(0.305, 0.305, 0.3, 20), 0.28, C.white);
+      lie(new THREE.CylinderGeometry(0.33, 0.33, 0.2, 20), -0.52, C.pink);
+      lie(new THREE.SphereGeometry(0.2, 16, 12), -0.68, 0xe9b98a);
+      lie(new THREE.SphereGeometry(0.09, 12, 8), -0.88, 0xe9b98a);
+      this.block(x, at(along), 1, 0.9, 0.55);
+    };
+    bottle(-6.1, 2.6, 2.5);
+    bottle(5.8, 6.5, 0.4);
+    bottle(-6, 10.6, 3.6);
+
+    // The mat, in squares, with a border it is not to crawl over.
+    const {d0, d1, half} = PLAY_MAT;
+    const long = d1 - d0;
+    const mid = (d0 + d1) / 2;
+    k.of("cloth").box(0, mid, 0, half * 2 + 2, long + 1.4, 0.03, C.white, 0);
+    const soft = [0x9ad3b4, 0xf7d98a, 0xf2a7b3, 0x9cc4ec, 0xc9b1e6];
+    for (let i = 0; i < 5; i++) {
+      for (let j = 0; j < 4; j++) {
+        const w = (half * 2 + 1.4) / 5;
+        const deep = (long + 0.8) / 4;
+        k.box(
+          (i - 2) * w,
+          d0 - 0.4 + (j + 0.5) * deep,
+          0.01,
+          w - 0.06,
+          deep - 0.06,
+          0.04,
+          soft[(i + j * 2) % 5],
+          0,
+        );
+      }
+    }
+
+    // A cot, on the left, with nobody in it.
+    const cot = {x: -6.05, d: at(10.2 + 8), w: 1.7, long: 3.6};
+    k.of("paint").box(cot.x, cot.d, 0.6, cot.w, cot.long, 0.14, C.white, 0.04);
+    k.of("cloth").box(
+      cot.x,
+      cot.d,
+      0.74,
+      cot.w - 0.2,
+      cot.long - 0.2,
+      0.3,
+      0xf7eef0,
+      0.12,
+    );
+    k.box(cot.x, cot.d - 0.6, 0.98, cot.w - 0.16, 2, 0.14, 0x9cc4ec, 0.06);
+    k.box(cot.x, cot.d + 1.3, 1, 1.1, 0.6, 0.2, C.white, 0.09);
+    k.of("paint");
+    for (const side of [-1, 1]) {
+      const x = cot.x + (side * cot.w) / 2;
+      k.box(x, cot.d, 2.1, 0.12, cot.long, 0.14, C.white, 0.05);
+      for (let i = 0; i <= 10; i++) {
+        const d = cot.d + (i / 10 - 0.5) * cot.long;
+        k.cylinder(x, d, i % 10 ? 0.6 : 0, i % 10 ? 0.045 : 0.09, 1.6, C.white);
+      }
+    }
+    for (const end of [-1, 1]) {
+      const d = cot.d + (end * cot.long) / 2;
+      k.box(cot.x, d, 0, cot.w + 0.1, 0.14, 2.5, C.white, 0.06);
+    }
+    this.block(cot.x, cot.d, cot.w + 0.1, cot.long + 0.14, 2.3);
+
+    // A teddy as big as the baby, sitting against the other wall.
+    const [tx, td] = [6, at(18.6)];
+    const fur = 0xb98450;
+    k.of("wool").ball(tx, td, 0.9, 0.85, 0.95, 0.85, fur);
+    k.ball(tx - 0.35, td, 0.85, 0.6, 0.65, 0.6, 0xe2bd8b);
+    k.ball(tx - 0.05, td, 2.25, 0.68, 0.64, 0.66, fur);
+    k.ball(tx - 0.6, td, 2.12, 0.28, 0.24, 0.28, 0xe2bd8b);
+    k.of("gloss").ball(tx - 0.86, td, 2.2, 0.08, 0.08, 0.11, C.ink);
+    for (const side of [-1, 1]) {
+      k.ball(tx - 0.62, td + side * 0.26, 2.42, 0.06, 0.08, 0.08, C.ink);
+      k.of("wool").ball(tx, td + side * 0.52, 2.78, 0.16, 0.25, 0.25, fur);
+      k.ball(tx - 0.3, td + side * 0.8, 1.3, 0.55, 0.26, 0.28, fur);
+      k.ball(tx - 0.75, td + side * 0.55, 0.32, 0.6, 0.32, 0.34, fur);
+      k.ball(tx - 1.3, td + side * 0.55, 0.36, 0.14, 0.3, 0.27, 0xe2bd8b);
+      k.of("gloss");
+    }
+    k.of("cloth").ball(tx - 0.62, td, 1.62, 0.12, 0.34, 0.2, C.red);
+    this.block(tx + 0.05, td, 1.7, 2, 2.7);
+
+    // Rings on a stick, and a drum, out of the way of the baby and the milk.
+    const rings = [C.red, C.orange, C.yellow, C.green, C.blue];
+    const stack = {x: 6.1, d: at(14.6)};
+    k.of("wood").cylinder(stack.x, stack.d, 0, 0.7, 0.14, C.woodLight);
+    k.cylinder(stack.x, stack.d, 0.1, 0.1, 1.6, C.woodLight);
+    rings.forEach((colour, i) => {
+      const ring = new THREE.TorusGeometry(0.46 - i * 0.05, 0.15, 10, 26);
+      ring.rotateX(Math.PI / 2);
+      ring.translate(stack.x, this.lift + 0.29 + i * 0.27, -stack.d);
+      k.of("gloss").add(ring, colour);
+    });
+    this.block(stack.x, stack.d, 1.2, 1.2, 1.6);
+    k.of("gloss").cylinder(-6.1, at(14.4), 0, 0.62, 0.8, C.red);
+    k.cylinder(-6.1, at(14.4), 0.8, 0.64, 0.07, C.white);
+    k.cylinder(-6.1, at(14.4), 0, 0.65, 0.08, C.gold);
+    this.block(-6.1, at(14.4), 1.2, 1.2, 0.87);
+
+    // The blocks: as tall as they need to be, in one and in two.
+    const face = (
+      letter: string,
+      x: number,
+      d: number,
+      y: number,
+      size: number,
+      colour: number,
+    ): void => {
+      // Drawn in bars, in a square of five by five.
+      k.of("paint");
+      LETTERS[letter].forEach((row, r) => {
+        [...row].forEach((dot, c) => {
+          if (dot === "#") {
+            const u = size / 5;
+            const up = y + (4 - r) * u;
+            k.box(x + (c - 2) * u, d, up, u, 0.06, u, colour, 0);
+          }
+        });
+      });
+    };
+    const cube = (
+      letter: string,
+      x: number,
+      d: number,
+      y: number,
+      w: number,
+      h: number,
+      colour: number,
+    ): void => {
+      k.of("wood").box(x, d, y, w, 2.2, h, C.woodLight, 0.1);
+      k.of("paint").box(x, d - 1.1, y + 0.12, w - 0.3, 0.06, h - 0.24, colour);
+      k.box(x, d - 1.12, y + 0.22, w - 0.5, 0.06, h - 0.44, C.cream);
+      face(letter, x, d - 1.14, y + h / 2 - 0.4, 0.8, colour);
+    };
+    const [first, second] = blocks;
+    cube("C", first.x, first.d, 0, first.w, first.top, C.red);
+    cube("A", second.x, second.d, 0, second.w, 1.35, C.blue);
+    cube("T", second.x, second.d, 1.35, second.w - 0.1, 1.35, C.green);
+    for (const {x, d, w, top} of blocks) {
+      this.block(x, d, w, 2.2, top);
+    }
+    // One that fell off, and is no use to anybody.
+    const loose = roundBox(0.7, 0.7, 0.7, 0.06);
+    loose.rotateY(0.5);
+    loose.translate(-4.6, this.lift + 0.35, -at(25.2));
+    k.of("wood").add(loose, C.yellow);
+    this.block(-4.6, at(25.2), 0.85, 0.85, 0.7);
+
+    // The mobile they hang from: two rails, up out of the way.
+    for (const {d} of NURSERY.dangles) {
+      k.of("paint").box(0, d, 9.7, 9, 0.16, 0.16, C.white, 0.05);
+    }
+    k.box(0, at(28.75), 9.86, 0.16, 3.2, 0.16, C.white, 0.05);
+
+    // The drawers, with everything on top that a baby needs.
+    const deep = drawers.d1 - drawers.d0;
+    const dm = (drawers.d0 + drawers.d1) / 2;
+    const wide = HOUSE.half * 2;
+    k.of("paint").box(0, dm, 0, wide, deep, drawers.top, 0xf7eef0, 0.04);
+    for (let i = 0; i < 5; i++) {
+      for (let row = 0; row < 3; row++) {
+        const x = -5.6 + i * 2.8;
+        const y = 0.25 + row * 1.36;
+        const front = drawers.d0;
+        k.of("paint").box(
+          x,
+          front,
+          y,
+          2.56,
+          0.1,
+          1.2,
+          soft[(i + row * 2) % 5],
+          0.05,
+        );
+        k.of("gloss").ball(x, front - 0.1, y + 0.6, 0.13, 0.1, 0.13, C.gold);
+      }
+    }
+    this.block(0, dm, wide, deep, drawers.top);
+    const on = drawers.top;
+    for (let i = 0; i < 4; i++) {
+      k.of("cloth").box(5.7, dm, on + i * 0.2, 1.3, 1, 0.19, C.white, 0.08);
+    }
+    this.block(5.7, dm, 1.3, 1, on + 0.8, on);
+    k.of("gloss").cylinder(-5.9, dm, on, 0.4, 0.14, C.teal);
+    k.cylinder(-5.9, dm, on + 0.1, 0.07, 0.7, C.teal);
+    k.of("cloth").cylinder(-5.9, dm, on + 0.7, 0.62, 0.7, 0xfff1c4, 0.4);
+    this.block(-5.9, dm, 0.8, 0.8, on + 1.4, on);
+
+    // Something soft to come down on.
+    k.of("wool").cylinder(-1, at(34.7), 0, 1.15, 0.05, 0xf2a7b3);
   }
 
   private catCorner(k: Kit): void {

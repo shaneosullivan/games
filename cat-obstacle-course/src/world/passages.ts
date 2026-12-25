@@ -4,7 +4,12 @@ import {
   CLOCK,
   LAUNDRY,
   LAVA_ROOM,
+  GYM,
   LOFT,
+  MAZE_ROOM,
+  NURSERY,
+  POT,
+  WEIGHTS,
   MORE_STAIRS,
   WASHERS,
   House,
@@ -221,6 +226,91 @@ export function passages(
   const upper = pane(5.4, House.stepTop(stair), stair);
   const laundry = pane(5.7, TOP, LAUNDRY.d0 + 8.5);
   const last = pane(-5.6, LOFT, CAT_CORNER.d0 + 5);
+
+  // The corner of the maze to the left of the door in, from either wall of it.
+  // There is no jumping in there, so walking into it has to do.
+  const nook = {
+    low: TOP,
+    high: TOP + 0.5,
+    inside: {x: -HOUSE.half - 0.7, y: TOP + 0.2, d: MAZE_ROOM.d0 - 0.4},
+    land: {x: -5.4, y: TOP, d: MAZE_ROOM.d0 + 1.2},
+  };
+  const nooks: ReadonlyArray<Doorway> = [
+    {
+      ...nook,
+      into: {x: -1, d: 0},
+      face: -HOUSE.half + CAT.half,
+      from: MAZE_ROOM.d0,
+      to: MAZE_ROOM.d0 + 1.5,
+    },
+    {
+      ...nook,
+      into: {x: 0, d: -1},
+      face: MAZE_ROOM.d0 + HOUSE.wallThick / 2 + CAT.half,
+      from: -HOUSE.half,
+      to: -HOUSE.half + 1.5,
+    },
+  ];
+  // Behind the weights on the right, from in front or from the far end; and
+  // into the big teapot, from anywhere round it.
+  const shut = {low: LOFT, high: LOFT + WEIGHTS.top};
+  const rack = {
+    ...shut,
+    inside: {x: WEIGHTS.x + 0.2, y: LOFT + 0.2, d: WEIGHTS.d},
+    land: {x: 4.5, y: LOFT, d: WEIGHTS.d},
+  };
+  const racks: Array<Doorway> = [
+    {
+      ...rack,
+      into: {x: 1, d: 0},
+      face: WEIGHTS.x - WEIGHTS.w / 2 - CAT.half,
+      from: WEIGHTS.d - WEIGHTS.long / 2 - CAT.half,
+      to: WEIGHTS.d + WEIGHTS.long / 2 + CAT.half,
+    },
+    {
+      ...rack,
+      into: {x: 0, d: -1},
+      face: WEIGHTS.d + WEIGHTS.long / 2 + CAT.half,
+      from: WEIGHTS.x - WEIGHTS.w / 2 - CAT.half,
+      to: HOUSE.half,
+    },
+  ];
+  // And for a cat that jumped, and is up on top of them: the walls behind.
+  const over = {low: shut.high - 0.1, high: shut.high + 2};
+  racks.push(
+    {...racks[0], ...over, face: HOUSE.half - CAT.half},
+    {
+      ...racks[1],
+      ...over,
+      face: GYM.d0 + HOUSE.wallThick / 2 + CAT.half,
+    },
+  );
+  const round = POT.w / 2 + CAT.half;
+  const pot = {
+    low: LOFT,
+    high: LOFT + POT.top,
+    inside: {x: POT.x, y: LOFT + 0.3, d: POT.d},
+    land: {x: POT.x - 1.8, y: LOFT, d: POT.d},
+  };
+  const pots: ReadonlyArray<Doorway> = [
+    {
+      ...pot,
+      into: {x: 1, d: 0},
+      face: POT.x - round,
+      from: POT.d - round,
+      to: POT.d + round,
+    },
+    ...([1, -1] as const).map(way => ({
+      ...pot,
+      into: {x: 0, d: way},
+      face: POT.d - way * round,
+      from: POT.x - round,
+      to: HOUSE.half,
+    })),
+  ];
+  // Between the first two spills, on the dry bit.
+  const window = pane(3, LOFT, NURSERY.d0 + 4.6);
+
   return [
     [wardrobe, drawing],
     [drawing, right],
@@ -241,6 +331,10 @@ export function passages(
     [hatch, washers[0]],
     ...corners.map(side => [side, last] as const),
     [last, corners[0]],
+    ...nooks.map(side => [side, racks[0]] as const),
+    ...racks.map(side => [side, pots[0]] as const),
+    ...pots.map(side => [side, window] as const),
+    [window, pots[0]],
   ];
 }
 

@@ -401,6 +401,7 @@ export const SOUND = {
   creak: 0.12,
   web: 0.1,
   mumble: 0.12,
+  giggle: 0.13,
 } as const;
 
 /** The quiet room. Noise goes from 0 to 1, and at 1 somebody wakes up. */
@@ -550,6 +551,55 @@ export const CAFE = {
    *  at all to see two steps in front. */
   fogNear: 6.6,
   fogFar: 9.2,
+} as const;
+
+/** Spilt in the nursery. How slippery it is, is in SWEAT. */
+export const MILK = {
+  /** Seconds a paw that has been in it goes on leaving prints, how far apart
+   *  they are, how big, and seconds each takes to dry up. */
+  wet: 3.5,
+  pace: 0.42,
+  print: 0.42,
+  dries: 9,
+  /** The most prints at once: 3.5 seconds of them flat out is 50. */
+  most: 60,
+  /** How near the middle of the saucer is near enough to drink from it. */
+  laps: 0.95,
+} as const;
+
+/** Who lives in the nursery. */
+export const BABY = {
+  /** Where it sits to begin with, from the near end of its mat. */
+  from: {x: 1.5, along: 5.4},
+  /** Less than half as fast as a cat, but it never gives up; and how quickly
+   *  it can turn round, which is not very. */
+  speed: 2.7,
+  turns: 2.6,
+  /** How far outside its mat it sees a cat coming, and seconds before it does
+   *  anything about it. */
+  notices: 1.5,
+  thinks: 0.5,
+  /** How near is near enough to grab, and how high it can reach. */
+  reach: 1.25,
+  tall: 1.1,
+  /** Seconds a cuddle lasts, and that it claps for afterwards. */
+  hugs: 3,
+  happy: 4,
+  /** How far in front of it the cat is held; and seconds, height and distance
+   *  of the jump out of its arms. */
+  lap: 0.72,
+  escape: 0.45,
+  arc: 1,
+  leap: 2.6,
+  /** Radians of arms and legs to a unit of floor. */
+  stride: 4.2,
+} as const;
+
+/** The things that hang from the mobile, going from side to side. */
+export const DANGLES = {
+  /** How far each way, and seconds there and back: never faster than 1.6. */
+  swing: 1.4,
+  seconds: 5.6,
 } as const;
 
 /** The barbell that nobody put away. */

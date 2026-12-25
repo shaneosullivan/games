@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import {SWEAT, TREADMILL} from "../config";
+import {TREADMILL} from "../config";
 import {BELTS, LOFT, SWEATY} from "../world/house";
 import {solid, type Solid} from "../world/kit";
+import {Puddles} from "./puddles";
 
 type Pace = "slow" | "soon" | "fast";
 
@@ -51,8 +52,7 @@ export class Gym {
   /** How far round each has gone. */
   private readonly round = [0, 0, 0];
   private time = 0;
-  /** Seconds until the floor can have it again. */
-  private spared = 0;
+  private readonly sweat: Puddles;
   private readonly grid = new THREE.Matrix4();
   private readonly tint = new THREE.Color();
 
@@ -94,47 +94,14 @@ export class Gym {
       opacity: 0.62,
       depthWrite: false,
     });
-    const flat = new THREE.CircleGeometry(1, 40);
-    flat.rotateX(-Math.PI / 2);
-    // A bit wavy round the edge, as anything spilt is.
-    const at = flat.attributes.position;
-    for (let i = 1; i < at.count; i++) {
-      const a = Math.atan2(at.getZ(i), at.getX(i));
-      const out = 1 + 0.05 * Math.sin(a * 3) + 0.04 * Math.sin(a * 5 + 1);
-      at.setX(i, at.getX(i) * out);
-      at.setZ(i, at.getZ(i) * out);
-    }
-    SWEATY.forEach(({x, d, w: across, long}, i) => {
-      const pool = new THREE.Mesh(flat, wet);
-      pool.scale.set(across / 2, 1, long / 2);
-      // Each a hair higher than the last: some of them overlap.
-      pool.position.set(x, LOFT + 0.03 + i * 0.003, -d);
-      pool.receiveShadow = true;
-      pool.renderOrder = 2;
-      this.group.add(pool);
-    });
-    const drops = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.07, 8, 5),
-      wet,
-      SWEATY.length * 3,
-    );
-    for (let i = 0; i < SWEATY.length * 3; i++) {
-      const {x, d, w: across, long} = SWEATY[Math.floor(i / 3)];
-      const a = i * 2.4;
-      this.grid.makeScale(1, 0.4, 1);
-      this.grid.setPosition(
-        Math.max(-6.7, Math.min(6.7, x + Math.cos(a) * (across / 2 + 0.2))),
-        LOFT + 0.03,
-        -d + Math.sin(a) * (long / 2 + 0.15),
-      );
-      drops.setMatrixAt(i, this.grid);
-    }
-    this.group.add(drops);
+    this.sweat = new Puddles(SWEATY, wet);
+    this.group.add(this.sweat.group);
     this.reset();
   }
 
   reset(): void {
-    this.time = this.spared = 0;
+    this.time = 0;
+    this.sweat.reset();
     this.update(0);
   }
 
@@ -147,7 +114,7 @@ export class Gym {
 
   update(dt: number): void {
     this.time += dt;
-    this.spared = Math.max(0, this.spared - dt);
+    this.sweat.update(dt);
     this.solids.forEach((s, i) => {
       const want = this.pace(i) === "fast" ? TREADMILL.fast : TREADMILL.slow;
       const step = TREADMILL.picksUp * dt;
@@ -160,22 +127,7 @@ export class Gym {
 
   /** Paws gone from under it: running, and on a wet bit. */
   slips(at: THREE.Vector3, speed: number, grounded: boolean): boolean {
-    if (
-      !grounded ||
-      this.spared > 0 ||
-      speed < SWEAT.careful ||
-      Math.abs(at.y - LOFT) > 0.1
-    ) {
-      return false;
-    }
-    const on = SWEATY.some(
-      ({x, d, w, long}) =>
-        Math.hypot((at.x - x) / (w / 2), (at.z + d) / (long / 2)) < SWEAT.edge,
-    );
-    if (on) {
-      this.spared = SWEAT.down + SWEAT.spared;
-    }
-    return on;
+    return this.sweat.slips(at, speed, grounded);
   }
 
   render(): void {

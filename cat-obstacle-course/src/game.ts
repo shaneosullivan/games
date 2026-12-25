@@ -7,6 +7,7 @@ import {
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick, TouchButton} from "../../shared/touchControls";
 import {
+  BABY,
   BALLS,
   CAFE,
   CAMERA,
@@ -37,7 +38,9 @@ import {keepBreed, lastBreed} from "./cat/breeds";
 import {CatPicker} from "./ui/catPicker";
 import {Pace} from "./core/pace";
 import {GameLoop} from "./core/loop";
+import {Baby} from "./entities/baby";
 import {Cafe} from "./entities/cafe";
+import {Milk} from "./entities/nursery";
 import {Cat} from "./entities/cat";
 import {Maze, type MazeNews, type Who} from "./entities/maze";
 import {Cake, type Snack} from "./entities/cake";
@@ -79,6 +82,8 @@ import {
   TOY_ROOM,
   UPSTAIRS,
   GYM,
+  NURSERY,
+  PLAY_MAT,
   TEA_ROOM,
   LOFT,
   LAUNDRY,
@@ -118,6 +123,7 @@ type Phase =
   | "tunnel"
   | "woken"
   | "stuck"
+  | "cuddled"
   | "splashed"
   | "scorched"
   | "spooked"
@@ -162,6 +168,8 @@ export class Game {
   readonly spill = new Spill(this.house.dissolves);
   readonly spits = new Spits();
   readonly cafe = new Cafe();
+  readonly milk = new Milk();
+  readonly baby = new Baby();
   readonly gym = new Gym();
   readonly maze = new Maze(this.dog);
   /** Seconds its tail will go on smoking; and to the next puff, and spark. */
@@ -265,6 +273,8 @@ export class Game {
       this.gym.group,
       this.cafe.group,
       this.cafe.puffs,
+      this.milk.group,
+      this.baby.group,
       this.maze.group,
       this.peek.group,
       this.piano.group,
@@ -280,6 +290,7 @@ export class Game {
     this.sleeper.onCreak = () => this.sounds.creak();
     this.sleeper.onSqueak = () => this.sounds.squeak();
     this.sleeper.onStir = () => this.sounds.mumble();
+    this.baby.onGiggle = () => this.sounds.giggle();
     this.dog.onBark = loud => this.sounds.bark(loud);
     this.spits.onSplash = (at, up) => {
       this.sounds.spout(up);
@@ -462,6 +473,8 @@ export class Game {
     this.spits.reset();
     this.gym.reset();
     this.cafe.reset();
+    this.milk.reset();
+    this.baby.reset();
     this.maze.reset();
     this.smoking = 0;
     this.calm = false;
@@ -535,6 +548,8 @@ export class Game {
     this.loose.update(dt, position, hidden, licked && this.loose.has);
     this.melt(dt);
     this.gym.update(dt);
+    this.milk.update(dt, position, this.cat.heading, this.cat.grounded);
+    this.baby.update(dt, position);
     this.maze.update(dt, position, this.phase === "playing");
     if (this.phase === "playing" && this.maze.stopped > 0) {
       this.cat.hold();
@@ -559,6 +574,8 @@ export class Game {
       } else if (this.phase === "stuck") {
         this.trips(dt);
         this.wriggle();
+      } else if (this.phase === "cuddled") {
+        this.cuddle();
       } else if (this.phase === "snack") {
         this.munch();
       } else if (this.phase === "bursting") {
@@ -697,6 +714,22 @@ export class Game {
         "Go round the wet bits, or tiptoe!",
       );
     }
+    if (this.milk.slips(at, running, cat.grounded)) {
+      cat.slip(SWEAT.down, SWEAT.skids);
+      this.sounds.swish();
+      this.sounds.splash();
+      this.puffs.burst(at, {
+        color: 0xffffff,
+        count: 20,
+        speed: 2.6,
+        lift: 1.8,
+        gravity: 9,
+      });
+      this.hud.say("Whoops! Spilt milk!", "Go round it, or tiptoe!");
+    }
+    if (this.milk.laps(at, cat.grounded)) {
+      this.lapUp();
+    }
     this.scald(dt);
     this.trips(dt);
     cat.hidden = this.inBasket();
@@ -809,6 +842,12 @@ export class Game {
       this.tangledAt = cat.heading;
       this.sounds.web();
       this.enter("stuck");
+    } else if (this.baby.hasCaught(at)) {
+      this.baby.cuddle();
+      this.hopFrom.copy(at);
+      this.sounds.meow();
+      this.hud.say("Kitty!", "The baby is giving you a cuddle!");
+      this.enter("cuddled");
     } else if (this.givesWay(dt, wx, wz)) {
       this.hopFrom.copy(at);
       this.sounds.jump();
@@ -1133,6 +1172,63 @@ export class Game {
     this.cat.tangle(this.tangledAt, Math.sin(t * WEB.pace) * effort);
   }
 
+  /** Milk is good for cats: it gives back a life, if there is one to give. */
+  private lapUp(): void {
+    this.sounds.lick();
+    this.sounds.treat(4);
+    this.puffs.burst(this.scratch.copy(this.cat.position), {
+      color: [0xffffff, 0xf7a9b8],
+      count: 14,
+      speed: 2,
+      lift: 2,
+    });
+    const more = this.lives < LIVES;
+    if (more) {
+      this.lives++;
+      this.hud.setLives(this.lives);
+    }
+    this.hud.say(
+      "Mmm, milk!",
+      more ? "That gives you a life back!" : "What a lucky cat!",
+    );
+  }
+
+  /** In somebody's arms, and then out of them again. It is not a life: it was
+   *  only being nice. */
+  private cuddle(): void {
+    const {cat, baby, hopFrom, scratch} = this;
+    const t = this.phaseTime;
+    if (t < BABY.hugs) {
+      const facing = baby.lap(scratch);
+      const share = Math.min(1, t / 0.25);
+      cat.hop(hopFrom, scratch, 0.2, share, facing);
+      return;
+    }
+    if (this.beat === 0) {
+      this.beat = 1;
+      baby.letGo();
+      this.sounds.jump();
+      hopFrom.copy(cat.position);
+    }
+    // On down the house, and to whichever side there is more room.
+    const side = hopFrom.x > 0 ? -1 : 1;
+    const {d0, d1, half} = PLAY_MAT;
+    scratch.set(
+      Math.max(-half, Math.min(half, hopFrom.x + side * BABY.leap * 0.7)),
+      LOFT,
+      -Math.max(d0, Math.min(d1 + 1, -hopFrom.z + BABY.leap)),
+    );
+    const share = Math.min(1, (t - BABY.hugs) / BABY.escape);
+    const facing = Math.atan2(scratch.x - hopFrom.x, scratch.z - hopFrom.z);
+    cat.hop(hopFrom, scratch, BABY.arc, share, facing);
+    if (share >= 1) {
+      cat.untangle();
+      this.sounds.land();
+      this.hud.say("Free again!", "Babies are slow. Run past!");
+      this.enter("playing");
+    }
+  }
+
   /** Too much noise! */
   private wake(): void {
     this.loseLife();
@@ -1220,7 +1316,9 @@ export class Game {
       this.aim(this.eye, this.look);
       cat.position.copy(this.hopFrom);
       this.room = ROOMS.findIndex(r => land.d < r.d1);
-      const where = ROOMS[this.room].name.replace("The", "the");
+      const where = ROOMS[this.room].name
+        .replace("The", "the")
+        .replace("!", "");
       const on = where.includes("stairs") ? "on" : "in";
       hud.say("A secret passage!", `You popped out ${on} ${where}!`);
     }
@@ -1719,6 +1817,12 @@ export class Game {
     this.house.flood(this.spill.level);
     this.gym.group.visible = this.house.sees(GYM.d0, GYM.d1);
     this.gym.render();
+    this.milk.group.visible = this.baby.group.visible = this.house.sees(
+      NURSERY.d0,
+      NURSERY.d1,
+    );
+    this.milk.render();
+    this.baby.render(alpha, dt, this.time);
     this.cafe.group.visible = this.house.sees(TEA_ROOM.d0, TEA_ROOM.d1);
     this.cafe.render(dt, this.time, position, this.stage.camera.quaternion);
     this.stage.setMist(Cafe.thick(-position.z));

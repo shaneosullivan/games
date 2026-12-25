@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BALLS, BARBELL, SACK, WOBBLE} from "../config";
+import {BALLS, BARBELL, DANGLES, HOUSE, SACK, WOBBLE} from "../config";
 import {PALETTE as C, surface} from "../render/materials";
 import {underneath} from "../render/plain";
 import {softSpot} from "../render/spot";
@@ -8,6 +8,7 @@ import {
   GYM,
   HIGH_STAIRS,
   LOFT,
+  NURSERY,
   House,
   MORE_STAIRS,
   STAIRS,
@@ -335,6 +336,95 @@ export class Sack extends Drifter {
 
 function kitMesh(kit: Kit): THREE.Mesh {
   return kit.mesh(surface());
+}
+
+/** A baby's bottle, that nobody has picked up, rolling from wall to wall. */
+export class Bottle extends Mover {
+  private readonly turning = new THREE.Group();
+
+  constructor(
+    d: number,
+    private readonly speed: number,
+    private readonly start: number,
+    colour: number,
+  ) {
+    super(d);
+    this.radius = 0.5;
+    this.y = LOFT;
+    this.shade(1.6, 2.4);
+    const k = new Kit();
+    // Lying down, and pointing along the house.
+    const lie = (geo: THREE.BufferGeometry, off: number, tint: number) => {
+      geo.rotateX(Math.PI / 2);
+      geo.translate(0, 0, off);
+      k.add(geo, tint);
+    };
+    k.of("gloss");
+    lie(new THREE.CylinderGeometry(0.48, 0.48, 1.1, 24), 0.1, C.white);
+    lie(new THREE.CylinderGeometry(0.5, 0.5, 0.26, 24), -0.55, colour);
+    lie(new THREE.SphereGeometry(0.3, 16, 12), -0.78, 0xe9b98a);
+    lie(new THREE.SphereGeometry(0.13, 12, 8), -1.08, 0xe9b98a);
+    // The marks up the side, or nobody could tell that it was turning.
+    for (let i = 0; i < 4; i++) {
+      k.box(0, -0.42 + i * 0.26, 0.45, i % 2 ? 0.2 : 0.36, 0.06, 0.05, colour);
+    }
+    k.ball(0, 0, -0.44, 0.22, 0.06, 0.22, colour);
+    this.turning.add(kitMesh(k));
+    this.turning.position.y = LOFT + this.radius;
+    this.group.add(this.turning);
+  }
+
+  protected at(time: number): number {
+    const reach = HOUSE.half - this.radius;
+    const lap = reach * 4;
+    const along = (time * this.speed + this.start * lap) % lap;
+    return along < lap / 2 ? along - reach : reach * 3 - along;
+  }
+
+  protected override animate(): void {
+    this.turning.rotation.z = -this.group.position.x / this.radius;
+  }
+}
+
+/** What hangs from the baby's mobile, on two strings: a moon, and a cloud. */
+class Dangle extends Drifter {
+  constructor(
+    {d, top}: {d: number; top: number},
+    phase: number,
+    moon: boolean,
+  ) {
+    super(d, DANGLES.swing, DANGLES.seconds, phase);
+    const {w, long} = NURSERY.dangle;
+    this.shade(w + 0.6, long + 0.6);
+    const k = new Kit(LOFT);
+    const colour = moon ? 0xf7d774 : 0xeef4fb;
+    // Flat along the top, whatever it is below.
+    k.of("cloth").box(0, 0, top - 0.3, w, long, 0.3, colour, 0.14);
+    if (moon) {
+      k.ball(0, 0, top - 0.3, 1.15, 0.62, 0.8, colour);
+      k.of("gloss");
+      for (const side of [-1, 1]) {
+        k.ball(side * 0.32, -0.74, top - 0.45, 0.09, 0.12, 0.06, C.ink);
+        k.ball(side * 0.62, -0.55, top - 0.6, 0.14, 0.08, 0.06, C.pink);
+      }
+    } else {
+      for (const [x, r] of [
+        [-0.95, 0.42],
+        [-0.3, 0.55],
+        [0.4, 0.5],
+        [1, 0.38],
+      ]) {
+        k.ball(x, 0, top - 0.32, r, r, 0.85, colour);
+      }
+    }
+    for (const side of [-1, 1]) {
+      const x = side * (w / 2 - 0.16);
+      k.of("wool").cylinder(x, 0, top - 0.1, 0.03, 9.8 - top, C.cream);
+      k.of("gloss").ball(x, 0, top + 0.06, 0.13, 0.13, 0.1, C.red);
+    }
+    this.dress(k);
+    this.solid = solid(0, d, w, long, LOFT + top - 0.3, LOFT + top);
+  }
 }
 
 /** Where a ball coming downstairs can be, from side to side. */
@@ -801,6 +891,10 @@ export function makeMovers(dissolves: THREE.Material): Array<Mover> {
     new Car(162.3, 4.5, 5.2, 0.35, C.teal),
     new Bouncer(0.6, C.teal, C.yellow, HIGH_STAIRS),
     new Barbell(GYM.rolls),
+    new Bottle(NURSERY.d0 + 6.1, 3.2, 0, C.pink),
+    new Bottle(NURSERY.d0 + 10, 2.8, 0.4, C.teal),
+    new Dangle(NURSERY.dangles[0], 0, true),
+    new Dangle(NURSERY.dangles[1], 0.5, false),
     new StretchBall(0, C.pink),
     new StretchBall(1, C.purple),
     new StretchBall(2, C.green),

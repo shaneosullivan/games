@@ -318,6 +318,16 @@ export class Sounds {
     this.tone("sawtooth", 150, 290, 0.32, SOUND.mumble * 0.25, 0.05);
   }
 
+  /** Heh heh heh, going up. */
+  giggle(): void {
+    for (let i = 0; i < 5; i++) {
+      const hz = 520 + (i % 2) * 90 + i * 28;
+      const at = i * 0.13;
+      this.tone("triangle", hz, hz * 1.28, 0.09, SOUND.giggle, at);
+      this.tone("sine", hz * 2, hz * 2.4, 0.07, SOUND.giggle * 0.35, at);
+    }
+  }
+
   /** Little feet, somewhere in the walls. */
   scamper(length: number): void {
     for (let at = 0; at < length; at += 0.085) {

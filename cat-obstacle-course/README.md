@@ -96,6 +96,13 @@ in one, and it costs a life, and the paws it slopped over go on steaming. Nobody
 cleared up, so the mugs are all over the place and there are spoons, tea bags and biscuits on
 the floor. There is always a way between; the mugs steam a little, and the fishy treats are on the way.
 
+Last comes the nursery. Milk has been spilt all over the first part of it, which is as slippery
+as the gym floor and leaves white paw prints behind the cat, and two bottles are still rolling
+about: being rolled into is a life. The saucer by the wall is for the cat, and gives a life back.
+Then there is a baby, who crawls after the cat to give it a cuddle. That only costs three seconds,
+and it is slow to turn round, and stays on its mat. At the far end, go up the blocks, along
+the moon and the cloud that hang from the mobile, and over the chest of drawers.
+
 There are secret passages, and nothing to show where. Push at one (jump, for a
 picture, a window or anything on the top floor) and the cat pops out somewhere
 else. Turning round and going back in is mostly the way on, not the way back:
@@ -112,6 +119,8 @@ else. Turning round and going back in is mostly the way on, not the way back:
 - the first tall clock in the storage room leads back to that same window
 - the bottom washing machines, from the front or either side, lead to the lava room
 - the near left corner of the lava room leads to the last room of all
+- the near left corner of the maze leads to the shelf of weights on the right in the gym
+- that shelf leads to the big teapot in Teatime!, and the teapot to a window in the nursery
 
 ## Commands
 
