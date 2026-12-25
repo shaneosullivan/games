@@ -41,7 +41,9 @@ export type MazeNews =
 
 /** `pen`: waiting. `leaving` and `entering`: through the gate. `home`: a pair
  *  of eyes, on its way back. */
-type State = "pen" | "leaving" | "out" | "home" | "entering";
+/** `done` is a pair of eyes back in the pen. In the arcade they grew a new
+ *  ghost and came out again; here, once eaten is eaten until the next game. */
+type State = "pen" | "leaving" | "out" | "home" | "entering" | "done";
 
 interface One {
   who: Who;
@@ -50,6 +52,8 @@ interface One {
   bed: number;
   corner: readonly [number, number];
   state: State;
+  /** Has the cat eaten it? */
+  beaten: boolean;
   /** The place it last left, the way it went, and how far it has got. */
   c: number;
   r: number;
@@ -220,6 +224,7 @@ export class Maze {
       bed,
       corner,
       state: "pen",
+      beaten: false,
       c: 0,
       r: 0,
       way: 0,
@@ -235,7 +240,7 @@ export class Maze {
     const hose = new Hose();
     // The corners they had in the arcade, just off the edge of the plan.
     this.ones = [
-      make("vacuum", new Hoover(), PEN.door, [COLS, ROWS]),
+      make("vacuum", new Hoover(), PEN.door - 0.5, [COLS, ROWS]),
       make("puppy", this.pup, PEN.door, [-1, ROWS]),
       make("hose", hose, PEN.from, [COLS, -1]),
       make("cucumber", new Cucumber(), PEN.to, [-1, -1]),
@@ -317,10 +322,13 @@ export class Maze {
     });
     this.gateSolid.y1 = TOP + 3;
     this.counted = 0;
+    for (const one of this.ones) {
+      one.beaten = false;
+    }
     this.line();
   }
 
-  /** The cat has been caught. What it has eaten stays eaten. */
+  /** The cat has been caught. What it has eaten stays eaten, chasers too. */
   regroup(): void {
     this.again = true;
     this.counted = 0;
@@ -336,13 +344,13 @@ export class Maze {
     this.moving = this.inside = false;
     for (const one of this.ones) {
       const {x, z} = penned(one.bed);
-      one.state = "pen";
+      one.state = one.beaten ? "done" : "pen";
       one.scared = false;
       one.speed = 0;
       one.heading = 0;
       one.x = x;
       one.z = z;
-      if (one.who === "vacuum") {
+      if (one.who === "vacuum" && !one.beaten) {
         // Already out, as it always was.
         this.letOut(one);
       }
@@ -665,6 +673,7 @@ export class Maze {
     };
     switch (one.state) {
       case "pen":
+      case "done":
         one.speed = 0;
         this.face(one, 0, 1, dt);
         return;
@@ -681,7 +690,7 @@ export class Maze {
           toward(laneX(PEN.door), bed.z);
         } else if (toward(bed.x, bed.z)) {
           // Itself again, and straight back out unless it is all over.
-          one.state = this.cleared ? "pen" : "leaving";
+          one.state = one.beaten ? "done" : "pen";
           one.scared = false;
         }
         return;
@@ -795,6 +804,7 @@ export class Maze {
       this.streak++;
       this.score += points;
       one.scared = false;
+      one.beaten = true;
       // From where its middle is, which for the hose is not where it was met.
       if (one.state === "leaving") {
         one.state = "entering";
@@ -828,7 +838,7 @@ export class Maze {
 
   private readonly look = new THREE.Vector3();
   private going(one: One, alpha: number): Going {
-    const {x, z, wasX, wasZ, heading, speed, scared, state} = one;
+    const {x, z, wasX, wasZ, heading, speed, scared, beaten} = one;
     // Not all the way back across the room, on its way through the tunnel.
     const jumped = Math.abs(x - wasX) > 3;
     return {
@@ -841,7 +851,7 @@ export class Maze {
         scared &&
         this.brave < MAZE.warning &&
         Math.floor(this.brave * 4.6) % 2 === 0,
-      eyes: (state === "home" || state === "entering") && !this.cleared,
+      eyes: beaten,
       watch: this.look,
     };
   }

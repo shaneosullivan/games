@@ -502,7 +502,7 @@ export class Game {
       if (this.phase === "splashed") {
         this.under(dt);
       } else if (this.phase === "licked") {
-        this.slobber();
+        this.slobber(dt);
       } else if (this.phase === "hopping") {
         this.toStool();
       } else if (this.phase === "tunnel") {
@@ -677,7 +677,7 @@ export class Game {
       this.snack = snack;
       this.enter("snack");
     } else if (this.dog.hasCaught(at) || this.loose.hasCaught(at, cat.hidden)) {
-      this.caught();
+      this.caught(events.landed);
     } else if (this.sleeper.hears(dt, at, cat, events.landed)) {
       this.wake();
     } else if (this.webs.catches(at)) {
@@ -1187,14 +1187,37 @@ export class Game {
   }
 
   /** The dog has it, and is delighted. */
-  private caught(): void {
+  private caught(fell: boolean): void {
+    if (fell) {
+      this.cat.rig.splat(DOG.flat);
+    }
     this.loseLife();
     this.sounds.angry();
     this.cat.pounced();
     this.enter("licked");
   }
 
-  private slobber(): void {
+  private slobber(dt: number): void {
+    const {cat} = this;
+    if (!cat.grounded) {
+      // The dog can reach higher than the floor, so this is where a cat off a
+      // beam still has to land. Nothing else starts until it has.
+      const {landed} = cat.update(dt, 0, 0, this.solids, this.movers);
+      if (landed) {
+        this.sounds.land();
+        this.sounds.bump();
+        cat.rig.splat(DOG.flat);
+        this.puffs.burst(cat.position, {
+          color: [0xf3e2c8, 0xffffff],
+          count: 18,
+          speed: 2.4,
+          lift: 0.8,
+        });
+      }
+      this.phaseTime = 0;
+      return;
+    }
+    cat.hold();
     if (this.phaseTime > this.beat) {
       this.beat += 0.38;
       this.sounds.lick();
@@ -1470,7 +1493,9 @@ export class Game {
   render = (alpha: number, dt: number): void => {
     this.aim(this.wantEye, this.wantLook);
     const flat = 1 - Math.exp(-CAMERA.follow * dt);
-    const up = 1 - Math.exp(-CAMERA.followY * dt);
+    // A jump is let go by; a fall is kept up with, or the landing is missed.
+    const fall = Math.max(0, this.look.y - this.wantLook.y - CAMERA.jumps);
+    const up = 1 - Math.exp(-(CAMERA.followY + fall * CAMERA.falls) * dt);
     for (const [now, want] of [
       [this.eye, this.wantEye],
       [this.look, this.wantLook],

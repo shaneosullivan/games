@@ -104,9 +104,10 @@ export class Cat {
     this.wanted = CAT.remember;
   }
 
-  /** The dog has got it. It is only being licked, but it does not know that. */
+  /** The dog has got it. It is only being licked, but it does not know that.
+   *  Caught on its way down, it still has the rest of the way to go. */
   pounced(): void {
-    this.velocity.set(0, 0, 0);
+    this.velocity.set(0, Math.min(0, this.velocity.y), 0);
     this.cloth = null;
     this.dazed = 1;
   }

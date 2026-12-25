@@ -69,7 +69,8 @@ There is no jumping. Four things live in the pen, and each has the mind of one o
 
 Every so often they all give up and go to their corners, and all turn round at once when they
 do. Catnip makes the cat brave for a few seconds: they go blue and run, and can be booped for 200,
-400, 800 and 1600 points, after which a pair of eyes goes home for a new body. A snack turns up under
+400, 800 and 1600 points, after which there is only a pair of eyes, which goes home and stays there: once eaten,
+one is out of the game until the next one. A snack turns up under
 the pen twice, and gives a life back; so does every 300 points. The tunnel goes out at one side of
 the room and in at the other, and slows down everything but the cat. Being caught is a life,
 and back to the doormat, but what is eaten stays eaten,

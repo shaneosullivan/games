@@ -166,6 +166,10 @@ export const CAMERA = {
   follow: 6,
   /** Slower up and down, or every jump would bounce the whole house. */
   followY: 3.2,
+  /** Unless it is further behind than any jump would leave it, on the way
+   *  down: then this much quicker for every unit more. */
+  jumps: 1.5,
+  falls: 9,
   /** Clear this much around the cat when furniture is in the way. */
   clearRadius: 1.5,
   /** And leave solid what is this far below the middle of it, which is .6 up:
@@ -245,6 +249,8 @@ export const DOG = {
   beside: 1.6,
   /** Seconds of being licked. */
   lickFor: 1.9,
+  /** How many of those a cat that fell spends flat on its tummy. */
+  flat: 1.3,
   /** Keeps its nose out of the walls, the gates and the scratching post. */
   side: 5.2,
   fromGate: 1.6,

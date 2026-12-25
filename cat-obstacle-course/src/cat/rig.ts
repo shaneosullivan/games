@@ -147,6 +147,9 @@ export class Rig {
   /** The legs giving under a landing: a spring, and its speed. */
   private dip = 0;
   private dipSpeed = 0;
+  /** Flat on the floor: seconds left of it, and how flat. */
+  private flopFor = 0;
+  private flop = 0;
   private shaking = 0;
   private meowing = 0;
   /** Seconds left of a swipe, and the paw it is with: 0 is the left. */
@@ -225,6 +228,7 @@ export class Rig {
     this.speed = this.lean = this.air = this.daze = this.munch = this.swim = 0;
     this.cling = this.tune = 0;
     this.sit = this.wash = this.still = this.look = 0;
+    this.flopFor = this.flop = 0;
     this.dip = this.dipSpeed = this.shaking = this.meowing = 0;
     this.swiping = 0;
   }
@@ -232,6 +236,11 @@ export class Rig {
   /** Came down, at this many units a second. */
   land(fall: number): void {
     this.dipSpeed -= Math.min(2.6, fall * 0.24);
+  }
+
+  /** Down on its tummy, with a leg out at each corner. */
+  splat(length: number): void {
+    this.flopFor = length;
   }
 
   /** Fresh out of the water. */
@@ -276,6 +285,10 @@ export class Rig {
     this.shaking = Math.max(0, this.shaking - dt);
     this.meowing = Math.max(0, this.meowing - dt);
     this.swiping = Math.max(0, this.swiping - dt);
+    this.flopFor = Math.max(0, this.flopFor - dt);
+    // Down all at once, and up again when it feels like it.
+    const down = this.flopFor > 0;
+    this.flop += ((down ? 1 : 0) - this.flop) * ease(down ? 26 : 7);
     this.dipSpeed += (-this.dip * 260 - this.dipSpeed * 21) * dt;
     this.dip = Math.max(-0.2, this.dip + this.dipSpeed * dt);
 
@@ -298,6 +311,7 @@ export class Rig {
     blend(pose, this.clinging(), this.cling);
     blend(pose, this.paddling(), this.swim);
     blend(pose, this.startled(), this.daze);
+    blend(pose, this.sprawled(), this.flop);
     if (this.swiping > 0) {
       this.swat(pose);
     }
@@ -565,6 +579,24 @@ export class Rig {
     p.paws[4] += 0.05;
     p.paws[7] -= 0.1;
     p.paws[10] -= 0.04;
+    return p;
+  }
+
+  /** Not hurt. It would like everyone to know that it meant to do that. */
+  private sprawled(): Pose {
+    const p = standing();
+    p.y = -0.29;
+    p.neck = -0.12;
+    p.head = 0.16;
+    p.tail = -0.1;
+    p.curl = 0.04;
+    p.left = 0.3;
+    p.right = -0.3;
+    // Front paws out in front, back paws out behind.
+    p.paws[1] += 0.24;
+    p.paws[4] += 0.24;
+    p.paws[7] -= 0.22;
+    p.paws[10] -= 0.22;
     return p;
   }
 
