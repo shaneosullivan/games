@@ -1,10 +1,13 @@
 import * as THREE from "three";
-import {SACK, WOBBLE} from "../config";
+import {BARBELL, SACK, WOBBLE} from "../config";
 import {PALETTE as C, surface} from "../render/materials";
 import {underneath} from "../render/plain";
 import {softSpot} from "../render/spot";
 import {
   type Flight,
+  GYM,
+  HIGH_STAIRS,
+  LOFT,
   House,
   MORE_STAIRS,
   STAIRS,
@@ -27,6 +30,8 @@ export abstract class Mover {
   solid: Solid | null = null;
   /** For a ball: how big, and it shoves anything it touches. */
   radius = 0;
+  /** And how far each way from the middle it goes on, if it is a long one. */
+  wide = 0;
 
   /** The cat is on it. */
   ridden = false;
@@ -397,6 +402,88 @@ export class Bouncer extends Mover {
   }
 }
 
+/** Somebody's barbell, rolling to and fro across the gym. There is no way round
+ *  it, only over. */
+export class Barbell extends Mover {
+  private readonly bar = new THREE.Group();
+  private readonly middle: number;
+  private was = 0;
+
+  constructor(d: number) {
+    super(d);
+    this.middle = this.was = d;
+    this.y = LOFT;
+    this.radius = BARBELL.radius;
+    this.wide = 6.3;
+    const k = new Kit();
+    const across = (
+      r: number,
+      long: number,
+      x: number,
+    ): THREE.CylinderGeometry => {
+      const geo = new THREE.CylinderGeometry(r, r, long, 28);
+      geo.rotateZ(Math.PI / 2);
+      geo.translate(x, 0, 0);
+      return geo;
+    };
+    k.of("metal").add(across(0.08, 13.2, 0), C.grey);
+    const r = BARBELL.radius;
+    for (const side of [-1, 1]) {
+      for (const [x, size, colour] of [
+        [1.6, r, C.purple],
+        [5.6, r, C.red],
+        [5.95, r * 0.86, C.yellow],
+      ]) {
+        k.of("gloss").add(across(size, 0.28, side * x), colour);
+        // Off the middle, or nobody could tell that it was turning.
+        for (const turn of [0, 1, 2]) {
+          const a = (turn * Math.PI * 2) / 3;
+          const y = Math.sin(a) * size * 0.6;
+          const z = Math.cos(a) * size * 0.6;
+          const at = side * x;
+          k.of("paint").ball(
+            at,
+            z,
+            y,
+            0.17,
+            size * 0.2,
+            size * 0.2,
+            C.white,
+            10,
+          );
+        }
+      }
+    }
+    this.bar.add(kitMesh(k));
+    this.bar.position.y = r;
+    const spot = softSpot(14, 1.7);
+    spot.position.y = 0.07;
+    underneath(spot);
+    this.group.add(this.bar, spot);
+  }
+
+  protected at(): number {
+    return 0;
+  }
+
+  override reset(time: number): void {
+    this.step(time);
+    this.was = this.d;
+  }
+
+  override step(time: number): void {
+    this.was = this.d;
+    const {swing, seconds} = BARBELL;
+    this.d = this.middle + swing * Math.sin((time / seconds) * Math.PI * 2);
+  }
+
+  override render(alpha: number): void {
+    const d = this.was + (this.d - this.was) * alpha;
+    this.group.position.set(0, this.y, -d);
+    this.bar.rotation.x = -(d - this.middle) / BARBELL.radius;
+  }
+}
+
 /** The toy train: in at one tunnel, out at the other, for ever. */
 export class Train extends Mover {
   constructor(
@@ -572,5 +659,7 @@ export function makeMovers(dissolves: THREE.Material): Array<Mover> {
     new Sack(STORE_ROOM.sacks[2], 4.1, 0.85, 0xa87068),
     new Car(156.8, 4.5, 6.2, 0, C.red),
     new Car(162.3, 4.5, 5.2, 0.35, C.teal),
+    new Bouncer(0.6, C.teal, C.yellow, HIGH_STAIRS),
+    new Barbell(GYM.rolls),
   ];
 }

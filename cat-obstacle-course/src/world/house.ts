@@ -70,6 +70,7 @@ export interface Room {
 /** The heights of the upper floors. */
 export const UPSTAIRS = 6;
 export const TOP = 12;
+export const LOFT = 18;
 
 /** A staircase: `first` is where the bottom step starts. Each step is too
  *  high to walk up, so every one is a jump. */
@@ -414,10 +415,71 @@ export const MAZE_ROOM = {
   hedge: 0.9,
 } as const;
 
+/** Up to the fourth floor. */
+export const HIGH_STAIRS: Flight = {
+  base: TOP,
+  carpet: C.teal,
+  d0: MAZE_ROOM.d1,
+  d1: MAZE_ROOM.d1 + 16,
+  first: MAZE_ROOM.d1 + 4,
+  deep: 1.5,
+  count: 8,
+  rise: (LOFT - TOP) / 8,
+};
+
+/** The gym: weights, then running machines, then a floor that wants mopping,
+ *  then a wall to climb up one side of and down the other. */
+export const GYM = {
+  d0: HIGH_STAIRS.d1,
+  d1: HIGH_STAIRS.d1 + 38,
+  /** Barbells on the floor, right across; and the middle of where the loose one
+   *  rolls. It leaves room to stand between it and either of the others. */
+  weights: [4, 13.4].map(along => HIGH_STAIRS.d1 + along),
+  rolls: HIGH_STAIRS.d1 + 8.8,
+} as const;
+
+/** The running machines, by the middles of their belts. Low enough to walk up
+ *  onto, and between them they fill the room. */
+export const BELTS = {
+  d0: GYM.d0 + 15.6,
+  d1: GYM.d0 + 22.6,
+  top: 0.32,
+  w: 4.2,
+  xs: [-4.6, 0, 4.6],
+  /** Height of the middle of the screens, for a camera that is above a cat. */
+  screen: 3.6,
+} as const;
+
+/** Where somebody has been sweating. In three rows, each with a dry way
+ *  through it, and that is not straight on from the one before. */
+export const SWEATY: ReadonlyArray<Patch> = [
+  [-5.2, 24.9, 4.2, 1.9],
+  [-1.9, 25.2, 3.6, 1.6],
+  [1.6, 24.8, 4.2, 1.9],
+  [-1.5, 27.3, 3.8, 1.7],
+  [1.7, 27.1, 3.6, 1.9],
+  [5, 27.3, 4.1, 1.7],
+  [-5.3, 29.4, 3.8, 1.6],
+  [-2.2, 29.3, 3.6, 1.8],
+  [4.9, 29.4, 4, 1.7],
+].map(([x, along, w, long]) => ({x, d: GYM.d0 + along, w, long}));
+
+/** The climbing wall. Going up, there are only holds on some of it: low down
+ *  they are on the left, and higher up they are in the middle, so a cat has to
+ *  go across as well. Coming down, they are everywhere. */
+export const CRAG = {
+  d0: GYM.d0 + 31.4,
+  d1: GYM.d0 + 32.8,
+  mid: 2.7,
+  top: 5.4,
+  low: {x0: -7, x1: -0.6},
+  high: {x0: -3.8, x1: 3.4},
+} as const;
+
 /** The last room of all. */
 export const CAT_CORNER = {
-  d0: MAZE_ROOM.d1,
-  d1: MAZE_ROOM.d1 + 12,
+  d0: GYM.d1,
+  d1: GYM.d1 + 12,
 } as const;
 
 export const DOG_BED = {x: 3.6, d: 133.6, top: 0.2} as const;
@@ -636,6 +698,38 @@ export const ROOMS: ReadonlyArray<Room> = [
     hangs: [MAZE_ROOM.d0 + 6, MAZE_ROOM.d0 + 20],
   },
   {
+    name: "The highest stairs",
+    hint: "One more floor! Watch out for that ball!",
+    d0: HIGH_STAIRS.d0,
+    d1: HIGH_STAIRS.d1,
+    doorX: 3,
+    wall: 0xf0c9a0,
+    skirting: C.white,
+    floor: [0xb58a5c, 0xaa7f52],
+    tiles: "boards",
+    curtain: [0x22908c, 0x2ba39e],
+    floor0: TOP,
+    late: 16,
+    hangs: [HIGH_STAIRS.d0 + 2, HIGH_STAIRS.d0 + 12],
+  },
+  {
+    name: "The gym",
+    hint: "Jump the weights! Green running machines are slow ones!",
+    d0: GYM.d0,
+    d1: GYM.d1,
+    doorX: -2.5,
+    wall: 0x9ad0d8,
+    skirting: 0x3b4252,
+    floor: [0x6a7387, 0x5f687b],
+    tiles: "tiles",
+    curtain: [0xe07722, 0xe98a3c],
+    floor0: LOFT,
+    late: 17,
+    // Not over the running machines, which have screens there, nor on the wall
+    // that is for climbing.
+    hangs: [GYM.d0 + 9, GYM.d0 + 27],
+  },
+  {
     name: "The cat corner",
     hint: "There it is! Dinner!",
     d0: CAT_CORNER.d0,
@@ -646,7 +740,7 @@ export const ROOMS: ReadonlyArray<Room> = [
     floor: [0xb9824c, 0xab7541],
     tiles: "boards",
     curtain: [0xd98a2b, 0xe59a3c],
-    floor0: TOP,
+    floor0: LOFT,
   },
 ];
 
@@ -659,7 +753,7 @@ const FIRST_D = -1.5;
 /** One place in this many has a real picture in it, so that they turn up all
  *  through the house and not all at once. */
 const PICTURE_EVERY = 3;
-const FLIGHTS = [STAIRS, MORE_STAIRS];
+const FLIGHTS = [STAIRS, MORE_STAIRS, HIGH_STAIRS];
 
 /** Fishy treats: x, d, and how high the floor under them is. A row of them is
  *  also the hint for which way to go. */
@@ -721,6 +815,13 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   [4.8, STORE_ROOM.d0 + 15.1, TOP + STORE_ROOM.shelves.top],
   [-3, STORE_ROOM.d0 + 19.2, TOP + 5.6],
   [1.4, STORE_ROOM.d0 + 20.3, TOP + 4.6],
+  // The highest stairs, and the gym: between the weights, at the end of a
+  // running machine, where it is dry, and along the top of the wall.
+  [-3, HIGH_STAIRS.first + 5.25, TOP + 3],
+  [3, GYM.d0 + 5.4, LOFT],
+  [4.6, GYM.d0 + 21.6, LOFT + BELTS.top],
+  [5.9, GYM.d0 + 25.6, LOFT],
+  [5.4, GYM.d0 + 32.1, LOFT + CRAG.top],
 ];
 
 /** How dry the cat has to be to be standing in it. */
@@ -754,7 +855,8 @@ export const MICE: ReadonlyArray<{
   {x: -4, d0: 87, d1: 94, y: 0},
   {x: 0, d0: 154.6, d1: 165.5, y: UPSTAIRS},
   {x: -4, d0: STORE_ROOM.d0 + 11.2, d1: STORE_ROOM.d0 + 13.6, y: TOP},
-  {x: 3, d0: CAT_CORNER.d0 + 0.5, d1: FEEDER_D - 1, y: TOP},
+  {x: 3, d0: GYM.d0 + 34.4, d1: GYM.d1 - 0.6, y: LOFT},
+  {x: 3, d0: CAT_CORNER.d0 + 0.5, d1: FEEDER_D - 1, y: LOFT},
 ];
 
 const POOL_SIDE = 0x4f9dbb;
@@ -867,6 +969,8 @@ export class House {
       this.lavaRoom,
       this.storeRoom,
       this.maze,
+      this.highStairs,
+      this.gym,
       this.catCorner,
     ];
     rooms.forEach((furnish, i) => {
@@ -885,7 +989,8 @@ export class House {
     for (const [from, to, floor] of [
       [ROOMS[0].d0, STAIRS.first, 0],
       [ATTIC.d0, MORE_STAIRS.first, UPSTAIRS],
-      [QUIET_ROOM.d0, ROOMS[ROOMS.length - 1].d1, TOP],
+      [QUIET_ROOM.d0, HIGH_STAIRS.first, TOP],
+      [GYM.d0, ROOMS[ROOMS.length - 1].d1, LOFT],
     ]) {
       this.group.add(
         groundLight(
@@ -3113,6 +3218,243 @@ export class House {
     }
   }
 
+  private highStairs(k: Kit): void {
+    this.flight(k, HIGH_STAIRS);
+  }
+
+  /** What stays where it is. The rest is in entities/gym.ts. */
+  private gym(k: Kit): void {
+    const at = (along: number): number => GYM.d0 + along;
+    const lying = (
+      r: number,
+      long: number,
+      x: number,
+      y: number,
+      d: number,
+      colour: number,
+    ): void => {
+      const geo = new THREE.CylinderGeometry(r, r, long, 28);
+      geo.rotateZ(Math.PI / 2);
+      geo.translate(x, this.lift + y, -d);
+      k.add(geo, colour);
+    };
+
+    // Two barbells end to end, in two places. The bar is as low as a plate is
+    // round, which is too high to step over and too low to go under.
+    GYM.weights.forEach((d, row) => {
+      for (const side of [-1, 1]) {
+        const x = side * 3.48;
+        k.of("metal");
+        lying(0.09, 6.8, x, 0.6, d, C.grey);
+        for (const end of [-1, 1]) {
+          const out = x + end * 2.75;
+          k.of("gloss");
+          lying(0.6, 0.3, out, 0.6, d, row ? C.green : C.blue);
+          lying(0.5, 0.24, out + end * 0.28, 0.6, d, row ? C.orange : C.yellow);
+          k.of("metal");
+          lying(0.2, 0.36, out, 0.6, d, C.greyDark);
+          this.block(out + end * 0.12, d, 0.6, 1.1, 1.2);
+        }
+        k.of("wool").box(x, d, 0, 6.4, 1.8, 0.03, row ? 0x2f6f4a : 0x2c4f86);
+      }
+      this.block(0, d, 14, 0.3, 0.72);
+    });
+
+    // A rack of dumbbells either side of the door in.
+    for (const side of [-1, 1]) {
+      const x = side * 6.45;
+      k.of("metal");
+      for (const y of [0.35, 0.95]) {
+        k.box(x, at(1.7), y, 0.8, 2.4, 0.1, C.greyDark, 0.03);
+        for (let i = 0; i < 4; i++) {
+          const d = at(0.85 + i * 0.57);
+          const colour = [C.red, C.yellow, C.teal, C.purple][
+            (i + (y > 0.5 ? 2 : 0)) % 4
+          ];
+          k.of("metal");
+          lying(0.05, 0.5, x, y + 0.24, d, C.grey);
+          k.of("gloss");
+          lying(0.15, 0.16, x - 0.24, y + 0.24, d, colour);
+          lying(0.15, 0.16, x + 0.24, y + 0.24, d, colour);
+          k.of("metal");
+        }
+      }
+      for (const d of [at(0.55), at(2.85)]) {
+        k.box(x, d, 0, 0.8, 0.1, 1.2, C.greyDark, 0.03);
+      }
+      this.block(x, at(1.7), 0.9, 2.5, 1.3);
+    }
+
+    // The running machines: a deck each, rails for people to hold, and an arch
+    // over the front with a screen on it.
+    const {d0, d1, xs, w, top} = BELTS;
+    const mid = (d0 + d1) / 2;
+    const long = d1 - d0;
+    for (const x of xs) {
+      k.of("paint").box(x, mid, 0, w, long, top - 0.03, 0x353b48, 0.05);
+      k.box(x, mid, top - 0.06, w - 0.4, long - 0.1, 0.05, 0x20242d, 0);
+      k.box(x, d1 - 0.25, BELTS.screen - 0.6, 2.8, 0.26, 1.2, 0x353b48, 0.08);
+    }
+    for (const x of [-6.86, -2.3, 2.3, 6.86]) {
+      k.of("metal").box(
+        x,
+        mid + 1.6,
+        1.35,
+        0.14,
+        long - 3.2,
+        0.14,
+        C.grey,
+        0.06,
+      );
+      k.box(x, mid - 0.1, 0, 0.14, 0.14, 1.4, C.grey, 0.04);
+      k.box(x, d1 - 0.25, 0, 0.2, 0.2, BELTS.screen, C.greyDark, 0.04);
+      k.of("paint").box(x, mid, 0, 0.3, long, 0.42, 0x4a5264, 0.06);
+      this.block(x, mid, 0.3, long, 0.42);
+      this.block(x, mid + 1.6, 0.16, long - 3.2, 1.49);
+    }
+    k.of("metal").box(
+      0,
+      d1 - 0.25,
+      BELTS.screen - 0.1,
+      13.9,
+      0.14,
+      0.2,
+      C.greyDark,
+      0.05,
+    );
+
+    // A sign that everybody has walked straight past.
+    for (const side of [-1, 1]) {
+      const board = new THREE.BoxGeometry(0.7, 1.05, 0.05);
+      board.rotateX(side * 0.24);
+      board.translate(6.3, this.lift + 0.5, -(at(24.1) - side * 0.13));
+      k.of("gloss").add(board, C.yellow);
+    }
+    k.ball(6.3, at(23.86), 0.55, 0.14, 0.2, 0.05, C.blue);
+    this.block(6.3, at(24.1), 0.7, 0.5, 1);
+
+    this.crag(k);
+
+    // Big bouncy balls, and mats rolled up in the corner by the way out.
+    for (const [x, along, r, colour] of [
+      [5.9, 36.9, 0.85, C.pink],
+      [4.5, 37.1, 0.6, C.teal],
+      [-6.1, 36.9, 0.75, C.orange],
+    ]) {
+      k.of("gloss").ball(x, at(along), r, r, r, r, colour);
+      this.block(x, at(along), r * 1.5, r * 1.5, r * 1.9);
+    }
+  }
+
+  private crag(k: Kit): void {
+    const {d0, d1, mid, top, low, high} = CRAG;
+    const d = (d0 + d1) / 2;
+    const deep = d1 - d0;
+    const half = HOUSE.half;
+    const stone = 0x8b8f99;
+    const panel = (
+      x0: number,
+      x1: number,
+      y0: number,
+      y1: number,
+      climbs: boolean,
+    ): void => {
+      const s = solid(
+        (x0 + x1) / 2,
+        d,
+        x1 - x0,
+        deep,
+        this.lift + y0,
+        this.lift + y1,
+      );
+      s.climbs = climbs;
+      s.rock = true;
+      this.solids.push(s);
+      // Paler where there is nothing to hold.
+      k.of("plaster").box(
+        (x0 + x1) / 2,
+        d,
+        y0,
+        x1 - x0 - 0.03,
+        deep,
+        y1 - y0 - 0.03,
+        climbs ? stone : 0xc9ccd2,
+        0.05,
+      );
+    };
+    for (const [from, to, y0, y1] of [
+      [low.x0, low.x1, 0, mid],
+      [high.x0, high.x1, mid, top],
+    ]) {
+      if (from > -half) {
+        panel(-half, from, y0, y1, false);
+      }
+      panel(from, to, y0, y1, true);
+      panel(to, half, y0, y1, false);
+    }
+    k.of("wood").box(0, d, top - 0.02, 14, deep + 0.1, 0.06, C.wood, 0.02);
+
+    // Holds. Every one is a bit different, and none is where the next would be
+    // if somebody had measured it.
+    const colours = [
+      C.red,
+      C.yellow,
+      C.green,
+      C.blue,
+      C.orange,
+      C.purple,
+      C.pink,
+    ];
+    const hold = (n: number, x: number, y: number, face: number): void => {
+      const wide = 0.17 + 0.07 * Math.sin(n * 2.3);
+      const tall = 0.12 + 0.04 * Math.sin(n * 3.9);
+      k.of("gloss").ball(
+        x,
+        face,
+        y,
+        wide,
+        tall,
+        0.13,
+        colours[n % colours.length],
+        9,
+      );
+    };
+    let n = 0;
+    const cover = (
+      x0: number,
+      x1: number,
+      y0: number,
+      y1: number,
+      face: number,
+    ): void => {
+      const rows = Math.round((y1 - y0) / 0.62);
+      const across = Math.round((x1 - x0) / 0.8);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < across; c++) {
+          n++;
+          hold(
+            n,
+            x0 +
+              (c + (r % 2 ? 0.7 : 0.3)) * ((x1 - x0) / across) +
+              Math.sin(n * 5.1) * 0.12,
+            y0 + (r + 0.5) * ((y1 - y0) / rows) + Math.sin(n * 7.7) * 0.1,
+            face,
+          );
+        }
+      }
+    };
+    cover(low.x0 + 0.1, low.x1 - 0.1, 0.1, mid, d0);
+    cover(high.x0 + 0.1, high.x1 - 0.1, mid, top - 0.1, d0);
+    cover(-half + 0.2, half - 0.2, 0.3, top - 0.1, d1);
+
+    // Something soft to come down on, both sides.
+    k.of("cloth");
+    k.box(0, d0 - 0.75, 0, 13.8, 1.4, 0.12, C.blue, 0.05);
+    k.box(0, d1 + 0.95, 0, 13.8, 1.8, 0.12, C.red, 0.05);
+    this.block(0, d0 - 0.75, 13.8, 1.4, 0.12);
+    this.block(0, d1 + 0.95, 13.8, 1.8, 0.12);
+  }
+
   private catCorner(k: Kit): void {
     k.of("wool").cylinder(0, FEEDER_D, 0, 3, 0.03, C.teal);
     k.cylinder(0, FEEDER_D, 0.01, 2.6, 0.04, 0x8bd6d0);
@@ -3245,12 +3587,17 @@ export class House {
     if (d > LAVA.d0 && d < LAVA.d1) {
       return LAVA.bed;
     }
-    return d >= QUIET_ROOM.d0 ? TOP : d >= ATTIC.d0 ? UPSTAIRS : 0;
+    const floors = [
+      [GYM.d0, LOFT],
+      [QUIET_ROOM.d0, TOP],
+      [ATTIC.d0, UPSTAIRS],
+    ];
+    return floors.find(([from]) => d >= from)?.[1] ?? 0;
   }
 
   /** How high the stairs have got to by here. */
   static stepTop(d: number): number {
-    const flight = d >= MORE_STAIRS.d0 ? MORE_STAIRS : STAIRS;
+    const flight = [...FLIGHTS].reverse().find(f => d >= f.d0) ?? STAIRS;
     const {first, deep, count, rise, base} = flight;
     const n = Math.floor((d - first) / deep) + 1;
     return base + Math.max(0, Math.min(count, n)) * rise;

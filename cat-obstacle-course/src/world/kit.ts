@@ -18,6 +18,11 @@ export interface Solid {
   shoves: boolean;
   /** Claws go into it: pushed against, it can be climbed. */
   climbs?: boolean;
+  /** The far side of it can be climbed as well, going down. */
+  rock?: boolean;
+  /** Goes round under whoever is on it, back the way they came, at this many
+   *  units a second. */
+  belt?: number;
   /** Hot, or spiky: no place for a paw. */
   hurts?: boolean;
   /** A mattress. */

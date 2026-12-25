@@ -23,6 +23,7 @@ import {
   SPIT,
   SPLASH,
   SPRINKLER,
+  SWEAT,
   WEB,
   WIDDLE,
   THUMB,
@@ -50,6 +51,7 @@ import {Widdle} from "./entities/widdle";
 import {Piano} from "./entities/piano";
 import {Sleeper} from "./entities/sleeper";
 import {Feeder} from "./entities/feeder";
+import {Gym} from "./entities/gym";
 import {Mice} from "./entities/mice";
 import {Television} from "./entities/television";
 import {Treats} from "./entities/treats";
@@ -73,6 +75,8 @@ import {
   TOP,
   TOY_ROOM,
   UPSTAIRS,
+  GYM,
+  LOFT,
   LAUNDRY,
   LAVA,
   LAVA_ROOM,
@@ -153,6 +157,7 @@ export class Game {
   readonly tripwires = new Tripwires();
   readonly spill = new Spill(this.house.dissolves);
   readonly spits = new Spits();
+  readonly gym = new Gym();
   readonly maze = new Maze(this.dog);
   /** Seconds its tail will go on smoking; and to the next puff, and spark. */
   private smoking = 0;
@@ -216,6 +221,7 @@ export class Game {
       ...this.house.solids,
       ...this.spill.solids,
       ...this.maze.solids,
+      ...this.gym.solids,
       this.feeder.solid,
       this.cake.solid,
     ];
@@ -248,6 +254,7 @@ export class Game {
       this.tripwires.group,
       this.spill.group,
       this.spits.group,
+      this.gym.group,
       this.maze.group,
       this.peek.group,
       this.piano.group,
@@ -444,6 +451,7 @@ export class Game {
     this.tripwires.reset();
     this.spill.reset();
     this.spits.reset();
+    this.gym.reset();
     this.maze.reset();
     this.smoking = 0;
     this.calm = false;
@@ -503,6 +511,7 @@ export class Game {
     this.dog.update(dt, position, licked && !this.loose.has);
     this.loose.update(dt, position, hidden, licked && this.loose.has);
     this.melt(dt);
+    this.gym.update(dt);
     this.maze.update(dt, position, this.phase === "playing");
     if (this.phase === "playing" && this.maze.stopped > 0) {
       this.cat.hold();
@@ -574,9 +583,10 @@ export class Game {
     if (events.landed) {
       this.sounds.land();
       this.puffs.burst(at, {color: 0xf3e2c8, count: 7, speed: 1.4, lift: 0.5});
-      const attic =
-        -at.z > ATTIC.d0 && -at.z < ATTIC.d1 && at.y < UPSTAIRS + DOG.low;
-      if (attic && events.thump > DOG.thump) {
+      // Off the beams, or off the climbing wall.
+      const floor = House.floorAt(-at.z);
+      const high = (-at.z > ATTIC.d0 && -at.z < ATTIC.d1) || floor === LOFT;
+      if (high && at.y < floor + DOG.low && events.thump > DOG.thump) {
         this.flop();
       }
     }
@@ -588,6 +598,23 @@ export class Game {
         speed: 3,
       });
       this.loseLife();
+    }
+    const running = Math.hypot(cat.velocity.x, cat.velocity.z);
+    if (this.gym.slips(at, running, cat.grounded)) {
+      cat.slip(SWEAT.down, SWEAT.skids);
+      this.sounds.swish();
+      this.sounds.bump();
+      this.puffs.burst(at, {
+        color: [0xa9dcee, 0xffffff],
+        count: 16,
+        speed: 2.6,
+        lift: 1.6,
+        gravity: 9,
+      });
+      this.hud.say(
+        "Whoops! Sweaty floor!",
+        "Go round the wet bits, or tiptoe!",
+      );
     }
     this.trips(dt);
     cat.hidden = this.inBasket();
@@ -1339,7 +1366,7 @@ export class Game {
   }
 
   private dinner(): void {
-    this.cat.place(Feeder.eatAt.x, TOP, Feeder.eatAt.d);
+    this.cat.place(Feeder.eatAt.x, LOFT, Feeder.eatAt.d);
     this.setControls(false);
     this.enter("bursting");
   }
@@ -1608,6 +1635,8 @@ export class Game {
       LAVA_ROOM.d1,
     );
     this.house.flood(this.spill.level);
+    this.gym.group.visible = this.house.sees(GYM.d0, GYM.d1);
+    this.gym.render();
     // Four animals and all their dinner: not until the cat is past the shelves
     // in the room before, which are what is in the way of them.
     const mazed =

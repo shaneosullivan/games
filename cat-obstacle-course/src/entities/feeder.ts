@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {FEEDER} from "../config";
-import {FEEDER_D, TOP} from "../world/house";
+import {FEEDER_D, LOFT} from "../world/house";
 import {Kit, solid, type Solid} from "../world/kit";
 import {PALETTE as C, surface} from "../render/materials";
 
@@ -18,7 +18,7 @@ interface Shard {
  *  goes off with a bang when somebody finally wants their dinner. */
 export class Feeder {
   readonly group = new THREE.Group();
-  readonly solid: Solid = solid(0, FEEDER_D + 0.5, 1.8, 1.3, TOP, TOP + 3.4);
+  readonly solid: Solid = solid(0, FEEDER_D + 0.5, 1.8, 1.3, LOFT, LOFT + 3.4);
   /** Where a cat stands to eat out of it. */
   static readonly eatAt = {x: 0, d: FEEDER_D - 1.92};
 
@@ -125,7 +125,7 @@ export class Feeder {
       this.bits.setColorAt(i, brown.set([0xd18f50, 0x99592a, 0xb5713a][i % 3]));
     }
     this.group.add(this.bits);
-    this.group.position.set(0, TOP, -FEEDER_D);
+    this.group.position.set(0, LOFT, -FEEDER_D);
 
     // A ring on the floor that breathes: here, this is it.
     const ring = new THREE.RingGeometry(1.75, 2, 40);

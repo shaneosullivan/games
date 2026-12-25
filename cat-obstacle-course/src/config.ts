@@ -36,6 +36,10 @@ export const CAT = {
   /** Up a curtain; and back down it, when nobody is pushing. */
   climb: 3,
   slip: 0.7,
+  /** Down the back of the climbing wall, tail first; and how far from it a cat
+   *  that has walked off the top can still get its claws in. */
+  climbDown: 3.4,
+  clutch: 0.6,
   /** Seconds to get its breath at the top, still pushing forward or not: a
    *  beam is narrow, and it was all too easy to run straight off it. */
   breath: 0.45,
@@ -439,6 +443,43 @@ export const OVER_BED = {
   near: 1.6,
   far: 4.4,
   side: 1.6,
+} as const;
+
+/** The running machines. They run towards the way in, so a cat has to run just
+ *  to stay where it is. */
+export const TREADMILL = {
+  /** Units a second. Slow, a cat at 6 gets along the 7 of it in about 2
+   *  seconds. Fast, it goes backwards, unless it jumps. */
+  slow: 2.6,
+  fast: 7.4,
+  picksUp: 9,
+  /** Seconds of each, and of yellow before the fast. The three of them take
+   *  turns, a third of all this apart, so there is always one that is slow. */
+  slowly: 3.8,
+  quickly: 2,
+  warning: 0.8,
+} as const;
+
+/** The wet places on the floor of the gym. */
+export const SWEAT = {
+  /** Up to this fast is safe: a bit over half the stick, like NOISE.tiptoe. */
+  careful: 3.1,
+  /** How much of what can be seen of it is slippery. */
+  edge: 0.85,
+  /** Seconds flat out, and seconds after that before it can happen again, which
+   *  is long enough to get off it. */
+  down: 1.2,
+  spared: 0.9,
+  /** How fast it goes on sliding. */
+  skids: 6.5,
+} as const;
+
+/** The barbell that nobody put away. */
+export const BARBELL = {
+  /** Rolls this far each way, in this many seconds there and back. */
+  swing: 2,
+  seconds: 7.4,
+  radius: 0.5,
 } as const;
 
 /** Tripwires, and what comes down on whoever trips. */

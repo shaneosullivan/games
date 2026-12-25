@@ -4,6 +4,7 @@ import {
   CLOCK,
   LAUNDRY,
   LAVA_ROOM,
+  LOFT,
   MORE_STAIRS,
   QUIET_ROOM,
   WASHERS,
@@ -135,7 +136,7 @@ export function passages(
   const right = hole(1, left);
 
   // The rest are all on the top floor, and have to be jumped at: brushing past
-  // the side of a washing machine is not asking to go through it.
+  // the side of a tall clock is not asking to go through it.
   const jumped = {low: TOP + 0.35, high: TOP + 3};
   const dial = CLOCK.d - CLOCK.depth / 2;
   const clock: Doorway = {
@@ -147,31 +148,24 @@ export function passages(
     inside: {x: CLOCK.x, y: TOP + 0.8, d: dial + PASSAGE.deep},
     land: {x: CLOCK.x + 0.4, y: TOP, d: dial - 1.3},
   };
-  // Either side of the machines, or the doors of them.
-  const washer = {
-    ...jumped,
-    inside: {x: WASHERS.x, y: TOP + 0.8, d: (WASHERS.d0 + WASHERS.d1) / 2},
-    land: {x: 5.7, y: TOP, d: WASHERS.d0 - 0.65},
-  };
-  const washers: ReadonlyArray<Doorway> = [
-    ...[
-      {into: 1, face: WASHERS.d0 - CAT.half},
-      {into: -1, face: WASHERS.d1 + CAT.half},
-    ].map(({into, face}) => ({
-      ...washer,
-      into: {x: 0, d: into},
-      face,
-      from: WASHERS.x - WASHERS.w / 2 - 0.1,
-      to: HOUSE.half,
-    })),
-    {
-      ...washer,
+  // In at the door of either of the bottom machines. Those are at the height
+  // of a cat, so there is no jumping to do, and up at the top ones there is
+  // nothing.
+  const each = (WASHERS.d1 - WASHERS.d0) / 2;
+  const glass = WASHERS.x - WASHERS.w / 2;
+  const washers = [0.5, 1.5].map((nth): Doorway => {
+    const mid = WASHERS.d0 + nth * each;
+    return {
       into: {x: 1, d: 0},
-      face: WASHERS.x - WASHERS.w / 2 - CAT.half,
-      from: WASHERS.d0 - 0.1,
-      to: WASHERS.d1 + 0.1,
-    },
-  ];
+      face: glass - CAT.half,
+      from: mid - each / 2,
+      to: mid + each / 2,
+      low: TOP,
+      high: TOP + CAT.stepUp,
+      inside: {x: glass + PASSAGE.deep, y: TOP + 0.25, d: mid},
+      land: {x: glass - 1.2, y: TOP, d: mid},
+    };
+  });
   // Out of the wall on the dry side of the lava, to the right of the door.
   const step = LAVA_ROOM.d0 + 1.5;
   const hatch: Doorway = {
@@ -224,7 +218,7 @@ export function passages(
   const curly = picture(CURLY_DOG, -5.4, UPSTAIRS + 1.7, 151);
   const lower = pane(-5.6, UPSTAIRS, MORE_STAIRS.d0 + 2);
   const laundry = pane(5.7, TOP, LAUNDRY.d0 + 8.5);
-  const last = pane(-5.6, TOP, CAT_CORNER.d0 + 5);
+  const last = pane(-5.6, LOFT, CAT_CORNER.d0 + 5);
   return [
     [wardrobe, drawing],
     [drawing, right],

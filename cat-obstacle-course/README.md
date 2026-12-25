@@ -4,7 +4,8 @@ It is dinner time, and the bowl is on the other side of the house. Get the cat
 there: over the bed, past the robot vacuums, across the flooded kitchen, over
 the bath on rubber ducks, over a wall of toy bricks, up the stairs, along the
 roof beams above a very friendly puppy, through the TV room, between the
-sprinklers in the candle room, and round a maze with a cucumber after it.
+sprinklers in the candle room, round a maze with a cucumber after it, and through
+the gym on the fourth floor.
 
 A touch-native 3D web game. TypeScript + Three.js + Vite, built to one
 self-contained `index.html` and published by the gallery in the repo root.
@@ -58,7 +59,7 @@ breaks, and the spider runs for it; the cat has web in its eyes for a bit after.
 comes down on the cat, which is a life. A
 cat that falls off can walk round the holly to the box in the far corner.
 
-Last is the midnight maze, seen from above, which is Pac-Man with a cat in it. Eat every
+Then the midnight maze, seen from above, which is Pac-Man with a cat in it. Eat every
 biscuit and all four lots of catnip and the gate at the far end opens. The stick works as an
 arcade one did: push the way you want to go next and the cat takes the turning when it gets there.
 There is no jumping. Four things live in the pen, and each has the mind of one of the arcade's four:
@@ -77,6 +78,14 @@ the room and in at the other, and slows down everything but the cat. Being caugh
 and back to the doormat, but what is eaten stays eaten,
 and they all go a little slower after it.
 
+Up one more flight, on the fourth floor, is the gym. Jump the barbells: two lie still and one
+rolls to and fro, and being rolled into is a life. The three running machines go backwards;
+green is slow enough to run along, and red is not, unless the cat jumps. Nobody has mopped the
+floor after them: running over a wet patch ends flat out on it, and going round or tiptoeing
+does not. Last is the climbing wall. The holds going up are low on the left and then high in
+the middle, so climb and shuffle across; at the top keep going, and the cat turns round and
+climbs down the back of it. Jump off instead and it lands on its tummy.
+
 There are secret passages, and nothing to show where. Push at one (jump, for a
 picture, a window or anything on the top floor) and the cat pops out somewhere
 else. Turning round and going back in is mostly the way on, not the way back:
@@ -91,7 +100,7 @@ else. Turning round and going back in is mostly the way on, not the way back:
 - the left-hand corners of the quiet room, by the door and behind the bed, lead to
   the first window in the laundry room
 - the first tall clock in the storage room leads back to that same window
-- the washing machines, from any side, lead to the lava room
+- the bottom washing machines, in at the door, lead to the lava room
 - the near left corner of the lava room leads to the last room of all
 
 ## Commands

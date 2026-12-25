@@ -63,8 +63,10 @@ export class Cat {
   private breath = 0;
   /** What it last landed on was a mattress. */
   private sprung = false;
-  /** The curtain it has its claws in. */
+  /** The curtain, or the wall, it has its claws in. */
   private cloth: Solid | null = null;
+  /** It is on the far side of it. */
+  private behind = false;
 
   readonly rig = new Rig(lastBreed());
   /** A dark spot straight below, so you can see where you will come down. */
@@ -127,6 +129,16 @@ export class Cat {
   flatten(lies: number, winded: number): void {
     this.velocity.set(0, 0, 0);
     this.dazed = Math.max(this.dazed, winded);
+    this.wanted = 0;
+    this.rig.splat(lies);
+  }
+
+  /** Its paws go one way and it goes the other. It keeps sliding. */
+  slip(lies: number, skids: number): void {
+    const v = this.velocity;
+    const going = Math.hypot(v.x, v.z) || 1;
+    v.set((v.x / going) * skids, 0, (v.z / going) * skids);
+    this.dazed = lies;
     this.wanted = 0;
     this.rig.splat(lies);
   }
@@ -253,6 +265,7 @@ export class Cat {
     // Whatever it is riding takes it along first.
     if (this.standingOn) {
       p.x += this.standingOn.dx;
+      p.z += (this.standingOn.belt ?? 0) * dt;
     }
 
     if (this.dazed > 0) {
@@ -293,7 +306,9 @@ export class Cat {
     if (held && !this.cloth && p.y > held.y1 - 0.5) {
       this.breath = CAT.breath;
     }
-    if (this.cloth) {
+    if (this.cloth && this.behind) {
+      this.backDown(this.cloth, wz);
+    } else if (this.cloth) {
       this.haul(wz);
     } else {
       v.y -= CAT.gravity * dt;
@@ -311,13 +326,15 @@ export class Cat {
     }
     for (const m of movers) {
       if (m.radius > 0) {
-        const dx = p.x - m.x;
+        // Something long is only ever as far off as the nearest of it.
+        const nearest = m.x + Math.max(-m.wide, Math.min(m.wide, p.x - m.x));
+        const dx = p.x - nearest;
         const dz = p.z + m.d;
         const near = m.radius + CAT.half * 0.7;
         const over = p.y > m.y + m.radius * 2;
         const under = p.y + CAT.height < m.y;
         if (Math.hypot(dx, dz) < near && !over && !under) {
-          events.bumped = this.shove(m.x, -m.d) || events.bumped;
+          events.bumped = this.shove(nearest, -m.d) || events.bumped;
         }
       }
     }
@@ -387,7 +404,30 @@ export class Cat {
    *  lets go. */
   private grab(solids: ReadonlyArray<Solid>, wz: number): Solid | null {
     const p = this.position;
-    if (this.grounded || wz > 0.4 || this.dazed > 0) {
+    this.behind = false;
+    if (this.grounded || this.dazed > 0) {
+      return null;
+    }
+    // Off the top of a climbing wall and not in the middle of a leap: round it
+    // turns, and hangs on to the back.
+    const past = (s: Solid): number => s.z0 - (p.z + CAT.half);
+    const back =
+      this.velocity.y <= CAT.climb &&
+      solids.find(
+        s =>
+          s.rock &&
+          p.x > s.x0 &&
+          p.x < s.x1 &&
+          past(s) > -0.06 &&
+          past(s) < CAT.clutch &&
+          p.y < s.y1 - 0.02 &&
+          p.y + CAT.height > s.y0,
+      );
+    if (back) {
+      this.behind = true;
+      return back;
+    }
+    if (wz > 0.4) {
       return null;
     }
     const gap = (s: Solid): number => p.z - CAT.half - s.z1;
@@ -411,8 +451,29 @@ export class Cat {
     if (this.wanted > 0) {
       v.y = CAT.climb * 2;
     }
-    v.x *= 0.7;
+    // Hand over hand, sideways, is easier on rock than on a curtain.
+    v.x *= this.cloth?.rock ? 0.86 : 0.7;
     this.heading += shortest(this.heading, Math.PI) * 0.3;
+  }
+
+  /** Tail first down the far side of the climbing wall: on the way it is going
+   *  is down, and back is up again. The button lets go. */
+  private backDown(s: Solid, wz: number): void {
+    const p = this.position;
+    const v = this.velocity;
+    if (this.wanted > 0) {
+      this.cloth = null;
+      this.wanted = 0;
+      // Clear of it, or it would only take hold again.
+      p.z = s.z0 - CAT.half - CAT.clutch - 0.01;
+      v.set(v.x, 0, -CAT.speed * 0.5);
+      return;
+    }
+    p.z += (s.z0 - CAT.half - 0.01 - p.z) * 0.25;
+    v.z = 0;
+    v.x *= 0.86;
+    v.y = wz < -0.2 ? -CAT.climbDown : wz > 0.2 ? CAT.climb : -CAT.slip;
+    this.heading += shortest(this.heading, 0) * 0.3;
   }
 
   private above(s: Solid): boolean {
