@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BARBELL, SACK, WOBBLE} from "../config";
+import {BALLS, BARBELL, SACK, WOBBLE} from "../config";
 import {PALETTE as C, surface} from "../render/materials";
 import {underneath} from "../render/plain";
 import {softSpot} from "../render/spot";
@@ -12,6 +12,7 @@ import {
   MORE_STAIRS,
   STAIRS,
   STORE_ROOM,
+  THROWERS,
   TOP,
   UPSTAIRS,
   RAILS,
@@ -36,12 +37,18 @@ export abstract class Mover {
   /** The cat is on it. */
   ridden = false;
 
+  /** It came down on the floor in this step. */
+  bounced = false;
+
   constructor(public d: number) {
     this.group.position.z = -d;
   }
 
   /** Where it should be at this moment. */
   protected abstract at(time: number): number;
+
+  /** Where the cat is, for anything that is after it. */
+  aim(_at: THREE.Vector3): void {}
 
   /** For the plain way of drawing, which has no shadows. */
   protected shade(w: number, depth: number): void {
@@ -484,6 +491,118 @@ export class Barbell extends Mover {
   }
 }
 
+/** A ball as big as the cat is, for people to stretch on. It is blown up on top
+ *  of a machine, and comes bouncing at wherever the cat was just then. */
+class StretchBall extends Mover {
+  private readonly ball = new THREE.Group();
+  private readonly spot: THREE.Mesh;
+  private readonly was = new THREE.Vector3();
+  private readonly target = new THREE.Vector3();
+  private readonly tint = new THREE.Color();
+  private size = 0;
+  /** Which throw it is on, and how far across it goes for each one along. */
+  private nth = -1;
+  private slant = 0;
+  private hop: number = BALLS.hop;
+  private flat = 0;
+
+  constructor(
+    private readonly turn: number,
+    colour: number,
+  ) {
+    super(THROWERS.d);
+    const r = BALLS.radius;
+    const k = new Kit();
+    k.of("gloss").ball(0, 0, 0, r, r, r, colour);
+    const dark = this.tint.setHex(colour).multiplyScalar(0.72).getHex();
+    // Ridges, as they have, and they show that it is turning.
+    for (const at of [-0.72, -0.36, 0, 0.36, 0.72]) {
+      const ridge = new THREE.TorusGeometry(
+        Math.sqrt(1 - at * at),
+        0.035,
+        6,
+        36,
+      );
+      ridge.translate(0, 0, at);
+      ridge.scale(r, r, r);
+      k.add(ridge, dark);
+    }
+    this.ball.add(kitMesh(k));
+    // Always there, and not only in the plain way: it is how to tell where
+    // the ball is coming down.
+    this.spot = softSpot(r * 2.4, r * 2.4);
+    this.group.add(this.ball, this.spot);
+  }
+
+  protected at(): number {
+    return this.x;
+  }
+
+  override aim(at: THREE.Vector3): void {
+    this.target.copy(at);
+  }
+
+  override reset(time: number): void {
+    this.nth = -1;
+    this.step(time);
+    this.was.set(this.x, this.y, -this.d);
+  }
+
+  override step(time: number): void {
+    this.was.set(this.x, this.y, -this.d);
+    const {speed, hop: usual, high, swells, every, widest, close} = BALLS;
+    const t = time / every + this.turn / 3;
+    const nth = Math.floor(t);
+    const u = (t - nth) * every;
+    const {xs, d, top, ends} = THROWERS;
+    const from = xs[(nth + this.turn) % xs.length];
+    const far = d - ends;
+    if (nth !== this.nth || u < swells) {
+      this.nth = nth;
+      const gap = Math.max(close, d + this.target.z);
+      const across = ((this.target.x - from) / gap) * far;
+      const to = Math.max(-widest, Math.min(widest, from + across));
+      this.slant = (to - from) / far;
+      // Bounces of just the length to come down on that very spot, and not go
+      // over it. The first is only half of one.
+      this.hop = gap / (Math.round(gap / usual - 0.5) + 0.5);
+    }
+    const {hop} = this;
+    const along = Math.min(far, Math.max(0, u - swells) * speed);
+    this.d = d - along;
+    this.x = from + this.slant * along;
+    // Off the top of the machine, which is as high as it ever goes.
+    const hops = along / hop + 0.5;
+    const f = hops % 1;
+    this.y = LOFT + (along > 0 ? high * 4 * f * (1 - f) : top);
+    this.bounced = Math.floor(hops) > Math.floor(hops - speed / 60 / hop);
+    this.flat = along > hop / 4 ? Math.max(0, 1 - Math.min(f, 1 - f) * 9) : 0;
+    this.size = Math.min(1, u / swells, (far - along) * 1.2);
+    this.radius = along > 0 && this.size > 0.8 ? BALLS.radius : 0;
+    if (Math.abs(this.was.z + this.d) > 1) {
+      this.was.set(this.x, this.y, -this.d);
+    }
+  }
+
+  override render(alpha: number): void {
+    const p = this.group.position;
+    p.set(this.x, this.y, -this.d);
+    p.lerpVectors(this.was, p.clone(), alpha);
+    const size = Math.max(0.001, this.size);
+    const {ball, spot} = this;
+    // Squashed where it lands, and so wider.
+    const squash = 1 - this.flat * 0.24;
+    const wide = size * (1 + this.flat * 0.12);
+    ball.scale.set(wide, size * squash, wide);
+    ball.position.y = BALLS.radius * size * squash;
+    ball.children[0].rotation.x = -this.d * 0.7;
+    const up = p.y - LOFT;
+    spot.position.y = 0.075 - up;
+    spot.scale.setScalar(size * (1 - up * 0.12));
+    spot.visible = this.d < THROWERS.d - 0.5;
+  }
+}
+
 /** The toy train: in at one tunnel, out at the other, for ever. */
 export class Train extends Mover {
   constructor(
@@ -661,5 +780,8 @@ export function makeMovers(dissolves: THREE.Material): Array<Mover> {
     new Car(162.3, 4.5, 5.2, 0.35, C.teal),
     new Bouncer(0.6, C.teal, C.yellow, HIGH_STAIRS),
     new Barbell(GYM.rolls),
+    new StretchBall(0, C.pink),
+    new StretchBall(1, C.purple),
+    new StretchBall(2, C.green),
   ];
 }

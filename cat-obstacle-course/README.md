@@ -86,7 +86,8 @@ does not. Then three rows of prickly towels, with a gap in each to go round by. 
 on one costs a life, and has the cat hopping from foot to foot on bright red paws.
 Last is the climbing wall. The holds going up are low on the left and then high in
 the middle, so climb and shuffle across; at the top keep going, and the cat turns round and
-climbs down the back of it. Jump off instead and it lands on its tummy.
+climbs down the back of it. Jump off instead and it lands on its tummy. After it, two machines blow up great bouncy
+balls and send them at wherever the cat is: keep moving, and watch their shadows.
 
 There are secret passages, and nothing to show where. Push at one (jump, for a
 picture, a window or anything on the top floor) and the cat pops out somewhere

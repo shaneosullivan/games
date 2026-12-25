@@ -157,6 +157,12 @@ export class Sounds {
     this.angry(0.08);
   }
 
+  /** Something big and full of air, coming down. */
+  boing(loud: number): void {
+    this.tone("sine", 92, 175, 0.2, SOUND.boing * loud);
+    this.tone("triangle", 184, 330, 0.12, SOUND.boing * loud * 0.35, 0.02);
+  }
+
   splash(): void {
     this.hiss(2600, 350, 0.55, SOUND.splash);
     this.tone("sine", 420, 110, 0.18, SOUND.splash * 0.5);

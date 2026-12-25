@@ -379,6 +379,7 @@ export const FEEDER = {
 
 /** Volumes, 0 to 1. */
 export const SOUND = {
+  boing: 0.16,
   jump: 0.05,
   land: 0.07,
   treat: 0.12,
@@ -486,6 +487,28 @@ export const PRICKLES = {
   redden: 7,
   soothe: 0.7,
   colour: 0xd40010,
+} as const;
+
+/** The big balls for stretching on, which come bouncing down the gym at
+ *  whoever is in it. */
+export const BALLS = {
+  radius: 1,
+  /** How fast they come, in units a second; about how far apart they come
+   *  down, for each is made to land on the cat; and how high they go. */
+  speed: 4.2,
+  hop: 3.6,
+  high: 2.4,
+  /** Seconds sat on top of the machine first, being blown up. It goes for
+   *  where the cat is at the end of that. */
+  swells: 0.8,
+  /** Seconds from one out of a machine to the next out of the same place. */
+  every: 4.5,
+  /** As far to the side as they are sent: hugging the wall is no way past. */
+  widest: 5.6,
+  /** A cat nearer than this has a ball sent past it, not across the room. */
+  close: 5,
+  /** As far off as one can be heard landing. */
+  heard: 13,
 } as const;
 
 /** The barbell that nobody put away. */

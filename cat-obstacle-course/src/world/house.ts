@@ -428,10 +428,11 @@ export const HIGH_STAIRS: Flight = {
 };
 
 /** The gym: weights, then running machines, then a floor that wants mopping,
- *  then towels nobody would want to be dried with, then a wall to climb up one side of and down the other. */
+ *  then towels nobody would want to be dried with, then a wall to climb up
+ *  one side of and down the other, then somebody's enormous bouncy balls. */
 export const GYM = {
   d0: HIGH_STAIRS.d1,
-  d1: HIGH_STAIRS.d1 + 48,
+  d1: HIGH_STAIRS.d1 + 61,
   /** Barbells on the floor, right across; and the middle of where the loose one
    *  rolls. It leaves room to stand between it and either of the others. */
   weights: [4, 13.4].map(along => HIGH_STAIRS.d1 + along),
@@ -488,6 +489,16 @@ export const CRAG = {
   top: 5.4,
   low: {x0: -7, x1: -0.6},
   high: {x0: -3.8, x1: 3.4},
+} as const;
+
+/** Where the bouncy balls come from, how high that is, and how far they get:
+ *  not as far as the foot of the climbing wall, where a cat has its back to
+ *  them. */
+export const THROWERS = {
+  xs: [2.7, -5.4],
+  d: GYM.d0 + 58.6,
+  top: 2.4,
+  ends: GYM.d0 + 46.4,
 } as const;
 
 /** The last room of all. */
@@ -741,7 +752,7 @@ export const ROOMS: ReadonlyArray<Room> = [
     late: 17,
     // Not over the running machines, which have screens there, nor on the wall
     // that is for climbing.
-    hangs: [GYM.d0 + 9, GYM.d0 + 27, GYM.d0 + 35.5],
+    hangs: [GYM.d0 + 9, GYM.d0 + 27, GYM.d0 + 35.5, GYM.d0 + 52],
   },
   {
     name: "The cat corner",
@@ -830,14 +841,15 @@ export const TREATS: ReadonlyArray<readonly [number, number, number]> = [
   [-3, STORE_ROOM.d0 + 19.2, TOP + 5.6],
   [1.4, STORE_ROOM.d0 + 20.3, TOP + 4.6],
   // The highest stairs, and the gym: between the weights, at the end of a
-  // running machine, where it is dry, among the towels, and along the top of the
-  // wall.
+  // running machine, where it is dry, among the towels, along the top of the wall,
+  // and where the balls are.
   [-3, HIGH_STAIRS.first + 5.25, TOP + 3],
   [3, GYM.d0 + 5.4, LOFT],
   [4.6, GYM.d0 + 21.6, LOFT + BELTS.top],
   [5.9, GYM.d0 + 25.6, LOFT],
   [5.8, GYM.d0 + 33.9, LOFT],
   [5.4, GYM.d0 + 42.1, LOFT + CRAG.top],
+  [-4.8, GYM.d0 + 52, LOFT],
 ];
 
 /** How dry the cat has to be to be standing in it. */
@@ -940,6 +952,8 @@ export class House {
   private readonly fade: NearFade<THREE.MeshStandardMaterial>;
   private readonly lettering: NearFade<THREE.MeshStandardMaterial>;
   private readonly doorWalls: Array<DoorWall> = [];
+  /** The climbing wall, on its own so that it can get out of the way. */
+  private cliff: THREE.Mesh | null = null;
   /** For furniture that is not in the way. Whatever can be seen through has to
    *  be drawn back to front, every pixel of it, even what ends up hidden. */
   private readonly solid = surface();
@@ -3352,11 +3366,21 @@ export class House {
     this.towels(k);
     this.crag(k);
 
-    // Big bouncy balls, and mats rolled up in the corner by the way out.
+    for (const x of THROWERS.xs) {
+      const {d, top: high} = THROWERS;
+      k.of("gloss").box(x, d, 0, 1.7, 1.5, high - 0.45, C.blue, 0.16);
+      k.cylinder(x, d, high - 0.47, 0.5, 0.45, C.greyDark, 0.92);
+      k.box(x, d - 0.74, 0.35, 1.1, 0.08, 1, C.yellow, 0.04);
+      for (let i = 0; i < 3; i++) {
+        k.of("paint").box(x, d - 0.79, 0.52 + i * 0.26, 0.8, 0.04, 0.1, C.ink);
+      }
+      this.block(x, d, 1.7, 1.5, high);
+    }
+
+    // And some that are keeping still, in the corner by the way out.
     for (const [x, along, r, colour] of [
-      [5.9, 46.5, 0.85, C.pink],
-      [4.5, 46.7, 0.6, C.teal],
-      [-6.1, 46.5, 0.75, C.orange],
+      [6, 59.4, 0.85, C.pink],
+      [4.6, 59.9, 0.6, C.teal],
     ]) {
       k.of("gloss").ball(x, at(along), r, r, r, r, colour);
       this.block(x, at(along), r * 1.5, r * 1.5, r * 1.9);
@@ -3431,7 +3455,8 @@ export class House {
     }
   }
 
-  private crag(k: Kit): void {
+  private crag(room: Kit): void {
+    const k = new Kit(this.lift);
     const {d0, d1, mid, top, low, high} = CRAG;
     const d = (d0 + d1) / 2;
     const deep = d1 - d0;
@@ -3532,10 +3557,13 @@ export class House {
     cover(high.x0 + 0.1, high.x1 - 0.1, mid, top - 0.1, d0);
     cover(-half + 0.2, half - 0.2, 0.3, top - 0.1, d1);
 
+    this.cliff = k.mesh(this.fade.material);
+    this.group.add(this.cliff);
+
     // Something soft to come down on, both sides.
-    k.of("cloth");
-    k.box(0, d0 - 0.75, 0, 13.8, 1.4, 0.12, C.blue, 0.05);
-    k.box(0, d1 + 0.95, 0, 13.8, 1.8, 0.12, C.red, 0.05);
+    room.of("cloth");
+    room.box(0, d0 - 0.75, 0, 13.8, 1.4, 0.12, C.blue, 0.05);
+    room.box(0, d1 + 0.95, 0, 13.8, 1.8, 0.12, C.red, 0.05);
     this.block(0, d0 - 0.75, 13.8, 1.4, 0.12);
     this.block(0, d1 + 0.95, 13.8, 1.8, 0.12);
   }
@@ -3611,6 +3639,11 @@ export class House {
       }
     });
     this.molten.visible = this.sees(LAVA.d0, LAVA.d1);
+    // As with the television: the cat is down off it and the camera is not
+    // over yet, and there are balls coming.
+    const over = CRAG.d1 + 0.7;
+    this.cliff!.visible =
+      this.sees(CRAG.d0, CRAG.d1) && !(d > over && -eye.z < over);
   }
 
   /** How far each way can be seen: past there, no two doorways line up. */

@@ -7,6 +7,7 @@ import {
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick, TouchButton} from "../../shared/touchControls";
 import {
+  BALLS,
   CAMERA,
   CHOOSING,
   DOG,
@@ -86,7 +87,7 @@ import {
 } from "./world/house";
 import type {Solid} from "./world/kit";
 import {GAP, laneX} from "./world/maze";
-import {makeMovers, Train} from "./world/movers";
+import {makeMovers, type Mover, Train} from "./world/movers";
 import {type Doorway, passages, shoving} from "./world/passages";
 
 /** How near a treat has to be for the cat to look at it. */
@@ -494,12 +495,25 @@ export class Game {
 
   // ---- one step -----------------------------------------------------------
 
+  /** A ball coming down, as loud as it is near. */
+  private boing(m: Mover): void {
+    const {x, y, z} = this.cat.position;
+    const off = Math.hypot(m.x - x, m.y - y, m.d + z);
+    if (this.phase === "playing" && off < BALLS.heard) {
+      this.sounds.boing(1 - off / BALLS.heard);
+    }
+  }
+
   update = (dt: number): void => {
     this.time += dt;
     this.phaseTime += dt;
     for (const m of this.movers) {
       m.ridden = this.cat.isOn(m.solid);
+      m.aim(this.cat.position);
       m.step(this.time, dt);
+      if (m.bounced) {
+        this.boing(m);
+      }
     }
     this.hud.update(dt);
     this.mice.update(dt, this.cat.position, this.house.solids, this.movers);
