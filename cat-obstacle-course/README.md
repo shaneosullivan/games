@@ -100,7 +100,10 @@ Last comes the nursery. Milk has been spilt all over the first part of it, which
 as the gym floor and leaves white paw prints behind the cat, and two bottles are still rolling
 about: being rolled into is a life. The saucer by the wall is for the cat, and gives a life back.
 Then there is a baby, who crawls after the cat to give it a cuddle. That only costs three seconds,
-and it is slow to turn round, and stays on its mat. At the far end, go up the blocks, along
+and it is slow to turn round, and stays on its mat. Walk on all eight bars of the xylophone
+first and it falls asleep for a bit. Behind it a whale blows bubbles, and popping all of them
+gives a life back too; and standing on the box in the corner winds it up, until the mouse in it
+throws the cat as high as the mobile. Otherwise, at the far end, go up the blocks, along
 the moon and the cloud that hang from the mobile, and over the chest of drawers.
 
 There are secret passages, and nothing to show where. Push at one (jump, for a

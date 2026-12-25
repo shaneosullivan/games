@@ -15,6 +15,7 @@ import {
   DOG,
   FEEDER,
   HOUSE,
+  JACK,
   LIVES,
   MAZE,
   NOISE,
@@ -40,6 +41,7 @@ import {Pace} from "./core/pace";
 import {GameLoop} from "./core/loop";
 import {Baby} from "./entities/baby";
 import {Cafe} from "./entities/cafe";
+import {Toys} from "./entities/toys";
 import {Milk} from "./entities/nursery";
 import {Cat} from "./entities/cat";
 import {Maze, type MazeNews, type Who} from "./entities/maze";
@@ -147,6 +149,8 @@ export class Game {
   /** Seconds left of web in its eyes. */
   private blind = 0;
   private counted = 0;
+  /** It has been told what the xylophone is for. */
+  private musical = false;
   private deaf = 0;
   readonly movers = makeMovers(this.house.dissolves);
   readonly cat = new Cat();
@@ -170,6 +174,7 @@ export class Game {
   readonly cafe = new Cafe();
   readonly milk = new Milk();
   readonly baby = new Baby();
+  readonly toys = new Toys();
   readonly gym = new Gym();
   readonly maze = new Maze(this.dog);
   /** Seconds its tail will go on smoking; and to the next puff, and spark. */
@@ -238,6 +243,7 @@ export class Game {
       ...this.spill.solids,
       ...this.maze.solids,
       ...this.gym.solids,
+      ...this.toys.solids,
       this.feeder.solid,
       this.cake.solid,
     ];
@@ -275,6 +281,7 @@ export class Game {
       this.cafe.puffs,
       this.milk.group,
       this.baby.group,
+      this.toys.group,
       this.maze.group,
       this.peek.group,
       this.piano.group,
@@ -291,6 +298,32 @@ export class Game {
     this.sleeper.onSqueak = () => this.sounds.squeak();
     this.sleeper.onStir = () => this.sounds.mumble();
     this.baby.onGiggle = () => this.sounds.giggle();
+    this.toys.onNote = nth => {
+      this.sounds.chime(nth);
+      if (!this.musical) {
+        this.musical = true;
+        this.hud.say("A xylophone!", "Play every colour to help baby sleep!");
+      }
+    };
+    this.toys.onTune = () => {
+      this.sounds.lullaby();
+      this.baby.nap();
+      this.hud.say("Shh! Baby is asleep!", "Quick, creep past!");
+    };
+    this.toys.onPop = (where, left) => this.popped(where, left);
+    this.toys.onCrank = nth => this.sounds.crank(nth);
+    this.toys.onSpring = () => {
+      this.cat.fling(JACK.up);
+      this.sounds.boing(1);
+      this.sounds.squeak();
+      this.puffs.burst(this.cat.position, {
+        color: [0xffd257, 0xf0708a, 0x6fc3f0, 0xffffff],
+        count: 26,
+        speed: 3.4,
+        lift: 3,
+      });
+      this.hud.say("BOING!", "Steer to the moon!");
+    };
     this.dog.onBark = loud => this.sounds.bark(loud);
     this.spits.onSplash = (at, up) => {
       this.sounds.spout(up);
@@ -475,6 +508,8 @@ export class Game {
     this.cafe.reset();
     this.milk.reset();
     this.baby.reset();
+    this.toys.reset();
+    this.musical = false;
     this.maze.reset();
     this.smoking = 0;
     this.calm = false;
@@ -730,6 +765,7 @@ export class Game {
     if (this.milk.laps(at, cat.grounded)) {
       this.lapUp();
     }
+    this.toys.update(dt, this.time, at, cat.grounded);
     this.scald(dt);
     this.trips(dt);
     cat.hidden = this.inBasket();
@@ -1172,7 +1208,44 @@ export class Game {
     this.cat.tangle(this.tangledAt, Math.sin(t * WEB.pace) * effort);
   }
 
-  /** Milk is good for cats: it gives back a life, if there is one to give. */
+  /** One bubble the fewer; and something for getting the last of them. */
+  private popped(where: THREE.Vector3, left: number): void {
+    this.sounds.pop();
+    this.puffs.burst(where, {
+      color: [0xbfe6ff, 0xffc4ea, 0xffffff],
+      count: 12,
+      speed: 1.8,
+      lift: 0.4,
+      gravity: 3,
+    });
+    if (left > 0) {
+      this.hud.say("Pop!", left === 1 ? "One to go!" : `${left} to go!`);
+      return;
+    }
+    this.sounds.treat(4);
+    this.puffs.burst(where, {
+      color: [0xffd257, 0xf0708a, 0x6fc3f0, 0x8fd363],
+      count: 40,
+      speed: 4,
+      lift: 3,
+    });
+    this.hud.say(
+      "You popped them all!",
+      this.mend() ? "That gives you a life back!" : "Bubble champion!",
+    );
+  }
+
+  /** One life back, if there is one to give. */
+  private mend(): boolean {
+    if (this.lives >= LIVES) {
+      return false;
+    }
+    this.lives++;
+    this.hud.setLives(this.lives);
+    return true;
+  }
+
+  /** Milk is good for cats. */
   private lapUp(): void {
     this.sounds.lick();
     this.sounds.treat(4);
@@ -1182,14 +1255,9 @@ export class Game {
       speed: 2,
       lift: 2,
     });
-    const more = this.lives < LIVES;
-    if (more) {
-      this.lives++;
-      this.hud.setLives(this.lives);
-    }
     this.hud.say(
       "Mmm, milk!",
-      more ? "That gives you a life back!" : "What a lucky cat!",
+      this.mend() ? "That gives you a life back!" : "What a lucky cat!",
     );
   }
 
@@ -1817,10 +1885,11 @@ export class Game {
     this.house.flood(this.spill.level);
     this.gym.group.visible = this.house.sees(GYM.d0, GYM.d1);
     this.gym.render();
-    this.milk.group.visible = this.baby.group.visible = this.house.sees(
-      NURSERY.d0,
-      NURSERY.d1,
-    );
+    const nursery = this.house.sees(NURSERY.d0, NURSERY.d1);
+    this.milk.group.visible = nursery;
+    this.baby.group.visible = nursery;
+    this.toys.group.visible = nursery;
+    this.toys.render(this.time);
     this.milk.render();
     this.baby.render(alpha, dt, this.time);
     this.cafe.group.visible = this.house.sees(TEA_ROOM.d0, TEA_ROOM.d1);

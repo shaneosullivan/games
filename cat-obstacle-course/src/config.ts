@@ -402,6 +402,8 @@ export const SOUND = {
   web: 0.1,
   mumble: 0.12,
   giggle: 0.13,
+  chime: 0.2,
+  pop: 0.16,
 } as const;
 
 /** The quiet room. Noise goes from 0 to 1, and at 1 somebody wakes up. */
@@ -584,6 +586,8 @@ export const BABY = {
   tall: 1.1,
   /** Seconds a cuddle lasts, and that it claps for afterwards. */
   hugs: 3,
+  /** And that it sleeps for, once it has been played a tune. */
+  naps: 14,
   happy: 4,
   /** How far in front of it the cat is held; and seconds, height and distance
    *  of the jump out of its arms. */
@@ -593,6 +597,36 @@ export const BABY = {
   leap: 2.6,
   /** Radians of arms and legs to a unit of floor. */
   stride: 4.2,
+} as const;
+
+/** Coloured bars on the nursery floor, to be walked on. */
+export const XYLOPHONE = {
+  /** Seconds a bar goes on shining. */
+  rings: 0.7,
+} as const;
+
+/** What the whale blows. */
+export const BUBBLES = {
+  many: 9,
+  /** How fast they wander, which is hardly at all. */
+  drift: 0.6,
+  /** How near its middle the middle of a cat has to come: anything that looks
+   *  as if it touched it did. */
+  reach: 0.95,
+} as const;
+
+/** The box with a mouse in it. */
+export const JACK = {
+  /** Seconds the cat has to stand on it, and turns of the handle in those. */
+  waits: 1.2,
+  cranks: 5,
+  /** Seconds before it is all back in the box and can go off again. */
+  out: 2.2,
+  /** How far out the mouse comes. */
+  tall: 1.5,
+  /** How fast it sends a cat up: 15.6 is 4.7 up, from a lid that is 0.95, and
+   *  the moon is 3.5 off the floor. */
+  up: 15.6,
 } as const;
 
 /** The things that hang from the mobile, going from side to side. */

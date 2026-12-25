@@ -162,6 +162,13 @@ export class Cat {
     return this.feet;
   }
 
+  /** Thrown, straight up. It can still steer. */
+  fling(up: number): void {
+    this.velocity.y = up;
+    this.grounded = false;
+    this.standingOn = null;
+  }
+
   /** Nothing else is to happen to it until it has got its bearings. */
   spare(): void {
     this.rest = BUMP.rest;

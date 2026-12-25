@@ -28,7 +28,8 @@ const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 const within = (p: Patch, x: number, d: number, by = 0): boolean =>
   Math.abs(x - p.x) < p.w / 2 + by && Math.abs(d - p.d) < p.long / 2 + by;
 
-function zed(): THREE.Texture {
+/** One Z, for anybody asleep. */
+export function zed(): THREE.Texture {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const g = canvas.getContext("2d");

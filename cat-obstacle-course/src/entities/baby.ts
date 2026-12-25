@@ -3,6 +3,7 @@ import {BABY} from "../config";
 import {PALETTE as C, surface} from "../render/materials";
 import {softSpot} from "../render/spot";
 import {LOFT, PLAY_MAT} from "../world/house";
+import {zed} from "./sleeper";
 import {Kit} from "../world/kit";
 import {hairShape, headShape, onFace, turned, wisp} from "./babyShape";
 
@@ -51,7 +52,7 @@ const WISPS: ReadonlyArray<
   ],
 ];
 
-type Mood = "sitting" | "after" | "cuddling" | "happy";
+type Mood = "sitting" | "after" | "cuddling" | "happy" | "asleep";
 
 function heart(): THREE.Texture {
   const canvas = document.createElement("canvas");
@@ -101,6 +102,10 @@ export class Baby {
   private readonly legs: Array<THREE.Group> = [];
   private readonly shins: Array<THREE.Group> = [];
   private readonly hearts: Array<THREE.Sprite> = [];
+  private readonly zeds: Array<THREE.Sprite> = [];
+  /** Its eyes and mouth, open and shut. */
+  private readonly awake: THREE.Mesh;
+  private readonly shut: THREE.Mesh;
 
   constructor() {
     const make = (draw: (k: Kit) => void): THREE.Mesh => {
@@ -153,6 +158,7 @@ export class Baby {
       }),
     );
     this.head.position.set(0, 1.47, 0.05);
+    const face = new Kit();
     this.head.add(
       make(k => {
         k.of("paint").add(headShape(), SKIN);
@@ -163,6 +169,7 @@ export class Baby {
             [x, y]: readonly [number, number],
             [w, h, out]: readonly [number, number, number],
             colour: number,
+            on = face,
           ): void => {
             const at = onFace(side * x, y);
             const geo = new THREE.SphereGeometry(1, 24, 16);
@@ -171,10 +178,10 @@ export class Baby {
             geo.rotateX(-Math.asin(y) * 0.8);
             geo.rotateY(side * Math.asin(x) * 0.9);
             geo.translate(at.x, at.y, at.z);
-            k.add(geo, colour);
+            on.add(geo, colour);
           };
-          flat([0.6, -0.27], [0.12, 0.08, 0.02], BLUSH);
-          k.of("gloss");
+          flat([0.6, -0.27], [0.12, 0.08, 0.02], BLUSH, k);
+          face.of("gloss");
           flat([0.37, -0.02], [0.125, 0.15, 0.045], 0xfffdf8);
           flat([0.36, -0.03], [0.106, 0.133, 0.06], 0x5d3a22);
           flat([0.355, -0.035], [0.066, 0.086, 0.072], 0x1c120c);
@@ -184,16 +191,24 @@ export class Baby {
             [-0.03, -0.05, 0.016],
           ]) {
             const at = onFace(side * 0.355, -0.035);
-            k.ball(at.x + x, -(at.z + 0.062), at.y + y, r, r, 0.014, C.white);
+            face.ball(
+              at.x + x,
+              -(at.z + 0.062),
+              at.y + y,
+              r,
+              r,
+              0.014,
+              C.white,
+            );
           }
-          k.of("paint");
+          face.of("paint");
           const lash = new THREE.TorusGeometry(0.128, 0.017, 8, 22, 2.3);
           lash.rotateZ(0.42);
           lash.scale(1, 1.16, 1);
           lash.rotateY(side * 0.34);
           const eye = onFace(side * 0.37, -0.02);
           lash.translate(eye.x, eye.y + 0.008, eye.z + 0.03);
-          k.add(lash, 0x4a2c1a);
+          face.add(lash, 0x4a2c1a);
           const brow = wisp(
             [
               [-side * 0.09, 0, 0],
@@ -224,18 +239,18 @@ export class Baby {
           curveSegments: 16,
         });
         put(open, -0.035);
-        k.add(open, 0x8a2f35);
+        face.add(open, 0x8a2f35);
         const tongue = new THREE.SphereGeometry(1, 18, 12);
         tongue.scale(0.065, 0.034, 0.02);
         tongue.translate(0, -0.072, 0.045);
         put(tongue, -0.035);
-        k.add(tongue, 0xe8737f);
+        face.add(tongue, 0xe8737f);
         for (const side of [-1, 1]) {
           const tooth = new THREE.SphereGeometry(1, 10, 8);
           tooth.scale(0.022, 0.026, 0.014);
           tooth.translate(side * 0.022, -0.014, 0.05);
           put(tooth, -0.035);
-          k.add(tooth, 0xffffff);
+          face.add(tooth, 0xffffff);
         }
         k.add(hairShape(), HAIR);
         // The bits that will not lie down.
@@ -244,6 +259,21 @@ export class Baby {
         }
       }),
     );
+    this.awake = face.mesh(surface());
+    this.shut = make(k => {
+      for (const side of [-1, 1]) {
+        const lid = new THREE.TorusGeometry(0.115, 0.018, 8, 20, 2.4);
+        lid.rotateZ(Math.PI + 0.37);
+        lid.scale(1, 0.75, 1);
+        lid.rotateY(side * 0.36);
+        const eye = onFace(side * 0.37, -0.02);
+        lid.translate(eye.x, eye.y + 0.05, eye.z + 0.012);
+        k.of("paint").add(lid, 0x4a2c1a);
+      }
+      const mouth = onFace(0, -0.43);
+      k.ball(0, -mouth.z, mouth.y, 0.055, 0.045, 0.025, 0xb85c5c);
+    });
+    this.head.add(this.awake, this.shut);
     this.body.add(this.head);
     for (const side of [-1, 1]) {
       const arm = new THREE.Group();
@@ -350,6 +380,19 @@ export class Baby {
       this.hearts.push(one);
       this.group.add(one);
     }
+    const z = zed();
+    for (let i = 0; i < 3; i++) {
+      const one = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: z,
+          transparent: true,
+          depthWrite: false,
+        }),
+      );
+      one.renderOrder = 7;
+      this.zeds.push(one);
+      this.group.add(one);
+    }
     this.reset();
   }
 
@@ -386,6 +429,11 @@ export class Baby {
     this.onGiggle();
   }
 
+  /** Out like a light. */
+  nap(): void {
+    this.feel("asleep");
+  }
+
   /** In its arms, and which way that faces. */
   lap(into: THREE.Vector3): number {
     into.set(Math.sin(this.heading), 0, Math.cos(this.heading));
@@ -401,7 +449,10 @@ export class Baby {
     const d = -cat.z;
     const about =
       d > d0 - BABY.notices && d < d1 + 0.5 && cat.y < LOFT + BABY.tall;
-    if (this.mood === "happy" && this.since > BABY.happy) {
+    if (
+      (this.mood === "happy" && this.since > BABY.happy) ||
+      (this.mood === "asleep" && this.since > BABY.naps)
+    ) {
       this.feel("sitting");
     } else if (this.mood === "sitting" && about && this.since > BABY.thinks) {
       this.feel("after");
@@ -451,8 +502,20 @@ export class Baby {
     this.body.rotation.set(lean, 0, rock);
     this.body.position.y = SITS + down * (CRAWLS - SITS) + pleased * 0.05;
     // Down at what it has got; or up, to see where it is going.
-    const nod = hug ? 0.3 : -lean * 0.85;
-    this.head.rotation.set(nod, 0, Math.sin(time * 1.7) * 0.07);
+    const napping = this.mood === "asleep";
+    const breath = Math.sin(time * 1.9);
+    const nod = napping ? 0.36 + breath * 0.04 : hug ? 0.3 : -lean * 0.85;
+    const tilt = napping ? 0.24 : Math.sin(time * 1.7) * 0.07;
+    this.head.rotation.set(nod, 0, tilt);
+    this.awake.visible = !napping;
+    this.shut.visible = napping;
+    this.zeds.forEach((one, i) => {
+      const t = (time / 2.6 + i / this.zeds.length) % 1;
+      one.visible = napping;
+      one.position.set(0.5 + t * 0.7 + Math.sin(t * 9) * 0.1, 1.9 + t * 1.5, 0);
+      one.scale.setScalar(0.28 + t * 0.4);
+      one.material.opacity = Math.min(1, t * 5, (1 - t) * 3);
+    });
     this.arms.forEach((arm, i) => {
       const side = i ? 1 : -1;
       // On the floor; round a cat; clapping; or in its lap.

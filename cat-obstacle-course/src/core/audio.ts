@@ -318,6 +318,33 @@ export class Sounds {
     this.tone("sawtooth", 150, 290, 0.32, SOUND.mumble * 0.25, 0.05);
   }
 
+  /** One bar of a xylophone, from low to high. */
+  chime(nth: number, wait = 0): void {
+    const scale = [523, 587, 659, 698, 784, 880, 988, 1047];
+    const hz = scale[nth % scale.length];
+    this.tone("sine", hz, hz, 0.55, SOUND.chime, wait);
+    this.tone("sine", hz * 4, hz * 4, 0.12, SOUND.chime * 0.35, wait);
+  }
+
+  /** Twinkle, twinkle, little star, which is older than anybody. */
+  lullaby(): void {
+    [0, 0, 4, 4, 5, 5, 4].forEach((nth, i) => {
+      this.chime(nth, 0.35 + i * 0.32);
+    });
+  }
+
+  pop(): void {
+    this.tone("sine", 700, 1900, 0.06, SOUND.pop);
+    this.hiss(3800, 2600, 0.05, SOUND.pop * 0.6);
+  }
+
+  /** The handle of a box with something in it, tighter every time. */
+  crank(nth: number): void {
+    const hz = 330 + nth * 60;
+    this.tone("triangle", hz, hz * 1.1, 0.1, SOUND.chime * 0.6);
+    this.hiss(2600, 1800, 0.03, SOUND.pop);
+  }
+
   /** Heh heh heh, going up. */
   giggle(): void {
     for (let i = 0; i < 5; i++) {

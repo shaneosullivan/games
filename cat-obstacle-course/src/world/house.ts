@@ -634,6 +634,38 @@ export const SPILT: ReadonlyArray<Patch> = [
   [6.3, 12, 1.6, 1.4],
 ].map(([x, along, w, long]) => ({x, d: NURSERY.d0 + along, w, long}));
 
+/** The xylophone: right across the dry way through the last of the milk. */
+export const XYLO = {
+  x: 3.3,
+  d: NURSERY.d0 + 12.2,
+  /** From one bar to the next, and how long the longest is. */
+  pitch: 0.46,
+  long: 1.5,
+} as const;
+
+/** The whale, and the air that its bubbles float about in: over the part of
+ *  the floor that there was nothing to do on. */
+export const WHALE = {
+  x: -6,
+  d: NURSERY.d0 + 23.6,
+  fills: {
+    x0: -5.4,
+    x1: -0.9,
+    d0: NURSERY.d0 + 23.4,
+    d1: NURSERY.d0 + 30.6,
+    low: 0.8,
+    high: 2.1,
+  },
+} as const;
+
+/** The box with somebody in it, to the left of what hangs from the mobile. */
+export const JACK_AT = {
+  x: -4.5,
+  d: NURSERY.d0 + 28.7,
+  w: 1.3,
+  high: 0.95,
+} as const;
+
 /** Some that somebody put down for the cat. */
 export const SAUCER = {x: 5.7, d: NURSERY.d0 + 10.1} as const;
 
@@ -4169,6 +4201,32 @@ export class House {
     k.cylinder(-5.9, dm, on + 0.1, 0.07, 0.7, C.teal);
     k.of("cloth").cylinder(-5.9, dm, on + 0.7, 0.62, 0.7, 0xfff1c4, 0.4);
     this.block(-5.9, dm, 0.8, 0.8, on + 1.4, on);
+
+    // What the bars of the xylophone lie on.
+    for (const [side, slope] of [
+      [-1, 0.13],
+      [1, -0.13],
+    ]) {
+      const rail = roundBox(XYLO.pitch * 8.2, 0.09, 0.14, 0.03);
+      rail.rotateY(slope * 0.6);
+      rail.translate(XYLO.x, this.lift + 0.055, -XYLO.d - side * 0.4);
+      k.of("wood").add(rail, C.woodLight, true);
+    }
+
+    // The whale that blows the bubbles.
+    const sea = 0x4b8fd6;
+    const {x: wx, d: wd} = WHALE;
+    k.of("gloss").ball(wx, wd, 0.5, 0.68, 0.52, 0.85, sea);
+    k.ball(wx, wd - 0.08, 0.32, 0.6, 0.34, 0.8, 0xdcebf8);
+    k.ball(wx, wd + 0.82, 0.68, 0.16, 0.2, 0.32, sea);
+    for (const side of [-1, 1]) {
+      k.ball(wx + side * 0.24, wd + 1.08, 0.94, 0.3, 0.09, 0.19, sea);
+      k.ball(wx + side * 0.68, wd - 0.1, 0.3, 0.26, 0.07, 0.18, sea);
+      k.ball(wx + side * 0.42, wd - 0.66, 0.6, 0.09, 0.11, 0.07, C.ink);
+      k.ball(wx + side * 0.43, wd - 0.72, 0.64, 0.03, 0.035, 0.02, C.white);
+    }
+    k.cylinder(wx, wd, 0.96, 0.16, 0.12, C.yellow, 0.21);
+    this.block(wx, wd, 1.2, 1.7, 1);
 
     // Something soft to come down on.
     k.of("wool").cylinder(-1, at(34.7), 0, 1.15, 0.05, 0xf2a7b3);
