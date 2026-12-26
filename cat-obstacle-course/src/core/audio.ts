@@ -1,7 +1,7 @@
 import {SOUND} from "../config";
 import {type Clip, record} from "./clips";
 
-const MEOWS: ReadonlyArray<Clip> = ["meow", "meow2", "meow3"];
+const MEOWS: ReadonlyArray<Clip> = ["meow", "meow2", "meow3", "meow4", "meow5"];
 
 /**
  * Every sound in the house, made rather than loaded: all but the cat and the
@@ -172,7 +172,7 @@ export class Sounds {
     this.angry(0.25);
   }
 
-  /** One of the three, and never the one it said last. A lower pitch is a
+  /** Any one of them, and never the one it said last. A lower pitch is a
    *  sorrier cat, and a slower one. Says how many seconds it goes on for. */
   meow(pitch = 1): number {
     const others = MEOWS.filter(clip => clip !== this.said);

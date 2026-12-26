@@ -3,6 +3,8 @@ import bark from "../assets/sounds/bark.mp3";
 import meow from "../assets/sounds/meow.mp3";
 import meow2 from "../assets/sounds/meow2.mp3";
 import meow3 from "../assets/sounds/meow3.mp3";
+import meow4 from "../assets/sounds/meow4.mp3";
+import meow5 from "../assets/sounds/meow5.mp3";
 
 /**
  * The cat and the dog, as recorded by the family. Each was cut down to the
@@ -13,7 +15,7 @@ import meow3 from "../assets/sounds/meow3.mp3";
  * such thing as a cat that has not arrived yet. vite.config.ts does that, and
  * hands each over as base64.
  */
-const CLIPS = {angry, bark, meow, meow2, meow3} as const;
+const CLIPS = {angry, bark, meow, meow2, meow3, meow4, meow5} as const;
 
 export type Clip = keyof typeof CLIPS;
 
