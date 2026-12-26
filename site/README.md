@@ -13,8 +13,7 @@ which is entirely self-contained — deploy that folder and nothing else:
 
 ```
 site/dist/
-  index.html          the gallery
-  styles.css
+  index.html          the gallery, with styles.css inside it
   manifest.webmanifest
   sw.js               offline cache
   chofter-logo-<hash>.png

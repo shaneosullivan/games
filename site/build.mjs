@@ -765,6 +765,15 @@ const UPDATE_WATCH = `      (function () {
         });
       })();`;
 
+/**
+ * The stylesheet goes inside the page, and is not a file beside it.
+ *
+ * The service worker fetches a page fresh but answers anything else with last
+ * time's copy, so as a file it was a build behind on the first visit after a
+ * deploy: the language flags first turned up as two empty grey buttons.
+ */
+const STYLES = fs.readFileSync(path.join(SITE_DIR, "styles.css"), "utf8");
+
 /** The two flags, cut round by the stylesheet. */
 const FLAGS = {
   en: `<svg viewBox="15 0 30 30" aria-hidden="true"><clipPath id="cross"><path d="M30 15h30v15zv15H0zH0V15zV0h30z"/></clipPath><path fill="#012169" d="M0 0h60v30H0z"/><path stroke="#fff" stroke-width="6" d="m0 0 60 30m0-30L0 30"/><path stroke="#c8102e" stroke-width="4" clip-path="url(#cross)" d="m0 0 60 30m0-30L0 30"/><path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/><path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60"/></svg>`,
@@ -937,7 +946,9 @@ ${renderShareHead({
   },
   alt: "The Chofter logo beside pictures from four of the games",
 })}
-    <link rel="stylesheet" href="styles.css" />
+    <style>
+${STYLES}
+    </style>
     <script>
 ${SW_REGISTER}
     </script>
@@ -1035,7 +1046,6 @@ fs.writeFileSync(
   path.join(OUT_DIR, "index.html"),
   renderPage(staged, logoFile),
 );
-fs.cpSync(path.join(SITE_DIR, "styles.css"), path.join(OUT_DIR, "styles.css"));
 fs.cpSync(
   path.join(SITE_DIR, "assets", SHARE_IMAGE),
   path.join(OUT_DIR, SHARE_IMAGE),
@@ -1066,7 +1076,6 @@ fs.writeFileSync(
       // Not './' — a bare directory URL is the one entry that can redirect, and
       // a redirected response can't be put in a cache.
       "./index.html",
-      "./styles.css",
       "./manifest.webmanifest",
       "./icons/icon-192.png",
       "./icons/apple-touch-icon.png",
