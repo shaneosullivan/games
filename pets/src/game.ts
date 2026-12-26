@@ -8,6 +8,7 @@ import {
   PLACE,
   SHOP,
   STAND,
+  SWING,
   type StationId,
   TOOL,
 } from "./config";
@@ -69,6 +70,7 @@ export class Game {
   tool: ToolId = "shampoo";
   private readonly picked: Record<StationId, ToolId> = {
     bath: "shampoo",
+    dry: "brush",
     cut: "scissors",
     dress: "hand",
   };
@@ -683,7 +685,12 @@ export class Game {
     );
     const i = dog ? dog.under(this.ray.ray) : -1;
     if (i >= 0) {
-      this.hit.fromArray(dog!.live, i * 3);
+      // Right under the finger, and only as deep as the nearest point is: the
+      // points are far enough apart for the difference to show.
+      const {origin, direction} = this.ray.ray;
+      this.hit.fromArray(dog!.live, i * 3).sub(origin);
+      const deep = this.hit.dot(direction);
+      this.hit.copy(direction).multiplyScalar(deep).add(origin);
     }
     return i;
   }
@@ -726,7 +733,8 @@ export class Game {
     const moved = hit.clone().sub(this.last);
     const far = moved.length();
     this.last.copy(hit);
-    this.way.lerp(moved.applyQuaternion(turned).divideScalar(dt), ease(18, dt));
+    const tugged = moved.applyQuaternion(turned).clone();
+    this.way.lerp(moved.divideScalar(dt), ease(18, dt));
     const going = this.way.length();
     const way = this.way.clone().normalize();
     if (going < 0.05) {
@@ -768,23 +776,25 @@ export class Game {
         const start = hit.clone().add(from);
         const to = hit
           .clone()
-          .add(new V().randomDirection().multiplyScalar(reach * 0.7));
-        const go = to.sub(start).multiplyScalar(3.4);
+          .add(new V().randomDirection().multiplyScalar(reach * 0.55));
+        // It gets there just as it fades, and never comes out the other side.
+        const go = to.sub(start).multiplyScalar(4.6);
         motes.add(kind, start, go, colour, {
           size,
-          life: 0.36,
+          life: 0.24,
           fall,
-          loose: 0.12,
+          loose: 0.04,
           floor: SHOP.table,
         });
       }
     };
     const beside = side
       .clone()
-      .multiplyScalar(0.24)
-      .addScaledVector(toEye, 0.22);
+      .multiplyScalar(0.05)
+      .addScaledVector(toEye, 0.17);
     if (tool === "hand") {
       groom.smudge(dt, Math.min(1, going * 1.6));
+      groom.push(dt, way, SWING.hand * Math.min(1.5, going));
       dog.joy = Math.min(1, dog.joy + dt * 1.6);
       if (Math.random() < dt * 5) {
         motes.add(
@@ -797,6 +807,7 @@ export class Game {
       }
     } else if (tool === "brush") {
       groom.brush(dt, way);
+      groom.pull(dt, tugged);
       this.strokeIn -= dt * Math.min(1, going);
       if (far > 0 && this.strokeIn < 0) {
         this.strokeIn = 0.16;
@@ -810,14 +821,15 @@ export class Game {
       if (this.snipIn <= 0) {
         this.snipIn = TOOL.snip;
         sounds.snip();
-        this.clippings(groom.snip(this.cut), toEye, 9);
+        this.clippings(groom.snip(this.cut), toEye, 12);
       }
     } else if (tool === "shaver") {
       this.clippings(groom.shave(dt, this.cut), toEye, 3);
     } else if (tool === "dryer") {
       groom.dry(dt);
       const at = dog.group.worldToLocal(hit.clone());
-      dog.look.uWind.value.set(at.x, at.y, at.z, 1);
+      dog.look.uWind.value.set(at.x, at.y, at.z, 0.6);
+      groom.blow(dt, at);
       throwAt("mist", FOAM, 14, 0.022, beside);
     } else if (tool === "grow") {
       groom.lengthen(dt);
@@ -902,7 +914,7 @@ export class Game {
   }
 
   private clippings(off: number, toEye: THREE.Vector3, most: number): void {
-    const n = Math.min(most, Math.ceil(off * 8));
+    const n = Math.min(most, Math.ceil(off * 14));
     if (off < 0.004) {
       return;
     }
@@ -917,8 +929,9 @@ export class Game {
         toEye.clone().multiplyScalar(0.5).setY(0.35),
         this.cut,
         {
-          size: 0.075,
-          life: 2.6,
+          // As long as what was cut, more or less, and it lies there a while.
+          size: 0.095,
+          life: 5,
           fall: 3,
           loose: 0.3,
           floor: SHOP.table + 0.015,

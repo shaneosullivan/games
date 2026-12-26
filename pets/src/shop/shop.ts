@@ -94,6 +94,7 @@ export class Shop {
   constructor() {
     this.room();
     this.bath();
+    this.drying();
     this.cutting();
     this.dressing();
     this.outside();
@@ -144,8 +145,15 @@ export class Shop {
     trim.position.set(0, high - 0.12, back + 0.03);
     this.group.add(trim);
 
-    [-3.02, -2.42, -1.82, 1.82, 2.42, 3.02].forEach((x, i) => {
-      const y = i % 3 === 1 ? 2.4 : 1.98;
+    // In the gaps between one station and the next.
+    [
+      [-4.55, 2.4],
+      [-3.95, 1.95],
+      [-0.33, 2.35],
+      [0.33, 1.95],
+      [4.4, 1.85],
+      [4.4, 2.5],
+    ].forEach(([x, y], i) => {
       const f = new Kit();
       f.box(
         [0, 0, 0],
@@ -439,6 +447,89 @@ export class Shop {
     this.group.add(this.shower);
   }
 
+  private drying(): void {
+    const x = PLACE.dry;
+    const {back} = SHOP;
+    const wall = [Math.PI / 2, 0] as const;
+    const k = new Kit();
+    k.of("shiny").tube(
+      [x, 2.0, back + 0.04],
+      0.88,
+      0.05,
+      INK.yellow,
+      0.88,
+      wall,
+    );
+    k.of("flat");
+    k.tube([x, 2.0, back + 0.07], 0.79, 0.02, INK.glass, 0.79, wall);
+    k.box(
+      [x - 0.2, 2.1, back + 0.09],
+      [0.12, 1.0, 0.01],
+      INK.glassPale,
+      0,
+      -0.6,
+    );
+    k.box(
+      [x + 0.06, 2.02, back + 0.09],
+      [0.04, 1.0, 0.01],
+      INK.glassPale,
+      0,
+      -0.6,
+    );
+    k.of("paint");
+    const z = back + 0.3;
+    // Towels, rolled up in a heap.
+    [
+      [-0.98, 1.05, INK.pink],
+      [-0.76, 1.05, INK.white],
+      [-0.54, 1.05, INK.yellow],
+      [-0.87, 1.24, INK.glassPale],
+      [-0.65, 1.24, INK.red],
+    ].forEach(([dx, y, hex]) => {
+      k.tube([x + dx, y, z], 0.105, 0.34, hex, 0.105, wall);
+      k.tube([x + dx, y, z + 0.171], 0.045, 0.004, INK.wallDark, 0.045, wall);
+    });
+    // Brushes in a pot, and a dryer on its stand.
+    k.tube([x + 0.55, 1.06, z], 0.1, 0.22, INK.red, 0.12);
+    for (const [dx, tip, hex] of [
+      [-0.05, 0.16, INK.pink],
+      [0.01, -0.03, INK.yellow],
+      [0.06, -0.22, INK.white],
+    ]) {
+      k.box(
+        [x + 0.55 + dx * 1.6, 1.27, z],
+        [0.035, 0.3, 0.03],
+        INK.wood,
+        0.01,
+        tip,
+      );
+      k.box(
+        [x + 0.55 + dx * 2.6, 1.42, z],
+        [0.075, 0.17, 0.05],
+        hex,
+        0.02,
+        tip,
+      );
+    }
+    k.of("shiny");
+    k.tube([x + 0.98, 0.97, z], 0.12, 0.04, INK.slate);
+    k.tube([x + 0.98, 1.07, z], 0.03, 0.2, INK.slate);
+    k.ball([x + 1.0, 1.25, z], 0.125, INK.white);
+    k.tube([x + 0.82, 1.26, z], 0.07, 0.24, INK.white, 0.055, [0, Math.PI / 2]);
+    k.box([x + 1.05, 1.1, z + 0.02], [0.07, 0.22, 0.07], INK.steel, 0.02, 0.2);
+    this.group.add(k.build());
+    this.counter(x, 2.5);
+    const s = new Kit();
+    s.tube([x, 0.38, 0], 0.4, 0.74, INK.glassPale, 0.56);
+    s.of("metal").ring([x, 0.05, 0], 0.42, 0.04, INK.yellow, Math.PI / 2);
+    this.group.add(s.build());
+    // A thick soft towel on top.
+    this.top("dry", t => {
+      t.tube([0, -0.05, 0], 0.84, 0.09, INK.white);
+      t.tube([0, -0.012, 0], 0.76, 0.024, INK.yellow);
+    });
+  }
+
   private cutting(): void {
     const x = PLACE.cut;
     const {back} = SHOP;
@@ -568,7 +659,7 @@ export class Shop {
       const side = (a: number, b: number): [number, number] =>
         s > 0 ? [a, b] : [-b, -a];
       wall(...side(door, w0), 0, roof);
-      wall(...side(w1, 7.1), 0, roof);
+      wall(...side(w1, 9.3), 0, roof);
       wall(...side(w0, w1), 0, sill);
       wall(...side(w0, w1), lintel, roof);
       k.box(
@@ -598,16 +689,16 @@ export class Shop {
       k.ball([tx + 0.25, 2.1, z + 0.8], 0.36, 0x6cc45c);
     }
     wall(-door, door, 2.45, roof);
-    k.box([0, roof + 0.06, z + 0.05], [14.4, 0.2, 0.5], INK.red, 0.04);
+    k.box([0, roof + 0.06, z + 0.05], [18.8, 0.2, 0.5], INK.red, 0.04);
     k.box([0, 0.05, z + 0.6], [1.9, 0.1, 0.9], 0xd9c7a8, 0.02);
     // The pavement, the road, and the houses either side.
-    k.box([0, -0.05, z + 3.2], [40, 0.1, 6.4], 0xd8d2c4, 0);
-    k.box([0, -0.1, z + 12], [40, 0.1, 12], 0x6f7c86, 0);
+    k.box([0, -0.05, z + 3.2], [52, 0.1, 6.4], 0xd8d2c4, 0);
+    k.box([0, -0.1, z + 12], [52, 0.1, 12], 0x6f7c86, 0);
     for (const [x, w, h, hex] of [
-      [-10, 5.6, 5.4, 0xf49ab0],
-      [10.1, 5.8, 5.1, 0x9ad7a5],
-      [-16, 6, 4.4, 0x8fc6ef],
-      [16.2, 6, 5.8, 0xf6c15f],
+      [-12.2, 5.6, 5.4, 0xf49ab0],
+      [12.3, 5.8, 5.1, 0x9ad7a5],
+      [-18.2, 6, 4.4, 0x8fc6ef],
+      [18.4, 6, 5.8, 0xf6c15f],
     ]) {
       k.box([x, h / 2, z - 1.6], [w, h, 3], hex, 0.02);
       k.box([x, h + 0.1, z - 1.6], [w + 0.2, 0.22, 3.2], INK.white, 0.03);

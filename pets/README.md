@@ -13,14 +13,19 @@ gallery in the repo root.
 - **Fourteen breeds**: poodle, pug, Pomeranian, Maltese, cockapoo, corgi,
   bulldog, sheepdog, blue heeler, dachshund, border collie, Labrador, chow chow
   and Irish wolfhound. They all come in muddy.
-- **Three stations**, on the buttons beside the tools. The bath has shampoo and a
-  shower. Dye and cut has a shaver, scissors, a spray that makes hair grow, ten
-  colours of dye and four patterned cans, which spray whatever colour you
+- **Four stations**, on the buttons beside the tools. The bath has shampoo and a
+  shower. Dry and brush has a hairdryer and a brush. Dye and cut has a shaver,
+  scissors, a spray that makes hair grow, eleven colours of dye and four patterned cans, which spray whatever colour you
   picked last. Dressing up has eighteen things to wear.
 - **Rub a tool on the dog** to use it. Dyes mix where they meet, as paint does:
   blue over yellow is green, and the brush blends them. The
   hand smudges them, like finger painting. The shower
   washes dye out again, and shampoo makes it quicker.
+- **The shaver** goes straight down to pink skin. Scissors take a while to get
+  there. The growing spray brings it back, and past its own length it goes long
+  and shaggy.
+- **The brush** catches the hair and pulls it, until it slips out and springs
+  back.
 - **Tap a thing to wear** and it goes on where it belongs. **Drag it** and it
   goes wherever you drop it: a crown on a tail, a collar round a leg. Drag it
   off the dog to take it off. The dots change its colour.
@@ -76,6 +81,12 @@ there. It is what turns hair into brush strokes, so judge fur with it on.
 **A dog** is sculpted from a list of lumps when it is chosen, in about half a
 second. Nothing is loaded. All of its coat is kept per point of its skin, in
 `groom.ts`, which is why every tool works anywhere on every breed.
+
+**Hair swings.** Each point's hair is a weight on a spring (`Groom.swing`),
+stiff if it is short and floppy if it is long, so it lags when the dog moves. A
+brush holds what it touches and drags it (`Groom.pull`) until it has leaned as
+far as `SWING.slip`. The lean turns the light and the painted strokes as well as
+the hair: without that it moved and nobody could see it. Hair at rest is skipped.
 
 **Clothes** are measured against the dog as it is just then, hair and all, and
 are made again whenever the hair changes. Rings such as collars look for

@@ -1,19 +1,20 @@
 /** Every number worth turning, in one place. Lengths are in units, of which a
  *  Labrador is about one long; times are in seconds. */
 
-export const STATIONS = ["bath", "cut", "dress"] as const;
+export const STATIONS = ["bath", "dry", "cut", "dress"] as const;
 export type StationId = (typeof STATIONS)[number];
 
 /** Where each station is along the shop. */
 export const PLACE: Record<StationId, number> = {
-  bath: -4.3,
-  cut: 0,
-  dress: 4.3,
+  bath: -6.45,
+  dry: -2.15,
+  cut: 2.15,
+  dress: 6.45,
 };
 
 export const SHOP = {
   /** Side walls, back wall, front wall, ceiling. */
-  half: 7,
+  half: 9.2,
   back: -2.3,
   front: 4.8,
   high: 3.5,
@@ -25,6 +26,7 @@ export const SHOP = {
  *  bottom of the tub, a paw's depth under the water. */
 export const STAND: Record<StationId, number> = {
   bath: SHOP.table - 0.1,
+  dry: SHOP.table,
   cut: SHOP.table,
   dress: SHOP.table,
 };
@@ -52,7 +54,9 @@ export const FUR = {
   sharp: [1.5, 1.25, 1.1, 0.9],
   /** Slower than this, on average, and it draws less. */
   slow: 1 / 34,
-  shaved: 0.0045,
+  shaved: 0.001,
+  /** Shorter than this and the skin begins to show. */
+  bare: 0.0085,
   /** As short as it ever is by nature: any shorter and pink shows through. */
   sleek: 0.0088,
   longest: 0.24,
@@ -72,12 +76,15 @@ export const TOOL = {
   smear: 9,
   dry: 1.5,
   puff: 0.8,
-  grow: 0.085,
+  grow: 0.2,
+  /** How quickly hair longer than its own turns shaggy. */
+  shag: 1.6,
   /** Seconds between snips, and how much of the length each takes. */
   snip: 0.2,
   bite: 0.3,
-  shortest: 0.012,
   shave: 14,
+  /** The least a snip takes, or short hair would never be gone. */
+  nip: 0.0016,
   dye: 6,
   foam: 3.6,
   rinse: 2.4,
@@ -88,6 +95,29 @@ export const TOOL = {
   spin: 1.9,
   drag: 5.5,
   undo: 12,
+} as const;
+
+/** Hair swings. Each bit of it is on a spring, and leans by so many times its
+ *  own length. */
+export const SWING = {
+  /** Short hair is stiff and quick, long hair slow and floppy. */
+  stiff: 300,
+  floppy: 62,
+  /** Low enough that it goes past where it is going, and comes back. */
+  drag: 3.8,
+  most: 1.8,
+  /** A brush catches hair and pulls it along, until it is leaning this far.
+   *  Then it slips out and springs back, and is not caught again for a bit. */
+  slip: 1.55,
+  tangled: 0.5,
+  free: 0.22,
+  /** How far a brush lifts it off the skin, too. */
+  lift: 0.6,
+  /** How hard each thing pushes it. */
+  hand: 80,
+  dryer: 60,
+  /** How much of the dog's own moving about it feels. */
+  jolt: 0.75,
 } as const;
 
 /** The patterned cans: they spray whichever colour was picked last. */
@@ -109,6 +139,7 @@ export const DYES = [
   {id: "indigo", name: "Indigo", hex: 0x4436c9},
   {id: "violet", name: "Violet", hex: 0xa23be0},
   {id: "pink", name: "Pink", hex: 0xff69b4},
+  {id: "brown", name: "Brown", hex: 0x7a4522},
   {id: "white", name: "White", hex: 0xffffff},
   {id: "black", name: "Black", hex: 0x1d1a22},
 ] as const;

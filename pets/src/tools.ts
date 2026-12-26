@@ -34,35 +34,36 @@ export const TOOLS: Record<ToolId, Tool> = {
     name: "Hairdryer",
     sound: "dryer",
     thrown: true,
-    tip: [-34, 36],
+    tip: [-3, 36],
   },
   grow: {
     id: "grow",
     name: "Grow spray",
     sound: "spray",
     thrown: true,
-    tip: [-24, 21],
+    tip: [16, 21],
   },
-  shampoo: {id: "shampoo", name: "Shampoo", thrown: true, tip: [4, 22]},
+  shampoo: {id: "shampoo", name: "Shampoo", thrown: true, tip: [17, 20]},
   shower: {
     id: "shower",
     name: "Shower",
     sound: "water",
     thrown: true,
-    tip: [30, 104],
+    tip: [32, 76],
   },
   dye: {
     id: "dye",
     name: "Dye",
     sound: "spray",
     thrown: true,
-    tip: [-26, 4],
+    tip: [20, 4],
   },
 };
 
 /** What is on each station's panel, biggest things first. */
 export const TRAY: Record<StationId, ReadonlyArray<ToolId>> = {
-  bath: ["shampoo", "shower", "dryer", "brush", "hand"],
-  cut: ["shaver", "grow", "scissors", "dryer", "brush", "hand"],
-  dress: ["hand", "brush"],
+  bath: ["shampoo", "shower", "hand"],
+  dry: ["dryer", "brush", "hand"],
+  cut: ["shaver", "scissors", "grow", "hand"],
+  dress: ["hand"],
 };

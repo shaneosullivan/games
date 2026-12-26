@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {FUR} from "../config";
+import {FUR, SWING} from "../config";
 import type {Breed} from "./breeds";
 import {Face} from "./face";
 import {type FurLook, furLook, furMaterial, furShadow} from "./fur";
@@ -39,6 +39,12 @@ export class Dog {
   private readonly gaze = new THREE.Vector2();
   private readonly want = new THREE.Vector2();
   private nod = 0;
+  /** Where it was and how fast it was going, for the hair to feel. */
+  private readonly was = new THREE.Vector3();
+  private readonly pace = new THREE.Vector3();
+  private yawWas = 0;
+  private yawPace = 0;
+  private settled = false;
 
   constructor(readonly breed: Breed) {
     this.look = look ??= furLook();
@@ -194,6 +200,8 @@ export class Dog {
         Math.sin(t * 38 - i) * shake * 0.3;
     }
 
+    this.sway(dt, roll);
+
     this.blink -= dt;
     if (this.blink < 0) {
       this.blink = 1.6 + Math.random() * 3.6;
@@ -209,6 +217,33 @@ export class Dog {
     );
     this.squint = Math.max(0, this.squint - dt * 2.4);
     this.joy += (0.35 - this.joy) * ease(0.35, dt);
+  }
+
+  /** Its hair gets left behind when it moves off, and catches up after. */
+  private sway(dt: number, roll: number): void {
+    const {position, rotation} = this.group;
+    const pace = position.clone().sub(this.was).divideScalar(dt);
+    const yawPace = (rotation.y - this.yawWas) / dt;
+    this.was.copy(position);
+    this.yawWas = rotation.y;
+    const jolt = pace.clone().sub(this.pace).divideScalar(dt);
+    let twist = (yawPace - this.yawPace) / dt;
+    this.pace.copy(pace);
+    this.yawPace = yawPace;
+    if (!this.settled) {
+      // It was only just put here, which is not the same as being thrown.
+      this.settled = true;
+      jolt.set(0, 0, 0);
+      twist = 0;
+    }
+    jolt.applyQuaternion(this.group.quaternion.clone().invert());
+    jolt.multiplyScalar(SWING.jolt).clampLength(0, 60);
+    jolt.x += roll * 90;
+    this.groom.swing(
+      dt,
+      jolt,
+      THREE.MathUtils.clamp(twist * SWING.jolt, -90, 90),
+    );
   }
 
   /** Works out where everything has got to. For when a finger is on it: it is

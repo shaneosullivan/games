@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {DYES, FUR, type PatternId, TOOL} from "../config";
+import {DYES, FUR, type PatternId, SWING, TOOL} from "../config";
 import {type Breed, type Part, PARTS, type Place} from "./breeds";
 import {thick} from "./fur";
 import type {Sculpted} from "./sculpt";
@@ -12,6 +12,9 @@ interface Before {
   state: Float32Array;
   dye: Float32Array;
 }
+
+/** What is under it all. */
+const SKIN = [0.83, 0.44, 0.37];
 
 export const WET = 0;
 export const SOAP = 1;
@@ -66,6 +69,13 @@ export class Groom {
   private readonly dye: Float32Array;
   private readonly colour: Float32Array;
   private readonly normal: Float32Array;
+  /** How far each bit of hair is leaning, and how fast it is going. */
+  private readonly bend: Float32Array;
+  private readonly speed: Float32Array;
+  /** Above nought, held by a brush; below, just got away from one. Seconds. */
+  private readonly held: Float32Array;
+  /** Whether any of it is moving. */
+  private swinging = true;
   private readonly past: Array<Before> = [];
   private reshape = true;
 
@@ -88,6 +98,9 @@ export class Groom {
     this.lie = new Float32Array(n * 3);
     this.state = new Float32Array(n * 4);
     this.dye = new Float32Array(n * 4);
+    this.bend = new Float32Array(n * 3);
+    this.speed = new Float32Array(n * 3);
+    this.held = new Float32Array(n);
     this.grow(breed, parts, frame);
     this.first = this.hair.slice();
     this.colour.set(this.natural);
@@ -101,6 +114,7 @@ export class Groom {
     set("hair", this.hair, 2);
     set("state", this.state, 4);
     set("color", this.colour, 3);
+    set("bend", this.bend, 3);
     this.settle();
   }
 
@@ -441,20 +455,34 @@ export class Groom {
     this.send();
   }
 
+  /** Cut or shaved, it grows back; and past its own length it goes shaggy,
+   *  some locks longer than others and all of it flopping over. */
   lengthen(dt: number): void {
-    const {touched, force, hair, most} = this;
+    const {touched, force, hair, most, first, state, rest} = this;
     for (const i of touched) {
       const o = i * 2;
+      const [x, y, z] = [rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]];
+      const over = smooth(-0.01, 0.05, hair[o] - first[o]);
+      const lock =
+        Math.sin(x * 71 + y * 23) * Math.sin(z * 64 - y * 41) * 0.5 +
+        Math.sin(x * 131 - z * 117 + y * 89) * 0.3;
+      const rate = TOOL.grow * (1 + lock * over);
       hair[o] = Math.max(
         hair[o],
-        Math.min(most[i], hair[o] + force[i] * dt * TOOL.grow),
+        Math.min(most[i] * (1 + lock * 0.25), hair[o] + force[i] * dt * rate),
       );
+      const shaggy = force[i] * dt * TOOL.shag * over;
+      hair[o + 1] = Math.max(-1, hair[o + 1] - shaggy);
+      const s = i * 4 + TANGLE;
+      state[s] = Math.max(state[s], Math.min(0.3, state[s] + shaggy * 0.4));
+      this.tint(i);
     }
     this.reshape = true;
     this.send();
   }
 
-  /** One snip. Says how much came off, all told, and what colour it was. */
+  /** One snip. Says how much came off, all told, and what colour it was. It
+   *  takes a good few of them to get down to the skin. */
   snip(colour: THREE.Color): number {
     const {touched, force, hair} = this;
     let off = 0;
@@ -469,37 +497,172 @@ export class Groom {
     mean /= all || 1;
     for (const i of touched) {
       const o = i * 2;
-      const f = Math.min(1, force[i] * 1.5);
+      const f = Math.min(1, force[i] * 1.8);
       const was = hair[o];
-      if (was <= TOOL.shortest) {
-        continue;
-      }
       const even = Math.min(was, was + (mean - was) * 0.4);
-      const to = Math.max(TOOL.shortest, even * (1 - TOOL.bite));
-      hair[o] = Math.min(was, was + (to - was) * f);
-      this.lose(i, was - hair[o], colour);
-      off += was - hair[o];
+      const to = even - Math.max(TOOL.nip, even * TOOL.bite);
+      off += this.crop(i, was + (to - was) * f, colour);
     }
     this.finish(off, colour);
     return off;
   }
 
+  /** Down to the skin, in hardly any time. */
   shave(dt: number, colour: THREE.Color): number {
-    const {touched, force, hair, state} = this;
+    const {touched, force, hair} = this;
     let off = 0;
     colour.setRGB(0, 0, 0);
     for (const i of touched) {
-      const o = i * 2;
-      const was = hair[o];
+      const was = hair[i * 2];
       const f = smooth(0.12, 0.4, force[i]);
-      hair[o] =
-        FUR.shaved + (was - FUR.shaved) * Math.exp(-f * dt * TOOL.shave);
-      state[i * 4 + TANGLE] *= 1 - f * 0.2;
-      this.lose(i, was - hair[o], colour);
-      off += was - hair[o];
+      const left = Math.exp(-f * dt * TOOL.shave);
+      off += this.crop(i, FUR.shaved + (was - FUR.shaved) * left, colour);
     }
     this.finish(off, colour);
     return off;
+  }
+
+  /** Cuts one bit of hair to a length, and says how much that took off. */
+  private crop(i: number, to: number, colour: THREE.Color): number {
+    const o = i * 2;
+    const off = this.hair[o] - Math.max(FUR.shaved, to);
+    if (off <= 0) {
+      return 0;
+    }
+    this.lose(i, off, colour);
+    this.hair[o] -= off;
+    if (this.hair[o] < FUR.bare) {
+      // Whatever was in the hair went with it.
+      const left = smooth(FUR.shaved, FUR.bare, this.hair[o]);
+      const s = i * 4;
+      this.dye[s + 3] = Math.min(this.dye[s + 3], left);
+      this.state[s + DIRT] = Math.min(this.state[s + DIRT], left);
+      this.state[s + SOAP] = Math.min(this.state[s + SOAP], left);
+      this.state[s + TANGLE] = Math.min(this.state[s + TANGLE], left);
+      this.hair[o + 1] = 0;
+    }
+    this.tint(i);
+    return off;
+  }
+
+  // ---- hair that swings ----------------------------------------------------
+
+  /** Shoves the hair under the tool along with it. */
+  push(dt: number, way: THREE.Vector3, hard: number): void {
+    for (const i of this.touched) {
+      const f = this.force[i] * hard * dt;
+      this.speed[i * 3] += way.x * f;
+      this.speed[i * 3 + 1] += way.y * f;
+      this.speed[i * 3 + 2] += way.z * f;
+    }
+    this.swinging = true;
+  }
+
+  /** Hair caught in a brush goes where the brush goes, by as much. It is
+   *  let go of once it is pulled too far, and knots hold on for longer. */
+  pull(dt: number, moved: THREE.Vector3): void {
+    const {touched, force, bend, speed, hair, held, outward, state} = this;
+    for (const i of touched) {
+      if (held[i] < 0 || force[i] < 0.12) {
+        continue;
+      }
+      const o = i * 3;
+      const grip = Math.min(1, force[i] * 1.6);
+      const by = grip / Math.max(0.03, hair[i * 2]);
+      const up = SWING.lift * grip;
+      const lifted =
+        bend[o] * outward[o] +
+        bend[o + 1] * outward[o + 1] +
+        bend[o + 2] * outward[o + 2];
+      const raise = Math.max(0, up - lifted) * (1 - Math.exp(-dt * 16));
+      bend[o] += moved.x * by + outward[o] * raise;
+      bend[o + 1] += moved.y * by + outward[o + 1] * raise;
+      bend[o + 2] += moved.z * by + outward[o + 2] * raise;
+      const far = Math.hypot(bend[o], bend[o + 1], bend[o + 2]);
+      const most = SWING.slip + state[i * 4 + TANGLE] * SWING.tangled;
+      if (far > most) {
+        for (let q = 0; q < 3; q++) {
+          bend[o + q] *= most / far;
+        }
+        held[i] = -SWING.free * (0.7 + Math.random() * 0.6);
+      } else {
+        held[i] = 0.05;
+      }
+      speed.fill(0, o, o + 3);
+    }
+    this.swinging = true;
+  }
+
+  /** Blows it outward, all round where the dryer is pointing. */
+  blow(dt: number, from: THREE.Vector3): void {
+    const {rest, speed} = this;
+    for (const i of this.touched) {
+      const o = i * 3;
+      const x = rest[o] - from.x;
+      const y = rest[o + 1] - from.y;
+      const z = rest[o + 2] - from.z;
+      const gust = 0.5 + Math.random();
+      const f =
+        ((this.force[i] + 0.15) * SWING.dryer * gust * dt) /
+        (Math.hypot(x, y, z) + 0.02);
+      speed[o] += x * f;
+      speed[o + 1] += y * f;
+      speed[o + 2] += z * f;
+    }
+    this.swinging = true;
+  }
+
+  /** `jolt` is how the dog itself is speeding up or slowing down, and `twist`
+   *  how it is being turned: hair gets left behind. */
+  swing(dt: number, jolt: THREE.Vector3, twist: number): void {
+    const moved = jolt.lengthSq() > 0.02 || Math.abs(twist) > 0.05;
+    if (!this.swinging && !moved) {
+      return;
+    }
+    const {bend, speed, hair, rest, held, count} = this;
+    // Smaller steps than the picture has, or it would spring away for ever.
+    const steps = dt > 1 / 45 ? 2 : 1;
+    const h = dt / steps;
+    let most = 0;
+    for (let i = 0; i < count; i++) {
+      const o = i * 3;
+      if (held[i] > 0) {
+        held[i] = Math.max(0, held[i] - dt);
+        most = 1;
+        continue;
+      }
+      held[i] = Math.min(0, held[i] + dt);
+      const long = Math.min(1, hair[i * 2] / 0.14);
+      const k = SWING.stiff + (SWING.floppy - SWING.stiff) * long;
+      const wet = this.state[i * 4 + WET];
+      const drag = SWING.drag * (1 + wet * 1.5);
+      const ax = -jolt.x - twist * rest[o + 2];
+      const ay = -jolt.y;
+      const az = -jolt.z + twist * rest[o];
+      for (let n = 0; n < steps; n++) {
+        speed[o] += (ax - k * bend[o] - drag * speed[o]) * h;
+        speed[o + 1] += (ay - k * bend[o + 1] - drag * speed[o + 1]) * h;
+        speed[o + 2] += (az - k * bend[o + 2] - drag * speed[o + 2]) * h;
+        bend[o] += speed[o] * h;
+        bend[o + 1] += speed[o + 1] * h;
+        bend[o + 2] += speed[o + 2] * h;
+      }
+      const d2 = bend[o] ** 2 + bend[o + 1] ** 2 + bend[o + 2] ** 2;
+      if (d2 > SWING.most ** 2) {
+        const by = SWING.most / Math.sqrt(d2);
+        for (let q = 0; q < 3; q++) {
+          bend[o + q] *= by;
+          speed[o + q] *= 0.6;
+        }
+      }
+      most = Math.max(
+        most,
+        d2 * 60,
+        speed[o] ** 2 + speed[o + 1] ** 2 + speed[o + 2] ** 2,
+      );
+    }
+    this.swinging = most > 0.002;
+    this.geo.attributes.bend.needsUpdate = true;
   }
 
   private lose(i: number, much: number, colour: THREE.Color): void {
@@ -563,7 +726,9 @@ export class Groom {
       const f = force[i];
       const s = i * 4;
       state[s + WET] = Math.min(1, state[s + WET] + f * dt * TOOL.soak);
-      hair[i * 2 + 1] *= Math.exp(-f * dt * 3);
+      if (hair[i * 2 + 1] > 0) {
+        hair[i * 2 + 1] *= Math.exp(-f * dt * 3);
+      }
       const soap = state[s + SOAP];
       const gone = Math.min(soap, f * dt * TOOL.rinse);
       state[s + SOAP] = soap - gone;
@@ -606,8 +771,10 @@ export class Groom {
     // Goes on quickly to begin with: a light spray should already show.
     const a = dye[i * 4 + 3];
     const cover = 0.95 * (1 - (1 - a) * (1 - a));
+    const bare = 0.94 * (1 - smooth(0.0015, FUR.bare, this.hair[i * 2]));
     for (let q = 0; q < 3; q++) {
-      const was = natural[i * 3 + q];
+      const own = natural[i * 3 + q];
+      const was = own + (SKIN[q] * (0.8 + own * 0.3) - own) * bare;
       colour[i * 3 + q] = was + (dye[i * 4 + q] - was) * cover;
     }
   }

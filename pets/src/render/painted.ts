@@ -105,7 +105,7 @@ export function paintedWall(): THREE.MeshBasicMaterial {
          float up = clamp(vSpot.y / 3.4, 0.0, 1.0);
          diffuseColor.rgb *= mix(vec3(0.74, 0.86, 0.96), vec3(1.08, 1.05, 1.0), dab * 0.6 + up * 0.4);
          // Panes of sunshine, on the slant, one lot to each station.
-         float along = mod(vSpot.x + 2.15 - vSpot.y * 0.55 + (dab - 0.5) * 0.16, 4.3) - 1.1;
+         float along = mod(vSpot.x + 4.3 * 4.0 - vSpot.y * 0.55 + (dab - 0.5) * 0.16, 4.3) - 1.1;
          float panes = smoothstep(0.0, 0.07, along) * smoothstep(1.75, 1.68, along)
            * (1.0 - smoothstep(0.05, 0.0, abs(along - 0.86)));
          panes *= smoothstep(0.5, 1.1, vSpot.y) * smoothstep(3.3, 2.5, vSpot.y);

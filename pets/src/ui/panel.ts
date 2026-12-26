@@ -34,6 +34,7 @@ export interface Showing {
 
 const TABS: Record<StationId, {name: string; icon: string}> = {
   bath: {name: "Bath", icon: TOOL_ICONS.shower},
+  dry: {name: "Dry & brush", icon: TOOL_ICONS.dryer},
   cut: {name: "Dye & cut", icon: TOOL_ICONS.scissors},
   dress: {name: "Dress up", icon: wearIcon("bow", 0xff69b4)},
 };

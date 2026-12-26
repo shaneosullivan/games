@@ -43,11 +43,13 @@ export const thick = (len: number): number => {
 const VERTEX = /* glsl */ `
   attribute vec3 outward;
   attribute vec3 lie;
-  attribute vec2 hair;   // length, puff
+  attribute vec2 hair;   // length; puff, or shagginess below nought
   attribute vec4 state;  // wet, soap, dirt, tangle
+  attribute vec3 bend;   // how it is leaning, just now
   varying float vShell;
   varying float vTip;
   varying float vLength;
+  varying float vLean;
   varying vec3 vRoot;
   varying vec3 vLie;
   varying vec4 vState;
@@ -62,27 +64,37 @@ const GROW = /* glsl */ `
   float wet = state.x;
   float core = smoothstep(0.018, 0.068, len) * mix(0.62, 0.7, wet);
   float tip = mix(core, 1.0, shell);
-  float hang = clamp(uDrape * (1.0 - 0.4 * hair.y) + wet * 0.7, 0.0, 1.0);
+  float puff = max(hair.y, 0.0);
+  float shag = max(-hair.y, 0.0);
+  float hang = clamp(uDrape * (1.0 - 0.4 * puff) + wet * 0.7 + shag * 0.62, 0.0, 1.0);
   vShell = shell;
   vTip = tip;
   vLength = len;
   // Which hair it is goes by where the middle of it is, not the root: hair
   // fans out from something as thin as a tail, and would be as fat as rope.
   vRoot = position + (outward * 0.55 + lie * 0.3 * hang) * len;
-  vLie = lie;
+  // The strokes it is painted in lean over with it.
+  vLie = lie + bend * 2.5;
+  vLean = min(1.0, length(bend)) * smoothstep(0.01, 0.05, len);
   vState = state;
   vec3 grown = outward * tip * (1.0 - 0.5 * hang * tip)
-      * mix(1.0, 0.5, wet) * (1.0 + 0.25 * hair.y)
+      * mix(1.0, 0.5, wet) * (1.0 + 0.25 * puff)
     + lie * tip * tip * (0.25 + 0.8 * hang);
   vec3 mess = textureLod(uNoise, position * 2.3, 0.0).gbg - 0.5;
   mess.z = textureLod(uNoise, position * 2.3 + 0.37, 0.0).g - 0.5;
   // Never been brushed: it goes every way at once, in lumps.
-  grown += mess * state.w * (1.0 - wet * 0.6) * 1.5 * tip;
+  grown += mess * (state.w + shag * 0.5) * (1.0 - wet * 0.6) * 1.5 * tip;
   // Curls bunch up.
   grown += outward * uCurl * (textureLod(uNoise, position * 3.1, 0.0).g - 0.5) * 0.6 * tip * (1.0 - wet * 0.7);
   vec3 toWind = position - uWind.xyz;
   float gust = uWind.w * exp(-dot(toWind, toWind) * 26.0);
   grown += (sin(uTime * 31.0 + position.zxy * 46.0) * 0.4 + vec3(0.0, 0.2, 0.0)) * gust * tip;
+  // Swinging. It leans over and, pulled hard, comes out a bit longer, but it
+  // does not go in through the skin.
+  float was = length(grown);
+  grown += bend * tip * tip;
+  grown *= min(1.0, was * (1.0 + 0.5 * min(1.0, length(bend))) / max(length(grown), 0.001));
+  grown += outward * max(0.0, 0.16 * tip - dot(grown, outward));
   grown *= len;
   // Soap sits on top of it all in a heap.
   float froth = textureLod(uNoise, position * 2.6 + vec3(0.0, uTime * 0.01, 0.0), 0.0).g;
@@ -94,6 +106,7 @@ const FRAGMENT = /* glsl */ `
   varying float vShell;
   varying float vTip;
   varying float vLength;
+  varying float vLean;
   varying vec3 vRoot;
   varying vec3 vLie;
   varying vec4 vState;
@@ -138,9 +151,10 @@ const PAINT = (shells: boolean): string => /* glsl */ `
   float splat = texture(uNoise, vRoot * 1.7 + 0.2).b * 0.7 + strand * 0.3;
   float mud = smoothstep(0.62 - vState.z * 0.42, 0.72 - vState.z * 0.3, splat) * step(0.02, vState.z);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.062, 0.03), mud * 0.88 * smoothstep(0.0, 0.25, vState.z));
-  // Shaved so close that the skin shows through.
-  float bare = 1.0 - smoothstep(0.0045, 0.0085, vLength);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.36, 0.3), bare * 0.36);
+  // Pulled about, it parts into locks, dark in between.
+  diffuseColor.rgb *= 1.0 + vLean * (smoothstep(0.2, 0.75, strand) * 0.42 - 0.34);
+  // Black hair cannot go any darker, so it shines instead.
+  diffuseColor.rgb += vLean * smoothstep(0.4, 0.8, strand) * 0.06;
   // Lighter at the tips, and one dab a little warmer than the next.
   diffuseColor.rgb *= mix(0.97, 1.03, vShell);
   diffuseColor.rgb *= mix(vec3(0.86, 0.87, 0.93), vec3(1.1, 1.06, 1.0), broad);
@@ -166,7 +180,12 @@ export function furMaterial(
          ${shells ? "attribute float shell;" : "const float shell = 0.0;"}
          ${VERTEX}`,
       )
-      .replace("#include <begin_vertex>", GROW);
+      .replace(
+        "#include <begin_vertex>",
+        // And so does the light on it: a ripple is mostly seen by its shine.
+        `${GROW}
+         vNormal = normalize(vNormal + normalMatrix * bend * 1.1 * smoothstep(0.01, 0.06, len));`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAGMENT}`)
       .replace(

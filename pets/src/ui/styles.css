@@ -170,6 +170,13 @@ canvas {
   aspect-ratio: 1;
 }
 
+/* One tool alone would fill the board. */
+.ui .tool:only-child {
+  width: min(100%, 96px);
+  box-sizing: border-box;
+  justify-self: center;
+}
+
 .ui .can svg {
   height: clamp(46px, 7.6vh, 72px);
 }
@@ -212,7 +219,7 @@ canvas {
 
 .swatches {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 7px;
   margin-top: 10px;
   padding: 9px;
@@ -293,7 +300,7 @@ canvas {
 }
 
 .tab b {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
   line-height: 1.1;
   white-space: nowrap;
@@ -536,7 +543,7 @@ canvas {
   }
 
   .tools {
-    grid-template-columns: repeat(auto-fit, minmax(56px, 104px));
+    grid-template-columns: repeat(auto-fit, minmax(56px, 78px));
     justify-content: space-around;
   }
 
@@ -575,11 +582,11 @@ canvas {
   }
 
   .cans {
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(8, 1fr);
   }
 
   .swatches {
-    grid-template-columns: repeat(10, 1fr);
+    grid-template-columns: repeat(11, 1fr);
   }
 
   .turn {
@@ -611,7 +618,7 @@ canvas {
 
   .ui .tab,
   .ui .tab.on {
-    height: 76px;
+    height: 66px;
     width: 82px;
     padding: 6px 6px 6px 10px;
   }
@@ -621,7 +628,8 @@ canvas {
   }
 
   .tabs {
-    top: 8px;
+    gap: 5px;
+    top: 4px;
   }
 }
 
@@ -635,5 +643,34 @@ canvas {
   .ui .tool {
     width: min(100%, 13.5vh);
     box-sizing: border-box;
+  }
+}
+
+/* An upright telephone: four tabs right across, and the turning buttons up
+   out of their way. */
+@media (max-aspect-ratio: 1/1) and (max-width: 700px) {
+  .tabs {
+    left: 6px;
+    gap: 5px;
+  }
+
+  .ui .tab,
+  .ui .tab.on {
+    width: calc((100vw - 50px) / 4);
+    padding: 6px 4px 16px;
+  }
+
+  .tab b {
+    font-size: 12px;
+  }
+
+  .turn {
+    bottom: calc(38vh + max(18px, env(safe-area-inset-bottom)) + 108px);
+  }
+}
+
+@media (max-height: 480px) {
+  .ui .tool:only-child {
+    width: 58px;
   }
 }
