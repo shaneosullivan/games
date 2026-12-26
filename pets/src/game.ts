@@ -6,6 +6,7 @@ import {
   CAMERA,
   DYES,
   FUR,
+  GROWN,
   type PatternId,
   PLACE,
   SHOP,
@@ -28,6 +29,7 @@ import {type ToolId, TOOLS} from "./tools";
 import {ChallengeCard} from "./ui/challenge";
 import {Gallery, saveButton} from "./ui/gallery";
 import {
+  dogMark,
   dyeCan,
   GLYPH,
   ownCan,
@@ -141,6 +143,7 @@ export class Game {
   private readonly picker = document.createElement("div");
   private readonly work = document.createElement("div");
   private readonly held = document.createElement("div");
+  private readonly growth = document.createElement("div");
   private readonly undoing: HTMLButtonElement;
 
   private slow = 0;
@@ -247,6 +250,19 @@ export class Game {
         this.closer = this.closer > 1.8 ? 1 : this.closer + 0.5;
       }),
     );
+    turn.prepend(
+      button("round", "How big it is", GLYPH.size, () => {
+        this.growth.classList.toggle("hidden");
+        this.sounds.pop();
+      }),
+    );
+    this.growth.className = "growth hidden";
+    GROWN.choices.forEach(({name, by}, i) => {
+      const b = button("grow", name, dogMark, () => this.grow(by));
+      b.style.setProperty("--big", `${22 + i * 8}px`);
+      this.growth.append(b);
+    });
+    turn.append(this.growth);
     this.work.append(side, turn, this.panel.root);
 
     const corner = document.createElement("div");
@@ -341,6 +357,9 @@ export class Game {
     this.panel.root.classList.remove("hidden");
     this.home.classList.remove("hidden");
     this.shop.suds.clear();
+    this.grown = GROWN.choices[GROWN.usual].by;
+    this.growth.classList.add("hidden");
+    this.showGrown();
     this.station = "bath";
     this.tool = this.picked.bath;
     this.yaw = 0.6;
@@ -355,13 +374,55 @@ export class Game {
     dog.joy = 1;
   }
 
+  /** Bigger or smaller than it came in. */
+  private grow(by: number): void {
+    const {dog} = this;
+    if (!dog || by === this.grown) {
+      return;
+    }
+    this.grown = by;
+    dog.joy = 1;
+    this.sparkle(16);
+    this.sounds.pop();
+    // The smaller the dog, the squeakier.
+    this.sounds.woof(dog.breed.build.size * by);
+    this.showGrown();
+  }
+
+  private showGrown(): void {
+    GROWN.choices.forEach(({by}, i) =>
+      this.growth.children[i].classList.toggle("on", by === this.grown),
+    );
+  }
+
+  /** What it is growing or shrinking to. */
+  private grown = 1;
+
+  private growing(dog: Dog, dt: number): void {
+    if (dog.grown === this.grown) {
+      return;
+    }
+    const left = this.grown - dog.grown;
+    dog.resize(
+      Math.abs(left) < 0.002
+        ? this.grown
+        : dog.grown + left * ease(GROWN.speed, dt),
+    );
+    this.measure();
+  }
+
+  /** How far up the bath a small dog has to stand to be seen. */
+  private get step(): number {
+    return Math.max(0, 1 - (this.dog?.grown ?? 1)) * GROWN.step;
+  }
+
   /** How big the dog is, and how much of the screen there is for it. */
   private measure(): void {
     const {dog, stage} = this;
     if (!dog) {
       return;
     }
-    const {size} = dog.breed.build;
+    const {size} = dog;
     let tall = 0;
     let long = 0;
     const pos = dog.groom.geo.attributes.position.array;
@@ -383,6 +444,7 @@ export class Game {
     if (id === this.station || !dog) {
       return;
     }
+    this.growth.classList.add("hidden");
     this.from.copy(dog.group.position);
     this.hop = 0;
     this.station = id;
@@ -412,6 +474,7 @@ export class Game {
   }
 
   private pick(id: ToolId): void {
+    this.growth.classList.add("hidden");
     this.tool = id;
     this.picked[this.station] = id;
     this.sounds.pop();
@@ -572,6 +635,7 @@ export class Game {
         return;
       }
       canvas.setPointerCapture(id);
+      this.growth.classList.add("hidden");
       this.fingers.set(id, {id, x, y});
       if (this.fingers.size > 1) {
         this.stop();
@@ -793,7 +857,7 @@ export class Game {
       this.station === "bath" &&
       (this.tool === "bucket" || !bucket.ready);
     bucket.group.visible = out;
-    const above = STAND.bath + tall;
+    const above = STAND.bath + this.step + tall;
     // The shower gets out of its way.
     // Out of the way of its ears, however tall it is.
     const to = above + (out ? 1.1 : 0.34);
@@ -851,7 +915,7 @@ export class Game {
         this.worked = true;
         dog.groom.remember();
       }
-      const reach = TOOL.sizes[this.size];
+      const reach = TOOL.sizes[this.size] * dog.grown;
       dog.groom.reach(dog.live, this.loose ?? this.hit, reach);
       dog.groom.lather(dt * 0.5);
     }
@@ -931,6 +995,7 @@ export class Game {
     const far = moved.length();
     this.last.copy(hit);
     const tugged = moved.applyQuaternion(turned).clone();
+    tugged.divideScalar(dog.grown);
     this.way.lerp(moved.divideScalar(dt), ease(18, dt));
     const going = this.way.length();
     const way = this.way.clone().normalize();
@@ -940,14 +1005,16 @@ export class Game {
 
     // It minds about its face.
     const face = dog.bones.head.getWorldPosition(new V());
-    const near = face.distanceTo(hit) < 0.17 * dog.frame.h;
+    const near = face.distanceTo(hit) < 0.17 * dog.frame.h * dog.grown;
     if (near && tool !== "hand" && tool !== "brush") {
       dog.squint = 1;
     }
 
     const {groom} = dog;
-    // Water goes everywhere.
-    const reach = TOOL.sizes[this.size] * (tool === "shower" ? 1.4 : 1);
+    // Water goes everywhere. And the camera backs away from a big dog, so that
+    // a tool looks as wide on any size of one.
+    const reach =
+      TOOL.sizes[this.size] * dog.grown * (tool === "shower" ? 1.4 : 1);
     groom.reach(
       dog.live,
       this.loose ?? hit,
@@ -1238,6 +1305,7 @@ export class Game {
       } else if (this.stroke === "wear") {
         this.carryOn();
       }
+      this.growing(dog, dt);
       this.move(dog, dt);
       dog.update(dt, this.stroke === "tool" || this.stroke === "wear");
       if (dog.isShaking) {
@@ -1277,6 +1345,10 @@ export class Game {
     this.yaw += this.turning * TOOL.spin * dt;
     this.hop = Math.min(1, this.hop + dt / 0.85);
     const to = new V(PLACE[this.station], STAND[this.station], 0);
+    if (this.station === "bath") {
+      to.y += this.step;
+    }
+    this.shop.raise(this.step);
     const t = smooth(this.hop);
     dog.group.position.lerpVectors(this.from, to, t);
     dog.group.position.y += Math.sin(this.hop * Math.PI) * 0.75;
@@ -1343,6 +1415,7 @@ export class Game {
       const x = PLACE[this.station];
       const y =
         STAND[this.station] +
+        (bathing ? this.step : 0) +
         spot.mid * (1 + (this.zoom - 1) * 0.3) +
         (bathing ? above * 0.5 - 0.24 : 0) -
         spilt * SUDS.lower;

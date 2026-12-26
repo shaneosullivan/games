@@ -46,6 +46,8 @@ gallery in the repo root.
   off the dog to take it off. The dots change its colour.
 - **Drag beside the dog** to turn it round and look from higher or lower. Pinch
   to go closer, or use the round buttons.
+- **The two little dogs**, by the round buttons, choose how big it is, from tiny
+  to giant. The next dog comes in its own size.
 - **The camera** takes a photograph. **The picture frame** by the sound button
   is the gallery, where they all hang: tap one to see it big, go through them,
   save it or throw it away.

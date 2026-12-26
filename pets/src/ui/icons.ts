@@ -240,7 +240,15 @@ const line = (d: string): string =>
   svg(
     `<path fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`,
   );
+/** A dog from the side, to stand for how big one is. */
+const DOG =
+  "M8 34c6 2 10 6 14 12h30l10-22 6-10 6 9 16 5c2 8-2 13-10 13h-6l-4 14v33H59V68H34v20H23V62c-4-4-6-9-7-14-5-3-8-8-8-14z";
+export const dogMark = svg(`<path fill="currentColor" d="${DOG}"/>`);
+
 export const GLYPH = {
+  size: svg(
+    `<path fill="#fff" d="${DOG}" transform="translate(4 -10)"/><path fill="#ffd12e" stroke="#a800b5" stroke-width="12" paint-order="stroke" stroke-linejoin="round" d="${DOG}" transform="translate(-6 40) scale(.62)"/>`,
+  ),
   home: svg(`<path fill="#fff" d="M50 14l40 36H79v36H59V62H41v24H21V50H10z"/>`),
   undo: line("M36 20L16 40l20 20M18 40h40a20 20 0 0 1 0 40H38"),
   again: line("M78 34A32 32 0 1 0 82 56M80 14v22H58"),

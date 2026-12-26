@@ -72,6 +72,25 @@ export const FUR = {
   bald: 0.16,
 } as const;
 
+/** How big you can have a dog, next to its own size. */
+export const GROWN = {
+  choices: [
+    {name: "Tiny", by: 0.5},
+    {name: "Small", by: 0.75},
+    {name: "Its own size", by: 1},
+    {name: "Big", by: 1.25},
+    // Any more, and an Irish Wolfhound would not fit in the bath.
+    {name: "Giant", by: 1.5},
+  ],
+  /** Which of those it comes in as. */
+  usual: 2,
+  /** How quickly it gets there. */
+  speed: 7,
+  /** The side of the tub would hide a small one, so it has a step to stand on:
+   *  how high, for one that was no size at all. */
+  step: 0.32,
+} as const;
+
 /** Tools: how wide each of the three sizes reaches, and how quickly each one
  *  does what it does. Rates are per second right in the middle of it. */
 export const TOOL = {

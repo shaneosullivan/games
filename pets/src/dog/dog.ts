@@ -52,6 +52,19 @@ export class Dog {
   private yawPace = 0;
   private settled = false;
 
+  /** How big it has been made, next to its own size. */
+  grown = 1;
+
+  /** How big it is, next to a Labrador. */
+  get size(): number {
+    return this.breed.build.size * this.grown;
+  }
+
+  resize(grown: number): void {
+    this.grown = grown;
+    this.group.scale.setScalar(this.size);
+  }
+
   constructor(readonly breed: Breed) {
     this.look = look ??= furLook();
     this.look.uCurl.value = breed.coat.curl;
@@ -115,7 +128,7 @@ export class Dog {
     this.face = new Face(made.frame, breed);
     this.bones.head.add(this.face.head);
     this.bones.jaw.add(this.face.jaw);
-    this.group.scale.setScalar(breed.build.size);
+    this.group.scale.setScalar(this.size);
   }
 
   /** Draws only so many of the layers, spread out over the same depth. */
@@ -350,7 +363,7 @@ export class Dog {
     const {live, facing} = this;
     const {origin: a, direction: w} = ray;
     // A little more than half way from one point to the next.
-    const near = CELL * 0.95 * this.breed.build.size;
+    const near = CELL * 0.95 * this.size;
     let best = -1;
     let first = 1e3;
     for (let i = 0; i < this.groom.count; i++) {

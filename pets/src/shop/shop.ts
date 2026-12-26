@@ -88,6 +88,8 @@ export class Shop {
   private readonly stands: Partial<Record<keyof typeof PLACE, THREE.Group>> =
     {};
   private readonly glass = new THREE.Group();
+  /** For small dogs to stand on in the bath. One unit high, and stretched. */
+  private step = new THREE.Group();
 
   constructor() {
     this.room();
@@ -119,6 +121,12 @@ export class Shop {
     this.glass.add(rim, top);
     this.glass.visible = false;
     this.group.add(this.glass);
+  }
+
+  /** Puts the step in the bath, so high; or takes it out. */
+  raise(high: number): void {
+    this.step.visible = high > 0.005;
+    this.step.scale.y = Math.max(0.01, high);
   }
 
   /** `id` is the table being looked up through, if one is. */
@@ -476,6 +484,12 @@ export class Shop {
     this.bucket.group.position.set(x, 0, 0.05);
     this.group.add(this.suds.mesh, this.bucket.group);
     this.top("bath", t => t.tube([0, -0.012, 0], 0.5, 0.02, 0x9adff5));
+    const s = new Kit().of("paint");
+    s.tube([0, 0.5, 0], 0.4, 1, INK.yellow, 0.36);
+    this.step = s.build();
+    this.step.position.set(x, STAND.bath, 0);
+    this.raise(0);
+    this.group.add(this.step);
 
     // A great big shower head on an arm, over whoever is in the bath.
     const h = new Kit().of("metal");
