@@ -2,6 +2,7 @@ import "./share.css";
 import {lockZoom} from "../core/lockZoom";
 import {always, languageButton, t, write, written} from "../core/words";
 import {copyLink} from "./copy";
+import {NAME_MOST} from "./name";
 import {Show} from "./show";
 
 /**
@@ -18,8 +19,10 @@ const framed = window.parent !== window;
 
 /** The name of the page. */
 let called: [string, string?] = ["Somebody's dog"];
+let nameOnTab = "";
 const retitle = (): void => {
-  document.title = t(...called);
+  const words = t(...called);
+  document.title = nameOnTab ? `${nameOnTab} · ${words}` : words;
 };
 
 const card = document.createElement("div");
@@ -28,6 +31,7 @@ card.innerHTML = `
   ${written("h1", "Fetching the dog…")}
   <figure class="hidden"><img alt="${t("The photograph")}" /></figure>`;
 const title = card.querySelector("h1")!;
+const subtitle = document.createElement("h2");
 const figure = card.querySelector("figure")!;
 const picture = card.querySelector("img")!;
 
@@ -67,9 +71,23 @@ async function open(): Promise<void> {
     );
     return;
   }
-  const {breed} = await show.bring(await answer.arrayBuffer());
-  write(title, framed ? "Your {}!" : "Look at this {}!", breed);
+  const {breed, called: own} = await show.bring(await answer.arrayBuffer());
+  // Anybody can send a file, so it is only ever words, and not many.
+  const name = String(own ?? "")
+    .slice(0, NAME_MOST)
+    .trim();
+  const kind = framed ? "Your {}!" : "Look at this {}!";
+  if (name) {
+    title.after(subtitle);
+    // Its own name stays as it was written, whatever language the rest is in.
+    delete title.dataset.words;
+    title.textContent = name;
+    write(subtitle, kind, breed);
+  } else {
+    write(title, kind, breed);
+  }
   called = ["A {} from Pets", breed];
+  nameOnTab = name;
   retitle();
   card.append(copyLink(location.href));
   play("Make your own dog");

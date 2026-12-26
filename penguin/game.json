@@ -1,5 +1,9 @@
 {
   "title": "Penguin",
   "description": "Slide down a snowy mountain on your tummy. Scoop up the fish, go round the trees, burst through the snowmen, and shoot off the ice at the bottom straight into the sea.",
-  "status": "published"
+  "status": "published",
+  "korean": {
+    "title": "펭귄",
+    "description": "눈 덮인 산을 배로 쭉 미끄러져 내려가요. 물고기를 줍고, 나무를 피하고, 눈사람을 뚫고, 맨 아래 얼음에서 바다로 슝 날아가요."
+  }
 }

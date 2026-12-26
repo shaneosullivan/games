@@ -49,7 +49,7 @@ export function button(
   className: string,
   label: string,
   inside: string,
-  press: () => void,
+  press: (event: MouseEvent) => void,
   /** What goes where there is a `{}` in the label. */
   of = "",
 ): HTMLButtonElement {

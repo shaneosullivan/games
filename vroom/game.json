@@ -1,5 +1,9 @@
 {
   "title": "Vroom",
   "description": "Race a lap, hold it sideways through the corners, then draw a track of your own.",
-  "status": "published"
+  "status": "published",
+  "korean": {
+    "title": "부릉부릉",
+    "description": "한 바퀴 경주하고, 모퉁이에서는 옆으로 쭉 미끄러지고, 나만의 길도 그려 보세요."
+  }
 }

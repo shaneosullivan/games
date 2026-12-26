@@ -50,11 +50,101 @@ body {
   background-repeat: no-repeat;
 }
 
+/* Korean breaks between words, not in the middle of one. */
+html:lang(ko) {
+  word-break: keep-all;
+}
+
+/* ---- the flags ----------------------------------------------------------- */
+
+/* Both sit in the same place, the one in use on top. The other comes out to the
+ * left of it: there is always room there, and a finger is not over it. */
+.languages {
+  --out: -70px;
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+  z-index: 10;
+  width: 56px;
+  height: 56px;
+}
+
+.flag {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(42, 32, 22, 0.35);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform: scale(0.3);
+  visibility: hidden;
+  transition:
+    transform 260ms ease-in,
+    visibility 0s 260ms;
+}
+
+.flag svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.flag.current {
+  z-index: 2;
+  transform: none;
+  visibility: visible;
+  transition: transform 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.flag.current:active {
+  transform: scale(0.9);
+}
+
+.languages.open .flag:not(.current) {
+  transform: translateX(var(--out));
+  visibility: visible;
+  transition: none;
+  animation: flag-out 700ms ease-out;
+}
+
+@keyframes flag-out {
+  0% {
+    transform: scale(0.3);
+  }
+  35% {
+    transform: translateX(calc(var(--out) * 1.35)) scale(1.18, 0.9);
+  }
+  55% {
+    transform: translateX(calc(var(--out) * 0.84)) scale(0.92, 1.08);
+  }
+  75% {
+    transform: translateX(calc(var(--out) * 1.08)) scale(1.04, 0.98);
+  }
+  90% {
+    transform: translateX(calc(var(--out) * 0.97));
+  }
+  100% {
+    transform: translateX(var(--out));
+  }
+}
+
 .hero {
   max-width: 1100px;
   margin: 0 auto;
   padding: clamp(48px, 9vw, 96px) 0 clamp(28px, 5vw, 48px);
   text-align: center;
+}
+
+/* On a phone the title reaches the corner that the flags are in. */
+@media (max-width: 640px) {
+  .hero {
+    padding-top: calc(84px + env(safe-area-inset-top));
+  }
 }
 
 /*
@@ -294,6 +384,9 @@ footer {
   .card:hover,
   .card:focus-within {
     transform: none;
+  }
+  .languages.open .flag:not(.current) {
+    animation: none;
   }
   /* The rainbow and the word "Loading" still say it, standing still. */
   .card.loading::before {

@@ -17,7 +17,9 @@ class Grid {
   ) {}
 
   private key(x: number, y: number, z: number): number {
-    return (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
+    // A small whole number, which a Map finds many times faster than a big one.
+    // It comes round again every 128 cells: then there is only more to look at.
+    return ((x & 127) << 14) | ((y & 127) << 7) | (z & 127);
   }
 
   add(i: number): void {
@@ -36,20 +38,32 @@ class Grid {
   /** The nearest there is, looking `far` cells away at most; or -1. */
   near(p: THREE.Vector3, far = 1): number {
     const {at, size} = this;
-    const [x, y, z] = [p.x, p.y, p.z].map(v => Math.floor(v / size));
+    const x = Math.floor(p.x / size);
+    const y = Math.floor(p.y / size);
+    const z = Math.floor(p.z / size);
     let best = -1;
     let least = Infinity;
-    for (let i = -far; i <= far; i++) {
-      for (let j = -far; j <= far; j++) {
-        for (let k = -far; k <= far; k++) {
-          for (const n of this.cells.get(this.key(x + i, y + j, z + k)) ?? []) {
-            const d =
-              (at[n * 3] - p.x) ** 2 +
-              (at[n * 3 + 1] - p.y) ** 2 +
-              (at[n * 3 + 2] - p.z) ** 2;
-            if (d < least) {
-              least = d;
-              best = n;
+    // Outward, a layer of cells at a time, until nothing further out could be
+    // any nearer. That is usually at once.
+    for (let r = 0; r <= far && least > ((r - 1) * size) ** 2; r++) {
+      for (let i = -r; i <= r; i++) {
+        for (let j = -r; j <= r; j++) {
+          // Only the outside of the block: the rest has been looked at.
+          const rim = Math.abs(i) === r || Math.abs(j) === r;
+          for (let k = -r; k <= r; k += rim || r === 0 ? 1 : r * 2) {
+            const cell = this.cells.get(this.key(x + i, y + j, z + k));
+            if (!cell) {
+              continue;
+            }
+            for (const n of cell) {
+              const d =
+                (at[n * 3] - p.x) ** 2 +
+                (at[n * 3 + 1] - p.y) ** 2 +
+                (at[n * 3 + 2] - p.z) ** 2;
+              if (d < least) {
+                least = d;
+                best = n;
+              }
             }
           }
         }

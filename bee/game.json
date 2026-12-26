@@ -1,5 +1,9 @@
 {
   "title": "Bee Quest",
   "description": "Found a hive, feed the brood, see off a wasp, fetch the honey home past a bear, hop a river of frogs and net the ants.",
-  "status": "published"
+  "status": "published",
+  "korean": {
+    "title": "꿀벌 모험",
+    "description": "벌집을 짓고, 아기 벌들을 돌보고, 말벌을 쫓아내요. 곰을 피해 꿀을 집으로 가져오고, 개구리가 사는 강을 건너고, 개미도 잡아 보세요."
+  }
 }

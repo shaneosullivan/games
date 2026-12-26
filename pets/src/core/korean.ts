@@ -132,6 +132,15 @@ export const KOREAN: Readonly<Record<string, string>> = {
 
   // Sharing
   Share: "공유하기",
+  "What is your dog called?": "강아지 이름이 뭐예요?",
+  "Use your dog's name, not your own: anyone with the link can see it. Or leave it empty.":
+    "내 이름 말고 강아지 이름을 써 주세요. 링크가 있으면 누구나 볼 수 있어요. 안 써도 괜찮아요.",
+  "Go back": "돌아가기",
+  "My pictures": "내 사진",
+  Shared: "공유한 강아지",
+  "Nothing shared yet!": "아직 공유한 강아지가 없어요!",
+  "Take a picture of your dog and press Share.":
+    "강아지 사진을 찍고 ‘공유하기’를 눌러 보세요.",
   "Sharing…": "공유하는 중…",
   "Try again": "다시 해 보기",
   "Sharing is not working just now. Your picture is safe in My dogs.":

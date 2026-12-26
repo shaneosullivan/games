@@ -1,5 +1,9 @@
 {
   "title": "Froggy jumping",
   "description": "Be a frog and hop from island to island across a lake. Hold to jump further, leap through the hoops and the flies for points, and bounce off the red toadstools.",
-  "status": "published"
+  "status": "published",
+  "korean": {
+    "title": "폴짝폴짝 개구리",
+    "description": "개구리가 되어 호수의 섬에서 섬으로 폴짝폴짝 뛰어요. 오래 누르면 더 멀리 뛰어요. 고리와 파리를 지나 점수를 얻고, 빨간 버섯에서 통통 튀어 보세요."
+  }
 }

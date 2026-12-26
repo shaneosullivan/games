@@ -1,4 +1,4 @@
-import type {Album, Photo} from "../core/album";
+import type {Album, Photo, Shared} from "../core/album";
 import {t, write, written} from "../core/words";
 import {GLYPH} from "./icons";
 import {button, wordButton} from "./panel";
@@ -20,11 +20,23 @@ interface GalleryEvents {
   tap: () => void;
   /** A picture was thrown away. */
   changed: () => void;
+  /** A shared one is to be looked at. */
+  visit: (id: string) => void;
 }
 
-/** A room with every photograph up on the wall. Tap one to walk up to it. */
+type Side = "taken" | "shared";
+
+const TITLES: Record<Side, string> = {
+  taken: "My pictures",
+  shared: "Shared",
+};
+
+/** A room with every photograph up on the wall, and another with those that
+ *  were shared. Tap one to walk up to it. */
 export class Gallery {
   readonly root = document.createElement("div");
+  private readonly tabs = {} as Record<Side, HTMLButtonElement>;
+  private side: Side = "taken";
   private readonly wall = document.createElement("div");
   private readonly close: HTMLButtonElement;
   /** The one being looked at. */
@@ -47,7 +59,19 @@ export class Gallery {
         this.wall.replaceChildren();
       }
     });
-    this.root.append(title, this.wall, this.close);
+    const tabs = document.createElement("div");
+    tabs.className = "sides";
+    for (const side of ["taken", "shared"] as const) {
+      const tab = wordButton("side-tab", TITLES[side], () => {
+        on.tap();
+        this.side = side;
+        this.wall.scrollTop = 0;
+        this.fill();
+      });
+      this.tabs[side] = tab;
+      tabs.append(tab);
+    }
+    this.root.append(title, tabs, this.wall, this.close);
   }
 
   get isOpen(): boolean {
@@ -62,6 +86,13 @@ export class Gallery {
   }
 
   private fill(): void {
+    for (const side of ["taken", "shared"] as const) {
+      this.tabs[side].classList.toggle("on", side === this.side);
+    }
+    if (this.side === "shared") {
+      this.fillShared();
+      return;
+    }
     const {photos} = this.album;
     this.wall.classList.toggle("empty", photos.length === 0);
     if (photos.length === 0) {
@@ -82,6 +113,40 @@ export class Gallery {
         return b;
       }),
     );
+  }
+
+  private fillShared(): void {
+    const {shared} = this.album;
+    this.wall.classList.toggle("empty", shared.length === 0);
+    if (shared.length === 0) {
+      this.wall.innerHTML = `<p>${written("bdi", "Nothing shared yet!")}<span>${GLYPH.camera}</span>${written("bdi", "Take a picture of your dog and press Share.")}</p>`;
+      return;
+    }
+    this.wall.replaceChildren(
+      ...shared.map(one => {
+        const b = button("framed", one.name, "", () => {
+          this.on.tap();
+          this.on.visit(one.id);
+        });
+        const img = document.createElement("img");
+        img.alt = "";
+        img.src = one.small;
+        b.append(img, this.caption(one));
+        return b;
+      }),
+    );
+  }
+
+  /** What it was called, or what kind it is. */
+  private caption({called, name}: Shared): HTMLElement {
+    const label = document.createElement("b");
+    if (called) {
+      // Somebody's own word, so it is not changed into Korean.
+      label.textContent = called;
+    } else {
+      write(label, name);
+    }
+    return label;
   }
 
   private back(): void {

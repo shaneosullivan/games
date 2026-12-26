@@ -6,7 +6,14 @@ import {Face} from "./face";
 import {type FurLook, furLook, furMaterial, furShadow} from "./fur";
 import {Groom} from "./groom";
 import {type Ring, Ropes} from "./ropes";
-import {type Bone, BONES, CELL, type Frame, sculpt} from "./sculpt";
+import {
+  type Bone,
+  BONES,
+  type Carved,
+  CELL,
+  type Frame,
+  sculpt,
+} from "./sculpt";
 
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 
@@ -110,12 +117,15 @@ export class Dog {
     this.group.scale.setScalar(this.size);
   }
 
-  constructor(readonly breed: Breed) {
+  constructor(
+    readonly breed: Breed,
+    carved?: Carved,
+  ) {
     this.look = look ??= furLook();
     this.look.uCurl.value = breed.coat.curl;
     this.look.uDrape.value = breed.coat.drape;
     this.look.uCords.value = breed.coat.cords ?? 0;
-    const made = sculpt(breed.build);
+    const made = sculpt(breed.build, carved);
     this.frame = made.frame;
     this.groom = new Groom(made.geo, made, breed);
     const n = this.groom.count;
@@ -160,6 +170,9 @@ export class Dog {
     this.bones.jaw.add(this.face.jaw);
     this.group.scale.setScalar(this.size);
   }
+
+  /** By whoever is grooming it, if they said. */
+  called = "";
 
   /** Draws only so many of the layers, spread out over the same depth. */
   setLayers(layers: number): void {

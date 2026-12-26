@@ -1,5 +1,9 @@
 {
   "title": "Monkey adventures",
   "description": "Swing from vine to vine through the jungle, climb the trees, and get home.",
-  "status": "published"
+  "status": "published",
+  "korean": {
+    "title": "원숭이 모험",
+    "description": "덩굴에서 덩굴로 정글을 휙휙 날아다니고, 나무에 올라가고, 집까지 가요."
+  }
 }

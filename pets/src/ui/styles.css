@@ -399,8 +399,10 @@ canvas {
 .front {
   position: absolute;
   inset: auto 0 max(7vh, env(safe-area-inset-bottom));
-  display: grid;
-  justify-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px;
 }
 
 .ui .big {
@@ -474,6 +476,58 @@ canvas {
 .ui .card:active {
   transform: translateY(4px);
   box-shadow: 0 2px 0 var(--deep);
+}
+
+/* The one that was picked, on its way: its picture wags, and paws go by. */
+.picker.calling .card:not(.coming) {
+  opacity: 0.45;
+}
+
+.ui .card.coming {
+  position: relative;
+  z-index: 1;
+  background: #ffd166;
+  animation: pick 0.3s ease-out;
+}
+
+.coming img {
+  animation: wag 0.34s ease-in-out infinite alternate;
+  transform-origin: 50% 100%;
+}
+
+.card.coming::after {
+  content: "🐾";
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  font-size: clamp(20px, 4vmin, 34px);
+  animation: trot 0.7s steps(4) infinite;
+}
+
+@keyframes pick {
+  40% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes wag {
+  from {
+    transform: rotate(-7deg) scale(1.06);
+  }
+
+  to {
+    transform: rotate(7deg) scale(1.06) translateY(-4%);
+  }
+}
+
+@keyframes trot {
+  from {
+    transform: translateX(-190%) rotate(70deg);
+  }
+
+  to {
+    transform: translateX(90%) rotate(70deg);
+  }
 }
 
 .card img {
@@ -558,6 +612,48 @@ canvas {
   flex-wrap: wrap;
   justify-content: center;
   gap: 20px;
+}
+
+/* Up at the top, since the tablet's keys come up over the bottom. */
+.photo.naming {
+  place-content: start center;
+  gap: 14px;
+  padding-top: max(18px, env(safe-area-inset-top));
+}
+
+.photo.naming img {
+  width: min(46vw, calc((100vh - 200px) * 0.5), 360px);
+  border-width: 10px;
+  border-bottom-width: 26px;
+}
+
+.photo form,
+.photo label {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.photo label {
+  color: #fff;
+  font-size: clamp(20px, 3.4vmin, 32px);
+  font-weight: 900;
+}
+
+.photo input {
+  box-sizing: border-box;
+  width: min(80vw, 420px);
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 40px;
+  background: #fff;
+  color: #5d1f69;
+  font: inherit;
+  font-size: clamp(22px, 3.4vmin, 30px);
+  text-align: center;
+  /* Without these an iPad will not let anything be written. */
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .photo p {
@@ -719,7 +815,7 @@ canvas {
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   pointer-events: auto;
   background:
     repeating-linear-gradient(
@@ -743,6 +839,27 @@ canvas {
   font-weight: 900;
   text-align: center;
   text-shadow: 0 4px 0 #0b6ea5;
+}
+
+.sides {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 16px 0;
+}
+
+.ui .side-tab {
+  padding: 11px 24px 13px;
+  border-radius: 40px;
+  background: #0b6ea5;
+  font-size: clamp(17px, 2.6vmin, 24px);
+  font-weight: 900;
+}
+
+.ui .side-tab.on {
+  background: #ffd12e;
+  color: #5d1f69;
+  box-shadow: 0 5px 0 #d9a400;
 }
 
 .ui .shut {

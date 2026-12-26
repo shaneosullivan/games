@@ -1,5 +1,9 @@
 {
   "title": "Pets",
   "description": "You run the dog groomer's! Wash, snip, fluff, dye and dress up sixteen kinds of dog.",
-  "status": "development"
+  "status": "development",
+  "korean": {
+    "title": "펫츠",
+    "description": "강아지 미용실의 주인이 되어 보세요! 열여섯 종류의 강아지를 씻기고, 자르고, 말리고, 물들이고, 예쁘게 꾸며 줘요."
+  }
 }

@@ -48,14 +48,18 @@ gallery in the repo root.
   to go closer, or use the round buttons.
 - **Share**, under a photograph, puts the picture and the dog itself where a link
   can find them, and shows the page the link goes to: the dog going round on a
-  table, the photograph, and a button that copies the link.
+  table, the photograph, and a button that copies the link. The dog can be given
+  a name first, which goes on that page.
 - **한글** turns all the writing into Korean, and **ABC** turns it back. It starts
   in whichever the tablet is in, and remembers what was chosen.
 - **The two little dogs**, by the round buttons, choose how big it is, from tiny
   to giant. The next dog comes in its own size.
 - **The camera** takes a photograph. **The picture frame** by the sound button
   is the gallery, where they all hang: tap one to see it big, go through them,
-  save it or throw it away.
+  save it or throw it away. **My dogs** on the street goes there too. Its second
+  tab has the dogs that were shared from this tablet, each of which opens its
+  page.
+- **A calm tune** plays in the shop. The sound button turns it off with the rest.
 - The arrow pointing back undoes the last thing; the one going round starts the
   dog again.
 
@@ -84,7 +88,9 @@ src/
   dog/
     shapes.ts        the lumps a dog is made of
     breeds.ts        what is different about each breed
-    sculpt.ts        joins the lumps into one skin, with bones in it
+    carve.ts         joins the lumps into one skin, with bones in it
+    carver.ts        has that done by a worker, ahead of time
+    sculpt.ts        makes what was carved into something `three` can draw
     fur.ts           the shader that draws the coat
     ropes.ts         the ropes of a Hungarian sheepdog, which has those as well
     groom.ts         how long, wet, soapy, muddy and dyed each bit of it is
@@ -102,7 +108,7 @@ src/
   shop/suds.ts       the foam on the bath
   share/             sharing a dog: see below
   ui/                the purple board, its paper-cut icons and the stylesheet
-  core/              sounds, the photograph album, and the zoom lock
+  core/              sounds, the tune, the writing, the photograph album, and the zoom lock
   assets/dogs/       a portrait of each breed, for choosing from
 ```
 
@@ -114,8 +120,10 @@ picture with an anisotropic Kuwahara filter: every dot takes the colour of the
 plainest of four dabs around it, stretched along whichever way the picture runs
 there. It is what turns hair into brush strokes, so judge fur with it on.
 
-**A dog** is sculpted from a list of lumps when it is chosen, in about half a
-second. Nothing is loaded. All of its coat is kept per point of its skin, in
+**A dog** is sculpted from a list of lumps. That is the slowest thing in the
+game, so a worker does it (`dog/carver.ts`), and carves the rest of the breeds
+while nobody is waiting. The card that was picked wags until its dog is ready.
+Without a worker it is done when the dog is chosen. Nothing is loaded. All of its coat is kept per point of its skin, in
 `groom.ts`, which is why every tool works anywhere on every breed.
 
 **A shared dog** is a `.glb` with its bones, its clothes and all that is known
@@ -124,8 +132,8 @@ about each hair (`share/pack.ts`), and `dog.html` grows the fur back on it
 breed never spoils a dog that has been shared; but changing what a hair carries
 in `fur.ts` might, so old files have to go on working. The page is a second build
 (`vite build --mode dog`), since a single file can only hold one. Whoever shares
-is a random id kept in `localStorage` under `chofter.user`, and no name goes
-with it. The server half is in `/api`: see
+is a random id kept in `localStorage` under `chofter.user`. The only name
+that goes with it is the dog's, if it was given one (`About.called`). The server half is in `/api`: see
 [site/README.md](../site/README.md#sharing).
 
 **Hair swings.** Each point's hair is a weight on a spring (`Groom.swing`),
@@ -146,3 +154,6 @@ whatever they were dropped on and go round that.
 
 The portraits are pictures of the game's own dogs. If a breed changes to look
 at, its portrait wants taking again.
+
+**The tune** is our own. `music/calm.py` plays it into `src/assets/calm.mp3`; the
+command is at the top of it. It needs numpy and ffmpeg.

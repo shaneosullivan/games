@@ -1,5 +1,9 @@
 {
   "title": "Complicated Course 🐈‍⬛",
   "description": "Pick your cat and get it across the house to its dinner. There are five floors to cross: jump the bed, sneak over the puppy, tiptoe past somebody sleeping, cool the lava, run from a cucumber and ride the flying books. Look for the secret passages, and mind your nine lives!",
-  "status": "published"
+  "status": "published",
+  "korean": {
+    "title": "복잡한 코스 🐈‍⬛",
+    "description": "고양이를 골라 집을 가로질러 밥 먹으러 가요. 모두 5층이에요! 침대에서 폴짝 뛰고, 강아지 위로 살금살금 지나고, 자는 사람 옆은 조용조용, 용암은 식히고, 오이한테서 도망치고, 날아다니는 책도 타요. 비밀 통로도 찾아보고, 아홉 개의 목숨을 잘 지켜요!"
+  }
 }

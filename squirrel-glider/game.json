@@ -1,5 +1,9 @@
 {
   "title": "Squirrel Glider",
   "description": "Jump off an enormous cliff as a flying squirrel and glide the whole length of a mountain valley. Pull back to slow right down, push forward to dive, and lean to turn. Follow the floating acorns through the glowing arches, ride the rising air by the walls, and land in the big red net at the end.",
-  "status": "published"
+  "status": "published",
+  "korean": {
+    "title": "하늘다람쥐",
+    "description": "하늘다람쥐가 되어 아주 높은 절벽에서 뛰어내려 산골짜기를 끝까지 날아가요. 뒤로 당기면 느려지고, 앞으로 밀면 쌩 내려가고, 기울이면 방향이 바뀌어요. 떠 있는 도토리를 따라 빛나는 문을 지나고, 벽 옆에서 올라오는 바람을 타고, 끝에 있는 커다란 빨간 그물에 내려앉아요."
+  }
 }

@@ -18,8 +18,11 @@ import {
   TOOL,
 } from "./config";
 import {Album} from "./core/album";
+import {Music} from "./core/music";
 import {Sounds} from "./core/sounds";
 import {type Breed, BREEDS} from "./dog/breeds";
+import {Carver} from "./dog/carver";
+import type {Carved} from "./dog/carve";
 import {Dog} from "./dog/dog";
 import {SOAP, WET} from "./dog/groom";
 import {Wardrobe, WEAR, type WearId, type Worn} from "./dog/wear";
@@ -40,6 +43,7 @@ import {
 } from "./ui/icons";
 import {button, Panel, wordButton} from "./ui/panel";
 import {pack, send} from "./share/pack";
+import {NAME_MOST} from "./share/name";
 import {userId} from "./share/user";
 
 const V = THREE.Vector3;
@@ -76,6 +80,7 @@ export class Game {
   readonly shop = new Shop();
   readonly motes = new Motes();
   readonly sounds = new Sounds();
+  readonly music = new Music();
   dog: Dog | null = null;
   wardrobe: Wardrobe | null = null;
 
@@ -133,6 +138,7 @@ export class Game {
   private readonly gallery = new Gallery(this.album, {
     tap: () => this.sounds.pop(),
     changed: () => this.hangPhotos(),
+    visit: id => this.showShared(id),
   });
   private readonly challenge = new ChallengeCard({
     tap: () => {
@@ -164,6 +170,7 @@ export class Game {
     this.front.className = "front";
     this.front.append(
       wordButton("big", "Open the shop!", () => this.enter(), "Open the shop"),
+      wordButton("big quiet", "My dogs", () => this.visitGallery()),
     );
 
     this.picker.className = "picker hidden";
@@ -178,7 +185,7 @@ export class Game {
           "card",
           breed.name,
           `<img alt="" src="${src}" />${written("span", breed.name)}`,
-          () => this.welcome(breed),
+          event => this.call(breed, event.currentTarget as HTMLElement),
         ),
       );
     }
@@ -273,6 +280,7 @@ export class Game {
     const sound = new SoundButton({
       onToggle: muted => {
         this.sounds.mute(muted);
+        this.music.mute(muted);
         callSound();
       },
       className: "round",
@@ -355,10 +363,32 @@ export class Game {
     this.picker.classList.remove("hidden");
   }
 
+  /** Dogs, being got ready in the back. */
+  private readonly carver = new Carver(BREEDS);
+
+  /** Whoever was picked is so pleased about it that its picture cannot keep
+   *  still until it gets here. */
+  private async call(breed: Breed, card: HTMLElement): Promise<void> {
+    if (this.picker.classList.contains("calling")) {
+      return;
+    }
+    this.sounds.pop();
+    this.picker.classList.add("calling");
+    card.classList.add("coming");
+    const drawn = new Promise(resolve =>
+      // Once round for the card to be drawn like that, before anything heavy.
+      requestAnimationFrame(() => window.setTimeout(resolve, 40)),
+    );
+    const [carved] = await Promise.all([this.carver.take(breed), drawn]);
+    this.welcome(breed, carved);
+    this.picker.classList.remove("calling");
+    card.classList.remove("coming");
+  }
+
   /** In it comes, straight off the street and in need of a bath. */
-  welcome(breed: Breed): void {
+  welcome(breed: Breed, carved?: Carved): void {
     this.dog?.dispose();
-    const dog = new Dog(breed);
+    const dog = new Dog(breed, carved);
     this.dog = dog;
     this.wardrobe = new Wardrobe(dog);
     dog.setLayers(FUR.layers[this.level]);
@@ -598,12 +628,13 @@ export class Game {
       return c.toDataURL("image/jpeg", quality);
     };
     const big = take(ALBUM.big, 0.9);
-    this.album.add(dog.breed.name, take(ALBUM.small, 0.82), big);
+    const small = take(ALBUM.small, 0.82);
+    this.album.add(dog.breed.name, small, big);
     this.hangPhotos();
-    this.showPhoto(big, dog.breed.name);
+    this.showPhoto(big, small, dog.breed.name);
   }
 
-  private showPhoto(src: string, name: string): void {
+  private showPhoto(src: string, small: string, name: string): void {
     const box = document.createElement("div");
     box.className = "photo";
     const img = document.createElement("img");
@@ -636,7 +667,7 @@ export class Game {
       row.append(save);
     }
     const share = wordButton("big share", "Share", () =>
-      this.share(src, share),
+      this.askName(box, row, src, small),
     );
     row.children[0].after(share);
     box.append(img, row);
@@ -644,36 +675,94 @@ export class Game {
     this.sounds.chime();
   }
 
-  /** Puts the photograph and the dog itself where a link can find them, and
-   *  shows the page that the link goes to. */
-  private async share(photo: string, press: HTMLButtonElement): Promise<void> {
+  /** What it is called goes with it, if it is called anything. The picture
+   *  moves up, out of the way of the tablet's keys. */
+  private askName(
+    box: HTMLElement,
+    row: HTMLElement,
+    photo: string,
+    small: string,
+  ): void {
     const {dog} = this;
     if (!dog) {
       return;
     }
-    const words = press.closest(".photo")!;
-    words.querySelector("p")?.remove();
+    this.sounds.pop();
+    const form = document.createElement("form");
+    const ask = document.createElement("label");
+    const words = document.createElement("span");
+    write(words, "What is your dog called?");
+    const input = document.createElement("input");
+    input.maxLength = NAME_MOST;
+    input.autocomplete = "off";
+    input.enterKeyHint = "done";
+    input.value = dog.called;
+    ask.append(words, input);
+    const hint = document.createElement("p");
+    write(
+      hint,
+      "Use your dog's name, not your own: anyone with the link can see it. Or leave it empty.",
+    );
+    const buttons = document.createElement("div");
+    const press = wordButton("big share", "Share", () => {});
+    press.type = "submit";
+    const back = wordButton("big quiet", "Go back", () => {
+      this.sounds.pop();
+      form.replaceWith(row);
+      box.classList.remove("naming");
+    });
+    back.type = "button";
+    buttons.append(press, back);
+    form.append(ask, hint, buttons);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      input.blur();
+      dog.called = input.value.trim();
+      this.share(photo, small, press, hint).then(did => {
+        if (did) {
+          form.replaceWith(row);
+          box.classList.remove("naming");
+        }
+      });
+    });
+    row.replaceWith(form);
+    box.classList.add("naming");
+  }
+
+  /** Puts the photograph and the dog itself where a link can find them, and
+   *  shows the page that the link goes to. */
+  private async share(
+    photo: string,
+    small: string,
+    press: HTMLButtonElement,
+    hint: HTMLElement,
+  ): Promise<boolean> {
+    const {dog} = this;
+    if (!dog || press.disabled) {
+      return false;
+    }
     this.sounds.pop();
     press.disabled = true;
     write(press, "Sharing…");
     try {
-      const id = await send(photo, await pack(dog), userId());
+      const {called, breed} = dog;
+      const id = await send(photo, await pack(dog, called), userId());
+      this.album.share({id, name: breed.name, called, small, at: Date.now()});
       // Unless it was not waited for.
       if (press.isConnected) {
         this.showShared(id);
       }
-      write(press, "Share");
+      return true;
     } catch (error) {
       console.warn(error);
       write(press, "Try again");
-      const p = document.createElement("p");
       write(
-        p,
+        hint,
         "Sharing is not working just now. Your picture is safe in My dogs.",
       );
-      press.parentElement!.before(p);
+      press.disabled = false;
+      return false;
     }
-    press.disabled = false;
   }
 
   /** The real page, in a frame, so that the dog in the shop is still there

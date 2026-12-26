@@ -1,5 +1,9 @@
 {
   "title": "Whale",
   "description": "Swim a coral reef as a beluga whale. Eat the fish, dodge the drifting plastic, and come up for air — hold the climb and you breach clean out of the water. Find the shipwreck, and the black hole in the sea floor where the light gives out and you have to hunt by sonar.",
-  "status": "published"
+  "status": "published",
+  "korean": {
+    "title": "고래",
+    "description": "흰고래가 되어 산호초를 헤엄쳐요. 물고기를 먹고, 떠다니는 플라스틱을 피하고, 숨 쉬러 올라와요. 계속 위로 올라가면 물 밖으로 높이 뛰어올라요! 가라앉은 배도 찾고, 바다 밑 깜깜한 구멍에서는 소리로 길을 찾아 사냥해요."
+  }
 }

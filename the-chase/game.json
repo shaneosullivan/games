@@ -1,5 +1,9 @@
 {
   "title": "The Chase",
   "description": "Be a hare with three Irish wolfhounds after you. Hold on to stay at a gallop, jump the logs and the boulders, run through the hollow ones, go round the trees, and get home to the burrow at the far end of the wood.",
-  "status": "published"
+  "status": "published",
+  "korean": {
+    "title": "쫓고 쫓기기",
+    "description": "아이리시 울프하운드 세 마리에게 쫓기는 산토끼가 되어 보세요. 꾹 누르면 계속 빨리 달려요. 통나무와 바위를 뛰어넘고, 속이 빈 통나무 속을 지나고, 나무를 피해서 숲 끝에 있는 굴집까지 가요."
+  }
 }

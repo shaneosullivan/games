@@ -1,5 +1,9 @@
 {
   "title": "Eat em up",
   "description": "Be a hungry caterpillar in a friendly forest. Eat leaves, flowers, berries, fruit and grass, climb the trees for the fruit on the branches, and grow until you turn into a butterfly.",
-  "status": "published"
+  "status": "published",
+  "korean": {
+    "title": "냠냠 애벌레",
+    "description": "다정한 숲속의 배고픈 애벌레가 되어 보세요. 나뭇잎, 꽃, 열매, 과일, 풀을 냠냠 먹고, 나무에 올라가 가지에 달린 과일도 따 먹어요. 쑥쑥 자라면 나비가 돼요."
+  }
 }

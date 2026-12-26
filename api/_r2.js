@@ -7,9 +7,10 @@ import crypto from "node:crypto";
  * so there is nowhere for Amazon's library to come from.
  *
  * Needs R2_ENDPOINT, R2_ACCESS_KEY_ID and R2_SECRET. The bucket is whatever
- * comes after the slash in the endpoint, which is how Cloudflare shows it; if
- * nothing does, R2_BUCKET has to say.
+ * comes after the slash in the endpoint, which is how Cloudflare shows it in
+ * some places and not in others; or else R2_BUCKET; or else ours.
  */
+const BUCKET = "chofter-games";
 
 /** Something is missing from the settings, which only a grown-up can fix. */
 export class NotSetUp extends Error {}
@@ -21,12 +22,8 @@ function settings() {
   }
   const where = R2_ENDPOINT.trim();
   const url = new URL(where.includes("://") ? where : `https://${where}`);
-  const bucket = url.pathname.replace(/^\/+|\/+$/g, "") || R2_BUCKET?.trim();
-  if (!bucket) {
-    throw new NotSetUp(
-      "No bucket: put it at the end of R2_ENDPOINT, or in R2_BUCKET",
-    );
-  }
+  const bucket =
+    url.pathname.replace(/^\/+|\/+$/g, "") || R2_BUCKET?.trim() || BUCKET;
   return {
     origin: url.origin,
     host: url.host,

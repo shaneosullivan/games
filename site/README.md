@@ -219,9 +219,21 @@ script that writes to `dist/`. Then:
   {"title": "Bee", "description": "Fly a bee, found a hive."}
   ```
 
+- **In Korean**: give `game.json` a `korean` with a `title` and `description` of
+  its own, for when the Korean flag is chosen. Without them the card stays in English.
+
 **Build your game with relative asset URLs.** Games are served from a sub-path
 (`/games/<name>/`), not the domain root, so absolute `/assets/…` paths break.
 In Vite that means `base: './'`.
+
+## Korean or English
+
+The round flag in the corner of the front page is the language it is in. Tap it
+and the other flag bounces out from behind; tap that one to change over. Both
+languages are in the page: `written()` in `build.mjs` puts the Korean in a
+`data-ko` beside the English, and the `LANGUAGE` script swaps them. The choice is
+kept as `chofter.language`, and the games go by that as well. Until somebody
+chooses, it is whatever the tablet is in.
 
 ## Sharing
 
@@ -241,7 +253,8 @@ Vercel:
 - `R2_ENDPOINT`, as Cloudflare shows it, with the bucket's name on the end:
   `https://<account>.r2.cloudflarestorage.com/<bucket>`
 - `R2_ACCESS_KEY_ID` and `R2_SECRET`, of a token that can read and write objects
-- `R2_BUCKET`, only if the bucket's name is not on the end of the endpoint
+- `R2_BUCKET`, only if it is not `chofter-games` and is not on the end of the
+  endpoint either
 
 Without them the game says that sharing is not working just now, and the reason
 is in Vercel's log. Anybody can call `POST /api/share`: it only takes things

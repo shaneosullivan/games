@@ -188,6 +188,8 @@ function discoverGames() {
         pkg,
         title: meta.title ?? titleCase(name),
         description: meta.description ?? pkg?.description ?? "",
+        // The same two in Korean. A game without them is shown in English.
+        korean: meta.korean ?? {},
         // A game is "development" until its game.json says "published"; that
         // decides which section of the gallery it lands in. Anything unexpected
         // is treated as still in development, which is the safe way to be wrong.
@@ -362,6 +364,13 @@ const escapeHtml = s =>
       ],
   );
 
+/**
+ * A piece of writing on the front page, in English with the Korean kept beside
+ * it for LANGUAGE to swap in. Without any Korean it stays as it is.
+ */
+const written = (tag, english, korean) =>
+  `<${tag}${korean ? ` data-ko="${escapeHtml(korean)}"` : ""}>${escapeHtml(english)}</${tag.split(" ")[0]}>`;
+
 /** Stable pleasant hue per game, so card-less games still look deliberate. */
 function hueFor(name) {
   let h = 0;
@@ -383,10 +392,10 @@ function renderCard(game) {
         <a href="${href}">
           ${art}
           <div class="card-body">
-            <h2>${escapeHtml(game.title)}</h2>
-            ${game.description ? `<p>${escapeHtml(game.description)}</p>` : ""}
+            ${written("h2", game.title, game.korean.title)}
+            ${game.description ? written("p", game.description, game.korean.description) : ""}
           </div>
-          <span class="card-play"><span class="card-play-word">Play</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l6 5-6 5z"/></svg></span>
+          <span class="card-play">${written(`span class="card-play-word"`, "Play", "놀기")}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l6 5-6 5z"/></svg></span>
         </a>
       </li>`;
 }
@@ -731,7 +740,7 @@ const UPDATE_WATCH = `      (function () {
 
         banner.addEventListener('click', function () {
           banner.classList.add('taken');
-          banner.querySelector('span').textContent = 'Updating…';
+          say(banner.querySelector('span'), 'Updating…', '바꾸는 중…');
           // The reload happens either way: a cache API that never settles must
           // not leave the banner stuck on "Updating…".
           var reloaded = false;
@@ -756,6 +765,88 @@ const UPDATE_WATCH = `      (function () {
         });
       })();`;
 
+/** The two flags, cut round by the stylesheet. */
+const FLAGS = {
+  en: `<svg viewBox="15 0 30 30" aria-hidden="true"><clipPath id="cross"><path d="M30 15h30v15zv15H0zH0V15zV0h30z"/></clipPath><path fill="#012169" d="M0 0h60v30H0z"/><path stroke="#fff" stroke-width="6" d="m0 0 60 30m0-30L0 30"/><path stroke="#c8102e" stroke-width="4" clip-path="url(#cross)" d="m0 0 60 30m0-30L0 30"/><path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/><path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60"/></svg>`,
+  // Zoomed out a little from its real height, or the bars at the corners, which
+  // are part of what it says, would be cut off by the circle.
+  ko: `<svg viewBox="-29 -29 58 58" aria-hidden="true"><path fill="#fff" d="M-29-29h58v58h-58z"/><g transform="rotate(-56.31)"><path stroke="#000" stroke-width="2" d="M-6-26H6M-6-22H6M-6-18H6M-6 18H6M-6 22H6M-6 26H6"/><path stroke="#fff" d="M0 17v10"/><circle r="12" fill="#cd2e3a"/><path fill="#0047a0" d="M0-12A6 6 0 0 0 0 0a6 6 0 0 1 0 12A12 12 0 0 1 0-12z"/></g><g transform="rotate(-123.69)"><path stroke="#000" stroke-width="2" d="M-6-26H6M-6-22H6M-6-18H6M-6 18H6M-6 22H6M-6 26H6"/><path stroke="#fff" d="M0-23.5v3M0 17v3.5M0 23.5v3"/></g></svg>`,
+};
+
+/**
+ * Korean or English, and the flags that change it. It is kept under the same
+ * name as the games keep theirs (shared/words.ts), so choosing here chooses
+ * there as well, and the other way about.
+ *
+ * Only the flag of the language it is in is showing. Tapping it has the other
+ * one bounce out from behind it, or go back in; tapping that one changes over,
+ * and the two change places.
+ *
+ * It runs at the foot of the page and not once it has loaded, so that nobody
+ * sees it in the other language first. `say` is for whatever is written later.
+ */
+const LANGUAGE = `      var say = (function () {
+        var KEPT = 'chofter.language';
+        var root = document.querySelector('.languages');
+        var flags = root.querySelectorAll('.flag');
+        var tuck = 0;
+        var language = 'en';
+        function kept() {
+          var was = null;
+          try { was = localStorage.getItem(KEPT); } catch (e) { /* asked afresh each time */ }
+          return (was || navigator.language || '').indexOf('ko') === 0 ? 'ko' : 'en';
+        }
+        function show(el) {
+          el.textContent = language === 'ko' ? el.dataset.ko : el.dataset.en;
+        }
+        function change(to) {
+          language = to;
+          document.documentElement.lang = to;
+          document.querySelectorAll('[data-ko]').forEach(function (el) {
+            if (el.dataset.en === undefined) el.dataset.en = el.textContent;
+            show(el);
+          });
+          flags.forEach(function (flag) {
+            flag.classList.toggle('current', flag.dataset.language === to);
+          });
+        }
+        function open(is) {
+          clearTimeout(tuck);
+          root.classList.toggle('open', is);
+          flags.forEach(function (flag) {
+            if (flag.classList.contains('current')) flag.setAttribute('aria-expanded', String(is));
+            else flag.removeAttribute('aria-expanded');
+          });
+        }
+        flags.forEach(function (flag) {
+          flag.addEventListener('click', function () {
+            if (flag.classList.contains('current')) {
+              open(!root.classList.contains('open'));
+              return;
+            }
+            var to = flag.dataset.language;
+            try { localStorage.setItem(KEPT, to); } catch (e) { /* lasts while the page is open */ }
+            change(to);
+            open(true);
+            // Once they have been seen to change places.
+            tuck = setTimeout(function () { open(false); }, 900);
+          });
+        });
+        document.addEventListener('click', function (e) {
+          if (!root.contains(e.target)) open(false);
+        });
+        // Changed in a game, and then back to here.
+        window.addEventListener('pageshow', function () { if (kept() !== language) change(kept()); });
+        window.addEventListener('storage', function (e) { if (e.key === KEPT) change(kept()); });
+        change(kept());
+        open(false);
+        return function (el, english, korean) {
+          el.dataset.en = english;
+          el.dataset.ko = korean;
+          show(el);
+        };
+      })();`;
+
 /**
  * Says a tapped game is coming; `.card.loading` in styles.css is the rainbow.
  *
@@ -768,7 +859,9 @@ const CARD_LOADING = `      (function () {
         function mark(card, loading) {
           card.classList.toggle('loading', loading);
           card.setAttribute('aria-busy', String(loading));
-          card.querySelector('.card-play-word').textContent = loading ? 'Loading…' : 'Play';
+          var word = card.querySelector('.card-play-word');
+          if (loading) say(word, 'Loading…', '불러오는 중…');
+          else say(word, 'Play', '놀기');
         }
         function clear() {
           document.querySelectorAll('.card.loading').forEach(function (card) { mark(card, false); });
@@ -798,7 +891,7 @@ function renderAppCard(app) {
           <img src="apps/${app.iconFile}" alt="" loading="lazy" width="128" height="128">
           <div>
             <h3>${escapeHtml(app.name)}</h3>
-            <span>On the App Store</span>
+            ${written("span", "On the App Store", "앱 스토어에서 만나요")}
           </div>
         </a>
       </li>`;
@@ -814,12 +907,18 @@ function renderPage(games, logoFile) {
   // in the shelf of things that are meant to be played.
   const inDevelopment = development.length
     ? `
-      <h2 class="section-title">In Development</h2>
-      <p class="section-note section-warn">These are unfinished and buggy — here for testing, not really ready to play.</p>
+      ${written(`h2 class="section-title"`, "In Development", "만드는 중")}
+      ${written(
+        `p class="section-note section-warn"`,
+        "These are unfinished and buggy — here for testing, not really ready to play.",
+        "아직 다 만들지 않아서 이상한 곳이 있을 수 있어요. 시험해 보는 곳이에요.",
+      )}
       <ul class="grid">
 ${development.map(renderCard).join("\n")}
       </ul>`
     : "";
+
+  const built = new Date().toISOString().slice(0, 10);
 
   return `<!doctype html>
 <html lang="en">
@@ -844,12 +943,16 @@ ${SW_REGISTER}
     </script>
   </head>
   <body>
+    <div class="languages">
+      <button type="button" class="flag current" data-language="en" aria-label="English">${FLAGS.en}</button>
+      <button type="button" class="flag" data-language="ko" aria-label="한국어" lang="ko">${FLAGS.ko}</button>
+    </div>
     <header class="hero">
       <div class="hero-title">
         <img class="hero-logo" src="${logoFile}" alt="Chofter" title="Chofter" width="320" height="118">
-        <h1>Games</h1>
+        ${written("h1", "Games", "게임")}
       </div>
-      <p>Little games, made for fun. Best on a tablet.</p>
+      ${written("p", "Little games, made for fun. Best on a tablet.", "재미있게 놀려고 만든 작은 게임들이에요. 태블릿에서 하면 가장 좋아요.")}
     </header>
 
     <main>
@@ -857,8 +960,8 @@ ${SW_REGISTER}
 ${published.length ? cards : empty}
       </ul>
 
-      <h2 class="section-title">Also on the App Store</h2>
-      <p class="section-note">Not web games — these ones live on your iPhone or iPad.</p>
+      ${written(`h2 class="section-title"`, "Also on the App Store", "앱 스토어에도 있어요")}
+      ${written(`p class="section-note"`, "Not web games — these ones live on your iPhone or iPad.", "웹 게임이 아니라, 아이폰이나 아이패드에 받아서 하는 게임이에요.")}
       <ul class="app-grid">
 ${APP_STORE.map(renderAppCard).join("\n")}
       </ul>
@@ -866,14 +969,15 @@ ${inDevelopment}
     </main>
 
     <footer>
-      <p>${games.length} game${games.length === 1 ? "" : "s"} · built ${new Date().toISOString().slice(0, 10)}</p>
+      ${written("p", `${games.length} game${games.length === 1 ? "" : "s"} · built ${built}`, `게임 ${games.length}개 · ${built}에 만듦`)}
     </footer>
 
     <button type="button" class="update-banner" hidden>
-      <b>A new version is ready</b><span>Tap to update</span>
+      ${written("b", "A new version is ready", "새로운 버전이 나왔어요")}${written("span", "Tap to update", "눌러서 바꾸기")}
     </button>
 
     <script>
+${LANGUAGE}
 ${CARD_LOADING}
 ${UPDATE_WATCH}
     </script>

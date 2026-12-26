@@ -7,6 +7,8 @@ import type {Dog} from "../dog/dog";
 /** What the page has to know about a dog that is not in the shape of it. */
 export interface About {
   breed: string;
+  /** What whoever shared it called it, or nothing. */
+  called?: string;
   curl: number;
   drape: number;
   cords: number;
@@ -108,11 +110,12 @@ class Squash {
  * time a breed was improved, every haircut anybody had shared would be on the
  * wrong dog.
  */
-export async function pack(dog: Dog): Promise<ArrayBuffer> {
+export async function pack(dog: Dog, called = ""): Promise<ArrayBuffer> {
   const {group, look, breed} = dog;
   const back = dog.sitForModel();
   const about: About = {
     breed: breed.name,
+    called,
     curl: look.uCurl.value,
     drape: look.uDrape.value,
     cords: look.uCords.value,

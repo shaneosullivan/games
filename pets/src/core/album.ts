@@ -11,6 +11,17 @@ export interface Photo {
   small: string;
 }
 
+/** One that was shared, and where to. */
+export interface Shared {
+  /** What its page is called. */
+  id: string;
+  name: string;
+  /** What whoever shared it called it, if they did. */
+  called: string;
+  small: string;
+  at: number;
+}
+
 const wait = <T>(r: IDBRequest<T>): Promise<T> =>
   new Promise((yes, no) => {
     r.onsuccess = () => yes(r.result);
@@ -33,6 +44,9 @@ const finished = (t: IDBTransaction): Promise<void> =>
  */
 export class Album {
   photos: ReadonlyArray<Photo> = [];
+  /** And every one that was shared. These stay when the picture is thrown away,
+   *  since the page does as well. */
+  shared: ReadonlyArray<Shared> = [];
   /** Only those that could not be put away. */
   private readonly loose = new Map<number, string>();
   private db: IDBDatabase | null = null;
@@ -43,12 +57,27 @@ export class Album {
   }
 
   private async open(): Promise<void> {
-    const asked = indexedDB.open("pets", 1);
+    const asked = indexedDB.open("pets", 2);
     asked.onupgradeneeded = () => {
-      asked.result.createObjectStore("small", {keyPath: "id"});
-      asked.result.createObjectStore("big");
+      const {result: db} = asked;
+      // The first version had only these two.
+      if (!db.objectStoreNames.contains("small")) {
+        db.createObjectStore("small", {keyPath: "id"});
+        db.createObjectStore("big");
+      }
+      db.createObjectStore("shared", {keyPath: "id"});
     };
     this.db = await wait(asked);
+    // A newer game in another tab wants to change it, and waits until this lets
+    // go. Anything from here on lasts until the page is closed.
+    this.db.onversionchange = () => {
+      this.db?.close();
+      this.db = null;
+    };
+    const sent: Array<Shared> = await wait(
+      this.db.transaction("shared").objectStore("shared").getAll(),
+    );
+    this.shared = [...this.shared, ...sent.sort((a, b) => b.at - a.at)];
     const small = this.db.transaction("small").objectStore("small");
     const kept: Array<Photo> = await wait(small.getAll());
     // One may have been taken while this was being fetched.
@@ -90,6 +119,12 @@ export class Album {
       this.remove(old.id);
     }
     await put;
+  }
+
+  /** Remembers where one was shared to. */
+  share(one: Shared): void {
+    this.shared = [one, ...this.shared];
+    this.db?.transaction("shared", "readwrite").objectStore("shared").put(one);
   }
 
   async big(id: number): Promise<string> {

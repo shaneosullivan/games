@@ -42,6 +42,19 @@ canvas {
   text-shadow: 0 3px 0 rgb(0 60 110 / 45%);
 }
 
+.card h2 {
+  margin: -10px 0 0;
+  color: #fff;
+  font-size: clamp(17px, 2.8vmin, 26px);
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 2px 0 rgb(0 60 110 / 45%);
+}
+
+.card h1 {
+  overflow-wrap: anywhere;
+}
+
 .card figure {
   margin: 0;
   padding: 12px 12px 36px;
