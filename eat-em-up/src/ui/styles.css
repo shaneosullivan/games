@@ -147,9 +147,10 @@ canvas {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 18px;
-  padding: 24px;
+  padding: calc(var(--safe-t) + 24px) calc(var(--safe-r) + 24px)
+    calc(var(--safe-b) + 24px) calc(var(--safe-l) + 24px);
   text-align: center;
   background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(6px);
@@ -179,6 +180,48 @@ canvas {
   max-width: 22em;
   font-size: clamp(17px, 2.6vw, 24px);
   line-height: 1.45;
+}
+
+/* The words give way before the button does: the heading and the button keep
+   their size, and if the words still do not fit between them they scroll in
+   place. The button is the one thing on this card that must always be there. */
+.overlay h1,
+.overlay .big-button {
+  flex: 0 0 auto;
+}
+
+.overlay p {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* The page says `none`, which would leave these words with no way to move. */
+  touch-action: pan-y;
+}
+
+/* A phone on its side: well under four hundred pixels tall. Everything on the
+   card comes down a size and the lines run longer, stopping short of the
+   corner buttons, so all of it fits without anything scrolling. */
+@media (max-height: 520px) {
+  .overlay {
+    gap: 10px;
+    padding-top: calc(var(--safe-t) + 12px);
+    padding-bottom: calc(var(--safe-b) + 14px);
+  }
+
+  .overlay h1 {
+    font-size: 30px;
+  }
+
+  .overlay p {
+    font-size: 16px;
+    line-height: 1.35;
+    max-width: 40em;
+  }
+
+  .overlay .big-button {
+    padding: 10px 36px;
+    font-size: 20px;
+  }
 }
 
 .big-button {

@@ -1577,6 +1577,98 @@ body {
 }
 
 /*
+ * A phone on its side. The map is nearly five times as wide as it is tall, so
+ * it wants the whole width and leaves only a strip above it: the words go on
+ * the left of that strip and the pen and rubber on the right, instead of the
+ * tools waiting underneath, off the bottom of the screen.
+ */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .mapdraw-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 14px;
+    margin-top: 0;
+    padding: 10px 14px 12px;
+    text-align: left;
+  }
+
+  .mapdraw-card h2 {
+    grid-area: 1 / 1;
+    margin: 0;
+    font-size: 21px;
+  }
+
+  .mapdraw-hint {
+    grid-area: 2 / 1;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .mapdraw-tools {
+    grid-area: 1 / 2 / span 2;
+    align-items: center;
+    /* As tall as the well done notice that takes its place, so that the
+       drawing does not jump when it is finished. */
+    min-height: 60px;
+    gap: 10px;
+    margin: 0;
+  }
+
+  .mapdraw-tool {
+    min-width: 0;
+    min-height: 52px;
+    padding: 8px 18px;
+    font-size: 19px;
+  }
+
+  .mapdraw-bar {
+    grid-area: 3 / 1;
+    height: 12px;
+    margin: 8px 0;
+  }
+
+  .mapdraw-readout {
+    grid-area: 3 / 2;
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .mapdraw-stack {
+    grid-area: 4 / 1 / auto / span 2;
+  }
+
+  /* Laid over the words and the tools, which are finished with by now. Under
+     the drawing it would be below the fold, and it is the only way on. */
+  .mapdraw-done {
+    grid-area: 1 / 1 / span 2 / span 2;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin: 0;
+    padding: 4px 6px 4px 14px;
+    /* A rim of the card's own colour, or the words underneath peep out past
+       the rounded corners. */
+    box-shadow: 0 0 0 8px #fdfaf3;
+    z-index: 1;
+  }
+
+  .mapdraw-done p {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  .mapdraw-done button {
+    min-height: 48px;
+    padding: 8px 24px;
+    font-size: 19px;
+  }
+}
+
+/*
  * The big "how to play" message across the middle of the screen.
  *
  * For the one thing a player has to know before they can do anything at all.
