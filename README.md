@@ -13,7 +13,7 @@ thing deploys as a folder.
 ├── eat-em-up/         Eat em up — a 3D caterpillar game for iPad (TypeScript + Three.js)
 ├── froggy-jumping/    Froggy jumping — hop across a lake as a frog (TypeScript + Three.js)
 ├── penguin/           Penguin — slide down a snowy mountain on your tummy
-├── pets/              Pets — only just started (in development)
+├── pets/              Pets — a dog groomer's shop, painted like a film (in development)
 ├── squirrel-glider/   Squirrel Glider — glide the length of a mountain valley
 ├── the-chase/         The Chase — a hare running home ahead of three wolfhounds
 ├── vroom/             Vroom — race a lap, then draw your own track (in development)
@@ -36,7 +36,7 @@ thing deploys as a folder.
 | [**The Chase**](the-chase/README.md)                    | Be a hare with three Irish wolfhounds after you. Jump the logs and boulders, run through the hollow ones, go round the trees, and get home to the burrow.                                                                      |
 | [**Whale**](whale/README.md)                            | Swim a coral reef as a beluga. Eat the fish, dodge the plastic, come up for air and breach. Find the shipwreck, and the black hole where you hunt by sonar.                                                                    |
 | [**Complicated Course**](cat-obstacle-course/README.md) | Be a cat, and get across the house to your dinner: over the bed, past the robot vacuums, through a flooded kitchen, over the bath on rubber ducks and along the beams above the dog.                                           |
-| [**Pets**](pets/README.md)                              | Only just started. _In development._                                                                                                                                                                                           |
+| [**Pets**](pets/README.md)                              | You run a little dog groomer's: wash, cut, fluff, dye and dress up fourteen kinds of dog. _In development._                                                                                                                    |
 | [**Vroom**](vroom/README.md)                            | Race a lap, hold it sideways through the corners, then draw a track of your own. _In development._                                                                                                                             |
 
 The gallery also links out to native apps on the App Store (Mazers, Super

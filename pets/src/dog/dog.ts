@@ -1,0 +1,282 @@
+import * as THREE from "three";
+import {FUR} from "../config";
+import type {Breed} from "./breeds";
+import {Face} from "./face";
+import {type FurLook, furLook, furMaterial, furShadow} from "./fur";
+import {Groom} from "./groom";
+import {type Bone, BONES, CELL, type Frame, sculpt} from "./sculpt";
+
+const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
+
+let look: FurLook | null = null;
+
+/** One dog: its skin, its coat, its face, and what it does while it waits. */
+export class Dog {
+  /** Stands on whatever it is put on. Turning this turns the dog. */
+  readonly group = new THREE.Group();
+  readonly groom: Groom;
+  readonly frame: Frame;
+  readonly face: Face;
+  readonly bones = {} as Record<Bone, THREE.Bone>;
+  /** Where every point of the skin is now, in the shop, and which way each
+   *  faces. */
+  readonly live: Float32Array;
+  readonly facing: Float32Array;
+  readonly look: FurLook;
+
+  private readonly skeleton: THREE.Skeleton;
+  private readonly fur: THREE.Mesh;
+  private readonly shells: THREE.InstancedBufferGeometry;
+  private time = Math.random() * 10;
+  private blink = 2;
+  private shut = 0;
+  /** From 0 to 1: how pleased it is, and how much it is screwing its eyes up. */
+  joy = 0.35;
+  squint = 0;
+  /** Seconds left of a shake. */
+  private shaking = 0;
+  private wag = 0;
+  private readonly gaze = new THREE.Vector2();
+  private readonly want = new THREE.Vector2();
+  private nod = 0;
+
+  constructor(readonly breed: Breed) {
+    this.look = look ??= furLook();
+    this.look.uCurl.value = breed.coat.curl;
+    this.look.uDrape.value = breed.coat.drape;
+    const made = sculpt(breed.build);
+    this.frame = made.frame;
+    this.groom = new Groom(made.geo, made, breed);
+    const n = this.groom.count;
+    this.live = new Float32Array(n * 3);
+    this.facing = new Float32Array(n * 3);
+
+    const {joints} = made.frame;
+    for (const name of BONES) {
+      const bone = new THREE.Bone();
+      const {at, parent} = joints[name];
+      bone.position.fromArray(at);
+      if (parent) {
+        bone.position.sub(new THREE.Vector3().fromArray(joints[parent].at));
+        this.bones[parent].add(bone);
+      }
+      this.bones[name] = bone;
+    }
+    this.bones.root.updateMatrixWorld(true);
+    this.skeleton = new THREE.Skeleton(BONES.map(b => this.bones[b]));
+
+    const skin = new THREE.SkinnedMesh(made.geo, furMaterial(this.look, false));
+    skin.castShadow = true;
+    skin.customDepthMaterial = furShadow(this.look);
+    this.shells = new THREE.InstancedBufferGeometry();
+    this.shells.index = made.geo.index;
+    for (const name of Object.keys(made.geo.attributes)) {
+      this.shells.setAttribute(name, made.geo.attributes[name]);
+    }
+    const [most] = FUR.layers;
+    this.shells.setAttribute(
+      "shell",
+      new THREE.InstancedBufferAttribute(new Float32Array(most), 1),
+    );
+    this.setLayers(most);
+    const fur = new THREE.SkinnedMesh(
+      this.shells,
+      furMaterial(this.look, true),
+    );
+    this.fur = fur;
+    for (const mesh of [skin, fur]) {
+      mesh.bind(this.skeleton, new THREE.Matrix4());
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+    }
+    this.group.add(this.bones.root);
+
+    this.face = new Face(made.frame, breed);
+    this.bones.head.add(this.face.head);
+    this.bones.jaw.add(this.face.jaw);
+    this.group.scale.setScalar(breed.build.size);
+  }
+
+  /** Draws only so many of the layers, spread out over the same depth. */
+  setLayers(layers: number): void {
+    const height = this.shells.getAttribute("shell") as THREE.BufferAttribute;
+    for (let i = 0; i < layers; i++) {
+      height.setX(i, (i + 1) / layers);
+    }
+    height.needsUpdate = true;
+    this.shells.instanceCount = layers;
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    this.groom.geo.dispose();
+    this.shells.dispose();
+    this.skeleton.dispose();
+    (this.fur.material as THREE.Material).dispose();
+  }
+
+  /** Something to look at, as right and up of straight ahead, about a radian
+   *  at most; or nothing much. */
+  lookToward(x: number, y: number): void {
+    this.want.set(
+      THREE.MathUtils.clamp(x, -0.75, 0.75),
+      THREE.MathUtils.clamp(y, -0.4, 0.45),
+    );
+  }
+
+  /** Whole body, nose to tail. */
+  shake(seconds: number): void {
+    this.shaking = seconds;
+  }
+
+  get isShaking(): boolean {
+    return this.shaking > 0;
+  }
+
+  /** `held` is while something is being done to it: it keeps still for that. */
+  update(dt: number, held: boolean): void {
+    this.time += dt;
+    const {bones, time: t} = this;
+    this.look.uTime.value = t;
+    this.groom.settle();
+
+    this.shaking = Math.max(0, this.shaking - dt);
+    const shake = Math.min(1, this.shaking * 3);
+    const roll = Math.sin(t * 38) * shake;
+    this.wag += dt * (5 + 9 * this.joy);
+
+    const breath = Math.sin(t * 2.1);
+    bones.body.rotation.set(0, 0, roll * 0.16);
+    bones.body.position.y =
+      this.frame.joints.body.at[1] + breath * 0.0016 - shake * 0.012;
+    bones.chest.rotation.set(breath * 0.008, 0, roll * 0.2);
+    const still = held ? 0.25 : 1;
+    if (!held && Math.random() < dt * 0.35) {
+      this.want.set((Math.random() - 0.5) * 0.8, (Math.random() - 0.4) * 0.35);
+    }
+    this.gaze.lerp(this.want, ease(3.2, dt));
+    this.nod += ((held ? 0 : this.joy) - this.nod) * ease(2, dt);
+    const tilt = Math.sin(t * 0.63) * Math.sin(t * 0.29) * 0.16 * still;
+    bones.neck.rotation.set(
+      -this.gaze.y * 0.35 + breath * 0.012,
+      this.gaze.x * 0.35,
+      roll * 0.22,
+    );
+    bones.head.rotation.set(
+      -this.gaze.y * 0.5 + Math.sin(t * 5.2) * 0.012 * this.nod,
+      this.gaze.x * 0.5,
+      tilt + roll * 0.42,
+    );
+    const pant = Math.max(0, this.joy - 0.25) * (1 - this.squint);
+    bones.jaw.rotation.x =
+      0.03 + pant * (0.3 + 0.05 * Math.sin(t * 11)) * (1 - shake);
+    const prick = this.breed.build.ears.kind === "prick";
+    const flick = Math.max(0, Math.sin(t * 0.9) - 0.96) * Math.sin(t * 40) * 6;
+    for (const [bone, s] of [
+      [bones.earL, 1],
+      [bones.earR, -1],
+    ] as const) {
+      const loose = prick ? 0.16 : 1;
+      bone.rotation.set(
+        prick ? -this.squint * 0.45 : 0,
+        0,
+        s *
+          (this.gaze.y * 0.15 +
+            (s > 0 ? flick : 0) * 0.3 +
+            Math.sin(t * 38 + 1.2) * shake * 0.9 * loose),
+      );
+    }
+    const swing = 0.1 + 0.34 * this.joy;
+    for (let i = 0; i < 6; i++) {
+      bones[`tail${i}` as Bone].rotation.y =
+        Math.sin(this.wag - i * 0.55) * swing * (i === 0 ? 1 : 0.42) +
+        Math.sin(t * 38 - i) * shake * 0.3;
+    }
+
+    this.blink -= dt;
+    if (this.blink < 0) {
+      this.blink = 1.6 + Math.random() * 3.6;
+    }
+    const blinking = this.blink > 0 && this.blink < 0.14 ? 1 : 0;
+    const shut = Math.max(blinking, this.squint, shake);
+    this.shut += (shut - this.shut) * ease(26, dt);
+    this.face.set(
+      this.shut,
+      this.gaze.x * 0.25,
+      this.gaze.y * 0.25,
+      THREE.MathUtils.clamp(pant * 1.6, 0, 1),
+    );
+    this.squint = Math.max(0, this.squint - dt * 2.4);
+    this.joy += (0.35 - this.joy) * ease(0.35, dt);
+  }
+
+  /** Works out where everything has got to. For when a finger is on it: it is
+   *  too much to do otherwise. */
+  feel(): void {
+    this.group.updateMatrixWorld(true);
+    const {skeleton, live, facing, groom} = this;
+    skeleton.update();
+    const pos = groom.geo.attributes.position.array;
+    const nor = groom.geo.attributes.outward.array;
+    const which = groom.geo.attributes.skinIndex.array;
+    const pull = groom.geo.attributes.skinWeight.array;
+    const m = skeleton.boneMatrices!;
+    for (let i = 0; i < groom.count; i++) {
+      const o = i * 3;
+      const deep = groom.depth(i);
+      const [nx, ny, nz] = [nor[o], nor[o + 1], nor[o + 2]];
+      const x = pos[o] + nx * deep;
+      const y = pos[o + 1] + ny * deep;
+      const z = pos[o + 2] + nz * deep;
+      let [a, b, c, d, e, f] = [0, 0, 0, 0, 0, 0];
+      for (let q = 0; q < 4; q++) {
+        const w = pull[i * 4 + q];
+        if (w < 0.01) {
+          continue;
+        }
+        const k = which[i * 4 + q] * 16;
+        a += w * (m[k] * x + m[k + 4] * y + m[k + 8] * z + m[k + 12]);
+        b += w * (m[k + 1] * x + m[k + 5] * y + m[k + 9] * z + m[k + 13]);
+        c += w * (m[k + 2] * x + m[k + 6] * y + m[k + 10] * z + m[k + 14]);
+        d += w * (m[k] * nx + m[k + 4] * ny + m[k + 8] * nz);
+        e += w * (m[k + 1] * nx + m[k + 5] * ny + m[k + 9] * nz);
+        f += w * (m[k + 2] * nx + m[k + 6] * ny + m[k + 10] * nz);
+      }
+      live[o] = a;
+      live[o + 1] = b;
+      live[o + 2] = c;
+      const len = Math.sqrt(d * d + e * e + f * f) || 1;
+      facing[o] = d / len;
+      facing[o + 1] = e / len;
+      facing[o + 2] = f / len;
+    }
+  }
+
+  /** The nearest point of it along a line, or -1. Call feel() first. */
+  under(ray: THREE.Ray): number {
+    const {live, facing} = this;
+    const {origin: a, direction: w} = ray;
+    // A little more than half way from one point to the next.
+    const near = CELL * 0.95 * this.breed.build.size;
+    let best = -1;
+    let first = 1e3;
+    for (let i = 0; i < this.groom.count; i++) {
+      const o = i * 3;
+      const [x, y, z] = [live[o] - a.x, live[o + 1] - a.y, live[o + 2] - a.z];
+      const t = x * w.x + y * w.y + z * w.z;
+      if (t > first || t < 0) {
+        continue;
+      }
+      const off = x * x + y * y + z * z - t * t;
+      if (
+        off < near * near &&
+        facing[o] * w.x + facing[o + 1] * w.y + facing[o + 2] * w.z < 0.2
+      ) {
+        first = t;
+        best = i;
+      }
+    }
+    return best;
+  }
+}

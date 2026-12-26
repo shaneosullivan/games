@@ -50,15 +50,11 @@ folder automatically.
 
 ## Layout
 
-```
-src/
-  main.ts        the game
-  assets/        images and models (imported by Vite; empty to start)
-index.html       the entry point; the app mounts into #app
-vite.config.ts   single-file build, relative base, .glb treated as an asset
-card.png         the gallery thumbnail — replace the solid colour with real art
-game.json        title, description and status, read by site/build.mjs
-```
+See [README.md](README.md#layout), which also says how the picture is painted, how
+a dog is made and how clothes are fitted.
+
+`window.game` is the live game. To drive it by hand, set `game.running = false`
+and call `game.update(1 / 30)` and `game.stage.render()`.
 
 ## Publishing
 

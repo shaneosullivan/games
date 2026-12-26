@@ -1,0 +1,639 @@
+:root {
+  --purple: #b455c4;
+  --deep: #7a2a88;
+  --round: #a800b5;
+  --rounddark: #7d0087;
+  --gap: max(14px, env(safe-area-inset-left));
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #12a4e2;
+  font-family:
+    ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+canvas {
+  display: block;
+  touch-action: none;
+}
+
+.ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ui button {
+  pointer-events: auto;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ui svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Round buttons, thick at the edge like a draughts piece. */
+.ui .round,
+.ui .round.sharedsound {
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--round);
+  color: #fff;
+  font-size: 25px;
+  display: grid;
+  place-items: center;
+  backdrop-filter: none;
+  box-shadow:
+    0 6px 0 var(--rounddark),
+    6px 12px 0 rgb(0 60 110 / 30%);
+}
+
+.ui .round svg {
+  width: 34px;
+  height: 34px;
+}
+
+.ui .round:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 var(--rounddark),
+    3px 5px 0 rgb(0 60 110 / 30%);
+}
+
+.ui .round.home {
+  background: #ff3030;
+  box-shadow:
+    0 6px 0 #b51d1d,
+    6px 12px 0 rgb(0 60 110 / 30%);
+}
+
+.ui .round:disabled {
+  opacity: 0.45;
+}
+
+.corner {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: var(--gap);
+  display: flex;
+  gap: 16px;
+}
+
+.side {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.turn {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(26px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 16px;
+}
+
+/* The board of tools. */
+.panel {
+  --w: clamp(176px, 22vw, 290px);
+  position: absolute;
+  left: var(--gap);
+  top: calc(max(14px, env(safe-area-inset-top)) + 84px);
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: var(--w);
+}
+
+.tray {
+  pointer-events: auto;
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  max-height: 100%;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  touch-action: pan-y;
+  padding: 16px 12px;
+  border-radius: 24px;
+  background: var(--purple);
+  box-shadow:
+    inset 0 0 0 4px #c677d3,
+    8px 10px 0 rgb(0 60 110 / 30%);
+}
+
+.tray::-webkit-scrollbar {
+  display: none;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  gap: 6px;
+}
+
+.ui .tool,
+.ui .can,
+.ui .thing {
+  border-radius: 14px;
+  padding: 6px;
+  transition: transform 0.12s;
+}
+
+.ui .tool {
+  aspect-ratio: 1;
+}
+
+.ui .can svg {
+  height: clamp(46px, 7.6vh, 72px);
+}
+
+.ui .on.tool,
+.ui .on.can,
+.ui .on.thing {
+  background: var(--deep);
+  box-shadow: inset 0 0 0 4px #ffd166;
+}
+
+.ui .tool:active,
+.ui .can:active,
+.ui .thing:active {
+  transform: scale(0.92);
+}
+
+.cans {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin-top: 8px;
+}
+
+.ui .can {
+  padding: 5px 2px;
+}
+
+.things {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.ui .thing {
+  aspect-ratio: 1;
+  /* Up and down scrolls the board; sideways picks the thing up. */
+  touch-action: pan-y;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  margin-top: 10px;
+  padding: 9px;
+  border-radius: 16px;
+  background: var(--deep);
+  transition: opacity 0.2s;
+}
+
+.swatches.off {
+  opacity: 0.35;
+}
+
+.ui .swatch {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 -4px 0 rgb(0 0 0 / 18%);
+}
+
+.sizes {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  margin-top: 8px;
+  border-radius: 30px;
+  background: var(--deep);
+}
+
+.ui .size {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+}
+
+.size i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #c98ad4;
+}
+
+.size:nth-child(2) i {
+  width: 21px;
+  height: 21px;
+}
+
+.size:nth-child(3) i {
+  width: 32px;
+  height: 32px;
+}
+
+.size.on i {
+  background: #ffd166;
+}
+
+.tabs {
+  position: absolute;
+  left: calc(100% - 6px);
+  top: 26px;
+  display: grid;
+  gap: 10px;
+}
+
+.ui .tab {
+  box-sizing: border-box;
+  width: 96px;
+  height: 98px;
+  padding: 8px 8px 8px 12px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 3px;
+  border: 4px solid var(--purple);
+  border-left: 0;
+  border-radius: 0 20px 20px 0;
+  background: var(--deep);
+  box-shadow: 6px 8px 0 rgb(0 60 110 / 30%);
+}
+
+.tab b {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.ui .tab.on {
+  width: 106px;
+  background: var(--purple);
+  border-color: #ffd166;
+}
+
+/* The tool itself, under the finger. */
+.held {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 128px;
+  height: 128px;
+  filter: drop-shadow(6px 8px 0 rgb(0 40 80 / 25%));
+}
+
+.held > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.held.shaking > svg {
+  animation: buzz 0.08s linear infinite;
+}
+
+.held.snipping > svg {
+  animation: snip 0.2s ease-in-out infinite;
+  transform-origin: 85% 80%;
+}
+
+@keyframes buzz {
+  50% {
+    transform: translate(1.5px, 1px);
+  }
+}
+
+@keyframes snip {
+  50% {
+    transform: rotate(14deg) scaleY(0.84);
+  }
+}
+
+/* The front of the shop, and choosing a dog. */
+.front {
+  position: absolute;
+  inset: auto 0 max(7vh, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+}
+
+.ui .big {
+  padding: 18px 40px 20px;
+  border-radius: 60px;
+  background: #ff3030;
+  font-size: clamp(26px, 4.4vmin, 40px);
+  font-weight: 900;
+  box-shadow:
+    0 8px 0 #b51d1d,
+    8px 16px 0 rgb(0 60 110 / 30%);
+}
+
+.ui .big:active {
+  transform: translateY(5px);
+  box-shadow: 0 3px 0 #b51d1d;
+}
+
+.picker {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-items: center;
+  gap: 12px;
+  padding: max(18px, env(safe-area-inset-top)) 18px 18px;
+  box-sizing: border-box;
+}
+
+.picker h1 {
+  margin: 0;
+  padding: 10px 88px;
+  color: #fff;
+  font-size: clamp(24px, 4.6vmin, 44px);
+  font-weight: 900;
+  text-align: center;
+  text-shadow: 0 4px 0 #0b6ea5;
+}
+
+.cards {
+  pointer-events: auto;
+  align-self: center;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 14px;
+  width: min(100%, 1180px);
+  max-height: 100%;
+  overflow: hidden auto;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  padding: 20px;
+  border-radius: 28px;
+  background: var(--purple);
+  box-shadow:
+    inset 0 0 0 4px #c677d3,
+    8px 10px 0 rgb(0 60 110 / 30%);
+}
+
+.ui .card {
+  border-radius: 18px;
+  overflow: hidden;
+  background: #fff;
+  color: #5d1f69;
+  font-size: clamp(13px, 1.9vmin, 18px);
+  font-weight: 800;
+  line-height: 1.05;
+  box-shadow: 0 6px 0 var(--deep);
+}
+
+.ui .card:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--deep);
+}
+
+.card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #6fd6f9;
+}
+
+.card span {
+  display: grid;
+  place-items: center;
+  min-height: 2.6em;
+  padding: 2px 4px;
+}
+
+@media (max-width: 1000px) {
+  .cards {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.say {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: 50%;
+  max-width: 52vw;
+  margin: 0;
+  padding: 14px 26px;
+  border-radius: 30px;
+  background: #fff;
+  color: #5d1f69;
+  font-size: clamp(17px, 2.8vmin, 26px);
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 6px 8px 0 rgb(0 60 110 / 30%);
+  animation: say 5.5s both;
+}
+
+@keyframes say {
+  from,
+  to {
+    opacity: 0;
+    transform: translate(-50%, -20px);
+  }
+
+  6%,
+  94% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* A photograph, just taken. */
+.photo {
+  z-index: 5;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 26px;
+  background: rgb(6 60 100 / 55%);
+  pointer-events: auto;
+}
+
+.photo img {
+  display: block;
+  width: min(70vw, 88vh, 620px);
+  border: 14px solid #fff;
+  border-bottom-width: 48px;
+  box-shadow: 10px 14px 0 rgb(0 40 80 / 35%);
+  animation: develop 0.5s ease-out;
+  transform: rotate(-2deg);
+}
+
+.photo div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+
+.photo .big {
+  font-size: clamp(20px, 3.4vmin, 30px);
+  padding: 14px 30px 16px;
+}
+
+.photo .big.quiet {
+  background: var(--round);
+  box-shadow: 0 8px 0 var(--rounddark);
+}
+
+@keyframes develop {
+  from {
+    transform: rotate(5deg) scale(0.6);
+    filter: brightness(4);
+  }
+}
+
+/* Held upright, the board goes along the bottom. */
+@media (max-aspect-ratio: 1/1) {
+  .panel {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    height: 38vh;
+  }
+
+  .tray {
+    height: 100%;
+  }
+
+  .tools {
+    grid-template-columns: repeat(auto-fit, minmax(56px, 104px));
+    justify-content: space-around;
+  }
+
+  .things {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(clamp(52px, 9.6vw, 84px), 1fr)
+    );
+  }
+
+  .ui .thing {
+    touch-action: none;
+  }
+
+  .tabs {
+    left: 18px;
+    top: auto;
+    bottom: calc(100% - 6px);
+    display: flex;
+  }
+
+  .ui .tab,
+  .ui .tab.on {
+    align-self: end;
+    width: 104px;
+    height: 84px;
+    padding: 8px 10px 6px;
+    border: 4px solid var(--purple);
+    border-bottom: 0;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .ui .tab.on {
+    height: 94px;
+    border-color: #ffd166;
+  }
+
+  .cans {
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  .swatches {
+    grid-template-columns: repeat(10, 1fr);
+  }
+
+  .turn {
+    bottom: calc(38vh + max(18px, env(safe-area-inset-bottom)) + 16px);
+  }
+
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* A telephone on its side has no height to spare. */
+@media (max-height: 480px) {
+  .ui .round,
+  .ui .round.sharedsound {
+    width: 46px;
+    height: 46px;
+  }
+
+  .side,
+  .corner,
+  .turn {
+    gap: 12px;
+  }
+
+  .panel {
+    top: calc(max(14px, env(safe-area-inset-top)) + 60px);
+  }
+
+  .ui .tab,
+  .ui .tab.on {
+    height: 76px;
+    width: 82px;
+    padding: 6px 6px 6px 10px;
+  }
+
+  .tab b {
+    font-size: 12px;
+  }
+
+  .tabs {
+    top: 8px;
+  }
+}
+
+/* Room for the tools to be as big as they are in the hand. */
+@media (min-height: 700px) and (min-aspect-ratio: 1/1) {
+  .tools {
+    grid-template-columns: 1fr 1fr;
+    justify-items: center;
+  }
+
+  .ui .tool {
+    width: min(100%, 13.5vh);
+    box-sizing: border-box;
+  }
+}

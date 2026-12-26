@@ -1,0 +1,193 @@
+import {
+  DYES,
+  type PatternId,
+  PATTERNS,
+  type StationId,
+  STATIONS,
+} from "../config";
+import {WEAR, type WearId} from "../dog/wear";
+import {type ToolId, TOOLS, TRAY} from "../tools";
+import {css, dyeCan, patternCan, TOOL_ICONS, wearIcon} from "./icons";
+
+export interface PanelEvents {
+  station(id: StationId): void;
+  tool(id: ToolId): void;
+  dye(hex: number, pattern: PatternId | null): void;
+  size(i: number): void;
+  wear(id: WearId): void;
+  /** Dragged off the board, and still held. */
+  carry(id: WearId, event: PointerEvent): void;
+  swatch(hex: number): void;
+}
+
+/** What the panel has to show, which the game keeps. */
+export interface Showing {
+  station: StationId;
+  tool: ToolId;
+  hex: number;
+  pattern: PatternId | null;
+  size: number;
+  wearing: (id: WearId) => boolean;
+  /** Whether there is something on for a swatch to colour in. */
+  dressed: boolean;
+}
+
+const TABS: Record<StationId, {name: string; icon: string}> = {
+  bath: {name: "Bath", icon: TOOL_ICONS.shower},
+  cut: {name: "Dye & cut", icon: TOOL_ICONS.scissors},
+  dress: {name: "Dress up", icon: wearIcon("bow", 0xff69b4)},
+};
+
+export function button(
+  className: string,
+  label: string,
+  inside: string,
+  press: () => void,
+): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.className = className;
+  b.setAttribute("aria-label", label);
+  b.innerHTML = inside;
+  b.addEventListener("click", press);
+  return b;
+}
+
+/** The purple board of tools, with a tab for each station. */
+export class Panel {
+  readonly root = document.createElement("div");
+  private readonly tray = document.createElement("div");
+  private readonly tabs = {} as Record<StationId, HTMLButtonElement>;
+  private shown: StationId | null = null;
+  /** Lights up whatever is picked, for the tray that is out. */
+  private marks: Array<(s: Showing) => void> = [];
+
+  constructor(private readonly on: PanelEvents) {
+    this.root.className = "panel hidden";
+    this.tray.className = "tray";
+    const tabs = document.createElement("div");
+    tabs.className = "tabs";
+    for (const id of STATIONS) {
+      const {name, icon} = TABS[id];
+      const tab = button("tab", name, `${icon}<b>${name}</b>`, () =>
+        on.station(id),
+      );
+      this.tabs[id] = tab;
+      tabs.append(tab);
+    }
+    this.root.append(this.tray, tabs);
+  }
+
+  show(s: Showing): void {
+    if (this.shown !== s.station) {
+      this.shown = s.station;
+      this.fill(s.station);
+      this.tray.scrollTop = 0;
+    }
+    for (const id of STATIONS) {
+      this.tabs[id].classList.toggle("on", id === s.station);
+    }
+    this.marks.forEach(mark => mark(s));
+  }
+
+  /** A tap puts it on; pulling it off the board carries it. Up and down is
+   *  for scrolling, where the board is beside the dog. */
+  private drags(b: HTMLButtonElement, id: WearId): void {
+    let from: {x: number; y: number} | null = null;
+    b.addEventListener("pointerdown", event => {
+      from = {x: event.clientX, y: event.clientY};
+    });
+    const move = (event: PointerEvent): void => {
+      if (!from) {
+        return;
+      }
+      const [dx, dy] = [event.clientX - from.x, event.clientY - from.y];
+      const upright = window.innerHeight > window.innerWidth;
+      const off = upright ? -dy : dx;
+      const other = upright ? Math.abs(dx) : Math.abs(dy);
+      if (off > 12 && off > other) {
+        from = null;
+        this.on.carry(id, event);
+      }
+    };
+    // Kept hold of, because a quick pull is off the button before it is far
+    // enough to count.
+    b.addEventListener("pointerdown", event =>
+      b.setPointerCapture(event.pointerId),
+    );
+    b.addEventListener("pointermove", move);
+    b.addEventListener("pointerup", () => (from = null));
+    b.addEventListener("pointercancel", () => (from = null));
+  }
+
+  private row(className: string): HTMLDivElement {
+    const row = document.createElement("div");
+    row.className = className;
+    this.tray.append(row);
+    return row;
+  }
+
+  private fill(station: StationId): void {
+    this.tray.replaceChildren();
+    this.marks = [];
+    const {on} = this;
+    const big = this.row("tools");
+    for (const id of TRAY[station]) {
+      const b = button("tool", TOOLS[id].name, TOOL_ICONS[id as "hand"], () =>
+        on.tool(id),
+      );
+      big.append(b);
+      this.marks.push(s => b.classList.toggle("on", s.tool === id));
+    }
+    if (station === "dress") {
+      const things = this.row("things");
+      for (const {id, name, hex} of WEAR) {
+        const b = button("thing", name, wearIcon(id, hex), () => on.wear(id));
+        this.drags(b, id);
+        things.append(b);
+        this.marks.push(s => b.classList.toggle("on", s.wearing(id)));
+      }
+      const swatches = this.row("swatches");
+      for (const {name, hex} of DYES) {
+        const b = button("swatch", name, "", () => on.swatch(hex));
+        b.style.background = css(hex);
+        swatches.append(b);
+      }
+      this.marks.push(s => swatches.classList.toggle("off", !s.dressed));
+      return;
+    }
+    if (station === "cut") {
+      const cans = this.row("cans");
+      for (const {name, hex} of DYES) {
+        const b = button("can", `${name} dye`, dyeCan(hex), () =>
+          on.dye(hex, null),
+        );
+        cans.append(b);
+        this.marks.push(s =>
+          b.classList.toggle(
+            "on",
+            s.tool === "dye" && !s.pattern && s.hex === hex,
+          ),
+        );
+      }
+      for (const {id, name} of PATTERNS) {
+        const b = button("can", `${name} dye`, "", () => on.dye(-1, id));
+        cans.append(b);
+        let was = -1;
+        this.marks.push(s => {
+          b.classList.toggle("on", s.tool === "dye" && s.pattern === id);
+          // It sprays whatever colour was picked last, so it is that colour.
+          if (was !== s.hex) {
+            was = s.hex;
+            b.innerHTML = patternCan(id, s.hex);
+          }
+        });
+      }
+    }
+    const sizes = this.row("sizes");
+    ["Small", "Middling", "Big"].forEach((name, i) => {
+      const b = button("size", name, "<i></i>", () => on.size(i));
+      sizes.append(b);
+      this.marks.push(s => b.classList.toggle("on", s.size === i));
+    });
+  }
+}

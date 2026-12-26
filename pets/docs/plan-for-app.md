@@ -1,31 +1,11 @@
-# Plan for Pets
+# Pets: the plan
 
-> **Write the initial description of the app here.** This file is the starting
-> point for Pets — before any code, set down what you want it to be. Replace
-> everything below the line with your own words; it's only prompts to get you
-> going.
+A cute little dog groomer's in a building like a small shop, and you are the
+groomer. You can do anything to the dog, and you just keep playing.
 
----
-
-## What is it?
-
-_One or two sentences: what is Pets, and who is it for?_
-
-A new game.
-
-## How do you play?
-
-_What does the player do? What are the controls, the goal, and how do you win or
-finish?_
-
-## What does it look like?
-
-_The setting, the mood, the main things on screen._
-
-## What's in the first version?
-
-_The smallest thing worth playing. List what has to be there, and what can wait._
-
-## Notes
-
-_Anything else — ideas to remember, questions to answer, things to try later._
+- Choose a breed, from fourteen.
+- Tools: hairbrush, hairdryer, a spray to lengthen hair, scissors, a shaver, and
+  dye in spray bottles in every colour of the rainbow, which blend.
+- Stations: a bath, dye and cut, and accessories. Accessories go anywhere.
+- It should look painted, like the film _Flow_, with a bright flat barber's shop
+  behind and a purple board of tools down the side.

@@ -1,0 +1,1106 @@
+import * as THREE from "three";
+import {SoundButton} from "../../shared/soundButton";
+import {
+  CAMERA,
+  DYES,
+  FUR,
+  type PatternId,
+  PLACE,
+  SHOP,
+  STAND,
+  type StationId,
+  TOOL,
+} from "./config";
+import {Sounds} from "./core/sounds";
+import {type Breed, BREEDS} from "./dog/breeds";
+import {Dog} from "./dog/dog";
+import {SOAP, WET} from "./dog/groom";
+import {Wardrobe, WEAR, type WearId, type Worn} from "./dog/wear";
+import {type Mote, Motes} from "./render/motes";
+import {Stage} from "./render/stage";
+import {Shop} from "./shop/shop";
+import {type ToolId, TOOLS} from "./tools";
+import {dyeCan, GLYPH, patternCan, TOOL_ICONS, wearIcon} from "./ui/icons";
+import {button, Panel} from "./ui/panel";
+
+const V = THREE.Vector3;
+const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+const PHOTOS = "pets.photos";
+const portraits = import.meta.glob<string>("./assets/dogs/*.webp", {
+  eager: true,
+  import: "default",
+});
+
+const WATER = new THREE.Color(0x9fe4fb);
+const DROP = new THREE.Color(0x2fa9ea);
+const FOAM = new THREE.Color(0xffffff);
+const GREEN = new THREE.Color(0xd5ef6a);
+const PINK = new THREE.Color(0xff5a93);
+const GOLD = new THREE.Color(0xffd75e);
+
+interface Finger {
+  id: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * The shop, whoever is in it, and what the hands are doing.
+ *
+ * There is nothing to win. You choose a dog, do as you like to it for as long
+ * as you like, take its photograph, and there is another one waiting.
+ */
+export class Game {
+  readonly stage: Stage;
+  readonly shop = new Shop();
+  readonly motes = new Motes();
+  readonly sounds = new Sounds();
+  dog: Dog | null = null;
+  wardrobe: Wardrobe | null = null;
+
+  /** Where the camera is: in the street, on its way in, choosing, or at work. */
+  mode: "street" | "entering" | "choosing" | "work" = "street";
+  private walked = 0;
+  private open = 0;
+
+  station: StationId = "bath";
+  tool: ToolId = "shampoo";
+  private readonly picked: Record<StationId, ToolId> = {
+    bath: "shampoo",
+    cut: "scissors",
+    dress: "hand",
+  };
+  private hex: number = DYES[0].hex;
+  private pattern: PatternId | null = null;
+  private size = 1;
+
+  /** How the dog is turned, and where from it is seen. */
+  private yaw = 0.6;
+  private turning = 0;
+  private tilt: number = CAMERA.tilt;
+  private zoom = 1;
+  private closer = 1;
+  private readonly spot = {wide: 1, tall: 1, mid: 0.4};
+  /** Seconds into a hop from one station to the next. */
+  private hop = 1;
+  private readonly from = new V();
+  private readonly look = new V(0, 1.6, 0);
+
+  private readonly fingers = new Map<number, Finger>();
+  private stroke: "tool" | "turn" | "pinch" | "wear" | null = null;
+  /** What is being carried about, and whether it is over the dog. */
+  private carried: Worn | null = null;
+  private carrying: WearId | null = null;
+  private worked = false;
+  private readonly hit = new V();
+  private readonly last = new V();
+  private readonly way = new V();
+  private touching = false;
+  private snipIn = 0;
+  private strokeIn = 0;
+  private rest = 0;
+  private readonly ray = new THREE.Raycaster();
+  private readonly cut = new THREE.Color();
+
+  private readonly panel: Panel;
+  private readonly front = document.createElement("div");
+  private readonly picker = document.createElement("div");
+  private readonly work = document.createElement("div");
+  private readonly held = document.createElement("div");
+  private readonly undoing: HTMLButtonElement;
+
+  private slow = 0;
+  private level = 0;
+  private then = 0;
+
+  constructor(
+    app: HTMLElement,
+    private readonly ui: HTMLElement,
+  ) {
+    this.stage = new Stage(app);
+    this.stage.scene.add(this.shop.group, this.motes.points);
+    this.stage.shine(0, 0.6);
+
+    this.front.className = "front";
+    this.front.append(
+      button("big", "Open the shop", "Open the shop!", () => this.enter()),
+    );
+
+    this.picker.className = "picker hidden";
+    const title = document.createElement("h1");
+    title.textContent = "Who is next?";
+    const cards = document.createElement("div");
+    cards.className = "cards";
+    for (const breed of BREEDS) {
+      const src = portraits[`./assets/dogs/${breed.id}.webp`];
+      cards.append(
+        button(
+          "card",
+          breed.name,
+          `<img alt="" src="${src}" /><span>${breed.name}</span>`,
+          () => this.welcome(breed),
+        ),
+      );
+    }
+    this.picker.append(title, cards);
+
+    this.panel = new Panel({
+      station: id => this.goTo(id),
+      tool: id => this.pick(id),
+      dye: (hex, pattern) => {
+        this.pattern = pattern;
+        if (hex >= 0) {
+          this.hex = hex;
+        }
+        this.pick("dye");
+      },
+      size: i => {
+        this.size = i;
+        this.sounds.pop();
+        this.refresh();
+      },
+      wear: id => this.putOn(id),
+      carry: (id, event) => this.carry(id, event),
+      swatch: hex => {
+        this.wardrobe?.recolour(hex);
+        this.sounds.pop();
+        this.refresh();
+      },
+    });
+
+    this.held.className = "held hidden";
+    this.work.className = "work hidden";
+    const side = document.createElement("div");
+    side.className = "side";
+    this.undoing = button("round", "Undo", GLYPH.undo, () => {
+      this.dog?.groom.undo();
+      this.wardrobe?.refit();
+      this.sounds.pop();
+      this.refresh();
+    });
+    side.append(
+      button("round", "Take a photo", GLYPH.camera, () => this.photograph()),
+      this.undoing,
+      button("round", "Start this dog again", GLYPH.again, () => this.again()),
+    );
+    const turn = document.createElement("div");
+    turn.className = "turn";
+    for (const [name, icon, way] of [
+      ["Turn left", GLYPH.left, -1],
+      ["Turn right", GLYPH.right, 1],
+    ] as const) {
+      const b = button("round", name, icon, () => {});
+      b.addEventListener("pointerdown", event => {
+        this.turning = way;
+        b.setPointerCapture(event.pointerId);
+      });
+      for (const over of ["pointerup", "pointercancel"]) {
+        b.addEventListener(over, () => (this.turning = 0));
+      }
+      turn.append(b);
+    }
+    turn.prepend(
+      button("round", "Closer", GLYPH.zoom, () => {
+        this.closer = this.closer > 1.8 ? 1 : this.closer + 0.5;
+      }),
+    );
+    this.work.append(side, turn, this.panel.root);
+
+    const corner = document.createElement("div");
+    corner.className = "corner";
+    const sound = new SoundButton({
+      onToggle: muted => this.sounds.mute(muted),
+      className: "round",
+    });
+    this.home = button(
+      "round home hidden",
+      "Choose another dog",
+      GLYPH.home,
+      () => this.choose(),
+    );
+    corner.append(this.home, sound.root);
+
+    ui.append(this.held, this.work, this.front, this.picker, corner);
+    this.hangPhotos();
+    this.listen(this.stage.renderer.domElement);
+    window.addEventListener("resize", () => this.measure());
+
+    const tick = (now: number): void => {
+      requestAnimationFrame(tick);
+      const dt = (now - this.then) / 1000;
+      this.then = now;
+      if (this.running) {
+        this.pace(dt);
+        this.update(Math.min(0.05, dt));
+        this.stage.render();
+      }
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /** Off, to drive it by hand from the console. */
+  running = true;
+  private readonly home: HTMLButtonElement;
+
+  // ---- coming and going ----------------------------------------------------
+
+  private enter(): void {
+    if (this.mode !== "street") {
+      return;
+    }
+    this.mode = "entering";
+    this.walked = 0;
+    this.front.classList.add("hidden");
+    this.sounds.click();
+    window.setTimeout(() => this.sounds.chime(), 250);
+  }
+
+  choose(): void {
+    this.front.classList.add("hidden");
+    this.mode = "choosing";
+    this.stop();
+    this.dog?.dispose();
+    this.dog = null;
+    this.wardrobe = null;
+    this.work.classList.add("hidden");
+    this.panel.root.classList.add("hidden");
+    this.home.classList.add("hidden");
+    this.picker.classList.remove("hidden");
+  }
+
+  /** In it comes, straight off the street and in need of a bath. */
+  welcome(breed: Breed): void {
+    this.dog?.dispose();
+    const dog = new Dog(breed);
+    this.dog = dog;
+    this.wardrobe = new Wardrobe(dog);
+    dog.setLayers(FUR.layers[this.level]);
+    dog.groom.scruffy();
+    this.stage.scene.add(dog.group);
+    this.mode = "work";
+    this.picker.classList.add("hidden");
+    this.work.classList.remove("hidden");
+    this.panel.root.classList.remove("hidden");
+    this.home.classList.remove("hidden");
+    this.station = "bath";
+    this.tool = this.picked.bath;
+    this.yaw = 0.6;
+    this.tilt = CAMERA.tilt;
+    this.zoom = this.closer = 1;
+    // It jumps in from the side.
+    this.from.set(PLACE.bath + 2.1, 0, 0.6);
+    this.hop = 0;
+    this.measure();
+    this.refresh();
+    window.setTimeout(() => this.sounds.woof(breed.build.size), 350);
+    dog.joy = 1;
+  }
+
+  /** How big the dog is, and how much of the screen there is for it. */
+  private measure(): void {
+    const {dog, stage} = this;
+    if (!dog) {
+      return;
+    }
+    const {size} = dog.breed.build;
+    let tall = 0;
+    let long = 0;
+    const pos = dog.groom.geo.attributes.position.array;
+    for (let i = 0; i < dog.groom.count; i++) {
+      tall = Math.max(tall, pos[i * 3 + 1] + dog.groom.depth(i));
+      long = Math.max(long, Math.abs(pos[i * 3 + 2]));
+    }
+    this.spot.tall = tall * size;
+    this.spot.wide = long * 2 * size;
+    this.spot.mid = tall * size * 0.5;
+    // Out of the way of its ears, however tall it is.
+    this.shop.shower.position.y = STAND.bath + this.spot.tall + 0.34;
+    const board = this.panel.root.getBoundingClientRect();
+    const upright = window.innerWidth < window.innerHeight;
+    stage.covered.left = upright ? 0 : board.right + 76;
+    stage.covered.bottom = upright ? window.innerHeight - board.top + 60 : 0;
+  }
+
+  goTo(id: StationId): void {
+    const {dog} = this;
+    if (id === this.station || !dog) {
+      return;
+    }
+    this.from.copy(dog.group.position);
+    this.hop = 0;
+    this.station = id;
+    this.tool = this.picked[id];
+    this.stop();
+    this.sounds.pop();
+    this.refresh();
+    this.ui.querySelector(".say")?.remove();
+    if (id === "dress" && !this.told) {
+      this.told = true;
+      this.say("Drag things on to your dog. They can go anywhere!");
+    }
+    if (dog.groom.much(WET) > 0.15) {
+      this.shakeOff();
+    }
+  }
+
+  private told = false;
+
+  /** A word of help, which goes away again by itself. */
+  private say(words: string): void {
+    const p = document.createElement("p");
+    p.className = "say";
+    p.textContent = words;
+    this.ui.append(p);
+    p.addEventListener("animationend", () => p.remove());
+  }
+
+  private pick(id: ToolId): void {
+    this.tool = id;
+    this.picked[this.station] = id;
+    this.sounds.pop();
+    this.refresh();
+  }
+
+  putOn(id: WearId): void {
+    const {dog, wardrobe} = this;
+    if (!dog || !wardrobe) {
+      return;
+    }
+    const on = wardrobe.toggle(id, WEAR.find(w => w.id === id)!.hex);
+    this.sounds.pop();
+    if (on) {
+      dog.joy = 1;
+      this.sparkle(14);
+    }
+    this.refresh();
+  }
+
+  private again(): void {
+    const {dog} = this;
+    if (dog) {
+      // It can be taken back, in case it was pressed by mistake.
+      dog.groom.remember();
+      dog.groom.fresh();
+      this.wardrobe?.clear();
+      this.sounds.pop();
+      this.sparkle(20);
+      this.refresh();
+    }
+  }
+
+  private refresh(): void {
+    this.panel.show({
+      station: this.station,
+      tool: this.tool,
+      hex: this.hex,
+      pattern: this.pattern,
+      size: this.size,
+      wearing: id => this.wardrobe?.wearing(id) ?? false,
+      dressed: Boolean(this.wardrobe?.latest),
+    });
+    this.undoing.disabled = !this.dog?.groom.canUndo;
+    const {tool} = this;
+    this.held.innerHTML =
+      tool !== "dye"
+        ? TOOL_ICONS[tool]
+        : this.pattern
+          ? patternCan(this.pattern, this.hex)
+          : dyeCan(this.hex);
+    this.held.classList.toggle("snipping", tool === "scissors");
+    this.held.classList.toggle(
+      "shaking",
+      tool === "shaver" || tool === "dryer",
+    );
+  }
+
+  // ---- photographs ---------------------------------------------------------
+
+  private album(): Array<string> {
+    try {
+      return JSON.parse(localStorage.getItem(PHOTOS) ?? "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  private hangPhotos(): void {
+    this.shop.hang(this.album());
+  }
+
+  photograph(): void {
+    const {dog, stage} = this;
+    if (!dog) {
+      return;
+    }
+    this.stop();
+    dog.joy = 1;
+    dog.squint = 0;
+    this.sounds.click();
+    stage.render();
+    // Whatever is in the middle of what can be seen, four by three.
+    const {domElement: from} = stage.renderer;
+    const k = from.width / window.innerWidth;
+    const {left, bottom} = stage.covered;
+    const [w, h] = [window.innerWidth - left, window.innerHeight - bottom];
+    const tall = Math.min(h, (w * 3) / 4);
+    const wide = (tall * 4) / 3;
+    const take = (width: number, quality: number): string => {
+      const c = document.createElement("canvas");
+      c.width = width;
+      c.height = (width * 3) / 4;
+      c.getContext("2d")!.drawImage(
+        from,
+        (left + (w - wide) / 2) * k,
+        ((h - tall) / 2) * k,
+        wide * k,
+        tall * k,
+        0,
+        0,
+        c.width,
+        c.height,
+      );
+      return c.toDataURL("image/jpeg", quality);
+    };
+    const big = take(1024, 0.9);
+    try {
+      const album = [take(240, 0.8), ...this.album()].slice(0, 6);
+      localStorage.setItem(PHOTOS, JSON.stringify(album));
+    } catch {
+      // No room to keep it, or not allowed to. There is still the big one.
+    }
+    this.hangPhotos();
+    this.showPhoto(big, dog.breed.name);
+  }
+
+  private showPhoto(src: string, name: string): void {
+    const box = document.createElement("div");
+    box.className = "photo";
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = `Your ${name}`;
+    const row = document.createElement("div");
+    const done = (after?: () => void) => () => {
+      box.remove();
+      after?.();
+    };
+    row.append(
+      button(
+        "big",
+        "Next dog",
+        "Next dog!",
+        done(() => this.choose()),
+      ),
+      button("big quiet", "Keep going", "Keep going", done()),
+    );
+    // Saving goes through the tablet's own share sheet, where there is one.
+    const bytes = Uint8Array.from(atob(src.split(",")[1]), c =>
+      c.charCodeAt(0),
+    );
+    const file = new File([bytes], "my-dog.jpg", {type: "image/jpeg"});
+    if (navigator.canShare?.({files: [file]})) {
+      row.append(
+        button("big quiet", "Save", "Save", () => {
+          navigator.share({files: [file]}).catch(() => {});
+        }),
+      );
+    }
+    box.append(img, row);
+    this.ui.append(box);
+    this.sounds.chime();
+  }
+
+  // ---- hands ---------------------------------------------------------------
+
+  private listen(canvas: HTMLElement): void {
+    canvas.addEventListener("pointerdown", event => {
+      const {pointerId: id, clientX: x, clientY: y} = event;
+      if (this.mode !== "work" || !this.dog) {
+        return;
+      }
+      canvas.setPointerCapture(id);
+      this.fingers.set(id, {id, x, y});
+      if (this.fingers.size > 1) {
+        this.stop();
+        this.stroke = "pinch";
+        return;
+      }
+      this.dog.feel();
+      const spot = this.hop >= 1 ? this.aim(x, y) : -1;
+      const on = spot >= 0;
+      const worn =
+        this.station === "dress"
+          ? (this.wardrobe!.under(this.ray) ??
+            (on ? this.wardrobe!.near(spot) : null))
+          : null;
+      if (worn && this.tool === "hand") {
+        this.stroke = "wear";
+        this.carried = worn;
+        this.carrying = worn.id;
+        this.dragged = 0;
+      } else if (on) {
+        this.stroke = "tool";
+        this.worked = false;
+        this.last.copy(this.hit);
+        this.snipIn = this.strokeIn = 0;
+      } else {
+        this.stroke = "turn";
+      }
+    });
+    canvas.addEventListener("pointermove", event => {
+      const was = this.fingers.get(event.pointerId);
+      if (!was) {
+        return;
+      }
+      const {clientX: x, clientY: y} = event;
+      this.dragged += Math.hypot(x - was.x, y - was.y);
+      if (this.stroke === "turn") {
+        this.yaw += ((x - was.x) / window.innerWidth) * TOOL.drag;
+        this.tilt = THREE.MathUtils.clamp(
+          this.tilt + ((y - was.y) / window.innerHeight) * 1.8,
+          CAMERA.low,
+          CAMERA.high,
+        );
+      } else if (this.stroke === "pinch") {
+        const other = [...this.fingers.values()].find(f => f.id !== was.id);
+        if (other) {
+          const before = Math.hypot(was.x - other.x, was.y - other.y);
+          const now = Math.hypot(x - other.x, y - other.y);
+          this.closer = THREE.MathUtils.clamp(
+            (this.closer * now) / Math.max(1, before),
+            0.8,
+            2.6,
+          );
+        }
+      }
+      was.x = x;
+      was.y = y;
+    });
+    for (const over of ["pointerup", "pointercancel"] as const) {
+      canvas.addEventListener(over, event => {
+        this.fingers.delete(event.pointerId);
+        if (this.fingers.size === 0 || this.stroke !== "pinch") {
+          this.stop();
+        }
+      });
+    }
+    canvas.addEventListener(
+      "wheel",
+      event => {
+        event.preventDefault();
+        this.closer = THREE.MathUtils.clamp(
+          this.closer * Math.exp(-event.deltaY * 0.002),
+          0.8,
+          2.6,
+        );
+      },
+      {passive: false},
+    );
+  }
+
+  private dragged = 0;
+
+  /** Something dragged off the board, to go wherever it is dropped. */
+  private carry(id: WearId, event: PointerEvent): void {
+    if (!this.dog || this.hop < 1) {
+      return;
+    }
+    const {pointerId, clientX: x, clientY: y} = event;
+    this.stage.renderer.domElement.setPointerCapture(pointerId);
+    this.fingers.set(pointerId, {id: pointerId, x, y});
+    this.stroke = "wear";
+    this.carried = null;
+    this.carrying = id;
+    this.dragged = 99;
+  }
+
+  /** Slides it about over the dog; off the dog, it is only in your hand. */
+  private carryOn(): void {
+    const {dog, wardrobe} = this;
+    const [finger] = this.fingers.values();
+    if (!dog || !wardrobe || !finger || !this.carrying || this.dragged < 8) {
+      return;
+    }
+    dog.feel();
+    const spot = this.aim(finger.x, finger.y);
+    const {hex} = WEAR.find(w => w.id === this.carrying)!;
+    if (spot >= 0) {
+      if (this.carried) {
+        wardrobe.move(this.carried, spot);
+      } else {
+        this.carried = wardrobe.add(this.carrying, this.inHand ?? hex, spot);
+      }
+      dog.joy = 1;
+    } else if (this.carried) {
+      this.inHand = this.carried.hex;
+      wardrobe.remove(this.carried);
+      this.carried = null;
+    }
+    this.held.classList.toggle("hidden", spot >= 0);
+    if (spot < 0) {
+      this.held.innerHTML = wearIcon(this.carrying, this.inHand ?? hex);
+      this.held.style.transform = `translate(${finger.x - 64}px, ${finger.y - 64}px)`;
+    }
+  }
+
+  /** The colour of whatever has been taken off and is still being held. */
+  private inHand: number | null = null;
+
+  private stop(): void {
+    if (this.stroke === "wear") {
+      this.sounds.pop();
+      if (this.carried) {
+        this.sparkle(10);
+      }
+      this.carried = this.carrying = this.inHand = null;
+      this.refresh();
+    }
+    if (this.stroke === "tool" && this.worked) {
+      if (this.tool !== "hand" && this.tool !== "dye") {
+        this.wardrobe?.refit();
+      }
+      this.refresh();
+    }
+    this.stroke = null;
+    this.touching = false;
+    this.sounds.hold(null);
+    this.held.classList.add("hidden");
+    if (this.dog) {
+      this.dog.look.uWind.value.w = 0;
+    }
+  }
+
+  /** Where on the dog a finger is. */
+  private aim(x: number, y: number): number {
+    const {dog, stage} = this;
+    this.ray.setFromCamera(
+      new THREE.Vector2(
+        (x / window.innerWidth) * 2 - 1,
+        1 - (y / window.innerHeight) * 2,
+      ),
+      stage.camera,
+    );
+    const i = dog ? dog.under(this.ray.ray) : -1;
+    if (i >= 0) {
+      this.hit.fromArray(dog!.live, i * 3);
+    }
+    return i;
+  }
+
+  private groomIt(dt: number): void {
+    const {dog, hit, tool, sounds} = this;
+    const [finger] = this.fingers.values();
+    if (!dog || !finger) {
+      return;
+    }
+    dog.feel();
+    const on = this.aim(finger.x, finger.y) >= 0;
+    const {sound, tip, thrown} = TOOLS[tool];
+    const px = 1.28;
+    const narrow = tool === "dye" ? 26 : 0;
+    this.held.classList.remove("hidden");
+    this.held.style.transform = `translate(${finger.x - tip[0] * px - narrow}px, ${finger.y - tip[1] * px}px)`;
+    sounds.hold(sound ?? null);
+    const toEye = this.stage.camera.position.clone().sub(hit).normalize();
+    this.dog!.lookToward(0, 0);
+    if (!on) {
+      this.touching = false;
+      dog.look.uWind.value.w = 0;
+      return;
+    }
+    if (!this.touching) {
+      this.last.copy(hit);
+      this.touching = true;
+    }
+    if (!this.worked) {
+      this.worked = true;
+      // A pat is nothing to undo, but a smear is.
+      if (tool !== "hand" || dog.groom.isDyed) {
+        dog.groom.remember();
+      }
+      dog.groom.wipe();
+    }
+    // Which way the finger is going, as the dog would say it.
+    const turned = dog.group.quaternion.clone().invert();
+    const moved = hit.clone().sub(this.last);
+    const far = moved.length();
+    this.last.copy(hit);
+    this.way.lerp(moved.applyQuaternion(turned).divideScalar(dt), ease(18, dt));
+    const going = this.way.length();
+    const way = this.way.clone().normalize();
+    if (going < 0.05) {
+      way.set(0, 0, 0);
+    }
+
+    // It minds about its face.
+    const face = dog.bones.head.getWorldPosition(new V());
+    const near = face.distanceTo(hit) < 0.17 * dog.frame.h;
+    if (near && tool !== "hand" && tool !== "brush") {
+      dog.squint = 1;
+    }
+
+    const {groom} = dog;
+    // Water goes everywhere.
+    const reach = TOOL.sizes[this.size] * (tool === "shower" ? 1.4 : 1);
+    groom.reach(
+      dog.live,
+      hit,
+      reach,
+      thrown ? {way: toEye, normals: dog.facing} : undefined,
+    );
+    const {motes} = this;
+    const side = new V().setFromMatrixColumn(this.stage.camera.matrixWorld, 0);
+    /** From the tool, a little nearer and to one side, on to the dog. */
+    const throwAt = (
+      kind: Mote,
+      colour: THREE.Color,
+      n: number,
+      size: number,
+      from: THREE.Vector3,
+      fall = 0,
+    ): void => {
+      for (
+        let i = Math.random() < (n * dt) % 1 ? -1 : 0;
+        i < Math.floor(n * dt);
+        i++
+      ) {
+        const start = hit.clone().add(from);
+        const to = hit
+          .clone()
+          .add(new V().randomDirection().multiplyScalar(reach * 0.7));
+        const go = to.sub(start).multiplyScalar(3.4);
+        motes.add(kind, start, go, colour, {
+          size,
+          life: 0.36,
+          fall,
+          loose: 0.12,
+          floor: SHOP.table,
+        });
+      }
+    };
+    const beside = side
+      .clone()
+      .multiplyScalar(0.24)
+      .addScaledVector(toEye, 0.22);
+    if (tool === "hand") {
+      groom.smudge(dt, Math.min(1, going * 1.6));
+      dog.joy = Math.min(1, dog.joy + dt * 1.6);
+      if (Math.random() < dt * 5) {
+        motes.add(
+          "heart",
+          hit.clone().addScaledVector(toEye, 0.06),
+          new V(0, 0.42, 0),
+          PINK,
+          {size: 0.085, life: 1.2, loose: 0.12},
+        );
+      }
+    } else if (tool === "brush") {
+      groom.brush(dt, way);
+      this.strokeIn -= dt * Math.min(1, going);
+      if (far > 0 && this.strokeIn < 0) {
+        this.strokeIn = 0.16;
+        sounds.stroke();
+        if (Math.random() < 0.6) {
+          this.sparkle(1, hit);
+        }
+      }
+    } else if (tool === "scissors") {
+      this.snipIn -= dt;
+      if (this.snipIn <= 0) {
+        this.snipIn = TOOL.snip;
+        sounds.snip();
+        this.clippings(groom.snip(this.cut), toEye, 9);
+      }
+    } else if (tool === "shaver") {
+      this.clippings(groom.shave(dt, this.cut), toEye, 3);
+    } else if (tool === "dryer") {
+      groom.dry(dt);
+      const at = dog.group.worldToLocal(hit.clone());
+      dog.look.uWind.value.set(at.x, at.y, at.z, 1);
+      throwAt("mist", FOAM, 14, 0.022, beside);
+    } else if (tool === "grow") {
+      groom.lengthen(dt);
+      throwAt("mist", GREEN, 60, 0.03, beside);
+      if (Math.random() < dt * 9) {
+        this.sparkle(1, hit);
+      }
+    } else if (tool === "dye") {
+      const colour = new THREE.Color(this.hex);
+      groom.colourIn(dt, colour.toArray(), this.pattern);
+      const spray =
+        this.pattern === "rainbow"
+          ? new THREE.Color(DYES[Math.floor(Math.random() * 7)].hex)
+          : colour;
+      throwAt("mist", spray, 70, 0.028, beside);
+    } else if (tool === "shampoo") {
+      groom.lather(dt);
+      throwAt(
+        "mist",
+        FOAM,
+        20,
+        0.03,
+        new V(0, 0.18, 0).addScaledVector(toEye, 0.1),
+        2,
+      );
+      if (Math.random() < dt * 8) {
+        motes.add(
+          "bubble",
+          hit.clone(),
+          toEye.clone().multiplyScalar(0.25),
+          WATER,
+          {
+            size: 0.075,
+            life: 2.4,
+            fall: -0.12,
+            loose: 0.2,
+          },
+        );
+      }
+    } else if (tool === "shower") {
+      groom.rinse(dt);
+      // It comes down from the big one overhead, all over its face.
+      const {shower} = this.shop;
+      for (
+        let i = Math.random() < (110 * dt) % 1 ? -1 : 0;
+        i < Math.floor(110 * dt);
+        i++
+      ) {
+        const a = Math.random() * 6.28;
+        const out = Math.sqrt(Math.random()) * 0.2;
+        const start = shower.position
+          .clone()
+          .add(new V(Math.sin(a) * out, -0.03, Math.cos(a) * out - 0.12));
+        const to = hit
+          .clone()
+          .add(new V().randomDirection().multiplyScalar(reach * 0.9));
+        motes.add(
+          "mist",
+          start,
+          to.sub(start).multiplyScalar(2.9),
+          i % 2 ? FOAM : DROP,
+          {
+            size: 0.05,
+            life: 0.44,
+            loose: 0.08,
+          },
+        );
+      }
+      if (groom.much(SOAP) > 0.05 && Math.random() < dt * 6) {
+        motes.add("bubble", hit.clone(), new V(0, 0.2, 0), WATER, {
+          size: 0.06,
+          life: 1.8,
+          fall: -0.1,
+          loose: 0.3,
+        });
+      }
+    }
+    if (tool !== "hand") {
+      dog.joy = Math.max(dog.joy, 0.5);
+    }
+    this.rest = 0;
+  }
+
+  private clippings(off: number, toEye: THREE.Vector3, most: number): void {
+    const n = Math.min(most, Math.ceil(off * 8));
+    if (off < 0.004) {
+      return;
+    }
+    for (let i = 0; i < n; i++) {
+      const at = this.hit
+        .clone()
+        .add(new V().randomDirection().multiplyScalar(0.04))
+        .addScaledVector(toEye, 0.05);
+      this.motes.add(
+        "hair",
+        at,
+        toEye.clone().multiplyScalar(0.5).setY(0.35),
+        this.cut,
+        {
+          size: 0.075,
+          life: 2.6,
+          fall: 3,
+          loose: 0.3,
+          floor: SHOP.table + 0.015,
+        },
+      );
+    }
+  }
+
+  private sparkle(n: number, at?: THREE.Vector3): void {
+    const {dog, spot} = this;
+    if (!dog) {
+      return;
+    }
+    const toEye = this.stage.camera.position
+      .clone()
+      .sub(dog.group.position)
+      .normalize();
+    for (let i = 0; i < n; i++) {
+      const p = at
+        ? at.clone()
+        : dog.group.position.clone().add(new V(0, spot.mid * 1.3, 0));
+      p.add(
+        new V().randomDirection().multiplyScalar(at ? 0.06 : spot.mid),
+      ).addScaledVector(toEye, at ? 0.06 : 0.35);
+      this.motes.add("spark", p, new V(0, 0.15, 0), GOLD, {
+        size: 0.075,
+        life: 0.7 + Math.random() * 0.5,
+        loose: 0.1,
+      });
+    }
+  }
+
+  private shakeOff(): void {
+    const {dog} = this;
+    dog?.shake(1.1);
+    this.rest = -1.2;
+  }
+
+  // ---- every frame ---------------------------------------------------------
+
+  /** A tablet that cannot keep up is given less hair to draw. */
+  private pace(dt: number): void {
+    if (dt > 0.25 || this.mode !== "work") {
+      return;
+    }
+    this.slow += (dt - this.slow) * 0.03;
+    if (this.slow > FUR.slow && this.level < FUR.layers.length - 1) {
+      this.level++;
+      this.slow = 0;
+      this.dog?.setLayers(FUR.layers[this.level]);
+      this.stage.setSharp(FUR.sharp[this.level]);
+    }
+  }
+
+  update(dt: number): void {
+    const {dog} = this;
+    this.motes.resize(this.stage.renderer.domElement.height);
+    this.motes.update(dt);
+    if (dog) {
+      if (this.stroke === "tool") {
+        this.groomIt(dt);
+      } else if (this.stroke === "wear") {
+        this.carryOn();
+      }
+      this.move(dog, dt);
+      dog.update(dt, this.stroke === "tool" || this.stroke === "wear");
+      if (dog.isShaking) {
+        this.drops(dog, dt);
+      }
+      // Left alone, a wet dog does what wet dogs do.
+      this.rest += this.stroke ? 0 : dt;
+      if (this.rest > 2.6 && dog.groom.much(WET) > 0.2) {
+        this.shakeOff();
+      }
+    }
+    this.film(dt);
+    this.shop.update(dt, this.open);
+  }
+
+  private drops(dog: Dog, dt: number): void {
+    const wet = dog.groom.much(WET);
+    const at = new V();
+    for (let i = 0; i < wet * 260 * dt; i++) {
+      const p = Math.floor(Math.random() * dog.groom.count);
+      dog.group.localToWorld(
+        at.fromArray(dog.groom.geo.attributes.position.array, p * 3),
+      );
+      const out = at.clone().sub(dog.group.position).setY(0).normalize();
+      this.motes.add("mist", at, out.multiplyScalar(1.7).setY(1.1), WATER, {
+        size: 0.03,
+        life: 0.8,
+        fall: 4,
+        loose: 0.5,
+      });
+    }
+    dog.groom.shake(1 - Math.exp(-dt * 0.9));
+  }
+
+  private move(dog: Dog, dt: number): void {
+    this.yaw += this.turning * TOOL.spin * dt;
+    this.hop = Math.min(1, this.hop + dt / 0.85);
+    const to = new V(PLACE[this.station], STAND[this.station], 0);
+    const t = smooth(this.hop);
+    dog.group.position.lerpVectors(this.from, to, t);
+    dog.group.position.y += Math.sin(this.hop * Math.PI) * 0.75;
+    // It faces the way it is jumping.
+    const along = Math.sign(to.x - this.from.x) * (Math.PI / 2);
+    const mid = Math.sin(this.hop * Math.PI);
+    dog.group.rotation.set(
+      -mid * 0.3 * Math.cos(this.hop * Math.PI),
+      this.yaw + (along - this.yaw) * (this.hop < 1 ? mid : 0),
+      0,
+    );
+    const top = this.shop.tops[this.station];
+    top.rotation.y = this.yaw;
+    this.stage.shine(dog.group.position.x, SHOP.table);
+  }
+
+  private film(dt: number): void {
+    const {stage, look} = this;
+    const {camera} = stage;
+    const upright = window.innerHeight > window.innerWidth;
+    if (this.mode === "street") {
+      const back = SHOP.front + Math.max(8.4, stage.distance(6.6, 5.4));
+      const sway = Math.sin(performance.now() / 2600) * 0.25;
+      camera.position.set(sway, 1.75, back);
+      look.set(0, upright ? 2.0 : 2.2, SHOP.front);
+      this.open = 0;
+      stage.centre(0);
+    } else if (this.mode === "entering") {
+      this.walked = Math.min(1, this.walked + dt / 2.6);
+      this.open = smooth(Math.min(1, this.walked * 2.6));
+      const back = SHOP.front + Math.max(8.4, stage.distance(6.6, 5.4));
+      const t = smooth(Math.max(0, (this.walked - 0.14) / 0.86));
+      camera.position.set(0, 1.75 - 0.15 * t, back + (3.6 - back) * t);
+      look.set(0, 2.1 - 0.55 * t, SHOP.front + (SHOP.back - SHOP.front) * t);
+      if (this.walked >= 1) {
+        this.choose();
+      }
+    } else if (this.mode === "choosing") {
+      const k = ease(4, dt);
+      this.open += (0 - this.open) * k;
+      camera.position.lerp(new V(0, 1.6, 3.6), k);
+      look.lerp(new V(0, 1.55, SHOP.back), k);
+      this.shift += (0 - this.shift) * k;
+      stage.centre(this.shift);
+    } else {
+      const k = ease(4.2, dt);
+      this.open += (0 - this.open) * k;
+      const {spot} = this;
+      this.zoom += (this.closer - this.zoom) * ease(7, dt);
+      // Room for the shower as well.
+      const bathing = this.station === "bath";
+      const away =
+        stage.distance(
+          spot.wide * 1.16 + 0.1,
+          bathing ? spot.tall + 0.72 : spot.tall * 1.42 + 0.12,
+        ) /
+          this.zoom +
+        spot.wide * 0.25;
+      const x = PLACE[this.station];
+      const y =
+        STAND[this.station] +
+        spot.mid * (1 + (this.zoom - 1) * 0.3) +
+        (bathing ? 0.12 : 0);
+      // A long way back is through the front wall.
+      const d = Math.min(away, SHOP.front - 0.3);
+      camera.position.lerp(
+        new V(
+          x,
+          Math.max(0.35, y + Math.sin(this.tilt) * d),
+          Math.cos(this.tilt) * d,
+        ),
+        k,
+      );
+      look.lerp(new V(x, y, 0), k);
+      this.shift += (1 - this.shift) * k;
+      stage.centre(this.shift);
+    }
+    camera.lookAt(look);
+    camera.updateMatrixWorld();
+  }
+
+  private shift = 0;
+}

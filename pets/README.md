@@ -1,34 +1,35 @@
 # Pets
 
-A new game.
+You run a little dog groomer's. Open the shop, choose who is next, and do
+whatever you like to them. There is nothing to win and nothing can go wrong:
+when you are pleased with a dog you take its photograph, which goes up on the
+wall, and there is always another one waiting.
 
-A touch-native 3D web game. TypeScript + Three.js + Vite, built to one
-self-contained `index.html` and published by the gallery in the repo root.
+TypeScript + Three.js + Vite, built to one `index.html` and published by the
+gallery in the repo root.
+
+## Playing it
+
+- **Fourteen breeds**: poodle, pug, Pomeranian, Maltese, cockapoo, corgi,
+  bulldog, sheepdog, blue heeler, dachshund, border collie, Labrador, chow chow
+  and Irish wolfhound. They all come in muddy.
+- **Three stations**, on the buttons beside the tools. The bath has shampoo and a
+  shower. Dye and cut has a shaver, scissors, a spray that makes hair grow, ten
+  colours of dye and four patterned cans, which spray whatever colour you
+  picked last. Dressing up has eighteen things to wear.
+- **Rub a tool on the dog** to use it. Dyes mix where they meet, as paint does:
+  blue over yellow is green, and the brush blends them. The
+  hand smudges them, like finger painting. The shower
+  washes dye out again, and shampoo makes it quicker.
+- **Tap a thing to wear** and it goes on where it belongs. **Drag it** and it
+  goes wherever you drop it: a crown on a tail, a collar round a leg. Drag it
+  off the dog to take it off. The dots change its colour.
+- **Drag beside the dog** to turn it round and look from higher or lower. Pinch
+  to go closer, or use the round buttons.
+- The arrow pointing back undoes the last thing; the one going round starts the
+  dog again.
 
 ## Running it
-
-```bash
-npm --prefix pets run dev
-```
-
-Then open the URL Vite prints. On a tablet on the same Wi-Fi, use this Mac's LAN
-address (`ipconfig getifaddr en0`) with the same port.
-
-For the installed-app feel, **Share → Add to Home Screen** and launch from the
-icon.
-
-## Controls
-
-The starter scene is a red ball on a green field:
-
-- **Finger / mouse** — hold and the ball heads for where you are pointing.
-- **Arrow keys or WASD** — move.
-- **Space** — jump.
-
-Replace all of this with the real game — it exists only so a fresh project runs
-and shows something.
-
-## Commands
 
 ```bash
 npm --prefix pets run dev         # dev server, hot reload
@@ -36,30 +37,52 @@ npm --prefix pets run typecheck   # tsc --noEmit
 npm --prefix pets run build       # typechecks, then one dist/index.html
 ```
 
-Formatting and linting come from the repo root (`npm run format`, `npm run
-lint`), so this game is covered without any config of its own.
-
-## Publishing
-
-`game.json` carries a `status`. It starts as `"development"`, which lists the
-game in the gallery's **In Development** section — flagged as unfinished. When
-it is ready, change it to `"published"` and it moves to the main list of games.
-
 ## Layout
 
 ```
-docs/
-  plan-for-app.md  write the initial description of the game here, first
 src/
-  main.ts        the game (the starter scene, for now)
-  assets/        images and models (empty to start)
-index.html       the entry point
-card.png         the gallery's thumbnail — replace the solid colour
-game.json        title, description and status, for the gallery
+  config.ts          every number worth turning
+  tools.ts           what each tool is called and which station it is at
+  game.ts            the shop as a whole: camera, fingers, tools, photographs
+  dog/
+    shapes.ts        the lumps a dog is made of
+    breeds.ts        what is different about each breed
+    sculpt.ts        joins the lumps into one skin, with bones in it
+    fur.ts           the shader that draws the coat
+    groom.ts         how long, wet, soapy, muddy and dyed each bit of it is
+    face.ts          eyes, eyelids, nose and tongue
+    dog.ts           one whole dog, and what it does while it waits
+    wear.ts          things to wear, made to measure
+  render/
+    brush.ts         paints the finished picture over again, in strokes
+    painted.ts       three paints for light, and the marks of a brush
+    kit.ts           collects coloured shapes into as few meshes as it can
+    motes.ts         spray, bubbles, clippings, sparkles and hearts
+    stage.ts         renderer, lights and camera
+  shop/shop.ts       the building, inside and out
+  ui/                the purple board, its paper-cut icons and the stylesheet
+  core/              sounds, and the zoom lock
+  assets/dogs/       a portrait of each breed, for choosing from
 ```
 
-Start in [docs/plan-for-app.md](docs/plan-for-app.md): write up what the game is
-before you build it.
+## How it works
 
-Everything is generated in code where it can be; see the bee game in the repo
-for how far that goes and the patterns to follow.
+**The look** is meant to be a painting. `painted.ts` sorts the light on
+everything into shade, plain and sun, and `brush.ts` then goes over the whole
+picture with an anisotropic Kuwahara filter: every dot takes the colour of the
+plainest of four dabs around it, stretched along whichever way the picture runs
+there. It is what turns hair into brush strokes, so judge fur with it on.
+
+**A dog** is sculpted from a list of lumps when it is chosen, in about half a
+second. Nothing is loaded. All of its coat is kept per point of its skin, in
+`groom.ts`, which is why every tool works anywhere on every breed.
+
+**Clothes** are measured against the dog as it is just then, hair and all, and
+are made again whenever the hair changes. Rings such as collars look for
+whatever they were dropped on and go round that.
+
+**Old tablets**: when frames run slow, `game.ts` steps down `FUR.layers` and
+`FUR.sharp`, drawing less hair, fewer dots and a coarser brush.
+
+The portraits are pictures of the game's own dogs. If a breed changes to look
+at, its portrait wants taking again.
