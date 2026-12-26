@@ -88,6 +88,8 @@ export interface Coat {
   curl: number;
   /** 0 stands out like a brush, 1 hangs down like silk. */
   drape: number;
+  /** Matted into long ropes, like a mop. From 0 to 1. */
+  cords?: number;
   /** Parted down the back, to fall either side. */
   parted?: boolean;
   /** More or less than that, for somewhere in particular. */
@@ -529,6 +531,56 @@ export const BREEDS: ReadonlyArray<Breed> = [
       },
     },
     eyes: 0x3a2010,
+    tongue: PINK,
+  },
+  {
+    // A Komondor: the big white one that looks like a mop.
+    id: "komondor",
+    name: "Hungarian Sheepdog",
+    build: build({
+      size: 1.1,
+      leg: 0.36,
+      long: 0.5,
+      chest: [0.155, 0.175],
+      waist: [0.142, 0.152],
+      rump: 0.15,
+      neck: 0.21,
+      neckLean: 0.55,
+      neckThick: 0.112,
+      head: 1.08,
+      skull: 1.04,
+      cheeks: 1,
+      muzzle: 0.112,
+      snout: 0.056,
+      jowl: 0.9,
+      eye: 1.05,
+      bone: 1.08,
+      ears: {kind: "hang", long: 0.12, wide: 0.06, lean: 0.2},
+      tail: {long: 0.2, thick: 0.03, from: -25, turn: 6},
+    }),
+    coat: {
+      hair: {
+        trunk: 0.19,
+        chest: 0.19,
+        neck: 0.17,
+        skull: 0.12,
+        cheek: 0.13,
+        muzzle: 0.07,
+        ear: 0.15,
+        thigh: 0.19,
+        leg: 0.16,
+        paw: 0.07,
+        tail: 0.15,
+      },
+      curl: 0,
+      drape: 0.95,
+      cords: 1,
+      parted: true,
+      // Long at the tips of its ears but not the tops, or they stick up.
+      shape: p => 1 - 0.8 * p.on.ear * smooth(-0.45, 0.15, p.hy),
+      colour: p => mix(0xf9f4ea, [0xe2d5bd, 0.5 * smooth(0.4, 0, p.up)]),
+    },
+    eyes: 0x3a2413,
     tongue: PINK,
   },
   {

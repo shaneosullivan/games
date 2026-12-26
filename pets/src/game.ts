@@ -25,6 +25,7 @@ import {type Mote, Motes} from "./render/motes";
 import {Stage} from "./render/stage";
 import {Shop} from "./shop/shop";
 import {type ToolId, TOOLS} from "./tools";
+import {ChallengeCard} from "./ui/challenge";
 import {Gallery, saveButton} from "./ui/gallery";
 import {
   dyeCan,
@@ -125,6 +126,13 @@ export class Game {
   private readonly gallery = new Gallery(this.album, {
     tap: () => this.sounds.pop(),
     changed: () => this.hangPhotos(),
+  });
+  private readonly challenge = new ChallengeCard({
+    tap: () => {
+      this.stop();
+      this.sounds.pop();
+    },
+    taken: () => this.sounds.chime(),
   });
   private readonly panel: Panel;
   private readonly front = document.createElement("div");
@@ -255,6 +263,7 @@ export class Game {
       this.home,
       sound.root,
       button("round", "My dogs", GLYPH.gallery, () => this.visitGallery()),
+      this.challenge.star,
     );
 
     ui.append(
@@ -264,6 +273,7 @@ export class Game {
       this.picker,
       corner,
       this.gallery.root,
+      this.challenge.root,
     );
     this.album.ready.then(() => this.hangPhotos());
     this.listen(this.stage.renderer.domElement);
@@ -836,7 +846,7 @@ export class Game {
     }
     dog.joy = 1;
     this.rest = 0;
-    shop.suds.add(dt * SUDS.bath, at.x - PLACE.bath, at.z);
+    shop.suds.pour(dt, at.x - PLACE.bath, at.z);
     for (let i = 0; i < 2; i++) {
       motes.add("mist", at.clone(), new V(0, -0.3, 0), PINK, {
         size: 0.034,
@@ -845,7 +855,7 @@ export class Game {
         loose: 0.1,
       });
     }
-    if (Math.random() < dt * 12) {
+    if (Math.random() < dt * (shop.suds.spilt > 0.02 ? 26 : 12)) {
       this.bubbleUp(at);
     }
   }
@@ -1315,13 +1325,27 @@ export class Game {
         ) /
           this.zoom +
         spot.wide * 0.25;
+      // And to see where all the foam has gone, unless it is being looked at
+      // close to.
+      const spilt = bathing ? smooth(this.shop.suds.spilt) / this.zoom : 0;
+      const far = away * (1 + spilt * SUDS.back);
       const x = PLACE[this.station];
       const y =
         STAND[this.station] +
         spot.mid * (1 + (this.zoom - 1) * 0.3) +
-        (bathing ? above * 0.5 - 0.24 : 0);
+        (bathing ? above * 0.5 - 0.24 : 0) -
+        spilt * SUDS.lower;
       // A long way back is through the front wall.
-      const d = Math.min(away, SHOP.front - 0.3);
+      const d = Math.min(far, SHOP.front - 0.3);
+      // Nothing may come between it and the dog: not the ceiling, nor the side
+      // of the tub, nor the shower. Kept, so dragging back answers at once.
+      const [low, high] = bathing ? CAMERA.bath : [CAMERA.low, CAMERA.high];
+      const top = Math.asin(Math.min(1, (SHOP.high - CAMERA.under - y) / d));
+      this.tilt = THREE.MathUtils.clamp(
+        this.tilt,
+        low + spilt * SUDS.rise,
+        Math.min(high, top),
+      );
       camera.position.lerp(
         new V(
           x,
@@ -1332,7 +1356,8 @@ export class Game {
       );
       look.lerp(new V(x, y, 0), k);
       this.shift += (1 - this.shift) * k;
-      stage.centre(this.shift);
+      // So where there is no more room to back away, it sees wider instead.
+      stage.centre(this.shift, 1 + (far / d - 1) * this.shift);
     }
     camera.lookAt(look);
     camera.updateMatrixWorld();

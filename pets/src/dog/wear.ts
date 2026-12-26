@@ -12,6 +12,9 @@ export const WEAR = [
   {id: "flowers", name: "Flowers", slot: "head", hex: 0xff69b4},
   {id: "party", name: "Party hat", slot: "head", hex: 0x1f7cf2},
   {id: "crown", name: "Crown", slot: "head", hex: 0xffc21f},
+  {id: "alien", name: "Alien headband", slot: "head", hex: 0x35d04a},
+  {id: "bunny", name: "Bunny ears", slot: "head", hex: 0xffffff},
+  {id: "kitty", name: "Cat ears", slot: "head", hex: 0x2b2733},
   {id: "cowboy", name: "Cowboy hat", slot: "head", hex: 0xb9743a},
   {id: "wizard", name: "Wizard hat", slot: "head", hex: 0x4436c9},
   {id: "round", name: "Round glasses", slot: "eyes", hex: 0x1d1a22},
@@ -380,6 +383,91 @@ const disc = (r: number): THREE.Shape => {
   return s;
 };
 
+/** A band over the top of the head from ear to ear, with something daft
+ *  standing up on either side of it. */
+function headband(
+  k: Kit,
+  id: "alien" | "bunny" | "kitty",
+  tape: Tape,
+  hex: number,
+  h: number,
+  z: number,
+): void {
+  // Hair lies flat under a band, and long hair flops over it.
+  const long = tape.top(0, z, 0.03 * h, 1, ["head"]);
+  const skin = tape.top(0, z, 0.03 * h, 0, ["head"]);
+  const sink = long - skin > 0.05 * h ? 0.3 : 0.75;
+  const upAt = (x: number): number =>
+    tape.top(x * h, z, 0.024 * h, sink, ["head"]);
+  const middle = upAt(0);
+  const line: Array<THREE.Vector3> = [];
+  for (let i = -6; i <= 6; i++) {
+    const x = (i / 6) * 0.088;
+    // At least as round as a head, so shaggy cheeks do not flatten it.
+    const round = middle - (0.1 - Math.sqrt(0.01 - x * x)) * h;
+    line.push(new V(x * h, Math.min(round, upAt(x)) + 0.004 * h, z));
+  }
+  k.of("shiny");
+  const band = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3(line),
+    40,
+    0.0085 * h,
+    10,
+  );
+  k.add(band, id === "bunny" ? 0xff8fc0 : hex);
+  for (const s of [-1, 1]) {
+    const foot = line[s > 0 ? 9 : 3].clone();
+    k.ball(
+      [foot.x, foot.y, foot.z],
+      0.011 * h,
+      id === "bunny" ? 0xff8fc0 : hex,
+    );
+    if (id === "alien") {
+      // A springy feeler, with a great big bobble and an eye in it.
+      const coil: Array<THREE.Vector3> = [];
+      for (let i = 0; i <= 60; i++) {
+        const u = i / 60;
+        const a = u * Math.PI * 2 * 6;
+        coil.push(
+          new V(
+            foot.x + (s * u * u * 0.05 + Math.sin(a) * 0.007) * h,
+            foot.y + u * 0.125 * h,
+            foot.z + Math.cos(a) * 0.007 * h,
+          ),
+        );
+      }
+      const spring = new THREE.CatmullRomCurve3(coil);
+      k.add(new THREE.TubeGeometry(spring, 150, 0.0028 * h, 6), 0xdfe7ee);
+      const [x, y, d] = [foot.x + s * 0.052 * h, foot.y + 0.15 * h, foot.z];
+      k.ball([x, y, d], 0.033 * h, hex);
+      k.ball([x, y, d + 0.018 * h], 0.021 * h, 0xffffff);
+      k.ball([x, y, d + 0.032 * h], 0.0105 * h, 0x1d1a22);
+    } else {
+      const cat = id === "kitty";
+      const [wide, tall] = cat ? [0.052, 0.105] : [0.028, 0.17];
+      const lean = new THREE.Euler(
+        cat ? 0 : -0.12,
+        0,
+        s * (cat ? -0.3 : -0.16),
+      );
+      const outer = cat
+        ? new THREE.ConeGeometry(wide * h, tall * h, 28)
+        : new THREE.SphereGeometry(0.5 * tall * h, 24, 20);
+      // An ear is thin, whichever way it is made.
+      if (cat) {
+        // In one layer: with more, three leaves half of a cone out.
+        outer.scale(1, 1, 0.42);
+      } else {
+        outer.scale((wide * 2) / tall, 1, 0.2);
+      }
+      const inner = outer.clone().scale(0.52, 0.6, 0.6);
+      inner.translate(0, -0.1 * tall * h, (cat ? 0.0085 : 0.009) * h);
+      const at = foot.add(new V(0, tall * 0.44 * h, 0));
+      put([k.add(outer, hex), k.add(inner, 0xff9cc4)], at, lean);
+    }
+  }
+}
+
 function onHead(id: WearId, dog: Dog, tape: Tape, hex: number): THREE.Group {
   const k = new Kit();
   const {head, h} = dog.frame;
@@ -429,6 +517,8 @@ function onHead(id: WearId, dog: Dog, tape: Tape, hex: number): THREE.Group {
         new THREE.Euler(Math.cos(a) * 0.75, a, -Math.sin(a) * 0.75, "ZXY"),
       );
     }
+  } else if (id === "alien" || id === "bunny" || id === "kitty") {
+    headband(k, id, tape, hex, h, z);
   } else if (id === "party") {
     const tall = 0.2 * h;
     const cone = new THREE.CylinderGeometry(0.001, 0.068 * h, tall, 30, 1);

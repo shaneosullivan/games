@@ -43,6 +43,10 @@ export const CAMERA = {
   tilt: 0.16,
   low: -0.12,
   high: 0.95,
+  /** In the bath: over the side of the tub, and under the shower. */
+  bath: [0.13, 0.42],
+  /** How far it keeps from the ceiling. */
+  under: 0.35,
   move: 1.1,
   outside: 10.5,
 } as const;
@@ -145,6 +149,7 @@ export const DYES = [
   {id: "indigo", name: "Indigo", hex: 0x4436c9},
   {id: "violet", name: "Violet", hex: 0xa23be0},
   {id: "pink", name: "Pink", hex: 0xff69b4},
+  {id: "peach", name: "Peach", hex: 0xffc19a},
   {id: "brown", name: "Brown", hex: 0x7a4522},
   {id: "white", name: "White", hex: 0xffffff},
   {id: "black", name: "Black", hex: 0x1d1a22},
@@ -177,6 +182,22 @@ export const SUDS = {
   bath: 0.3,
   /** It takes a couple of minutes to go flat. */
   pop: 0.008,
+  /** Once the tub is this full the rest goes over the side. A second or so of
+   *  heaping up, and by six it is all across the floor. */
+  brim: 0.9,
+  spill: 0.17,
+  spilt: 420,
+  /** How much higher it stands in the tub by then, and how far out it runs. */
+  tower: 1.1,
+  floor: 0.85,
+  /** How much further back it is seen from, to see the floor as well, and how
+   *  much lower down is looked at. */
+  back: 0.3,
+  lower: 0.22,
+  /** And how much steeper it looks down, over the heap at the front. */
+  rise: 0.16,
+  /** How fast it slides, as a share of the way it has left. */
+  slide: 1.5,
 } as const;
 
 export const ALBUM = {

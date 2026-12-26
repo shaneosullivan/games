@@ -209,6 +209,9 @@ export function wearIcon(id: string, hex: number): string {
       .join(""),
     party: `<path fill="${a}" d="M50 12l28 74q-28 10-56 0z"/><path fill="#fff" d="M42 33l22 16 4 10-31-14zM31 62l45 20 2 4q-6 2-12 3L27 71z"/><circle cx="50" cy="12" r="9" fill="#ffd23f"/>`,
     crown: `<path fill="${a}" d="M12 78V30l20 20 18-30 18 30 20-20v48z"/><path fill="${b}" d="M12 66h76v14H12z"/><circle cx="50" cy="73" r="5" fill="#f0232b"/><circle cx="28" cy="73" r="4" fill="#7fdcfb"/><circle cx="72" cy="73" r="4" fill="#7fdcfb"/>`,
+    alien: `<path fill="none" stroke="${b}" stroke-width="9" stroke-linecap="round" d="M20 90q0-34 30-34t30 34"/><path fill="none" stroke="#dfe7ee" stroke-width="5" stroke-linecap="round" d="M34 58L24 34M66 58l10-24"/><circle cx="22" cy="24" r="17" fill="${a}"/><circle cx="78" cy="24" r="17" fill="${a}"/><circle cx="22" cy="24" r="9" fill="#fff"/><circle cx="78" cy="24" r="9" fill="#fff"/><circle cx="22" cy="25" r="4.5" fill="#1d1a22"/><circle cx="78" cy="25" r="4.5" fill="#1d1a22"/>`,
+    bunny: `<path fill="none" stroke="#ff8fc0" stroke-width="9" stroke-linecap="round" d="M20 92q0-30 30-30t30 30"/><ellipse cx="33" cy="36" rx="13" ry="32" fill="${a}" transform="rotate(-10 33 36)"/><ellipse cx="67" cy="36" rx="13" ry="32" fill="${a}" transform="rotate(10 67 36)"/><ellipse cx="33" cy="38" rx="6" ry="22" fill="#ff9cc4" transform="rotate(-10 33 38)"/><ellipse cx="67" cy="38" rx="6" ry="22" fill="#ff9cc4" transform="rotate(10 67 38)"/>`,
+    kitty: `<path fill="none" stroke="${b}" stroke-width="9" stroke-linecap="round" d="M18 88q0-36 32-36t32 36"/><path fill="${a}" d="M12 62L18 14l32 36zM88 62l-6-48-32 36z"/><path fill="#ff9cc4" d="M21 50l3-20 14 16zM79 50l-3-20-14 16z"/>`,
     cowboy: `<path fill="${b}" d="M2 56q14 24 48 24t48-24q-10 8-24 8H26Q12 64 2 56z"/><path fill="${a}" d="M24 64c2-24 8-40 16-40 4 0 6 4 10 4s6-4 10-4c8 0 14 16 16 40q-26 8-52 0z"/><path fill="#fff" d="M25 56q25 8 50 0l1 8q-26 8-52 0z"/>`,
     wizard: `<ellipse cx="50" cy="80" rx="46" ry="11" fill="${b}"/><path fill="${a}" d="M60 6L26 78q24 9 48 0L64 34z"/><path fill="#ffd23f" d="M48 40l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z"/>`,
     round: eye(
@@ -250,6 +253,9 @@ export const GLYPH = {
   back: line("M60 20L30 50l30 30"),
   on: line("M40 20l30 30-30 30"),
   bin: line("M20 30h60M40 28V16h20v12M28 32l5 52h34l5-52M43 48v20M57 48v20"),
+  star: svg(
+    `<path fill="#ffd12e" stroke="#ffd12e" stroke-width="8" stroke-linejoin="round" d="M50 14l11 24 26 3-19 18 5 26-23-13-23 13 5-26-19-18 26-3z"/>`,
+  ),
   gallery: svg(
     `<path fill="#fff" d="M50 8l24 20h14v58H12V28h14zm0 11L39 28h22z"/><path fill="#6fd6f9" d="M21 37h58v40H21z"/><g fill="#a800b5"><ellipse cx="50" cy="64" rx="12" ry="9"/><circle cx="35" cy="54" r="5"/><circle cx="45" cy="47" r="5"/><circle cx="56" cy="47" r="5"/><circle cx="66" cy="54" r="5"/></g>`,
   ),

@@ -19,6 +19,7 @@ export interface FurLook {
   uTime: {value: number};
   uCurl: {value: number};
   uDrape: {value: number};
+  uCords: {value: number};
   /** Where the dryer is blowing, and how hard. */
   uWind: {value: THREE.Vector4};
 }
@@ -29,6 +30,7 @@ export function furLook(): FurLook {
     uTime: {value: 0},
     uCurl: {value: 0},
     uDrape: {value: 0},
+    uCords: {value: 0},
     uWind: {value: new THREE.Vector4()},
   };
 }
@@ -52,6 +54,7 @@ const VERTEX = /* glsl */ `
   varying float vLean;
   varying vec3 vRoot;
   varying vec3 vLie;
+  varying vec3 vOut;
   varying vec4 vState;
   uniform float uTime;
   uniform float uDrape;
@@ -74,6 +77,7 @@ const GROW = /* glsl */ `
   // fans out from something as thin as a tail, and would be as fat as rope.
   vRoot = position + (outward * 0.55 + lie * 0.3 * hang) * len;
   // The strokes it is painted in lean over with it.
+  vOut = outward;
   vLie = lie + bend * 2.5;
   vLean = min(1.0, length(bend)) * smoothstep(0.01, 0.05, len);
   vState = state;
@@ -109,8 +113,10 @@ const FRAGMENT = /* glsl */ `
   varying float vLean;
   varying vec3 vRoot;
   varying vec3 vLie;
+  varying vec3 vOut;
   varying vec4 vState;
   uniform float uCurl;
+  uniform float uCords;
   uniform highp sampler3D uNoise;`;
 
 const PAINT = (shells: boolean): string => /* glsl */ `
@@ -134,6 +140,16 @@ const PAINT = (shells: boolean): string => /* glsl */ `
   float curly = 1.0 - smoothstep(0.1, 0.9, ring);
   float curls = uCurl * smoothstep(0.02, 0.05, vLength);
   float hairs = mix(strand, curly * 0.66 + strand * 0.3 + 0.08, curls);
+  // Ropes, hung side by side all the way round: counted along the side of it,
+  // and across the front and back. They wander, and some are fatter.
+  vec3 wander = vec3(texture(uNoise, vRoot * 1.6).g, 0.0, texture(uNoise, vRoot * 1.6 + 0.37).g) - 0.5;
+  vec3 hung = (vRoot + wander * 0.055) * 78.0;
+  float facing = smoothstep(-0.12, 0.12, abs(vOut.x) - abs(vOut.z));
+  float rope = mix(abs(sin(hung.x)), abs(sin(hung.z)), step(0.5, facing));
+  // Lumpy all down their length, as felt is.
+  rope = smoothstep(0.12, 0.72, rope + (broad - 0.5) * 0.3);
+  float cords = uCords * smoothstep(0.03, 0.09, vLength) * smoothstep(0.15, 0.5, length(vLie));
+  hairs = mix(hairs, rope * 0.85 + bristle * 0.15, cords);
   float wet = vState.x;
   hairs = mix(hairs, strand * 0.45 + lock * 0.55, wet * 0.6);
   float soap = smoothstep(0.03, 0.45, vState.y);
@@ -159,6 +175,7 @@ const PAINT = (shells: boolean): string => /* glsl */ `
   diffuseColor.rgb *= mix(0.97, 1.03, vShell);
   diffuseColor.rgb *= mix(vec3(0.86, 0.87, 0.93), vec3(1.1, 1.06, 1.0), broad);
   diffuseColor.rgb *= mix(1.0, 0.78 + 0.3 * curly, curls * (1.0 - wet));
+  diffuseColor.rgb *= mix(1.0, 0.4 + 0.68 * rope, cords);
   diffuseColor.rgb *= mix(1.0, 0.56, wet * (1.0 - soap));
   vec3 lather = vec3(0.93, 0.96, 1.0) * (0.8 + 0.25 * vShell);
   diffuseColor.rgb = mix(diffuseColor.rgb, lather, soap);`;

@@ -50,6 +50,7 @@ export class Dog {
     this.look = look ??= furLook();
     this.look.uCurl.value = breed.coat.curl;
     this.look.uDrape.value = breed.coat.drape;
+    this.look.uCords.value = breed.coat.cords ?? 0;
     const made = sculpt(breed.build);
     this.frame = made.frame;
     this.groom = new Groom(made.geo, made, breed);

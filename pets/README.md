@@ -10,13 +10,13 @@ gallery in the repo root.
 
 ## Playing it
 
-- **Fourteen breeds**: poodle, pug, Pomeranian, Maltese, cockapoo, corgi,
+- **Fifteen breeds**: Hungarian sheepdog, poodle, pug, Pomeranian, Maltese, cockapoo, corgi,
   bulldog, sheepdog, blue heeler, dachshund, border collie, Labrador, chow chow
   and Irish wolfhound. They all come in muddy.
 - **Four stations**, on the buttons beside the tools. The bath has shampoo, a
   scrubber, bubble bath, a big bucket of water and a shower, and soap makes the water foam. Dry and brush has a hairdryer and a brush. Dye and cut has a shaver,
-  scissors, a spray that makes hair grow, eleven colours of dye and four patterned cans, which spray whatever colour you
-  picked last. Dressing up has nineteen things to wear.
+  scissors, a spray that makes hair grow, twelve colours of dye and four patterned cans, which spray whatever colour you
+  picked last. Dressing up has twenty-two things to wear.
 - **Rub a tool on the dog** to use it. Dyes mix where they meet, as paint does:
   blue over yellow is green, and the brush blends them. The
   hand smudges them, like finger painting. The shower
@@ -26,6 +26,11 @@ gallery in the repo root.
 - **The shaver** goes straight down to pink skin. Scissors take a while to get
   there. The growing spray brings it back, and past its own length it goes long
   and shaggy.
+- **The challenge of the day** is behind the star. It is a creature to turn a dog
+  into or a set of colours to stick to, the same one all day, and you can ask for
+  another. Nobody checks: the star just turns into a picture of it.
+- **Bubble bath** fills the tub with foam. Keep pouring, and it comes over the
+  side and away across the floor.
 - **The bucket** hangs over the bath. Tap, and it tips the lot over the dog and
   gets most of it clean in one go.
 - **Bubble bath** can be poured on the dog or straight into the water.
@@ -55,6 +60,7 @@ npm --prefix pets run build       # typechecks, then one dist/index.html
 ```
 src/
   config.ts          every number worth turning
+  challenges.ts      what the challenge of the day can be
   tools.ts           what each tool is called and which station it is at
   game.ts            the shop as a whole: camera, fingers, tools, photographs
   dog/

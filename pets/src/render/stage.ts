@@ -65,7 +65,9 @@ export class Stage {
 
   /** Puts what is being looked at in the middle of what can be seen, by so
    *  much: from 0, not at all, to 1. */
-  centre(share: number): void {
+  centre(share: number, wide = 1): void {
+    const half = Math.tan((CAMERA.fov * Math.PI) / 360) * wide;
+    this.camera.fov = (Math.atan(half) * 360) / Math.PI;
     const {innerWidth: w, innerHeight: h} = window;
     const {left, bottom} = this.covered;
     this.camera.setViewOffset(
