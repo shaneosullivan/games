@@ -223,11 +223,39 @@ script that writes to `dist/`. Then:
 (`/games/<name>/`), not the domain root, so absolute `/assets/…` paths break.
 In Vite that means `base: './'`.
 
+## Sharing
+
+The one thing here that needs a server. The two functions in the repo's `/api`
+folder are picked up by Vercel by themselves:
+
+| Request                    | What it does                                                |
+| -------------------------- | ----------------------------------------------------------- |
+| `POST /api/share`          | Puts a photograph and a model in R2, and answers with an id |
+| `GET /api/dogs/<id>/photo` | The photograph                                              |
+| `GET /api/dogs/<id>/model` | The model, a `.glb`                                         |
+
+In the bucket they are `<user>/<dog>.jpg` and `<user>/<dog>.glb`, and the id is
+`<user>-<dog>`. The bucket can and should stay private. These have to be set in
+Vercel:
+
+- `R2_ENDPOINT`, as Cloudflare shows it, with the bucket's name on the end:
+  `https://<account>.r2.cloudflarestorage.com/<bucket>`
+- `R2_ACCESS_KEY_ID` and `R2_SECRET`, of a token that can read and write objects
+- `R2_BUCKET`, only if the bucket's name is not on the end of the endpoint
+
+Without them the game says that sharing is not working just now, and the reason
+is in Vercel's log. Anybody can call `POST /api/share`: it only takes things
+shaped like a photograph and a model, from pages on this site, but nothing limits
+how many, so Vercel's firewall is the place for that if it is ever needed.
+
+`npm --prefix site run serve` runs them as well, given the same settings, and a
+game's own dev server passes `/api` on to it.
+
 ## Deploying
 
 `site/dist` is gitignored, so this is meant to be built in CI: run the build
 command above and publish `site/dist` as the site root. Any static host will
-do — there's no server-side code anywhere in here.
+do, except that sharing needs the functions in `/api`.
 
 If you'd rather commit the built output instead, remove `dist` from the root
 `.gitignore` (note that would also start committing each game's `dist/`).

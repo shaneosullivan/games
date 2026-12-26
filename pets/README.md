@@ -46,6 +46,9 @@ gallery in the repo root.
   off the dog to take it off. The dots change its colour.
 - **Drag beside the dog** to turn it round and look from higher or lower. Pinch
   to go closer, or use the round buttons.
+- **Share**, under a photograph, puts the picture and the dog itself where a link
+  can find them, and shows the page the link goes to: the dog going round on a
+  table, the photograph, and a button that copies the link.
 - **The two little dogs**, by the round buttons, choose how big it is, from tiny
   to giant. The next dog comes in its own size.
 - **The camera** takes a photograph. **The picture frame** by the sound button
@@ -89,6 +92,7 @@ src/
   shop/shop.ts       the building, inside and out
   shop/bucket.ts     the bucket, and what comes out of it
   shop/suds.ts       the foam on the bath
+  share/             sharing a dog: see below
   ui/                the purple board, its paper-cut icons and the stylesheet
   core/              sounds, the photograph album, and the zoom lock
   assets/dogs/       a portrait of each breed, for choosing from
@@ -105,6 +109,16 @@ there. It is what turns hair into brush strokes, so judge fur with it on.
 **A dog** is sculpted from a list of lumps when it is chosen, in about half a
 second. Nothing is loaded. All of its coat is kept per point of its skin, in
 `groom.ts`, which is why every tool works anywhere on every breed.
+
+**A shared dog** is a `.glb` with its bones, its clothes and all that is known
+about each hair (`share/pack.ts`), and `dog.html` grows the fur back on it
+(`share/show.ts`). It does not depend on the breed it came from, so changing a
+breed never spoils a dog that has been shared; but changing what a hair carries
+in `fur.ts` might, so old files have to go on working. The page is a second build
+(`vite build --mode dog`), since a single file can only hold one. Whoever shares
+is a random id kept in `localStorage` under `chofter.user`, and no name goes
+with it. The server half is in `/api`: see
+[site/README.md](../site/README.md#sharing).
 
 **Hair swings.** Each point's hair is a weight on a spring (`Groom.swing`),
 stiff if it is short and floppy if it is long, so it lags when the dog moves. A

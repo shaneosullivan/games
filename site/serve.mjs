@@ -31,9 +31,45 @@ if (!fs.existsSync(ROOT)) {
   process.exit(1);
 }
 
+/**
+ * The functions in api/, run the way Vercel runs them. For sharing to work,
+ * the R2_ settings have to be in the environment; see site/README.md.
+ */
+async function serveApi(req, res, url) {
+  const [, , first, , file] = url.split("/");
+  const module =
+    first === "share" && !file
+      ? "share.js"
+      : first === "dogs" && file
+        ? "dogs/[id]/[file].js"
+        : null;
+  const run = module && (await import(`../api/${module}`))[req.method];
+  if (!run) {
+    res.writeHead(404).end();
+    return;
+  }
+  const body = [];
+  for await (const part of req) {
+    body.push(part);
+  }
+  const answer = await run(
+    new Request(`http://${req.headers.host}${req.url}`, {
+      method: req.method,
+      headers: req.headers,
+      body: body.length ? Buffer.concat(body) : undefined,
+    }),
+  );
+  res.writeHead(answer.status, Object.fromEntries(answer.headers));
+  res.end(Buffer.from(await answer.arrayBuffer()));
+}
+
 http
   .createServer((req, res) => {
     const url = decodeURIComponent((req.url ?? "/").split("?")[0]);
+    if (url.startsWith("/api/")) {
+      serveApi(req, res, url);
+      return;
+    }
     let file = path.join(ROOT, url);
     // Contain the request inside dist/, whatever the URL claims.
     if (!file.startsWith(ROOT)) {

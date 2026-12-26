@@ -5,7 +5,11 @@ import {viteSingleFile} from "vite-plugin-singlefile";
 // The same single-file setup the gallery expects of every game: one built
 // index.html with the JS and CSS inlined, images and models left as siblings
 // with content-hashed names. See bee/vite.config.ts for the full reasoning.
-export default defineConfig({
+//
+// There are two pages: the game, and dog.html, which a shared dog is looked at
+// on. A single-file build can only do one at a time, so `--mode dog` is the
+// other.
+export default defineConfig(({mode}) => ({
   /**
    * `three` always means this game's own copy.
    *
@@ -38,6 +42,8 @@ export default defineConfig({
     fs: {allow: [".", ".."]},
     host: true,
     port: 5173,
+    // Sharing needs a server. `npm --prefix site run serve` is one.
+    proxy: {"/api": "http://localhost:4173"},
   },
 
   build: {
@@ -49,8 +55,11 @@ export default defineConfig({
     // Assets beside index.html, not under assets/, because the inlined chunk
     // resolves their URLs against the document.
     assetsDir: "",
+    // The game goes first, and the other page must not sweep it away.
+    emptyOutDir: mode !== "dog",
     rollupOptions: {
+      input: mode === "dog" ? "dog.html" : "index.html",
       output: {inlineDynamicImports: true},
     },
   },
-});
+}));

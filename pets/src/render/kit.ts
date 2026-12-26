@@ -8,7 +8,7 @@ import {painted, paintedWall} from "./painted";
 export type Stuff = "paint" | "shiny" | "metal" | "flat";
 
 const made = new Map<Stuff, THREE.Material>();
-function material(stuff: Stuff): THREE.Material {
+export function material(stuff: Stuff): THREE.Material {
   const was = made.get(stuff);
   if (was) {
     return was;
@@ -23,6 +23,8 @@ function material(stuff: Stuff): THREE.Material {
             roughness: stuff === "metal" ? 0.34 : 0.3,
             metalness: stuff === "metal" ? 0.4 : 0,
           });
+  // So that a dog can be saved in its hat, and the hat known for what it is.
+  mat.name = stuff;
   made.set(stuff, mat);
   return mat;
 }

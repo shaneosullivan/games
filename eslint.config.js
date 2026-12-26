@@ -29,7 +29,8 @@ export default defineConfig([
   {
     // The Node scripts in scripts/ are plain .mjs — same rules the TS files get
     // (bar the TypeScript-only array-type), with Node's globals in scope.
-    files: ["**/*.mjs"],
+    // So are the functions in api/.
+    files: ["**/*.mjs", "api/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
@@ -37,6 +38,11 @@ export default defineConfig([
         process: "readonly",
         console: "readonly",
         Buffer: "readonly",
+        URL: "readonly",
+        Request: "readonly",
+        Response: "readonly",
+        fetch: "readonly",
+        CompressionStream: "readonly",
         __dirname: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",

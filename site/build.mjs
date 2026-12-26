@@ -147,6 +147,7 @@ const APP_STORE = [
 
 /** Folders that are never games, whatever they contain. */
 const IGNORED = new Set([
+  "api",
   "site",
   "node_modules",
   "docs",
@@ -569,6 +570,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Shared dogs, which the browser keeps for itself. In here they would all be
+  // saved up until the next build.
+  if (url.pathname.startsWith('/api/')) return;
   // The update check has to see the network or it can never notice a deploy.
   if (url.pathname.endsWith('/${VERSION_FILE}')) return;
 

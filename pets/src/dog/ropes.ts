@@ -113,6 +113,110 @@ const HANG = /* glsl */ `
   // Next to nothing left is nothing at all.
   girth *= smoothstep(0.03, 0.09, rope.x);`;
 
+/** All there is to know about some ropes: for each knot, where it is, what
+ *  colour, and how wet and so on, four numbers to a knot; and for each rope,
+ *  how much is left of it and which bones it goes with. */
+export interface Hanging {
+  path: Float32Array<ArrayBuffer>;
+  paint: Float32Array<ArrayBuffer>;
+  condition: Float32Array<ArrayBuffer>;
+  left: Float32Array;
+  skinIndex: Float32Array;
+  skinWeight: Float32Array;
+}
+
+/** One tube, drawn once for each of them. */
+export function ropeMesh(
+  hanging: Hanging,
+  look: FurLook,
+): {
+  mesh: THREE.SkinnedMesh;
+  path: THREE.DataTexture;
+  paint: THREE.DataTexture;
+  condition: THREE.DataTexture;
+  left: THREE.InstancedBufferAttribute;
+} {
+  const n = hanging.left.length / 3;
+  const picture = (data: Float32Array<ArrayBuffer>): THREE.DataTexture => {
+    const t = new THREE.DataTexture(
+      data,
+      K,
+      n,
+      THREE.RGBAFormat,
+      THREE.FloatType,
+    );
+    t.needsUpdate = true;
+    return t;
+  };
+  const path = picture(hanging.path);
+  const paint = picture(hanging.paint);
+  const condition = picture(hanging.condition);
+  const geo = new THREE.InstancedBufferGeometry();
+  const tube = new THREE.CylinderGeometry(1, 1, 1, ROPES.sides, K, true);
+  tube.translate(0, 0.5, 0);
+  // Its own rings, closer together at the end to round it off.
+  const p = tube.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    p.setY(i, 1 - (1 - p.getY(i)) ** 1.35);
+  }
+  geo.index = tube.index;
+  geo.setAttribute("position", p);
+  const left = new THREE.InstancedBufferAttribute(hanging.left, 3);
+  geo.setAttribute("rope", left);
+  for (const name of ["skinIndex", "skinWeight"] as const) {
+    geo.setAttribute(
+      name,
+      new THREE.InstancedBufferAttribute(hanging[name], 4),
+    );
+  }
+  geo.instanceCount = n;
+  const uniforms = {
+    uPath: {value: path},
+    uPaint: {value: paint},
+    uCondition: {value: condition},
+    uNoise: look.uNoise,
+  };
+  const mesh = new THREE.SkinnedMesh(geo, ropeMaterial(uniforms));
+  mesh.customDepthMaterial = ropeShadow(uniforms);
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  return {mesh, path, paint, condition, left};
+}
+
+/** Ropes back out of a saved dog: see Ropes.lines(). */
+export function ropesFrom(
+  geo: THREE.BufferGeometry,
+  look: FurLook,
+): THREE.SkinnedMesh {
+  const {attributes: from} = geo;
+  const total = from.position.count;
+  const each = (
+    name: string,
+    size: number,
+    every: number,
+  ): Float32Array<ArrayBuffer> => {
+    const out = new Float32Array((total / every) * 4 * (size / 4));
+    for (let i = 0; i < total / every; i++) {
+      for (let q = 0; q < size; q++) {
+        out[i * size + q] =
+          q < from[name].itemSize ? from[name].getComponent(i * every, q) : 1;
+      }
+    }
+    return out;
+  };
+  return ropeMesh(
+    {
+      path: each("position", 4, 1),
+      paint: each("color", 4, 1),
+      condition: each("_condition", 4, 1),
+      left: each("_rope", 3, K),
+      skinIndex: each("skinIndex", 4, K),
+      skinWeight: each("skinWeight", 4, K),
+    },
+    look,
+  ).mesh;
+}
+
 /** The coat of a dog like a mop: hundreds of ropes of felt, each lying down
  *  over the dog as far as it goes, and then hanging. The short hair under them
  *  is the ordinary fur. */
@@ -146,63 +250,36 @@ export class Ropes {
     this.floor = floor;
     this.count = roots.length;
     const n = this.count;
-    const picture = (data: Float32Array<ArrayBuffer>): THREE.DataTexture => {
-      const t = new THREE.DataTexture(
-        data,
-        K,
-        n,
-        THREE.RGBAFormat,
-        THREE.FloatType,
-      );
-      t.needsUpdate = true;
-      return t;
-    };
-    this.path = picture(rest.slice());
-    this.paint = picture(new Float32Array(n * K * 4));
-    this.condition = picture(new Float32Array(n * K * 4));
-
-    const geo = new THREE.InstancedBufferGeometry();
-    const tube = new THREE.CylinderGeometry(1, 1, 1, ROPES.sides, K, true);
-    tube.translate(0, 0.5, 0);
-    // Its own rings, closer together at the end to round it off.
-    const p = tube.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      p.setY(i, 1 - (1 - p.getY(i)) ** 1.35);
-    }
-    geo.index = tube.index;
-    geo.setAttribute("position", p);
-    this.left = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    const left = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      this.left.setXYZ(
-        i,
-        1,
-        ROPES.fat * (0.75 + Math.random() * 0.6),
-        Math.random(),
+      left[i * 3] = 1;
+      left[i * 3 + 1] = ROPES.fat * (0.75 + Math.random() * 0.6);
+      left[i * 3 + 2] = Math.random();
+    }
+    const {skinIndex, skinWeight} = groom.geo.attributes;
+    const hung = (
+      from: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+    ): Float32Array<ArrayBuffer> =>
+      Float32Array.from(
+        {length: n * 4},
+        (_, i) => from.array[roots[i >> 2] * 4 + (i & 3)],
       );
-    }
-    geo.setAttribute("rope", this.left);
-    for (const name of ["skinIndex", "skinWeight"]) {
-      const from = groom.geo.attributes[name];
-      const to = new Float32Array(n * 4);
-      roots.forEach((r, i) => {
-        for (let q = 0; q < 4; q++) {
-          to[i * 4 + q] = from.array[r * 4 + q];
-        }
-      });
-      geo.setAttribute(name, new THREE.InstancedBufferAttribute(to, 4));
-    }
-    geo.instanceCount = n;
-
-    const uniforms = {
-      uPath: {value: this.path},
-      uPaint: {value: this.paint},
-      uCondition: {value: this.condition},
-      uNoise: look.uNoise,
-    };
-    this.mesh = new THREE.SkinnedMesh(geo, ropeMaterial(uniforms));
-    this.mesh.customDepthMaterial = ropeShadow(uniforms);
-    this.mesh.castShadow = this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = false;
+    const made = ropeMesh(
+      {
+        path: rest.slice(),
+        paint: new Float32Array(n * K * 4),
+        condition: new Float32Array(n * K * 4),
+        left,
+        skinIndex: hung(skinIndex as THREE.BufferAttribute),
+        skinWeight: hung(skinWeight as THREE.BufferAttribute),
+      },
+      look,
+    );
+    this.mesh = made.mesh;
+    this.path = made.path;
+    this.paint = made.paint;
+    this.condition = made.condition;
+    this.left = made.left;
     this.update();
   }
 
@@ -455,6 +532,48 @@ export class Ropes {
     return best < 0
       ? null
       : {spot: over[best], at: new V().fromArray(rest, best * 4)};
+  }
+
+  /** All of it in a shape that a file can hold: a line down each rope. */
+  lines(): THREE.LineSegments {
+    const {count, left, mesh} = this;
+    const n = count * K;
+    const {skinIndex, skinWeight} = mesh.geometry.attributes;
+    const geo = new THREE.BufferGeometry();
+    const four = (t: THREE.DataTexture): Float32Array =>
+      t.image.data as unknown as Float32Array;
+    const set = (
+      name: string,
+      size: number,
+      at: (i: number, q: number) => number,
+      whole = false,
+    ): void => {
+      const to = new (whole ? Uint16Array : Float32Array)(n * size);
+      for (let i = 0; i < n; i++) {
+        for (let q = 0; q < size; q++) {
+          to[i * size + q] = at(i, q);
+        }
+      }
+      geo.setAttribute(name, new THREE.BufferAttribute(to, size));
+    };
+    const rope = (i: number): number => Math.floor(i / K);
+    set("position", 3, (i, q) => four(this.path)[i * 4 + q]);
+    set("color", 3, (i, q) => four(this.paint)[i * 4 + q]);
+    set("condition", 4, (i, q) => four(this.condition)[i * 4 + q]);
+    set("rope", 3, (i, q) => left.array[rope(i) * 3 + q]);
+    set("skinIndex", 4, (i, q) => skinIndex.array[rope(i) * 4 + q], true);
+    set("skinWeight", 4, (i, q) => skinWeight.array[rope(i) * 4 + q]);
+    const index: Array<number> = [];
+    for (let i = 0; i < n; i++) {
+      if (i % K < K - 1) {
+        index.push(i, i + 1);
+      }
+    }
+    geo.setIndex(index);
+    return new THREE.LineSegments(
+      geo,
+      new THREE.LineBasicMaterial({vertexColors: true}),
+    );
   }
 
   dispose(): void {

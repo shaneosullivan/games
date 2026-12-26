@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {FUR, ROPES, SWING} from "../config";
+import {NAMES} from "../share/pack";
 import type {Breed} from "./breeds";
 import {Face} from "./face";
 import {type FurLook, furLook, furMaterial, furShadow} from "./fur";
@@ -10,6 +11,49 @@ import {type Bone, BONES, CELL, type Frame, sculpt} from "./sculpt";
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 
 let look: FurLook | null = null;
+
+/** The skin, and the hair on it: the same shape again, once for each layer. */
+export function coat(
+  geo: THREE.BufferGeometry,
+  look: FurLook,
+): {
+  skin: THREE.SkinnedMesh;
+  fur: THREE.SkinnedMesh;
+  shells: THREE.InstancedBufferGeometry;
+} {
+  const skin = new THREE.SkinnedMesh(geo, furMaterial(look, false));
+  skin.castShadow = true;
+  skin.customDepthMaterial = furShadow(look);
+  const shells = new THREE.InstancedBufferGeometry();
+  shells.index = geo.index;
+  for (const name of Object.keys(geo.attributes)) {
+    shells.setAttribute(name, geo.attributes[name]);
+  }
+  const [most] = FUR.layers;
+  shells.setAttribute(
+    "shell",
+    new THREE.InstancedBufferAttribute(new Float32Array(most), 1),
+  );
+  const fur = new THREE.SkinnedMesh(shells, furMaterial(look, true));
+  for (const mesh of [skin, fur]) {
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+  }
+  return {skin, fur, shells};
+}
+
+/** Draws only so many of the layers, spread out over the same depth. */
+export function layer(
+  shells: THREE.InstancedBufferGeometry,
+  layers: number,
+): void {
+  const height = shells.getAttribute("shell") as THREE.BufferAttribute;
+  for (let i = 0; i < layers; i++) {
+    height.setX(i, (i + 1) / layers);
+  }
+  height.needsUpdate = true;
+  shells.instanceCount = layers;
+}
 
 /** One dog: its skin, its coat, its face, and what it does while it waits. */
 export class Dog {
@@ -26,6 +70,7 @@ export class Dog {
   readonly look: FurLook;
 
   private readonly skeleton: THREE.Skeleton;
+  private readonly skin: THREE.Mesh;
   private readonly fur: THREE.Mesh;
   private ropes: Ropes | null = null;
   private readonly shells: THREE.InstancedBufferGeometry;
@@ -80,6 +125,7 @@ export class Dog {
     const {joints} = made.frame;
     for (const name of BONES) {
       const bone = new THREE.Bone();
+      bone.name = name;
       const {at, parent} = joints[name];
       bone.position.fromArray(at);
       if (parent) {
@@ -91,29 +137,13 @@ export class Dog {
     this.bones.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton(BONES.map(b => this.bones[b]));
 
-    const skin = new THREE.SkinnedMesh(made.geo, furMaterial(this.look, false));
-    skin.castShadow = true;
-    skin.customDepthMaterial = furShadow(this.look);
-    this.shells = new THREE.InstancedBufferGeometry();
-    this.shells.index = made.geo.index;
-    for (const name of Object.keys(made.geo.attributes)) {
-      this.shells.setAttribute(name, made.geo.attributes[name]);
-    }
-    const [most] = FUR.layers;
-    this.shells.setAttribute(
-      "shell",
-      new THREE.InstancedBufferAttribute(new Float32Array(most), 1),
-    );
-    this.setLayers(most);
-    const fur = new THREE.SkinnedMesh(
-      this.shells,
-      furMaterial(this.look, true),
-    );
+    const {skin, fur, shells} = coat(made.geo, this.look);
+    this.skin = skin;
     this.fur = fur;
+    this.shells = shells;
+    this.setLayers(FUR.layers[0]);
     for (const mesh of [skin, fur]) {
       mesh.bind(this.skeleton, new THREE.Matrix4());
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
       this.group.add(mesh);
     }
     this.ropes = breed.coat.cords
@@ -133,13 +163,58 @@ export class Dog {
 
   /** Draws only so many of the layers, spread out over the same depth. */
   setLayers(layers: number): void {
-    const height = this.shells.getAttribute("shell") as THREE.BufferAttribute;
-    for (let i = 0; i < layers; i++) {
-      height.setX(i, (i + 1) / layers);
-    }
-    height.needsUpdate = true;
-    this.shells.instanceCount = layers;
+    layer(this.shells, layers);
     this.ropes?.thin(0.5 + (0.5 * layers) / FUR.layers[0]);
+  }
+
+  /** Stands it nicely in the middle of nowhere, smiling, with nothing on show
+   *  that a file has no use for. What comes back puts it as it was; how it was
+   *  standing, it sees to by itself. */
+  sitForModel(): () => void {
+    const {group, skin, fur, ropes, bones, groom} = this;
+    const {position: at, quaternion: way} = group;
+    const was = {at: at.clone(), way: way.clone()};
+    at.set(0, 0, 0);
+    way.identity();
+    for (const name of ["body", "chest", "neck", "head"] as const) {
+      bones[name].rotation.set(0, 0, 0);
+    }
+    for (let i = 0; i < 6; i++) {
+      bones[`tail${i}` as Bone].rotation.set(0, 0, 0);
+    }
+    bones.body.position.y = this.frame.joints.body.at[1];
+    bones.jaw.rotation.x = 0.24;
+    this.face.set(0, 0, 0, 0.8);
+    const whole = skin.geometry;
+    skin.geometry = new THREE.BufferGeometry();
+    skin.geometry.index = whole.index;
+    for (const name of Object.keys(whole.attributes)) {
+      // How it is swinging is over in a moment.
+      if (name !== "bend") {
+        skin.geometry.setAttribute(name, groom.geo.attributes[name]);
+      }
+    }
+    skin.name = NAMES.coat;
+    fur.visible = false;
+    let lines: THREE.LineSegments | null = null;
+    if (ropes) {
+      ropes.mesh.visible = false;
+      lines = ropes.lines();
+      lines.name = NAMES.ropes;
+      group.add(lines);
+    }
+    group.updateMatrixWorld(true);
+    return () => {
+      at.copy(was.at);
+      way.copy(was.way);
+      skin.geometry = whole;
+      fur.visible = true;
+      if (ropes && lines) {
+        ropes.mesh.visible = true;
+        group.remove(lines);
+        lines.geometry.dispose();
+      }
+    };
   }
 
   dispose(): void {

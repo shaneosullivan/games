@@ -21,6 +21,8 @@ shared/         the few things the games have in common. No build of its own.
   touchControls.ts  the thumbstick and its matching round button
   fadeInFront.ts    the shader that dissolves whatever blocks the shot
   particles.ts      the instanced motes: pollen puffs and fireworks
+api/            two Vercel functions, for sharing a dog from Pets. No deps: a
+                deploy installs nothing at the root. See site/README.md § Sharing
 site/           the gallery. Zero dependencies, no build step of its own.
   build.mjs         discovers games, builds them, generates the site, writes the PWA
   styles.css        the gallery's stylesheet, hand-written

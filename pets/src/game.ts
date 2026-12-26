@@ -38,6 +38,8 @@ import {
   wearIcon,
 } from "./ui/icons";
 import {button, Panel} from "./ui/panel";
+import {pack, send} from "./share/pack";
+import {userId} from "./share/user";
 
 const V = THREE.Vector3;
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
@@ -302,7 +304,7 @@ export class Game {
       const dt = (now - this.then) / 1000;
       this.then = now;
       // Nothing of the shop can be seen from the gallery.
-      if (this.running && !this.gallery.isOpen) {
+      if (this.running && !this.gallery.isOpen && !this.away) {
         this.pace(dt);
         this.update(Math.min(0.05, dt));
         this.stage.render();
@@ -621,10 +623,69 @@ export class Game {
     if (save) {
       row.append(save);
     }
+    const share = button("big share", "Share", "Share", () =>
+      this.share(src, share),
+    );
+    row.children[0].after(share);
     box.append(img, row);
     this.ui.append(box);
     this.sounds.chime();
   }
+
+  /** Puts the photograph and the dog itself where a link can find them, and
+   *  shows the page that the link goes to. */
+  private async share(photo: string, press: HTMLButtonElement): Promise<void> {
+    const {dog} = this;
+    if (!dog) {
+      return;
+    }
+    const words = press.closest(".photo")!;
+    words.querySelector("p")?.remove();
+    this.sounds.pop();
+    press.disabled = true;
+    press.textContent = "Sharing…";
+    try {
+      const id = await send(photo, await pack(dog), userId());
+      // Unless it was not waited for.
+      if (press.isConnected) {
+        this.showShared(id);
+      }
+      press.textContent = "Share";
+    } catch (error) {
+      console.warn(error);
+      press.textContent = "Try again";
+      const p = document.createElement("p");
+      p.textContent =
+        "Sharing is not working just now. Your picture is safe in My dogs.";
+      press.parentElement!.before(p);
+    }
+    press.disabled = false;
+  }
+
+  /** The real page, in a frame, so that the dog in the shop is still there
+   *  afterwards. */
+  private showShared(id: string): void {
+    const box = document.createElement("div");
+    box.className = "shared";
+    const page = document.createElement("iframe");
+    page.src = `./dog.html?id=${id}`;
+    page.title = "Your shared dog";
+    page.allow = "clipboard-write";
+    this.away = true;
+    box.append(
+      page,
+      button("round shut", "Close", GLYPH.shut, () => {
+        this.away = false;
+        this.sounds.pop();
+        box.remove();
+      }),
+    );
+    this.ui.append(box);
+    this.sounds.chime();
+  }
+
+  /** Looking at that page, with nothing of the shop to be seen. */
+  private away = false;
 
   // ---- hands ---------------------------------------------------------------
 
