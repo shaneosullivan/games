@@ -17,7 +17,8 @@ export const WEAR = [
   {id: "round", name: "Round glasses", slot: "eyes", hex: 0x1d1a22},
   {id: "stars", name: "Star glasses", slot: "eyes", hex: 0xffc21f},
   {id: "hearts", name: "Heart glasses", slot: "eyes", hex: 0xf0232b},
-  {id: "collar", name: "Collar", slot: "neck", hex: 0xf0232b},
+  {id: "tag", name: "Collar", slot: "neck", hex: 0x1f7cf2},
+  {id: "collar", name: "Bell collar", slot: "neck", hex: 0xf0232b},
   {id: "bandana", name: "Bandana", slot: "neck", hex: 0x1f7cf2},
   {id: "bowtie", name: "Bow tie", slot: "neck", hex: 0xa23be0},
   {id: "pearls", name: "Pearls", slot: "neck", hex: 0xfff4ea},
@@ -715,6 +716,55 @@ function onNeck(
       );
     }
     put(geos, front.clone().addScaledVector(out, 0.014 * h), lean);
+  } else if (id === "tag") {
+    band(k, loop, axis, 0.05 * h, 0.012 * h, hex);
+    // Stitched along both edges.
+    const path = new THREE.CatmullRomCurve3(loop, true);
+    for (const p of path.getSpacedPoints(40).slice(0, 40)) {
+      p.addScaledVector(p.clone().sub(mid).normalize(), 0.0105 * h);
+      for (const s of [-1, 1]) {
+        const q = p.clone().addScaledVector(axis, s * 0.0155 * h);
+        k.ball([q.x, q.y, q.z], 0.0042 * h, 0xffffff);
+      }
+    }
+    // A bone with its name on, hung from a ring.
+    k.of("metal");
+    const hang = -0.05 * h;
+    const geos = [
+      k.ring([0, -0.016 * h, 0], 0.014 * h, 0.0038 * h, GOLD),
+      k.box([0, hang, 0], [0.075 * h, 0.03 * h, 0.014 * h], GOLD, 0.005 * h),
+    ];
+    for (const x of [-1, 1]) {
+      for (const y of [-1, 1]) {
+        geos.push(
+          k.ball(
+            [x * 0.038 * h, hang + y * 0.0145 * h, 0],
+            [0.02 * h, 0.02 * h, 0.009 * h],
+            GOLD,
+          ),
+        );
+      }
+    }
+    put(geos, front.clone().addScaledVector(out, 0.024 * h), lean);
+    // The buckle is round at the side, where it shows.
+    const at = loop[7];
+    const off = at.clone().sub(mid).normalize();
+    const along = new V().crossVectors(axis, off).normalize();
+    const turn = new THREE.Euler().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(along, axis.clone().normalize(), off),
+    );
+    const [w, tall, bar] = [0.026 * h, 0.034 * h, 0.009 * h];
+    put(
+      [
+        k.box([-w, 0, 0], [bar, tall * 2, bar], GOLD, bar * 0.3),
+        k.box([w, 0, 0], [bar, tall * 2, bar], GOLD, bar * 0.3),
+        k.box([0, tall, 0], [w * 2, bar, bar], GOLD, bar * 0.3),
+        k.box([0, -tall, 0], [w * 2, bar, bar], GOLD, bar * 0.3),
+        k.box([w * 0.1, 0, bar * 0.4], [w * 2, bar * 0.7, bar], GOLD, 0.001),
+      ],
+      at.clone().addScaledVector(off, 0.014 * h),
+      turn,
+    );
   } else {
     band(k, loop, axis, 0.032 * h, 0.011 * h, id === "bowtie" ? dim(hex) : hex);
     const at = front.clone().addScaledVector(out, 0.022 * h);

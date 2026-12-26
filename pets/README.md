@@ -16,7 +16,7 @@ gallery in the repo root.
 - **Four stations**, on the buttons beside the tools. The bath has shampoo and a
   shower. Dry and brush has a hairdryer and a brush. Dye and cut has a shaver,
   scissors, a spray that makes hair grow, eleven colours of dye and four patterned cans, which spray whatever colour you
-  picked last. Dressing up has eighteen things to wear.
+  picked last. Dressing up has nineteen things to wear.
 - **Rub a tool on the dog** to use it. Dyes mix where they meet, as paint does:
   blue over yellow is green, and the brush blends them. The
   hand smudges them, like finger painting. The shower

@@ -181,6 +181,7 @@ export function wearIcon(id: string, hex: number): string {
     ),
     stars: eye(star(27) + star(73)),
     hearts: eye(love(27) + love(73)),
+    tag: `<path fill="none" stroke="${a}" stroke-width="17" d="M12 20q4 32 38 32t38-32"/><path fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 5" d="M12 20q4 32 38 32t38-32"/><circle cx="50" cy="63" r="5" fill="none" stroke="#c98d10" stroke-width="3"/><path fill="#ffcb3d" d="M36 74h28v13H36z"/><g fill="#ffcb3d"><circle cx="34" cy="74" r="8"/><circle cx="34" cy="87" r="8"/><circle cx="66" cy="74" r="8"/><circle cx="66" cy="87" r="8"/></g>`,
     collar: `<path fill="none" stroke="${a}" stroke-width="12" d="M14 30q4 34 36 34t36-34"/><circle cx="50" cy="74" r="13" fill="#ffcb3d"/><path fill="#c98d10" d="M38 74h24v4H38z"/><circle cx="50" cy="82" r="3.5" fill="#7a5200"/>`,
     bandana: `<path fill="${a}" d="M10 26q40 16 80 0L52 86q-3 4-6 0z"/><path fill="${b}" d="M10 26q40 16 80 0l-5 10q-35 13-70 0z"/><g fill="#fff"><circle cx="38" cy="50" r="4"/><circle cx="60" cy="50" r="4"/><circle cx="49" cy="66" r="4"/></g>`,
     bowtie: `<path fill="${a}" d="M50 50L10 30v40zM50 50l40-20v40z"/><path fill="${b}" d="M50 50L10 70V56zM50 50l40 20V56z"/><rect x="42" y="40" width="16" height="20" rx="5" fill="${b}"/>`,
