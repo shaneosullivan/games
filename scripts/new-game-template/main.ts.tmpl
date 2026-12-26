@@ -11,6 +11,10 @@ if (!app) {
   throw new Error("missing #app element");
 }
 
+// Holding a finger down is how these games are played, and on Android that is
+// also how a menu is asked for: "Save image", over the top of the controls.
+document.addEventListener("contextmenu", e => e.preventDefault());
+
 const renderer = new THREE.WebGLRenderer({antialias: true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 app.appendChild(renderer.domElement);

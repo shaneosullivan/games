@@ -12,6 +12,11 @@ const into = document.querySelector<HTMLElement>("#app");
 if (!into) {
   throw new Error("no #app to mount into");
 }
+
+// Holding a finger down is how these games are played, and on Android that is
+// also how a menu is asked for: "Save image", over the top of the controls.
+document.addEventListener("contextmenu", e => e.preventDefault());
+
 const game = new Game(into);
 if (import.meta.env.DEV) {
   (window as unknown as {game: Game}).game = game;
