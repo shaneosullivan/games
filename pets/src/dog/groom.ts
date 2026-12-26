@@ -50,6 +50,19 @@ export function stir(
   }
 }
 
+/** All that has been done to a coat, for each point of the skin. */
+export interface GroomKept {
+  hair: Float32Array;
+  lie: Float32Array;
+  state: Float32Array;
+  /** As it looks, dye and all. */
+  colour: Float32Array;
+  /** Whether its ropes are off. */
+  off: Float32Array;
+  /** How long it was to begin with. */
+  first: Float32Array;
+}
+
 /** The coat of one dog, and everything that can be done to it. */
 export class Groom {
   readonly count: number;
@@ -277,6 +290,21 @@ export class Groom {
       this.natural[i * 3 + 1] *= 1 - dark * 0.9;
       this.natural[i * 3 + 2] *= 1 - dark * 0.92;
     }
+  }
+
+  keep(): GroomKept {
+    const {hair, lie, state, colour, off, first} = this;
+    return {hair, lie, state, colour, off, first};
+  }
+
+  /** The coat of a dog that was groomed before, for looking at. */
+  restore(kept: GroomKept): void {
+    const mine = this.keep();
+    for (const name of Object.keys(kept) as Array<keyof GroomKept>) {
+      mine[name].set(kept[name]);
+    }
+    this.reshape = true;
+    this.send();
   }
 
   /** As it is when it comes in off the street. */

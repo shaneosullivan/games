@@ -37,9 +37,27 @@ const sha = data => crypto.createHash("sha256").update(data).digest("hex");
 const hmac = (key, data) =>
   crypto.createHmac("sha256", key).update(data).digest();
 
+/** Written the way it has to be to be signed, which is fussier than a browser. */
+const query = asked =>
+  Object.keys(asked)
+    .sort()
+    .map(k => `${k}=${encodeURIComponent(asked[k])}`)
+    .join("&")
+    .replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
 /** The headers that prove a request is ours (AWS Signature Version 4). `path`
  *  must need no escaping, which none of ours do. */
-export function sign({method, host, path, body, id, secret, now, type}) {
+export function sign({
+  method,
+  host,
+  path,
+  search = "",
+  body,
+  id,
+  secret,
+  now,
+  type,
+}) {
   const time = now.toISOString().replace(/[-:]|\.\d{3}/g, "");
   const day = time.slice(0, 8);
   const headers = {
@@ -52,7 +70,7 @@ export function sign({method, host, path, body, id, secret, now, type}) {
   const asked = [
     method,
     path,
-    "",
+    search,
     ...Object.entries(headers).map(([k, v]) => `${k}:${v}`),
     "",
     names,
@@ -70,13 +88,17 @@ export function sign({method, host, path, body, id, secret, now, type}) {
   };
 }
 
-function ask(method, key, body, type) {
+/** `more` is what to look for, for a list; and `only`, headers that say when not
+ *  to do it after all. */
+function ask(method, key, {body, type, more = {}, only = {}} = {}) {
   const {origin, host, bucket, id, secret} = settings();
-  const path = `/${bucket}/${key}`;
+  const path = key ? `/${bucket}/${key}` : `/${bucket}`;
+  const search = query(more);
   const headers = sign({
     method,
     host,
     path,
+    search,
     body: body ?? "",
     id,
     secret,
@@ -85,14 +107,65 @@ function ask(method, key, body, type) {
   });
   // fetch fills that one in for itself.
   delete headers.host;
-  return fetch(origin + path, {method, headers, body});
+  return fetch(origin + path + (search && `?${search}`), {
+    method,
+    headers: {...headers, ...only},
+    body,
+  });
 }
 
-export async function put(key, body, type) {
-  const answer = await ask("PUT", key, body, type);
+async function check(answer) {
   if (!answer.ok) {
     throw new Error(`R2 said ${answer.status}: ${await answer.text()}`);
   }
+  return answer;
+}
+
+export async function put(key, body, type) {
+  await check(await ask("PUT", key, {body, type}));
+}
+
+/** Only if it is still as it was when it was read, going by its `etag`; or if
+ *  there is not one yet, for null. False if somebody else got there first. */
+export async function swap(key, body, type, etag) {
+  const only = etag ? {"if-match": etag} : {"if-none-match": "*"};
+  const answer = await ask("PUT", key, {body, type, only});
+  // Just after somebody else is a 412, at the very same moment is a 409, and
+  // twice in a second to the one file is a 429.
+  if ([409, 412, 429].includes(answer.status)) {
+    return false;
+  }
+  await check(answer);
+  return true;
+}
+
+/** It is no matter if there is no such thing. */
+export async function remove(key) {
+  await check(await ask("DELETE", key));
+}
+
+/** Everything whose name begins like that, and how big each is. */
+export async function list(prefix) {
+  const all = [];
+  let next = "";
+  do {
+    const more = {"list-type": "2", prefix};
+    if (next) {
+      more["continuation-token"] = next;
+    }
+    const xml = await (await check(await ask("GET", "", {more}))).text();
+    for (const [, one] of xml.matchAll(/<Contents>(.*?)<\/Contents>/gs)) {
+      all.push({
+        key: /<Key>(.*?)<\/Key>/s.exec(one)[1],
+        size: Number(/<Size>(\d+)<\/Size>/.exec(one)[1]),
+      });
+    }
+    next =
+      /<NextContinuationToken>(.*?)<\/NextContinuationToken>/s
+        .exec(xml)?.[1]
+        .replaceAll("&amp;", "&") ?? "";
+  } while (next);
+  return all;
 }
 
 /** Null if there is no such thing. */
@@ -101,8 +174,5 @@ export async function get(key) {
   if (answer.status === 404) {
     return null;
   }
-  if (!answer.ok) {
-    throw new Error(`R2 said ${answer.status}: ${await answer.text()}`);
-  }
-  return answer;
+  return check(answer);
 }

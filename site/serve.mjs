@@ -38,8 +38,8 @@ if (!fs.existsSync(ROOT)) {
 async function serveApi(req, res, url) {
   const [, , first, , file] = url.split("/");
   const module =
-    first === "share" && !file
-      ? "share.js"
+    (first === "share" || first === "unshare") && !file
+      ? `${first}.js`
       : first === "dogs" && file
         ? "dogs/[id]/[file].js"
         : null;

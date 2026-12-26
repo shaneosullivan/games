@@ -53,6 +53,9 @@ export class Face {
   private readonly eyes: Array<THREE.Mesh> = [];
   private readonly tongue: THREE.Group;
 
+  /** What its eyelids are a darker shade of. */
+  readonly lidsFrom: number | readonly [number, number, number];
+
   constructor(frame: Frame, breed: Breed) {
     const {eye, nose, noseSize: ns, mouth, h, joints} = frame;
     const inner = new THREE.Group();
@@ -75,6 +78,7 @@ export class Face {
       hy: 0.03,
       hz: 0.1,
     });
+    this.lidsFrom = c;
     const lid = new THREE.Color();
     if (typeof c === "number") {
       lid.set(c);

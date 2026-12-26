@@ -4,6 +4,7 @@ import {always, languageButton, t, write, written} from "../core/words";
 import {bake} from "./bake";
 import {copyLink} from "./copy";
 import {NAME_MOST} from "./name";
+import {modelOf} from "./remake";
 import {saveModel} from "./save";
 import {Show} from "./show";
 
@@ -73,7 +74,7 @@ async function open(): Promise<void> {
     );
     return;
   }
-  const model = await answer.arrayBuffer();
+  const model = await modelOf(await answer.arrayBuffer());
   const {breed, called: own} = await show.bring(model);
   // Anybody can send a file, so it is only ever words, and not many.
   const name = String(own ?? "")

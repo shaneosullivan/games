@@ -127,6 +127,15 @@ export class Album {
     this.db?.transaction("shared", "readwrite").objectStore("shared").put(one);
   }
 
+  /** Forgets one that has been taken down. */
+  unshare(id: string): void {
+    this.shared = this.shared.filter(one => one.id !== id);
+    this.db
+      ?.transaction("shared", "readwrite")
+      .objectStore("shared")
+      .delete(id);
+  }
+
   async big(id: number): Promise<string> {
     const {db} = this;
     const kept =

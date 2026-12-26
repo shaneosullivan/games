@@ -24,7 +24,7 @@ shared/         the few things the games have in common. No build of its own.
   tapAnyway.ts      a button that works with a thumb already on the stick
   particles.ts      the instanced motes: pollen puffs and fireworks
   words.ts          says it in Korean or English, as chosen on the front page
-api/            two Vercel functions, for sharing a dog from Pets. No deps: a
+api/            a few Vercel functions, for sharing a dog from Pets. No deps: a
                 deploy installs nothing at the root. See site/README.md § Sharing
 site/           the gallery. Zero dependencies, no build step of its own.
   build.mjs         discovers games, builds them, generates the site, writes the PWA

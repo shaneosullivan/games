@@ -16,6 +16,12 @@ export interface Lump {
 export const hyp = (a: number, b: number, c = 0): number =>
   Math.sqrt(a * a + b * b + c * c);
 
+/** One browser's idea of a sine is not quite another's, in the last figure or
+ *  so. A shared dog is carved again on somebody else's tablet and has to come out
+ *  the same, point for point, so that last figure is left off. */
+export const sine = (a: number): number => Math.fround(Math.sin(a));
+export const cosine = (a: number): number => Math.fround(Math.cos(a));
+
 export const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -48,8 +54,8 @@ export function capsule(a: P, b: P, ra: number, rb: number): Lump {
 
 /** An egg, turned by `roll` about z and then `tilt` about x. */
 export function egg(c: P, r: P, tilt = 0, roll = 0): Lump {
-  const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
-  const [cr, sr] = [Math.cos(roll), Math.sin(roll)];
+  const [ct, st] = [cosine(tilt), sine(tilt)];
+  const [cr, sr] = [cosine(roll), sine(roll)];
   const least = Math.min(...r);
   const at: Distance = (x, y, z) => {
     const dx = x - c[0];
@@ -82,8 +88,8 @@ export function cone(
     wide * 0.82,
     wide * 0.16,
   );
-  const [c, s] = [Math.cos(lean), Math.sin(lean)];
-  const [ct, st] = [Math.cos(turn), Math.sin(turn)];
+  const [c, s] = [cosine(lean), sine(lean)];
+  const [ct, st] = [cosine(turn), sine(turn)];
   const at: Distance = (x, y, z) => {
     const dx = x - base[0];
     const dy = y - base[1];

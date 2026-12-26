@@ -85,6 +85,13 @@ export class Gallery {
     this.fill();
   }
 
+  /** Something on the wall has gone. */
+  refresh(): void {
+    if (this.isOpen) {
+      this.fill();
+    }
+  }
+
   private fill(): void {
     for (const side of ["taken", "shared"] as const) {
       this.tabs[side].classList.toggle("on", side === this.side);

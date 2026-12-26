@@ -42,9 +42,9 @@ import {
   wearIcon,
 } from "./ui/icons";
 import {button, Panel, wordButton} from "./ui/panel";
-import {pack, send} from "./share/pack";
 import {NAME_MOST} from "./share/name";
-import {userId} from "./share/user";
+import {writeDown} from "./share/recipe";
+import {NoRoom, send, unsend} from "./share/send";
 
 const V = THREE.Vector3;
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
@@ -138,7 +138,7 @@ export class Game {
   private readonly gallery = new Gallery(this.album, {
     tap: () => this.sounds.pop(),
     changed: () => this.hangPhotos(),
-    visit: id => this.showShared(id),
+    visit: id => this.showShared(id, true),
   });
   private readonly challenge = new ChallengeCard({
     tap: () => {
@@ -743,8 +743,8 @@ export class Game {
     press: HTMLButtonElement,
     hint: HTMLElement,
   ): Promise<boolean> {
-    const {dog} = this;
-    if (!dog || press.disabled) {
+    const {dog, wardrobe} = this;
+    if (!dog || !wardrobe || press.disabled) {
       return false;
     }
     this.sounds.pop();
@@ -752,7 +752,7 @@ export class Game {
     write(press, "Sharing…");
     try {
       const {called, breed} = dog;
-      const id = await send(photo, await pack(dog, called), userId());
+      const id = await send(photo, writeDown(dog, wardrobe));
       this.album.share({id, name: breed.name, called, small, at: Date.now()});
       // Unless it was not waited for.
       if (press.isConnected) {
@@ -764,7 +764,11 @@ export class Game {
       write(press, "Try again");
       write(
         hint,
-        "Sharing is not working just now. Your picture is safe in My dogs.",
+        !(error instanceof NoRoom)
+          ? "Sharing is not working just now. Your picture is safe in My dogs."
+          : error.mine
+            ? "You have shared as many dogs as you can. Throw one away in My dogs, under Shared, to make room."
+            : "There is no room to share any more dogs just now. Your picture is safe in My dogs.",
       );
       press.disabled = false;
       return false;
@@ -773,7 +777,7 @@ export class Game {
 
   /** The real page, in a frame, so that the dog in the shop is still there
    *  afterwards. */
-  private showShared(id: string): void {
+  private showShared(id: string, mayBin = false): void {
     const box = document.createElement("div");
     box.className = "shared";
     const page = document.createElement("iframe");
@@ -781,16 +785,52 @@ export class Game {
     page.title = t("Your shared dog");
     page.allow = "clipboard-write; web-share";
     this.away = true;
-    box.append(
-      page,
-      button("round shut", "Close", GLYPH.shut, () => {
-        this.away = false;
-        this.sounds.pop();
-        box.remove();
-      }),
-    );
+    const leave = (): void => {
+      this.away = false;
+      this.sounds.pop();
+      box.remove();
+    };
+    box.append(page, button("round shut", "Close", GLYPH.shut, leave));
+    if (mayBin) {
+      box.append(
+        button("round toss", "Throw away", GLYPH.bin, () => {
+          this.sounds.pop();
+          box.append(this.askToss(id, leave));
+        }),
+      );
+    }
     this.ui.append(box);
     this.sounds.chime();
+  }
+
+  /** It goes for everybody who was sent the link, and cannot be got back. */
+  private askToss(id: string, gone: () => void): HTMLElement {
+    const veil = document.createElement("div");
+    veil.className = "tossing";
+    const words = document.createElement("p");
+    write(words, "Throw it away? The link will stop working for everybody.");
+    const row = document.createElement("div");
+    const keep = wordButton("big quiet", "Keep it", () => {
+      this.sounds.pop();
+      veil.remove();
+    });
+    const toss = wordButton("big", "Throw it away", async () => {
+      this.sounds.pop();
+      toss.disabled = keep.disabled = true;
+      try {
+        await unsend(id);
+        this.album.unshare(id);
+        this.gallery.refresh();
+        gone();
+      } catch (error) {
+        console.warn(error);
+        write(words, "It would not go. Try again soon!");
+        toss.disabled = keep.disabled = false;
+      }
+    });
+    row.append(keep, toss);
+    veil.append(words, row);
+    return veil;
   }
 
   /** Looking at that page, with nothing of the shop to be seen. */

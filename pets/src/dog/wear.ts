@@ -1179,6 +1179,9 @@ export interface Worn {
   it: THREE.Group;
 }
 
+/** What it is, what colour, and where, to be put on again. */
+export type Outfit = readonly [id: WearId, hex: number, spot: number | null];
+
 /** Whatever goes round things, rather than on them. */
 const isRing = (slot: Slot): boolean => slot === "neck" || slot === "waist";
 
@@ -1200,6 +1203,10 @@ export class Wardrobe {
 
   wearing(id: WearId): boolean {
     return this.on.some(w => w.id === id);
+  }
+
+  list(): Array<Outfit> {
+    return this.on.map(({id, hex, spot}) => [id, hex, spot]);
   }
 
   /** On, in its usual place, if there was not one; and if there was, off. */

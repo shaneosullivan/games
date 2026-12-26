@@ -10,9 +10,11 @@ import {NotSetUp} from "./_r2.js";
 export const USER = /^[a-z0-9]{20}$/;
 const ID = /^([a-z0-9]{20})-([a-z0-9]{20})$/;
 
-/** Everything there is to a dog, and what kind of file each is. */
+/** Everything there is to a dog, and what kind of file each is. A dog has a
+ *  recipe, or if it was shared before there were any, a model. */
 export const FILES = {
   photo: {ends: "jpg", type: "image/jpeg"},
+  recipe: {ends: "dog", type: "application/octet-stream"},
   model: {ends: "glb", type: "model/gltf-binary"},
 };
 

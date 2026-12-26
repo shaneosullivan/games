@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import {GLTFExporter} from "three/examples/jsm/exporters/GLTFExporter.js";
-import {gzipSync} from "three/examples/jsm/libs/fflate.module.js";
 import {mergeVertices} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type {Dog} from "../dog/dog";
 
@@ -114,9 +113,8 @@ class Squash {
  *
  * Fur is not something a file can hold. So the skin goes in as it is, with all
  * that is known about each hair alongside, and the page that shows it grows the
- * hair again. The dog could not be made again from its breed instead: the next
- * time a breed was improved, every haircut anybody had shared would be on the
- * wrong dog.
+ * hair again. This is what used to be stored of a shared dog. Now the page makes
+ * it, from the recipe: see remake.ts.
  */
 export async function pack(dog: Dog, called = ""): Promise<ArrayBuffer> {
   const {group, look, breed} = dog;
@@ -150,28 +148,6 @@ export async function pack(dog: Dog, called = ""): Promise<ArrayBuffer> {
     console.warn = warn;
     group.userData = {};
   }
-}
-
-/** Sends it off, and says what it was called. */
-export async function send(
-  photo: string,
-  model: ArrayBuffer,
-  user: string,
-): Promise<string> {
-  const picture = await (await fetch(photo)).blob();
-  const long = new DataView(new ArrayBuffer(4));
-  long.setUint32(0, picture.size, true);
-  const answer = await fetch("/api/share", {
-    method: "POST",
-    headers: {"content-type": "application/octet-stream", "x-user": user},
-    // Zipped, or a dog with everything on would be more than Vercel takes. Not
-    // by the browser, which on an old iPad does not know how.
-    body: new Blob([long, picture, gzipSync(new Uint8Array(model))]),
-  });
-  if (!answer.ok) {
-    throw new Error(`sharing: ${answer.status}`);
-  }
-  return ((await answer.json()) as {id: string}).id;
 }
 
 /** Bits of the look of a thing that a file leaves out. */

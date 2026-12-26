@@ -688,6 +688,41 @@ canvas {
   border: 0;
 }
 
+.ui .toss {
+  position: absolute;
+  top: calc(max(28px, calc(env(safe-area-inset-top) + 20px)) + 90px);
+  right: max(18px, env(safe-area-inset-right));
+  padding: 14px;
+  box-sizing: border-box;
+}
+
+.tossing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  padding: 20px;
+  background: rgb(6 60 100 / 80%);
+}
+
+.tossing p {
+  margin: 0;
+  max-width: 620px;
+  color: #fff;
+  font-size: clamp(20px, 3.4vmin, 32px);
+  font-weight: 800;
+  text-align: center;
+}
+
+.tossing div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+
 .photo .big {
   font-size: clamp(20px, 3.4vmin, 30px);
   padding: 14px 30px 16px;
@@ -1218,7 +1253,8 @@ canvas {
   }
 
   .near .round,
-  .ui .shut {
+  .ui .shut,
+  .ui .toss {
     padding: 11px;
   }
 

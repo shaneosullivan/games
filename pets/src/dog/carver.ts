@@ -1,4 +1,4 @@
-import type {Breed} from "./breeds";
+import type {Breed, Build} from "./breeds";
 import {carve, type Carved} from "./carve";
 import CarverWorker from "./carver.worker?worker&inline";
 
@@ -84,4 +84,21 @@ export class Carver {
       }
     });
   }
+}
+
+/** Just the one, for a page with only one dog on it. */
+export function carveApart(build: Build): Promise<Carved> {
+  return new Promise(resolve => {
+    try {
+      const worker = new CarverWorker();
+      worker.addEventListener("message", (event: MessageEvent<Carved>) => {
+        worker.terminate();
+        resolve(event.data);
+      });
+      worker.addEventListener("error", () => resolve(carve(build)));
+      worker.postMessage(build);
+    } catch {
+      resolve(carve(build));
+    }
+  });
 }

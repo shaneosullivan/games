@@ -146,6 +146,14 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Try again": "다시 해 보기",
   "Sharing is not working just now. Your picture is safe in My dogs.":
     "지금은 공유할 수 없어요. 사진은 ‘내 강아지들’에 잘 있어요.",
+  "You have shared as many dogs as you can. Throw one away in My dogs, under Shared, to make room.":
+    "강아지를 더 공유할 수 없어요. ‘내 강아지들’의 ‘공유한 강아지’에서 하나를 버리면 자리가 생겨요.",
+  "There is no room to share any more dogs just now. Your picture is safe in My dogs.":
+    "지금은 강아지를 더 공유할 자리가 없어요. 사진은 ‘내 강아지들’에 잘 있어요.",
+  "Throw it away? The link will stop working for everybody.":
+    "버릴까요? 링크를 받은 사람도 더는 볼 수 없어요.",
+  "It would not go. Try again soon!":
+    "버리지 못했어요. 조금 있다가 다시 해 보세요!",
   "Your shared dog": "공유한 강아지",
   "Fetching the dog…": "강아지를 데려오는 중…",
   "The photograph": "강아지 사진",

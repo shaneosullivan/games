@@ -4,8 +4,8 @@ import {NAMES} from "../share/pack";
 import type {Breed} from "./breeds";
 import {Face} from "./face";
 import {type FurLook, furLook, furMaterial, furShadow} from "./fur";
-import {Groom} from "./groom";
-import {type Ring, Ropes} from "./ropes";
+import {Groom, type GroomKept} from "./groom";
+import {type Ring, Ropes, type RopesKept} from "./ropes";
 import {
   type Bone,
   BONES,
@@ -120,6 +120,8 @@ export class Dog {
   constructor(
     readonly breed: Breed,
     carved?: Carved,
+    /** What had been done to it already, for one that was shared. */
+    kept?: {groom: GroomKept; ropes: RopesKept | null},
   ) {
     this.look = look ??= furLook();
     this.look.uCurl.value = breed.coat.curl;
@@ -128,6 +130,9 @@ export class Dog {
     const made = sculpt(breed.build, carved);
     this.frame = made.frame;
     this.groom = new Groom(made.geo, made, breed);
+    if (kept) {
+      this.groom.restore(kept.groom);
+    }
     const n = this.groom.count;
     this.live = new Float32Array(n * 3);
     this.facing = new Float32Array(n * 3);
@@ -157,7 +162,7 @@ export class Dog {
       this.group.add(mesh);
     }
     this.ropes = breed.coat.cords
-      ? new Ropes(this.groom, made.frame, this.look)
+      ? new Ropes(this.groom, made.frame, this.look, kept?.ropes ?? undefined)
       : null;
     if (this.ropes) {
       this.ropes.mesh.bind(this.skeleton, new THREE.Matrix4());
@@ -173,6 +178,23 @@ export class Dog {
 
   /** By whoever is grooming it, if they said. */
   called = "";
+
+  /** Everything it would take to make this dog again. */
+  keep(): {
+    carved: Pick<Carved, "pos" | "index">;
+    groom: GroomKept;
+    ropes: RopesKept | null;
+  } {
+    const {geo} = this.groom;
+    return {
+      carved: {
+        pos: geo.attributes.position.array as Float32Array,
+        index: geo.index!.array as Uint32Array,
+      },
+      groom: this.groom.keep(),
+      ropes: this.ropes?.keep() ?? null,
+    };
+  }
 
   /** Draws only so many of the layers, spread out over the same depth. */
   setLayers(layers: number): void {

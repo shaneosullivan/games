@@ -231,6 +231,18 @@ export function ropesFrom(
   );
 }
 
+/** Where each rope is, for one to be hung just the same again. */
+export interface RopesKept {
+  /** Which bit of the dog each grows from. */
+  roots: Uint32Array;
+  fat: Float32Array;
+  /** A number of its own. */
+  own: Float32Array;
+  floor: Float32Array;
+  /** Every knot of it, with nothing tied round the dog. */
+  path: Float32Array;
+}
+
 /** The coat of a dog like a mop: hundreds of ropes of felt, each lying down
  *  over the dog as far as it goes, and then hanging. The short hair under them
  *  is the ordinary fur. */
@@ -249,6 +261,7 @@ export class Ropes {
   private readonly over: Uint32Array;
   /** How far down each can go before it is on the floor. */
   private readonly floor: Float32Array;
+  private readonly roots: ReadonlyArray<number>;
   private readonly left: THREE.InstancedBufferAttribute;
   private seen = {hair: -1, bend: -1};
 
@@ -256,8 +269,12 @@ export class Ropes {
     private readonly groom: Groom,
     frame: Frame,
     look: FurLook,
+    kept?: RopesKept,
   ) {
-    const {rest, over, floor, roots} = this.hang(frame);
+    const {rest, over, floor, roots} = kept
+      ? this.rehang(kept)
+      : this.hang(frame);
+    this.roots = roots;
     this.rest = rest;
     this.free = rest.slice();
     this.over = over;
@@ -267,8 +284,9 @@ export class Ropes {
     const left = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       left[i * 3] = 1;
-      left[i * 3 + 1] = ROPES.fat * (0.75 + Math.random() * 0.6);
-      left[i * 3 + 2] = Math.random();
+      left[i * 3 + 1] =
+        kept?.fat[i] ?? ROPES.fat * (0.75 + Math.random() * 0.6);
+      left[i * 3 + 2] = kept?.own[i] ?? Math.random();
     }
     const {skinIndex, skinWeight} = groom.geo.attributes;
     const hung = (
@@ -295,6 +313,40 @@ export class Ropes {
     this.condition = made.condition;
     this.left = made.left;
     this.update();
+  }
+
+  keep(): RopesKept {
+    const {roots, left, floor, free, count} = this;
+    const each = (q: number): Float32Array =>
+      Float32Array.from({length: count}, (_, i) => left.getComponent(i, q));
+    return {
+      roots: Uint32Array.from(roots),
+      fat: each(1),
+      own: each(2),
+      floor,
+      path: free.filter((_, i) => i % 4 < 3),
+    };
+  }
+
+  /** Puts them back where they were. */
+  private rehang({roots, floor, path}: RopesKept): ReturnType<Ropes["hang"]> {
+    const skin = this.groom.geo.attributes.position.array;
+    const body = new Grid(skin, 0.045);
+    for (let i = 0; i < this.groom.count; i++) {
+      body.add(i);
+    }
+    const n = path.length / 3;
+    const rest = new Float32Array(n * 4);
+    const over = new Uint32Array(n);
+    const p = new V();
+    for (let i = 0; i < n; i++) {
+      p.fromArray(path, i * 3);
+      rest.set([p.x, p.y, p.z, 1], i * 4);
+      const nth = body.near(p, 3);
+      const root = i % K === 0;
+      over[i] = nth >= 0 ? nth : root ? roots[i / K] : over[i - 1];
+    }
+    return {rest, over, floor, roots: [...roots]};
   }
 
   /** Lets go of every one at its root and sees where it falls. */

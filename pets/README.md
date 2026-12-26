@@ -62,7 +62,7 @@ gallery in the repo root.
   is the gallery, where they all hang: tap one to see it big, go through them,
   save it or throw it away. **My dogs** on the street goes there too. Its second
   tab has the dogs that were shared from this tablet, each of which opens its
-  page.
+  page, with a bin to take it down again. Thirty can be shared at once.
 - **A calm tune** plays in the shop. The sound button turns it off with the rest.
 - The arrow pointing back undoes the last thing; the one going round starts the
   dog again.
@@ -130,23 +130,34 @@ while nobody is waiting. The card that was picked wags until its dog is ready.
 Without a worker it is done when the dog is chosen. Nothing is loaded. All of its coat is kept per point of its skin, in
 `groom.ts`, which is why every tool works anywhere on every breed.
 
-**A shared dog** is a `.glb` with its bones, its clothes and all that is known
-about each hair (`share/pack.ts`), and `dog.html` grows the fur back on it
-(`share/show.ts`). It does not depend on the breed it came from, so changing a
-breed never spoils a dog that has been shared; but changing what a hair carries
-in `fur.ts` might, so old files have to go on working. The page is a second build
-(`vite build --mode dog`), since a single file can only hold one. Whoever shares
-is a random id kept in `localStorage` under `chofter.user`. The only name
-that goes with it is the dog's, if it was given one (`About.called`). The server half is in `/api`: see
-[site/README.md](../site/README.md#sharing).
+**A shared dog** is stored as a recipe, not a model (`share/recipe.ts`): the
+numbers its breed is built from, and what has been done to the hair at each point
+of its skin, and what it has on. That is 40 to 110 KB, where the model of it was one
+to six megabytes. `share/remake.ts` carves the dog again on the page, puts all that
+back, and makes the model there (`share/pack.ts`), which is what `dog.html` grows
+fur on (`share/show.ts`). Dogs shared before there were recipes are stored as those
+models, and still open.
+
+Nothing in it says "as the breed is", so **changing a breed is always safe**.
+**Changing how a dog is carved is not**: one point more or less, and every haircut
+is on the wrong bit of dog. `check-carving.mjs` is part of the build and stops it if
+that happens; `CARVING` in `dog/carve.ts` says what to do. Sines and cosines are
+rounded there, since browsers do not quite agree on them. The number of
+`ROPES.knots` is stuck as well.
+
+The page is a second build (`vite build --mode dog`), since a single file can only
+hold one. Whoever shares is a random id kept in `localStorage` under `chofter.user`,
+with a secret one beside it, `chofter.key`, that proves a dog is theirs to throw
+away. The only name that goes with it is the dog's, if it was given one. The server
+half is in `/api`: see [site/README.md](../site/README.md#sharing).
 
 **The one that is downloaded is not the one that is stored.** Fur is not something
-a file can hold, so the stored dog is bald in any other app. `share/bake.ts` has
+a file can hold, so even as a model the dog would be bald in any other app. `share/bake.ts` has
 the page's own shaders grow the hair once more, and keeps what they make: the skin
 over again in `BAKE.layers`, all wearing one picture of the coat, and every rope of
 a Hungarian Sheepdog as a tube. It uses nothing in the file that only some apps can
-read. It is done on the page when asked for, from the stored file, so dogs shared
-long ago can be downloaded too. Another app lights it in its own way: only the
+read. It is done on the page when asked for and never stored, and dogs shared long ago
+can be downloaded too. Another app lights it in its own way: only the
 colours of the coat itself are in the file.
 
 **Hair swings.** Each point's hair is a weight on a spring (`Groom.swing`),

@@ -2,11 +2,13 @@ import {type Build, type Part, PARTS} from "./breeds";
 import {
   capsule,
   cone,
+  cosine,
   type Distance,
   egg,
   hyp,
   type Lump,
   type P,
+  sine,
   smin,
 } from "./shapes";
 
@@ -18,6 +20,18 @@ import {
  * there is any: see `carver.ts`. So there must be no `three` in here, or the
  * worker would need a whole one of its own.
  */
+
+/**
+ * Which way of carving this is.
+ *
+ * A shared dog is stored as what was done to each point of its skin, and carved
+ * again to be looked at: see `share/recipe.ts`. So the same build has to go on
+ * making the very same points. If anything here or in `shapes.ts` has to change
+ * what comes out, keep what there was in a file of its own for the dogs that were
+ * carved by it, and make this one more. `check-carving.mjs` stops the build if
+ * that was forgotten. Changing a breed is fine: a dog's shape is stored with it.
+ */
+export const CARVING = 1;
 
 /** How fine the skin is, in units. Hair is cut and dyed point by point, so this
  *  is also how fine a stripe can be. */
@@ -123,8 +137,8 @@ export function layOut(b: Build): {frame: Frame; list: Array<Shape>} {
   const reach = b.neck + 0.05;
   const atlas = add(nape, [
     0,
-    Math.cos(b.neckLean) * reach,
-    Math.sin(b.neckLean) * reach,
+    cosine(b.neckLean) * reach,
+    sine(b.neckLean) * reach,
   ]);
   put(
     "neck",
@@ -232,11 +246,7 @@ export function layOut(b: Build): {frame: Frame; list: Array<Shape>} {
       // Up and out a little way, and then over.
       const top = add(
         root,
-        r(
-          s * Math.sin(ears.lean) * ears.long,
-          Math.cos(ears.lean) * ears.long,
-          0,
-        ),
+        r(s * sine(ears.lean) * ears.long, cosine(ears.lean) * ears.long, 0),
       );
       put(
         bone,
@@ -324,7 +334,7 @@ export function layOut(b: Build): {frame: Frame; list: Array<Shape>} {
   const step = b.tail.long / TAILS;
   for (let i = 0; i < TAILS; i++) {
     const from = tail[i];
-    const to = add(from, [0, Math.sin(way) * step, -Math.cos(way) * step]);
+    const to = add(from, [0, sine(way) * step, -cosine(way) * step]);
     const thick = (n: number): number => b.tail.thick * (1 - 0.5 * (n / TAILS));
     put(
       `tail${i}` as Bone,

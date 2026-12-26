@@ -288,6 +288,8 @@ export const ALBUM = {
   most: 200,
   big: 1024,
   small: 400,
+  /** How good a JPEG the one that is shared is. */
+  sent: 0.8,
 } as const;
 
 export const SOUND = {

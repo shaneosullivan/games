@@ -237,17 +237,18 @@ chooses, it is whatever the tablet is in.
 
 ## Sharing
 
-The one thing here that needs a server. The two functions in the repo's `/api`
+The one thing here that needs a server. The functions in the repo's `/api`
 folder are picked up by Vercel by themselves:
 
-| Request                    | What it does                                                |
-| -------------------------- | ----------------------------------------------------------- |
-| `POST /api/share`          | Puts a photograph and a model in R2, and answers with an id |
-| `GET /api/dogs/<id>/photo` | The photograph                                              |
-| `GET /api/dogs/<id>/model` | The model, a `.glb`                                         |
+| Request                     | What it does                                                 |
+| --------------------------- | ------------------------------------------------------------ |
+| `POST /api/share`           | Puts a photograph and a recipe in R2, and answers with an id |
+| `POST /api/unshare?id=<id>` | Throws one away, for whoever shared it                       |
+| `GET /api/dogs/<id>/photo`  | The photograph                                               |
+| `GET /api/dogs/<id>/model`  | The recipe, or for an old one its `.glb`                     |
 
-In the bucket they are `<user>/<dog>.jpg` and `<user>/<dog>.glb`, and the id is
-`<user>-<dog>`. The bucket can and should stay private. These have to be set in
+In the bucket they are `<user>/<dog>.jpg` and `<user>/<dog>.dog` (`.glb` for old
+ones), and the id is `<user>-<dog>`. The bucket can and should stay private. These have to be set in
 Vercel:
 
 - `R2_ENDPOINT`, as Cloudflare shows it: `https://<account>.r2.cloudflarestorage.com`,
@@ -257,9 +258,18 @@ Vercel:
   endpoint either
 
 Without them the game says that sharing is not working just now, and the reason
-is in Vercel's log. Anybody can call `POST /api/share`: it only takes things
-shaped like a photograph and a model, from pages on this site, but nothing limits
-how many, so Vercel's firewall is the place for that if it is ever needed.
+is in Vercel's log.
+
+**There is only so much room**, and `MOST` in `api/_room.js` says how much: 30 dogs
+for each player, and 5 GB for everybody together, which is thirty thousand dogs or
+so. There are no accounts, so somebody determined can become a new player, and it is
+the second number that looks after the bill. `tally.json` in the bucket keeps count.
+If anything is ever deleted from the bucket by hand, delete that too, and it is
+added up again.
+
+**Only whoever shared a dog can take it down.** Their id is in the link, so it proves
+nothing; their tablet also has a key, and `<user>/key` holds what it adds up to. The
+first key to be used on a folder locks it.
 
 `npm --prefix site run serve` runs them as well, given the same settings, and a
 game's own dev server passes `/api` on to it.
