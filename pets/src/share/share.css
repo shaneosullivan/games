@@ -162,6 +162,7 @@ canvas {
 }
 
 .copy button,
+.save,
 .play {
   border: 0;
   border-radius: 40px;
@@ -178,12 +179,22 @@ canvas {
   touch-action: manipulation;
 }
 
+.save {
+  background: #2fb457;
+  box-shadow: 0 6px 0 #1f8a3f;
+}
+
+.save:disabled {
+  opacity: 0.8;
+}
+
 .play {
   background: #ff3030;
   box-shadow: 0 6px 0 #b51d1d;
 }
 
 .copy button:active,
+.save:active,
 .language:active,
 .play:active {
   transform: translateY(4px);
@@ -263,8 +274,18 @@ canvas {
 }
 
 @media (max-height: 480px) {
+  .card {
+    gap: 9px;
+  }
+
+  /* Out from under the language button. */
+  .card h1 {
+    padding: 0 56px;
+    font-size: 20px;
+  }
+
   .card figure {
-    padding: 8px 8px 22px;
-    width: 72%;
+    padding: 6px 6px 16px;
+    width: 50%;
   }
 }

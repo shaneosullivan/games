@@ -51,6 +51,9 @@ gallery in the repo root.
   can find them, and shows the page the link goes to: the dog going round on a
   table, the photograph, and a button that copies the link. The dog can be given
   a name first, which goes on that page.
+- **Download 3D dog**, on that page, saves the dog as a `.glb` for other apps, with
+  its fur, its dye and its clothes. The page opens from **Shared** in the gallery as
+  well.
 - **한글** turns all the writing into Korean, and **ABC** turns it back. It starts
   in whichever the tablet is in, and remembers what was chosen.
 - **The two little dogs**, by the round buttons, choose how big it is, from tiny
@@ -136,6 +139,15 @@ in `fur.ts` might, so old files have to go on working. The page is a second buil
 is a random id kept in `localStorage` under `chofter.user`. The only name
 that goes with it is the dog's, if it was given one (`About.called`). The server half is in `/api`: see
 [site/README.md](../site/README.md#sharing).
+
+**The one that is downloaded is not the one that is stored.** Fur is not something
+a file can hold, so the stored dog is bald in any other app. `share/bake.ts` has
+the page's own shaders grow the hair once more, and keeps what they make: the skin
+over again in `BAKE.layers`, all wearing one picture of the coat, and every rope of
+a Hungarian Sheepdog as a tube. It uses nothing in the file that only some apps can
+read. It is done on the page when asked for, from the stored file, so dogs shared
+long ago can be downloaded too. Another app lights it in its own way: only the
+colours of the coat itself are in the file.
 
 **Hair swings.** Each point's hair is a weight on a spring (`Groom.swing`),
 stiff if it is short and floppy if it is long, so it lags when the dog moves. A

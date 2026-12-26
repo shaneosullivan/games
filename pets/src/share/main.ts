@@ -1,8 +1,10 @@
 import "./share.css";
 import {lockZoom} from "../core/lockZoom";
 import {always, languageButton, t, write, written} from "../core/words";
+import {bake} from "./bake";
 import {copyLink} from "./copy";
 import {NAME_MOST} from "./name";
+import {saveModel} from "./save";
 import {Show} from "./show";
 
 /**
@@ -71,7 +73,8 @@ async function open(): Promise<void> {
     );
     return;
   }
-  const {breed, called: own} = await show.bring(await answer.arrayBuffer());
+  const model = await answer.arrayBuffer();
+  const {breed, called: own} = await show.bring(model);
   // Anybody can send a file, so it is only ever words, and not many.
   const name = String(own ?? "")
     .slice(0, NAME_MOST)
@@ -89,7 +92,10 @@ async function open(): Promise<void> {
   called = ["A {} from Pets", breed];
   nameOnTab = name;
   retitle();
-  card.append(copyLink(location.href));
+  card.append(
+    copyLink(location.href),
+    saveModel(name || breed, () => bake(show.stage.renderer, model)),
+  );
   play("Make your own dog");
   fit();
 }

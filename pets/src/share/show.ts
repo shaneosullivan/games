@@ -7,7 +7,7 @@ import {ropesFrom} from "../dog/ropes";
 import {Kit, material, type Stuff} from "../render/kit";
 import {Stage} from "../render/stage";
 import {INK} from "../shop/ink";
-import {type About, HAIR, NAMES, shiny} from "./pack";
+import {type About, hairIn, NAMES, shiny} from "./pack";
 
 /** How a dog is shown off. Radians, and seconds. */
 const SHOW = {
@@ -81,10 +81,7 @@ export class Show {
     look.uDrape.value = about.drape;
     look.uCords.value = about.cords;
     const geo = skin.geometry;
-    for (const name of HAIR) {
-      geo.setAttribute(name, geo.getAttribute(`_${name}`));
-      geo.deleteAttribute(`_${name}`);
-    }
+    hairIn(geo);
     const {skeleton} = skin;
     const grown = coat(geo, look);
     this.shells = grown.shells;
@@ -92,7 +89,7 @@ export class Show {
     const wear: Array<THREE.SkinnedMesh> = [grown.skin, grown.fur];
     const lines = scene.getObjectByName(NAMES.ropes);
     if (lines instanceof THREE.LineSegments) {
-      wear.push(ropesFrom(lines.geometry, look));
+      wear.push(ropesFrom(lines.geometry, look).mesh);
       lines.removeFromParent();
     }
     skin.removeFromParent();

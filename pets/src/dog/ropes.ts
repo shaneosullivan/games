@@ -81,7 +81,7 @@ export interface Ring {
 }
 
 /** How thick it is, in lumps, all the way down to a blunt end. */
-const VERTEX = /* glsl */ `
+export const ROPE_VERTEX = /* glsl */ `
   attribute vec3 rope;  // how much of it is left, how fat, and a number of its own
   uniform sampler2D uPath;
   uniform sampler2D uPaint;
@@ -94,7 +94,7 @@ const VERTEX = /* glsl */ `
     return texelFetch(uPath, ivec2(clamp(i, 0, ${K - 1}), gl_InstanceID), 0).xyz;
   }`;
 
-const HANG = /* glsl */ `
+export const HANG = /* glsl */ `
   float down = position.y * rope.x * float(${K - 1});
   int nth = int(min(floor(down), float(${K - 2})));
   float part = down - float(nth);
@@ -201,7 +201,7 @@ export function ropeMesh(
 export function ropesFrom(
   geo: THREE.BufferGeometry,
   look: FurLook,
-): THREE.SkinnedMesh {
+): ReturnType<typeof ropeMesh> {
   const {attributes: from} = geo;
   const total = from.position.count;
   const each = (
@@ -228,7 +228,7 @@ export function ropesFrom(
       skinWeight: each("skinWeight", 4, K),
     },
     look,
-  ).mesh;
+  );
 }
 
 /** The coat of a dog like a mop: hundreds of ropes of felt, each lying down
@@ -600,6 +600,21 @@ export class Ropes {
   }
 }
 
+/** What colour each bit of a rope is, before there is any light on it. */
+export const ROPE_PAINT = /* glsl */ `float felt = texture(uNoise, vec3(vOwn * 7.0, vDown * 0.13, vOwn * 3.0)).g;
+         float fluff = texture(uNoise, vec3(vOwn * 5.0, vDown * 0.35, vOwn)).b;
+         float wet = vCondition.x;
+         float soap = smoothstep(0.03, 0.45, vCondition.y);
+         diffuseColor.rgb = vPaint;
+         float mud = smoothstep(0.62 - vCondition.z * 0.42, 0.72 - vCondition.z * 0.3, fluff * 0.6 + felt * 0.4)
+           * step(0.02, vCondition.z);
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.062, 0.03), mud * 0.85);
+         // No two the same, and in the shade up where they are thickest.
+         diffuseColor.rgb *= mix(vec3(0.8, 0.79, 0.82), vec3(1.08, 1.05, 1.0), fract(vOwn * 17.0));
+         diffuseColor.rgb *= 0.86 + 0.2 * felt;
+         diffuseColor.rgb *= mix(1.0, 0.58, wet * (1.0 - soap));
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), soap);`;
+
 type Uniforms = Record<string, {value: unknown}>;
 
 function ropeMaterial(uniforms: Uniforms): THREE.MeshLambertMaterial {
@@ -607,7 +622,7 @@ function ropeMaterial(uniforms: Uniforms): THREE.MeshLambertMaterial {
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${VERTEX}`)
+      .replace("#include <common>", `#include <common>\n${ROPE_VERTEX}`)
       .replace(
         "#include <beginnormal_vertex>",
         `${HANG}\nvec3 objectNormal = round;`,
@@ -626,22 +641,7 @@ function ropeMaterial(uniforms: Uniforms): THREE.MeshLambertMaterial {
          varying float vOwn;
          uniform highp sampler3D uNoise;`,
       )
-      .replace(
-        "#include <color_fragment>",
-        `float felt = texture(uNoise, vec3(vOwn * 7.0, vDown * 0.13, vOwn * 3.0)).g;
-         float fluff = texture(uNoise, vec3(vOwn * 5.0, vDown * 0.35, vOwn)).b;
-         float wet = vCondition.x;
-         float soap = smoothstep(0.03, 0.45, vCondition.y);
-         diffuseColor.rgb = vPaint;
-         float mud = smoothstep(0.62 - vCondition.z * 0.42, 0.72 - vCondition.z * 0.3, fluff * 0.6 + felt * 0.4)
-           * step(0.02, vCondition.z);
-         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.062, 0.03), mud * 0.85);
-         // No two the same, and in the shade up where they are thickest.
-         diffuseColor.rgb *= mix(vec3(0.8, 0.79, 0.82), vec3(1.08, 1.05, 1.0), fract(vOwn * 17.0));
-         diffuseColor.rgb *= 0.86 + 0.2 * felt;
-         diffuseColor.rgb *= mix(1.0, 0.58, wet * (1.0 - soap));
-         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), soap);`,
-      )
+      .replace("#include <color_fragment>", ROPE_PAINT)
       .replace(
         "#include <opaque_fragment>",
         `float dab = 0.25 + 0.5 * fluff;
@@ -665,7 +665,7 @@ function ropeShadow(uniforms: Uniforms): THREE.MeshDepthMaterial {
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${VERTEX}`)
+      .replace("#include <common>", `#include <common>\n${ROPE_VERTEX}`)
       .replace(
         "#include <begin_vertex>",
         `${HANG}\nvec3 transformed = middle + round * girth;`,

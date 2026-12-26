@@ -19,7 +19,15 @@ export const NAMES = {coat: "coat", ropes: "ropes"} as const;
 
 /** What each hair needs, besides what every model has. In a file these begin
  *  with an underscore. */
-export const HAIR = ["outward", "lie", "hair", "state", "trimmed"] as const;
+const HAIR = ["outward", "lie", "hair", "state", "trimmed"] as const;
+
+/** Gives the hair in a file its own names back. */
+export function hairIn(geo: THREE.BufferGeometry): void {
+  for (const name of HAIR) {
+    geo.setAttribute(name, geo.getAttribute(`_${name}`));
+    geo.deleteAttribute(`_${name}`);
+  }
+}
 
 /** Things that are always between -1 and 1, and do in two bytes; or in one,
  *  if they are never less than nought and nobody would see the difference. */

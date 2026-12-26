@@ -161,6 +161,9 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "The link to this dog": "이 강아지의 링크",
   "Copy link": "링크 복사",
   "Copied!": "복사했어요!",
+  "Download 3D dog": "3D 강아지 내려받기",
+  "Wrapping up your dog…": "강아지를 포장하는 중…",
+  "Ready! Tap to save": "준비됐어요! 눌러서 저장하세요",
   "Hold the link to copy it": "링크를 꾹 눌러 복사하세요",
 
   // The challenge of the day

@@ -779,7 +779,7 @@ export class Game {
     const page = document.createElement("iframe");
     page.src = `./dog.html?id=${id}`;
     page.title = t("Your shared dog");
-    page.allow = "clipboard-write";
+    page.allow = "clipboard-write; web-share";
     this.away = true;
     box.append(
       page,

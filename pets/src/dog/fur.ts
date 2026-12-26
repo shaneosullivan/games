@@ -43,7 +43,9 @@ export const thick = (len: number): number => {
   return t * t * (3 - 2 * t) * 0.62;
 };
 
-const VERTEX = /* glsl */ `
+/** Four pieces of the shaders, which saving a dog for other apps needs as well:
+ *  see share/bake.ts. */
+export const VERTEX = /* glsl */ `
   attribute vec3 outward;
   attribute vec3 lie;
   attribute vec2 hair;   // length; puff, or shagginess below nought
@@ -65,7 +67,7 @@ const VERTEX = /* glsl */ `
   uniform vec4 uWind;
   uniform highp sampler3D uNoise;`;
 
-const GROW = /* glsl */ `
+export const GROW = /* glsl */ `
   // With its ropes off it is all fluff; and under them it is kept short.
   float roped = uCords * (1.0 - trimmed) * smoothstep(0.03, 0.08, hair.x);
   vFluff = uCords * trimmed;
@@ -111,7 +113,7 @@ const GROW = /* glsl */ `
   vec3 transformed = position + grown;
   transformed.y = max(transformed.y, 0.004 + 0.004 * shell);`;
 
-const FRAGMENT = /* glsl */ `
+export const FRAGMENT = /* glsl */ `
   varying float vShell;
   varying float vTip;
   varying float vLength;
@@ -124,7 +126,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uCords;
   uniform highp sampler3D uNoise;`;
 
-const PAINT = (shells: boolean): string => /* glsl */ `
+export const PAINT = (shells: boolean): string => /* glsl */ `
   // Dabs of a brush, dragged the way the hair lies: broad ones, and the marks
   // of the bristles in them. Nobody painted every hair.
   vec3 way = normalize(vLie + 1e-5);

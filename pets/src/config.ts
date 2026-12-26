@@ -75,6 +75,22 @@ export const FUR = {
   bald: 0.16,
 } as const;
 
+/** A dog made into a model for other apps, with its fur in it. */
+export const BAKE = {
+  /** How many layers of fur there are over the skin. Each is another hundred or
+   *  two kilobytes, and a dog on a good tablet has eighteen. */
+  layers: 14,
+  /** How wide the picture of its coat is, and how many dots go between one
+   *  piece of it and the next. */
+  picture: 2048,
+  apart: 6,
+  /** How far a bit of skin can face away from the side it is flattened on to: a
+   *  cosine. Less makes fewer pieces, and stretches them more. */
+  slant: 0.5,
+  /** A see-through dot forgets its colour in a PNG, so none is less than this. */
+  faint: 0.3,
+} as const;
+
 /** How big you can have a dog, next to its own size. */
 export const GROWN = {
   choices: [
