@@ -113,6 +113,8 @@ export class Game {
   private carrying: WearId | null = null;
   private worked = false;
   private readonly hit = new V();
+  /** Touching a rope that hangs clear of the dog, where it hangs from. */
+  private loose: THREE.Vector3 | null = null;
   private readonly last = new V();
   private readonly way = new V();
   private touching = false;
@@ -737,6 +739,15 @@ export class Game {
       stage.camera,
     );
     const i = dog ? dog.under(this.ray.ray) : -1;
+    this.loose = null;
+    if (i < 0) {
+      const rope = dog?.underRope(this.ray.ray);
+      if (rope) {
+        this.hit.copy(rope.at);
+        this.loose = new V().fromArray(dog!.live, rope.spot * 3);
+        return rope.spot;
+      }
+    }
     if (i >= 0) {
       // Right under the finger, and only as deep as the nearest point is: the
       // points are far enough apart for the difference to show.
@@ -841,7 +852,7 @@ export class Game {
         dog.groom.remember();
       }
       const reach = TOOL.sizes[this.size];
-      dog.groom.reach(dog.live, this.hit, reach);
+      dog.groom.reach(dog.live, this.loose ?? this.hit, reach);
       dog.groom.lather(dt * 0.5);
     }
     dog.joy = 1;
@@ -939,7 +950,7 @@ export class Game {
     const reach = TOOL.sizes[this.size] * (tool === "shower" ? 1.4 : 1);
     groom.reach(
       dog.live,
-      hit,
+      this.loose ?? hit,
       reach,
       thrown ? {way: toEye, normals: dog.facing} : undefined,
     );
@@ -1336,7 +1347,7 @@ export class Game {
         (bathing ? above * 0.5 - 0.24 : 0) -
         spilt * SUDS.lower;
       // A long way back is through the front wall.
-      const d = Math.min(far, SHOP.front - 0.3);
+      let d = Math.min(far, SHOP.front - 0.3);
       // Nothing may come between it and the dog: not the ceiling, nor the side
       // of the tub, nor the shower. Kept, so dragging back answers at once.
       const [low, high] = bathing ? CAMERA.bath : [CAMERA.low, CAMERA.high];
@@ -1346,10 +1357,14 @@ export class Game {
         low + spilt * SUDS.rise,
         Math.min(high, top),
       );
+      // Down low the floor is in the way, so it comes in close under the dog.
+      if (this.tilt < 0) {
+        d = Math.min(d, (y - CAMERA.floor) / Math.sin(-this.tilt));
+      }
       camera.position.lerp(
         new V(
           x,
-          Math.max(0.35, y + Math.sin(this.tilt) * d),
+          Math.max(CAMERA.floor, y + Math.sin(this.tilt) * d),
           Math.cos(this.tilt) * d,
         ),
         k,
@@ -1357,9 +1372,17 @@ export class Game {
       look.lerp(new V(x, y, 0), k);
       this.shift += (1 - this.shift) * k;
       // So where there is no more room to back away, it sees wider instead.
-      stage.centre(this.shift, 1 + (far / d - 1) * this.shift);
+      stage.centre(
+        this.shift,
+        1 + (Math.min(CAMERA.widest, far / d) - 1) * this.shift,
+      );
     }
     camera.lookAt(look);
+    const under =
+      this.mode === "work" &&
+      this.station !== "bath" &&
+      camera.position.y < SHOP.table;
+    this.shop.lookUnder(under ? this.station : null);
     camera.updateMatrixWorld();
   }
 

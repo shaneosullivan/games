@@ -84,6 +84,10 @@ export class Shop {
   readonly bucket = new Bucket();
   /** The round tops the dog stands on, which turn with it. */
   readonly tops = {} as Record<keyof typeof PLACE, THREE.Group>;
+  /** What holds each of them up, and the glass ones for looking up through. */
+  private readonly stands: Partial<Record<keyof typeof PLACE, THREE.Group>> =
+    {};
+  private readonly glass = new THREE.Group();
 
   constructor() {
     this.room();
@@ -92,6 +96,44 @@ export class Shop {
     this.cutting();
     this.dressing();
     this.outside();
+    this.glazing();
+  }
+
+  /** A table the same shape, but you can see a tummy through it. */
+  private glazing(): void {
+    const pane = (opacity: number): THREE.Material =>
+      new THREE.MeshBasicMaterial({
+        color: 0xd8f4ff,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+      });
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.86, 0.022, 10, 60),
+      pane(0.55),
+    );
+    const top = new THREE.Mesh(new THREE.CircleGeometry(0.85, 60), pane(0.05));
+    rim.rotation.x = Math.PI / 2;
+    // It is only ever seen from underneath.
+    top.rotation.x = Math.PI / 2;
+    this.glass.add(rim, top);
+    this.glass.visible = false;
+    this.group.add(this.glass);
+  }
+
+  /** `id` is the table being looked up through, if one is. */
+  lookUnder(id: keyof typeof PLACE | null): void {
+    this.glass.visible = id !== null;
+    if (id) {
+      this.glass.position.set(PLACE[id], STAND[id] - 0.03, 0);
+    }
+    for (const key of Object.keys(this.tops) as Array<keyof typeof PLACE>) {
+      this.tops[key].visible = key !== id;
+      const stand = this.stands[key];
+      if (stand) {
+        stand.visible = key !== id;
+      }
+    }
   }
 
   private room(): void {
@@ -335,6 +377,12 @@ export class Shop {
     this.group.add(top);
   }
 
+  private stand(id: keyof typeof PLACE, k: Kit): void {
+    const stand = k.build();
+    this.stands[id] = stand;
+    this.group.add(stand);
+  }
+
   private bath(): void {
     const x = PLACE.bath;
     const {back, table} = SHOP;
@@ -526,7 +574,7 @@ export class Shop {
     const s = new Kit();
     s.tube([x, 0.38, 0], 0.4, 0.74, INK.glassPale, 0.56);
     s.of("metal").ring([x, 0.05, 0], 0.42, 0.04, INK.yellow, Math.PI / 2);
-    this.group.add(s.build());
+    this.stand("dry", s);
     // A thick soft towel on top.
     this.top("dry", t => {
       t.tube([0, -0.05, 0], 0.84, 0.09, INK.white);
@@ -553,11 +601,12 @@ export class Shop {
       },
     );
     // The table goes up and down on an oily pole, as a barber's chair does.
-    k.of("metal");
-    k.tube([x, 0.03, 0], 0.46, 0.06, INK.steel, 0.42);
-    k.tube([x, 0.4, 0], 0.09, 0.75, INK.steel);
-    k.tube([x, 0.24, 0], 0.14, 0.36, INK.steelDark);
     this.group.add(k.build());
+    const s = new Kit().of("metal");
+    s.tube([x, 0.03, 0], 0.46, 0.06, INK.steel, 0.42);
+    s.tube([x, 0.4, 0], 0.09, 0.75, INK.steel);
+    s.tube([x, 0.24, 0], 0.14, 0.36, INK.steelDark);
+    this.stand("cut", s);
     this.top("cut", t => {
       t.tube([0, -0.03, 0], 0.86, 0.06, INK.slate);
       t.of("metal").ring([0, -0.035, 0], 0.87, 0.032, INK.steel, Math.PI / 2);
@@ -634,7 +683,7 @@ export class Shop {
     const s = new Kit();
     s.tube([x, 0.36, 0], 0.52, 0.7, INK.pink, 0.46);
     s.of("metal").ring([x, 0.06, 0], 0.54, 0.04, INK.yellow, Math.PI / 2);
-    this.group.add(s.build());
+    this.stand("dress", s);
     this.top("dress", t => {
       t.tube([0, -0.05, 0], 0.84, 0.1, INK.white);
       t.tube([0, -0.002, 0], 0.78, 0.012, 0xffc7da);

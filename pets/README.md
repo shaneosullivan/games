@@ -10,7 +10,7 @@ gallery in the repo root.
 
 ## Playing it
 
-- **Fifteen breeds**: Hungarian sheepdog, poodle, pug, Pomeranian, Maltese, cockapoo, corgi,
+- **Sixteen breeds**: Hungarian sheepdog, Korean Jindo, poodle, pug, Pomeranian, Maltese, cockapoo, corgi,
   bulldog, sheepdog, blue heeler, dachshund, border collie, Labrador, chow chow
   and Irish wolfhound. They all come in muddy.
 - **Four stations**, on the buttons beside the tools. The bath has shampoo, a
@@ -31,6 +31,11 @@ gallery in the repo root.
   another. Nobody checks: the star just turns into a picture of it.
 - **Bubble bath** fills the tub with foam. Keep pouring, and it comes over the
   side and away across the floor.
+- **Drag right down** to look up from underneath. The table turns to glass, so
+  tummies can be reached.
+- **The Hungarian sheepdog** comes in real ropes. A stroke of the scissors takes
+  them off and leaves it fluffy, curly and silver, with its ears up; the growing
+  spray brings them back.
 - **The bucket** hangs over the bath. Tap, and it tips the lot over the dog and
   gets most of it clean in one go.
 - **Bubble bath** can be poured on the dog or straight into the water.
@@ -68,6 +73,7 @@ src/
     breeds.ts        what is different about each breed
     sculpt.ts        joins the lumps into one skin, with bones in it
     fur.ts           the shader that draws the coat
+    ropes.ts         the ropes of a Hungarian sheepdog, which has those as well
     groom.ts         how long, wet, soapy, muddy and dyed each bit of it is
     face.ts          eyes, eyelids, nose and tongue
     dog.ts           one whole dog, and what it does while it waits

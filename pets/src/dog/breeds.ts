@@ -90,6 +90,8 @@ export interface Coat {
   drape: number;
   /** Matted into long ropes, like a mop. From 0 to 1. */
   cords?: number;
+  /** What colour it is under those, once they have been trimmed off. */
+  trimmed?: (p: Place) => number | readonly [number, number, number];
   /** Parted down the back, to fall either side. */
   parted?: boolean;
   /** More or less than that, for somewhere in particular. */
@@ -578,6 +580,13 @@ export const BREEDS: ReadonlyArray<Breed> = [
       parted: true,
       // Long at the tips of its ears but not the tops, or they stick up.
       shape: p => 1 - 0.8 * p.on.ear * smooth(-0.45, 0.15, p.hy),
+      trimmed: p =>
+        mix(
+          0xc3bfc8,
+          [0x77727f, Math.max(p.on.ear, p.on.tail * 0.7, p.on.neck * 0.6)],
+          [0x9691a0, smooth(0.6, 1, p.up) * p.on.trunk * 0.7 + p.slow * 0.2],
+          [0xe4e0e4, (p.on.muzzle + p.on.cheek + p.on.paw) * 0.8],
+        ),
       colour: p => mix(0xf9f4ea, [0xe2d5bd, 0.5 * smooth(0.4, 0, p.up)]),
     },
     eyes: 0x3a2413,
@@ -637,6 +646,68 @@ export const BREEDS: ReadonlyArray<Breed> = [
       },
     },
     eyes: 0x2c1a10,
+    tongue: PINK,
+  },
+  {
+    id: "jindo",
+    name: "Korean Jindo",
+    build: build({
+      size: 1,
+      leg: 0.37,
+      long: 0.48,
+      chest: [0.136, 0.166],
+      waist: [0.12, 0.128],
+      rump: 0.132,
+      neck: 0.21,
+      neckLean: 0.46,
+      neckThick: 0.102,
+      head: 1.03,
+      skull: 1.02,
+      cheeks: 1.05,
+      muzzle: 0.118,
+      snout: 0.041,
+      jowl: 0.6,
+      eye: 0.88,
+      bone: 0.94,
+      ears: {kind: "prick", long: 0.108, wide: 0.056, lean: 0.3},
+      // Up and over its back, like a sickle.
+      tail: {long: 0.4, thick: 0.034, from: 78, turn: 24},
+    }),
+    coat: {
+      hair: {
+        trunk: 0.034,
+        chest: 0.046,
+        neck: 0.05,
+        skull: 0.015,
+        cheek: 0.028,
+        muzzle: 0.007,
+        ear: 0.011,
+        thigh: 0.046,
+        leg: 0.015,
+        paw: 0.01,
+        tail: 0.075,
+      },
+      curl: 0,
+      drape: 0.12,
+      colour: p => {
+        // Cream wherever the sun does not get to it, and on its cheeks.
+        const pale = Math.max(
+          smooth(0.05, 0.75, -p.ny) * (1 - headed(p)),
+          p.on.chest * smooth(0.1, 0.7, p.nz),
+          (p.on.leg + p.on.paw) * smooth(0.5, 0.2, p.up),
+          p.on.cheek * smooth(0.02, -0.05, p.hy),
+          p.on.muzzle * smooth(0, -0.05, p.hy),
+          p.on.tail * smooth(0.55, 0.95, p.tail) * 0.8,
+        );
+        return mix(
+          0xd9a263,
+          [0xbd7d3e, smooth(0.5, 1, p.up) * 0.4 * p.on.trunk + p.on.ear * 0.5],
+          [0xfaf0de, pale],
+          [0x5b4030, p.on.muzzle * smooth(0.13, 0.19, p.hz) * 0.5],
+        );
+      },
+    },
+    eyes: 0x3a2412,
     tongue: PINK,
   },
   {

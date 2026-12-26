@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {ROPES} from "../config";
 import {brushwork, PAINT_LIGHT} from "../render/painted";
 
 /**
@@ -47,29 +48,34 @@ const VERTEX = /* glsl */ `
   attribute vec3 lie;
   attribute vec2 hair;   // length; puff, or shagginess below nought
   attribute vec4 state;  // wet, soap, dirt, tangle
+  attribute float trimmed; // whether its ropes are off, if it had any
   attribute vec3 bend;   // how it is leaning, just now
   varying float vShell;
   varying float vTip;
   varying float vLength;
   varying float vLean;
+  varying float vFluff;
   varying vec3 vRoot;
   varying vec3 vLie;
-  varying vec3 vOut;
   varying vec4 vState;
   uniform float uTime;
   uniform float uDrape;
+  uniform float uCords;
   uniform float uCurl;
   uniform vec4 uWind;
   uniform highp sampler3D uNoise;`;
 
 const GROW = /* glsl */ `
-  float len = hair.x;
+  // With its ropes off it is all fluff; and under them it is kept short.
+  float roped = uCords * (1.0 - trimmed) * smoothstep(0.03, 0.08, hair.x);
+  vFluff = uCords * trimmed;
+  float len = hair.x * (1.0 - roped * ${(1 - ROPES.under).toFixed(2)});
   float wet = state.x;
   float core = smoothstep(0.018, 0.068, len) * mix(0.62, 0.7, wet);
   float tip = mix(core, 1.0, shell);
   float puff = max(hair.y, 0.0);
   float shag = max(-hair.y, 0.0);
-  float hang = clamp(uDrape * (1.0 - 0.4 * puff) + wet * 0.7 + shag * 0.62, 0.0, 1.0);
+  float hang = clamp(mix(uDrape, 0.12, vFluff) * (1.0 - 0.4 * puff) + wet * 0.7 + shag * 0.62, 0.0, 1.0);
   vShell = shell;
   vTip = tip;
   vLength = len;
@@ -77,7 +83,6 @@ const GROW = /* glsl */ `
   // fans out from something as thin as a tail, and would be as fat as rope.
   vRoot = position + (outward * 0.55 + lie * 0.3 * hang) * len;
   // The strokes it is painted in lean over with it.
-  vOut = outward;
   vLie = lie + bend * 2.5;
   vLean = min(1.0, length(bend)) * smoothstep(0.01, 0.05, len);
   vState = state;
@@ -89,7 +94,7 @@ const GROW = /* glsl */ `
   // Never been brushed: it goes every way at once, in lumps.
   grown += mess * (state.w + shag * 0.5) * (1.0 - wet * 0.6) * 1.5 * tip;
   // Curls bunch up.
-  grown += outward * uCurl * (textureLod(uNoise, position * 3.1, 0.0).g - 0.5) * 0.6 * tip * (1.0 - wet * 0.7);
+  grown += outward * max(uCurl, vFluff * 1.7) * (textureLod(uNoise, position * 3.1, 0.0).g - 0.5) * 0.6 * tip * (1.0 - wet * 0.7);
   vec3 toWind = position - uWind.xyz;
   float gust = uWind.w * exp(-dot(toWind, toWind) * 26.0);
   grown += (sin(uTime * 31.0 + position.zxy * 46.0) * 0.4 + vec3(0.0, 0.2, 0.0)) * gust * tip;
@@ -111,9 +116,9 @@ const FRAGMENT = /* glsl */ `
   varying float vTip;
   varying float vLength;
   varying float vLean;
+  varying float vFluff;
   varying vec3 vRoot;
   varying vec3 vLie;
-  varying vec3 vOut;
   varying vec4 vState;
   uniform float uCurl;
   uniform float uCords;
@@ -138,18 +143,8 @@ const PAINT = (shells: boolean): string => /* glsl */ `
   // Curls: lines that wander about and never cross.
   float ring = abs(texture(uNoise, vRoot * 2.7 + bend * 0.24).g - 0.5) * 2.0;
   float curly = 1.0 - smoothstep(0.1, 0.9, ring);
-  float curls = uCurl * smoothstep(0.02, 0.05, vLength);
+  float curls = max(uCurl, vFluff) * smoothstep(0.02, 0.05, vLength);
   float hairs = mix(strand, curly * 0.66 + strand * 0.3 + 0.08, curls);
-  // Ropes, hung side by side all the way round: counted along the side of it,
-  // and across the front and back. They wander, and some are fatter.
-  vec3 wander = vec3(texture(uNoise, vRoot * 1.6).g, 0.0, texture(uNoise, vRoot * 1.6 + 0.37).g) - 0.5;
-  vec3 hung = (vRoot + wander * 0.055) * 78.0;
-  float facing = smoothstep(-0.12, 0.12, abs(vOut.x) - abs(vOut.z));
-  float rope = mix(abs(sin(hung.x)), abs(sin(hung.z)), step(0.5, facing));
-  // Lumpy all down their length, as felt is.
-  rope = smoothstep(0.12, 0.72, rope + (broad - 0.5) * 0.3);
-  float cords = uCords * smoothstep(0.03, 0.09, vLength) * smoothstep(0.15, 0.5, length(vLie));
-  hairs = mix(hairs, rope * 0.85 + bristle * 0.15, cords);
   float wet = vState.x;
   hairs = mix(hairs, strand * 0.45 + lock * 0.55, wet * 0.6);
   float soap = smoothstep(0.03, 0.45, vState.y);
@@ -175,7 +170,8 @@ const PAINT = (shells: boolean): string => /* glsl */ `
   diffuseColor.rgb *= mix(0.97, 1.03, vShell);
   diffuseColor.rgb *= mix(vec3(0.86, 0.87, 0.93), vec3(1.1, 1.06, 1.0), broad);
   diffuseColor.rgb *= mix(1.0, 0.78 + 0.3 * curly, curls * (1.0 - wet));
-  diffuseColor.rgb *= mix(1.0, 0.4 + 0.68 * rope, cords);
+  // In the shade of the ropes, where there are any.
+  diffuseColor.rgb *= 1.0 - 0.3 * (uCords - vFluff) * smoothstep(0.02, 0.05, vLength);
   diffuseColor.rgb *= mix(1.0, 0.56, wet * (1.0 - soap));
   vec3 lather = vec3(0.93, 0.96, 1.0) * (0.8 + 0.25 * vShell);
   diffuseColor.rgb = mix(diffuseColor.rgb, lather, soap);`;

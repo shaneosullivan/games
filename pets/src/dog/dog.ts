@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import {FUR, SWING} from "../config";
+import {FUR, ROPES, SWING} from "../config";
 import type {Breed} from "./breeds";
 import {Face} from "./face";
 import {type FurLook, furLook, furMaterial, furShadow} from "./fur";
 import {Groom} from "./groom";
+import {type Ring, Ropes} from "./ropes";
 import {type Bone, BONES, CELL, type Frame, sculpt} from "./sculpt";
 
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
@@ -26,6 +27,7 @@ export class Dog {
 
   private readonly skeleton: THREE.Skeleton;
   private readonly fur: THREE.Mesh;
+  private ropes: Ropes | null = null;
   private readonly shells: THREE.InstancedBufferGeometry;
   private time = Math.random() * 10;
   private blink = 2;
@@ -39,6 +41,10 @@ export class Dog {
   private readonly gaze = new THREE.Vector2();
   private readonly want = new THREE.Vector2();
   private nod = 0;
+  /** How far up each ear ought to be, and is, once it is trimmed. */
+  private pricked = [0, 0];
+  private readonly perk = [0, 0];
+  private heard = -1;
   /** Where it was and how fast it was going, for the hair to feel. */
   private readonly was = new THREE.Vector3();
   private readonly pace = new THREE.Vector3();
@@ -97,6 +103,13 @@ export class Dog {
       mesh.frustumCulled = false;
       this.group.add(mesh);
     }
+    this.ropes = breed.coat.cords
+      ? new Ropes(this.groom, made.frame, this.look)
+      : null;
+    if (this.ropes) {
+      this.ropes.mesh.bind(this.skeleton, new THREE.Matrix4());
+      this.group.add(this.ropes.mesh);
+    }
     this.group.add(this.bones.root);
 
     this.face = new Face(made.frame, breed);
@@ -113,11 +126,13 @@ export class Dog {
     }
     height.needsUpdate = true;
     this.shells.instanceCount = layers;
+    this.ropes?.thin(0.5 + (0.5 * layers) / FUR.layers[0]);
   }
 
   dispose(): void {
     this.group.removeFromParent();
     this.groom.geo.dispose();
+    this.ropes?.dispose();
     this.shells.dispose();
     this.skeleton.dispose();
     (this.fur.material as THREE.Material).dispose();
@@ -180,16 +195,24 @@ export class Dog {
       0.03 + pant * (0.3 + 0.05 * Math.sin(t * 11)) * (1 - shake);
     const prick = this.breed.build.ears.kind === "prick";
     const flick = Math.max(0, Math.sin(t * 0.9) - 0.96) * Math.sin(t * 40) * 6;
+    const cut = this.groom.geo.attributes.hair as THREE.BufferAttribute;
+    if (this.ropes && cut.version !== this.heard) {
+      this.heard = cut.version;
+      this.pricked = [this.trimmed("earL"), this.trimmed("earR")];
+    }
     for (const [bone, s] of [
       [bones.earL, 1],
       [bones.earR, -1],
     ] as const) {
+      const nth = s > 0 ? 0 : 1;
+      this.perk[nth] += (this.pricked[nth] - this.perk[nth]) * ease(6, dt);
       const loose = prick ? 0.16 : 1;
       bone.rotation.set(
         prick ? -this.squint * 0.45 : 0,
         0,
         s *
-          (this.gaze.y * 0.15 +
+          (this.perk[nth] * ROPES.perk +
+            this.gaze.y * 0.15 +
             (s > 0 ? flick : 0) * 0.3 +
             Math.sin(t * 38 + 1.2) * shake * 0.9 * loose),
       );
@@ -202,6 +225,7 @@ export class Dog {
     }
 
     this.sway(dt, roll);
+    this.ropes?.update();
 
     this.blink -= dt;
     if (this.blink < 0) {
@@ -287,6 +311,38 @@ export class Dog {
       facing[o + 1] = e / len;
       facing[o + 2] = f / len;
     }
+  }
+
+  /** Pulls its ropes in under a collar, if it has either. */
+  cinch(rings: ReadonlyArray<Ring>): void {
+    this.ropes?.cinch(rings);
+  }
+
+  /** How much of an ear has been trimmed. */
+  private trimmed(ear: Bone): number {
+    const {groom} = this;
+    const {skinIndex, skinWeight} = groom.geo.attributes;
+    const which = BONES.indexOf(ear);
+    let [off, all] = [0, 0];
+    for (let i = 0; i < groom.count; i++) {
+      if (skinIndex.array[i * 4] === which && skinWeight.array[i * 4] > 0.6) {
+        off += groom.offAt(i);
+        all++;
+      }
+    }
+    return off / (all || 1);
+  }
+
+  /** The same, for a rope hanging clear of the dog: which bit of the dog it is
+   *  hanging from, and where in the shop it is. */
+  underRope(ray: THREE.Ray): {spot: number; at: THREE.Vector3} | null {
+    if (!this.ropes) {
+      return null;
+    }
+    const back = this.group.matrixWorld.clone().invert();
+    const found = this.ropes.under(ray.clone().applyMatrix4(back));
+    found?.at.applyMatrix4(this.group.matrixWorld);
+    return found;
   }
 
   /** The nearest point of it along a line, or -1. Call feel() first. */

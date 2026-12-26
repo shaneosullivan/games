@@ -41,7 +41,11 @@ export const CAMERA = {
   /** How high up it looks at, over the table; and how far down it is tipped. */
   look: 0.52,
   tilt: 0.16,
-  low: -0.12,
+  /** Down under the table, which turns to glass. */
+  low: -0.8,
+  /** The lowest it goes, and the most it then widens to see all of the dog. */
+  floor: 0.24,
+  widest: 1.9,
   high: 0.95,
   /** In the bath: over the side of the tub, and under the shower. */
   bath: [0.13, 0.42],
@@ -128,6 +132,45 @@ export const SWING = {
   dryer: 60,
   /** How much of the dog's own moving about it feels. */
   jolt: 0.75,
+} as const;
+
+/** The ropes a Hungarian sheepdog is hung with. Sizes are for a dog one unit
+ *  long. */
+export const ROPES = {
+  /** How many places along each can bend, and how many sides it has. */
+  knots: 10,
+  sides: 5,
+  /** How far from one to the next, and half how thick. */
+  apart: 0.03,
+  fat: 0.0145,
+  /** How long, next to the hair it is made of; and how much longer than that
+   *  the growing spray can get it. */
+  long: 2.4,
+  grown: 1.35,
+  /** Hair shorter than this is just hair, as on its face and feet. */
+  least: 0.05,
+  /** How soon it gives up sticking out and hangs, and how untidily. */
+  heavy: 0.5,
+  stray: 0.42,
+  /** Kept out of its eyes and off its nose. */
+  eye: 0.088,
+  nose: 0.066,
+  swing: 0.05,
+  /** How far either side of a collar they are pulled in, and how far out one
+   *  can be and still be caught by it. */
+  pinch: 0.13,
+  loose: 0.13,
+  /** The hair under them, next to what it would be without. */
+  under: 0.4,
+  /** What is left of its length when the ropes are trimmed off: a stroke of the
+   *  scissors goes no shorter, and leaves it fluffy, curly and grey. Then how
+   *  much each snip takes. */
+  fluff: 0.42,
+  /** But never so short that its face is not fluffy as well. */
+  fluffy: 0.078,
+  bite: 0.08,
+  /** Once they are trimmed its ears are light enough to stand up. Radians. */
+  perk: 1.9,
 } as const;
 
 /** The patterned cans: they spray whichever colour was picked last. */

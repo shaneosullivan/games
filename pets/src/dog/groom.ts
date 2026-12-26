@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BUCKET, DYES, FUR, type PatternId, SWING, TOOL} from "../config";
+import {BUCKET, DYES, FUR, type PatternId, SWING, TOOL, ROPES} from "../config";
 import {type Breed, type Part, PARTS, type Place} from "./breeds";
 import {thick} from "./fur";
 import type {Sculpted} from "./sculpt";
@@ -57,9 +57,12 @@ export class Groom {
   private readonly touched: Array<number> = [];
   private readonly force: Float32Array;
   private readonly rest: Float32Array;
-  private readonly outward: Float32Array;
+  readonly outward: Float32Array;
   private readonly natural: Float32Array;
-  private readonly first: Float32Array;
+  /** And with its ropes off, if it had any. */
+  private readonly trimmed: Float32Array | null;
+  private readonly off: Float32Array;
+  readonly first: Float32Array;
   /** The longest it can get, which by the eyes is hardly at all. */
   private readonly most: Float32Array;
   readonly hair: Float32Array;
@@ -96,6 +99,8 @@ export class Groom {
     this.outward = this.normal.slice();
     this.force = new Float32Array(n);
     this.natural = new Float32Array(n * 3);
+    this.off = new Float32Array(n);
+    this.trimmed = breed.coat.trimmed ? new Float32Array(n * 3) : null;
     this.colour = new Float32Array(n * 3);
     this.hair = new Float32Array(n * 2);
     this.most = new Float32Array(n);
@@ -119,6 +124,7 @@ export class Groom {
     set("state", this.state, 4);
     set("color", this.colour, 3);
     set("bend", this.bend, 3);
+    set("trimmed", this.off, 1);
     this.settle();
   }
 
@@ -256,6 +262,16 @@ export class Groom {
         smooth(0.05, 0.09, place.hz) *
         (on.muzzle + on.cheek);
       const dark = Math.max(rim * 0.7, lip, mouth * 0.85) * 0.8;
+      if (this.trimmed) {
+        const under = coat.trimmed!(place);
+        const t = new THREE.Color();
+        if (typeof under === "number") {
+          t.set(under);
+        } else {
+          t.setRGB(under[0], under[1], under[2], THREE.SRGBColorSpace);
+        }
+        t.multiplyScalar(1 - dark * 0.88).toArray(this.trimmed, i * 3);
+      }
       c.toArray(this.natural, i * 3);
       this.natural[i * 3] *= 1 - dark * 0.86;
       this.natural[i * 3 + 1] *= 1 - dark * 0.9;
@@ -504,7 +520,17 @@ export class Groom {
       const f = Math.min(1, force[i] * 1.8);
       const was = hair[o];
       const even = Math.min(was, was + (mean - was) * 0.4);
-      const to = even - Math.max(TOOL.nip, even * TOOL.bite);
+      let to = even - Math.max(TOOL.nip, even * TOOL.bite);
+      if (this.trimmed) {
+        // First the ropes come off, and it is left fluffy. It takes another go,
+        // and a good few snips, to have that off as well.
+        const fluff = this.fluffAt(i);
+        const began = this.past[this.past.length - 1]?.hair[o] ?? was;
+        to =
+          began > fluff * 1.1
+            ? Math.min(was, Math.max(fluff, to))
+            : was - Math.max(TOOL.nip, was * ROPES.bite);
+      }
       off += this.crop(i, was + (to - was) * f, colour);
     }
     this.finish(off, colour);
@@ -526,6 +552,17 @@ export class Groom {
     return off;
   }
 
+  /** How long it is with its ropes trimmed off. */
+  fluffAt(i: number): number {
+    const whole = Math.max(0.001, this.first[i * 2]);
+    return Math.max(whole * ROPES.fluff, Math.min(whole * 0.7, ROPES.fluffy));
+  }
+
+  /** From nought to one, how much a bit of it has had its ropes trimmed off. */
+  offAt(i: number): number {
+    return 1 - smooth(1.05, 1.25, this.hair[i * 2] / this.fluffAt(i));
+  }
+
   /** Cuts one bit of hair to a length, and says how much that took off. */
   private crop(i: number, to: number, colour: THREE.Color): number {
     const o = i * 2;
@@ -535,6 +572,9 @@ export class Groom {
     }
     this.lose(i, off, colour);
     this.hair[o] -= off;
+    if (this.trimmed) {
+      this.tint(i);
+    }
     if (this.hair[o] < FUR.bare) {
       // Whatever was in the hair went with it.
       const left = smooth(FUR.shaved, FUR.bare, this.hair[o]);
@@ -839,13 +879,19 @@ export class Groom {
   }
 
   private tint(i: number): void {
-    const {dye, natural, colour} = this;
+    const {dye, natural, trimmed, colour, off} = this;
+    if (trimmed) {
+      off[i] = this.offAt(i);
+    }
     // Goes on quickly to begin with: a light spray should already show.
     const a = dye[i * 4 + 3];
     const cover = 0.95 * (1 - (1 - a) * (1 - a));
     const bare = 0.94 * (1 - smooth(0.0015, FUR.bare, this.hair[i * 2]));
     for (let q = 0; q < 3; q++) {
-      const own = natural[i * 3 + q];
+      const white = natural[i * 3 + q];
+      const own = trimmed
+        ? white + (trimmed[i * 3 + q] - white) * off[i]
+        : white;
       const was = own + (SKIN[q] * (0.8 + own * 0.3) - own) * bare;
       colour[i * 3 + q] = was + (dye[i * 4 + q] - was) * cover;
     }
@@ -901,7 +947,7 @@ export class Groom {
   // ---- telling the card ----------------------------------------------------
 
   private send(): void {
-    for (const name of ["lie", "hair", "state", "color"]) {
+    for (const name of ["lie", "hair", "state", "color", "trimmed"]) {
       this.geo.attributes[name].needsUpdate = true;
     }
   }

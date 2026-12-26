@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {Kit} from "../render/kit";
 import type {Dog} from "./dog";
+import type {Ring} from "./ropes";
 import {type Bone, BONES} from "./sculpt";
 
 export type Slot =
@@ -920,7 +921,9 @@ function onNeck(
       });
     }
   }
-  return k.build();
+  const it = k.build();
+  it.userData.ring = {mid: mid.clone(), axis, loop} satisfies Ring;
+  return it;
 }
 
 function onBack(id: WearId, dog: Dog, tape: Tape, hex: number): THREE.Group {
@@ -1049,7 +1052,7 @@ function onWaist(
         }
       : tape.grip(spot);
   const {mid, axis} = grip;
-  const loop = tape.loop(grip, 0.035, 0.85);
+  const loop = tape.fit(grip, 0.035);
   const s = THREE.MathUtils.clamp(loop[0].distanceTo(mid) / 0.16, 0.5, 1);
   band(k, loop, axis, 0.05, 0.012, dim(hex));
   // Net, in three frilly layers sticking straight out.
@@ -1090,7 +1093,9 @@ function onWaist(
       k.add(g, dim(hex, tone));
     }
   }
-  return k.build();
+  const it = k.build();
+  it.userData.ring = {mid: mid.clone(), axis, loop} satisfies Ring;
+  return it;
 }
 
 function onFeet(
@@ -1240,6 +1245,7 @@ export class Wardrobe {
   remove(worn: Worn): void {
     this.strip(worn);
     this.on.splice(this.on.indexOf(worn), 1);
+    this.tie();
     if (this.latest === worn) {
       this.latest = this.on[this.on.length - 1] ?? null;
     }
@@ -1259,6 +1265,11 @@ export class Wardrobe {
 
   clear(): void {
     [...this.on].forEach(worn => this.remove(worn));
+  }
+
+  /** Tells the dog what is tied round it. */
+  private tie(): void {
+    this.dog.cinch(this.on.flatMap(w => (w.it.userData.ring as Ring) ?? []));
   }
 
   /** Whichever of them a finger is on. */
@@ -1335,6 +1346,7 @@ export class Wardrobe {
     // Everything is made where it goes on a dog standing still, so it is
     // moved back by where the bone that carries it stands.
     this.hang(worn, spot === null ? HOLD[slot] : tape.boneOf(spot));
+    this.tie();
   }
 
   private hang(worn: Worn, bone: Bone): void {
