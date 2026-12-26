@@ -49,6 +49,8 @@ gallery in the repo root.
 - **Share**, under a photograph, puts the picture and the dog itself where a link
   can find them, and shows the page the link goes to: the dog going round on a
   table, the photograph, and a button that copies the link.
+- **한글** turns all the writing into Korean, and **ABC** turns it back. It starts
+  in whichever the tablet is in, and remembers what was chosen.
 - **The two little dogs**, by the round buttons, choose how big it is, from tiny
   to giant. The next dog comes in its own size.
 - **The camera** takes a photograph. **The picture frame** by the sound button
@@ -56,6 +58,12 @@ gallery in the repo root.
   save it or throw it away.
 - The arrow pointing back undoes the last thing; the one going round starts the
   dog again.
+
+## The writing
+
+Is in English in the code, and `core/korean.ts` has the Korean for each piece of
+it. Anything new to read goes on the screen with `write`, `written`, `name` or
+`wordButton` instead of `textContent`, and gets a line in there.
 
 ## Running it
 

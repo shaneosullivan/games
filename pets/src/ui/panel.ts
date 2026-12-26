@@ -5,6 +5,7 @@ import {
   type StationId,
   STATIONS,
 } from "../config";
+import {name as call, write, written} from "../core/words";
 import {WEAR, type WearId} from "../dog/wear";
 import {type ToolId, TOOLS, TRAY} from "../tools";
 import {css, dyeCan, ownCan, patternCan, TOOL_ICONS, wearIcon} from "./icons";
@@ -49,12 +50,26 @@ export function button(
   label: string,
   inside: string,
   press: () => void,
+  /** What goes where there is a `{}` in the label. */
+  of = "",
 ): HTMLButtonElement {
   const b = document.createElement("button");
   b.className = className;
-  b.setAttribute("aria-label", label);
+  call(b, label, of);
   b.innerHTML = inside;
   b.addEventListener("click", press);
+  return b;
+}
+
+/** One with writing on instead of a picture. */
+export function wordButton(
+  className: string,
+  words: string,
+  press: () => void,
+  label = words,
+): HTMLButtonElement {
+  const b = button(className, label, "", press);
+  write(b, words);
   return b;
 }
 
@@ -74,7 +89,7 @@ export class Panel {
     tabs.className = "tabs";
     for (const id of STATIONS) {
       const {name, icon} = TABS[id];
-      const tab = button("tab", name, `${icon}<b>${name}</b>`, () =>
+      const tab = button("tab", name, `${icon}${written("b", name)}`, () =>
         on.station(id),
       );
       this.tabs[id] = tab;
@@ -174,8 +189,12 @@ export class Panel {
         }
       });
       for (const {name, hex} of DYES) {
-        const b = button("can", `${name} dye`, dyeCan(hex), () =>
-          on.dye(hex, null),
+        const b = button(
+          "can",
+          "{} dye",
+          dyeCan(hex),
+          () => on.dye(hex, null),
+          name,
         );
         cans.append(b);
         this.marks.push(s =>
@@ -186,7 +205,7 @@ export class Panel {
         );
       }
       for (const {id, name} of PATTERNS) {
-        const b = button("can", `${name} dye`, "", () => on.dye(-1, id));
+        const b = button("can", "{} dye", "", () => on.dye(-1, id), name);
         cans.append(b);
         let was = -1;
         this.marks.push(s => {

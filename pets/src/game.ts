@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {languageButton, name as call, t, write, written} from "./core/words";
 import {SoundButton} from "../../shared/soundButton";
 import {
   ALBUM,
@@ -37,7 +38,7 @@ import {
   TOOL_ICONS,
   wearIcon,
 } from "./ui/icons";
-import {button, Panel} from "./ui/panel";
+import {button, Panel, wordButton} from "./ui/panel";
 import {pack, send} from "./share/pack";
 import {userId} from "./share/user";
 
@@ -162,12 +163,12 @@ export class Game {
 
     this.front.className = "front";
     this.front.append(
-      button("big", "Open the shop", "Open the shop!", () => this.enter()),
+      wordButton("big", "Open the shop!", () => this.enter(), "Open the shop"),
     );
 
     this.picker.className = "picker hidden";
     const title = document.createElement("h1");
-    title.textContent = "Who is next?";
+    write(title, "Who is next?");
     const cards = document.createElement("div");
     cards.className = "cards";
     for (const breed of BREEDS) {
@@ -176,7 +177,7 @@ export class Game {
         button(
           "card",
           breed.name,
-          `<img alt="" src="${src}" /><span>${breed.name}</span>`,
+          `<img alt="" src="${src}" />${written("span", breed.name)}`,
           () => this.welcome(breed),
         ),
       );
@@ -270,9 +271,19 @@ export class Game {
     const corner = document.createElement("div");
     corner.className = "corner";
     const sound = new SoundButton({
-      onToggle: muted => this.sounds.mute(muted),
+      onToggle: muted => {
+        this.sounds.mute(muted);
+        callSound();
+      },
       className: "round",
     });
+    // It only knows its name in English.
+    const callSound = (): void =>
+      call(
+        sound.root,
+        sound.isMuted ? "Turn the sound on" : "Turn the sound off",
+      );
+    callSound();
     this.home = button(
       "round home hidden",
       "Choose another dog",
@@ -282,6 +293,7 @@ export class Game {
     corner.append(
       this.home,
       sound.root,
+      languageButton(() => this.sounds.pop()),
       button("round", "My dogs", GLYPH.gallery, () => this.visitGallery()),
       this.challenge.star,
     );
@@ -470,7 +482,7 @@ export class Game {
   private say(words: string): void {
     const p = document.createElement("p");
     p.className = "say";
-    p.textContent = words;
+    write(p, words);
     this.ui.append(p);
     p.addEventListener("animationend", () => p.remove());
   }
@@ -596,34 +608,34 @@ export class Game {
     box.className = "photo";
     const img = document.createElement("img");
     img.src = src;
-    img.alt = `Your ${name}`;
+    img.alt = t("Your {}", name);
     const row = document.createElement("div");
     const done = (after?: () => void) => () => {
       box.remove();
       after?.();
     };
     row.append(
-      button(
+      wordButton(
         "big",
-        "Next dog",
         "Next dog!",
         done(() => this.choose()),
+        "Next dog",
       ),
-      button("big quiet", "Keep going", "Keep going", done()),
+      wordButton("big quiet", "Keep going", done()),
     );
     row.append(
-      button(
+      wordButton(
         "big quiet",
-        "See my dogs",
         "My dogs",
         done(() => this.visitGallery()),
+        "See my dogs",
       ),
     );
     const save = saveButton(src);
     if (save) {
       row.append(save);
     }
-    const share = button("big share", "Share", "Share", () =>
+    const share = wordButton("big share", "Share", () =>
       this.share(src, share),
     );
     row.children[0].after(share);
@@ -643,20 +655,22 @@ export class Game {
     words.querySelector("p")?.remove();
     this.sounds.pop();
     press.disabled = true;
-    press.textContent = "Sharing…";
+    write(press, "Sharing…");
     try {
       const id = await send(photo, await pack(dog), userId());
       // Unless it was not waited for.
       if (press.isConnected) {
         this.showShared(id);
       }
-      press.textContent = "Share";
+      write(press, "Share");
     } catch (error) {
       console.warn(error);
-      press.textContent = "Try again";
+      write(press, "Try again");
       const p = document.createElement("p");
-      p.textContent =
-        "Sharing is not working just now. Your picture is safe in My dogs.";
+      write(
+        p,
+        "Sharing is not working just now. Your picture is safe in My dogs.",
+      );
       press.parentElement!.before(p);
     }
     press.disabled = false;
@@ -669,7 +683,7 @@ export class Game {
     box.className = "shared";
     const page = document.createElement("iframe");
     page.src = `./dog.html?id=${id}`;
-    page.title = "Your shared dog";
+    page.title = t("Your shared dog");
     page.allow = "clipboard-write";
     this.away = true;
     box.append(

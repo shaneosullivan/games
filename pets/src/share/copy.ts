@@ -1,3 +1,5 @@
+import {name, write} from "../core/words";
+
 /** The old way, for where the new one is not allowed. */
 function byHand(input: HTMLInputElement): boolean {
   input.focus();
@@ -17,14 +19,14 @@ export function copyLink(url: string): HTMLElement {
   const input = document.createElement("input");
   input.readOnly = true;
   input.value = url;
-  input.setAttribute("aria-label", "The link to this dog");
+  name(input, "The link to this dog");
   const sweep = document.createElement("i");
   const word = document.createElement("b");
-  word.textContent = "Copied!";
+  write(word, "Copied!");
   word.setAttribute("role", "status");
   line.append(input, sweep, word);
   const press = document.createElement("button");
-  press.textContent = "Copy link";
+  write(press, "Copy link");
   press.addEventListener("click", async () => {
     let did = true;
     try {
@@ -32,7 +34,7 @@ export function copyLink(url: string): HTMLElement {
     } catch {
       did = byHand(input);
     }
-    word.textContent = did ? "Copied!" : "Hold the link to copy it";
+    write(word, did ? "Copied!" : "Hold the link to copy it");
     root.classList.remove("done");
     // So that it starts again from the beginning, if it is pressed again.
     void root.offsetWidth;

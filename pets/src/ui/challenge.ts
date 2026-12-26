@@ -1,7 +1,8 @@
 import {another, type Challenge, today} from "../challenges";
 import {DYES} from "../config";
+import {t, written} from "../core/words";
 import {css, GLYPH} from "./icons";
-import {button} from "./panel";
+import {button, wordButton} from "./panel";
 
 interface ChallengeEvents {
   /** Something was tapped. */
@@ -14,7 +15,8 @@ const dots = ({dyes}: Challenge): string =>
   dyes
     .map(id => DYES.find(d => d.id === id)!)
     .map(
-      ({name, hex}) => `<i title="${name}" style="background:${css(hex)}"></i>`,
+      ({name, hex}) =>
+        `<i title="${t(name)}" style="background:${css(hex)}"></i>`,
     )
     .join("");
 
@@ -41,15 +43,15 @@ export class ChallengeCard {
     const box = document.createElement("div");
     box.className = "note";
     const made = now.kind === "creature";
-    box.innerHTML = `<h2>${now === this.daily ? "Challenge of the day" : "Your challenge"}</h2>
+    box.innerHTML = `${written("h2", now === this.daily ? "Challenge of the day" : "Your challenge")}
       ${made ? `<b class="face">${now.face}</b>` : ""}
-      <p class="what">${made ? `Make your dog into ${now.name}!` : now.name}</p>
+      <div class="what">${made ? written("p", "Make your dog into {}!", now.name) : written("p", now.name)}</div>
       <div class="dots ${made ? "" : "huge"}">${dots(now)}</div>
-      <p>${now.hint}</p>`;
+      ${written("p", now.hint)}`;
     const row = document.createElement("div");
     row.className = "row";
     const roll = (label: string, kind: Challenge["kind"]): HTMLButtonElement =>
-      button("big quiet", label, label, () => {
+      wordButton("big quiet", label, () => {
         on.tap();
         this.now = another(kind, now);
         this.show();
@@ -57,7 +59,7 @@ export class ChallengeCard {
     row.append(
       roll("New creature", "creature"),
       roll("New colours", "colours"),
-      button("big", "Let's do it!", "Let's do it!", () => {
+      wordButton("big", "Let's do it!", () => {
         this.star.innerHTML = made
           ? `<b class="face">${now.face}</b>`
           : `<span class="dots">${dots({...now, dyes: now.dyes.slice(0, 4)})}</span>`;

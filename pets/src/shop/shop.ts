@@ -1,3 +1,4 @@
+import {always, t} from "../core/words";
 import * as THREE from "three";
 import {PLACE, SHOP, STAND} from "../config";
 import {Bucket} from "./bucket";
@@ -18,6 +19,20 @@ function canvas(
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  return tex;
+}
+
+/** One with writing on, which is done again if the language is changed. */
+function sign(
+  w: number,
+  h: number,
+  draw: (g: CanvasRenderingContext2D) => void,
+): THREE.CanvasTexture {
+  const tex = canvas(w, h, () => {});
+  always(() => {
+    draw((tex.image as HTMLCanvasElement).getContext("2d")!);
+    tex.needsUpdate = true;
+  });
   return tex;
 }
 
@@ -807,7 +822,7 @@ export class Shop {
     awning.rotation.x = -0.95;
     this.group.add(awning);
 
-    const sign = canvas(1024, 256, g => {
+    const name = sign(1024, 256, g => {
       g.fillStyle = "#0f8fd0";
       g.beginPath();
       g.roundRect(8, 8, 1008, 240, 60);
@@ -819,14 +834,14 @@ export class Shop {
       g.font = "900 176px ui-rounded, 'Arial Rounded MT Bold', system-ui";
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText("PETS", 512, 138);
+      g.fillText(t("PETS"), 512, 138);
       g.fillStyle = "#ffcb3d";
       paw(g, 150, 126, 74);
       paw(g, 874, 126, 74);
     });
     const board = new THREE.Mesh(
       new THREE.PlaneGeometry(4.4, 1.1),
-      new THREE.MeshBasicMaterial({map: sign, transparent: true}),
+      new THREE.MeshBasicMaterial({map: name, transparent: true}),
     );
     board.position.set(0, 3.82, z + 0.16);
     this.group.add(board);
@@ -836,7 +851,7 @@ export class Shop {
     d.of("flat").box([0.68, 1.5, 0.03], [0.96, 1.3, 0.06], INK.glassPale, 0.04);
     d.of("metal").ball([1.22, 1.1, 0.09], 0.055, INK.yellow);
     this.door.add(d.build());
-    const open = canvas(256, 128, g => {
+    const open = sign(256, 128, g => {
       g.fillStyle = "#fbfbf7";
       g.beginPath();
       g.roundRect(4, 4, 248, 120, 26);
@@ -845,7 +860,7 @@ export class Shop {
       g.font = "900 92px ui-rounded, 'Arial Rounded MT Bold', system-ui";
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText("OPEN", 128, 68);
+      g.fillText(t("OPEN"), 128, 68, 220);
     });
     const card = new THREE.Mesh(
       new THREE.PlaneGeometry(0.86, 0.43),

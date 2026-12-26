@@ -1,5 +1,6 @@
 import "./share.css";
 import {lockZoom} from "../core/lockZoom";
+import {always, languageButton, t, write, written} from "../core/words";
 import {copyLink} from "./copy";
 import {Show} from "./show";
 
@@ -15,11 +16,17 @@ const app = document.getElementById("app")!;
 const id = new URLSearchParams(location.search).get("id") ?? "";
 const framed = window.parent !== window;
 
+/** The name of the page. */
+let called: [string, string?] = ["Somebody's dog"];
+const retitle = (): void => {
+  document.title = t(...called);
+};
+
 const card = document.createElement("div");
 card.className = "card";
 card.innerHTML = `
-  <h1>Fetching the dog…</h1>
-  <figure class="hidden"><img alt="The photograph" /></figure>`;
+  ${written("h1", "Fetching the dog…")}
+  <figure class="hidden"><img alt="${t("The photograph")}" /></figure>`;
 const title = card.querySelector("h1")!;
 const figure = card.querySelector("figure")!;
 const picture = card.querySelector("img")!;
@@ -29,13 +36,13 @@ function play(words: string): void {
     const a = document.createElement("a");
     a.className = "play";
     a.href = "./index.html";
-    a.textContent = words;
+    write(a, words);
     card.append(a);
   }
 }
 
 function lost(words: string): void {
-  title.textContent = words;
+  write(title, words);
   figure.remove();
   play("Play Pets");
 }
@@ -61,8 +68,9 @@ async function open(): Promise<void> {
     return;
   }
   const {breed} = await show.bring(await answer.arrayBuffer());
-  title.textContent = framed ? `Your ${breed}!` : `Look at this ${breed}!`;
-  document.title = `A ${breed} from Pets`;
+  write(title, framed ? "Your {}!" : "Look at this {}!", breed);
+  called = ["A {} from Pets", breed];
+  retitle();
   card.append(copyLink(location.href));
   play("Make your own dog");
   fit();
@@ -76,7 +84,11 @@ declare global {
 }
 const show = new Show(app);
 window.show = show;
-app.append(card);
+app.append(card, languageButton(fit));
+always(() => {
+  retitle();
+  fit();
+});
 
 /** The dog goes in the middle of whatever the card leaves. */
 function fit(): void {
@@ -86,7 +98,6 @@ function fit(): void {
   show.stage.covered.bottom = upright ? window.innerHeight - box.top : 0;
 }
 window.addEventListener("resize", fit);
-fit();
 open().catch(error => {
   console.warn(error);
   lost("The dog would not come. Try again soon!");

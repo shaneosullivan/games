@@ -1,6 +1,7 @@
 import type {Album, Photo} from "../core/album";
+import {t, write, written} from "../core/words";
 import {GLYPH} from "./icons";
-import {button} from "./panel";
+import {button, wordButton} from "./panel";
 
 /** Saving goes through the tablet's own share sheet, where there is one. */
 export function saveButton(src: string): HTMLButtonElement | null {
@@ -9,7 +10,7 @@ export function saveButton(src: string): HTMLButtonElement | null {
   if (!navigator.canShare?.({files: [file]})) {
     return null;
   }
-  return button("big quiet", "Save", "Save", () => {
+  return wordButton("big quiet", "Save", () => {
     navigator.share({files: [file]}).catch(() => {});
   });
 }
@@ -35,7 +36,7 @@ export class Gallery {
   ) {
     this.root.className = "gallery hidden";
     const title = document.createElement("h1");
-    title.textContent = "My dogs";
+    write(title, "My dogs");
     this.wall.className = "wall";
     this.close = button("round shut", "Close", GLYPH.shut, () => {
       on.tap();
@@ -64,7 +65,7 @@ export class Gallery {
     const {photos} = this.album;
     this.wall.classList.toggle("empty", photos.length === 0);
     if (photos.length === 0) {
-      this.wall.innerHTML = `<p>No pictures yet!<span>${GLYPH.camera}</span>Press the camera to take one of your dog.</p>`;
+      this.wall.innerHTML = `<p>${written("bdi", "No pictures yet!")}<span>${GLYPH.camera}</span>${written("bdi", "Press the camera to take one of your dog.")}</p>`;
       return;
     }
     this.wall.replaceChildren(
@@ -72,7 +73,7 @@ export class Gallery {
         const b = button(
           "framed",
           photo.name || "A dog",
-          `<img alt="" src="${photo.small}" /><b>${photo.name || "My dog"}</b>`,
+          `<img alt="" src="${photo.small}" />${written("b", photo.name || "My dog")}`,
           () => {
             this.on.tap();
             this.look(photo);
@@ -98,9 +99,9 @@ export class Gallery {
     const img = document.createElement("img");
     // The little one until the big one comes, so there is never a gap.
     img.src = photo.small;
-    img.alt = photo.name;
+    img.alt = t(photo.name);
     const label = document.createElement("figcaption");
-    label.textContent = photo.name || "My dog";
+    write(label, photo.name || "My dog");
     picture.append(img, label);
     const row = document.createElement("div");
     row.className = "row";
@@ -139,11 +140,11 @@ export class Gallery {
   private ask(row: HTMLElement, photo: Photo): void {
     const was = [...row.children];
     row.replaceChildren(
-      button("big quiet", "Keep it", "Keep it", () => {
+      wordButton("big quiet", "Keep it", () => {
         this.on.tap();
         row.replaceChildren(...was);
       }),
-      button("big", "Throw it away", "Throw it away", () => {
+      wordButton("big", "Throw it away", () => {
         this.on.tap();
         this.album.remove(photo.id);
         this.on.changed();

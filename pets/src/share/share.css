@@ -125,6 +125,29 @@ canvas {
   animation: hop 0.45s ease-out;
 }
 
+.language {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: #a800b5;
+  color: #fff;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 900;
+  box-shadow: 0 6px 0 #7d0087;
+  touch-action: manipulation;
+}
+
+/* Korean is broken between words, as English is, and not in the middle. */
+:lang(ko) {
+  word-break: keep-all;
+}
+
 .copy button,
 .play {
   border: 0;
@@ -148,6 +171,7 @@ canvas {
 }
 
 .copy button:active,
+.language:active,
 .play:active {
   transform: translateY(4px);
   box-shadow: 0 2px 0 rgb(0 0 0 / 35%);
