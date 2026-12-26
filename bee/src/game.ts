@@ -1137,6 +1137,7 @@ export class Game {
       !!this.uiLayer.querySelector(".overlay:not(.hidden)"),
     );
 
+    this.stage.ease.frame();
     this.stage.renderer.render(this.stage.scene, this.stage.camera);
     this.hud.setPerf(this.loop.fps, this.stage.renderer.info.render.calls);
   }

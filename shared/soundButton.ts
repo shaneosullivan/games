@@ -13,6 +13,8 @@
  * host's variables where it has them, and fall back where it doesn't.
  */
 
+import {tapAnyway} from "./tapAnyway";
+
 const CLASS = "sharedsound";
 
 const CSS = `
@@ -81,6 +83,7 @@ export class SoundButton {
       this.set(!this.muted);
       options.onToggle(this.muted);
     });
+    tapAnyway(this.root);
     this.draw();
   }
 

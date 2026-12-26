@@ -1,3 +1,4 @@
+import {tapAnyway} from "../../shared/tapAnyway";
 import * as THREE from "three";
 import {
   ABYSS,
@@ -211,6 +212,7 @@ export class Game {
     home.textContent = "🏠";
     home.title = "Chofter Games";
     home.setAttribute("aria-label", "Back to Chofter Games");
+    tapAnyway(home);
     corner.appendChild(home);
     const sound = new SoundButton({
       onToggle: muted => this.ocean.setMuted(muted),

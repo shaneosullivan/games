@@ -1,3 +1,4 @@
+import {EaseOff} from "../../../shared/easeOff";
 import * as THREE from "three";
 import {CAMERA, SHADOW, WORLD} from "../config";
 
@@ -7,15 +8,13 @@ import {CAMERA, SHADOW, WORLD} from "../config";
  */
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
+  private readonly ease: EaseOff;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly sun: THREE.DirectionalLight;
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({antialias: true});
-    // Capped at 2: a modern iPad reports 3, which triples the pixels drawn for
-    // a difference nobody can see on a toon-shaded scene.
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -60,6 +59,7 @@ export class Stage {
     // the sun would swing round as the hare went down the wood.
     this.scene.add(this.sun.target);
 
+    this.ease = new EaseOff("the-chase", this.renderer, [this.sun]);
     this.resize();
     window.addEventListener("resize", this.resize);
   }
@@ -86,6 +86,7 @@ export class Stage {
   };
 
   render(): void {
+    this.ease.frame();
     this.renderer.render(this.scene, this.camera);
   }
 }

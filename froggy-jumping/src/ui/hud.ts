@@ -1,3 +1,4 @@
+import {tapAnyway} from "../../../shared/tapAnyway";
 import {ProgressBar} from "../../../shared/progressBar";
 import {SoundButton} from "../../../shared/soundButton";
 
@@ -65,6 +66,7 @@ export class Hud {
     home.textContent = "🏠";
     home.title = "Chofter Games";
     home.setAttribute("aria-label", "Back to Chofter Games");
+    tapAnyway(home);
     // Quiet the moment it is pressed: the gallery takes a moment to load,
     // and the music played on over it until it had.
     home.addEventListener("click", onLeave);

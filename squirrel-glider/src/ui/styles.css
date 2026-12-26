@@ -54,11 +54,17 @@ body,
   background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(6px);
   pointer-events: auto;
-  transition: opacity 320ms ease-out;
+  transition:
+    opacity 320ms ease-out,
+    visibility 320ms;
 }
 
 .overlay.hidden {
   opacity: 0;
+  /* Its button takes taps whatever the panel says, so a hidden panel has to be
+     properly gone. It lay in wait in the middle of the screen, eating every
+     touch that landed on it. */
+  visibility: hidden;
   pointer-events: none;
 }
 

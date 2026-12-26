@@ -20,6 +20,8 @@ shared/         the few things the games have in common. No build of its own.
   soundButton.ts    the round sound switch, used by both games
   touchControls.ts  the thumbstick and its matching round button
   fadeInFront.ts    the shader that dissolves whatever blocks the shot
+  easeOff.ts        draws less when a tablet cannot keep up
+  tapAnyway.ts      a button that works with a thumb already on the stick
   particles.ts      the instanced motes: pollen puffs and fireworks
 api/            two Vercel functions, for sharing a dog from Pets. No deps: a
                 deploy installs nothing at the root. See site/README.md § Sharing

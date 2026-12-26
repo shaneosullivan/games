@@ -1,3 +1,4 @@
+import {tapAnyway} from "../../../shared/tapAnyway";
 import {PARTS, RAIN} from "../config";
 import {propSprite} from "../art/monkey";
 import {previewOf} from "../render/previews";
@@ -64,6 +65,7 @@ export class Hud {
     home.textContent = "🏠";
     home.title = "Chofter Games";
     home.setAttribute("aria-label", "Back to Chofter Games");
+    tapAnyway(home);
 
     // The way out of a part, beside it. A child who has started the volcano
     // and wanted the river should not have to reload the page, and there

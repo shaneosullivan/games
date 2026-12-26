@@ -1,3 +1,4 @@
+import {tapAnyway} from "../../shared/tapAnyway";
 import * as THREE from "three";
 import {
   createFireworks,
@@ -463,6 +464,7 @@ export class Game {
       className: "ui-interactive",
       onToggle: muted => this.sounds.setMuted(muted),
     });
+    tapAnyway(homeLink);
     corner.append(homeLink, sound.root);
     ui.appendChild(corner);
     window.addEventListener("pagehide", () => this.sounds.stop());

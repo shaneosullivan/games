@@ -1,3 +1,4 @@
+import {tapAnyway} from "../../shared/tapAnyway";
 import * as THREE from "three";
 import {CAMERA, FINISH, HILL, PROPS, SIM, SLIDE, SOUND} from "./config";
 import {GameLoop} from "./core/loop";
@@ -171,6 +172,7 @@ export class Game {
     home.textContent = "🏠";
     home.title = "Chofter Games";
     home.setAttribute("aria-label", "Back to Chofter Games");
+    tapAnyway(home);
     corner.appendChild(home);
     const sound = new SoundButton({
       onToggle: muted => {

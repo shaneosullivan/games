@@ -1,3 +1,4 @@
+import {EaseOff} from "../../../shared/easeOff";
 import * as THREE from "three";
 import {CAMERA, WORLD} from "../config";
 
@@ -10,13 +11,13 @@ import {CAMERA, WORLD} from "../config";
  * you are looking down the length of a valley rather than across a clearing.
  */
 export class Stage {
+  private readonly ease: EaseOff;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({antialias: true});
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(this.renderer.domElement);
 
@@ -40,6 +41,7 @@ export class Stage {
     sun.position.set(-40, 90, 30);
     this.scene.add(sun);
 
+    this.ease = new EaseOff("squirrel-glider", this.renderer);
     this.resize();
     window.addEventListener("resize", () => this.resize());
   }
@@ -53,6 +55,7 @@ export class Stage {
   }
 
   render(): void {
+    this.ease.frame();
     this.renderer.render(this.scene, this.camera);
   }
 }

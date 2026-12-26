@@ -1,3 +1,4 @@
+import {EaseOff} from "../../../shared/easeOff";
 import * as THREE from "three";
 import {CAMERA, PALETTE, RENDER} from "../config";
 
@@ -172,6 +173,8 @@ export interface Stage {
   /** Dim the page behind a card, so the strip iOS keeps matches the scrim. */
   setPageDim(on: boolean): void;
   resize(): void;
+  /** Draws less, if the tablet turns out not to keep up. */
+  readonly ease: EaseOff;
   dispose(): void;
 }
 
@@ -225,15 +228,15 @@ export function createStage(host: HTMLElement): Stage {
   scene.add(sun);
   scene.add(sun.target);
 
+  const ease = new EaseOff("bee", renderer, [sun]);
+
   function resize(): void {
     // Measure the canvas, not the window: level 4's puzzle takes the right-hand
     // side of the screen with CSS, and the renderer has to follow it.
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(1, Math.round(rect.width) || window.innerWidth);
     const h = Math.max(1, Math.round(rect.height) || window.innerHeight);
-    renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, RENDER.maxPixelRatio),
-    );
+    renderer.setPixelRatio(Math.min(ease.pixels, RENDER.maxPixelRatio));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -314,6 +317,7 @@ export function createStage(host: HTMLElement): Stage {
   }
 
   return {
+    ease,
     renderer,
     canvas,
     setViewDistance,

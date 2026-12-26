@@ -1,3 +1,4 @@
+import {EaseOff} from "../../../shared/easeOff";
 import * as THREE from "three";
 import {CAMERA, WATER} from "../config";
 
@@ -11,6 +12,7 @@ import {CAMERA, WATER} from "../config";
  * that its colour changes with how deep you are. Both are done here.
  */
 export class Stage {
+  private readonly ease: EaseOff;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
@@ -23,7 +25,6 @@ export class Stage {
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({antialias: true});
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(this.renderer.domElement);
 
@@ -44,6 +45,7 @@ export class Stage {
     sun.position.set(-14, 150, 26);
     this.scene.add(sun);
 
+    this.ease = new EaseOff("whale", this.renderer);
     this.resize();
     window.addEventListener("resize", () => this.resize());
   }
@@ -89,6 +91,7 @@ export class Stage {
   }
 
   render(): void {
+    this.ease.frame();
     this.renderer.render(this.scene, this.camera);
   }
 }

@@ -17,8 +17,33 @@ export class Joystick {
   /** 0..1 */
   magnitude = 0;
 
+  private able = true;
+
   /** The ending takes the controls away, so the transformation plays out. */
-  enabled = true;
+  get enabled(): boolean {
+    return this.able;
+  }
+
+  set enabled(able: boolean) {
+    this.able = able;
+    this.rest();
+  }
+
+  /**
+   * Waits in the corner between touches, where it can be seen.
+   *
+   * It used to be invisible until the glass was touched, and a child who had
+   * just come from the cat, whose stick is always there, took it for a game
+   * with no controls. A finger can still land anywhere: it jumps to it.
+   */
+  private rest(): void {
+    if (this.docked) {
+      return;
+    }
+    this.root.classList.remove("active");
+    this.root.classList.toggle("resting", this.able);
+    this.root.style.transform = "";
+  }
 
   /**
    * Docked: the base sits in a fixed spot at the bottom left and is always on
@@ -94,6 +119,7 @@ export class Joystick {
     this.baseX = e.clientX;
     this.baseY = e.clientY;
     this.root.style.transform = `translate(${this.baseX}px, ${this.baseY}px)`;
+    this.root.classList.remove("resting");
     this.root.classList.add("active");
     this.setKnob(0, 0);
   };
@@ -113,6 +139,7 @@ export class Joystick {
     // would otherwise beat the stylesheet's placement of the docked one.
     this.root.style.transform = "";
     this.root.classList.toggle("docked", docked);
+    this.root.classList.toggle("resting", !docked && this.able);
   }
 
   private onMove = (e: PointerEvent): void => {
@@ -151,11 +178,8 @@ export class Joystick {
       return;
     }
     this.pointerId = null;
-    // A docked stick stays put and stays visible; only a floating one is
-    // dismissed when the finger comes off.
-    if (!this.docked) {
-      this.root.classList.remove("active");
-    }
+    // A docked stick stays put; a floating one goes back to its corner.
+    this.rest();
     this.setKnob(0, 0);
     this.x = this.y = this.magnitude = 0;
   };
@@ -174,9 +198,7 @@ export class Joystick {
   release = (): void => {
     this.pointerId = null;
     this.keys.clear();
-    if (!this.docked) {
-      this.root.classList.remove("active");
-    }
+    this.rest();
     this.setKnob(0, 0);
     this.x = this.y = this.magnitude = 0;
   };

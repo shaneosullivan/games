@@ -22,8 +22,8 @@ icon.
 
 ## Controls
 
-One thumb, and nothing else. The stick plants itself wherever a finger lands, so
-there is no control to find first.
+One thumb, and nothing else. The stick waits in the bottom left corner to be
+seen, but jumps to wherever a finger lands, so nobody has to aim for it.
 
 - **Drag anywhere** — crawl. Up the screen is always the way you are facing;
   the camera swings round behind you.
