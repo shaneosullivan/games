@@ -5,6 +5,8 @@ import {
   BIG_BOOKS,
   COALS,
   DRUMS,
+  GLOBE,
+  GRAND,
   HEARTH,
   HOLLOW,
   INK,
@@ -119,9 +121,9 @@ export function library(k: Kit, tall: Kit, block: Block): void {
   block(-6.4, at(6), 0.5, 0.5, 3.4);
 
   // The world, with more fish in it than usual.
-  k.of("wood").cylinder(5.6, at(3.4), 0, 0.75, 0.14, C.woodDark);
-  k.cylinder(5.6, at(3.4), 0.1, 0.12, 0.6, C.woodDark);
-  k.of("gloss").ball(5.6, at(3.4), 1.75, 1.05, 1.05, 1.05, 0x3d8fce);
+  k.of("wood").cylinder(GLOBE.x, GLOBE.d, 0, 0.75, 0.14, C.woodDark);
+  k.cylinder(GLOBE.x, GLOBE.d, 0.1, 0.12, 0.6, C.woodDark);
+  k.of("gloss").ball(GLOBE.x, GLOBE.d, 1.75, 1.05, 1.05, 1.05, 0x3d8fce);
   for (const [a, up, r] of [
     [0.4, 0.4, 0.42],
     [1.5, -0.2, 0.5],
@@ -132,8 +134,8 @@ export function library(k: Kit, tall: Kit, block: Block): void {
   ]) {
     const f = Math.cos(up) * 0.98;
     k.ball(
-      5.6 + Math.cos(a) * f,
-      at(3.4) + Math.sin(a) * f,
+      GLOBE.x + Math.cos(a) * f,
+      GLOBE.d + Math.sin(a) * f,
       1.75 + Math.sin(up),
       r,
       r * 0.8,
@@ -143,9 +145,9 @@ export function library(k: Kit, tall: Kit, block: Block): void {
   }
   const ring = new THREE.TorusGeometry(1.2, 0.06, 10, 40);
   ring.rotateZ(0.4);
-  ring.translate(5.6, k.lift + 1.75, -at(3.4));
+  ring.translate(GLOBE.x, k.lift + 1.75, -GLOBE.d);
   k.of("metal").add(ring, C.gold);
-  block(5.6, at(3.4), 1.9, 1.9, 2.8);
+  block(GLOBE.x, GLOBE.d, GLOBE.w, GLOBE.w, GLOBE.top);
 
   // The bottle all that ink came out of, and the pen that was in it.
   const bx = -5.2;
@@ -666,7 +668,7 @@ export function musicRoom(k: Kit, tall: Kit, block: Block): void {
   block(0, (d1 + d2) / 2, half * 2, d2 - d1, step);
 
   // Behind the curtain, a stage, and a piano with its lid up.
-  const [px, pd] = [4.6, at(41.4)];
+  const [px, pd] = [GRAND.x, GRAND.keysD + 1.55];
   const lid = new THREE.Shape();
   lid.moveTo(-1.5, -1.3);
   lid.lineTo(1.5, -1.3);
@@ -691,6 +693,7 @@ export function musicRoom(k: Kit, tall: Kit, block: Block): void {
   k.of("paint").box(px, pd - 1.55, 1.16, 2.9, 0.5, 0.14, C.white, 0.02);
   for (let i = 0; i < 13; i++) {
     k.box(px - 1.26 + i * 0.21, pd - 1.47, 1.3, 0.1, 0.3, 0.05, C.ink, 0);
+    k.box(px - 1.26 + i * 0.21, pd - 1.7, 1.298, 0.014, 0.2, 0.006, C.grey, 0);
   }
   for (const [x, d] of [
     [px - 1.2, pd - 1],
@@ -701,6 +704,12 @@ export function musicRoom(k: Kit, tall: Kit, block: Block): void {
   }
   block(px, pd - 0.1, 3, 3.2, 1.6);
   const bench = roundBox(1.5, 0.16, 0.6, 0.05);
-  bench.translate(px, k.lift + 0.62, -(pd - 2.4));
+  bench.translate(px, k.lift + GRAND.seat - 0.08, -GRAND.d);
   k.of("cloth").add(bench, C.red);
+  for (const sx of [-0.62, 0.62]) {
+    for (const sd of [-0.2, 0.2]) {
+      k.of("gloss").cylinder(px + sx, GRAND.d + sd, 0, 0.05, 0.6, 0x201c2a);
+    }
+  }
+  block(px, GRAND.d, 1.5, 0.6, GRAND.seat);
 }

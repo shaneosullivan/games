@@ -3,6 +3,7 @@ import {CAT, PRINTS, SECRETS} from "../config";
 import {PALETTE as C, surface} from "../render/materials";
 import {EAVES, GOLDEN, INK, SECRET} from "../world/house";
 import {Kit, solid, type Solid} from "../world/kit";
+import type {Mover} from "../world/movers";
 
 /** A splash as wide as the room, wavy where it stops at each end. */
 function spilt(): THREE.BufferGeometry {
@@ -44,7 +45,14 @@ export class Library {
   private inky = 0;
   private next = 0;
   private left = false;
+  /** Where the last one is: on what, and whereabouts on it. */
   private readonly last = new THREE.Vector3();
+  private lastOn: Mover | null = null;
+  /** The ones on the flying books, which go where the books do. */
+  private readonly stuck = new Map<
+    number,
+    {page: THREE.Object3D; at: THREE.Matrix4}
+  >();
   private readonly grid = new THREE.Matrix4();
   private readonly turn = new THREE.Quaternion();
   private readonly up = new THREE.Vector3(0, 1, 0);
@@ -185,6 +193,8 @@ export class Library {
   reset(): void {
     this.found = false;
     this.ajar = this.inky = 0;
+    this.stuck.clear();
+    this.lastOn = null;
     this.shut.y1 = EAVES + SECRET.tall;
     this.grid.makeScale(0, 0, 0);
     for (let i = 0; i < PRINTS.many; i++) {
@@ -215,7 +225,14 @@ export class Library {
     this.inky = PRINTS.lasts;
   }
 
-  update(dt: number, cat: THREE.Vector3, down: boolean, way: number): void {
+  /** `on` is the flying book it is on, if it is on one. */
+  update(
+    dt: number,
+    cat: THREE.Vector3,
+    down: boolean,
+    way: number,
+    on: Mover | null,
+  ): void {
     const {x, d, y} = GOLDEN;
     const up = cat.y + CAT.height / 2 - (EAVES + y + SECRETS.floats);
     if (!this.found && Math.hypot(cat.x - x, cat.z + d, up) < SECRETS.reach) {
@@ -229,26 +246,53 @@ export class Library {
       }
     }
     this.inky = Math.max(0, this.inky - dt);
-    if (this.inky > 0 && down && cat.distanceTo(this.last) > PRINTS.stride) {
-      this.last.copy(cat);
-      this.left = !this.left;
-      const side = this.left ? 0.17 : -0.17;
-      this.spot.set(
-        cat.x + Math.cos(way) * side,
-        cat.y + 0.075,
-        cat.z - Math.sin(way) * side,
-      );
-      this.turn.setFromAxisAngle(this.up, way);
-      this.grid.compose(this.spot, this.turn, this.one);
-      this.prints.setMatrixAt(this.next, this.grid);
-      this.prints.instanceMatrix.needsUpdate = true;
-      this.next = (this.next + 1) % PRINTS.many;
+    if (this.inky > 0 && down) {
+      this.tread(cat, way, on);
     }
+  }
+
+  private tread(cat: THREE.Vector3, way: number, on: Mover | null): void {
+    // On a book, everything is measured from the book. Otherwise a cat standing
+    // still on one would leave a trail across the page as it was carried along.
+    const {spot, last} = this;
+    spot.copy(cat);
+    if (on) {
+      spot.set(cat.x - on.x, 0, cat.z + on.d);
+    }
+    if (on === this.lastOn && spot.distanceTo(last) < PRINTS.stride) {
+      return;
+    }
+    this.lastOn = on;
+    last.copy(spot);
+    this.left = !this.left;
+    const side = this.left ? 0.17 : -0.17;
+    spot.x += Math.cos(way) * side;
+    spot.y += on ? 0.02 : 0.075;
+    spot.z -= Math.sin(way) * side;
+    this.turn.setFromAxisAngle(this.up, way);
+    this.grid.compose(spot, this.turn, this.one);
+    this.prints.setMatrixAt(this.next, this.grid);
+    this.prints.instanceMatrix.needsUpdate = true;
+    if (on?.page) {
+      this.stuck.set(this.next, {page: on.page, at: this.grid.clone()});
+    } else {
+      this.stuck.delete(this.next);
+    }
+    this.next = (this.next + 1) % PRINTS.many;
   }
 
   /** `shelved`: the bookcase it is part of is there to be seen. */
   render(time: number, shelved: boolean): void {
     this.door.visible = shelved;
+    // After the books have been moved for this frame.
+    this.stuck.forEach(({page, at}, i) => {
+      page.updateWorldMatrix(true, false);
+      this.prints.setMatrixAt(
+        i,
+        this.grid.multiplyMatrices(page.matrixWorld, at),
+      );
+      this.prints.instanceMatrix.needsUpdate = true;
+    });
     const t = this.ajar;
     // Slow to start and slow to stop, being heavy.
     this.door.rotation.y = t * t * (3 - 2 * t) * SECRETS.wide;

@@ -51,6 +51,9 @@ export abstract class Mover {
   /** The cat is on it. */
   ridden = false;
 
+  /** What a paw print on it goes along with, if it takes them. */
+  page: THREE.Object3D | null = null;
+
   /** It came down on the floor in this step. */
   bounced = false;
 
@@ -512,6 +515,7 @@ class FlyingBook extends Drifter {
       this.all.add(cover);
     }
     this.all.position.y = EAVES + top;
+    this.page = this.all;
     this.group.add(this.all);
     this.solid = solid(0, this.d, w, long, EAVES + top - 0.3, EAVES + top);
   }

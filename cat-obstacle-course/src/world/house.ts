@@ -155,16 +155,36 @@ export const CUPBOARD = {
   depth: 0.92,
 } as const;
 
-/** The piano stool, how high its seat is, and the keys in front of it. */
-export const PIANO_AT = {
+/** A piano that a cat can play, by its stool. */
+export interface Playable {
+  x: number;
+  d: number;
+  /** The floor it is on, and how high the seat is over that. */
+  floor: number;
+  seat: number;
+  /** The middle of the keys, and the tops of them. */
+  keysD: number;
+  keys: number;
+  /** How far forward on the stool a cat sits to play. */
+  lean: number;
+  /** Half its width, and where the far side of it is. */
+  half: number;
+  end: number;
+}
+
+/** The one in the candle room. */
+export const PIANO_AT: Playable = {
   x: 3.4,
   d: CANDLE_ROOM.d1 - 2.4,
   seat: 0.76,
   keysD: CANDLE_ROOM.d1 - 1.62,
   keys: 1.36,
-  /** How far forward on the stool a cat sits to play. */
   lean: 0.12,
-} as const;
+  floor: UPSTAIRS,
+  half: 2.3,
+  // It stands against the far wall. There are stairs beyond that.
+  end: CANDLE_ROOM.d1,
+};
 
 /** Up to the third floor, with a landing first to get dry on. */
 export const MORE_STAIRS: Flight = {
@@ -631,6 +651,10 @@ export const LAST_STAIRS: Flight = {
  *  that is really a door. */
 export const LIBRARY = {d0: LAST_STAIRS.d1, d1: LAST_STAIRS.d1 + 44} as const;
 
+/** The world, on a stand by the door. It is a way in, so a cat that jumps at it
+ *  is not to go over. */
+export const GLOBE = {x: 5.6, d: LIBRARY.d0 + 3.4, w: 1.9, top: 2.8} as const;
+
 /** No cat can jump over it. A running jump goes 4.7, and the books are 4.2
  *  apart: one from the middle of the last comes down on the next. */
 export const INK = {
@@ -742,6 +766,19 @@ export const KEYS = {
   w: 2.1,
   long: 2.4,
 } as const;
+/** The grand piano on the stage. The keys are the same way off from the stool,
+ *  and above it, as on the other: a cat's arms are only so long. */
+export const GRAND: Playable = {
+  x: 4.6,
+  d: MUSIC_ROOM.d0 + 39.07,
+  floor: EAVES,
+  seat: 0.7,
+  keysD: MUSIC_ROOM.d0 + 39.85,
+  keys: 1.3,
+  lean: 0.12,
+  half: 1.9,
+  end: MUSIC_ROOM.d0 + 43.3,
+};
 export const CURTAIN = {d: MUSIC_ROOM.d0 + 37.6, high: 6} as const;
 
 /** All the floor the baby is allowed. */

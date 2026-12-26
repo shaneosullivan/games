@@ -123,7 +123,7 @@ In the music room a big metronome ticks its arm along the floor, to be jumped ov
 drum throws the cat up on top of the loudspeakers. Behind them are four big keys: watch which light
 up and step on the same ones in the same order, two of them, then three, then four, and the curtain
 opens. A wrong one costs nothing. It just plays again, as it does if nobody has done anything for a
-while.
+while. On the stage behind it is a grand piano, which the cat plays as it does the other one.
 
 There are secret passages, and nothing to show where. Push at one (jump, for a
 picture, a window or anything on the top floor) and the cat pops out somewhere
@@ -143,6 +143,7 @@ else. Turning round and going back in is mostly the way on, not the way back:
 - the near left corner of the lava room leads to the last room of all
 - the near left corner of the maze leads to the shelf of weights on the right in the gym
 - that shelf leads to the big teapot in Teatime!, and the teapot to a window in the nursery
+- the globe in the library leads to the near right corner of the log room
 
 ## Commands
 

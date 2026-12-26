@@ -77,6 +77,7 @@ import {
   CANDLE_ROOM,
   FEEDER_D,
   House,
+  GRAND,
   PIANO_AT,
   type Pool,
   POOLS,
@@ -86,7 +87,6 @@ import {
   STORE_ROOM,
   TOP,
   TOY_ROOM,
-  UPSTAIRS,
   GYM,
   NURSERY,
   PLAY_MAT,
@@ -219,7 +219,9 @@ export class Game {
   phase: Phase = "waiting";
 
   private readonly sounds = new Sounds();
-  readonly piano = new Piano(this.sounds);
+  readonly pianos = [PIANO_AT, GRAND].map(by => new Piano(this.sounds, by));
+  /** The one it is up on, to hop down from. */
+  private upon = PIANO_AT;
   private readonly hud: Hud;
   private readonly intro: CatPicker;
   private readonly finish: Overlay;
@@ -307,7 +309,7 @@ export class Game {
       this.band.group,
       this.maze.group,
       this.peek.group,
-      this.piano.group,
+      ...this.pianos.map(p => p.group),
       this.puffs.mesh,
       this.bubbles.mesh,
       this.fireworks.mesh,
@@ -541,7 +543,7 @@ export class Game {
     this.maze.reset();
     this.smoking = 0;
     this.calm = false;
-    this.piano.reset();
+    this.pianos.forEach(p => p.reset());
     this.around.reset();
     this.shoved = this.deaf = 0;
     this.widdled = -1;
@@ -816,17 +818,22 @@ export class Game {
       cat.grounded &&
       !events.hurt &&
       (!pushing || Math.hypot(cat.velocity.x, cat.velocity.z) < 0.2);
-    if (this.piano.update(dt, at, still)) {
-      this.hud.say("Piano cat!", "It knows a whole tune by heart!");
+    cat.playing = null;
+    for (const piano of this.pianos) {
+      if (piano.update(dt, at, still)) {
+        this.hud.say("Piano cat!", "It knows a whole tune by heart!");
+      }
+      if (piano.playing) {
+        cat.playing = piano.playing;
+        cat.settle(piano.by.x, piano.by.d + piano.by.lean, dt);
+      }
     }
-    cat.playing = this.piano.playing;
-    if (cat.playing) {
-      cat.settle(PIANO_AT.x, PIANO_AT.d + PIANO_AT.lean, dt);
-    }
-    const perched = still && !pushing && this.piano.isUnderneath(at);
+    const under = this.pianos.find(p => p.isUnderneath(at));
+    const perched = still && !pushing && !!under;
     this.perched = perched ? this.perched + dt : 0;
     if (this.perched > PIANO.perch) {
       this.perched = 0;
+      this.upon = under!.by;
       this.hopFrom.copy(at);
       this.sounds.jump();
       this.enter("hopping");
@@ -1283,7 +1290,8 @@ export class Game {
   private fifth(dt: number): void {
     const {cat, library, band} = this;
     const at = cat.position;
-    library.update(dt, at, cat.grounded, cat.heading);
+    const under = this.movers.find(m => m.page && cat.isOn(m.solid));
+    library.update(dt, at, cat.grounded, cat.heading, under ?? null);
     if (!this.told && !library.opened && -at.z > INK.d1 && at.y >= EAVES) {
       this.told = -at.z < SECRET.d;
       if (this.told) {
@@ -1565,9 +1573,9 @@ export class Game {
 
   /** Down off the piano and on to its stool. */
   private toStool(): void {
-    const {x, d, lean, seat} = PIANO_AT;
+    const {x, d, lean, seat, floor} = this.upon;
     const t = Math.min(1, this.phaseTime / PIANO.hop);
-    this.scratch.set(x, UPSTAIRS + seat, -d - lean);
+    this.scratch.set(x, floor + seat, -d - lean);
     this.cat.hop(this.hopFrom, this.scratch, PIANO.arc, t);
     if (t >= 1) {
       this.sounds.land();
@@ -2087,7 +2095,9 @@ export class Game {
     if (this.phase === "playing") {
       this.hud.setNoise(this.sleeper.listening ? this.sleeper.noise : null);
     }
-    this.piano.render(dt, this.sprinklers.group.visible);
+    for (const piano of this.pianos) {
+      piano.render(dt, this.house.sees(piano.by.d, piano.by.end));
+    }
     if (mazed) {
       // It has the dog.
     } else if (this.loose.isAbout(-this.cat.position.z)) {

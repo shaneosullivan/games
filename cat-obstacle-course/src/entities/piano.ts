@@ -3,7 +3,7 @@ import {PIANO} from "../config";
 import type {Sounds} from "../core/audio";
 import {entertainer, type Note, type Tune} from "../core/tune";
 import {PALETTE as C, surface} from "../render/materials";
-import {CANDLE_ROOM, PIANO_AT, UPSTAIRS} from "../world/house";
+import type {Playable} from "../world/house";
 import {Kit} from "../world/kit";
 
 /** Where one paw is over the keys: how far along from the middle of them, and
@@ -88,8 +88,7 @@ class Paw {
   }
 }
 
-/** The piano in the candle room. The room has the piano itself: this is the
- *  playing of it, for as long as the cat sits still on the stool. */
+/** A piano. The room it is in has the piano itself: this is the playing of it, for as long as the cat sits still on the stool. */
 export class Piano {
   readonly group = new THREE.Group();
   playing: Playing | null = null;
@@ -110,9 +109,12 @@ export class Piano {
   private readonly floats: Array<{mesh: THREE.Mesh; age: number}> = [];
   private nextFloat = 0;
 
-  constructor(private readonly sounds: Sounds) {
+  constructor(
+    private readonly sounds: Sounds,
+    readonly by: Playable,
+  ) {
     const keys = new THREE.Group();
-    keys.position.set(0, PIANO_AT.keys + 0.008, 0);
+    keys.position.set(0, this.by.keys + 0.008, 0);
     keys.add(this.left.key, this.right.key);
     this.group.add(keys);
     for (const colour of [C.red, C.teal, C.purple, C.gold, C.blue, C.green]) {
@@ -125,27 +127,26 @@ export class Piano {
       this.floats.push({mesh, age: Infinity});
       this.group.add(mesh);
     }
-    this.group.position.set(PIANO_AT.x, UPSTAIRS, -PIANO_AT.keysD);
+    this.group.position.set(this.by.x, this.by.floor, -this.by.keysD);
   }
 
   /** Is the cat on the piano itself, keys or lid? */
   isUnderneath(cat: THREE.Vector3): boolean {
     const d = -cat.z;
     return (
-      Math.abs(cat.x - PIANO_AT.x) < 2.3 &&
-      d > PIANO_AT.d &&
-      // It stands against the far wall. There are stairs beyond that.
-      d < CANDLE_ROOM.d1 &&
-      cat.y - UPSTAIRS > PIANO_AT.keys - 0.05
+      Math.abs(cat.x - this.by.x) < this.by.half &&
+      d > this.by.d &&
+      d < this.by.end &&
+      cat.y - this.by.floor > this.by.keys - 0.05
     );
   }
 
   /** Is the cat up on the stool? */
   private within(cat: THREE.Vector3): boolean {
     return (
-      Math.abs(cat.x - PIANO_AT.x) < 0.9 &&
-      Math.abs(-cat.z - PIANO_AT.d) < 0.7 &&
-      Math.abs(cat.y - UPSTAIRS - PIANO_AT.seat) < 0.05
+      Math.abs(cat.x - this.by.x) < 0.9 &&
+      Math.abs(-cat.z - this.by.d) < 0.7 &&
+      Math.abs(cat.y - this.by.floor - this.by.seat) < 0.05
     );
   }
 
@@ -166,7 +167,7 @@ export class Piano {
       this.playing = {
         left: this.left.on,
         right: this.right.on,
-        y: PIANO_AT.keys - PIANO_AT.seat,
+        y: this.by.keys - this.by.seat,
         z: 0,
         beat: 0,
       };
@@ -185,7 +186,7 @@ export class Piano {
     this.left.step(this.t, (_, x) => this.puff(x));
     this.right.step(this.t, (_, x) => this.puff(x));
     const playing = this.playing!;
-    playing.z = PIANO_AT.keysD + cat.z;
+    playing.z = this.by.keysD + cat.z;
     playing.beat = (this.t / (PIANO.sixteenth * 4) + 8) % 1;
     return begun;
   }
@@ -236,7 +237,7 @@ export class Piano {
     }
     this.nextFloat = (this.nextFloat + 1) % this.floats.length;
     float.age = 0;
-    float.mesh.position.set(x, PIANO_AT.keys + 0.35, -0.1);
+    float.mesh.position.set(x, this.by.keys + 0.35, -0.1);
   }
 
   render(dt: number, shown: boolean): void {
