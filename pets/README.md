@@ -15,7 +15,7 @@ gallery in the repo root.
   and Irish wolfhound. They all come in muddy.
 - **Four stations**, on the buttons beside the tools. The bath has shampoo, a
   scrubber, bubble bath, a big bucket of water and a shower, and soap makes the water foam. Dry and brush has a hairdryer and a brush. Dye and cut has a shaver,
-  scissors, a spray that makes hair grow, twelve colours of dye and four patterned cans, which spray whatever colour you
+  scissors, a spray that makes hair grow, thirteen colours of dye and four patterned cans, which spray whatever colour you
   picked last. Dressing up has twenty-two things to wear.
 - **Rub a tool on the dog** to use it. Dyes mix where they meet, as paint does:
   blue over yellow is green, and the brush blends them. The

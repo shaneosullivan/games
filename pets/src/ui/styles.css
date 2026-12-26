@@ -219,7 +219,7 @@ canvas {
 
 .swatches {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 7px;
   margin-top: 10px;
   padding: 9px;
@@ -888,7 +888,7 @@ canvas {
   }
 
   .swatches {
-    grid-template-columns: repeat(12, 1fr);
+    grid-template-columns: repeat(13, 1fr);
   }
 
   .turn {

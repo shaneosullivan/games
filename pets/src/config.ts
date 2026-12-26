@@ -152,6 +152,7 @@ export const DYES = [
   {id: "peach", name: "Peach", hex: 0xffc19a},
   {id: "brown", name: "Brown", hex: 0x7a4522},
   {id: "white", name: "White", hex: 0xffffff},
+  {id: "grey", name: "Grey", hex: 0x8d949c},
   {id: "black", name: "Black", hex: 0x1d1a22},
 ] as const;
 

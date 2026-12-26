@@ -78,6 +78,8 @@ export class Groom {
   private swinging = true;
   private readonly past: Array<Before> = [];
   private reshape = true;
+  private readonly drape: number;
+  private readonly curl: number;
 
   constructor(
     readonly geo: THREE.BufferGeometry,
@@ -87,6 +89,8 @@ export class Groom {
     const {parts, frame} = sculpted;
     const n = geo.attributes.position.count;
     this.count = n;
+    this.drape = breed.coat.drape;
+    this.curl = breed.coat.curl;
     this.rest = geo.attributes.position.array as Float32Array;
     this.normal = geo.attributes.normal.array as Float32Array;
     this.outward = this.normal.slice();
@@ -908,6 +912,34 @@ export class Groom {
     const wet = this.state[i * 4 + WET];
     const tip = thick(len) + (1 - thick(len)) * 0.45;
     return len * tip * (1 - 0.45 * wet);
+  }
+
+  /** Where a hair has got to, a share of the way along it. The same sum as the
+   *  shader does, but for the wind and the tangles: long hair hangs,
+   *  so it ends up a good deal nearer to the dog than it is long. */
+  strand(i: number, share: number, v: THREE.Vector3): THREE.Vector3 {
+    const [len, fluff] = [this.hair[i * 2], this.hair[i * 2 + 1]];
+    const wet = this.state[i * 4 + WET];
+    const puff = Math.max(fluff, 0);
+    const hang = THREE.MathUtils.clamp(
+      this.drape * (1 - 0.4 * puff) + wet * 0.7 + Math.max(-fluff, 0) * 0.62,
+      0,
+      1,
+    );
+    const up =
+      share *
+      (1 - 0.5 * hang * share) *
+      (1 - 0.5 * wet) *
+      (1 + 0.25 * puff + 0.3 * this.curl) *
+      len;
+    const over = share * share * (0.25 + 0.8 * hang) * len;
+    const {rest, outward, lie} = this;
+    const o = i * 3;
+    return v.set(
+      rest[o] + outward[o] * up + lie[o] * over,
+      rest[o + 1] + outward[o + 1] * up + lie[o + 1] * over,
+      rest[o + 2] + outward[o + 2] * up + lie[o + 2] * over,
+    );
   }
 
   /** Works out again which way the outside faces, once hair has been cut: a pom

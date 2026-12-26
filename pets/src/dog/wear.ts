@@ -187,12 +187,27 @@ class Tape {
     return {mid: mid.divideScalar(n || 1), axis, on, close, facing: out};
   }
 
+  /** A line round it that touches all the way, for a collar. A bone does not
+   *  go up the middle of a neck, so the middle has to be found first, or it is
+   *  tight at the throat and stands off at the back. */
+  fit(grip: Grip, wide: number): Array<THREE.Vector3> {
+    // It presses into fluff, but a curly coat springs back over it.
+    const deep = 0.76 + 0.2 * Math.min(1, this.dog.breed.coat.curl * 1.6);
+    for (let i = 0; i < 3; i++) {
+      const round = this.loop(grip, wide, deep, true);
+      grip.mid.set(0, 0, 0);
+      round.forEach(p => grip.mid.addScaledVector(p, 1 / round.length));
+    }
+    return this.loop(grip, wide, deep, true);
+  }
+
   /** A line right round it, `wide` either side of a point along `axis`. It
    *  starts at the front, or underneath. */
   loop(
     {mid, axis, on, close, facing}: Grip,
     wide: number,
     deep: number,
+    snug = false,
   ): Array<THREE.Vector3> {
     const allowed = new Set(on.map(b => BONES.indexOf(b)));
     const down = facing?.clone() ?? new V(0, -1, 0.001);
@@ -201,6 +216,15 @@ class Tape {
     const n = 32;
     const far = new Float32Array(n);
     const v = new V();
+    const reach = (): void => {
+      v.sub(mid);
+      if (Math.abs(v.dot(axis)) > wide) {
+        return;
+      }
+      const [x, y] = [v.dot(down), v.dot(side)];
+      const k = Math.round((Math.atan2(y, x) / Math.PI / 2) * n + n) % n;
+      far[k] = Math.max(far[k], Math.hypot(x, y));
+    };
     for (let i = 0; i < this.bone.length; i++) {
       if (!allowed.has(this.bone[i])) {
         continue;
@@ -208,19 +232,32 @@ class Tape {
       if (close && !close(this.point(i, 0, v))) {
         continue;
       }
-      this.point(i, deep, v).sub(mid);
-      if (Math.abs(v.dot(axis)) > wide) {
-        continue;
+      if (snug) {
+        // Wherever the hair really hangs, some of it from further up.
+        for (let u = 0; u <= deep + 0.01; u += deep / 5) {
+          this.dog.groom.strand(i, u, v);
+          reach();
+        }
+      } else {
+        this.point(i, deep, v);
+        reach();
       }
-      const [x, y] = [v.dot(down), v.dot(side)];
-      const k = Math.round((Math.atan2(y, x) / Math.PI / 2) * n + n) % n;
-      far[k] = Math.max(far[k], Math.hypot(x, y));
     }
     // Pulled straight across any dips, as a band is, and evened out.
     const known = far.filter(d => d > 0);
     const mean = known.reduce((a, b) => a + b, 0) / (known.length || 1);
+    // Where there was nothing to measure, as far as the next place there was.
+    const near = (i: number): number => {
+      for (let q = 1; q < n / 2; q++) {
+        const d = Math.max(far[(i + q) % n], far[(i + n - q) % n]);
+        if (d > 0) {
+          return d;
+        }
+      }
+      return mean;
+    };
     for (let i = 0; i < n; i++) {
-      far[i] = Math.max(far[i] || mean, mean * 0.8);
+      far[i] = Math.max(far[i] || near(i), mean * (snug ? 0.5 : 0.8));
     }
     for (let pass = 0; pass < 3; pass++) {
       const was = far.slice();
@@ -734,13 +771,13 @@ function onNeck(
   const grip: Grip =
     spot === null
       ? {
-          mid: a.clone().lerp(b, 0.42),
+          mid: a.clone().lerp(b, 0.54),
           axis: b.clone().sub(a).normalize(),
           on: ["neck", "chest", "head", "body"],
         }
       : tape.grip(spot);
   const {mid, axis} = grip;
-  const loop = tape.loop(grip, 0.03 * dog.frame.h, 0.9);
+  const loop = tape.fit(grip, 0.014 * dog.frame.h);
   const [front] = loop;
   // Smaller round a leg than round a tummy.
   const h =
