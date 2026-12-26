@@ -7,12 +7,14 @@ import {
 } from "../config";
 import {WEAR, type WearId} from "../dog/wear";
 import {type ToolId, TOOLS, TRAY} from "../tools";
-import {css, dyeCan, patternCan, TOOL_ICONS, wearIcon} from "./icons";
+import {css, dyeCan, ownCan, patternCan, TOOL_ICONS, wearIcon} from "./icons";
 
 export interface PanelEvents {
   station(id: StationId): void;
   tool(id: ToolId): void;
   dye(hex: number, pattern: PatternId | null): void;
+  /** The can of whatever colour the dog was to begin with. */
+  own(): void;
   size(i: number): void;
   wear(id: WearId): void;
   /** Dragged off the board, and still held. */
@@ -25,6 +27,9 @@ export interface Showing {
   station: StationId;
   tool: ToolId;
   hex: number;
+  /** The colour of the dog itself, and whether that is what is picked. */
+  own: number;
+  owned: boolean;
   pattern: PatternId | null;
   size: number;
   wearing: (id: WearId) => boolean;
@@ -158,6 +163,16 @@ export class Panel {
     }
     if (station === "cut") {
       const cans = this.row("cans");
+      const own = button("can", "Its own colour", "", () => on.own());
+      cans.append(own);
+      let dog = -1;
+      this.marks.push(s => {
+        own.classList.toggle("on", s.tool === "dye" && !s.pattern && s.owned);
+        if (dog !== s.own) {
+          dog = s.own;
+          own.innerHTML = ownCan(s.own);
+        }
+      });
       for (const {name, hex} of DYES) {
         const b = button("can", `${name} dye`, dyeCan(hex), () =>
           on.dye(hex, null),
@@ -166,7 +181,7 @@ export class Panel {
         this.marks.push(s =>
           b.classList.toggle(
             "on",
-            s.tool === "dye" && !s.pattern && s.hex === hex,
+            s.tool === "dye" && !s.pattern && !s.owned && s.hex === hex,
           ),
         );
       }

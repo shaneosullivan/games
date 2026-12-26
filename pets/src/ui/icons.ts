@@ -121,6 +121,14 @@ export const dyeCan = (hex: number): string =>
     `<circle cx="30" cy="60" r="13" fill="${hex === 0xffffff ? "#d5dde2" : shade(hex, 0.62)}"/>`,
   );
 
+/** Whatever colour the dog was born, with a paw on it to say so. */
+export const ownCan = (hex: number): string =>
+  can(
+    css(hex),
+    shade(hex),
+    `<g fill="#fff" stroke="#5d1f69" stroke-width="2"><ellipse cx="30" cy="68" rx="12" ry="10"/><circle cx="14" cy="55" r="5.5"/><circle cx="24" cy="46" r="5.5"/><circle cx="36" cy="46" r="5.5"/><circle cx="46" cy="55" r="5.5"/></g>`,
+  );
+
 export function patternCan(id: string, hex: number): string {
   const white = hex === 0xffffff ? "#8d979e" : "#fff";
   if (id === "rainbow") {

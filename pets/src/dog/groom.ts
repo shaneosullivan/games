@@ -679,13 +679,32 @@ export class Groom {
     }
   }
 
+  /** The colour there is most of, to put on a can: an average of black and
+   *  white is a dog nobody has. */
+  main(): THREE.Color {
+    const tally = new Map<string, {n: number; sum: THREE.Color}>();
+    const c = new THREE.Color();
+    for (let i = 0; i < this.count; i++) {
+      c.fromArray(this.natural, i * 3);
+      const key = [c.r, c.g, c.b].map(v => Math.round(Math.sqrt(v) * 4)).join();
+      const had = tally.get(key) ?? {n: 0, sum: new THREE.Color(0, 0, 0)};
+      had.n++;
+      had.sum.add(c);
+      tally.set(key, had);
+    }
+    const [most] = [...tally.values()].sort((a, b) => b.n - a.n);
+    return most.sum.multiplyScalar(1 / most.n);
+  }
+
+  /** `plain` is the dye; or nothing, to bring back its own colour, with
+   *  whatever patches it had. */
   colourIn(
     dt: number,
-    plain: ReadonlyArray<number>,
+    plain: ReadonlyArray<number> | null,
     pattern: PatternId | null,
   ): void {
     const {touched, force, dye, rest} = this;
-    const dyed = [...plain];
+    const dyed = [...(plain ?? [0, 0, 0])];
     for (const i of touched) {
       const o = i * 4;
       const [x, y, z] = [rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]];
@@ -699,10 +718,10 @@ export class Groom {
       const was = dye[o + 3];
       if (was < 0.004) {
         dye.set(dyed, o);
-      } else {
+      } else if (plain) {
         stir(dye, o, dyed, Math.min(1, more / (was + more)));
       }
-      dye[o + 3] = Math.min(1, was + more);
+      dye[o + 3] = plain ? Math.min(1, was + more) : Math.max(0, was - more);
       this.tint(i);
     }
     this.send();

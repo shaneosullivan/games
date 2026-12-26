@@ -21,6 +21,8 @@ gallery in the repo root.
   blue over yellow is green, and the brush blends them. The
   hand smudges them, like finger painting. The shower
   washes dye out again, and shampoo makes it quicker.
+- **The can with a paw on** is the dog's own colour. It takes dye off again,
+  and brings back any patches just as they were.
 - **The shaver** goes straight down to pink skin. Scissors take a while to get
   there. The growing spray brings it back, and past its own length it goes long
   and shaggy.

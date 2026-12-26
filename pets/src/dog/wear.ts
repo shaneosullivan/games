@@ -1154,7 +1154,8 @@ export class Wardrobe {
   near(spot: number): Worn | null {
     const {at} = this.tape.place(spot, 0.85);
     let best: Worn | null = null;
-    let first = 0.075;
+    // More than from one point to the next, since the dog breathes in between.
+    let first = 0.12;
     for (const worn of this.on) {
       if (worn.spot !== null) {
         const d = this.tape.place(worn.spot, 0.85).at.distanceTo(at);

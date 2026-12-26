@@ -26,7 +26,14 @@ import {Stage} from "./render/stage";
 import {Shop} from "./shop/shop";
 import {type ToolId, TOOLS} from "./tools";
 import {Gallery, saveButton} from "./ui/gallery";
-import {dyeCan, GLYPH, patternCan, TOOL_ICONS, wearIcon} from "./ui/icons";
+import {
+  dyeCan,
+  GLYPH,
+  ownCan,
+  patternCan,
+  TOOL_ICONS,
+  wearIcon,
+} from "./ui/icons";
 import {button, Panel} from "./ui/panel";
 
 const V = THREE.Vector3;
@@ -80,6 +87,9 @@ export class Game {
     dress: "hand",
   };
   private hex: number = DYES[0].hex;
+  /** What colour the dog was to begin with, and whether to spray that. */
+  private own = 0xffffff;
+  private owned = false;
   private pattern: PatternId | null = null;
   private size = 1;
 
@@ -165,7 +175,16 @@ export class Game {
         this.pattern = pattern;
         if (hex >= 0) {
           this.hex = hex;
+          this.owned = false;
+        } else if (pattern === "rainbow") {
+          // That one has colours of its own.
+          this.owned = false;
         }
+        this.pick("dye");
+      },
+      own: () => {
+        this.pattern = null;
+        this.owned = true;
         this.pick("dye");
       },
       size: i => {
@@ -301,6 +320,7 @@ export class Game {
     this.dog = dog;
     this.wardrobe = new Wardrobe(dog);
     dog.setLayers(FUR.layers[this.level]);
+    this.own = dog.groom.main().getHex();
     dog.groom.scruffy();
     this.stage.scene.add(dog.group);
     this.mode = "work";
@@ -417,7 +437,9 @@ export class Game {
     this.panel.show({
       station: this.station,
       tool: this.tool,
-      hex: this.hex,
+      hex: this.owned ? this.own : this.hex,
+      own: this.own,
+      owned: this.owned,
       pattern: this.pattern,
       size: this.size,
       wearing: id => this.wardrobe?.wearing(id) ?? false,
@@ -429,8 +451,10 @@ export class Game {
       tool !== "dye"
         ? TOOL_ICONS[tool]
         : this.pattern
-          ? patternCan(this.pattern, this.hex)
-          : dyeCan(this.hex);
+          ? patternCan(this.pattern, this.owned ? this.own : this.hex)
+          : this.owned
+            ? ownCan(this.own)
+            : dyeCan(this.hex);
     this.held.classList.toggle("snipping", tool === "scissors");
     this.held.classList.toggle(
       "shaking",
@@ -990,8 +1014,8 @@ export class Game {
         this.sparkle(1, hit);
       }
     } else if (tool === "dye") {
-      const colour = new THREE.Color(this.hex);
-      groom.colourIn(dt, colour.toArray(), this.pattern);
+      const colour = new THREE.Color(this.owned ? this.own : this.hex);
+      groom.colourIn(dt, this.owned ? null : colour.toArray(), this.pattern);
       const spray =
         this.pattern === "rainbow"
           ? new THREE.Color(DYES[Math.floor(Math.random() * 7)].hex)
