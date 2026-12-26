@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import * as THREE from "three";
 import {PALETTE as C} from "../render/materials";
 import type {Kit} from "./kit";
@@ -166,7 +167,7 @@ export function books(
       const h = Math.round((SPINE * tall) / BOOK.width);
       const px = i * SPINE;
       const py = row * cellH;
-      letter(g, title.split("|"), letters, px, py, h);
+      letter(g, t(title).split("|"), letters, px, py, h);
 
       const [x0, x1] = [bx - BOOK.width / 2, bx + BOOK.width / 2];
       const z = -d + BOOK.depth / 2 + BOOK.proud;

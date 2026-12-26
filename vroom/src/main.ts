@@ -1,3 +1,4 @@
+import {t as say} from "./core/words";
 import "./ui/styles.css";
 import {Game} from "./game";
 import {lockZoom} from "./core/lockZoom";
@@ -176,9 +177,9 @@ function showScan(): void {
  */
 async function hostRace(spec: TrackSpec): Promise<void> {
   clear();
-  const card = new Loading("Race a friend");
+  const card = new Loading(say("Race a friend"));
   card.mount(app!);
-  card.set(0.4, "Opening the race\u2026");
+  card.set(0.4, say("Opening the race…"));
   try {
     party = await Party.open();
     // Decided before anybody could join, so the code and the track appear on
@@ -186,7 +187,7 @@ async function hostRace(spec: TrackSpec): Promise<void> {
     party.setTrack(spec);
   } catch {
     await card.close();
-    showMenu("Could not open a race. Is this iPad on the wi-fi?");
+    showMenu(say("Could not open a race. Is this iPad on the wi-fi?"));
     return;
   }
   await card.close();
@@ -210,14 +211,14 @@ async function joinRace(code: string): Promise<void> {
   // Out of the address bar straight away: a reload half an hour later must not
   // try to join a race that finished long ago.
   window.history.replaceState(null, "", window.location.pathname);
-  const card = new Loading("Joining the race");
+  const card = new Loading(say("Joining the race"));
   card.mount(app!);
-  card.set(0.4, "Looking for the other iPad\u2026");
+  card.set(0.4, say("Looking for the other iPad…"));
   try {
     party = await Party.join(code);
   } catch {
     await card.close();
-    showMenu("Could not find that race. Ask for a new code.");
+    showMenu(say("Could not find that race. Ask for a new code."));
     return;
   }
   await card.close();
@@ -237,8 +238,8 @@ async function joinRace(code: string): Promise<void> {
  */
 function whoAmI(): void {
   showGarage(() => showLobby(true), {
-    title: "Who are you?",
-    done: "Ready ▶",
+    title: say("Who are you?"),
+    done: say("Ready ▶"),
     naming: true,
   });
 }
@@ -254,7 +255,7 @@ function listen(joined: Party): void {
   joined.onRace = spec => void showRace(spec, joined);
   joined.onEnd = why => {
     leaveParty();
-    showMenu(why);
+    showMenu(say(why));
   };
 }
 
@@ -276,8 +277,8 @@ function showLobby(back = false): void {
       ),
     onGarage: () =>
       showGarage(() => showLobby(true), {
-        title: "Who are you?",
-        done: "Ready ▶",
+        title: say("Who are you?"),
+        done: say("Ready ▶"),
         naming: true,
       }),
     onChangeTrack: () => showTogether(true),
@@ -353,7 +354,7 @@ async function showRace(
   joined: Party | null = null,
 ): Promise<void> {
   clear();
-  const card = new Loading(spec.name);
+  const card = new Loading(say(spec.name));
   card.mount(app!);
 
   // The UI layer sits over the canvas: the readouts, the stick, the overlays

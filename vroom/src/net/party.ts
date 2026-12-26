@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import * as THREE from "three";
 import {NET} from "../config";
 import {carPaint, myDesign, myColour, myKit, myShape} from "../core/garage";
@@ -149,14 +150,14 @@ export class Party {
    *
    * Whatever they typed, and the grid slot when they typed nothing — a race
    * where nobody could be bothered naming themselves still reads sensibly.
-   * Your own name is not used on your own screen: "You" is shorter, clearer,
+   * Your own name is not used on your own screen: say("You") is shorter, clearer,
    * and the one thing on a finish card nobody has to look up.
    */
   name(seat: number): string {
     if (seat === this.seat) {
-      return "You";
+      return say("You");
     }
-    return this.seats.get(seat)?.name || `Player ${seat + 1}`;
+    return this.seats.get(seat)?.name || say("Player {}", seat + 1);
   }
 
   /**

@@ -1,3 +1,4 @@
+import {t} from "./core/words";
 import {tapAnyway} from "../../shared/tapAnyway";
 import * as THREE from "three";
 import {CAMERA, DOGS, HARE, HOME, PROPS, SIM, WOOD} from "./config";
@@ -142,12 +143,14 @@ export class Game {
 
     this.intro = new Overlay(
       ui,
-      "The Chase",
-      "You are a hare, and three dogs have seen you. Drag anywhere on the screen to run: hold on to go flat out, and if you let go you drop to a trot and they will catch you up. Tap the left of the screen to jump — you can clear the logs, the stones and the brambles, but not the big boulders or the trees, so go round those. The gauge down the side fills up as the dogs get closer. Home is the burrow at the far end of the wood. Get inside it and you are safe.",
-      "Run!",
+      t("The Chase"),
+      t(
+        "You are a hare, and three dogs have seen you. Drag anywhere on the screen to run: hold on to go flat out, and if you let go you drop to a trot and they will catch you up. Tap the left of the screen to jump — you can clear the logs, the stones and the brambles, but not the big boulders or the trees, so go round those. The gauge down the side fills up as the dogs get closer. Home is the burrow at the far end of the wood. Get inside it and you are safe.",
+      ),
+      t("Run!"),
       () => this.begin(),
     );
-    this.won = new Overlay(ui, "Safe!", "", "Run again", () =>
+    this.won = new Overlay(ui, t("Safe!"), "", t("Run again"), () =>
       window.location.reload(),
     );
     this.won.hide();
@@ -158,8 +161,8 @@ export class Game {
     homeLink.className = "icon-button ui-interactive";
     homeLink.href = "../../";
     homeLink.textContent = "🏠";
-    homeLink.title = "Chofter Games";
-    homeLink.setAttribute("aria-label", "Back to Chofter Games");
+    homeLink.title = t("Chofter Games");
+    homeLink.setAttribute("aria-label", t("Back to Chofter Games"));
     tapAnyway(homeLink);
     corner.appendChild(homeLink);
     const sound = new SoundButton({
@@ -578,8 +581,19 @@ export class Game {
     this.running = false;
     this.won.setBody(
       this.bumps === 0
-        ? "All the way down the wood without touching a thing. The dogs never got near you."
-        : `Home, with ${this.bumps === 1 ? "one bump" : `${this.bumps} bumps`} on the way. Every log you clear is a length on the dogs.`,
+        ? t(
+            "All the way down the wood without touching a thing. The dogs never got near you.",
+          )
+        : this.bumps === 1
+          ? t(
+              "Home, with one bump on the way. Every log you clear is a length on the dogs.",
+            )
+          : t(
+              t(
+                "Home, with {} bumps on the way. Every log you clear is a length on the dogs.",
+              ),
+              this.bumps,
+            ),
     );
     this.won.show();
   }

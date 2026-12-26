@@ -17,6 +17,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Turn the sound on": "소리 켜기",
   "Turn the sound off": "소리 끄기",
   Closer: "가까이 보기",
+  "From above": "위에서 보기",
   "How big it is": "강아지 크기",
   "Drag things on to your dog. They can go anywhere!":
     "강아지에게 끌어다 놓아 보세요. 어디든 붙일 수 있어요!",

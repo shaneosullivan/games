@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import * as THREE from "three";
 import {
   CAMERA,
@@ -341,9 +342,9 @@ export class FoundingLevel implements Level {
       return;
     }
     const remaining = outstanding
-      .map(k => `${QUOTA[k] - this.got(ctx, k)} ${POLLEN_LABEL[k]}`)
+      .map(k => t("{} {}", QUOTA[k] - this.got(ctx, k), t(POLLEN_LABEL[k])))
       .join(" · ");
-    ctx.hud.setObjective(`Gather ${remaining}`);
+    ctx.hud.setObjective(t("Gather {}", remaining));
   }
 
   private got(ctx: GameContext, kind: PollenKind): number {

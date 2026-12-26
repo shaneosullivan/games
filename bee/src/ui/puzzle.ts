@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import {PUZZLE} from "../config";
 import {bearPuzzleUrl} from "../assets/bearPuzzle";
 
@@ -63,14 +64,14 @@ export function createSlidePuzzle(
 
   const title = document.createElement("div");
   title.className = "puzzle-title";
-  title.textContent = "Fix the picture!";
+  title.textContent = t("Fix the picture!");
 
   const board = document.createElement("div");
   board.className = "puzzle-board";
 
   const hint = document.createElement("div");
   hint.className = "puzzle-hint";
-  hint.textContent = "Slide the tiles into a gap";
+  hint.textContent = t("Slide the tiles into a gap");
 
   root.append(title, board, hint);
   host.appendChild(root);
@@ -296,7 +297,7 @@ export function createSlidePuzzle(
     }
     solved = true;
     root.classList.add("solved");
-    hint.textContent = "You did it!";
+    hint.textContent = t("You did it!");
     draw(); // fills the last tile back in, completing the picture
     onSolved();
   }
@@ -333,7 +334,7 @@ export function createSlidePuzzle(
     if (order.every((piece, slot) => piece === HOLE || piece === slot)) {
       shuffle(moves);
     }
-    hint.textContent = "Slide the tiles into a gap";
+    hint.textContent = t("Slide the tiles into a gap");
     draw();
   }
 

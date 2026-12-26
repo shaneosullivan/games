@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import {ProgressBar} from "../../../shared/progressBar";
 
 /**
@@ -22,7 +23,7 @@ export class Hud {
     this.root = document.createElement("div");
     this.root.className = "hud";
 
-    this.bar = new ProgressBar({label: "Valley", width: 180});
+    this.bar = new ProgressBar({label: t("Valley"), width: 180});
     this.root.appendChild(this.bar.root);
 
     this.nuts = readout(this.root);

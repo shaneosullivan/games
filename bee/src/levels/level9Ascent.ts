@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import * as THREE from "three";
 import {ASCENT as A, ASCENT_PALETTE as P} from "../config";
 import {Rng} from "../core/rng";
@@ -1107,7 +1108,7 @@ export class AscentLevel implements Level {
       ctx.hud.setCallout("Patched up!");
     } else {
       this.weapon++;
-      ctx.hud.setCallout(`Weapon ${this.weapon}!`);
+      ctx.hud.setCallout(t("Weapon {}!", this.weapon));
     }
     ctx.audio.quotaComplete();
     window.setTimeout(() => ctx.hud.setCallout(null), 1200);

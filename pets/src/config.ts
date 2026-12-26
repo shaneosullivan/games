@@ -46,8 +46,11 @@ export const CAMERA = {
   /** The lowest it goes, and the most it then widens to see all of the dog. */
   floor: 0.24,
   widest: 1.9,
-  high: 0.95,
-  /** In the bath: over the side of the tub, and under the shower. */
+  /** Straight down on its back; or as near as makes no difference, since from
+   *  exactly overhead there is no telling which way up the picture goes. */
+  high: 1.5,
+  /** In the bath: over the side of the tub, and under the shower. Any higher
+   *  and the shower goes up out of the way. A bucket has to stay. */
   bath: [0.13, 0.42],
   /** How far it keeps from the ceiling. */
   under: 0.35,

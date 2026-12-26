@@ -1,3 +1,4 @@
+import {t} from "./core/words";
 import "./ui/styles.css";
 import {fitViewport} from "./core/fitViewport";
 import {lockZoom} from "./core/lockZoom";
@@ -31,7 +32,7 @@ async function start(host: HTMLElement): Promise<void> {
   host.appendChild(notice);
 
   for (;;) {
-    notice.textContent = "Waking up the bees…";
+    notice.textContent = t("Waking up the bees…");
     try {
       await loadModels();
       break;
@@ -51,10 +52,10 @@ async function start(host: HTMLElement): Promise<void> {
 /** Resolves when they ask for another go. */
 function askToRetry(notice: HTMLElement): Promise<void> {
   return new Promise(resolve => {
-    notice.textContent = "The bees are still asleep.";
+    notice.textContent = t("The bees are still asleep.");
     const again = document.createElement("button");
     again.type = "button";
-    again.textContent = "Try again";
+    again.textContent = t("Try again");
     again.addEventListener("click", () => resolve(), {once: true});
     notice.appendChild(again);
   });

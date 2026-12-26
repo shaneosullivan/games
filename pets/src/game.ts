@@ -261,6 +261,12 @@ export class Game {
       }),
     );
     turn.prepend(
+      button("round", "From above", GLYPH.above, () => {
+        this.sounds.pop();
+        this.tilt = this.tilt > 1 ? CAMERA.tilt : CAMERA.high;
+      }),
+    );
+    turn.prepend(
       button("round", "How big it is", GLYPH.size, () => {
         this.growth.classList.toggle("hidden");
         this.sounds.pop();
@@ -1022,9 +1028,10 @@ export class Game {
       (this.tool === "bucket" || !bucket.ready);
     bucket.group.visible = out;
     const above = STAND.bath + this.step + tall;
-    // The shower gets out of its way.
-    // Out of the way of its ears, however tall it is.
-    const to = above + (out ? 1.1 : 0.34);
+    // The shower gets out of its way, and out of the way of its ears, however
+    // tall it is. To look down from above it goes right up through the ceiling.
+    const to =
+      this.tilt > CAMERA.bath[1] ? SHOP.high + 0.3 : above + (out ? 1.1 : 0.34);
     shower.position.y += (to - shower.position.y) * ease(8, dt);
     if (!dog) {
       return;
@@ -1334,7 +1341,9 @@ export class Game {
       }
       groom.rinse(dt);
       // It comes down from the big one overhead, all over its face.
-      const {shower} = this.shop;
+      const from = this.shop.shower.position.clone();
+      // It still rains from there when the shower itself has been put away.
+      from.y = Math.min(from.y, STAND.bath + this.step + this.spot.tall + 0.34);
       for (
         let i = Math.random() < (110 * dt) % 1 ? -1 : 0;
         i < Math.floor(110 * dt);
@@ -1342,7 +1351,7 @@ export class Game {
       ) {
         const a = Math.random() * 6.28;
         const out = Math.sqrt(Math.random()) * 0.2;
-        const start = shower.position
+        const start = from
           .clone()
           .add(new V(Math.sin(a) * out, -0.03, Math.cos(a) * out - 0.12));
         const to = hit
@@ -1585,19 +1594,24 @@ export class Game {
         spilt * SUDS.lower;
       // A long way back is through the front wall.
       let d = Math.min(far, SHOP.front - 0.3);
-      // Nothing may come between it and the dog: not the ceiling, nor the side
-      // of the tub, nor the shower. Kept, so dragging back answers at once.
-      const [low, high] = bathing ? CAMERA.bath : [CAMERA.low, CAMERA.high];
-      const top = Math.asin(Math.min(1, (SHOP.high - CAMERA.under - y) / d));
+      // Nothing may come between it and the dog: not the side of the tub, nor
+      // the bucket. Kept, so dragging back answers at once.
+      const low = bathing ? CAMERA.bath[0] : CAMERA.low;
+      const high =
+        bathing && this.shop.bucket.group.visible
+          ? CAMERA.bath[1]
+          : CAMERA.high;
       this.tilt = THREE.MathUtils.clamp(
         this.tilt,
         low + spilt * SUDS.rise,
-        Math.min(high, top),
+        high,
       );
       // Down low the floor is in the way, so it comes in close under the dog.
       if (this.tilt < 0) {
         d = Math.min(d, (y - CAMERA.floor) / Math.sin(-this.tilt));
       }
+      // From above, what is nearest is its back and not the middle of it.
+      d += Math.max(0, Math.sin(this.tilt)) * spot.tall * 0.4;
       camera.position.lerp(
         new V(
           x,
@@ -1615,6 +1629,9 @@ export class Game {
       );
     }
     camera.lookAt(look);
+    this.shop.roof.visible = camera.position.y < SHOP.high - CAMERA.under;
+    const {shower} = this.shop;
+    shower.visible = camera.position.y < shower.position.y - 0.1;
     const under =
       this.mode === "work" &&
       this.station !== "bath" &&

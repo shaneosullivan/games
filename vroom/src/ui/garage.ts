@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import * as THREE from "three";
 import {RoomEnvironment} from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
@@ -76,13 +77,13 @@ function nameRow(): HTMLElement {
   row.className = "name-row";
   const label = document.createElement("label");
   label.className = "name-label";
-  label.textContent = "Your name";
+  label.textContent = say("Your name");
   const box = document.createElement("input");
   box.type = "text";
   box.className = "name-input ui-interactive";
   box.value = myName();
   box.maxLength = NAME.most;
-  box.placeholder = "Anyone";
+  box.placeholder = say("Anyone");
   box.autocomplete = "off";
   box.spellcheck = false;
   box.addEventListener("input", () => {
@@ -229,11 +230,11 @@ export class Garage {
       const back = document.createElement("button");
       back.type = "button";
       back.className = "chip ghost";
-      back.textContent = this.labels.done ?? "◀ Tracks";
+      back.textContent = this.labels.done ?? say("◀ Tracks");
       back.addEventListener("click", () => this.onDone?.());
       const title = document.createElement("strong");
       title.className = "models-title";
-      title.textContent = this.labels.title ?? "Your car";
+      title.textContent = this.labels.title ?? say("Your car");
       bar.append(back, title);
     }
 
@@ -248,7 +249,7 @@ export class Garage {
       dot.className = "swatch";
       dot.dataset.colour = String(choice);
       dot.style.background = hex(choice);
-      dot.setAttribute("aria-label", `Car colour ${hex(choice)}`);
+      dot.setAttribute("aria-label", say("Car colour {}", hex(choice)));
       dot.addEventListener("click", () => {
         this.colour = choice;
         chooseColour(choice);
@@ -267,7 +268,7 @@ export class Garage {
       pick.type = "button";
       pick.className = "design";
       pick.dataset.design = choice.id;
-      pick.textContent = choice.name;
+      pick.textContent = say(choice.name);
       pick.addEventListener("click", () => {
         this.design = choice.id;
         chooseDesign(choice.id);
@@ -324,7 +325,7 @@ export class Garage {
       tab.type = "button";
       tab.className = "garage-tab";
       tab.dataset.side = id;
-      tab.textContent = label;
+      tab.textContent = say(label);
       tab.addEventListener("click", () => {
         this.showing = id;
         // Leaving the paint lets go of whatever sticker was held, so it is not
@@ -359,7 +360,7 @@ export class Garage {
       face.className = "shape-face";
       face.textContent = choice.emoji;
       const name = document.createElement("span");
-      name.textContent = choice.name;
+      name.textContent = say(choice.name);
       pick.append(face, name);
       pick.addEventListener("click", () => {
         this.shape = choice.id;
@@ -381,7 +382,7 @@ export class Garage {
     row.className = "swatches";
     const title = document.createElement("p");
     title.className = "kit-title";
-    title.textContent = part === "helmet" ? "Helmet" : "Overalls";
+    title.textContent = part === "helmet" ? say("Helmet") : say("Overalls");
 
     for (const choice of choices) {
       const dot = document.createElement("button");
@@ -416,7 +417,7 @@ export class Garage {
       add.type = "button";
       add.className = "sticker-add picture";
       add.textContent = EMOJI[kind] ?? "•";
-      add.setAttribute("aria-label", `Add a ${kind}`);
+      add.setAttribute("aria-label", say("Add a {}", say(kind)));
       add.addEventListener("click", () => this.add(kind));
       row.appendChild(add);
     }
@@ -424,7 +425,7 @@ export class Garage {
     const write = document.createElement("button");
     write.type = "button";
     write.className = "sticker-add wide";
-    write.textContent = "Aa Writing";
+    write.textContent = say("Aa Writing");
     // Focused straight out of the tap, which is the only way an iPad brings
     // its keyboard up: ask for it a moment later and the gesture is over and
     // the keyboard stays down.
@@ -438,7 +439,7 @@ export class Garage {
     const clear = document.createElement("button");
     clear.type = "button";
     clear.className = "sticker-add ghost";
-    clear.textContent = "Clear";
+    clear.textContent = say("Clear");
     clear.addEventListener("click", () => {
       this.stickers = [];
       this.chosen = null;
@@ -458,8 +459,8 @@ export class Garage {
     this.words.type = "text";
     this.words.className = "sticker-words";
     this.words.maxLength = 24;
-    this.words.placeholder = "Type here";
-    this.words.setAttribute("aria-label", "What it says");
+    this.words.placeholder = say("Type here");
+    this.words.setAttribute("aria-label", say("What it says"));
     this.words.addEventListener("input", () => {
       const one = this.held();
       if (one) {
@@ -470,11 +471,11 @@ export class Garage {
     });
 
     this.fonts.className = "sticker-font";
-    this.fonts.setAttribute("aria-label", "Kind of writing");
+    this.fonts.setAttribute("aria-label", say("Kind of writing"));
     for (const font of STICKER.fonts) {
       const option = document.createElement("option");
       option.value = font.id;
-      option.textContent = font.name;
+      option.textContent = say(font.name);
       this.fonts.appendChild(option);
     }
     this.fonts.addEventListener("change", () => {
@@ -486,10 +487,10 @@ export class Garage {
       }
     });
 
-    const smaller = this.tool("−", "Smaller", () =>
+    const smaller = this.tool("−", say("Smaller"), () =>
       this.resizeChosen(1 / STICKER.step),
     );
-    const bigger = this.tool("+", "Bigger", () =>
+    const bigger = this.tool("+", say("Bigger"), () =>
       this.resizeChosen(STICKER.step),
     );
     // On a plate the writing is always as big as fits, so there is nothing to
@@ -497,7 +498,7 @@ export class Garage {
     smaller.classList.add("sizes");
     bigger.classList.add("sizes");
 
-    const remove = this.tool("🗑", "Take it off", () => {
+    const remove = this.tool("🗑", say("Take it off"), () => {
       if (this.chosen === null) {
         return;
       }
@@ -632,18 +633,20 @@ export class Garage {
     }
     this.says.textContent =
       this.showing === "shape"
-        ? "What you race. The paint and the rider come with you."
+        ? say("What you race. The paint and the rider come with you.")
         : this.showing === "driver"
-          ? "Your rider. Pick a helmet and overalls."
+          ? say("Your rider. Pick a helmet and overalls.")
           : plain
-            ? "Pick a colour."
+            ? say("Pick a colour.")
             : !painted
-              ? "Write on the number plates."
+              ? say("Write on the number plates.")
               : plated
-                ? "Pick a colour, and write on the number plates."
+                ? say("Pick a colour, and write on the number plates.")
                 : this.embedded
-                  ? "Your car. Drag a sticker to move it."
-                  : "Tap something to add it, then drag it around the car.";
+                  ? say("Your car. Drag a sticker to move it.")
+                  : say(
+                      "Tap something to add it, then drag it around the car.",
+                    );
     for (const pick of this.root.querySelectorAll<HTMLElement>(".design")) {
       pick.classList.toggle("on", pick.dataset.design === this.design);
     }

@@ -95,6 +95,8 @@ export class Shop {
   });
   /** Slid up or down to be over the dog. Its spray comes out at nought. */
   readonly shower = new THREE.Group();
+  /** The ceiling, which is not there when it is being looked down through. */
+  readonly roof = new THREE.Group();
   readonly suds = new Suds();
   readonly bucket = new Bucket();
   /** The round tops the dog stands on, which turn with it. */
@@ -172,8 +174,11 @@ export class Shop {
       k.box([s * half, high / 2, z], [0.1, high, front - back], INK.wall, 0);
     }
     k.box([0, 0.86, back + 0.03], [half * 2, 0.06, 0.08], INK.white, 0.01);
-    k.box([0, high + 0.05, 1.2], [half * 2, 0.1, front - back], 0xe8f6fc, 0);
     this.group.add(k.build());
+    const roof = new Kit().of("paint");
+    roof.box([0, high + 0.05, 1.2], [half * 2, 0.1, front - back], 0xe8f6fc, 0);
+    this.roof.add(roof.build());
+    this.group.add(this.roof);
 
     const tiles = canvas(128, 128, g => {
       g.fillStyle = "#e9f5fb";

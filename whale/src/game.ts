@@ -1,3 +1,4 @@
+import {t} from "./core/words";
 import {tapAnyway} from "../../shared/tapAnyway";
 import * as THREE from "three";
 import {
@@ -186,20 +187,24 @@ export class Game {
 
     this.intro = new Overlay(
       ui,
-      "Whale",
-      "You are a beluga whale on a coral reef. Drag anywhere to swim, and slide the bar on the right to go deeper or up to the top. A whale breathes air, so take the slider right to the sun now and then and pop your head out for a puff. Eat the fish that swim into your mouth — some of them are shy and will dart away. Don't eat the plastic bottles and bags: swim right round those. The reef ends at a great arch of rock with coral all over it, and that is where you are going.",
-      "Dive in",
+      t("Whale"),
+      t(
+        "You are a beluga whale on a coral reef. Drag anywhere to swim, and slide the bar on the right to go deeper or up to the top. A whale breathes air, so take the slider right to the sun now and then and pop your head out for a puff. Eat the fish that swim into your mouth — some of them are shy and will dart away. Don't eat the plastic bottles and bags: swim right round those. The reef ends at a great arch of rock with coral all over it, and that is where you are going.",
+      ),
+      t("Dive in"),
       () => this.begin(),
     );
-    this.done = new Overlay(ui, "You made it!", "", "Swim again", () =>
+    this.done = new Overlay(ui, t("You made it!"), "", t("Swim again"), () =>
       window.location.reload(),
     );
     this.done.hide();
     this.oops = new Overlay(
       ui,
-      "Yuck — that was plastic!",
-      "Plastic is not food, and a whale cannot tell until it is too late. Have another go, and swim round the bottles and bags this time.",
-      "Try again",
+      t("Yuck — that was plastic!"),
+      t(
+        "Plastic is not food, and a whale cannot tell until it is too late. Have another go, and swim round the bottles and bags this time.",
+      ),
+      t("Try again"),
       () => window.location.reload(),
     );
     this.oops.hide();
@@ -210,8 +215,8 @@ export class Game {
     home.className = "icon-button ui-interactive";
     home.href = "../../";
     home.textContent = "🏠";
-    home.title = "Chofter Games";
-    home.setAttribute("aria-label", "Back to Chofter Games");
+    home.title = t("Chofter Games");
+    home.setAttribute("aria-label", t("Back to Chofter Games"));
     tapAnyway(home);
     corner.appendChild(home);
     const sound = new SoundButton({
@@ -696,14 +701,18 @@ export class Game {
       squid === 0
         ? ""
         : squid === 1
-          ? " You even caught a squid down in the dark."
-          : ` You even caught ${squid} squid down in the dark.`;
-    this.done.setTitle(all ? "Every last fish!" : "You made it!");
+          ? t(" You even caught a squid down in the dark.")
+          : t(" You even caught {} squid down in the dark.", squid);
+    this.done.setTitle(all ? t("Every last fish!") : t("You made it!"));
     this.done.setBody(
       (all
-        ? "You swam the whole reef and there is not one fish left on it."
-        : `You swam the whole reef, ate ${n} fish and never once ate the plastic.`) +
-        alsoSquid,
+        ? t("You swam the whole reef and there is not one fish left on it.")
+        : t(
+            t(
+              "You swam the whole reef, ate {} fish and never once ate the plastic.",
+            ),
+            n,
+          )) + alsoSquid,
     );
   }
 

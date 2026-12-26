@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import * as THREE from "three";
 import {
   INTERIOR,
@@ -152,7 +153,7 @@ export class RoyalChamberLevel implements Level {
     if (!took) {
       return;
     }
-    ctx.hud.setCarrying(took.kind, POLLEN_LABEL[took.kind]);
+    ctx.hud.setCarrying(took.kind, t(POLLEN_LABEL[took.kind]));
     ctx.audio.collect(1);
     // On a swap, two puffs: the colour going back into the wall as well as the
     // one coming out, so it reads as a trade and not as a pick-up she didn't
@@ -326,14 +327,17 @@ export class RoyalChamberLevel implements Level {
     const carrying = ctx.larder.carrying;
     if (carrying) {
       ctx.hud.setObjective(
-        `Take the ${POLLEN_LABEL[carrying]} food to a hungry baby`,
+        t("Take the {} food to a hungry baby", t(POLLEN_LABEL[carrying])),
       );
       return;
     }
     const wanted = this.wantedElsewhere(ctx);
     ctx.hud.setObjective(
       wanted
-        ? `A baby wants ${POLLEN_LABEL[wanted]} — fetch it from the glowing wall`
+        ? t(
+            "A baby wants {} — fetch it from the glowing wall",
+            t(POLLEN_LABEL[wanted]),
+          )
         : "The babies are full for now",
     );
   }

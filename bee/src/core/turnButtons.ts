@@ -1,3 +1,4 @@
+import {t} from "./words";
 import {controlLog, pointerNote} from "./controlLog";
 /**
  * Turn left / turn right, bottom right, for the maze.
@@ -134,7 +135,7 @@ export class TurnButtons {
     b.className = "turn-btn ui-interactive";
     b.type = "button";
     b.textContent = glyph;
-    b.setAttribute("aria-label", label);
+    b.setAttribute("aria-label", t(label));
     const side = dir > 0 ? "right" : "left";
 
     b.addEventListener(

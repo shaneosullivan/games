@@ -13,6 +13,7 @@
  * host's variables where it has them, and fall back where it doesn't.
  */
 
+import {furniture} from "./words";
 import {tapAnyway} from "./tapAnyway";
 
 const CLASS = "sharedsound";
@@ -103,7 +104,7 @@ export class SoundButton {
     // the way round anyone reads a button.
     this.root.setAttribute(
       "aria-label",
-      this.muted ? "Turn the sound on" : "Turn the sound off",
+      furniture(this.muted ? "Turn the sound on" : "Turn the sound off"),
     );
   }
 }

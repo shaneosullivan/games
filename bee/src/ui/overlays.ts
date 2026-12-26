@@ -1,7 +1,8 @@
+import {t} from "../core/words";
 import {onTap} from "../core/tap";
 import chofterUrl from "../assets/chofter.png";
 import mapUrl from "../assets/levelmap.jpg";
-import {LANDS, landForLevel, type Land} from "../levels/lands";
+import {LANDS, landForLevel, type Land, PAINTED} from "../levels/lands";
 
 /** Full-screen modal cards: codename entry and level-complete. */
 
@@ -43,8 +44,8 @@ function createHomeLink(): HTMLAnchorElement {
   const link = document.createElement("a");
   link.className = "home-link";
   link.href = "/";
-  link.title = "All the Chofter games";
-  link.setAttribute("aria-label", "All the Chofter games");
+  link.title = t("All the Chofter games");
+  link.setAttribute("aria-label", t("All the Chofter games"));
 
   const img = document.createElement("img");
   img.src = chofterUrl;
@@ -106,6 +107,32 @@ function sanitizeCodename(raw: unknown): string {
     .slice(0, 14);
 }
 
+/** The names on the map in another language, over the ones painted on it. An svg,
+ *  so that they keep to their places however big the map is. */
+function paintOver(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "map-names");
+  svg.setAttribute("viewBox", "0 0 760 652");
+  for (const {name, x, y, wide, tall} of PAINTED) {
+    const patch = document.createElementNS(ns, "rect");
+    patch.setAttribute("x", String(x - wide / 2));
+    patch.setAttribute("y", String(y - tall / 2));
+    patch.setAttribute("width", String(wide));
+    patch.setAttribute("height", String(tall));
+    patch.setAttribute("rx", "8");
+    const text = document.createElementNS(ns, "text");
+    text.setAttribute("x", String(x));
+    text.setAttribute("y", String(y));
+    text.textContent = t(name);
+    // As big as fits in the ribbon: a Korean letter is about as wide as tall.
+    const fits = wide / (t(name).length * 0.92);
+    text.setAttribute("font-size", String(Math.min(24, fits)));
+    svg.append(patch, text);
+  }
+  return svg;
+}
+
 export interface LevelChoice {
   number: number;
   name: string;
@@ -135,19 +162,19 @@ export function createCodenameScreen(
   card.appendChild(createHomeLink());
 
   const h1 = document.createElement("h1");
-  h1.textContent = existing ? "Where to?" : "Bee Quest";
+  h1.textContent = t(existing ? "Where to?" : "Bee Quest");
   const p = document.createElement("p");
   p.textContent = existing
     ? levels.length > 1
-      ? "Pick where you want to fly."
-      : "Ready to get back to the meadow?"
-    : "Every queen needs a code name. Choose yours.";
+      ? t("Pick where you want to fly.")
+      : t("Ready to get back to the meadow?")
+    : t("Every queen needs a code name. Choose yours.");
 
   const input = document.createElement("input");
   input.type = "text";
   input.maxLength = 14;
   input.spellcheck = false;
-  input.placeholder = "CODE NAME";
+  input.placeholder = t("CODE NAME");
   input.value = existing;
   // Talk iOS out of offering AutoFill / Passwords on what is just a nickname.
   // `name` matters as much as `autocomplete` — Safari sniffs it.
@@ -160,7 +187,7 @@ export function createCodenameScreen(
   input.setAttribute("data-lpignore", "true");
 
   const start = document.createElement("button");
-  start.textContent = existing ? "Continue" : "Start";
+  start.textContent = t(existing ? "Continue" : "Start");
 
   /*
    * Once you have a name, this screen is the map and nothing else.
@@ -176,8 +203,11 @@ export function createCodenameScreen(
   nameChip.type = "button";
   nameChip.className = "name-chip";
   nameChip.textContent = existing;
-  nameChip.title = "Change your code name";
-  nameChip.setAttribute("aria-label", `Code name ${existing}. Tap to change.`);
+  nameChip.title = t("Change your code name");
+  nameChip.setAttribute(
+    "aria-label",
+    t("Code name {}. Tap to change.", existing),
+  );
   onTap(nameChip, () => {
     nameChip.replaceWith(input);
     input.focus();
@@ -230,15 +260,18 @@ export function createCodenameScreen(
 
     const heading = document.createElement("div");
     heading.className = "levels-heading";
-    heading.textContent = "Where to?";
+    heading.textContent = t("Where to?");
 
     const mapWrap = document.createElement("div");
     mapWrap.className = "map";
     const img = document.createElement("img");
     img.className = "map-img";
     img.src = mapUrl;
-    img.alt = "Map of the bee lands";
+    img.alt = t("Map of the bee lands");
     mapWrap.appendChild(img);
+    if (t(LANDS[0].name) !== LANDS[0].name) {
+      mapWrap.appendChild(paintOver());
+    }
 
     const landName = document.createElement("div");
     landName.className = "land-name";
@@ -268,7 +301,7 @@ export function createCodenameScreen(
       for (const [id, pin] of pins) {
         pin.classList.toggle("selected", id === land.id);
       }
-      landName.textContent = land.name;
+      landName.textContent = t(land.name);
       hint.textContent = "";
 
       row.replaceChildren();
@@ -301,17 +334,17 @@ export function createCodenameScreen(
 
         const text = document.createElement("span");
         text.className = "level-chip-text";
-        text.textContent = choice.name;
+        text.textContent = t(choice.name);
         if (choice.note) {
           const note = document.createElement("em");
-          note.textContent = choice.note;
+          note.textContent = t(choice.note);
           text.appendChild(note);
         }
 
         chip.append(num, text);
         onTap(chip, () => {
           if (locked) {
-            hint.textContent = `🔒 ${choice.name} — finish level ${choice.number - 1} to open this`;
+            hint.textContent = `🔒 ${t("{} — finish level {} to open this", t(choice.name), choice.number - 1)}`;
             return;
           }
           hint.textContent = "";
@@ -335,7 +368,7 @@ export function createCodenameScreen(
       pin.className = `map-pin ${open ? "open" : built.length ? "locked" : "soon"}`;
       pin.style.left = `${land.x * 100}%`;
       pin.style.top = `${land.y * 100}%`;
-      pin.title = open ? land.name : `${land.name} — locked`;
+      pin.title = open ? t(land.name) : t("{} — locked", t(land.name));
       pin.setAttribute("aria-label", pin.title);
       pin.textContent = open ? "🐝" : "🔒";
       if (open) {
@@ -345,8 +378,8 @@ export function createCodenameScreen(
         // land name would leave it contradicting the level list underneath.
         onTap(pin, () => {
           hint.textContent = built.length
-            ? `🔒 ${land.name} — finish the levels before it to open this`
-            : `🔒 ${land.name} — coming soon`;
+            ? `🔒 ${t("{} — finish the levels before it to open this", t(land.name))}`
+            : `🔒 ${t("{} — coming soon", t(land.name))}`;
         });
       }
       pins.set(land.id, pin);
@@ -376,9 +409,9 @@ export function createCodenameScreen(
 
   const reset = document.createElement("button");
   reset.className = "ghost";
-  reset.textContent = "Start a new hive (erases progress)";
+  reset.textContent = t("Start a new hive (erases progress)");
   onTap(reset, () => {
-    if (confirm("Erase your hive and start over?")) {
+    if (confirm(t("Erase your hive and start over?"))) {
       onReset();
     }
   });
@@ -424,8 +457,8 @@ export function createCodenameScreen(
       untrack = null;
     },
     setText(nextTitle, nextBody) {
-      h1.textContent = nextTitle;
-      p.textContent = nextBody;
+      h1.textContent = t(nextTitle);
+      p.textContent = t(nextBody);
     },
   };
 }
@@ -449,17 +482,17 @@ export function createChoiceScreen(
 ): Overlay {
   const {root, card} = makeOverlay(host);
   const h1 = document.createElement("h1");
-  h1.textContent = title;
+  h1.textContent = t(title);
   const p = document.createElement("p");
-  p.textContent = body;
+  p.textContent = t(body);
 
   const primary = document.createElement("button");
-  primary.textContent = primaryLabel;
+  primary.textContent = t(primaryLabel);
   onTap(primary, onPrimary);
 
   const secondary = document.createElement("button");
   secondary.className = "ghost";
-  secondary.textContent = secondaryLabel;
+  secondary.textContent = t(secondaryLabel);
   onTap(secondary, onSecondary);
 
   card.append(h1, p, primary, secondary);
@@ -468,8 +501,8 @@ export function createChoiceScreen(
     show: () => root.classList.remove("hidden"),
     hide: () => root.classList.add("hidden"),
     setText(nextTitle, nextBody) {
-      h1.textContent = nextTitle;
-      p.textContent = nextBody;
+      h1.textContent = t(nextTitle);
+      p.textContent = t(nextBody);
     },
   };
 }
@@ -483,11 +516,11 @@ export function createMessageScreen(
 ): Overlay {
   const {root, card} = makeOverlay(host);
   const h1 = document.createElement("h1");
-  h1.textContent = title;
+  h1.textContent = t(title);
   const p = document.createElement("p");
-  p.textContent = body;
+  p.textContent = t(body);
   const btn = document.createElement("button");
-  btn.textContent = buttonLabel;
+  btn.textContent = t(buttonLabel);
   onTap(btn, onContinue);
   card.append(h1, p, btn);
   return {
@@ -495,11 +528,11 @@ export function createMessageScreen(
     show: () => root.classList.remove("hidden"),
     hide: () => root.classList.add("hidden"),
     setText(nextTitle, nextBody) {
-      h1.textContent = nextTitle;
-      p.textContent = nextBody;
+      h1.textContent = t(nextTitle);
+      p.textContent = t(nextBody);
     },
     setButton(label) {
-      btn.textContent = label;
+      btn.textContent = t(label);
     },
   };
 }

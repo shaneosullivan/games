@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import {NET, SHAPES} from "../config";
 import chofterUrl from "../assets/chofter.png";
 import {Party} from "../net/party";
@@ -81,7 +82,9 @@ export class Lobby {
     const head = document.createElement("header");
     head.className = "menu-head";
     const title = document.createElement("h1");
-    title.textContent = this.party.isHost ? "Race a friend" : "You're in!";
+    title.textContent = this.party.isHost
+      ? say("Race a friend")
+      : say("You're in!");
     head.append(homeLink(), title);
 
     const body = document.createElement("div");
@@ -93,7 +96,7 @@ export class Lobby {
       card.appendChild(qrSquare(joinUrl(this.party.code)));
       const how = document.createElement("p");
       how.className = "lobby-how";
-      how.textContent = "Point the other iPad's camera at this.";
+      how.textContent = say("Point the other iPad's camera at this.");
       const code = document.createElement("strong");
       code.className = "lobby-letters";
       code.textContent = this.party.code;
@@ -116,16 +119,17 @@ export class Lobby {
       const words = document.createElement("div");
       words.className = "track-words";
       const name = document.createElement("strong");
-      name.textContent = chosen.name;
+      name.textContent = say(chosen.name);
       const sub = document.createElement("span");
-      sub.textContent = chosen.laps === 1 ? "1 lap" : `${chosen.laps} laps`;
+      sub.textContent =
+        chosen.laps === 1 ? say("1 lap") : say("{} laps", chosen.laps);
       words.append(name, sub);
       on.append(swatch(chosen), words);
       if (this.party.isHost) {
         const change = document.createElement("button");
         change.type = "button";
         change.className = "chip ghost";
-        change.textContent = "Change";
+        change.textContent = say("Change");
         change.addEventListener("click", () => this.handlers.onChangeTrack());
         on.appendChild(change);
       }
@@ -139,14 +143,14 @@ export class Lobby {
     const garage = document.createElement("button");
     garage.type = "button";
     garage.className = "chip";
-    garage.textContent = "🎨 Your car and name";
+    garage.textContent = say("🎨 Your car and name");
     garage.addEventListener("click", () => this.handlers.onGarage());
     foot.appendChild(garage);
 
     if (this.party.isHost) {
       this.go.type = "button";
       this.go.className = "big-button";
-      this.go.textContent = "Start the race";
+      this.go.textContent = say("Start the race");
       this.go.addEventListener("click", () => {
         const spec = this.party.spec;
         if (spec) {
@@ -159,7 +163,7 @@ export class Lobby {
     const out = document.createElement("button");
     out.type = "button";
     out.className = "chip ghost";
-    out.textContent = "Leave";
+    out.textContent = say("Leave");
     out.addEventListener("click", () => this.handlers.onExit());
     foot.appendChild(out);
 
@@ -178,7 +182,7 @@ export class Lobby {
     for (const seat of [...this.party.seats.values()].sort(
       (a, b) => a.seat - b.seat,
     )) {
-      // Your own name rather than "You" in this one place: a child who has
+      // Your own name rather than say("You") in this one place: a child who has
       // just typed it wants to see that it took.
       this.who.appendChild(
         carChip(
@@ -191,20 +195,23 @@ export class Lobby {
     for (let empty = this.party.seats.size; empty < NET.most; empty++) {
       const slot = document.createElement("div");
       slot.className = "lobby-car empty";
-      slot.textContent = "waiting…";
+      slot.textContent = say("waiting…");
       this.who.appendChild(slot);
     }
 
     const ping = this.party.ping;
-    const lag = ping > 0 ? ` (${ping} ms away)` : "";
+    const lag = ping > 0 ? ` (${ping} ms)` : "";
     if (this.party.isHost) {
       const alone = this.party.size < 2;
       this.go.disabled = alone;
       this.says.textContent = alone
-        ? "Nobody has joined yet."
-        : `Ready when you are${lag}.`;
+        ? say("Nobody has joined yet.")
+        : say("Ready when you are{}.", lag);
     } else {
-      this.says.textContent = `Waiting for the other iPad to start${lag}.`;
+      this.says.textContent = say(
+        "Waiting for the other iPad to start{}.",
+        lag,
+      );
     }
   }
 }
@@ -228,8 +235,8 @@ function homeLink(): HTMLAnchorElement {
   const link = document.createElement("a");
   link.className = "home-link";
   link.href = "../../";
-  link.title = "All the Chofter games";
-  link.setAttribute("aria-label", "All the Chofter games");
+  link.title = say("All the Chofter games");
+  link.setAttribute("aria-label", say("All the Chofter games"));
   const img = document.createElement("img");
   img.src = chofterUrl;
   img.alt = "";

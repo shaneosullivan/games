@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import {ProgressBar} from "../../../shared/progressBar";
 
 /**
@@ -24,7 +25,7 @@ export class Hud {
     this.root.className = "hud";
 
     this.bar = new ProgressBar({
-      label: "Lap",
+      label: say("Lap"),
       width: 180,
       fillColour: "#f2c14a",
       doneColour: "#7fd46a",
@@ -68,7 +69,7 @@ export class Hud {
       );
       if (on !== this.shownLap) {
         this.shownLap = on;
-        this.lap.textContent = `Lap ${on} / ${this.laps}`;
+        this.lap.textContent = say("Lap {} / {}", on, this.laps);
       }
     }
     if (place !== this.shown) {
@@ -90,13 +91,13 @@ export class Hud {
  *  says it, least of all a child. */
 export function ordinal(n: number): string {
   if (n === 1) {
-    return "1st";
+    return say("1st");
   }
   if (n === 2) {
-    return "2nd";
+    return say("2nd");
   }
   if (n === 3) {
-    return "3rd";
+    return say("3rd");
   }
-  return `${n}th`;
+  return say("{}th", n);
 }

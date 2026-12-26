@@ -1,3 +1,4 @@
+import {t} from "./core/words";
 import {tapAnyway} from "../../shared/tapAnyway";
 import * as THREE from "three";
 import {
@@ -194,12 +195,14 @@ export class Game {
 
     this.intro = new Overlay(
       ui,
-      "Squirrel Glider",
-      "You are a flying squirrel on the edge of a huge cliff. Tap to jump off, then drag to fly. Pull back and you rear up into the wind and slow right down. Push forward and you tip your nose down and dive, fast. Drag left or right to lean into a turn. Follow the floating acorns, look for the white lines of rising air — fly into those and they will carry you up — and land in the big red net at the end of the valley.",
-      "Ready",
+      t("Squirrel Glider"),
+      t(
+        "You are a flying squirrel on the edge of a huge cliff. Tap to jump off, then drag to fly. Pull back and you rear up into the wind and slow right down. Push forward and you tip your nose down and dive, fast. Drag left or right to lean into a turn. Follow the floating acorns, look for the white lines of rising air — fly into those and they will carry you up — and land in the big red net at the end of the valley.",
+      ),
+      t("Ready"),
       () => this.begin(),
     );
-    this.done = new Overlay(ui, "You landed!", "", "Go again", () =>
+    this.done = new Overlay(ui, t("You landed!"), "", t("Go again"), () =>
       window.location.reload(),
     );
     this.done.hide();
@@ -210,8 +213,8 @@ export class Game {
     home.className = "icon-button ui-interactive";
     home.href = "../../";
     home.textContent = "🏠";
-    home.title = "Chofter Games";
-    home.setAttribute("aria-label", "Back to Chofter Games");
+    home.title = t("Chofter Games");
+    home.setAttribute("aria-label", t("Back to Chofter Games"));
     tapAnyway(home);
     corner.appendChild(home);
     const sound = new SoundButton({
@@ -227,7 +230,7 @@ export class Game {
     // for the player to decide to jump.
     this.prompt = document.createElement("div");
     this.prompt.className = "prompt hidden";
-    this.prompt.textContent = "Tap to jump!";
+    this.prompt.textContent = t("Tap to jump!");
     ui.appendChild(this.prompt);
 
     // Everything off on the way out. The gallery is one tap away and these
@@ -517,20 +520,41 @@ export class Game {
     const nuts = this.nuts.eaten;
     const everything = arches === this.gates.total && nuts === this.nuts.total;
     this.done.setTitle(
-      this.caught ? "You landed right in the net!" : "You landed!",
+      this.caught ? t("You landed right in the net!") : t("You landed!"),
     );
     const landing = this.caught
-      ? "You flew the whole valley and dropped straight into the net."
+      ? t("You flew the whole valley and dropped straight into the net.")
       : along > 0.97
-        ? "You flew the whole valley, right to the end of it — but you came down beside the net rather than in it."
+        ? t(
+            "You flew the whole valley, right to the end of it — but you came down beside the net rather than in it.",
+          )
         : along > 0.7
-          ? "You got most of the way down the valley. The big red net is right at the end of it."
-          : "You came down early — there is a lot more valley out there, and a net at the end to land in.";
+          ? t(
+              "You got most of the way down the valley. The big red net is right at the end of it.",
+            )
+          : t(
+              "You came down early — there is a lot more valley out there, and a net at the end to land in.",
+            );
 
     this.done.setBody(
       everything
-        ? `Every single arch — all ${this.gates.total} of them — and every last acorn. ${landing} There is nothing left out there to catch.`
-        : `${landing} You flew through ${arches} of the ${this.gates.total} arches and caught ${nuts} of the ${this.nuts.total} acorns. Follow the acorns and they will take you to most of them. Pull back to slow yourself and line up a tricky arch; push forward to dive and go fast. The white lines by the walls are rising air — fly into one and it will carry you back up. Let go of everything and you will glide the furthest of all.`,
+        ? t(
+            t(
+              "Every single arch — all {} of them — and every last acorn. {} There is nothing left out there to catch.",
+            ),
+            this.gates.total,
+            landing,
+          )
+        : t(
+            t(
+              "{} You flew through {} of the {} arches and caught {} of the {} acorns. Follow the acorns and they will take you to most of them. Pull back to slow yourself and line up a tricky arch; push forward to dive and go fast. The white lines by the walls are rising air — fly into one and it will carry you back up. Let go of everything and you will glide the furthest of all.",
+            ),
+            landing,
+            arches,
+            this.gates.total,
+            nuts,
+            this.nuts.total,
+          ),
     );
     this.done.show();
   }

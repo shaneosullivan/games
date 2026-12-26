@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import {NET} from "../config";
 import chofterUrl from "../assets/chofter.png";
 import {codeFromText} from "../net/room";
@@ -33,7 +34,7 @@ export class Join {
     const head = document.createElement("header");
     head.className = "menu-head";
     const title = document.createElement("h1");
-    title.textContent = "Join a race";
+    title.textContent = say("Join a race");
     head.append(homeLink(), title);
 
     const body = document.createElement("div");
@@ -41,12 +42,12 @@ export class Join {
 
     const says = document.createElement("p");
     says.className = "join-says";
-    says.textContent = "Type the five letters on the other screen.";
+    says.textContent = say("Type the five letters on the other screen.");
 
     this.box.type = "text";
     this.box.className = "join-box ui-interactive";
     this.box.maxLength = NET.code * 3;
-    this.box.setAttribute("aria-label", "The race's code");
+    this.box.setAttribute("aria-label", say("The race's code"));
     this.box.placeholder = "-".repeat(NET.code);
     // A child types this with two thumbs and no shift key in sight, and may
     // well paste the whole address the code arrived in.
@@ -62,7 +63,7 @@ export class Join {
 
     this.go.type = "button";
     this.go.className = "big-button ui-interactive";
-    this.go.textContent = "Join";
+    this.go.textContent = say("Join");
     this.go.disabled = true;
     this.go.addEventListener("click", () => this.submit());
 
@@ -73,7 +74,7 @@ export class Join {
     const back = document.createElement("button");
     back.type = "button";
     back.className = "chip ghost ui-interactive";
-    back.textContent = "Back";
+    back.textContent = say("Back");
     back.addEventListener("click", () => this.handlers.onCancel());
     foot.appendChild(back);
 
@@ -106,8 +107,8 @@ function homeLink(): HTMLAnchorElement {
   const link = document.createElement("a");
   link.className = "home-link";
   link.href = "../../";
-  link.title = "All the Chofter games";
-  link.setAttribute("aria-label", "All the Chofter games");
+  link.title = say("All the Chofter games");
+  link.setAttribute("aria-label", say("All the Chofter games"));
   const img = document.createElement("img");
   img.src = chofterUrl;
   img.alt = "";

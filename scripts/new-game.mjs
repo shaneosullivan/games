@@ -59,6 +59,8 @@ const FILES = [
   ["CLAUDE.md.tmpl", "CLAUDE.md"],
   ["plan-for-app.md.tmpl", "docs/plan-for-app.md"],
   ["main.ts.tmpl", "src/main.ts"],
+  ["words.ts.tmpl", "src/core/words.ts"],
+  ["korean.ts.tmpl", "src/core/korean.ts"],
 ];
 
 const fill = s =>

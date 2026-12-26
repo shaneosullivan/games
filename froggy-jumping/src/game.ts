@@ -1,3 +1,4 @@
+import {t} from "./core/words";
 import * as THREE from "three";
 import {Joystick} from "../../shared/touchControls";
 import {
@@ -602,7 +603,7 @@ export class Game {
         if (this.otterFor >= OTTER.chews) {
           // Caught: the whole lake again, from the start.
           this.restart();
-          this.hud.say("Start again!", 2);
+          this.hud.say(t("Start again!"), 2);
         }
         return;
       }
@@ -619,7 +620,7 @@ export class Game {
           this.lake.islands[this.on].kind !== "toadstool"
         ) {
           this.otterIsland = this.on;
-          this.hud.say("It's after you! Jump again!", 2.5);
+          this.hud.say(t("It's after you! Jump again!"), 2.5);
           // From where it is, if there is room there to land in front of
           // the frog and no other island in the way; under, and up on a
           // side of the island where there is, if not.
@@ -768,9 +769,9 @@ export class Game {
     this.otterPhase = "coming";
     if (this.chaseFrom === null) {
       this.chaseFrom = island.step;
-      this.hud.say("An otter! Jump!", 2.5);
+      this.hud.say(t("An otter! Jump!"), 2.5);
     } else {
-      this.hud.say("It's after you! Jump again!", 2.5);
+      this.hud.say(t("It's after you! Jump again!"), 2.5);
     }
   }
 
@@ -898,7 +899,7 @@ export class Game {
     this.chaseFrom = null;
     const here = this.lake.islands[this.on].step;
     this.otterAt = this.otterAt.filter(o => o.step > here);
-    this.hud.say("You got away!", 2);
+    this.hud.say(t("You got away!"), 2);
     if (dives) {
       this.otterGoes();
     }
@@ -986,7 +987,7 @@ export class Game {
     this.otterPhase = "eating";
     this.otterFor = 0;
     this.splashAt(this.pos.x, this.pos.z, 0.5, false);
-    this.hud.say("The otter got you!", 2.5);
+    this.hud.say(t("The otter got you!"), 2.5);
   }
 
   /**
@@ -1477,7 +1478,7 @@ export class Game {
         at.y += 0.2 * FROG.scale;
         if (insideHoop(hoop, at)) {
           takeHoop(hoop);
-          this.score(POINTS.hoop, "Through the hoop!");
+          this.score(POINTS.hoop, t("Through the hoop!"));
         }
       }
     }
@@ -1489,7 +1490,7 @@ export class Game {
       if (middle.distanceTo(swarm.points.position) < FLIES.catches) {
         swarm.caught = 0;
         this.music.gulp();
-        this.score(POINTS.flies, "Yum, flies!");
+        this.score(POINTS.flies, t("Yum, flies!"));
       }
     }
   }
@@ -1522,11 +1523,11 @@ export class Game {
     this.state = "ready";
     if (island.kind === "mud") {
       footprints(this.prints, this.pos.x, y, this.pos.z, this.yaw);
-      this.hud.say("Muddy! Short jumps");
+      this.hud.say(t("Muddy! Short jumps"));
     }
     if (island.kind === "wobbly") {
       this.rock(index, across.clone().normalize());
-      this.hud.say("Wobbly! Wait for it");
+      this.hud.say(t("Wobbly! Wait for it"));
     }
     if (island.kind === "moss") {
       // On it goes, the way it was jumping, until it stops or goes in.
@@ -1542,7 +1543,7 @@ export class Game {
         heading,
       };
       this.state = "slide";
-      this.hud.say("Slippery!");
+      this.hud.say(t("Slippery!"));
       return;
     }
     if (island.kind === "toadstool") {
@@ -1573,7 +1574,7 @@ export class Game {
     }
     this.faceNext();
     if (island.next.length > 1) {
-      this.hud.say("Two ways to go! Turn to choose", 2.5);
+      this.hud.say(t("Two ways to go! Turn to choose"), 2.5);
     }
   }
 
@@ -1618,7 +1619,7 @@ export class Game {
   private boost(): void {
     this.boosted = true;
     this.state = "ready";
-    this.hud.say("Boost! Jump two islands!");
+    this.hud.say(t("Boost! Jump two islands!"));
     this.faceNext();
   }
 
@@ -1682,7 +1683,7 @@ export class Game {
     this.state = "swim";
     this.splashAt(this.pos.x, this.pos.z, 1);
     this.music.splash();
-    this.hud.say("Splash!");
+    this.hud.say(t("Splash!"));
     this.charge = 0;
   }
 

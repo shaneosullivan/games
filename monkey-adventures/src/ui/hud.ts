@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import {tapAnyway} from "../../../shared/tapAnyway";
 import {PARTS, RAIN} from "../config";
 import {propSprite} from "../art/monkey";
@@ -19,7 +20,7 @@ import {SoundButton} from "../../../shared/soundButton";
  * not care that this game has no CSS to speak of.
  */
 export class Hud {
-  private readonly bar = new ProgressBar({label: "Home", width: 132});
+  private readonly bar = new ProgressBar({label: t("Home"), width: 132});
   private readonly score: HTMLDivElement;
   private readonly done: HTMLDivElement;
   private readonly again: HTMLButtonElement;
@@ -63,8 +64,8 @@ export class Hud {
     home.className = "hud-home ui-interactive";
     home.href = "../../";
     home.textContent = "🏠";
-    home.title = "Chofter Games";
-    home.setAttribute("aria-label", "Back to Chofter Games");
+    home.title = t("Chofter Games");
+    home.setAttribute("aria-label", t("Back to Chofter Games"));
     tapAnyway(home);
 
     // The way out of a part, beside it. A child who has started the volcano
@@ -74,7 +75,7 @@ export class Hud {
     this.back = document.createElement("button");
     this.back.className = "hud-back ui-interactive hud-gone";
     this.back.textContent = "‹";
-    this.back.setAttribute("aria-label", "Back to the chooser");
+    this.back.setAttribute("aria-label", t("Back to the chooser"));
     this.back.addEventListener("click", () => {
       this.back.blur();
       onMenu();
@@ -96,10 +97,10 @@ export class Hud {
     this.done.className = "hud-done hud-end hud-gone";
     const words = document.createElement("div");
     words.className = "hud-words";
-    words.textContent = "Home!";
+    words.textContent = t("Home!");
     this.again = document.createElement("button");
     this.again.className = "hud-again ui-interactive";
-    this.again.textContent = "Restart?";
+    this.again.textContent = t("Restart?");
     this.again.addEventListener("click", () => {
       this.again.blur();
       onRestart();
@@ -113,7 +114,7 @@ export class Hud {
     this.start.className = "hud-done hud-start";
     const asks = document.createElement("div");
     asks.className = "hud-words";
-    asks.textContent = "Start where?";
+    asks.textContent = t("Start where?");
     const row = document.createElement("div");
     row.className = "hud-parts";
     for (const part of PARTS) {
@@ -130,7 +131,7 @@ export class Hud {
       button.style.setProperty("--ink", part.tint.ink);
       const name = document.createElement("span");
       name.className = "hud-again hud-part";
-      name.textContent = part.name;
+      name.textContent = t(part.name);
       const picture = previewOf(part);
       picture.className = "hud-picture";
       button.append(name, picture);
@@ -227,8 +228,11 @@ export class Hud {
       if (words) {
         words.textContent =
           bananas >= of && of > 0
-            ? `Home! Every banana — ${bananas}`
-            : `Home! ${bananas} banana${bananas === 1 ? "" : "s"}`;
+            ? t("Home! Every banana — {}", bananas)
+            : t(
+                bananas === 1 ? t("Home! {} banana") : t("Home! {} bananas"),
+                bananas,
+              );
       }
     }
   }
@@ -445,7 +449,7 @@ function inject(): void {
    counts, and the gold would otherwise paint every button again. */
 .hud-part {
   /* By width as well as height: a name sits on its picture now, and on a
-     phone held upright "The volcano" was wider than the picture under it. */
+     phone held upright t("The volcano") was wider than the picture under it. */
   font-size: clamp(11px, min(4.2cqh, 2.6cqw), 20px);
   padding: 0.5em 1em;
   white-space: nowrap;

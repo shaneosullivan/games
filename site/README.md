@@ -250,8 +250,8 @@ In the bucket they are `<user>/<dog>.jpg` and `<user>/<dog>.glb`, and the id is
 `<user>-<dog>`. The bucket can and should stay private. These have to be set in
 Vercel:
 
-- `R2_ENDPOINT`, as Cloudflare shows it, with the bucket's name on the end:
-  `https://<account>.r2.cloudflarestorage.com/<bucket>`
+- `R2_ENDPOINT`, as Cloudflare shows it: `https://<account>.r2.cloudflarestorage.com`,
+  with or without the bucket's name on the end
 - `R2_ACCESS_KEY_ID` and `R2_SECRET`, of a token that can read and write objects
 - `R2_BUCKET`, only if it is not `chofter-games` and is not on the end of the
   endpoint either

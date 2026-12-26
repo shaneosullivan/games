@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import {POLLEN_COLOR, type PollenKind} from "../config";
 import {ProgressBar} from "../../../shared/progressBar";
 import {SoundButton} from "../../../shared/soundButton";
@@ -52,7 +53,7 @@ export class Hud {
     this.root = document.createElement("div");
     this.root.className = "hud";
 
-    this.banner = el("div", "hud-banner", "Sunny Meadow");
+    this.banner = el("div", "hud-banner", t("Sunny Meadow"));
     this.objective = el("div", "hud-objective", "");
     this.topLeft = el("div", "hud-topleft");
 
@@ -81,8 +82,8 @@ export class Hud {
     const menu = document.createElement("button");
     menu.className = "icon-btn ui-interactive";
     menu.textContent = "🏠";
-    menu.title = "Level menu";
-    menu.setAttribute("aria-label", "Level menu");
+    menu.title = t("Level menu");
+    menu.setAttribute("aria-label", t("Level menu"));
     menu.addEventListener("click", onMenu);
     buttons.appendChild(menu);
 
@@ -116,7 +117,7 @@ export class Hud {
     this.top = top;
     const topRight = el("div", "hud-topright");
     this.health = el("div", "hud-health hidden", "");
-    const healthLabel = el("div", "hud-health-label", "Life");
+    const healthLabel = el("div", "hud-health-label", t("Life"));
     const healthTrack = el("div", "hud-health-track", "");
     this.healthFill = el("div", "hud-health-fill", "");
     healthTrack.append(this.healthFill);
@@ -153,7 +154,7 @@ export class Hud {
       const row = el("div", "pollen");
       const dot = el("div", "pollen-dot");
       dot.style.background = `#${def.color.toString(16).padStart(6, "0")}`;
-      const label = el("div", "pollen-label", def.label);
+      const label = el("div", "pollen-label", t(def.label));
       const count = document.createElement("span");
       count.className = "pollen-count";
       row.append(dot, label, count);
@@ -163,12 +164,14 @@ export class Hud {
     }
   }
 
+  // What the levels say is in English, and is put into Korean here.
+
   setBanner(text: string): void {
-    this.banner.textContent = text;
+    this.banner.textContent = t(text);
   }
 
   setObjective(text: string): void {
-    this.objective.textContent = text;
+    this.objective.textContent = t(text);
   }
 
   /**
@@ -216,7 +219,7 @@ export class Hud {
       return;
     }
     this.progress.setVisible(true);
-    this.progress.setLabel(label);
+    this.progress.setLabel(t(label));
     this.progress.set(fraction);
   }
 
@@ -230,7 +233,7 @@ export class Hud {
    * game behaves the same way.
    */
   setCallout(text: string | null): void {
-    this.callout.textContent = text ?? "";
+    this.callout.textContent = t(text ?? "");
     this.callout.classList.remove("going");
     this.callout.classList.toggle("hidden", !text);
     this.calloutAt = performance.now();

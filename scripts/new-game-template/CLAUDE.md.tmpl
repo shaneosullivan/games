@@ -32,6 +32,13 @@ same thing: the gallery build is what stages what actually gets published, and
 it is what a push puts in front of somebody. Fix whatever it finds before
 pushing, not after.
 
+## Korean and English
+
+The flags on the gallery's front page choose the language for every game. Say
+everything a child can read through `t()` from `src/core/words.ts`, and give it a
+line of Korean in `src/core/korean.ts`. The game's title and description for the
+gallery go in `game.json`, as `"korean": {"title": …, "description": …}`.
+
 ## House style
 
 Copied from the rest of the repo, so code moves between games unchanged: double

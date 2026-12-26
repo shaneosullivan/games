@@ -1,3 +1,4 @@
+import {t} from "./core/words";
 import {tapAnyway} from "../../shared/tapAnyway";
 import * as THREE from "three";
 import {CAMERA, FINISH, HILL, PROPS, SIM, SLIDE, SOUND} from "./config";
@@ -154,12 +155,14 @@ export class Game {
 
     this.intro = new Overlay(
       ui,
-      "Penguin",
-      "You are a penguin at the top of a snowy mountain, and the quickest way down is on your tummy. Drag anywhere on the screen to steer: push the way you want to go. Point straight down the hill to go fast, and turn across it to slow down — that is how anybody stops on snow. Watch out for the frozen lakes: once you are on one you cannot steer at all, so point yourself the right way before you get there. Scoop up the fish as you pass them, go round the trees, and follow the red and blue flags all the way to the bottom, where the ice runs out and you can jump straight into the sea.",
-      "Off we go",
+      t("Penguin"),
+      t(
+        "You are a penguin at the top of a snowy mountain, and the quickest way down is on your tummy. Drag anywhere on the screen to steer: push the way you want to go. Point straight down the hill to go fast, and turn across it to slow down — that is how anybody stops on snow. Watch out for the frozen lakes: once you are on one you cannot steer at all, so point yourself the right way before you get there. Scoop up the fish as you pass them, go round the trees, and follow the red and blue flags all the way to the bottom, where the ice runs out and you can jump straight into the sea.",
+      ),
+      t("Off we go"),
       () => this.begin(),
     );
-    this.done = new Overlay(ui, "Splash!", "", "Go again", () =>
+    this.done = new Overlay(ui, t("Splash!"), "", t("Go again"), () =>
       window.location.reload(),
     );
     this.done.hide();
@@ -170,8 +173,8 @@ export class Game {
     home.className = "icon-button ui-interactive";
     home.href = "../../";
     home.textContent = "🏠";
-    home.title = "Chofter Games";
-    home.setAttribute("aria-label", "Back to Chofter Games");
+    home.title = t("Chofter Games");
+    home.setAttribute("aria-label", t("Back to Chofter Games"));
     tapAnyway(home);
     corner.appendChild(home);
     const sound = new SoundButton({
@@ -604,16 +607,24 @@ export class Game {
     // count and how many are still up there, which is the invitation.
     const snowmen =
       this.snowmen > 0
-        ? ` You went straight through ${this.snowmen} ${
-            this.snowmen === 1 ? "snowman" : "snowmen"
-          }.`
+        ? this.snowmen === 1
+          ? t(" You went straight through one snowman.")
+          : t(" You went straight through {} snowmen.", this.snowmen)
         : "";
     this.done.setBody(
-      most
-        ? `Every single fish on the mountain — all ${fish} of them.${snowmen}`
-        : `You brought ${fish} ${fish === 1 ? "fish" : "fish"} down the hill${
-            this.bumps === 0 ? ", and you never once hit a tree" : ""
-          }. There are ${this.fish.total} on the mountain altogether, if you fancy another go.${snowmen}`,
+      (most
+        ? t("Every single fish on the mountain — all {} of them.", fish)
+        : t(
+            this.bumps === 0
+              ? t(
+                  "You brought {} fish down the hill, and you never once hit a tree. There are {} on the mountain altogether, if you fancy another go.",
+                )
+              : t(
+                  "You brought {} fish down the hill. There are {} on the mountain altogether, if you fancy another go.",
+                ),
+            fish,
+            this.fish.total,
+          )) + snowmen,
     );
     this.done.show();
   }

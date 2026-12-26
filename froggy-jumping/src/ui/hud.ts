@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import {tapAnyway} from "../../../shared/tapAnyway";
 import {ProgressBar} from "../../../shared/progressBar";
 import {SoundButton} from "../../../shared/soundButton";
@@ -12,7 +13,7 @@ import {SoundButton} from "../../../shared/soundButton";
  */
 export class Hud {
   readonly root = document.createElement("div");
-  private readonly bar = new ProgressBar({label: "Across", width: 150});
+  private readonly bar = new ProgressBar({label: t("Across"), width: 150});
   private readonly points = document.createElement("div");
   private readonly word = document.createElement("div");
   private readonly hold = document.createElement("div");
@@ -42,13 +43,13 @@ export class Hud {
     this.fill.className = "fj-fill";
     const label = document.createElement("div");
     label.className = "fj-hold-word";
-    label.textContent = "Hold";
+    label.textContent = t("Hold");
     this.hold.append(this.fill, label);
 
     this.end.className = "fj-end fj-gone";
     const again = document.createElement("button");
     again.className = "fj-again";
-    again.textContent = "Play again";
+    again.textContent = t("Play again");
     again.addEventListener("click", () => {
       again.blur();
       onAgain();
@@ -64,8 +65,8 @@ export class Hud {
     home.className = "fj-home";
     home.href = "../../";
     home.textContent = "🏠";
-    home.title = "Chofter Games";
-    home.setAttribute("aria-label", "Back to Chofter Games");
+    home.title = t("Chofter Games");
+    home.setAttribute("aria-label", t("Back to Chofter Games"));
     tapAnyway(home);
     // Quiet the moment it is pressed: the gallery takes a moment to load,
     // and the music played on over it until it had.
@@ -84,7 +85,10 @@ export class Hud {
   }
 
   setPoints(points: number): void {
-    this.points.textContent = `${points} point${points === 1 ? "" : "s"}`;
+    this.points.textContent = t(
+      points === 1 ? t("{} point") : t("{} points"),
+      points,
+    );
   }
 
   /** How far across, 0 to 1. */
@@ -112,7 +116,7 @@ export class Hud {
 
   setEnd(shown: boolean, points = 0): void {
     this.end.classList.toggle("fj-gone", !shown);
-    this.endWords.textContent = `You crossed the lake! ${points} points`;
+    this.endWords.textContent = t("You crossed the lake! {} points", points);
     this.hold.style.display = shown ? "none" : "";
   }
 

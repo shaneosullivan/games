@@ -1,3 +1,5 @@
+import {t as words} from "./words";
+
 /**
  * Up and down on the left, left and right on the bottom right — the Silent
  * Islands' whole control.
@@ -117,7 +119,7 @@ export class HopButtons {
     this.forward.textContent = hop === "up" ? "▲" : "▼";
     this.forward.setAttribute(
       "aria-label",
-      hop === "up" ? "Hop forward" : "Hop back",
+      words(hop === "up" ? "Hop forward" : "Hop back"),
     );
     // A direction that changed under a thumb that was already pressing should
     // not fire the old one; and a queued hop the other way is now wrong.
@@ -144,7 +146,7 @@ export class HopButtons {
     b.type = "button";
     b.className = "hop-btn ui-interactive";
     b.textContent = glyph;
-    b.setAttribute("aria-label", label);
+    b.setAttribute("aria-label", words(label));
 
     const fire = (e: Event): void => {
       // A keyboard press arrives as a click with no coordinates behind it, and

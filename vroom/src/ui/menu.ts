@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import {ENVIRONMENTS, LAYOUT} from "../config";
 import chofterUrl from "../assets/chofter.png";
 import {deleteTrack, loadTracks} from "../track/store";
@@ -78,25 +79,27 @@ export class Menu {
     const head = document.createElement("header");
     head.className = "menu-head";
     const title = document.createElement("h1");
-    title.textContent = "Vroom";
+    title.textContent = say("Vroom");
     const blurb = document.createElement("p");
-    blurb.textContent = "Pick a track, or draw one of your own.";
+    blurb.textContent = say("Pick a track, or draw one of your own.");
     head.append(homeLink(), title, blurb);
 
     const list = document.createElement("div");
     list.className = "menu-list";
 
-    list.appendChild(section("Race"));
+    list.appendChild(section(say("Race")));
     for (const spec of BUILT_INS) {
       list.appendChild(this.card(spec, false));
     }
 
-    list.appendChild(section("Custom tracks"));
+    list.appendChild(section(say("Custom tracks")));
     const mine = loadTracks();
     if (mine.length === 0) {
       const empty = document.createElement("p");
       empty.className = "menu-empty";
-      empty.textContent = "None yet. Tap Build your own track to draw one.";
+      empty.textContent = say(
+        "None yet. Tap Build your own track to draw one.",
+      );
       list.appendChild(empty);
     }
     for (const spec of mine) {
@@ -110,13 +113,13 @@ export class Menu {
     const together = document.createElement("button");
     together.type = "button";
     together.className = "big-button together";
-    together.textContent = "🏁 Race a friend";
+    together.textContent = say("🏁 Race a friend");
     together.addEventListener("click", () => this.handlers.onTogether());
 
     const build = document.createElement("button");
     build.type = "button";
     build.className = "big-button";
-    build.textContent = "Build your own track";
+    build.textContent = say("Build your own track");
     build.addEventListener("click", () => this.handlers.onBuild());
 
     // On a phone the car goes behind a button; on anything wider it is already
@@ -124,7 +127,7 @@ export class Menu {
     const garage = document.createElement("button");
     garage.type = "button";
     garage.className = "chip";
-    garage.textContent = "🎨 Your car";
+    garage.textContent = say("🎨 Your car");
     garage.addEventListener("click", () => this.handlers.onGarage());
 
     const foot = document.createElement("div");
@@ -189,13 +192,15 @@ export class Menu {
     const words = document.createElement("div");
     words.className = "track-words";
     const name = document.createElement("strong");
-    name.textContent = spec.name;
+    name.textContent = say(spec.name);
     const sub = document.createElement("span");
-    const bits: Array<string> = [palette.name];
-    bits.push(spec.laps === 1 ? "1 lap" : `${spec.laps} laps`);
+    const bits: Array<string> = [say(palette.name)];
+    bits.push(spec.laps === 1 ? say("1 lap") : say("{} laps", spec.laps));
     if (spec.items.length > 0) {
       bits.push(
-        `${spec.items.length} ${spec.items.length === 1 ? "thing" : "things"} on it`,
+        spec.items.length === 1
+          ? say("1 thing on it")
+          : say("{} things on it", spec.items.length),
       );
     }
     sub.textContent = bits.join(" · ");
@@ -206,7 +211,7 @@ export class Menu {
     const play = document.createElement("button");
     play.type = "button";
     play.className = "chip strong";
-    play.textContent = "Race";
+    play.textContent = say("Race");
     play.addEventListener("click", () => this.handlers.onPlay(spec));
 
     card.append(picture, words, play);
@@ -215,13 +220,13 @@ export class Menu {
       const edit = document.createElement("button");
       edit.type = "button";
       edit.className = "chip";
-      edit.textContent = "Edit";
+      edit.textContent = say("Edit");
       edit.addEventListener("click", () => this.handlers.onEdit(spec));
 
       const bin = document.createElement("button");
       bin.type = "button";
       bin.className = "chip ghost";
-      bin.textContent = "Delete";
+      bin.textContent = say("Delete");
       bin.addEventListener("click", () => {
         // Two taps to lose a track: the button turns into its own
         // confirmation rather than opening a dialog, which is one fewer thing
@@ -231,7 +236,7 @@ export class Menu {
           this.draw();
         } else {
           bin.dataset.sure = "yes";
-          bin.textContent = "Sure?";
+          bin.textContent = say("Sure?");
         }
       });
       card.append(edit, bin);
@@ -258,8 +263,8 @@ function homeLink(): HTMLAnchorElement {
   const link = document.createElement("a");
   link.className = "home-link";
   link.href = "../../";
-  link.title = "All the Chofter games";
-  link.setAttribute("aria-label", "All the Chofter games");
+  link.title = say("All the Chofter games");
+  link.setAttribute("aria-label", say("All the Chofter games"));
   const img = document.createElement("img");
   img.src = chofterUrl;
   img.alt = "";

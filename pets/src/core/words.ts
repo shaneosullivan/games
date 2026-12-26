@@ -1,3 +1,4 @@
+import {KEPT, keptLanguage, type Language} from "../../../shared/words";
 import {KOREAN} from "./korean";
 
 /**
@@ -7,22 +8,7 @@ import {KOREAN} from "./korean";
  * is on the screen remembers its English, so that everything can be changed
  * over at once without the dog being lost.
  */
-export type Language = "en" | "ko";
-
-const KEPT = "chofter.language";
-
-function kept(): Language {
-  let was: string | null = null;
-  try {
-    was = localStorage.getItem(KEPT);
-  } catch {
-    // Not allowed to keep anything. It is asked for afresh each time.
-  }
-  // Until somebody chooses, it is whatever the tablet itself is in.
-  return (was ?? navigator.language).startsWith("ko") ? "ko" : "en";
-}
-
-let language = kept();
+let language = keptLanguage();
 document.documentElement.lang = language;
 
 const changed: Array<() => void> = [];
@@ -77,7 +63,7 @@ function change(to: Language): void {
 // its own. Whichever is pressed, the other hears of it here.
 window.addEventListener("storage", event => {
   if (event.key === KEPT) {
-    change(kept());
+    change(keptLanguage());
   }
 });
 

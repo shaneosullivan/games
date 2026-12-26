@@ -1,3 +1,4 @@
+import {t as words} from "../core/words";
 import * as THREE from "three";
 import {REMOTE, SCREEN, UPSTAIRS} from "../world/house";
 
@@ -150,7 +151,7 @@ const CHANNELS: ReadonlyArray<Channel> = [
     g.fillStyle = "#fff";
     g.font = "bold 28px system-ui, sans-serif";
     g.textAlign = "center";
-    g.fillText("MEWS AT TEN", W / 2, 273);
+    g.fillText(words("MEWS AT TEN"), W / 2, 273);
   },
 ];
 

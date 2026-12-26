@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import jsQR from "jsqr";
 import chofterUrl from "../assets/chofter.png";
 import {NET} from "../config";
@@ -55,7 +56,7 @@ export class Scan {
     const head = document.createElement("header");
     head.className = "menu-head";
     const title = document.createElement("h1");
-    title.textContent = "Scan their code";
+    title.textContent = say("Scan their code");
     head.append(homeLink(), title);
 
     const body = document.createElement("div");
@@ -65,11 +66,11 @@ export class Scan {
     frame.className = "scan-frame";
     this.video.playsInline = true;
     this.video.muted = true;
-    this.video.setAttribute("aria-label", "What the camera can see");
+    this.video.setAttribute("aria-label", say("What the camera can see"));
     frame.append(this.video);
 
     this.says.className = "scan-says";
-    this.says.textContent = "Point at the QR code on the other screen.";
+    this.says.textContent = say("Point at the QR code on the other screen.");
 
     body.append(frame, this.says);
 
@@ -78,12 +79,12 @@ export class Scan {
     const type = document.createElement("button");
     type.type = "button";
     type.className = "chip";
-    type.textContent = "⌨️ Type it instead";
+    type.textContent = say("⌨️ Type it instead");
     type.addEventListener("click", () => this.handlers.onType());
     const back = document.createElement("button");
     back.type = "button";
     back.className = "chip ghost";
-    back.textContent = "Back";
+    back.textContent = say("Back");
     back.addEventListener("click", () => this.handlers.onCancel());
     foot.append(type, back);
 
@@ -110,8 +111,9 @@ export class Scan {
 
   private async open(): Promise<void> {
     if (!navigator.mediaDevices?.getUserMedia) {
-      this.says.textContent =
-        "This device has no camera the game can use. Type the code instead.";
+      this.says.textContent = say(
+        "This device has no camera the game can use. Type the code instead.",
+      );
       return;
     }
     try {
@@ -123,9 +125,9 @@ export class Scan {
         audio: false,
       });
     } catch {
-      this.says.textContent =
-        "The game needs to use the camera to read the code. Tap Scan again to " +
-        "let it, or type the code instead.";
+      this.says.textContent = say(
+        "The game needs to use the camera to read the code. Tap Scan again to let it, or type the code instead.",
+      );
       return;
     }
     // Gone again while the camera was being asked for.
@@ -173,7 +175,7 @@ export class Scan {
       // A QR code, but not one of ours — a cereal box, a bus stop. Worth
       // saying, because otherwise the screen looks broken while it happily
       // reads something nobody wants.
-      this.says.textContent = "That code is not a Vroom race. Try theirs.";
+      this.says.textContent = say("That code is not a Vroom race. Try theirs.");
       return;
     }
     this.dispose();
@@ -186,8 +188,8 @@ function homeLink(): HTMLAnchorElement {
   const link = document.createElement("a");
   link.className = "home-link";
   link.href = "../../";
-  link.title = "All the Chofter games";
-  link.setAttribute("aria-label", "All the Chofter games");
+  link.title = say("All the Chofter games");
+  link.setAttribute("aria-label", say("All the Chofter games"));
   const img = document.createElement("img");
   img.src = chofterUrl;
   img.alt = "";

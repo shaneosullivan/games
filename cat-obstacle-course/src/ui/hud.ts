@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import {ProgressBar} from "../../../shared/progressBar";
 import {LIVES} from "../config";
 
@@ -11,7 +12,7 @@ export class Hud {
   private readonly sign = document.createElement("div");
   private readonly treats = document.createElement("div");
   private readonly bar = new ProgressBar({
-    label: "Dinner",
+    label: t("Dinner"),
     width: 150,
     fillColour: "#f4913a",
     doneColour: "#6dbb63",
@@ -46,7 +47,7 @@ export class Hud {
     host.prepend(this.night, this.webbed, this.dark);
     // Quiet at one end, and somebody awake at the other.
     this.noise.className = "noise hidden";
-    this.noise.setAttribute("aria-label", "How much noise you are making");
+    this.noise.setAttribute("aria-label", t("How much noise you are making"));
     const track = document.createElement("div");
     track.append(this.loud);
     this.noise.append("😴", track, "😳");
@@ -105,7 +106,7 @@ export class Hud {
   /** In the maze, what is left to eat matters more than what was caught on the
    *  way there. */
   setMaze(left: number, score: number): void {
-    const text = `🍪 ${left} left   ⭐ ${score}`;
+    const text = `🍪 ${t("{} left", left)}   ⭐ ${score}`;
     if (this.treats.textContent !== text) {
       this.treats.textContent = text;
     }
@@ -130,17 +131,18 @@ export class Hud {
 
   /** The lost ones stay as gaps, so that you can count them. */
   setLives(lives: number): void {
-    this.hearts.setAttribute("aria-label", `${lives} lives left`);
+    this.hearts.setAttribute("aria-label", t("{} lives left", lives));
     [...this.hearts.children].forEach((heart, i) => {
       heart.classList.toggle("lost", i < LIVES - lives);
     });
   }
 
+  /** Both in English: this is where they are put into Korean. */
   say(title: string, words: string): void {
     const b = document.createElement("b");
-    b.textContent = title;
+    b.textContent = t(title);
     const span = document.createElement("span");
-    span.textContent = words;
+    span.textContent = t(words);
     this.sign.replaceChildren(b, span);
     this.sign.classList.remove("hidden");
     this.signLeft = SIGN_FOR;

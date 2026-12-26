@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import {ProgressBar} from "../../../shared/progressBar";
 
 /**
@@ -22,7 +23,7 @@ export class Hud {
     this.root.className = "hud";
 
     this.bar = new ProgressBar({
-      label: "Reef",
+      label: t("Reef"),
       width: 180,
       fillColour: "#4fd0e0",
       doneColour: "#8fe36b",

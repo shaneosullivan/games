@@ -1,3 +1,4 @@
+import {t as words} from "./words";
 import {installProbe, probeHelp, probeReport, showReport} from "./probe";
 
 /**
@@ -314,10 +315,10 @@ function createBanner(host: HTMLElement, onTake: () => void): {show(): void} {
   const banner = document.createElement("button");
   banner.type = "button";
   banner.className = "update-banner ui-interactive hidden";
-  banner.innerHTML = "<b>A new version is ready</b><span>Tap to update</span>";
+  banner.innerHTML = `<b>${words("A new version is ready")}</b><span>${words("Tap to update")}</span>`;
   banner.addEventListener("click", () => {
     banner.classList.add("taken");
-    banner.querySelector("span")!.textContent = "Updating…";
+    banner.querySelector("span")!.textContent = words("Updating…");
     onTake();
   });
   host.appendChild(banner);

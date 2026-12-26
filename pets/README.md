@@ -44,8 +44,9 @@ gallery in the repo root.
 - **Tap a thing to wear** and it goes on where it belongs. **Drag it** and it
   goes wherever you drop it: a crown on a tail, a collar round a leg. Drag it
   off the dog to take it off. The dots change its colour.
-- **Drag beside the dog** to turn it round and look from higher or lower. Pinch
-  to go closer, or use the round buttons.
+- **Drag beside the dog** to turn it round and look from higher or lower, all the
+  way up to straight down on its back. Pinch to go closer, or use the round
+  buttons.
 - **Share**, under a photograph, puts the picture and the dog itself where a link
   can find them, and shows the page the link goes to: the dog going round on a
   table, the photograph, and a button that copies the link. The dog can be given

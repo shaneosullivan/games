@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import {ENVIRONMENTS} from "../config";
 import {outline} from "../track/outline";
 import {rate, RATING_NAMES} from "../track/rating";
@@ -78,7 +79,7 @@ export function ratingBadge(spec: TrackSpec): HTMLElement {
   const badge = document.createElement("span");
   badge.className = "rating";
   badge.dataset.rating = rating;
-  badge.textContent = RATING_NAMES[rating];
+  badge.textContent = say(RATING_NAMES[rating]);
   return badge;
 }
 

@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 /**
  * The one modal in the game: the track's own JSON, for handing to somebody.
  *
@@ -27,17 +28,17 @@ export function showJson(host: HTMLElement, title: string, json: string): void {
   const copy = document.createElement("button");
   copy.type = "button";
   copy.className = "chip strong";
-  copy.textContent = "Copy to clipboard";
+  copy.textContent = say("Copy to clipboard");
   copy.addEventListener("click", () => {
     void copyText(area).then(ok => {
-      copy.textContent = ok ? "Copied!" : "Press and hold to copy";
+      copy.textContent = ok ? say("Copied!") : say("Press and hold to copy");
     });
   });
 
   const close = document.createElement("button");
   close.type = "button";
   close.className = "chip";
-  close.textContent = "Close";
+  close.textContent = say("Close");
   close.addEventListener("click", () => back.remove());
 
   row.append(copy, close);

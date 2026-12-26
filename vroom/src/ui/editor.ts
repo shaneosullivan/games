@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import * as THREE from "three";
 import {EDITOR, ENVIRONMENTS, ITEM, RACE, TRACK} from "../config";
 import type {Environment} from "../config";
@@ -92,7 +93,7 @@ export class Editor {
   ) {
     this.root.className = "screen editor";
     this.id = existing?.id ?? newId();
-    this.startName = existing?.name ?? "My Track";
+    this.startName = existing?.name ?? say("My Track");
     if (existing) {
       this.shape = existing.shape.map(p => ({...p}));
       this.items = existing.items.map(i => ({...i}));
@@ -129,20 +130,20 @@ export class Editor {
     const bar = document.createElement("header");
     bar.className = "editor-bar";
 
-    const back = chip("◀ Tracks", "ghost");
+    const back = chip(say("◀ Tracks"), "ghost");
     back.addEventListener("click", () => this.handlers.onCancel());
 
     this.nameField.className = "name-field";
     this.nameField.type = "text";
     this.nameField.maxLength = 24;
-    // Its own name, if it has one. It was always "My Track", which nobody
+    // Its own name, if it has one. It was always say("My Track"), which nobody
     // noticed while saving was a button — and would have renamed every track
     // the moment it was opened once saving happened by itself.
     this.nameField.value = this.startName;
     this.nameField.addEventListener("input", () => this.keep());
-    this.nameField.setAttribute("aria-label", "Track name");
+    this.nameField.setAttribute("aria-label", say("Track name"));
 
-    const redraw = chip("Draw again", "ghost");
+    const redraw = chip(say("Draw again"), "ghost");
     redraw.addEventListener("click", () => {
       this.shape = [];
       this.items = [];
@@ -151,7 +152,7 @@ export class Editor {
       this.tool = null;
       this.paint();
       this.showRating();
-      this.tell("Draw a loop with your finger.");
+      this.tell(say("Draw a loop with your finger."));
       this.markTools();
     });
 
@@ -172,12 +173,12 @@ export class Editor {
       b.type = "button";
       b.className = "tool";
       b.dataset.tool = t.tool;
-      b.title = t.hint;
+      b.title = say(t.hint);
       const icon = document.createElement("span");
       icon.className = "tool-icon";
       icon.textContent = t.icon;
       const label = document.createElement("span");
-      label.textContent = t.label;
+      label.textContent = say(t.label);
       b.append(icon, label);
       b.addEventListener("click", () => this.pick(t.tool));
       // Drag and drop as well as tap-then-tap. The plan asks for dragging, and
@@ -200,12 +201,12 @@ export class Editor {
     fewer.type = "button";
     fewer.className = "step";
     fewer.textContent = "−";
-    fewer.setAttribute("aria-label", "Fewer laps");
+    fewer.setAttribute("aria-label", say("Fewer laps"));
     const more = document.createElement("button");
     more.type = "button";
     more.className = "step";
     more.textContent = "+";
-    more.setAttribute("aria-label", "More laps");
+    more.setAttribute("aria-label", say("More laps"));
     fewer.addEventListener("click", () => this.setLaps(this.laps - 1));
     more.addEventListener("click", () => this.setLaps(this.laps + 1));
     this.lapsField.className = "stepper-value";
@@ -224,7 +225,7 @@ export class Editor {
       b.type = "button";
       b.className = "env";
       b.dataset.env = key;
-      b.textContent = ENVIRONMENTS[key].name;
+      b.textContent = say(ENVIRONMENTS[key].name);
       b.style.background = hex(ENVIRONMENTS[key].ground);
       b.style.color = readable(ENVIRONMENTS[key].ground);
       b.addEventListener("click", () => {
@@ -238,7 +239,7 @@ export class Editor {
 
     const foot = document.createElement("footer");
     foot.className = "editor-bar";
-    const test = chip("Test drive", "ghost");
+    const test = chip(say("Test drive"), "ghost");
     test.addEventListener("click", () => {
       const spec = this.finish();
       if (spec) {
@@ -247,18 +248,18 @@ export class Editor {
     });
     // Everything is kept as it is made, so this is not a save any more — it
     // is the way back to the list with the track on it.
-    const save = chip("Done", "strong");
+    const save = chip(say("Done"), "strong");
     save.addEventListener("click", () => {
       const spec = this.finish();
       if (spec) {
         this.handlers.onSave(spec);
       }
     });
-    const send = chip("Export", "ghost");
+    const send = chip(say("Export"), "ghost");
     send.addEventListener("click", () => {
       const spec = this.finish();
       if (spec) {
-        showJson(this.root, "Your track", JSON.stringify(spec, null, 2));
+        showJson(this.root, say("Your track"), JSON.stringify(spec, null, 2));
       }
     });
     foot.append(test, send, save);
@@ -272,12 +273,12 @@ export class Editor {
 
     this.markEnvs();
     this.setLaps(this.laps);
-    this.tell("Draw a loop with your finger.");
+    this.tell(say("Draw a loop with your finger."));
   }
 
   private pick(tool: Tool): void {
     if (!this.curve) {
-      this.tell("Draw the track first, then you can put things on it.");
+      this.tell(say("Draw the track first, then you can put things on it."));
       return;
     }
     this.tool = this.tool === tool ? null : tool;
@@ -285,8 +286,8 @@ export class Editor {
     const found = TOOLS.find(t => t.tool === this.tool);
     this.tell(
       found
-        ? `${found.hint} Tap the track.`
-        : "Pick something to put on the track.",
+        ? say("{} Tap the track.", say(found.hint))
+        : say("Pick something to put on the track."),
     );
   }
 
@@ -304,13 +305,13 @@ export class Editor {
   }
 
   private tell(text: string): void {
-    this.says.textContent = text;
+    this.says.textContent = say(text);
   }
 
   private setLaps(laps: number): void {
     this.laps = Math.max(1, Math.min(RACE.maxLaps, laps));
     this.lapsField.textContent =
-      this.laps === 1 ? "1 lap" : `${this.laps} laps`;
+      this.laps === 1 ? say("1 lap") : say("{} laps", this.laps);
     this.showRating();
     this.keep();
   }
@@ -319,7 +320,7 @@ export class Editor {
    * The rating, from the track as it stands.
    *
    * Blank until there is a track to rate: a rating on an empty field would be
-   * a number about nothing, and "Easy" is exactly the wrong first impression
+   * a number about nothing, and say("Easy") is exactly the wrong first impression
    * to give a child who has not drawn anything yet.
    */
   private showRating(): void {
@@ -330,7 +331,7 @@ export class Editor {
       return;
     }
     const r = rate(spec);
-    this.ratingChip.textContent = RATING_NAMES[r];
+    this.ratingChip.textContent = say(RATING_NAMES[r]);
     this.ratingChip.dataset.rating = r;
   }
 
@@ -372,13 +373,13 @@ export class Editor {
     this.stroke = [];
 
     if (drawn.length < EDITOR.minCorners) {
-      this.tell("That was a bit short — draw a big loop.");
+      this.tell(say("That was a bit short — draw a big loop."));
       this.paint();
       return;
     }
     const span = spanOf(drawn);
     if (span < EDITOR.reach * 2 * EDITOR.minSpan) {
-      this.tell("A bit bigger — fill more of the field.");
+      this.tell(say("A bit bigger — fill more of the field."));
       this.paint();
       return;
     }
@@ -388,7 +389,7 @@ export class Editor {
     this.startAt = 0;
     this.rebuild();
     this.showRating();
-    this.tell("Now drag the start line and anything else onto the track.");
+    this.tell(say("Now drag the start line and anything else onto the track."));
     this.markTools();
     this.keep();
   };
@@ -449,7 +450,7 @@ export class Editor {
   private drop(tool: Tool, x: number, z: number): void {
     const found = this.onCircuit(x, z);
     if (found.distance > TRACK.half + TRACK.grass) {
-      this.tell("That is off the track — drop it on the road.");
+      this.tell(say("That is off the track — drop it on the road."));
       return;
     }
 
@@ -459,11 +460,11 @@ export class Editor {
       );
       if (near >= 0) {
         this.items.splice(near, 1);
-        this.tell("Gone.");
+        this.tell(say("Gone."));
         this.showRating();
         this.keep();
       } else {
-        this.tell("Nothing there to rub out.");
+        this.tell(say("Nothing there to rub out."));
       }
       this.paint();
       return;
@@ -473,7 +474,7 @@ export class Editor {
       // Max one, and it is not an item at all: the start line is where the
       // circuit begins, so it is the track's own startAt.
       this.startAt = found.t;
-      this.tell("That is the start and the finish.");
+      this.tell(say("That is the start and the finish."));
       this.paint();
       this.keep();
       return;
@@ -485,14 +486,16 @@ export class Editor {
     const across = Math.max(-room, Math.min(room, found.across));
 
     if (this.items.some(it => this.gap(it, found.t, across) < ITEM.minGap)) {
-      this.tell("Too close to the last one.");
+      this.tell(say("Too close to the last one."));
       return;
     }
 
     this.items.push({kind: tool, t: found.t, across});
     this.showRating();
     this.keep();
-    this.tell(`${ITEM_NAMES[tool]} down. Put on as many as you like.`);
+    this.tell(
+      say("{} down. Put on as many as you like.", say(ITEM_NAMES[tool])),
+    );
     this.paint();
   }
 
@@ -680,7 +683,7 @@ export class Editor {
     return {
       version: SPEC_VERSION,
       id: this.id,
-      name: this.nameField.value.trim() || "My Track",
+      name: this.nameField.value.trim() || say("My Track"),
       environment: this.environment,
       laps: this.laps,
       shape: this.shape.map(p => ({
@@ -716,7 +719,7 @@ export class Editor {
   private finish(): TrackSpec | null {
     const spec = this.compose();
     if (!spec) {
-      this.tell("Draw a loop first.");
+      this.tell(say("Draw a loop first."));
     }
     return spec;
   }

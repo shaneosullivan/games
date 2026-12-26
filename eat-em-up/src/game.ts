@@ -1,3 +1,4 @@
+import {t} from "./core/words";
 import {tapAnyway} from "../../shared/tapAnyway";
 import * as THREE from "three";
 import {
@@ -142,18 +143,28 @@ export class Game {
 
     this.intro = new Overlay(
       ui,
-      "Eat em up",
-      "You are a hungry caterpillar. Crawl around the forest — up the trees and over the rocks — eating leaves, flowers, berries, fruit and mushrooms. Eat enough of everything and you will turn into a butterfly!",
-      "Start eating",
+      t("Eat em up"),
+      t(
+        "You are a hungry caterpillar. Crawl around the forest — up the trees and over the rocks — eating leaves, flowers, berries, fruit and mushrooms. Eat enough of everything and you will turn into a butterfly!",
+      ),
+      t("Start eating"),
       () => this.begin(),
     );
-    this.win = new Overlay(ui, "You are a butterfly!", "", "Fly away!", () =>
-      this.beginFlying(),
+    this.win = new Overlay(
+      ui,
+      t("You are a butterfly!"),
+      "",
+      t("Fly away!"),
+      () => this.beginFlying(),
     );
     this.win.hide();
 
-    this.caught = new Overlay(ui, "The crow got you!", "", "Try again", () =>
-      window.location.reload(),
+    this.caught = new Overlay(
+      ui,
+      t("The crow got you!"),
+      "",
+      t("Try again"),
+      () => window.location.reload(),
     );
     this.caught.hide();
 
@@ -163,7 +174,7 @@ export class Game {
     // game, and it costs a child nothing.
     this.playAgain = document.createElement("button");
     this.playAgain.className = "play-again ui-interactive hidden";
-    this.playAgain.textContent = "Play again";
+    this.playAgain.textContent = t("Play again");
     this.playAgain.addEventListener("click", () => window.location.reload());
     ui.appendChild(this.playAgain);
 
@@ -183,8 +194,8 @@ export class Game {
     home.className = "icon-button ui-interactive";
     home.href = "../../";
     home.textContent = "🏠";
-    home.title = "Chofter Games";
-    home.setAttribute("aria-label", "Back to Chofter Games");
+    home.title = t("Chofter Games");
+    home.setAttribute("aria-label", t("Back to Chofter Games"));
     tapAnyway(home);
     corner.appendChild(home);
 
@@ -471,8 +482,12 @@ export class Game {
     const bare = this.food.remaining("grass") / CLEARING.tufts;
     this.caught.setBody(
       bare < CROW.hideNeedsGrass
-        ? "You had eaten nearly all the grass, so there was nowhere left to hide. It grows back — leave some of the meadow standing next time."
-        : "The crow was looking for you and you were out in the open. When one comes over, run for the long grass!",
+        ? t(
+            "You had eaten nearly all the grass, so there was nowhere left to hide. It grows back — leave some of the meadow standing next time.",
+          )
+        : t(
+            "The crow was looking for you and you were out in the open. When one comes over, run for the long grass!",
+          ),
     );
     this.caught.show();
   }
@@ -530,11 +545,17 @@ export class Game {
 
   private showWin(): void {
     this.win.setBody(
-      `You ate ${this.food.total} things — ${this.food.eaten.leaf} leaves, ` +
-        `${this.food.eaten.flower} flowers, ${this.food.eaten.berry} berries, ` +
-        `${this.food.eaten.fruit} fruits and ${this.food.eaten.grass} tufts of ` +
-        `grass. Now go and fly wherever you like — drag to fly, and use the ` +
-        `slider to go up and down.`,
+      t(
+        t(
+          "You ate {} things — {} leaves, {} flowers, {} berries, {} fruits and {} tufts of grass. Now go and fly wherever you like — drag to fly, and use the slider to go up and down.",
+        ),
+        this.food.total,
+        this.food.eaten.leaf,
+        this.food.eaten.flower,
+        this.food.eaten.berry,
+        this.food.eaten.fruit,
+        this.food.eaten.grass,
+      ),
     );
     this.win.show();
   }

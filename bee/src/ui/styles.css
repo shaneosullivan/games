@@ -1857,3 +1857,23 @@ body {
     width 180ms ease-out,
     background 240ms linear;
 }
+
+/* The names on the map in Korean, over the English ones that are painted on. */
+.map-names {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.map-names rect {
+  fill: #e6d4b2;
+}
+
+.map-names text {
+  fill: #1c140b;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+}

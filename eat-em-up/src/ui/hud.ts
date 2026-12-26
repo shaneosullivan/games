@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import {FOOD_KINDS, FoodKind, GOAL} from "../config";
 import {ProgressBar} from "../../../shared/progressBar";
 
@@ -23,7 +24,7 @@ export class Hud {
     this.root.className = "hud";
 
     this.bar = new ProgressBar({
-      label: "Butterfly",
+      label: t("Butterfly"),
       // Wider than the shared default: this is the whole readout of the game
       // rather than a second meter tucked under another one, and it is being
       // read across a room on an iPad on a child's knee.

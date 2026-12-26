@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import chofterUrl from "../assets/chofter.png";
 import {ENVIRONMENTS} from "../config";
 import {BUILT_INS, TrackSpec} from "../track/spec";
@@ -48,7 +49,9 @@ export class Together {
     const head = document.createElement("header");
     head.className = "menu-head";
     const title = document.createElement("h1");
-    title.textContent = this.picking ? "Pick the track" : "Race a friend";
+    title.textContent = this.picking
+      ? say("Pick the track")
+      : say("Race a friend");
     head.append(homeLink(), title);
 
     const body = document.createElement("div");
@@ -64,7 +67,7 @@ export class Together {
     const back = document.createElement("button");
     back.type = "button";
     back.className = "chip ghost";
-    back.textContent = "Back";
+    back.textContent = say("Back");
     back.addEventListener("click", () => {
       if (this.picking) {
         this.picking = false;
@@ -81,23 +84,29 @@ export class Together {
   private drawChoices(body: HTMLElement): void {
     const says = document.createElement("p");
     says.className = "together-says";
-    says.textContent = "Both iPads need to be on the same wi-fi.";
+    says.textContent = say("Both iPads need to be on the same wi-fi.");
     body.appendChild(says);
 
     body.appendChild(
-      choice("🏁", "Choose a track", "You put the race on", () => {
+      choice("🏁", say("Choose a track"), say("You put the race on"), () => {
         this.picking = true;
         this.draw();
       }),
     );
     body.appendChild(
-      choice("⌨️", "Enter a code", "Type the letters they read out", () =>
-        this.handlers.onType(),
+      choice(
+        "⌨️",
+        say("Enter a code"),
+        say("Type the letters they read out"),
+        () => this.handlers.onType(),
       ),
     );
     body.appendChild(
-      choice("📷", "Scan a QR code", "Point at the other screen", () =>
-        this.handlers.onScan(),
+      choice(
+        "📷",
+        say("Scan a QR code"),
+        say("Point at the other screen"),
+        () => this.handlers.onScan(),
       ),
     );
   }
@@ -112,13 +121,15 @@ export class Together {
       const words = document.createElement("div");
       words.className = "track-words";
       const name = document.createElement("strong");
-      name.textContent = spec.name;
+      name.textContent = say(spec.name);
       const sub = document.createElement("span");
-      const bits: Array<string> = [ENVIRONMENTS[spec.environment].name];
-      bits.push(spec.laps === 1 ? "1 lap" : `${spec.laps} laps`);
+      const bits: Array<string> = [say(ENVIRONMENTS[spec.environment].name)];
+      bits.push(spec.laps === 1 ? say("1 lap") : say("{} laps", spec.laps));
       if (spec.items.length > 0) {
         bits.push(
-          `${spec.items.length} ${spec.items.length === 1 ? "thing" : "things"} on it`,
+          spec.items.length === 1
+            ? say("1 thing on it")
+            : say("{} things on it", spec.items.length),
         );
       }
       sub.textContent = bits.join(" · ");
@@ -164,8 +175,8 @@ function homeLink(): HTMLAnchorElement {
   const link = document.createElement("a");
   link.className = "home-link";
   link.href = "../../";
-  link.title = "All the Chofter games";
-  link.setAttribute("aria-label", "All the Chofter games");
+  link.title = say("All the Chofter games");
+  link.setAttribute("aria-label", say("All the Chofter games"));
   const img = document.createElement("img");
   img.src = chofterUrl;
   img.alt = "";

@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import {MAP_DRAW} from "../config";
 import {onTap} from "../core/tap";
 import mapUrl from "../assets/cave/map.png";
@@ -42,11 +43,12 @@ export function createMapDraw(
   root.appendChild(card);
 
   const title = document.createElement("h2");
-  title.textContent = "Draw the map!";
+  title.textContent = t("Draw the map!");
   const hint = document.createElement("p");
   hint.className = "mapdraw-hint";
-  hint.textContent =
-    "Trace over the faint path so the other bees know the way through the cave.";
+  hint.textContent = t(
+    "Trace over the faint path so the other bees know the way through the cave.",
+  );
   card.append(title, hint);
 
   // ---- the progress bar ---------------------------------------------------
@@ -89,7 +91,7 @@ export function createMapDraw(
   penIcon.className = "mapdraw-tool-icon";
   penIcon.src = markerUrl;
   penIcon.alt = "";
-  penButton.append(penIcon, document.createTextNode("Pen"));
+  penButton.append(penIcon, document.createTextNode(t("Pen")));
   const eraserButton = document.createElement("button");
   eraserButton.type = "button";
   eraserButton.className = "mapdraw-tool";
@@ -99,7 +101,7 @@ export function createMapDraw(
   eraserIcon.className = "mapdraw-tool-icon";
   eraserIcon.src = eraserUrl;
   eraserIcon.alt = "";
-  eraserButton.append(eraserIcon, document.createTextNode("Eraser"));
+  eraserButton.append(eraserIcon, document.createTextNode(t("Eraser")));
   tools.append(penButton, eraserButton);
   card.appendChild(tools);
 
@@ -107,10 +109,10 @@ export function createMapDraw(
   const done = document.createElement("div");
   done.className = "mapdraw-done hidden";
   const doneText = document.createElement("p");
-  doneText.textContent = "That's the way out! The others can follow that.";
+  doneText.textContent = t("That's the way out! The others can follow that.");
   const doneButton = document.createElement("button");
   doneButton.type = "button";
-  doneButton.textContent = "Call the babies";
+  doneButton.textContent = t("Call the babies");
   onTap(doneButton, () => {
     onSolved();
   });
@@ -225,9 +227,11 @@ export function createMapDraw(
     const redWidth = wrongShare * squeeze;
     good.style.width = `${greenWidth}%`;
     bad.style.width = `${redWidth}%`;
-    readout.textContent = `${Math.round(rightShare)}% of the way drawn${
-      wrongShare >= 1 ? ` · ${Math.round(wrongShare)}% off the path` : ""
-    }`;
+    readout.textContent =
+      t("{}% of the way drawn", Math.round(rightShare)) +
+      (wrongShare >= 1
+        ? ` · ${t("{}% off the path", Math.round(wrongShare))}`
+        : "");
 
     if (
       !solved &&
@@ -389,7 +393,7 @@ export function createMapDraw(
       hideCursor();
       good.style.width = "0%";
       bad.style.width = "0%";
-      readout.textContent = "Nothing drawn yet";
+      readout.textContent = t("Nothing drawn yet");
       root.classList.remove("hidden");
     },
     hide() {

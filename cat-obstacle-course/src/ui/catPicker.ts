@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import {BREEDS, type Breed} from "../cat/breeds";
 
 /**
@@ -21,16 +22,17 @@ export class CatPicker {
     const top = document.createElement("div");
     top.className = "picker-title";
     const h = document.createElement("h1");
-    h.textContent = "Complicated Course 🐈‍⬛";
+    h.textContent = t("Complicated Course 🐈‍⬛");
     const p = document.createElement("p");
-    p.textContent =
-      "It's dinner time! Run, jump and climb to your bowl, all the way over on the other side of the house.";
+    p.textContent = t(
+      "It's dinner time! Run, jump and climb to your bowl, all the way over on the other side of the house.",
+    );
     top.append(h, p);
 
     const bottom = document.createElement("div");
     bottom.className = "picker-panel";
     const ask = document.createElement("h2");
-    ask.textContent = "Which cat will you be?";
+    ask.textContent = t("Which cat will you be?");
     const row = document.createElement("div");
     row.className = "picker-cats";
     for (const breed of BREEDS) {
@@ -38,7 +40,7 @@ export class CatPicker {
       button.className = "cat-card ui-interactive";
       button.innerHTML = portrait(breed);
       const name = document.createElement("span");
-      name.textContent = breed.name;
+      name.textContent = t(breed.name);
       button.append(name);
       button.addEventListener("click", () => {
         this.mark(breed);
@@ -49,7 +51,7 @@ export class CatPicker {
     }
     const go = document.createElement("button");
     go.className = "big-button ui-interactive";
-    go.textContent = "Let's go!";
+    go.textContent = t("Let's go!");
     go.addEventListener("click", onStart);
     bottom.append(ask, row, go);
 

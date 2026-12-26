@@ -1,3 +1,4 @@
+import {t} from "../core/words";
 import * as THREE from "three";
 import {BEAR, CAMERA, COTTAGE, DANCE, FLIGHT, WORLD} from "../config";
 import {DanceMat} from "../entities/danceMat";
@@ -551,7 +552,7 @@ export class CottageLevel implements Level {
     if (!passed) {
       // No failing in this game — just go again, with a fresh pattern.
       const scored = this.mat ? Math.round(this.mat.ratio * 100) : 0;
-      ctx.hud.setObjective(`${scored}% — so close! Let's try that again`);
+      ctx.hud.setObjective(t("{}% — so close! Let's try that again", scored));
       this.phase = "arriving";
       // Skip the fly-in; she's already on the mat.
       this.phaseTime = 1.8;

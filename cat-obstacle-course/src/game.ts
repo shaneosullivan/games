@@ -1,3 +1,4 @@
+import {t as words} from "./core/words";
 import {tapAnyway} from "../../shared/tapAnyway";
 import * as THREE from "three";
 import {
@@ -405,7 +406,7 @@ export class Game {
     // After the stick, which has first call on any finger.
     this.around = new LookAround();
     this.jumpButton = new TouchButton(ui, {
-      label: "Jump",
+      label: words("Jump"),
       reach: THUMB.reach,
       onPress: () => this.jump(),
     });
@@ -431,23 +432,25 @@ export class Game {
       () => this.begin(),
     );
     const change = {
-      label: "Be a different cat",
+      label: words("Be a different cat"),
       onPress: () => this.choose(),
     };
     this.finish = new Overlay(
       ui,
       "",
       "",
-      "Play again",
+      words("Play again"),
       () => this.begin(),
       change,
     );
     this.finish.hide();
     this.over = new Overlay(
       ui,
-      "Oh no! That was nine!",
-      "All nine lives are gone. Never mind: a cat always gets nine more.",
-      "Start again",
+      words("Oh no! That was nine!"),
+      words(
+        "All nine lives are gone. Never mind: a cat always gets nine more.",
+      ),
+      words("Start again"),
       () => this.begin(),
       change,
     );
@@ -459,7 +462,7 @@ export class Game {
     homeLink.className = "icon-button ui-interactive";
     homeLink.href = "../../";
     homeLink.textContent = "🏠";
-    homeLink.setAttribute("aria-label", "All the games");
+    homeLink.setAttribute("aria-label", words("All the games"));
     const sound = new SoundButton({
       className: "ui-interactive",
       onToggle: muted => this.sounds.setMuted(muted),
@@ -1374,7 +1377,10 @@ export class Game {
     }
     if (left !== this.counted) {
       this.counted = left;
-      this.hud.say("Stuck in a spider web!", `Wriggle, wriggle! ${left}`);
+      this.hud.say(
+        "Stuck in a spider web!",
+        words("Wriggle, wriggle! {}", left),
+      );
     }
     // In bursts, with a breath between.
     const effort = Math.max(0, Math.sin(t * 3.1));
@@ -1392,7 +1398,10 @@ export class Game {
       gravity: 3,
     });
     if (left > 0) {
-      this.hud.say("Pop!", left === 1 ? "One to go!" : `${left} to go!`);
+      this.hud.say(
+        "Pop!",
+        left === 1 ? "One to go!" : words("{} to go!", left),
+      );
       return;
     }
     this.sounds.treat(4);
@@ -1557,11 +1566,16 @@ export class Game {
       this.aim(this.eye, this.look);
       cat.position.copy(this.hopFrom);
       this.room = ROOMS.findIndex(r => land.d < r.d1);
-      const where = ROOMS[this.room].name
-        .replace("The", "the")
-        .replace("!", "");
-      const on = where.includes("stairs") ? "on" : "in";
-      hud.say("A secret passage!", `You popped out ${on} ${where}!`);
+      const {name} = ROOMS[this.room];
+      hud.say(
+        "A secret passage!",
+        words(
+          name.includes("stairs")
+            ? "You popped out on {}!"
+            : "You popped out in {}!",
+          words(name).replace("The", "the").replace("!", ""),
+        ),
+      );
     }
     const share = Math.min(1, (t - enter - dark) / leave);
     cat.hop(this.hopFrom, scratch, arc, share, facing);
@@ -1854,11 +1868,19 @@ export class Game {
       const {got, total} = this.treats;
       const mice = this.mice;
       const all = got === total && mice.got === mice.total;
-      this.finish.setTitle(all ? "Purrfect!" : "Yum! Dinner!");
+      this.finish.setTitle(words(all ? "Purrfect!" : "Yum! Dinner!"));
       this.finish.setBody(
         all
-          ? `Every fishy treat and every single mouse. What a clever cat!`
-          : `You found ${got} of the ${total} fishy treats and caught ${mice.got} of the ${mice.total} mice. Can you get them all?`,
+          ? words(
+              "Every fishy treat and every single mouse. What a clever cat!",
+            )
+          : words(
+              "You found {} of the {} fishy treats and caught {} of the {} mice. Can you get them all?",
+              got,
+              total,
+              mice.got,
+              mice.total,
+            ),
       );
       this.finish.show();
       this.sounds.meow(0.9);

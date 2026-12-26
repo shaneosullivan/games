@@ -1,3 +1,4 @@
+import {t as say} from "./core/words";
 import * as THREE from "three";
 import {
   BUMP,
@@ -227,13 +228,17 @@ export class Game {
 
     this.intro = new Overlay(
       ui,
-      spec.name,
+      say(spec.name),
       introWords(spec.laps),
-      "Lights out",
+      say("Lights out"),
       () => this.begin(),
     );
-    this.done = new Overlay(ui, "Chequered flag!", "", "Race again", () =>
-      this.onAgain(),
+    this.done = new Overlay(
+      ui,
+      say("Chequered flag!"),
+      "",
+      say("Race again"),
+      () => this.onAgain(),
     );
     this.done.hide();
     // Racing another child, the lobby *was* the start card: the flag is the
@@ -251,15 +256,15 @@ export class Game {
     home.className = "icon-button ui-interactive";
     home.href = "../../";
     home.textContent = "🏠";
-    home.title = "Chofter Games";
-    home.setAttribute("aria-label", "Back to Chofter Games");
+    home.title = say("Chofter Games");
+    home.setAttribute("aria-label", say("Back to Chofter Games"));
     corner.appendChild(home);
     const tracks = document.createElement("button");
     tracks.className = "icon-button ui-interactive";
     tracks.type = "button";
     tracks.textContent = "🏁";
-    tracks.title = "Choose a track";
-    tracks.setAttribute("aria-label", "Choose a track");
+    tracks.title = say("Choose a track");
+    tracks.setAttribute("aria-label", say("Choose a track"));
     tracks.addEventListener("click", () => this.onExit());
     corner.appendChild(tracks);
     const sound = new SoundButton({
@@ -295,7 +300,7 @@ export class Game {
     // there tomorrow.
     const rng = new Rng(SCENERY.seed);
 
-    report(0.05, "Laying the road\u2026");
+    report(0.05, say("Laying the road…"));
     await frame();
     this.laps = spec.laps;
     this.track = new Track(spec);
@@ -305,7 +310,7 @@ export class Game {
     if (this.gone) {
       return;
     }
-    report(0.25, "Rolling out the cars\u2026");
+    report(0.25, say("Rolling out the cars…"));
     // The cow's model, if anybody in the race could be a cow — which is
     // anybody, since the rivals are dealt at random. It started loading when
     // the game did, so this is usually already done.
@@ -379,7 +384,7 @@ export class Game {
     if (this.gone) {
       return;
     }
-    report(0.45, "Building the scenery\u2026");
+    report(0.45, say("Building the scenery…"));
     await frame();
     this.scenery = new Scenery(rng, this.track, palette);
     this.fades = [
@@ -391,7 +396,7 @@ export class Game {
     if (this.gone) {
       return;
     }
-    report(0.65, "Putting it all together\u2026");
+    report(0.65, say("Putting it all together…"));
     await frame();
     this.stage.scene.add(this.track.group);
     this.stage.scene.add(this.scenery.group);
@@ -434,7 +439,7 @@ export class Game {
     if (this.gone) {
       return;
     }
-    report(0.9, "Nearly there\u2026");
+    report(0.9, say("Nearly there…"));
     // And a few real frames, because compiling is not the whole of it:
     // geometry and textures go to the card the first time they are drawn, and
     // the bloom pass has shaders of its own that compileAsync never sees.
@@ -446,7 +451,7 @@ export class Game {
     if (this.gone) {
       return;
     }
-    report(1, "Ready");
+    report(1, say("Ready"));
     this.loop = new GameLoop(this.update, this.render);
     this.loop.start();
     if (this.party) {
@@ -552,7 +557,7 @@ export class Game {
         // Still waiting for somebody's iPad to finish loading. The host is the
         // one counting its patience, so it is the one told about the wait.
         this.party.waiting(dt);
-        this.countdown.textContent = "Ready\u2026";
+        this.countdown.textContent = say("Ready…");
         this.countdown.classList.remove("go");
         return;
       }
@@ -572,7 +577,7 @@ export class Game {
       // longer, so a child watching the road rather than the number still
       // knows exactly when to push.
       this.engine.light(beat);
-      const word = beat >= 3 ? "Go!" : `${3 - beat}`;
+      const word = beat >= 3 ? say("Go!") : `${3 - beat}`;
       this.countdown.textContent = word;
       this.countdown.classList.toggle("go", beat >= 3);
       // Restarted rather than left running, so each number lands with its own
@@ -972,13 +977,31 @@ export class Game {
       this.stands.cheer(this.car.position);
     }
 
-    const round = this.laps === 1 ? "" : ` over ${this.laps} laps`;
-    this.done.setTitle(place === 1 ? "You won!" : "Chequered flag!");
+    const seconds = this.time.toFixed(1);
+    const went =
+      this.laps === 1
+        ? say("{} of {}, in {} seconds.", ordinal(place), this.cars, seconds)
+        : say(
+            "{} of {} over {} laps, in {} seconds.",
+            ordinal(place),
+            this.cars,
+            this.laps,
+            seconds,
+          );
+    this.done.setTitle(place === 1 ? say("You won!") : say("Chequered flag!"));
     this.done.setBody(
-      `${ordinal(place)} of ${this.cars}${round}, in ${this.time.toFixed(1)} seconds.` +
-        (clean
-          ? " And you never once touched the wall."
-          : ` You hit the wall ${this.knocks === 1 ? "once" : `${this.knocks} times`} — the long way round the outside is usually the quick way.`),
+      `${went} ${
+        clean
+          ? say("And you never once touched the wall.")
+          : this.knocks === 1
+            ? say(
+                "You hit the wall once — the long way round the outside is usually the quick way.",
+              )
+            : say(
+                "You hit the wall {} times — the long way round the outside is usually the quick way.",
+                this.knocks,
+              )
+      }`,
     );
     if (this.party) {
       // Racing the same circuit twice in a row is what a child does on their
@@ -991,8 +1014,8 @@ export class Game {
       // to pick — nobody else gets a button that would do nothing.
       this.done.setButton(
         this.party.isHost
-          ? "Pick another track"
-          : "The host picks the next one\u2026",
+          ? say("Pick another track")
+          : say("The host picks the next one…"),
         this.party.isHost,
       );
       this.tellPlaces();
@@ -1018,7 +1041,9 @@ export class Game {
     const waiting = party.size - party.places.length;
     if (waiting > 0) {
       lines.push(
-        waiting === 1 ? "one still out there" : `${waiting} still out there`,
+        waiting === 1
+          ? say("one still out there")
+          : say("{} still out there", waiting),
       );
     }
     this.done.setBody(lines.join("  \u00b7  "));
@@ -1247,10 +1272,11 @@ function frame(): Promise<void> {
  * screen. Short enough now to sit above the button on any screen.
  */
 function introWords(laps: number): string {
-  const race = laps === 1 ? "One lap." : `${laps} laps.`;
-  return (
-    "Put your finger down anywhere and push the way you want to go. " +
-    "On a computer, use the arrow keys. " +
-    `Watch out for the corners! ${race}`
-  );
+  const race = laps === 1 ? say("One lap.") : say("{} laps.", laps);
+  return [
+    say("Put your finger down anywhere and push the way you want to go."),
+    say("On a computer, use the arrow keys."),
+    say("Watch out for the corners!"),
+    race,
+  ].join(" ");
 }

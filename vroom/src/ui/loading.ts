@@ -1,3 +1,4 @@
+import {t as say} from "../core/words";
 import {ProgressBar} from "../../../shared/progressBar";
 
 /**
@@ -36,7 +37,7 @@ export class Loading {
     });
 
     this.says = document.createElement("p");
-    this.says.textContent = "Warming up…";
+    this.says.textContent = say("Warming up…");
 
     this.root.append(title, car, this.bar.root, this.says);
   }
@@ -45,7 +46,7 @@ export class Loading {
   set(done: number, what?: string): void {
     this.bar.set(Math.max(0, Math.min(1, done)));
     if (what) {
-      this.says.textContent = what;
+      this.says.textContent = say(what);
     }
   }
 

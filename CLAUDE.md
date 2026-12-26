@@ -23,6 +23,7 @@ shared/         the few things the games have in common. No build of its own.
   easeOff.ts        draws less when a tablet cannot keep up
   tapAnyway.ts      a button that works with a thumb already on the stick
   particles.ts      the instanced motes: pollen puffs and fireworks
+  words.ts          says it in Korean or English, as chosen on the front page
 api/            two Vercel functions, for sharing a dog from Pets. No deps: a
                 deploy installs nothing at the root. See site/README.md § Sharing
 site/           the gallery. Zero dependencies, no build step of its own.
@@ -44,6 +45,12 @@ exception, and something earns a place in it one of two ways:
   cone, its instance matrix and its discard all have to be right together, and
   a second copy is a second thing to get wrong — which is exactly what had
   happened: one game's copy had been fixed and the other's had not.
+
+`words.ts` is furniture of a kind: one language, chosen once by the flags on the
+front page, that every game has to read from the same place. Each game keeps its
+own Korean in `src/core/korean.ts`, by the English for it, and says everything a
+child can read through the `t()` in its `src/core/words.ts` (`say()` in Vroom).
+**New words on the screen need a line there**, or they come out in English.
 
 Anything else stays in the game that uses it, and adding to `shared/` means
 making one of those two arguments out loud.
