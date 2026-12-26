@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {SoundButton} from "../../shared/soundButton";
 import {
+  ALBUM,
   CAMERA,
   DYES,
   FUR,
@@ -12,6 +13,7 @@ import {
   type StationId,
   TOOL,
 } from "./config";
+import {Album} from "./core/album";
 import {Sounds} from "./core/sounds";
 import {type Breed, BREEDS} from "./dog/breeds";
 import {Dog} from "./dog/dog";
@@ -21,6 +23,7 @@ import {type Mote, Motes} from "./render/motes";
 import {Stage} from "./render/stage";
 import {Shop} from "./shop/shop";
 import {type ToolId, TOOLS} from "./tools";
+import {Gallery, saveButton} from "./ui/gallery";
 import {dyeCan, GLYPH, patternCan, TOOL_ICONS, wearIcon} from "./ui/icons";
 import {button, Panel} from "./ui/panel";
 
@@ -28,7 +31,6 @@ const V = THREE.Vector3;
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
-const PHOTOS = "pets.photos";
 const portraits = import.meta.glob<string>("./assets/dogs/*.webp", {
   eager: true,
   import: "default",
@@ -106,6 +108,11 @@ export class Game {
   private readonly ray = new THREE.Raycaster();
   private readonly cut = new THREE.Color();
 
+  private readonly album = new Album();
+  private readonly gallery = new Gallery(this.album, {
+    tap: () => this.sounds.pop(),
+    changed: () => this.hangPhotos(),
+  });
   private readonly panel: Panel;
   private readonly front = document.createElement("div");
   private readonly picker = document.createElement("div");
@@ -222,10 +229,21 @@ export class Game {
       GLYPH.home,
       () => this.choose(),
     );
-    corner.append(this.home, sound.root);
+    corner.append(
+      this.home,
+      sound.root,
+      button("round", "My dogs", GLYPH.gallery, () => this.visitGallery()),
+    );
 
-    ui.append(this.held, this.work, this.front, this.picker, corner);
-    this.hangPhotos();
+    ui.append(
+      this.held,
+      this.work,
+      this.front,
+      this.picker,
+      corner,
+      this.gallery.root,
+    );
+    this.album.ready.then(() => this.hangPhotos());
     this.listen(this.stage.renderer.domElement);
     window.addEventListener("resize", () => this.measure());
 
@@ -233,7 +251,8 @@ export class Game {
       requestAnimationFrame(tick);
       const dt = (now - this.then) / 1000;
       this.then = now;
-      if (this.running) {
+      // Nothing of the shop can be seen from the gallery.
+      if (this.running && !this.gallery.isOpen) {
         this.pace(dt);
         this.update(Math.min(0.05, dt));
         this.stage.render();
@@ -419,16 +438,14 @@ export class Game {
 
   // ---- photographs ---------------------------------------------------------
 
-  private album(): Array<string> {
-    try {
-      return JSON.parse(localStorage.getItem(PHOTOS) ?? "[]");
-    } catch {
-      return [];
-    }
+  private visitGallery(): void {
+    this.stop();
+    this.sounds.pop();
+    this.gallery.open();
   }
 
   private hangPhotos(): void {
-    this.shop.hang(this.album());
+    this.shop.hang(this.album.photos.map(p => p.small));
   }
 
   photograph(): void {
@@ -465,13 +482,8 @@ export class Game {
       );
       return c.toDataURL("image/jpeg", quality);
     };
-    const big = take(1024, 0.9);
-    try {
-      const album = [take(240, 0.8), ...this.album()].slice(0, 6);
-      localStorage.setItem(PHOTOS, JSON.stringify(album));
-    } catch {
-      // No room to keep it, or not allowed to. There is still the big one.
-    }
+    const big = take(ALBUM.big, 0.9);
+    this.album.add(dog.breed.name, take(ALBUM.small, 0.82), big);
     this.hangPhotos();
     this.showPhoto(big, dog.breed.name);
   }
@@ -496,17 +508,17 @@ export class Game {
       ),
       button("big quiet", "Keep going", "Keep going", done()),
     );
-    // Saving goes through the tablet's own share sheet, where there is one.
-    const bytes = Uint8Array.from(atob(src.split(",")[1]), c =>
-      c.charCodeAt(0),
+    row.append(
+      button(
+        "big quiet",
+        "See my dogs",
+        "My dogs",
+        done(() => this.visitGallery()),
+      ),
     );
-    const file = new File([bytes], "my-dog.jpg", {type: "image/jpeg"});
-    if (navigator.canShare?.({files: [file]})) {
-      row.append(
-        button("big quiet", "Save", "Save", () => {
-          navigator.share({files: [file]}).catch(() => {});
-        }),
-      );
+    const save = saveButton(src);
+    if (save) {
+      row.append(save);
     }
     box.append(img, row);
     this.ui.append(box);

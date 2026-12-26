@@ -86,6 +86,13 @@ export class Shop {
   private readonly door = new THREE.Group();
   /** Six frames on the wall, for photographs. */
   private readonly frames: Array<THREE.Mesh> = [];
+  /** What is in a frame with no photograph. */
+  private readonly empty = canvas(128, 96, g => {
+    g.fillStyle = "#cdeefb";
+    g.fillRect(0, 0, 128, 96);
+    g.fillStyle = "#8fd3ee";
+    paw(g, 64, 50, 26);
+  });
   /** Slid up or down to be over the dog. Its spray comes out at nought. */
   readonly shower = new THREE.Group();
   /** The round tops the dog stands on, which turn with it. */
@@ -163,15 +170,9 @@ export class Shop {
       );
       const frame = f.build();
       frame.position.set(x, y, back + 0.05);
-      const empty = canvas(128, 96, g => {
-        g.fillStyle = "#cdeefb";
-        g.fillRect(0, 0, 128, 96);
-        g.fillStyle = "#8fd3ee";
-        paw(g, 64, 50, 26);
-      });
       const picture = new THREE.Mesh(
         new THREE.PlaneGeometry(0.46, 0.345),
-        new THREE.MeshBasicMaterial({map: empty}),
+        new THREE.MeshBasicMaterial({map: this.empty}),
       );
       picture.position.z = 0.03;
       frame.add(picture);
@@ -184,11 +185,24 @@ export class Shop {
   hang(photos: ReadonlyArray<string>): void {
     // The middle ones first: they are the ones that show.
     const order = [2, 3, 1, 4, 0, 5];
-    photos.slice(0, order.length).forEach((src, i) => {
+    order.forEach((at, i) => {
+      const mat = this.frames[at].material as THREE.MeshBasicMaterial;
+      const src = photos[i];
+      mat.userData.src = src;
+      if (!src) {
+        mat.map = this.empty;
+        return;
+      }
       new THREE.TextureLoader().load(src, tex => {
         tex.colorSpace = THREE.SRGBColorSpace;
-        const mat = this.frames[order[i]].material as THREE.MeshBasicMaterial;
-        mat.map?.dispose();
+        // They do not always come in the order they were asked for.
+        if (mat.userData.src !== src) {
+          tex.dispose();
+          return;
+        }
+        if (mat.map !== this.empty) {
+          mat.map?.dispose();
+        }
         mat.map = tex;
         mat.needsUpdate = true;
       });

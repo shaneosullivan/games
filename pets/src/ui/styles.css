@@ -496,7 +496,7 @@ canvas {
 
 .photo img {
   display: block;
-  width: min(70vw, 88vh, 620px);
+  width: min(70vw, calc((100vh - 200px) * 1.2), 620px);
   border: 14px solid #fff;
   border-bottom-width: 48px;
   box-shadow: 10px 14px 0 rgb(0 40 80 / 35%);
@@ -516,15 +516,203 @@ canvas {
   padding: 14px 30px 16px;
 }
 
-.photo .big.quiet {
-  background: var(--round);
-  box-shadow: 0 8px 0 var(--rounddark);
-}
-
 @keyframes develop {
   from {
     transform: rotate(5deg) scale(0.6);
     filter: brightness(4);
+  }
+}
+
+/* The gallery: a blue wall with barber's stripes along the top. */
+.gallery {
+  z-index: 6;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  pointer-events: auto;
+  background:
+    repeating-linear-gradient(
+        120deg,
+        #f0232b 0 22px,
+        #fff 22px 44px,
+        #1f6fd6 44px 66px,
+        #fff 66px 88px
+      )
+      top / 100% 16px no-repeat,
+    linear-gradient(#0a6cb8, #0a6cb8) bottom / 100% 9vh no-repeat,
+    linear-gradient(#f4fbff, #f4fbff) bottom 9vh left 0 / 100% 10px no-repeat,
+    #12a4e2;
+}
+
+.gallery h1 {
+  margin: 0;
+  padding: max(30px, calc(env(safe-area-inset-top) + 22px)) 90px 8px;
+  color: #fff;
+  font-size: clamp(26px, 5vmin, 48px);
+  font-weight: 900;
+  text-align: center;
+  text-shadow: 0 4px 0 #0b6ea5;
+}
+
+.ui .shut {
+  position: absolute;
+  top: max(28px, calc(env(safe-area-inset-top) + 20px));
+  right: max(18px, env(safe-area-inset-right));
+  padding: 14px;
+  box-sizing: border-box;
+}
+
+.wall {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(clamp(136px, 21vw, 250px), 1fr)
+  );
+  align-content: start;
+  gap: 40px clamp(18px, 3vw, 38px);
+  padding: 44px max(26px, env(safe-area-inset-left)) 60px;
+  overflow: hidden auto;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+
+/* Each hangs from a nail by its own bit of string. */
+.ui .framed {
+  --frame: #ffd12e;
+  position: relative;
+  display: block;
+  border: clamp(8px, 1.1vw, 13px) solid var(--frame);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 7px 9px 0 rgb(0 50 100 / 28%);
+}
+
+.ui .framed::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: -32px;
+  width: 34px;
+  height: 34px;
+  border: 3px solid #f4fbff;
+  border-width: 3px 0 0 3px;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.wall .framed {
+  z-index: 0;
+}
+
+.ui .framed:nth-child(3n + 2) {
+  --frame: #ff7fa8;
+}
+
+.ui .framed:nth-child(3n) {
+  --frame: #e8343c;
+}
+
+.ui .framed:active {
+  transform: scale(0.96);
+}
+
+.framed img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.framed b,
+.near figcaption {
+  display: block;
+  padding: 5px 4px 6px;
+  color: #5d1f69;
+  font-size: clamp(14px, 2vmin, 20px);
+  font-weight: 800;
+  text-align: center;
+}
+
+.wall.empty {
+  align-content: center;
+  grid-template-columns: 1fr;
+}
+
+.wall p {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(20px, 3.6vmin, 32px);
+  font-weight: 800;
+  text-align: center;
+}
+
+.wall p span {
+  display: block;
+  width: 96px;
+  margin: 18px auto;
+  padding: 14px;
+  border-radius: 50%;
+  background: var(--round);
+}
+
+.near {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(12px, 3vh, 26px);
+  background: rgb(6 60 100 / 80%);
+}
+
+.near figure {
+  margin: 0;
+  width: min(84vw, 92vh, 860px);
+  border: 14px solid #ffd12e;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 10px 14px 0 rgb(0 30 60 / 40%);
+  animation: closer 0.25s ease-out;
+}
+
+.near img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+
+.near figcaption {
+  font-size: clamp(18px, 3vmin, 28px);
+}
+
+.near .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  min-height: 70px;
+  gap: 20px;
+}
+
+.near .round {
+  padding: 13px;
+  box-sizing: border-box;
+}
+
+.near .big {
+  padding: 12px 26px 14px;
+  font-size: clamp(18px, 3vmin, 28px);
+}
+
+.ui .big.quiet {
+  background: var(--round);
+  box-shadow: 0 8px 0 var(--rounddark);
+}
+
+@keyframes closer {
+  from {
+    transform: scale(0.7);
   }
 }
 
@@ -672,5 +860,25 @@ canvas {
 @media (max-height: 480px) {
   .ui .tool:only-child {
     width: 58px;
+  }
+}
+
+@media (max-height: 480px) {
+  .near figure {
+    width: min(70vw, 82vh);
+    border-width: 9px;
+  }
+
+  .near .row {
+    min-height: 54px;
+  }
+
+  .near .round,
+  .ui .shut {
+    padding: 11px;
+  }
+
+  .photo {
+    gap: 14px;
   }
 }

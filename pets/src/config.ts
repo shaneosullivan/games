@@ -144,6 +144,14 @@ export const DYES = [
   {id: "black", name: "Black", hex: 0x1d1a22},
 ] as const;
 
+export const ALBUM = {
+  /** How many photographs are kept. At about a tenth of a megabyte each, this
+   *  is as much room as it is polite to take. The oldest make way. */
+  most: 200,
+  big: 1024,
+  small: 400,
+} as const;
+
 export const SOUND = {
   bark: 0.4,
   snip: 0.16,

@@ -31,6 +31,9 @@ gallery in the repo root.
   off the dog to take it off. The dots change its colour.
 - **Drag beside the dog** to turn it round and look from higher or lower. Pinch
   to go closer, or use the round buttons.
+- **The camera** takes a photograph. **The picture frame** by the sound button
+  is the gallery, where they all hang: tap one to see it big, go through them,
+  save it or throw it away.
 - The arrow pointing back undoes the last thing; the one going round starts the
   dog again.
 
@@ -66,7 +69,7 @@ src/
     stage.ts         renderer, lights and camera
   shop/shop.ts       the building, inside and out
   ui/                the purple board, its paper-cut icons and the stylesheet
-  core/              sounds, and the zoom lock
+  core/              sounds, the photograph album, and the zoom lock
   assets/dogs/       a portrait of each breed, for choosing from
 ```
 
@@ -91,6 +94,9 @@ the hair: without that it moved and nobody could see it. Hair at rest is skipped
 **Clothes** are measured against the dog as it is just then, hair and all, and
 are made again whenever the hair changes. Rings such as collars look for
 whatever they were dropped on and go round that.
+
+**Photographs** are kept on the device, in IndexedDB (`album.ts`), up to
+`ALBUM.most` of them; then the oldest goes. The six newest hang in the shop.
 
 **Old tablets**: when frames run slow, `game.ts` steps down `FUR.layers` and
 `FUR.sharp`, drawing less hair, fewer dots and a coarser brush.

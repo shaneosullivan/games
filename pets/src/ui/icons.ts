@@ -210,6 +210,13 @@ export const GLYPH = {
   zoom: line(
     "M66 66l20 20M44 14a30 30 0 1 1 0 60 30 30 0 0 1 0-60M32 44h24M44 32v24",
   ),
+  shut: line("M26 26l48 48M74 26L26 74"),
+  back: line("M60 20L30 50l30 30"),
+  on: line("M40 20l30 30-30 30"),
+  bin: line("M20 30h60M40 28V16h20v12M28 32l5 52h34l5-52M43 48v20M57 48v20"),
+  gallery: svg(
+    `<path fill="#fff" d="M50 8l24 20h14v58H12V28h14zm0 11L39 28h22z"/><path fill="#6fd6f9" d="M21 37h58v40H21z"/><g fill="#a800b5"><ellipse cx="50" cy="64" rx="12" ry="9"/><circle cx="35" cy="54" r="5"/><circle cx="45" cy="47" r="5"/><circle cx="56" cy="47" r="5"/><circle cx="66" cy="54" r="5"/></g>`,
+  ),
   camera: svg(
     `<path fill="#fff" d="M10 32h18l8-12h28l8 12h18v50H10z"/><circle cx="50" cy="56" r="17" fill="#a800b5"/><circle cx="50" cy="56" r="9" fill="#fff"/>`,
   ),
