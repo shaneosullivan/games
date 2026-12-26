@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {DYES, FUR, type PatternId, SWING, TOOL} from "../config";
+import {BUCKET, DYES, FUR, type PatternId, SWING, TOOL} from "../config";
 import {type Breed, type Part, PARTS, type Place} from "./breeds";
 import {thick} from "./fur";
 import type {Sculpted} from "./sculpt";
@@ -713,6 +713,55 @@ export class Groom {
     for (const i of touched) {
       const o = i * 4 + SOAP;
       state[o] = Math.min(1, state[o] + force[i] * dt * TOOL.foam);
+    }
+    this.reshape = true;
+    this.send();
+  }
+
+  /** Rubs it in. A little soap goes a long way, and mud comes off with it;
+   *  dry, it only gets the worst off. Says how soapy it was. */
+  scrub(dt: number): number {
+    const {touched, force, state} = this;
+    let soap = 0;
+    let all = 0;
+    for (const i of touched) {
+      soap += state[i * 4 + SOAP] * force[i];
+      all += force[i];
+    }
+    soap /= all || 1;
+    for (const i of touched) {
+      const s = i * 4;
+      const f = force[i] * dt;
+      if (soap > 0.02) {
+        const froth = f * TOOL.froth * Math.min(1, soap * 3);
+        state[s + SOAP] = Math.min(1, state[s + SOAP] + froth);
+      }
+      const off = f * TOOL.scrub * (0.25 + soap);
+      state[s + DIRT] = Math.max(0, state[s + DIRT] - off);
+    }
+    this.reshape = true;
+    this.send();
+    return soap;
+  }
+
+  /** A whole bucketful from above. It gets nearly everywhere: only what is
+   *  underneath, and low down, stays as it was. */
+  drench(dt: number): void {
+    const {touched, force, outward, state, dye, count} = this;
+    touched.length = 0;
+    for (let i = 0; i < count; i++) {
+      const f = 0.06 + 0.94 * smooth(-0.75, -0.1, outward[i * 3 + 1]);
+      force[i] = f;
+      touched.push(i);
+      const s = i * 4;
+      const left = Math.exp(-f * dt * BUCKET.clean);
+      state[s + WET] = Math.min(1, state[s + WET] + f * dt * TOOL.soak);
+      state[s + SOAP] *= left;
+      state[s + DIRT] *= left;
+      if (dye[s + 3] > 0) {
+        dye[s + 3] = Math.max(0, dye[s + 3] - f * dt * BUCKET.dye);
+        this.tint(i);
+      }
     }
     this.reshape = true;
     this.send();

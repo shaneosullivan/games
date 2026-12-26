@@ -73,6 +73,30 @@ const shampoo = svg(`
   <g fill="#35a5dc"><ellipse cx="38" cy="73" rx="8" ry="6"/><circle cx="28" cy="66" r="3.3"/><circle cx="34.5" cy="61" r="3.3"/><circle cx="42" cy="61" r="3.3"/><circle cx="48.5" cy="66" r="3.3"/></g>
   <g fill="#e8f9ff"><circle cx="78" cy="38" r="10"/><circle cx="88" cy="56" r="6"/><circle cx="75" cy="58" r="4"/></g>`);
 
+const bubbles = svg(`
+  <g transform="rotate(-52 58 56)">
+    <rect x="46" y="2" width="22" height="18" rx="5" fill="#ffd23f"/>
+    <path fill="#ff8ac0" d="M46 18h22v8c12 5 16 12 16 24v34a11 11 0 0 1-11 11H41a11 11 0 0 1-11-11V50c0-12 4-19 16-24z"/>
+    <path fill="#e56aa6" d="M60 18h8v8c12 5 16 12 16 24v34a11 11 0 0 1-11 11h-9q8-4 8-14V52c0-16-12-14-12-34z"/>
+    <rect x="34" y="50" width="42" height="30" rx="7" fill="#fff"/>
+    <g fill="#7fd6f7"><circle cx="46" cy="68" r="7"/><circle cx="61" cy="61" r="6"/><circle cx="63" cy="73" r="4"/></g>
+  </g>
+  <g fill="#fff" fill-opacity=".45" stroke="#fff" stroke-width="3"><circle cx="16" cy="60" r="9"/><circle cx="29" cy="78" r="6"/><circle cx="11" cy="84" r="7"/></g>`);
+const scrub = svg(`
+  <path fill="none" stroke="#2f8fe0" stroke-width="11" d="M22 48C22 8 78 8 78 48"/>
+  <path fill="none" stroke="#1f6fbd" stroke-width="11" d="M50 18C68 18 78 28 78 48"/>
+  <rect x="8" y="44" width="84" height="19" rx="9" fill="#e6a35b"/>
+  <path fill="#c4803b" d="M8 54h84a9 9 0 0 1-9 9H17a9 9 0 0 1-9-9z"/>
+  <g stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M18 66l-3 18M29 66l-2 20M40 66v21M51 66v21M62 66v21M73 66l2 20M83 66l3 18"/></g>
+  <g fill="#fff" fill-opacity=".6" stroke="#fff" stroke-width="2"><circle cx="10" cy="92" r="6"/><circle cx="90" cy="91" r="7"/><circle cx="76" cy="95" r="4"/></g>`);
+const bucket = svg(`
+  <path fill="none" stroke="#c4ccd2" stroke-width="6" d="M14 36C16 4 84 4 86 36"/>
+  <path fill="#f0232b" d="M12 36h76l-9 52a9 9 0 0 1-9 8H30a9 9 0 0 1-9-8z"/>
+  <path fill="#bd1720" d="M58 36h30l-9 52a9 9 0 0 1-9 8H50q8-24 8-60z"/>
+  <path fill="#ffcb3d" d="M15 54h70l-2 11H17z"/>
+  <ellipse cx="50" cy="36" rx="38" ry="12" fill="#ff6a6f"/><ellipse cx="50" cy="37" rx="32" ry="9" fill="#58c9f5"/>
+  <path fill="#c9f2ff" d="M28 36q8-6 18-5-8 2-12 6z"/>
+  <path fill="#58c9f5" d="M66 40h12v14a6 6 0 0 1-12 0z"/>`);
 const shower = svg(`
   <path fill="none" stroke="#c4ccd2" stroke-width="11" stroke-linecap="round" d="M40 32c18-12 42-4 44 20v36"/>
   <path fill="none" stroke="#98a3ab" stroke-width="4" d="M80 52v38"/>
@@ -138,6 +162,9 @@ export const TOOL_ICONS = {
   dryer,
   grow,
   shampoo,
+  bubbles,
+  scrub,
+  bucket,
   shower,
 };
 

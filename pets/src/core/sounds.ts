@@ -2,7 +2,7 @@ import barkUrl from "../assets/bark.mp3";
 import {SOUND} from "../config";
 
 /** The noises that go on for as long as a tool is held. */
-export type Running = "spray" | "water" | "dryer" | "buzz";
+export type Running = "spray" | "water" | "dryer" | "buzz" | "pour";
 
 /** Every sound in the shop, made rather than loaded: all but the bark, which
  *  is a recording of a real dog. */
@@ -111,6 +111,7 @@ export class Sounds {
         {
           spray: ["highpass", 4200, 0.4],
           water: ["bandpass", 1500, 0.5],
+          pour: ["bandpass", 620, 2.2],
           dryer: ["lowpass", 900, 0.8],
         } as const
       )[what];
@@ -176,6 +177,13 @@ export class Sounds {
   pop(): void {
     this.note(520, 0, 0.1, SOUND.pop);
     this.note(880, 0.05, 0.12, SOUND.pop);
+  }
+
+  /** A bucketful, landing. */
+  splash(): void {
+    this.tick(900, 0.25, 0.9, SOUND.splash);
+    this.tick(420, 0.3, 0.6, SOUND.splash);
+    this.tick(2600, 0.4, 1.1, SOUND.splash * 0.5);
   }
 
   chime(): void {

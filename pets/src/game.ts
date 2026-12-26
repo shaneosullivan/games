@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {SoundButton} from "../../shared/soundButton";
 import {
   ALBUM,
+  BUCKET,
   CAMERA,
   DYES,
   FUR,
@@ -9,6 +10,7 @@ import {
   PLACE,
   SHOP,
   STAND,
+  SUDS,
   SWING,
   type StationId,
   TOOL,
@@ -39,6 +41,7 @@ const portraits = import.meta.glob<string>("./assets/dogs/*.webp", {
 const WATER = new THREE.Color(0x9fe4fb);
 const DROP = new THREE.Color(0x2fa9ea);
 const FOAM = new THREE.Color(0xffffff);
+const DOWN = new V(0, -1, 0);
 const GREEN = new THREE.Color(0xd5ef6a);
 const PINK = new THREE.Color(0xff5a93);
 const GOLD = new THREE.Color(0xffd75e);
@@ -305,6 +308,7 @@ export class Game {
     this.work.classList.remove("hidden");
     this.panel.root.classList.remove("hidden");
     this.home.classList.remove("hidden");
+    this.shop.suds.clear();
     this.station = "bath";
     this.tool = this.picked.bath;
     this.yaw = 0.6;
@@ -336,8 +340,6 @@ export class Game {
     this.spot.tall = tall * size;
     this.spot.wide = long * 2 * size;
     this.spot.mid = tall * size * 0.5;
-    // Out of the way of its ears, however tall it is.
-    this.shop.shower.position.y = STAND.bath + this.spot.tall + 0.34;
     const board = this.panel.root.getBoundingClientRect();
     const upright = window.innerWidth < window.innerHeight;
     stage.covered.left = upright ? 0 : board.right + 76;
@@ -548,12 +550,17 @@ export class Game {
           ? (this.wardrobe!.under(this.ray) ??
             (on ? this.wardrobe!.near(spot) : null))
           : null;
-      if (worn && this.tool === "hand") {
+      if (this.tool === "bucket") {
+        this.stroke = "turn";
+        if (on || this.overTub() || this.overBucket()) {
+          this.tipBucket();
+        }
+      } else if (worn && this.tool === "hand") {
         this.stroke = "wear";
         this.carried = worn;
         this.carrying = worn.id;
         this.dragged = 0;
-      } else if (on) {
+      } else if (on || (this.tool === "bubbles" && this.overTub())) {
         this.stroke = "tool";
         this.worked = false;
         this.last.copy(this.hit);
@@ -707,6 +714,135 @@ export class Game {
     return i;
   }
 
+  /** Whether the finger is over the bathwater, and if so where. */
+  private overTub(): THREE.Vector3 | null {
+    const {origin, direction} = this.ray.ray;
+    const far = (SHOP.table + 0.04 - origin.y) / direction.y;
+    const at = origin.clone().addScaledVector(direction, far);
+    const out = Math.hypot((at.x - PLACE.bath) / 0.98, at.z / 0.7);
+    return far > 0 && out < 1 ? at : null;
+  }
+
+  private overBucket(): boolean {
+    const {group} = this.shop.bucket;
+    return this.ray.intersectObject(group, true).length > 0;
+  }
+
+  private tipBucket(): void {
+    const {bucket} = this.shop;
+    if (!this.dog || !bucket.ready) {
+      return;
+    }
+    this.dog.groom.remember();
+    bucket.tip();
+    this.sounds.splash();
+    this.refresh();
+  }
+
+  /** It hangs over the bath for as long as it is what has been picked. */
+  private mindBucket(dog: Dog | null, dt: number): void {
+    const {bucket, shower} = this.shop;
+    const {tall, wide} = this.spot;
+    const out =
+      Boolean(dog) &&
+      this.station === "bath" &&
+      (this.tool === "bucket" || !bucket.ready);
+    bucket.group.visible = out;
+    const above = STAND.bath + tall;
+    // The shower gets out of its way.
+    // Out of the way of its ears, however tall it is.
+    const to = above + (out ? 1.1 : 0.34);
+    shower.position.y += (to - shower.position.y) * ease(8, dt);
+    if (!dog) {
+      return;
+    }
+    const high = above + 0.12 + BUCKET.tall / 2;
+    bucket.group.position.y = high;
+    bucket.update(dt, high - SHOP.table, wide);
+    if (!bucket.pouring) {
+      return;
+    }
+    dog.feel();
+    dog.squint = 1;
+    this.rest = 0;
+    if (dog.groom.much(SOAP) > 0.03) {
+      this.hit.set(PLACE.bath, 0, 0);
+      this.soapTheWater(dt * 3);
+    }
+    dog.groom.drench(dt);
+    dog.groom.push(dt, DOWN, SWING.drench);
+    this.wash(dog, dt);
+  }
+
+  /** What bounces off it. */
+  private wash(dog: Dog, dt: number): void {
+    const at = new V();
+    for (let i = 0; i < 170 * dt; i++) {
+      const p = Math.floor(Math.random() * dog.groom.count);
+      dog.group.localToWorld(at.fromArray(dog.live, p * 3));
+      if (at.y < STAND.bath + this.spot.tall * 0.35) {
+        continue;
+      }
+      const go = at.clone().sub(dog.group.position).setY(0).normalize();
+      this.motes.add("mist", at, go.setY(0.9), i % 2 ? FOAM : DROP, {
+        size: 0.05,
+        life: 0.7,
+        fall: 4,
+        loose: 0.5,
+      });
+    }
+  }
+
+  /** Bubble bath goes in the water, and over the dog if it is in the way. */
+  private pour(dt: number, on: boolean): void {
+    const {dog, shop, motes} = this;
+    const at = on ? this.hit.clone() : this.overTub();
+    if (!dog || !at) {
+      this.sounds.hold(null);
+      return;
+    }
+    if (on) {
+      if (!this.worked) {
+        this.worked = true;
+        dog.groom.remember();
+      }
+      const reach = TOOL.sizes[this.size];
+      dog.groom.reach(dog.live, this.hit, reach);
+      dog.groom.lather(dt * 0.5);
+    }
+    dog.joy = 1;
+    this.rest = 0;
+    shop.suds.add(dt * SUDS.bath, at.x - PLACE.bath, at.z);
+    for (let i = 0; i < 2; i++) {
+      motes.add("mist", at.clone(), new V(0, -0.3, 0), PINK, {
+        size: 0.034,
+        life: 0.3,
+        fall: 2.5,
+        loose: 0.1,
+      });
+    }
+    if (Math.random() < dt * 12) {
+      this.bubbleUp(at);
+    }
+  }
+
+  /** One off the top of the bath, away up to the ceiling. */
+  private bubbleUp(near?: THREE.Vector3): void {
+    const a = Math.random() * 6.28;
+    const out = Math.sqrt(Math.random()) * (near ? 0.2 : 0.85);
+    const from = new V(
+      (near?.x ?? PLACE.bath) + Math.cos(a) * out,
+      SHOP.table + 0.1,
+      (near?.z ?? 0) + Math.sin(a) * out * 0.7,
+    );
+    this.motes.add("bubble", from, new V(0, 0.25, 0.05), WATER, {
+      size: 0.085,
+      life: 3,
+      fall: -0.14,
+      loose: 0.1,
+    });
+  }
+
   private groomIt(dt: number): void {
     const {dog, hit, tool, sounds} = this;
     const [finger] = this.fingers.values();
@@ -723,6 +859,10 @@ export class Game {
     sounds.hold(sound ?? null);
     const toEye = this.stage.camera.position.clone().sub(hit).normalize();
     this.dog!.lookToward(0, 0);
+    if (tool === "bubbles" && this.station === "bath") {
+      this.pour(dt, on);
+      return;
+    }
     if (!on) {
       this.touching = false;
       dog.look.uWind.value.w = 0;
@@ -859,6 +999,7 @@ export class Game {
       throwAt("mist", spray, 70, 0.028, beside);
     } else if (tool === "shampoo") {
       groom.lather(dt);
+      this.soapTheWater(dt);
       throwAt(
         "mist",
         FOAM,
@@ -881,7 +1022,40 @@ export class Game {
           },
         );
       }
+    } else if (tool === "scrub") {
+      const hard = Math.min(1.5, going);
+      const soap = groom.scrub(dt * Math.min(1, going * 2));
+      groom.push(dt, way, SWING.scrub * hard);
+      if (soap > 0.05) {
+        this.soapTheWater(dt * hard);
+        throwAt(
+          "mist",
+          FOAM,
+          26 * hard,
+          0.035,
+          toEye.clone().setLength(0.05),
+          2,
+        );
+        if (Math.random() < dt * 14 * hard) {
+          motes.add(
+            "bubble",
+            hit.clone().addScaledVector(toEye, 0.05),
+            toEye.clone().multiplyScalar(0.3).setY(0.25),
+            WATER,
+            {size: 0.07, life: 2.4, fall: -0.12, loose: 0.25},
+          );
+        }
+      }
+      this.strokeIn -= dt * Math.min(1, going);
+      if (far > 0 && this.strokeIn < 0) {
+        this.strokeIn = 0.12;
+        sounds.stroke();
+      }
     } else if (tool === "shower") {
+      if (groom.much(SOAP) > 0.05) {
+        // What is washed off has to go somewhere.
+        this.soapTheWater(dt);
+      }
       groom.rinse(dt);
       // It comes down from the big one overhead, all over its face.
       const {shower} = this.shop;
@@ -923,6 +1097,17 @@ export class Game {
       dog.joy = Math.max(dog.joy, 0.5);
     }
     this.rest = 0;
+  }
+
+  /** It runs down off the dog, and froths up round its legs. */
+  private soapTheWater(dt: number): void {
+    const {suds} = this.shop;
+    if (suds.level < SUDS.most) {
+      suds.add(dt * SUDS.shampoo, this.hit.x - PLACE.bath, this.hit.z);
+    }
+    if (Math.random() < dt * 4) {
+      this.bubbleUp();
+    }
   }
 
   private clippings(off: number, toEye: THREE.Vector3, most: number): void {
@@ -1019,6 +1204,7 @@ export class Game {
         this.shakeOff();
       }
     }
+    this.mindBucket(dog, dt);
     this.film(dt);
     this.shop.update(dt, this.open);
   }
@@ -1097,10 +1283,11 @@ export class Game {
       this.zoom += (this.closer - this.zoom) * ease(7, dt);
       // Room for the shower as well.
       const bathing = this.station === "bath";
+      const above = this.shop.bucket.group.visible ? 0.98 : 0.72;
       const away =
         stage.distance(
           spot.wide * 1.16 + 0.1,
-          bathing ? spot.tall + 0.72 : spot.tall * 1.42 + 0.12,
+          bathing ? spot.tall + above : spot.tall * 1.42 + 0.12,
         ) /
           this.zoom +
         spot.wide * 0.25;
@@ -1108,7 +1295,7 @@ export class Game {
       const y =
         STAND[this.station] +
         spot.mid * (1 + (this.zoom - 1) * 0.3) +
-        (bathing ? 0.12 : 0);
+        (bathing ? above * 0.5 - 0.24 : 0);
       // A long way back is through the front wall.
       const d = Math.min(away, SHOP.front - 0.3);
       camera.position.lerp(

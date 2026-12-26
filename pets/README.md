@@ -13,8 +13,8 @@ gallery in the repo root.
 - **Fourteen breeds**: poodle, pug, Pomeranian, Maltese, cockapoo, corgi,
   bulldog, sheepdog, blue heeler, dachshund, border collie, Labrador, chow chow
   and Irish wolfhound. They all come in muddy.
-- **Four stations**, on the buttons beside the tools. The bath has shampoo and a
-  shower. Dry and brush has a hairdryer and a brush. Dye and cut has a shaver,
+- **Four stations**, on the buttons beside the tools. The bath has shampoo, a
+  scrubber, bubble bath, a big bucket of water and a shower, and soap makes the water foam. Dry and brush has a hairdryer and a brush. Dye and cut has a shaver,
   scissors, a spray that makes hair grow, eleven colours of dye and four patterned cans, which spray whatever colour you
   picked last. Dressing up has nineteen things to wear.
 - **Rub a tool on the dog** to use it. Dyes mix where they meet, as paint does:
@@ -24,6 +24,9 @@ gallery in the repo root.
 - **The shaver** goes straight down to pink skin. Scissors take a while to get
   there. The growing spray brings it back, and past its own length it goes long
   and shaggy.
+- **The bucket** hangs over the bath. Tap, and it tips the lot over the dog and
+  gets most of it clean in one go.
+- **Bubble bath** can be poured on the dog or straight into the water.
 - **The brush** catches the hair and pulls it, until it slips out and springs
   back.
 - **Tap a thing to wear** and it goes on where it belongs. **Drag it** and it
@@ -68,6 +71,8 @@ src/
     motes.ts         spray, bubbles, clippings, sparkles and hearts
     stage.ts         renderer, lights and camera
   shop/shop.ts       the building, inside and out
+  shop/bucket.ts     the bucket, and what comes out of it
+  shop/suds.ts       the foam on the bath
   ui/                the purple board, its paper-cut icons and the stylesheet
   core/              sounds, the photograph album, and the zoom lock
   assets/dogs/       a portrait of each breed, for choosing from

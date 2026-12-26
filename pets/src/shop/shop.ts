@@ -1,25 +1,10 @@
 import * as THREE from "three";
 import {PLACE, SHOP, STAND} from "../config";
+import {Bucket} from "./bucket";
+import {INK} from "./ink";
+import {Suds} from "./suds";
 import {Kit} from "../render/kit";
 import {painted} from "../render/painted";
-
-const INK = {
-  wall: 0x12a4e2,
-  wallDark: 0x0b86c4,
-  glass: 0x7fdcfb,
-  glassPale: 0xa9e9ff,
-  frame: 0xf4f7fb,
-  steel: 0xb9c1c8,
-  steelDark: 0x7d868e,
-  red: 0xe5222e,
-  blue: 0x1d6fd0,
-  white: 0xfbfbf7,
-  counter: 0x1567b0,
-  wood: 0xc88a4c,
-  pink: 0xf78fb3,
-  yellow: 0xffcb3d,
-  slate: 0x44596a,
-};
 
 function canvas(
   w: number,
@@ -95,6 +80,8 @@ export class Shop {
   });
   /** Slid up or down to be over the dog. Its spray comes out at nought. */
   readonly shower = new THREE.Group();
+  readonly suds = new Suds();
+  readonly bucket = new Bucket();
   /** The round tops the dog stands on, which turn with it. */
   readonly tops = {} as Record<keyof typeof PLACE, THREE.Group>;
 
@@ -437,6 +424,9 @@ export class Shop {
     water.position.set(x, table + 0.04, 0);
     water.receiveShadow = true;
     this.group.add(water);
+    this.suds.mesh.position.set(x, table + 0.04, 0);
+    this.bucket.group.position.set(x, 0, 0.05);
+    this.group.add(this.suds.mesh, this.bucket.group);
     this.top("bath", t => t.tube([0, -0.012, 0], 0.5, 0.02, 0x9adff5));
 
     // A great big shower head on an arm, over whoever is in the bath.
@@ -811,6 +801,7 @@ export class Shop {
     for (const tex of this.poles) {
       tex.offset.y -= dt * 0.22;
     }
+    this.suds.update(dt);
     this.door.rotation.y = open * 1.75;
   }
 }

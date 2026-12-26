@@ -21,6 +21,9 @@ export type ToolId =
   | "dryer"
   | "grow"
   | "shampoo"
+  | "bubbles"
+  | "scrub"
+  | "bucket"
   | "shower"
   | "dye";
 
@@ -44,6 +47,9 @@ export const TOOLS: Record<ToolId, Tool> = {
     tip: [16, 21],
   },
   shampoo: {id: "shampoo", name: "Shampoo", thrown: true, tip: [17, 20]},
+  bubbles: {id: "bubbles", name: "Bubble bath", sound: "pour", tip: [14, 34]},
+  scrub: {id: "scrub", name: "Scrubber", tip: [50, 78]},
+  bucket: {id: "bucket", name: "Bucket of water", tip: [50, 50]},
   shower: {
     id: "shower",
     name: "Shower",
@@ -62,7 +68,7 @@ export const TOOLS: Record<ToolId, Tool> = {
 
 /** What is on each station's panel, biggest things first. */
 export const TRAY: Record<StationId, ReadonlyArray<ToolId>> = {
-  bath: ["shampoo", "shower", "hand"],
+  bath: ["shampoo", "scrub", "bubbles", "bucket", "shower", "hand"],
   dry: ["dryer", "brush", "hand"],
   cut: ["shaver", "scissors", "grow", "hand"],
   dress: ["hand"],

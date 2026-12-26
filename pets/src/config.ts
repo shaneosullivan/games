@@ -88,6 +88,10 @@ export const TOOL = {
   dye: 6,
   foam: 3.6,
   rinse: 2.4,
+  /** Scrubbing: how fast it froths up soap, and gets mud off. */
+  froth: 2.6,
+  scrub: 2.2,
+
   /** How fast the shower gets dye out. */
   fade: 1.6,
   soak: 3,
@@ -115,6 +119,8 @@ export const SWING = {
   lift: 0.6,
   /** How hard each thing pushes it. */
   hand: 80,
+  scrub: 130,
+  drench: 45,
   dryer: 60,
   /** How much of the dog's own moving about it feels. */
   jolt: 0.75,
@@ -144,6 +150,35 @@ export const DYES = [
   {id: "black", name: "Black", hex: 0x1d1a22},
 ] as const;
 
+/** One big bucketful. Seconds from when it is tapped: tipped right over, all
+ *  poured out, and hanging there full again. */
+export const BUCKET = {
+  tip: 0.35,
+  empty: 1.25,
+  full: 2.4,
+  wide: 0.25,
+  tall: 0.42,
+  /** How fast it gets each thing off, wherever it lands. */
+  clean: 3.6,
+  dye: 0.45,
+} as const;
+
+/** Foam on the bath. Sizes are in shop units; the tub is an oval. */
+export const SUDS = {
+  bubbles: 260,
+  wide: 0.9,
+  deep: 0.62,
+  size: 0.062,
+  heap: 0.1,
+  /** How fast each thing makes it, a second. Shampoo only makes so much: it is
+   *  bubble bath that fills the tub. */
+  shampoo: 0.09,
+  most: 0.5,
+  bath: 0.3,
+  /** It takes a couple of minutes to go flat. */
+  pop: 0.008,
+} as const;
+
 export const ALBUM = {
   /** How many photographs are kept. At about a tenth of a megabyte each, this
    *  is as much room as it is polite to take. The oldest make way. */
@@ -158,6 +193,8 @@ export const SOUND = {
   buzz: 0.05,
   spray: 0.09,
   water: 0.1,
+  splash: 0.32,
+  pour: 0.16,
   dryer: 0.09,
   brush: 0.1,
   pop: 0.12,
