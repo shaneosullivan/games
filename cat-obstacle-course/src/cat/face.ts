@@ -220,9 +220,9 @@ export class Face {
     const {strap, front} = strapRound(skin, {
       middle: COLLAR,
       along: new THREE.Vector3(0, 1, 0),
-      half: 0.02,
-      proud: 0.004,
-      over: 0.6,
+      half: 0.0165,
+      proud: 0.002,
+      over: 0.42,
     });
     this.strap.geometry.dispose();
     this.strap.geometry = strap;

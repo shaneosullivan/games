@@ -153,8 +153,8 @@ npm --prefix cat-obstacle-course run typecheck   # tsc --noEmit
 npm --prefix cat-obstacle-course run build       # typechecks, then one dist/index.html
 ```
 
-`game.json` has it as `"development"`. Change that to `"published"` to move it
-into the gallery's main list.
+It is published: `game.json` says `"published"`, which has it in the gallery's
+main list. `"development"` would move it back among the unfinished ones.
 
 ## Layout
 
