@@ -436,6 +436,13 @@ export class Dog {
     }
   }
 
+  /** Tells of every knot of its ropes, if it has any. */
+  eachKnot(
+    tell: (x: number, y: number, z: number, root: number) => void,
+  ): void {
+    this.ropes?.each(tell);
+  }
+
   /** Pulls its ropes in under a collar, if it has either. */
   cinch(rings: ReadonlyArray<Ring>): void {
     this.ropes?.cinch(rings);

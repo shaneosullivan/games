@@ -1016,6 +1016,40 @@ export class Groom {
     );
   }
 
+  /** The same, for how it is drawn on a dog with ropes: kept short under them,
+   *  and all fluff where they are off. And curls stand up in heaps. */
+  drawn(i: number, share: number, v: THREE.Vector3): THREE.Vector3 {
+    let [len, drape, curl] = [this.hair[i * 2], this.drape, this.curl];
+    if (this.trimmed) {
+      const off = this.off[i];
+      const roped = (1 - off) * smooth(0.03, 0.08, len);
+      len *= 1 - roped * (1 - ROPES.under);
+      drape += (0.12 - drape) * off;
+      curl = Math.max(curl, off);
+    }
+    const fluff = this.hair[i * 2 + 1];
+    const wet = this.state[i * 4 + WET];
+    const puff = Math.max(fluff, 0);
+    const hang = THREE.MathUtils.clamp(
+      drape * (1 - 0.4 * puff) + wet * 0.7 + Math.max(-fluff, 0) * 0.62,
+      0,
+      1,
+    );
+    const up =
+      share *
+      ((1 - 0.5 * hang * share) * (1 - 0.5 * wet) * (1 + 0.25 * puff) +
+        0.2 * curl * (1 - 0.7 * wet)) *
+      len;
+    const over = share * share * (0.25 + 0.8 * hang) * len;
+    const {rest, outward, lie} = this;
+    const o = i * 3;
+    return v.set(
+      rest[o] + outward[o] * up + lie[o] * over,
+      rest[o + 1] + outward[o + 1] * up + lie[o + 1] * over,
+      rest[o + 2] + outward[o + 2] * up + lie[o + 2] * over,
+    );
+  }
+
   /** Works out again which way the outside faces, once hair has been cut: a pom
    *  pom is only round if the light thinks so. At most once a frame. */
   settle(): void {

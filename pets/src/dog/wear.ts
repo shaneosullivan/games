@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {ROPES} from "../config";
 import {Kit} from "../render/kit";
 import type {Dog} from "./dog";
 import type {Ring} from "./ropes";
@@ -81,7 +82,47 @@ class Tape {
     }
   }
 
+  /** Where the outside of the dog can be, hair by hair and rope by rope, and
+   *  the bone each goes with. Kept until the hair may have changed. */
+  private readonly clouds = new Map<
+    number,
+    {at: Float32Array; bone: Uint8Array}
+  >();
+
+  fresh(): void {
+    this.clouds.clear();
+  }
+
   /** `deep` is how much of the hair counts: soft things sink into it. */
+  private cloud(deep: number): {at: Float32Array; bone: Uint8Array} {
+    const had = this.clouds.get(deep);
+    if (had) {
+      return had;
+    }
+    const {groom} = this.dog;
+    const at: Array<number> = [];
+    const bone: Array<number> = [];
+    const v = new V();
+    for (let i = 0; i < this.bone.length; i++) {
+      // Hair lies over, so the highest part of it may be half way along.
+      const hairs = groom.hair[i * 2] > 0.02 ? 4 : 1;
+      for (let q = 1; q <= hairs; q++) {
+        groom.drawn(i, (deep * q) / hairs, v);
+        at.push(v.x, v.y, v.z);
+        bone.push(this.bone[i]);
+      }
+    }
+    const fat = ROPES.fat * deep;
+    this.dog.eachKnot((x, y, z, root) => {
+      at.push(x, y + fat, z);
+      bone.push(this.bone[root]);
+    });
+    const made = {at: Float32Array.from(at), bone: Uint8Array.from(bone)};
+    this.clouds.set(deep, made);
+    return made;
+  }
+
+  /** And this is only roughly where: straight out, by as much. */
   private point(i: number, deep: number, v: THREE.Vector3): THREE.Vector3 {
     const d = this.dog.groom.depth(i) * deep;
     const o = i * 3;
@@ -95,32 +136,126 @@ class Tape {
   /** How high the top of it is, within `r` of a line straight up. */
   top(x: number, z: number, r: number, deep: number, on: Array<Bone>): number {
     const allowed = new Set(on.map(b => BONES.indexOf(b)));
-    const v = new V();
+    const {at, bone} = this.cloud(deep);
     let best = 0;
-    for (let i = 0; i < this.bone.length; i++) {
-      if (allowed.has(this.bone[i])) {
-        this.point(i, deep, v);
-        if ((v.x - x) ** 2 + (v.z - z) ** 2 < r * r) {
-          best = Math.max(best, v.y);
-        }
+    for (let i = 0; i < bone.length; i++) {
+      if (
+        at[i * 3 + 1] > best &&
+        (at[i * 3] - x) ** 2 + (at[i * 3 + 2] - z) ** 2 < r * r &&
+        allowed.has(bone[i])
+      ) {
+        best = at[i * 3 + 1];
       }
     }
     // Between the ears and off the edge there may be nothing at all.
     return best || (r < 1 ? this.top(x, z, r * 1.6, deep, on) : 0);
   }
 
-  /** How far the fur of a foot sticks out. */
-  foot(x: number, z: number, r: number): number {
-    const v = new V();
-    let far = r;
-    for (let i = 0; i < this.bone.length; i++) {
-      this.point(i, 0.85, v);
-      const d = Math.hypot(v.x - x, v.z - z);
-      if (v.y < r * 1.6 && d < r * 1.45) {
-        far = Math.max(far, d);
+  /** Where a hat of that size comes to rest: how high, and how far it tips
+   *  forward. It goes by the head all round the edge of the hat and not by the
+   *  very top, which goes up inside, or it would be balanced on a point. */
+  seat(z: number, r: number, h: number): {y: number; tip: number} {
+    const n = 12;
+    const highest = this.top(0, z, r, 0.9, ["head"]);
+    let mean = 0;
+    let slope = 0;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const [x, d] = [Math.sin(a) * r, Math.cos(a) * r];
+      const up = Math.max(
+        highest - 0.06 * h,
+        this.top(x, z + d, 0.026 * h, 0.9, ["head"]),
+      );
+      mean += up / n;
+      slope += (up * Math.cos(a) * 2) / n / r;
+    }
+    return {y: mean, tip: THREE.MathUtils.clamp(-Math.atan(slope), -0.3, 0.2)};
+  }
+
+  /** How wide the top of its head is, hair and all, from the middle. */
+  crown(z: number, h: number): number {
+    const {at, bone} = this.cloud(0.9);
+    const which = BONES.indexOf("head");
+    const low = this.top(0, z, 0.05 * h, 0.9, ["head"]) - 0.06 * h;
+    let wide = 0;
+    for (let i = 0; i < bone.length; i++) {
+      if (
+        bone[i] === which &&
+        at[i * 3 + 1] > low &&
+        Math.abs(at[i * 3 + 2] - z) < 0.06 * h
+      ) {
+        wide = Math.max(wide, Math.abs(at[i * 3]));
       }
     }
-    return far;
+    return wide;
+  }
+
+  /** How far down something of that size has to go to touch all round, when it
+   *  is put on a rounded place: on its own it would only touch in the middle. */
+  sink(at: THREE.Vector3, out: THREE.Vector3, r: number): number {
+    const {at: all} = this.cloud(0.85);
+    const other = Math.abs(out.y) < 0.8 ? UP : new V(0, 0, 1);
+    const side = new V().crossVectors(out, other).normalize();
+    const front = new V().crossVectors(side, out);
+    const n = 8;
+    const high = new Float32Array(n).fill(-r);
+    const v = new V();
+    for (let i = 0; i < all.length; i += 3) {
+      v.set(all[i] - at.x, all[i + 1] - at.y, all[i + 2] - at.z);
+      const up = v.dot(out);
+      if (Math.abs(up) > r) {
+        continue;
+      }
+      const [x, y] = [v.dot(side), v.dot(front)];
+      const d = Math.hypot(x, y);
+      if (d > r * 0.6 && d < r * 1.1) {
+        const k = Math.floor((Math.atan2(y, x) / Math.PI / 2 + 0.5) * n) % n;
+        high[k] = Math.max(high[k], up);
+      }
+    }
+    const mean = high.reduce((a, b) => a + b, 0) / n;
+    return THREE.MathUtils.clamp(-mean, -0.3 * r, 0.45 * r);
+  }
+
+  /** The room a foot needs in a boot, fur and all: how big round, how
+   *  much longer than that, where the middle of it is, and where the leg goes in, since a back leg leans. */
+  foot(
+    x: number,
+    z: number,
+    least: number,
+  ): {r: number; long: number; z: number; leg: number} {
+    const {at} = this.cloud(1);
+    let [r, long, low, leg] = [least, 1, z, z];
+    for (let pass = 0; pass < 2; pass++) {
+      let [wide, back, front, legBack, legFront] = [0, z, z, 1e3, -1e3];
+      for (let i = 0; i < at.length; i += 3) {
+        const [ax, y, az] = [at[i], at[i + 1], at[i + 2]];
+        if (
+          y > r * 2 ||
+          ax * x < 0 ||
+          Math.hypot(ax - x, az - z) > least * 2.3
+        ) {
+          continue;
+        }
+        wide = Math.max(wide, Math.abs(ax - x));
+        back = Math.min(back, az);
+        front = Math.max(front, az);
+        if (y > r * 1.2) {
+          legBack = Math.min(legBack, az);
+          legFront = Math.max(legFront, az);
+        }
+      }
+      // Boots may touch, but not stand in each other.
+      r = Math.max(
+        least,
+        Math.min(Math.max(wide, (front - back) / 2), Math.abs(x) * 0.95),
+      );
+      // There is no other foot in the way behind, so it can be longer.
+      long = THREE.MathUtils.clamp((front - back) / 2 / r, 1, 1.4);
+      low = (front + back) / 2;
+      leg = legFront > legBack ? (legFront + legBack) / 2 : low;
+    }
+    return {r, long, z: low, leg};
   }
 
   boneOf(i: number): Bone {
@@ -134,7 +269,7 @@ class Tape {
       this.out[i * 3 + 1],
       this.out[i * 3 + 2],
     );
-    return {at: this.point(i, deep, new V()), out};
+    return {at: this.dog.groom.drawn(i, deep, new V()), out};
   }
 
   /** What a ring would go round, if it were put on at a point: the leg, or
@@ -430,7 +565,7 @@ function headband(
   hex: number,
   h: number,
   z: number,
-): void {
+): number {
   // Hair lies flat under a band, and long hair flops over it.
   const long = tape.top(0, z, 0.03 * h, 1, ["head"]);
   const skin = tape.top(0, z, 0.03 * h, 0, ["head"]);
@@ -504,15 +639,23 @@ function headband(
       put([k.add(outer, hex), k.add(inner, 0xff9cc4)], at, lean);
     }
   }
+  return middle;
 }
 
 function onHead(id: WearId, dog: Dog, tape: Tape, hex: number): THREE.Group {
   const k = new Kit();
-  const {head, h} = dog.frame;
-  const z = head[2] - 0.012 * h;
-  const y = tape.top(0, z, 0.05 * h, 0.9, ["head"]);
+  const {head, h: whole} = dog.frame;
+  const z = head[2] - 0.012 * whole;
+  // Bigger for a big head of hair, or it would look like a doll's.
+  const fit = THREE.MathUtils.clamp(
+    tape.crown(z, whole) / (0.105 * whole),
+    0.9,
+    1.4,
+  );
+  const h = whole * fit;
+  const {y, tip} = tape.seat(z, 0.072 * h, whole);
   const at = new V(0, y, z);
-  const back = new THREE.Euler(-0.1, 0, 0);
+  const back = new THREE.Euler(tip, 0, 0);
   if (id === "bow") {
     const x = 0.052 * h;
     const up = tape.top(x, z + 0.02 * h, 0.03 * h, 1.05, ["head"]);
@@ -556,7 +699,10 @@ function onHead(id: WearId, dog: Dog, tape: Tape, hex: number): THREE.Group {
       );
     }
   } else if (id === "alien" || id === "bunny" || id === "kitty") {
-    headband(k, id, tape, hex, h, z);
+    const middle = headband(k, id, tape, hex, h, z);
+    const it = k.build();
+    it.userData.under = middle;
+    return it;
   } else if (id === "party") {
     const tall = 0.2 * h;
     const cone = new THREE.CylinderGeometry(0.001, 0.068 * h, tall, 30, 1);
@@ -585,8 +731,8 @@ function onHead(id: WearId, dog: Dog, tape: Tape, hex: number): THREE.Group {
     }
     put(
       geos,
-      at.add(new V(0, tall * 0.38, 0)),
-      new THREE.Euler(-0.12, 0, 0.12),
+      at.add(new V(0, tall * 0.5 - 0.012 * h, 0)),
+      new THREE.Euler(tip, 0, 0.08),
     );
   } else if (id === "crown") {
     const [r, tall] = [0.074 * h, 0.085 * h];
@@ -623,7 +769,7 @@ function onHead(id: WearId, dog: Dog, tape: Tape, hex: number): THREE.Group {
         ),
       );
     }
-    put(geos, at.add(new V(0, tall * 0.28, 0)), back);
+    put(geos, at.add(new V(0, tall * 0.4, 0)), back);
   } else {
     const wizard = id === "wizard";
     // Brim and crown in one turn of the wheel.
@@ -699,7 +845,7 @@ function onHead(id: WearId, dog: Dog, tape: Tape, hex: number): THREE.Group {
         geos.push(k.add(s, GOLD));
       }
     }
-    put(geos, at.add(new V(0, -0.022 * h, -0.004 * h)), back);
+    put(geos, at.add(new V(0, -0.014 * h, -0.004 * h)), back);
   }
   return k.build();
 }
@@ -1028,7 +1174,8 @@ function onBack(id: WearId, dog: Dog, tape: Tape, hex: number): THREE.Group {
   const loop = tape.loop(
     {mid: a, axis, on: ["neck", "chest", "body"]},
     0.03,
-    0.9,
+    1,
+    true,
   );
   band(k, loop, axis, 0.035, 0.012, hex);
   k.of("metal").ball([loop[0].x, loop[0].y, loop[0].z + 0.012], 0.021, GOLD);
@@ -1107,8 +1254,9 @@ function onFeet(
   const k = new Kit().of("shiny");
   const {pawSize: s} = dog.frame;
   for (const [x, , paw] of paws) {
-    const z = paw + 0.02;
-    const r = tape.foot(x, z, 0.058 * s) * 0.94;
+    const foot = tape.foot(x, paw + 0.02, 0.054 * s);
+    const {r, z, long} = foot;
+    const lean = foot.leg - z;
     const boot = new THREE.LatheGeometry(
       [
         [0.001, 0.004],
@@ -1126,22 +1274,20 @@ function onFeet(
       const low = Math.max(0, 1 - p.getY(i) / (r * 1.6));
       p.setZ(
         i,
-        p.getZ(i) * (1 + low * 0.14) + low * r * 0.06 - (1 - low) * 0.016,
+        p.getZ(i) * long * (1 + low * 0.14) + low * r * 0.06 + (1 - low) * lean,
       );
     }
     boot.computeVertexNormals();
     boot.translate(x, 0, z);
     k.add(boot, hex);
-    k.ring(
-      [x, r * 2.08, z - 0.016],
-      r * 0.97,
-      r * 0.13,
-      dim(hex, 0.8),
-      Math.PI / 2,
-    );
+    const rim = new THREE.TorusGeometry(r * 0.97, r * 0.13, 10, 36);
+    rim.rotateX(Math.PI / 2);
+    rim.scale(1, 1, long);
+    rim.translate(x, r * 2.08, z + lean);
+    k.add(rim, dim(hex, 0.8));
     k.ball(
       [x, 0.008, z + r * 0.06],
-      [r * 1.3, 0.014, r * 1.45],
+      [r * 1.3, 0.014, r * 1.45 * long],
       dim(hex, 0.55),
     );
   }
@@ -1154,7 +1300,16 @@ function onTail(dog: Dog, tape: Tape, hex: number): THREE.Group {
   const s = 0.115 * dog.frame.h;
   put(
     bow(k, s, hex, true),
-    at.setY(tape.top(0, at.z, 0.02, 0.9, ["tail0", "tail1"]) + 0.006),
+    at.setY(
+      // Over all of the tail, since a fluffy one comes back over itself.
+      tape.top(
+        0,
+        at.z,
+        0.02,
+        0.9,
+        BONES.filter(b => b.startsWith("tail")),
+      ) + 0.006,
+    ),
     new THREE.Euler(-0.9, 0, 0),
   );
   return k.build();
@@ -1325,6 +1480,7 @@ export class Wardrobe {
   private make(worn: Worn): void {
     this.strip(worn);
     const {dog, tape} = this;
+    tape.fresh();
     const {id, hex, spot} = worn;
     const slot = slotOf(id);
     worn.it =
@@ -1382,6 +1538,11 @@ export class Wardrobe {
     } else {
       mid.y = box.min.y + (slot === "head" ? 0.012 : 0.004);
     }
+    // A band touches with its middle and not with its two ends.
+    const under = worn.it.userData.under as number | undefined;
+    if (under !== undefined) {
+      mid.y = under;
+    }
     // Upright if it can be, and facing the way the dog does if it cannot.
     const steep = Math.abs(flatOn ? out.y : out.z) > 0.85;
     const other = flatOn
@@ -1406,6 +1567,11 @@ export class Wardrobe {
           new V().crossVectors(side, out),
         );
     worn.it.quaternion.setFromRotationMatrix(basis);
+    const size = box.getSize(new V());
+    const r = Math.min(size.x / 2, 0.075 * dog.frame.h);
+    if (under === undefined) {
+      at.addScaledVector(out, -tape.sink(at, out, r));
+    }
     worn.it.position.copy(at).sub(mid.applyQuaternion(worn.it.quaternion));
     this.hang(worn, tape.boneOf(worn.spot!));
   }
