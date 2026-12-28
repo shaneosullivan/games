@@ -5186,6 +5186,35 @@ export const TREMOR = {
 };
 
 /** Going over a wall that they run at, and back down on to the ground. */
+/** The wall of light round the edge of the map: see world/forceField.ts. */
+export const BARRIER = {
+  /** This far in from where the map stops, metres, so that what is beyond it
+   *  looks like more of the same. */
+  inset: 30,
+  /** From under the sea to over the highest anybody can fly. */
+  low: -60,
+  high: 2400,
+  /** They are stopped this far short of it, and it starts to show this far
+   *  off; metres, for somebody drawn at their own size. */
+  short: 2.2,
+  seen: 60,
+  /** Slowing down for it, metres a second for each metre still to go. */
+  brake: 2,
+  /** How solid it ever gets, so that there is always a view through it. */
+  most: 0.82,
+  /** One cell of its pattern, as a share of how much of it can be seen. */
+  cell: 0.045,
+  color: 0x59c8ff,
+  /** When they ask to go beyond it: how long it shows, seconds; how wide, as
+   *  a share of how far off it is and at the least, metres; and how bright,
+   *  next to what is seen from up close. */
+  flash: {lasts: 1.5, wide: 0.55, least: 30, bright: 2.2},
+  /** A tap on the sky is only for the edge if that is nearer than this. */
+  sky: 600,
+  /** In front of the water and behind the spray. */
+  order: 5,
+};
+
 export const HOP = {
   /** What counts as one: this much to this much over the ground, metres,
    *  starting no higher up than this, and no shorter than this. Lower than
@@ -5228,8 +5257,9 @@ export const SKID = {
   into: 16,
   out: 5,
   /** The camera drops to look up at them, this much, radians, and comes in
-   *  to this share of the way; and how quickly. */
-  camera: {pitch: 0.17, off: 0.8, ease: 5},
+   *  to this share of the way; and how quickly. With a hedge or a wall behind
+   *  them it looks down over it instead, at this pitch. */
+  camera: {pitch: 0.17, off: 0.8, ease: 5, over: -0.75},
   /** Things thrown up each second at `full` speed, and puffs of dust with
    *  them; how big they are, metres; and the share of that kicked up behind
    *  somebody who is only running. */
@@ -5328,6 +5358,29 @@ export const ERRAND = {
     slope: 0.6,
     rise: 16,
     settle: 7,
+    /** Coming in to land they do not slow to a stop, but touch down short of
+     *  the place and slide the rest, as from a sprint: how fast, metres a
+     *  second, and in how many metres. The first there is room for: it is
+     *  looked at every `step`, and is to be no steeper than this. */
+    landing: {
+      ways: [
+        [23, 9],
+        [19, 5.2],
+        [15, 2.8],
+      ] as const,
+      step: 0.5,
+      steepest: 0.7,
+      /** They need this far before that to get up to speed. */
+      gather: 6,
+      /** They come down to it over the last so many metres, and the very last
+       *  of it in these; and if something keeps them higher than this over it
+       *  they land on the spot instead. */
+      glide: 14,
+      flare: 5,
+      over: 0.35,
+      /** And then they slide only this fast, for this many metres. */
+      spot: [6, 0.5] as const,
+    },
     /** How often the way is looked at, metres, and at most how many times. */
     every: 3,
     parts: 900,

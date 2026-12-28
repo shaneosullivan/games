@@ -6,6 +6,7 @@ import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
 import {
   ARRIVAL,
+  BARRIER,
   CLOUDS,
   FIRST_LOOK,
   GULLS,
@@ -19,6 +20,7 @@ import {
 } from "./config";
 import {isTablet, levelToTry, tooMuch, trying} from "./core/careful";
 import {FlyCamera} from "./core/flyCamera";
+import {ForceField} from "./world/forceField";
 import {Sound} from "./core/sound";
 import {air, paintCover, quake} from "./render/air";
 import {buildFor, forgetSpares, sendNumbers} from "./render/builder";
@@ -437,6 +439,16 @@ async function start(): Promise<void> {
   const flyer = fly;
   const sound = new Sound();
   gulls.onCry = () => sound.cry();
+  const {x0, z0, width, height, cell} = map.ground;
+  const barrier = new ForceField({
+    x0: x0 + BARRIER.inset,
+    z0: z0 + BARRIER.inset,
+    x1: x0 + (width - 1) * cell - BARRIER.inset,
+    z1: z0 + (height - 1) * cell - BARRIER.inset,
+  });
+  scene.add(barrier.mesh);
+  flyer.bounds = barrier.bounds;
+  flyer.onEdge = at => barrier.strike(at, camera.position);
   flyer.onBang = (bang, leaving) => {
     rush.burst(bang, leaving);
     if (bang.on === "water") {
@@ -523,6 +535,7 @@ async function start(): Promise<void> {
     }
     skidding = doing.skid;
     drops.update(dt);
+    barrier.update(position, doing.size, dt);
   };
 
   const draw = (dt: number): void => {
@@ -631,6 +644,7 @@ async function start(): Promise<void> {
         buildings,
         audit: () => audit(map, buildings, streets, greenery),
         lowWalls,
+        barrier,
         stems,
         greenery,
         harbour,

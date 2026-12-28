@@ -88,7 +88,7 @@ export function arrive(host: HTMLElement, simply: boolean): Arrival {
   const canvas = document.createElement("canvas");
   const words = document.createElement("p");
   words.setAttribute("role", "status");
-  words.textContent = t("Building the town…");
+  words.textContent = t("Welcome to Kinsale…");
   // A picture of the Earth just as it will first be drawn, to look at until
   // it has been.
   const earth = document.createElement("div");

@@ -217,6 +217,7 @@ src/
   world/havenHill.ts 1, 2 and 3 Haven Hill, and their clipped hedges
   world/stems.ts     tree trunks, posts and bushes, for going round
   world/lowWalls.ts  garden walls, fences and hedges, for jumping over
+  world/forceField.ts  the edge of the map: a wall of light seen from close to
   world/ringrone.ts  the double gate into the stables at Ringrone
   world/creekHead.ts the slip at the top of the creek, and the signs beside
                      the road down to it
@@ -303,6 +304,12 @@ choose their features; what was chosen is kept on the device.
   fly there low and the camera draws back. From the air it is the old high arc.
   The way goes round houses, trees and posts (`world/stems.ts`), and by a gate
   if one is handy.
+- **Nobody leaves the map** (`BARRIER`). Everything that moves them ends in
+  `FlyCamera.place()`, which keeps them inside, so a new way of moving needs
+  nothing of its own.
+- **One build, two homes.** At `/games/kinsale/` it has the Chofter mark, back
+  to the other games; at the root of a domain it has not. `core/home.ts` goes by
+  the address, so nothing is built differently.
 - **They jump low walls** (`HOP`), steered or by themselves. `world/lowWalls.ts`
   finds those in the meshes as they are sent off to be drawn, so a new wall or
   fence needs nothing said about it. A builder with none in it can say

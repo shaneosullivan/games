@@ -1,5 +1,8 @@
 import {PLACES} from "../config";
+import chofterUrl from "../assets/chofter.png";
+import {amongOthers} from "../core/home";
 import {t} from "../core/words";
+import {tapAnyway} from "../../../shared/tapAnyway";
 
 // What is on the glass besides the town: places to jump to, two
 // buttons for up and down, and the credit the map data asks for.
@@ -17,15 +20,25 @@ const PIN = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
   5.6 2.8 2.8 0 0 1 0-5.6Z"/></svg>`;
 
 const CSS = `
-.k-hud { position: absolute; inset: 0; pointer-events: none;
+/* --home is the room that the way back to the other games takes up. */
+.k-hud { --home: 0px; position: absolute; inset: 0; pointer-events: none;
   font: 600 17px/1 system-ui, -apple-system, sans-serif; color: #fff; }
 .k-hud button { pointer-events: auto; font: inherit; color: inherit;
   border: 2px solid rgba(255,255,255,0.55); background: rgba(20,40,60,0.42);
   border-radius: 999px; padding: 12px 18px;
   -webkit-tap-highlight-color: transparent; touch-action: none; }
-.k-hud .k-toggle { display: grid; place-items: center; position: absolute;
+.k-hud.k-among { --home: 62px; }
+.k-home { position: absolute; display: grid; place-items: center;
   top: max(12px, env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
+  width: 52px; height: 52px; pointer-events: auto;
+  -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.k-home img { display: block; width: 46px; height: 46px; border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+.k-home:active { transform: scale(0.94); }
+.k-hud .k-toggle { display: grid; place-items: center; position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: calc(max(12px, env(safe-area-inset-left)) + var(--home));
   width: 52px; height: 52px; padding: 0; }
 .k-toggle svg { transition: transform 380ms cubic-bezier(0.34,1.7,0.5,1); }
 .k-toggle[aria-expanded="true"] svg { transform: scale(1.18) rotate(-14deg); }
@@ -47,7 +60,8 @@ const CSS = `
 /* Sideways there is no height to spare, but there is room beside the pin. */
 @media (max-height: 480px) {
   .k-places { top: max(12px, env(safe-area-inset-top));
-    padding-left: calc(max(12px, env(safe-area-inset-left)) + 62px); }
+    padding-left: calc(max(12px, env(safe-area-inset-left)) + 62px +
+      var(--home)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .k-hud .k-places button, .k-hud .k-toggle svg { transition: none !important; }
@@ -69,6 +83,23 @@ const CSS = `
 `;
 
 export type Place = (typeof PLACES)[number];
+
+/** The Chofter mark in the corner, and the way back to all of the games: the
+ *  same picture in the same place as in the others. */
+function homeLink(): HTMLAnchorElement {
+  const link = document.createElement("a");
+  link.className = "k-home ui-interactive";
+  link.href = "/";
+  link.title = t("All the Chofter games");
+  link.setAttribute("aria-label", t("All the Chofter games"));
+  const picture = document.createElement("img");
+  picture.src = chofterUrl;
+  picture.alt = "";
+  picture.draggable = false;
+  link.appendChild(picture);
+  tapAnyway(link);
+  return link;
+}
 
 export function buildHud(
   host: HTMLElement,
@@ -160,6 +191,10 @@ export function buildHud(
   credit.textContent = "Map data © OpenStreetMap contributors";
 
   root.append(places, toggle, lift, credit);
+  if (amongOthers()) {
+    root.classList.add("k-among");
+    root.append(homeLink());
+  }
   host.appendChild(root);
   show(false);
 }
