@@ -132,11 +132,22 @@ export const TOOL = {
   /** The least a snip takes, or short hair would never be gone. */
   nip: 0.0016,
   dye: 6,
-  foam: 3.6,
-  rinse: 2.4,
+  /** Water and soap run, so what cleans gets a wider patch than what cuts. */
+  wash: {shampoo: 1.5, scrub: 1.5, shower: 1.9},
+  foam: 5,
+  rinse: 3.2,
+  /** How fast water gets mud off with no soap, and how much more each bit of
+   *  soap takes with it. */
+  plain: 0.6,
+  soapy: 2.2,
   /** Scrubbing: how fast it froths up soap, and gets mud off. */
   froth: 2.6,
-  scrub: 2.2,
+  scrub: 3.2,
+  /** Once there is less mud than this all over, it is as good as clean, and
+   *  washing anywhere gets rid of the rest: nobody can find the last speck
+   *  behind an ear. And how quickly that goes. */
+  nearly: 0.06,
+  last: 2.5,
 
   /** How fast the shower gets dye out. */
   fade: 1.6,
@@ -246,7 +257,9 @@ export const BUCKET = {
   wide: 0.25,
   tall: 0.42,
   /** How fast it gets each thing off, wherever it lands. */
-  clean: 3.6,
+  clean: 4.6,
+  /** And how much of it splashes up underneath, out of 1. */
+  under: 0.35,
   dye: 0.45,
 } as const;
 

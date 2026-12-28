@@ -451,6 +451,19 @@ export class Ropes {
     };
   }
 
+  /** Every knot there still is, and which bit of the dog its rope grows from:
+   *  as they hang with nothing tied round them. */
+  each(tell: (x: number, y: number, z: number, root: number) => void): void {
+    const {free, roots, left, count} = this;
+    for (let i = 0; i < count; i++) {
+      const last = Math.floor(left.getX(i) * (K - 1));
+      for (let k = 0; k <= last && k < K && last > 0; k++) {
+        const o = (i * K + k) * 4;
+        tell(free[o], free[o + 1], free[o + 2], roots[i]);
+      }
+    }
+  }
+
   /** Fewer, for a tablet that cannot keep up. They were planted in no order,
    *  so leaving out the last of them leaves no bald patch. */
   thin(share: number): void {

@@ -827,21 +827,36 @@ export class Groom {
         const froth = f * TOOL.froth * Math.min(1, soap * 3);
         state[s + SOAP] = Math.min(1, state[s + SOAP] + froth);
       }
-      const off = f * TOOL.scrub * (0.25 + soap);
+      const off = f * TOOL.scrub * (0.45 + soap);
       state[s + DIRT] = Math.max(0, state[s + DIRT] - off);
     }
+    this.lastSpecks(dt);
     this.reshape = true;
     this.send();
     return soap;
   }
 
-  /** A whole bucketful from above. It gets nearly everywhere: only what is
-   *  underneath, and low down, stays as it was. */
+  /** The few specks left when it is as good as clean come off by themselves. */
+  private lastSpecks(dt: number): void {
+    if (this.much(DIRT) > TOOL.nearly) {
+      return;
+    }
+    const {state, count} = this;
+    const left = Math.exp(-dt * TOOL.last);
+    for (let i = 0; i < count; i++) {
+      const o = i * 4 + DIRT;
+      state[o] = state[o] < 0.01 ? 0 : state[o] * left;
+    }
+  }
+
+  /** A whole bucketful from above. It gets everywhere, but not so much of it
+   *  underneath. */
   drench(dt: number): void {
     const {touched, force, outward, state, dye, count} = this;
     touched.length = 0;
     for (let i = 0; i < count; i++) {
-      const f = 0.06 + 0.94 * smooth(-0.75, -0.1, outward[i * 3 + 1]);
+      const top = smooth(-0.75, -0.1, outward[i * 3 + 1]);
+      const f = BUCKET.under + (1 - BUCKET.under) * top;
       force[i] = f;
       touched.push(i);
       const s = i * 4;
@@ -854,6 +869,7 @@ export class Groom {
         this.tint(i);
       }
     }
+    this.lastSpecks(dt);
     this.reshape = true;
     this.send();
   }
@@ -874,7 +890,7 @@ export class Groom {
       state[s + SOAP] = soap - gone;
       state[s + DIRT] = Math.max(
         0,
-        state[s + DIRT] - gone * 1.6 - f * dt * 0.22,
+        state[s + DIRT] - gone * TOOL.soapy - f * dt * TOOL.plain,
       );
       if (dye[s + 3] > 0) {
         // Water alone gets it out, and shampoo gets it out faster.
@@ -883,6 +899,7 @@ export class Groom {
         this.tint(i);
       }
     }
+    this.lastSpecks(dt);
     this.reshape = true;
     this.send();
   }
@@ -1005,6 +1022,40 @@ export class Groom {
       (1 - 0.5 * hang * share) *
       (1 - 0.5 * wet) *
       (1 + 0.25 * puff + 0.3 * this.curl) *
+      len;
+    const over = share * share * (0.25 + 0.8 * hang) * len;
+    const {rest, outward, lie} = this;
+    const o = i * 3;
+    return v.set(
+      rest[o] + outward[o] * up + lie[o] * over,
+      rest[o + 1] + outward[o + 1] * up + lie[o + 1] * over,
+      rest[o + 2] + outward[o + 2] * up + lie[o + 2] * over,
+    );
+  }
+
+  /** The same, for how it is drawn on a dog with ropes: kept short under them,
+   *  and all fluff where they are off. And curls stand up in heaps. */
+  drawn(i: number, share: number, v: THREE.Vector3): THREE.Vector3 {
+    let [len, drape, curl] = [this.hair[i * 2], this.drape, this.curl];
+    if (this.trimmed) {
+      const off = this.off[i];
+      const roped = (1 - off) * smooth(0.03, 0.08, len);
+      len *= 1 - roped * (1 - ROPES.under);
+      drape += (0.12 - drape) * off;
+      curl = Math.max(curl, off);
+    }
+    const fluff = this.hair[i * 2 + 1];
+    const wet = this.state[i * 4 + WET];
+    const puff = Math.max(fluff, 0);
+    const hang = THREE.MathUtils.clamp(
+      drape * (1 - 0.4 * puff) + wet * 0.7 + Math.max(-fluff, 0) * 0.62,
+      0,
+      1,
+    );
+    const up =
+      share *
+      ((1 - 0.5 * hang * share) * (1 - 0.5 * wet) * (1 + 0.25 * puff) +
+        0.2 * curl * (1 - 0.7 * wet)) *
       len;
     const over = share * share * (0.25 + 0.8 * hang) * len;
     const {rest, outward, lie} = this;

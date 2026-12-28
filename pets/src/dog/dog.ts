@@ -436,6 +436,13 @@ export class Dog {
     }
   }
 
+  /** Tells of every knot of its ropes, if it has any. */
+  eachKnot(
+    tell: (x: number, y: number, z: number, root: number) => void,
+  ): void {
+    this.ropes?.each(tell);
+  }
+
   /** Pulls its ropes in under a collar, if it has either. */
   cinch(rings: ReadonlyArray<Ring>): void {
     this.ropes?.cinch(rings);
@@ -492,6 +499,43 @@ export class Dog {
         best = i;
       }
     }
-    return best;
+    return best < 0 ? this.between(ray, near * 2.6) : best;
+  }
+
+  /** Long hair spreads the points out, and leaves holes between them that a
+   *  finger went straight through: it turned the camera in the middle of a
+   *  wash. A line with points on nearly every side of it is on the dog all the
+   *  same; one with them on one side only has gone past its edge. */
+  private between(ray: THREE.Ray, near: number): number {
+    const {live, facing} = this;
+    const {origin: a, direction: w} = ray;
+    const flat = Math.hypot(w.x, w.z) || 1;
+    // Across, and up, as whoever is looking sees it.
+    const [rx, rz] = flat > 0.01 ? [-w.z / flat, w.x / flat] : [1, 0];
+    const [ux, uy, uz] = [-rz * w.y, rz * w.x - rx * w.z, rx * w.y];
+    const sides = [false, false, false, false];
+    let best = -1;
+    let least = near * near;
+    for (let i = 0; i < this.groom.count; i++) {
+      const o = i * 3;
+      const [x, y, z] = [live[o] - a.x, live[o + 1] - a.y, live[o + 2] - a.z];
+      const t = x * w.x + y * w.y + z * w.z;
+      const off = x * x + y * y + z * z - t * t;
+      if (
+        t < 0 ||
+        off > near * near ||
+        facing[o] * w.x + facing[o + 1] * w.y + facing[o + 2] * w.z > 0.2
+      ) {
+        continue;
+      }
+      const right = x * rx + z * rz > 0 ? 1 : 0;
+      const up = x * ux + y * uy + z * uz > 0 ? 2 : 0;
+      sides[right + up] = true;
+      if (off < least) {
+        least = off;
+        best = i;
+      }
+    }
+    return sides.filter(Boolean).length > 2 ? best : -1;
   }
 }

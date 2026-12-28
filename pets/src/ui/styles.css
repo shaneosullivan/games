@@ -243,7 +243,7 @@ canvas {
 
 .cans {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin-top: 8px;
 }
 
@@ -266,7 +266,8 @@ canvas {
 
 .swatches {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  /* As many as fit, and never so small that a finger cannot pick one. */
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
   gap: 7px;
   margin-top: 10px;
   padding: 9px;
@@ -280,7 +281,12 @@ canvas {
 }
 
 .ui .swatch {
-  aspect-ratio: 1;
+  /* As tall as it is wide. Safari takes aspect-ratio the other way round in a
+     grid, makes them as wide as they are tall, and more than half of the
+     colours were off the edge of the board. */
+  min-width: 0;
+  height: 0;
+  padding-bottom: 100%;
   border-radius: 50%;
   box-shadow: inset 0 -4px 0 rgb(0 0 0 / 18%);
 }
@@ -1117,11 +1123,7 @@ canvas {
   }
 
   .cans {
-    grid-template-columns: repeat(9, 1fr);
-  }
-
-  .swatches {
-    grid-template-columns: repeat(13, 1fr);
+    grid-template-columns: repeat(9, minmax(0, 1fr));
   }
 
   .turn {

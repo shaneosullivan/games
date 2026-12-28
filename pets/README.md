@@ -37,7 +37,8 @@ gallery in the repo root.
   them off and leaves it fluffy, curly and silver, with its ears up; the growing
   spray brings them back.
 - **The bucket** hangs over the bath. Tap, and it tips the lot over the dog and
-  gets most of it clean in one go.
+  gets nearly all of it clean in one go. Once there are only a few specks of mud
+  left, washing anywhere gets rid of them.
 - **Bubble bath** can be poured on the dog or straight into the water.
 - **The brush** catches the hair and pulls it, until it slips out and springs
   back.
