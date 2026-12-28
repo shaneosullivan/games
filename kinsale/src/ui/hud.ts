@@ -120,6 +120,9 @@ export function buildHud(
 
   const lift = document.createElement("div");
   lift.className = "k-lift";
+  /** The ones being held, the last to be pressed at the end: a thumb goes down
+   *  on one before it has quite left the other. */
+  let holding: Array<number> = [];
   for (const [label, name, direction] of [
     ["▲", "Up", 1],
     ["▼", "Down", -1],
@@ -131,12 +134,14 @@ export function buildHud(
     // Held, not tapped: it climbs for as long as the thumb is on it.
     const release = (): void => {
       button.classList.remove("held");
-      setLift(0);
+      holding = holding.filter(d => d !== direction);
+      setLift(holding[holding.length - 1] ?? 0);
     };
     button.addEventListener("pointerdown", e => {
       e.stopPropagation();
       button.setPointerCapture(e.pointerId);
       button.classList.add("held");
+      holding.push(direction);
       setLift(direction);
     });
     button.addEventListener("pointerup", release);

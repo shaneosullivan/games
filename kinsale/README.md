@@ -160,14 +160,23 @@ src/
   config.ts          every tunable number, colour and viewpoint
   main.ts            puts the scene together and runs it
   arrival/           the Earth from space, and the way down, while it loads
-  core/flyCamera.ts  the camera you fly
+  core/flyCamera.ts  steers the person, and keeps the camera behind them
+  person/person.ts   the person: their joints, and how they walk, swim and fly
+  person/body.ts     their clothes and limbs
+  person/head.ts     their head, the face drawn on it, and the hair
+  person/shapes.ts   the tubes and balls all of that is made of
+  person/look.ts     everything about them that can be chosen, and keeping it
+  person/figure.ts   their shadow
+  person/rush.ts     the wind in a dive, and what flies up from the ground
   ui/hud.ts          place buttons, up and down, the map credit
+  ui/dressing.ts     the settings button, and the panel for choosing their looks
   bake.ts            what is worked out before publishing; not in the game
   world/town.ts      reads and writes the file the game loads
   world/pack.ts      lists of numbers, written small
   world/land.ts      the ground, shaped for what stands on it
   world/mapData.ts   reads the map; heightAt()
   world/solids.ts    what you cannot fly through, and how you slide round it
+  world/decks.ts     what can be walked on over water: bridge, piers, pontoons
   world/grading.ts   levels the ground under the roads, before anything else
   world/terrain.ts   the ground, and the picture painted on it
   world/buildings.ts every building: walls with windows cut in, shopfronts, roofs
@@ -179,6 +188,7 @@ src/
   world/masonry.ts   thick stone walls with openings through them, for the ruins
   world/school.ts    the community school's track and pitch, the schools' roofs
   world/parking.ts   painted parking bays, empty
+  world/yellowLines.ts  the yellow lines, laid along the true line of the kerb
   world/streets.ts   roads, kerbs and pavements as one surface
   world/roads.ts     paths, steps, bridges
   world/shore.ts     quay walls, promenade, rocks: where land meets water
@@ -241,6 +251,32 @@ src/
 
 The world is flat and metric: **+x is east, +z is south**, and the origin is the
 middle of town, where Pearse Street meets the Long Quay.
+
+## The person
+
+There is somebody in front of the camera, and it is them you steer. They walk
+and run on the ground, on roofs and on the piers, swim in the harbour, and fly
+once the up button has lifted them off, until the down button brings them back.
+The settings button at the top right turns them round to be looked at while you
+choose their features; what was chosen is kept on the device.
+
+- **They are made in code**, of a dozen solid pieces on joints, with no skeleton
+  and no recorded movements: a way of moving is a pose worked out from the time,
+  and they are always on their way to the latest one. To add one, write another
+  like `swimming()` in `person/person.ts`.
+- **Their shadow is a picture of its own.** The town's shadows are only redrawn
+  when the camera has moved, so nothing that moves can be in them. Anything else
+  that moves and wants a shadow needs the same.
+- **Up high they are drawn bigger and further off**, which looks the same,
+  because nothing close to the camera can be drawn from there: `FOLLOW.grow`.
+- **Down, held from high up, is a dive** (`DIVE`): faster and faster, seen from
+  above, on to one knee with a puff of whatever is there. **Down on the ground is
+  one knee, and up from that a launch** (`LAUNCH`).
+- **The camera swings round behind them as they go** (`FOLLOW.swing`). While the
+  stick is held they keep to the way they set off, whatever the camera does: if
+  the stick went by the view as it turned, they would circle for ever.
+- To add a hairstyle, give it a name in `HAIR` and a line in `STYLES`. **Add to
+  the end of a list**, as what is kept is its place in it.
 
 ## What would make it better
 

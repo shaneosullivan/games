@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import {COVER_GLSL, air} from "./air";
+import {COVER_GLSL, air, figure} from "./air";
 import {LAYER, Surfaces} from "./surfaces";
-import {CLOUDS, LIGHT} from "../config";
+import {CLOUDS, LIGHT, PERSON} from "../config";
 
 // How everything is lit, and the material the town is made of.
 //
@@ -42,6 +42,21 @@ const ONE_SUN = /* glsl */ `
     // The shadow of the clouds: up the sun's ray to where they float.
     vec2 under = vWorld.xz + sunDir.xz / sunDir.y * ${CLOUDS.base.toFixed(1)};
     directLight.color *= 1.0 - ${CLOUDS.shade.toFixed(2)} * cloudCover( under );
+    // And the person's: see person/figure.ts. Not on themselves.
+    #ifndef NO_FIGURE
+      vec3 inFigure = ( figureFrom * vec4( vWorld, 1.0 ) ).xyz;
+      if ( figureDark > 0.0 && inFigure.z > -1.0 && max( abs( inFigure.x ), abs( inFigure.y ) ) < 0.98 ) {
+        // Softer the further it has come, as they are.
+        float soft = 0.006 + 0.004 * max( 0.0, inFigure.z );
+        vec2 f = inFigure.xy * 0.5 + 0.5;
+        float dark = textureLod( figureMap, f, 0.0 ).r * 0.28;
+        for ( int k = 0; k < 6; k ++ ) {
+          float a = float( k ) * 1.0472;
+          dark += textureLod( figureMap, f + vec2( cos( a ), sin( a ) ) * soft, 0.0 ).r * 0.12;
+        }
+        directLight.color *= 1.0 - figureDark * dark * ( 1.0 - smoothstep( ${PERSON.shadow.fades[0].toFixed(1)}, ${PERSON.shadow.fades[1].toFixed(1)}, inFigure.z ) );
+      }
+    #endif
   #endif
   RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 #endif
@@ -91,6 +106,9 @@ export function dress<M extends THREE.MeshStandardMaterial>(
       cover: air.cover,
       drift: air.drift,
       airTime: air.time,
+      figureMap: figure.map,
+      figureFrom: figure.from,
+      figureDark: figure.dark,
       ...d.uniforms,
     });
     shader.vertexShader = shader.vertexShader
@@ -119,6 +137,9 @@ export function dress<M extends THREE.MeshStandardMaterial>(
       varying vec3 vWorld;
       uniform vec3 sunDir;
       uniform float airTime;
+      uniform sampler2D figureMap;
+      uniform mat4 figureFrom;
+      uniform float figureDark;
       ${COVER_GLSL}
       ${d.fragmentPars ?? ""}`,
     );

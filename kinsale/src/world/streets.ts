@@ -6,6 +6,7 @@ import {SURFACE_GLSL, dress} from "../render/lit";
 import {LAYER, Surfaces, TILE} from "../render/surfaces";
 import {townness} from "./buildings";
 import {AREA_KINDS, Grid, MapData, NO_NAME, heightAt} from "./mapData";
+import {buildYellowLines} from "./yellowLines";
 
 // Every road you could drive on, with its kerbs and pavements, as one
 // surface.
@@ -110,6 +111,8 @@ export function buildStreets(
   const {roads, ground} = map;
   const bins = new Map<number, Array<Piece>>();
   const key = (i: number, j: number): number => (i + 2048) * 8192 + j + 2048;
+  /** The squares of `bins` that a road with yellow lines goes near. */
+  const lined = new Set<number>();
   const builtUp = builtUpness(map);
   const wallNear = walls(map);
 
@@ -181,6 +184,19 @@ export function buildStreets(
     half = half.map(
       (h, k) => (half[Math.max(0, k - 1)] + h * 2 + (half[k + 1] ?? h)) / 4,
     );
+    // Pinched between two houses it narrows on the way there, and not all at
+    // once: a step in the kerb is no way to build a street.
+    for (const way of [1, -1]) {
+      for (
+        let k = way > 0 ? 1 : line.length - 2;
+        k >= 0 && k < line.length;
+        k += way
+      ) {
+        const [p, q] = [line[k - way], line[k]];
+        const run = Math.hypot(p.x - q.x, p.z - q.z);
+        half[k] = Math.min(half[k], half[k - way] + run * STREETS.taper);
+      }
+    }
     const only = STREETS.footpaths.filter(f => f.road === name);
     const footpath = (x: number, z: number) =>
       only.find(
@@ -251,6 +267,9 @@ export function buildStreets(
       for (let u = i0; u <= i1; u++) {
         for (let v = j0; v <= j1; v++) {
           const at = key(u, v);
+          if (piece.lines) {
+            lined.add(at);
+          }
           const bin = bins.get(at);
           if (bin) {
             bin.push(piece);
@@ -401,6 +420,53 @@ export function buildStreets(
     c.lines = p.lines + (q.lines - p.lines) * t;
     return c;
   };
+  const asked = nowhere();
+  /**
+   * Where between two corners `f` is nothing, exactly: a kerb, or the back of
+   * a pavement. It cannot be told from the two ends alone, as one of them is
+   * often past the middle of the road, and nearer to the other kerb. Guessed
+   * at, a straight kerb came out in teeth.
+   */
+  const crossing = (
+    p: Corner,
+    q: Corner,
+    f: (c: Spot) => number,
+    fp: number,
+    fq: number,
+  ): Corner => {
+    // From the same end whichever triangle asks, or there would be a crack.
+    if (p.x > q.x || (p.x === q.x && p.z > q.z)) {
+      return crossing(q, p, f, fq, fp);
+    }
+    let [lo, hi, low, high] = [0, 1, fp, fq];
+    let t = fp / (fp - fq);
+    let pave: number | null = null;
+    for (let again = 0; again < 5; again++) {
+      const x = p.x + (q.x - p.x) * t;
+      const z = p.z + (q.z - p.z) * t;
+      if (!measure(x, z, asked)) {
+        break;
+      }
+      const v = f(asked);
+      pave = asked.pave;
+      if (Math.abs(v) < STREETS.cutSlack) {
+        break;
+      }
+      if (v <= 0 === low <= 0) {
+        [lo, low] = [t, v];
+      } else {
+        [hi, high] = [t, v];
+      }
+      // By the slope at first, which is right at once for most; then halving,
+      // which always gets there.
+      t = again < 1 ? lo + ((hi - lo) * low) / (low - high) : (lo + hi) / 2;
+    }
+    const c = between(p, q, t);
+    // Its height is left as it was, to lie in the same plane as its triangle.
+    c.pave = pave ?? c.pave;
+    c.d = f === inPath ? c.pave : 0;
+    return c;
+  };
   /** The part of a shape where `f` is not above nothing; and, if there was a
    *  cut, its two ends. */
   interface Clipped {
@@ -409,7 +475,7 @@ export function buildStreets(
   }
   const clip = (
     shape: ReadonlyArray<Corner>,
-    f: (c: Corner) => number,
+    f: (c: Spot) => number,
     out: Clipped,
   ): Clipped => {
     const {kept, cut} = out;
@@ -423,7 +489,7 @@ export function buildStreets(
         kept.push(p);
       }
       if (fp <= 0 !== fq <= 0) {
-        const c = between(p, q, fp / (fp - fq));
+        const c = crossing(p, q, f, fp, fq);
         kept.push(c);
         // Where it leaves what is kept, and then where it comes back in.
         if (fp <= 0) {
@@ -438,9 +504,9 @@ export function buildStreets(
   const onRoad: Clipped = {kept: [], cut: []};
   const offRoad: Clipped = {kept: [], cut: []};
   const onPath: Clipped = {kept: [], cut: []};
-  const inRoad = (c: Corner): number => c.d;
-  const outOfRoad = (c: Corner): number => -c.d;
-  const inPath = (c: Corner): number => c.d - c.pave;
+  const inRoad = (c: Spot): number => c.d;
+  const outOfRoad = (c: Spot): number => -c.d;
+  const inPath = (c: Spot): number => c.d - c.pave;
   const spot = {x: 0, y: 0, z: 0};
   const across: [number, number] = [0, 0];
   const lay = (c: Corner, pavement: boolean): number => {
@@ -626,6 +692,47 @@ export function buildStreets(
 
   const group = new THREE.Group();
   group.add(b.tiles(streetMaterial(stacks)));
+
+  /** The height of a corner of the sheet, by its place in it. */
+  const corners = new Map<number, number>();
+  const cornerAt = (i: number, j: number): number => {
+    const k = j * width + i;
+    let y = corners.get(k);
+    if (y === undefined) {
+      const found = measure(ground.x0 + i * s, ground.z0 + j * s, asked);
+      y = found ? asked.y : NaN;
+      corners.set(k, y);
+    }
+    return y;
+  };
+  /** The height of the sheet itself, on whichever triangle this is. */
+  const lie = (x: number, z: number): number => {
+    const u = (x - ground.x0) / s;
+    const v = (z - ground.z0) / s;
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const [fu, fv] = [u - i, v - j];
+    const [p, q] = [cornerAt(i + 1, j), cornerAt(i, j + 1)];
+    const y =
+      fu + fv < 1
+        ? cornerAt(i, j) * (1 - fu - fv) + p * fu + q * fv
+        : cornerAt(i + 1, j + 1) * (fu + fv - 1) + p * (1 - fv) + q * (1 - fu);
+    return Number.isNaN(y) ? (at(x, z)?.y ?? heightAt(ground, x, z)) : y;
+  };
+  group.add(
+    buildYellowLines(
+      {
+        measure,
+        spot: nowhere(),
+        lie,
+        wide: HASH,
+        squares: [...lined].map((k): [number, number] => [
+          (Math.floor(k / 8192) - 2048) * HASH,
+          ((k % 8192) - 2048) * HASH,
+        ]),
+      },
+      stacks,
+    ),
+  );
 
   const mask = new THREE.DataTexture(
     far,
@@ -858,8 +965,7 @@ function builtUpness(map: MapData): (x: number, z: number) => number {
  *
  * `uv` is not where on a picture a corner is — these are laid by position in
  * the world — but how far it is from the road's edge and how wide the
- * pavement is, which is what decides where the gutter, the yellow lines and
- * the wear go.
+ * pavement is, which is what decides where the gutter and the wear go.
  */
 function streetMaterial(stacks: Surfaces): THREE.MeshStandardMaterial {
   return dress(
@@ -928,13 +1034,6 @@ function streetMaterial(stacks: Surfaces): THREE.MeshStandardMaterial {
           // The gutter: grit and damp along the foot of the kerb.
           float gutter = smoothstep(0.55, 0.0, inside);
           c = mix(c, vec3(0.1, 0.09, 0.075), gutter * (0.35 + 0.5 * mid.b));
-          // Two yellow lines, worn through in places.
-          float paint = max(
-            smoothstep(0.012, 0.0, abs(inside - 0.28) - 0.045),
-            smoothstep(0.012, 0.0, abs(inside - 0.47) - 0.045));
-          paint *= smoothstep(0.75, 0.9, vAux.z) * smoothstep(0.24, 0.42, mid.b + 0.25 * mid.r);
-          paint *= step(0.42, big.g + 0.12);
-          c = mix(c, vec3(0.78, 0.52, 0.06) * (0.8 + 0.3 * surfC.r), paint * 0.92);
         }
         if (dirt > 0.5) {
           // Grass up the middle of a farm track.

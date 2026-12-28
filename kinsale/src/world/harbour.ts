@@ -4,6 +4,7 @@ import {MeshBuilder, Paint, UP, rng} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {Berth, boatMeshes} from "./boats";
+import {decks} from "./decks";
 import {onLedges} from "./dockBeach";
 import {MapData, heightAt, inGround} from "./mapData";
 
@@ -57,13 +58,11 @@ export function buildHarbour(map: MapData): Harbour {
         );
       }
       for (const f of THREE.ShapeUtils.triangulateShape(pts, [])) {
-        b.tri(
-          new THREE.Vector3(pts[f[0]].x, top, pts[f[0]].y),
-          new THREE.Vector3(pts[f[1]].x, top, pts[f[1]].y),
-          new THREE.Vector3(pts[f[2]].x, top, pts[f[2]].y),
-          UP,
-          stone,
+        const [p, q, r] = f.map(
+          k => new THREE.Vector3(pts[k].x, top, pts[k].y),
         );
+        b.tri(p, q, r, UP, stone);
+        decks.tri(p, q, r);
       }
       continue;
     }
@@ -101,10 +100,30 @@ export function buildHarbour(map: MapData): Harbour {
         const y1 = Math.max(-1.2, heightAt(g, q.x, q.y)) + 0.2;
         const c = (v: THREE.Vector2, y: number, s: number): THREE.Vector3 =>
           new THREE.Vector3(v.x - dz * half * s, y, v.y + dx * half * s);
-        b.quad(c(p, y0, 1), c(q, y1, 1), c(q, y1, -1), c(p, y0, -1), UP, stone);
+        const ramp = [
+          c(p, y0, 1),
+          c(q, y1, 1),
+          c(q, y1, -1),
+          c(p, y0, -1),
+        ] as const;
+        b.quad(...ramp, UP, stone);
+        decks.quad(...ramp);
         continue;
       }
       const top = pontoon ? HARBOUR.pontoonTop : HARBOUR.pierTop;
+      const end = pontoon ? 0 : half / 2;
+      const corner = (v: THREE.Vector2, on: number, s: number): THREE.Vector3 =>
+        new THREE.Vector3(
+          v.x + dx * on - dz * half * s,
+          top,
+          v.y + dz * on + dx * half * s,
+        );
+      decks.quad(
+        corner(p, -end, 1),
+        corner(q, end, 1),
+        corner(q, end, -1),
+        corner(p, -end, -1),
+      );
       b.box(
         (p.x + q.x) / 2,
         pontoon ? -0.3 : -6,

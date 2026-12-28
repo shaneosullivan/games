@@ -7,6 +7,7 @@ import {
   ARRIVAL,
   CLOUDS,
   FIRST_LOOK,
+  PERSON,
   QUALITY,
   Quality,
   TRIM,
@@ -19,10 +20,15 @@ import {FlyCamera} from "./core/flyCamera";
 import {air, paintCover} from "./render/air";
 import {buildFor, forgetSpares, sendNumbers} from "./render/builder";
 import {townMaterial} from "./render/lit";
+import {keepLook, keptLook} from "./person/look";
+import {Rush} from "./person/rush";
+import {Figure} from "./person/figure";
+import {Person} from "./person/person";
 import {Picture} from "./render/picture";
 import {Sharpness} from "./render/sharpness";
 import {Sun} from "./render/sun";
 import {surfaces} from "./render/surfaces";
+import {buildDressing} from "./ui/dressing";
 import {buildHud} from "./ui/hud";
 import {buildBuildings} from "./world/buildings";
 import {buildFarmGate} from "./world/farmGate";
@@ -56,7 +62,7 @@ import {buildHopper} from "./world/hopper";
 import {buildTouristOffice} from "./world/touristOffice";
 import {buildHarbour} from "./world/harbour";
 import {buildLandmarks} from "./world/landmarks";
-import {heightAt} from "./world/mapData";
+import {bareAt, heightAt} from "./world/mapData";
 import {buildParking} from "./world/parking";
 import {standShore, thinEdge} from "./world/shore";
 import {potsWith} from "./world/trimmings";
@@ -79,6 +85,7 @@ import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
 import {buildSchoolRoofs, buildSports} from "./world/school";
 import {buildSigns, letterAt} from "./world/signs";
+import {decks} from "./world/decks";
 import {solids} from "./world/solids";
 import {buildSteps} from "./world/steps";
 import {buildStreet} from "./world/street";
@@ -341,14 +348,48 @@ async function start(): Promise<void> {
     stick,
     (x, z) => courtFloor(x, z, heightAt(map.ground, x, z)),
     solids,
+    {
+      ground: (x, z) => {
+        const y = courtFloor(x, z, streets.top(x, z));
+        // The ground's heights carry on past the edge of a quay, and there
+        // is nothing there to stand on.
+        return shore.inland(x, z) < 0 ? Math.min(y, PERSON.floats) : y;
+      },
+      deck: (x, z, most) => decks.top(x, z, most),
+      underfoot: (x, z, floor) =>
+        // On a pier or a roof, or a street, or anywhere that is not a green one.
+        floor > heightAt(map.ground, x, z) + 0.6 ||
+        (streets.at(x, z)?.d ?? 1) < (streets.at(x, z)?.pave ?? 0) ||
+        bareAt(map, x, z)
+          ? "dust"
+          : "grass",
+    },
     renderer.domElement,
   );
   // The first look: from over the harbour, back at the town on its hill.
   const {from: firstFrom, at: firstAt} = FIRST_LOOK;
   fly.lookFrom(...firstFrom, ...firstAt);
 
+  const person = new Person(keptLook());
+  scene.add(person.group);
+  const figure = new Figure(person);
+  const rush = new Rush();
+  scene.add(rush.group);
+
   const picture = new Picture(renderer, quality);
   const flyer = fly;
+  flyer.onBang = (bang, leaving) => rush.burst(bang, leaving);
+  buildDressing(app, keptLook(), {
+    open: on => {
+      flyer.dress(on);
+      stick.enabled = !on;
+      stick.setVisible(!on);
+    },
+    wear: look => {
+      person.wear(look);
+      keepLook(look);
+    },
+  });
   const fit = (share: number): void => {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     picture.resize(Math.round(size.x * share), Math.round(size.y * share));
@@ -369,6 +410,15 @@ async function start(): Promise<void> {
 
   const draw = (dt: number): void => {
     flyer.update(dt);
+    person.update(flyer.doing, dt);
+    person.group.visible = !flyer.tooClose;
+    rush.update(
+      flyer.position,
+      flyer.doing.size,
+      -flyer.doing.velocity.y,
+      Math.max(flyer.doing.dive, flyer.doing.launch),
+      dt,
+    );
     air.time.value += dt;
     air.drift.value.x -= CLOUDS.wind[0] * dt;
     air.drift.value.y -= CLOUDS.wind[1] * dt;
@@ -399,6 +449,7 @@ async function start(): Promise<void> {
     greenery.update(camera.position);
     grass.update(camera.position, above);
     renderer.info.reset();
+    figure.draw(renderer, flyer.doing.size);
     water.reflect(renderer, scene, camera);
     picture.draw(scene, camera);
   };
@@ -441,6 +492,8 @@ async function start(): Promise<void> {
         scene,
         camera,
         fly,
+        person,
+        draw,
         map,
         renderer,
         buildings,

@@ -1,0 +1,514 @@
+import * as THREE from "three";
+import {DIVE, PERSON} from "../config";
+import {dress} from "../render/lit";
+import {BONES, Body, bodyOf} from "./body";
+import {drawFace, hairOf, headBits, headShape} from "./head";
+import {HEIGHTS, Look, SKINS} from "./look";
+import {paint} from "./shapes";
+
+/** What they are up to, for `update`. */
+export interface Doing {
+  /** Where their feet are, and how much bigger than life to draw them. */
+  feet: THREE.Vector3;
+  size: number;
+  way: "foot" | "swim" | "air";
+  /** Metres a second, as they really went. */
+  velocity: THREE.Vector3;
+  /** The way they face, as the camera's yaw is measured. */
+  yaw: number;
+  /** How much of a dive they are in, from 0 to 1. */
+  dive: number;
+  /** Seconds since they came down out of one on to their feet, or less than
+   *  nothing if they are just about to. */
+  landed: number;
+  /** Down on one knee, about to go up; and how much of a launch it is once
+   *  they have, from 0 to 1. */
+  ready: boolean;
+  launch: number;
+}
+
+/** The end of a dive: where, on what, and how hard, from 0 to 1 and a bit. */
+export interface Landing {
+  at: THREE.Vector3;
+  on: "dust" | "grass" | "water";
+  power: number;
+}
+
+/**
+ * How somebody holds themselves: the angle of every joint. Turning about x by
+ * less than nothing swings a hanging arm or leg forward; about z by more than
+ * nothing swings it out to their left.
+ */
+const JOINTS = [
+  // How far over the whole of them leans, forward and to the side, and how
+  // far their hips are above where they would be standing up straight.
+  "lean",
+  "roll",
+  "rise",
+  "spine",
+  "twist",
+  "headX",
+  "headY",
+  "armLx",
+  "armLz",
+  "elbowL",
+  "armRx",
+  "armRz",
+  "elbowR",
+  "thighL",
+  "kneeL",
+  "footL",
+  "thighR",
+  "kneeR",
+  "footR",
+  "legsZ",
+] as const;
+type Joint = (typeof JOINTS)[number];
+type Pose = Record<Joint, number>;
+
+const still = (): Pose =>
+  Object.fromEntries(JOINTS.map(j => [j, 0])) as unknown as Pose;
+
+/** What they lean over about, above their feet: the middle of them. */
+const MIDDLE = 0.95;
+
+/**
+ * The person you are: they stand, walk and run on the ground, swim in the
+ * harbour, and fly anywhere else.
+ *
+ * No skeleton and no recorded movements. They are a dozen solid pieces on
+ * joints, and every way of holding themselves is a few sums on the time and on
+ * how far they have gone; what is drawn is always on its way to the latest of
+ * those, so that one turns into another by itself.
+ */
+export class Person {
+  readonly group = new THREE.Group();
+  private readonly cloth: THREE.MeshStandardMaterial;
+  private readonly face: THREE.MeshStandardMaterial;
+  private readonly canvas = document.createElement("canvas");
+  private readonly picture: THREE.CanvasTexture;
+
+  private readonly tilt = new THREE.Group();
+  private readonly hips = new THREE.Group();
+  private readonly chest = new THREE.Group();
+  private readonly head = new THREE.Group();
+  private readonly arms: Array<THREE.Group> = [];
+  private readonly elbows: Array<THREE.Group> = [];
+  private readonly thighs: Array<THREE.Group> = [];
+  private readonly knees: Array<THREE.Group> = [];
+  private readonly feet: Array<THREE.Group> = [];
+  private tails: Array<{joint: THREE.Group; lean: number}> = [];
+
+  private readonly pose = still();
+  private readonly want = still();
+  private height = 1;
+  private yaw = 0;
+  private time = 0;
+  /** How far through a stride they are, or a stroke, in radians. */
+  private stride = 0;
+  private speed = 0;
+  /** How far back their hair is blown, and how fast that is changing. */
+  private blown = 0;
+  private blowing = 0;
+  private blink = 2;
+
+  constructor(look: Look) {
+    const own = {NO_FIGURE: ""};
+    this.cloth = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.72,
+    });
+    this.cloth.defines = own;
+    dress(this.cloth);
+    this.picture = new THREE.CanvasTexture(this.canvas);
+    this.picture.colorSpace = THREE.SRGBColorSpace;
+    this.picture.anisotropy = 4;
+    this.picture.repeat.set(1, 1);
+    this.face = new THREE.MeshStandardMaterial({
+      map: this.picture,
+      roughness: 0.62,
+    });
+    this.face.defines = own;
+    dress(this.face);
+
+    // The joints: legs on the hips, and everything else on the chest.
+    this.group.add(this.tilt);
+    this.tilt.position.y = MIDDLE;
+    this.tilt.add(this.hips);
+    this.hips.add(this.chest);
+    this.chest.add(this.head);
+    this.head.position.y = BONES.head;
+    // A little bigger than it was made, which is what makes a cartoon of them.
+    this.head.scale.setScalar(1.08);
+    for (const s of [1, -1]) {
+      const joint = (on: THREE.Group, x: number, y: number): THREE.Group => {
+        const g = new THREE.Group();
+        g.position.set(x, y, 0);
+        on.add(g);
+        return g;
+      };
+      const arm = joint(this.chest, s * BONES.shoulders, BONES.chest);
+      this.arms.push(arm);
+      this.elbows.push(joint(arm, 0, -BONES.upperArm));
+      const thigh = joint(this.hips, s * BONES.hips, 0);
+      const knee = joint(thigh, 0, -BONES.thigh);
+      this.thighs.push(thigh);
+      this.knees.push(knee);
+      this.feet.push(joint(knee, 0, -BONES.shin));
+    }
+    this.wear(look);
+  }
+
+  /** Makes them over. Quick enough to be done at every press of a button. */
+  wear(look: Look): void {
+    this.group.traverse(o => {
+      if (o instanceof THREE.Mesh) {
+        (o.geometry as THREE.BufferGeometry).dispose();
+      }
+    });
+    const parts = [
+      this.hips,
+      this.chest,
+      this.head,
+      ...this.arms,
+      ...this.elbows,
+      ...this.thighs,
+      ...this.knees,
+      ...this.feet,
+    ];
+    for (const p of parts) {
+      p.remove(...p.children.filter(c => c instanceof THREE.Mesh));
+    }
+    this.head.remove(...this.tails.map(t => t.joint));
+
+    const put = (
+      on: THREE.Group,
+      shape: THREE.BufferGeometry,
+      material: THREE.Material = this.cloth,
+    ): void => {
+      const mesh = new THREE.Mesh(shape, material);
+      mesh.receiveShadow = true;
+      on.add(mesh);
+    };
+    const body: Body = bodyOf(look);
+    put(this.hips, body.pelvis);
+    put(this.chest, body.torso);
+    for (const n of [0, 1]) {
+      put(this.arms[n], body.upperArm[n]);
+      put(this.elbows[n], body.forearm[n]);
+      put(this.thighs[n], body.thigh[n]);
+      put(this.knees[n], body.shin);
+      put(this.feet[n], body.foot);
+    }
+    drawFace(this.canvas, look);
+    this.picture.needsUpdate = true;
+    put(this.head, headShape(), this.face);
+    put(this.head, headBits(paint(SKINS[look.skin])));
+    const hair = hairOf(look);
+    if (hair.cap) {
+      put(this.head, hair.cap);
+    }
+    this.tails = hair.tails.map(({at, lean, shape}) => {
+      const joint = new THREE.Group();
+      joint.position.copy(at);
+      this.head.add(joint);
+      put(joint, shape);
+      return {joint, lean};
+    });
+    this.height = PERSON.heights[look.height] ?? 1;
+    if (!HEIGHTS[look.height]) {
+      this.height = 1;
+    }
+  }
+
+  update(doing: Doing, dt: number): void {
+    this.time += dt;
+    const {velocity, way, size} = doing;
+    const level = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+    this.speed += (level - this.speed) * (1 - Math.exp(-10 * dt));
+    const turn = Math.atan2(
+      Math.sin(doing.yaw - this.yaw),
+      Math.cos(doing.yaw - this.yaw),
+    );
+    const turned = turn * (1 - Math.exp(-PERSON.turn * dt));
+    this.yaw += turned;
+
+    const w = this.want;
+    for (const j of JOINTS) {
+      w[j] = 0;
+    }
+    // On their way into it, or still down on one knee.
+    const down = doing.landed < DIVE.kneel;
+    const kneeling = (down || doing.ready) && way !== "swim";
+    if (kneeling) {
+      this.landing(w, down ? doing.landed : 1);
+    } else if (way === "foot") {
+      this.onFoot(w, dt);
+    } else if (way === "swim") {
+      this.swimming(w, dt);
+    } else {
+      this.flying(w, velocity.y, dt);
+      w.roll = THREE.MathUtils.clamp(
+        (-turned / Math.max(dt, 1e-3)) * 0.2,
+        -0.6,
+        0.6,
+      );
+      this.diving(w, doing.dive);
+      this.launching(w, doing.launch);
+    }
+    // Legs that are running are where they are: only a change from one thing
+    // to another is eased.
+    const settle = down
+      ? 26
+      : doing.launch > 0.5
+        ? 18
+        : PERSON.settle * (1 + this.speed * 0.35);
+    const k = 1 - Math.exp(-settle * dt);
+    for (const j of JOINTS) {
+      this.pose[j] += (w[j] - this.pose[j]) * k;
+    }
+    this.hold(way === "foot" || kneeling);
+    this.swing(dt, doing.dive);
+
+    this.blink -= dt;
+    if (this.blink < 0) {
+      this.blink = 2 + Math.random() * 3.5;
+    }
+    this.picture.offset.x = this.blink < 0.12 ? 0.5 : 0;
+
+    this.group.position.copy(doing.feet);
+    this.group.scale.setScalar(size * this.height);
+    // They are made facing south, and yaw is measured from north.
+    this.group.rotation.y = this.yaw + Math.PI;
+  }
+
+  private onFoot(w: Pose, dt: number): void {
+    const {speed} = this;
+    const going = Math.min(1, speed / 0.6);
+    const run = THREE.MathUtils.smoothstep(speed, PERSON.walk, 5);
+    this.stride += (speed / (0.8 + speed * 0.29)) * Math.PI * 2 * dt;
+    const far = going * (0.42 + 0.5 * run);
+    const breath = Math.sin(this.time * 1.9);
+    for (const [s, thigh, knee, foot, armX, armZ, elbow] of [
+      [1, "thighL", "kneeL", "footL", "armLx", "armLz", "elbowL"],
+      [-1, "thighR", "kneeR", "footR", "armRx", "armRz", "elbowR"],
+    ] as const) {
+      const a = this.stride + (s > 0 ? 0 : Math.PI);
+      const forward = Math.sin(a);
+      // The knee folds as the leg comes through, and gives a little as it
+      // takes the weight.
+      const through = Math.max(0, Math.cos(a));
+      w[thigh] = -forward * far - 0.22 * run * going;
+      w[knee] =
+        going * (0.12 + through * (0.75 + 1.05 * run) + 0.18 * run) + 0.03;
+      w[foot] = going * (-0.12 * forward + 0.35 * run * Math.max(0, -forward));
+      w[armX] = forward * going * (0.42 + 0.55 * run) + 0.02 * breath;
+      w[armZ] = s * (0.2 + 0.02 * breath);
+      w[elbow] = -0.32 - going * (0.2 + 1.25 * run);
+    }
+    w.legsZ = 0.075 * (1 - going);
+    w.lean = 0.02 + 0.2 * run;
+    w.twist = Math.sin(this.stride) * going * (0.08 + 0.16 * run);
+    w.headX = -0.1 * run;
+    // Stood still they shift about, and look around them now and then.
+    const rest = 1 - going;
+    w.headY =
+      rest * 0.4 * Math.sin(this.time * 0.6) * Math.sin(this.time * 0.23);
+    w.spine = 0.015 * breath * rest;
+    w.rise =
+      run * going * 0.05 * Math.abs(Math.sin(this.stride)) - 0.003 * breath;
+  }
+
+  private flying(w: Pose, up: number, dt: number): void {
+    const fast = THREE.MathUtils.smoothstep(this.speed, 1, PERSON.proneAt);
+    const slow = 1 - fast;
+    this.stride += dt * 2.1;
+    const bob = Math.sin(this.time * 1.7);
+    const kick = Math.sin(this.time * 9) * 0.06;
+    // Climbing they point up, and coming down they point down, but not so far
+    // that they would be on their head.
+    const climb = THREE.MathUtils.clamp(
+      up / (Math.abs(up) + this.speed + 4),
+      -1,
+      1,
+    );
+    w.lean = fast * PERSON.prone - climb * (fast * 0.5 - slow * 0.08);
+    w.headX = -fast * (0.75 - climb * 0.3) - slow * climb * 0.35;
+    w.spine = -0.12 * fast;
+    // Arms out like wings. Held out in front, as somebody in a cape would,
+    // they are too short to be seen past a head that size.
+    w.armLx = lerp(-0.12 + 0.08 * bob, 0.1, fast);
+    w.armLz = lerp(0.75 + 0.1 * bob, 1.42 + 0.04 * bob, fast);
+    w.elbowL = lerp(-0.35, -0.08, fast);
+    w.armRx = lerp(-0.12 - 0.08 * bob, 0.1, fast);
+    w.armRz = lerp(-0.75 - 0.1 * bob, -1.42 - 0.04 * bob, fast);
+    w.elbowR = lerp(-0.35, -0.08, fast);
+    w.thighL = lerp(-0.5 + 0.06 * bob, 0.1 + kick, fast);
+    w.kneeL = lerp(1.0, 0.1, fast);
+    w.thighR = lerp(-0.06 - 0.05 * bob, 0.05 - kick, fast);
+    w.kneeR = lerp(0.28, 0.3, fast);
+    w.footL = w.footR = 0.55 + 0.35 * fast;
+    w.legsZ = 0.05;
+    w.rise = 0.03 * bob * slow;
+  }
+
+  /** Head first, with their arms back along their sides, shaking in the wind:
+   *  as much of that as it is a dive. */
+  private diving(w: Pose, much: number): void {
+    if (much <= 0) {
+      return;
+    }
+    const shake = 0.05 * Math.sin(this.time * 31) * much;
+    const other = 0.05 * Math.sin(this.time * 37 + 1) * much;
+    const to = (joint: Joint, angle: number): void => {
+      w[joint] = lerp(w[joint], angle, much);
+    };
+    to("lean", 2.55);
+    to("spine", -0.1);
+    to("headX", -0.7);
+    to("armLx", 0.35 + shake);
+    to("armLz", 0.5 + other);
+    to("elbowL", -0.12);
+    to("armRx", 0.35 + other);
+    to("armRz", -0.5 + shake);
+    to("elbowR", -0.12);
+    to("thighL", 0.08 + other);
+    to("kneeL", 0.12);
+    to("thighR", -0.3 + shake);
+    to("kneeR", 0.75);
+    to("footL", 0.9);
+    to("footR", 0.9);
+    to("legsZ", 0.05);
+  }
+
+  /** Straight up, with one fist over their head. */
+  private launching(w: Pose, much: number): void {
+    if (much <= 0) {
+      return;
+    }
+    const shake = 0.04 * Math.sin(this.time * 33) * much;
+    const to = (joint: Joint, angle: number): void => {
+      w[joint] = lerp(w[joint], angle, much);
+    };
+    to("lean", 0.12);
+    to("spine", -0.12);
+    to("headX", -0.35);
+    to("armRx", -3.05 + shake);
+    to("armRz", -0.12);
+    to("elbowR", 0);
+    to("armLx", 0.25);
+    to("armLz", 0.3 + shake);
+    to("elbowL", -0.5);
+    to("thighL", -0.55);
+    to("kneeL", 1.15);
+    to("thighR", 0.05);
+    to("kneeR", 0.1 + shake);
+    to("footL", 0.8);
+    to("footR", 0.9);
+  }
+
+  /** Down on one knee with a fist on the ground, the other arm flung out
+   *  behind; and then the head comes up. */
+  private landing(w: Pose, since: number): void {
+    const up = THREE.MathUtils.smoothstep(since, 0.25, 0.6);
+    w.thighL = -1.5;
+    w.kneeL = 1.5;
+    w.thighR = 0.05;
+    w.kneeR = 1.62;
+    w.footR = 0.5;
+    w.legsZ = 0.16;
+    w.spine = 0.98 - 0.1 * up;
+    w.twist = -0.22;
+    // Straight down from a chest that is leaning over.
+    w.armRx = -1.02 + 0.1 * up;
+    w.armRz = -0.12;
+    w.elbowR = -0.05;
+    w.armLx = 0.95;
+    w.armLz = 0.85;
+    w.elbowL = -0.15;
+    w.headX = lerp(0.1, -0.95, up);
+  }
+
+  private swimming(w: Pose, dt: number): void {
+    const fast = Math.min(1, this.speed / 1.6);
+    this.stride += dt * lerp(3.2, 6.4, fast);
+    const a = this.stride;
+    const kick = Math.sin(this.time * 13);
+    w.lean = fast * 1.42;
+    w.roll = fast * 0.2 * Math.sin(a);
+    w.headX = -fast * 0.85;
+    // A front crawl: each arm goes right round, over the top and through.
+    for (const [s, armX, armZ, elbow] of [
+      [1, "armLx", "armLz", "elbowL"],
+      [-1, "armRx", "armRz", "elbowR"],
+    ] as const) {
+      const b = a + (s > 0 ? 0 : Math.PI);
+      w[armX] = lerp(-0.6 + 0.25 * Math.sin(a), -1.5 - 1.5 * Math.sin(b), fast);
+      w[armZ] =
+        s * lerp(1.0 + 0.25 * Math.cos(a), 0.25 + 0.3 * Math.cos(b), fast);
+      w[elbow] = lerp(-0.7, -0.35 - 0.5 * Math.max(0, Math.cos(b)), fast);
+    }
+    w.thighL = lerp(-0.45 + 0.35 * Math.sin(a), kick * 0.22, fast);
+    w.thighR = lerp(-0.45 - 0.35 * Math.sin(a), -kick * 0.22, fast);
+    w.kneeL = lerp(0.8, 0.2, fast);
+    w.kneeR = lerp(0.8, 0.2, fast);
+    w.footL = w.footR = 0.8;
+    w.legsZ = 0.08;
+    w.rise = 0.025 * Math.sin(this.time * 1.4);
+  }
+
+  /** Puts every joint where the pose has it. */
+  private hold(standing: boolean): void {
+    const p = this.pose;
+    this.tilt.rotation.set(p.lean, 0, p.roll);
+    // On the ground, their hips are however high the straighter leg makes
+    // them, so that a foot is always on it.
+    const leg = (thigh: number, knee: number): number =>
+      BONES.thigh * Math.cos(thigh) +
+      BONES.shin * Math.cos(thigh + knee) +
+      BONES.foot;
+    const high = standing
+      ? Math.max(
+          leg(p.thighL + p.lean, p.kneeL),
+          leg(p.thighR + p.lean, p.kneeR),
+        )
+      : BONES.hip;
+    // Leaning turns them about their middle, which would swing their hips
+    // back and up; a runner's stay over their feet.
+    const below = MIDDLE - high;
+    this.hips.position.set(
+      0,
+      -below + p.rise,
+      standing ? -below * Math.sin(p.lean) * 0.5 : 0,
+    );
+    this.chest.rotation.set(p.spine, p.twist, 0);
+    this.head.rotation.set(p.headX, p.headY - p.twist * 0.8, 0);
+    this.arms[0].rotation.set(p.armLx, 0, p.armLz);
+    this.arms[1].rotation.set(p.armRx, 0, p.armRz);
+    this.elbows[0].rotation.x = p.elbowL;
+    this.elbows[1].rotation.x = p.elbowR;
+    this.thighs[0].rotation.set(p.thighL, 0, p.legsZ);
+    this.thighs[1].rotation.set(p.thighR, 0, -p.legsZ);
+    this.knees[0].rotation.x = p.kneeL;
+    this.knees[1].rotation.x = p.kneeR;
+    this.feet[0].rotation.x = p.footL;
+    this.feet[1].rotation.x = p.footR;
+  }
+
+  /** Hair that hangs is a weight on a spring, blown back by going fast. */
+  private swing(dt: number, dive: number): void {
+    const hang = Math.max(dive * 1.1, Math.min(0.9, this.speed * 0.09));
+    const bounce =
+      Math.sin(this.stride * 2) * Math.min(0.35, this.speed * 0.05);
+    this.blowing += ((hang + bounce - this.blown) * 60 - this.blowing * 7) * dt;
+    this.blown += this.blowing * dt;
+    for (const {joint, lean} of this.tails) {
+      // Down is down, whichever way up the head is.
+      const over = this.pose.lean + this.pose.headX;
+      joint.rotation.x = this.blown - over * 0.6;
+      joint.rotation.z = lean * (0.1 + this.blown * 0.35);
+    }
+  }
+}
+
+const {lerp} = THREE.MathUtils;

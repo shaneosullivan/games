@@ -1,5 +1,6 @@
 // The reading side of tools/build-map.mjs: the shape of the ground and every
 // outline on it, in metres, with +x east and +z SOUTH of the middle of town.
+import {ringDistance} from "./ring";
 
 export interface Grid {
   x0: number;
@@ -350,6 +351,38 @@ export function readMap(
     piers: shapes("piers", ["closed"]),
     trees: metres("trees", header.quantum),
   };
+}
+
+/** Kinds of ground with no grass on them. */
+const BARE: ReadonlySet<AreaKind> = new Set<AreaKind>([
+  "beach",
+  "sand",
+  "rock",
+  "parking",
+  "farmyard",
+  "commercial",
+  "construction",
+  "playground",
+  "track",
+  "court",
+  "yard",
+  "tarmac",
+]);
+
+/** Whether a spot is on ground like that, road or no road. */
+export function bareAt(map: MapData, x: number, z: number): boolean {
+  const {areas} = map;
+  for (let i = 0; i < areas.count; i++) {
+    if (!BARE.has(AREA_KINDS[areas.meta.kind[i]])) {
+      continue;
+    }
+    const at = areas.starts[i] * 2;
+    const ring = areas.coords.subarray(at, at + areas.counts[i] * 2);
+    if (ringDistance(ring, x, z) === 0) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**

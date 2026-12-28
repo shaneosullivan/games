@@ -3,7 +3,9 @@ import {ROADS} from "../config";
 import {MeshBuilder, Paint} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {decks} from "./decks";
 import {Grid, MapData, ROAD, heightAt} from "./mapData";
+import {solids} from "./solids";
 import {Streets} from "./streets";
 
 /**
@@ -155,10 +157,16 @@ export function buildRoads(
       if (spot && spot.d < spot.pave) {
         continue;
       }
+      if (bridge) {
+        decks.quad(left[k], left[k + 1], right[k + 1], right[k]);
+      }
       b.quad(left[k], left[k + 1], centre[k + 1], centre[k], up, color);
       b.quad(centre[k], centre[k + 1], right[k + 1], right[k], up, color);
     }
 
+    if (bridge) {
+      wallIn(left, right);
+    }
     if (causeway) {
       buildCauseway(b, left, right);
     } else if (bridge) {
@@ -204,6 +212,39 @@ export function buildRoads(
   }
 
   return b.tiles(townMaterial());
+}
+
+/** Keeps whoever is on a bridge from walking off the side of it. */
+function wallIn(
+  left: ReadonlyArray<THREE.Vector3>,
+  right: ReadonlyArray<THREE.Vector3>,
+): void {
+  const {high, low, thick} = ROADS.bridgeStop;
+  for (const [side, sign] of [
+    [left, 1],
+    [right, -1],
+  ] as const) {
+    for (let k = 0; k + 1 < side.length; k++) {
+      const p = side[k];
+      const q = side[k + 1];
+      const len = Math.hypot(q.x - p.x, q.z - p.z);
+      if (len < 0.01) {
+        continue;
+      }
+      const nx = ((p.z - q.z) / len) * sign * thick;
+      const nz = ((q.x - p.x) / len) * sign * thick;
+      solids.add(
+        [
+          {x: p.x, z: p.z},
+          {x: q.x, z: q.z},
+          {x: q.x + nx, z: q.z + nz},
+          {x: p.x + nx, z: p.z + nz},
+        ],
+        Math.max(p.y, q.y) + high,
+        high + low,
+      );
+    }
+  }
 }
 
 /** A bank of rough stone under a road that crosses the water, a wall along each

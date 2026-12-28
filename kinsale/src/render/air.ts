@@ -33,6 +33,13 @@ export const air = {
   time: {value: 0},
 };
 
+/** The person's shadow, for everything it might fall on: person/figure.ts. */
+export const figure = {
+  map: {value: null as THREE.Texture | null},
+  from: {value: new THREE.Matrix4()},
+  dark: {value: 0},
+};
+
 export const SKY_GLSL = /* glsl */ `
 uniform vec3 sunDir;
 uniform vec3 sunColor;

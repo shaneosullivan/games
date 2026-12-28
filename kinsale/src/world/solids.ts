@@ -394,6 +394,21 @@ export class Solids {
     return false;
   }
 
+  /** Whether a ball there would touch nothing. */
+  free(p: THREE.Vector3, radius: number): boolean {
+    for (const s of this.around(
+      p.x - radius,
+      p.z - radius,
+      p.x + radius,
+      p.z + radius,
+    )) {
+      if (this.touches(s, p, radius)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   private readonly trial = new THREE.Vector3();
   private readonly unused: Touch = {x: 0, z: 0, solid: null};
 

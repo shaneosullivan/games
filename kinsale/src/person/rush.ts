@@ -1,0 +1,242 @@
+import * as THREE from "three";
+import {DIVE} from "../config";
+import {rng} from "../render/builder";
+import type {Landing} from "./person";
+
+// What the air and the ground do when somebody comes down out of the sky: the
+// wind that streaks past them on the way, and what flies up where they land.
+// Both are moved about by the graphics card alone, and cost nothing when there
+// is nothing to see.
+
+const SQUARE = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
+
+/** A crowd of flat squares, each with some numbers of its own. */
+function crowd(
+  count: number,
+  shader: {
+    uniforms: Record<string, THREE.IUniform>;
+    vertexShader: string;
+    fragmentShader: string;
+  },
+): THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> {
+  const random = rng(4711);
+  const geometry = new THREE.InstancedBufferGeometry();
+  const corners = new Float32Array(18);
+  for (let k = 0; k < 6; k++) {
+    corners[k * 3] = SQUARE[k * 2];
+    corners[k * 3 + 1] = SQUARE[k * 2 + 1];
+  }
+  geometry.setAttribute("position", new THREE.BufferAttribute(corners, 3));
+  const own = (): THREE.InstancedBufferAttribute =>
+    new THREE.InstancedBufferAttribute(
+      Float32Array.from({length: count * 4}, random),
+      4,
+    );
+  geometry.setAttribute("chance", own());
+  geometry.setAttribute("luck", own());
+  geometry.instanceCount = count;
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.ShaderMaterial({
+      ...shader,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  // After the water and the glass, which would otherwise be drawn over them.
+  mesh.renderOrder = 20;
+  return mesh;
+}
+
+export class Rush {
+  readonly group = new THREE.Group();
+  private readonly wind;
+  private readonly puff;
+  private readonly at = new THREE.Vector3();
+  private age = Infinity;
+
+  constructor() {
+    const {streaks, wide, tall, thin, bright} = DIVE.wind;
+    this.wind = crowd(streaks, {
+      uniforms: {
+        middle: {value: new THREE.Vector3()},
+        gone: {value: 0},
+        stretch: {value: 0},
+        size: {value: 1},
+        strength: {value: 0},
+      },
+      vertexShader: /* glsl */ `
+        attribute vec4 chance;
+        uniform vec3 middle;
+        uniform float gone, stretch, size, strength;
+        varying float vShow;
+        varying vec2 vAt;
+        void main() {
+          // They hang in the air and it is the person who goes: so each stays
+          // where it is, until it is left behind and turns up again ahead.
+          vec3 box = vec3(${wide.toFixed(1)}, ${tall.toFixed(1)}, ${wide.toFixed(1)}) * size;
+          vec3 from = chance.xyz * box - vec3(middle.x, -gone, middle.z);
+          vec3 off = mod(from, box) - box * 0.5;
+          vec3 at = middle + off;
+          vec3 out3 = at - cameraPosition;
+          vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), out3) + vec3(1e-4, 0.0, 0.0));
+          float near = length(off.xz) / size;
+          vShow = strength * (0.35 + 0.65 * chance.w)
+            // None straight across them, and none that starts from nowhere.
+            * smoothstep(0.7, 1.8, near)
+            // Nor right in front of the camera, where one is a white bar.
+            * smoothstep(1.5, 4.0, length(out3) / size)
+            * smoothstep(0.5, 0.38, length(off.xz) / box.x)
+            * smoothstep(0.5, 0.35, abs(off.y) / box.y);
+          vAt = position.xy;
+          at += side * position.x * ${thin.toFixed(3)} * size * (0.5 + chance.w);
+          at.y += position.y * stretch * (0.6 + 0.8 * chance.w) * 0.5;
+          gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float vShow;
+        varying vec2 vAt;
+        void main() {
+          float a = vShow * (1.0 - vAt.x * vAt.x) * (1.0 - vAt.y * vAt.y);
+          gl_FragColor = vec4(vec3(${bright.toFixed(1)}), a);
+        }`,
+    });
+
+    const {bits, clouds, seconds} = DIVE.puff;
+    this.puff = crowd(bits + clouds, {
+      uniforms: {
+        middle: {value: this.at},
+        age: {value: 0},
+        power: {value: 1},
+        drawn: {value: 0},
+        thick: {value: 0.2},
+        // Whether what flies up is blades of grass, or drops of water; or
+        // neither, and it is grit.
+        blades: {value: 0},
+        drops: {value: 0},
+        cloud: {value: new THREE.Color()},
+        bitA: {value: new THREE.Color()},
+        bitB: {value: new THREE.Color()},
+      },
+      vertexShader: /* glsl */ `
+        attribute vec4 chance;
+        attribute vec4 luck;
+        uniform vec3 middle, cloud, bitA, bitB;
+        uniform float age, power, blades, drops, drawn, thick;
+        varying vec4 vColor;
+        varying vec2 vAt;
+        varying float vSoft;
+        varying float vHigh;
+        void main() {
+          float around = chance.x * 6.2832;
+          vec3 away = vec3(cos(around), 0.0, sin(around));
+          float life = ${seconds.toFixed(2)} * (0.55 + 0.45 * chance.y);
+          float t = min(1.0, age / life);
+          vec3 at = middle;
+          vec2 p = position.xy;
+          vAt = p;
+          if (gl_InstanceID < ${clouds}) {
+            // Rolling out along the ground, quick and then slow.
+            // Most of it is in a ring, which leaves them to be seen.
+            float ring = 1.0 - 0.6 * chance.z * chance.z;
+            float far = 0.7 + (1.0 - exp(-4.5 * age)) * 3.4 * ring * power;
+            float big = (0.25 + 0.4 * chance.w + 0.55 * sqrt(age)) * power;
+            at.y += big * 0.5 + age * 0.5 * luck.x;
+            float chases = drawn * step(0.6, luck.z);
+            far = mix(far, 0.25 + 0.5 * chance.z + 0.5 * age, chases);
+            at.y += chases * (0.2 + luck.w) * ${DIVE.puff.chase.toFixed(1)} * (1.0 - exp(-2.6 * age));
+            at += away * far;
+            vColor = vec4(cloud * (0.8 + 0.35 * luck.y), thick * (1.0 - t) * (1.0 - t) * smoothstep(0.0, 0.06, age));
+            vSoft = 1.0;
+            vec4 v = viewMatrix * vec4(at, 1.0);
+            v.xy += p * big;
+            // Over the ground: it fades away into it, and is not cut off.
+            vHigh = (at.y - middle.y + (viewMatrix[1][0] * p.x + viewMatrix[1][1] * p.y) * big) / (big + 0.2);
+            gl_Position = projectionMatrix * v;
+            return;
+          }
+          vSoft = 0.0;
+          vHigh = 1.0;
+          float up = mix(2.2 + 3.8 * chance.z, 3.0 + 6.5 * chance.z, drops) * sqrt(power);
+          float fast = mix(1.2 + 4.0 * chance.w, 0.6 + 2.6 * chance.w, drops) * power;
+          // A blade of grass is light, and flutters down.
+          float drag = mix(0.8, 2.6, blades);
+          float slowed = (1.0 - exp(-drag * age)) / drag;
+          float weight = mix(9.8, 5.0, blades);
+          at += away * (0.25 + fast * slowed);
+          at.y += max(0.03, up * slowed - 0.5 * weight * age * age + 0.05);
+          float spin = luck.x * 6.28 + age * (luck.y - 0.5) * 16.0;
+          vec2 shape = mix(vec2(0.022) + 0.03 * luck.z, vec2(0.017, 0.085 + 0.06 * luck.z), blades);
+          shape = mix(shape, vec2(0.018 + 0.04 * luck.z), drops);
+          p *= shape;
+          p = vec2(p.x * cos(spin) - p.y * sin(spin), p.x * sin(spin) + p.y * cos(spin));
+          vColor = vec4(mix(bitA, bitB, luck.w), 1.0 - smoothstep(0.75, 1.0, t));
+          vec4 v = viewMatrix * vec4(at, 1.0);
+          v.xy += p;
+          gl_Position = projectionMatrix * v;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float blades;
+        varying vec4 vColor;
+        varying vec2 vAt;
+        varying float vSoft;
+        varying float vHigh;
+        void main() {
+          float r = dot(vAt, vAt);
+          float round = vSoft > 0.5 ? (1.0 - smoothstep(0.0, 1.0, r)) : max(blades, step(r, 1.0));
+          float a = vColor.a * round * smoothstep(0.0, 0.5, vHigh);
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(vColor.rgb, a);
+        }`,
+    });
+    this.group.add(this.wind, this.puff);
+  }
+
+  /** What flies up where they come down; or where they go up from, which
+   *  draws some of it up after them. */
+  burst({at, on, power}: Landing, leaving: boolean): void {
+    const u = this.puff.material.uniforms;
+    const {light} = DIVE.puff;
+    const look = DIVE.puff[on];
+    this.at.copy(at);
+    this.age = 0;
+    u.power.value = power;
+    u.drawn.value = leaving ? 1 : 0;
+    u.blades.value = on === "grass" ? 1 : 0;
+    u.drops.value = on === "water" ? 1 : 0;
+    u.thick.value = look.thick;
+    u.cloud.value.set(look.cloud).multiplyScalar(light);
+    u.bitA.value.set(look.bits[0]).multiplyScalar(light);
+    u.bitB.value.set(look.bits[1]).multiplyScalar(light);
+  }
+
+  /** `middle` is the person; `falling` metres a second, and `share` how much
+   *  of a dive it is, from 0 to 1. */
+  update(
+    middle: THREE.Vector3,
+    size: number,
+    falling: number,
+    share: number,
+    dt: number,
+  ): void {
+    const u = this.wind.material.uniforms;
+    this.wind.visible = share > 0.02;
+    u.middle.value.copy(middle);
+    u.size.value = size;
+    // Kept small, as a graphics card is not exact about big numbers.
+    const box = DIVE.wind.tall * size;
+    u.gone.value = (u.gone.value + falling * dt) % box;
+    u.stretch.value = Math.min(
+      box * 0.4,
+      Math.abs(falling) * DIVE.wind.stretch,
+    );
+    u.strength.value = share * DIVE.wind.strength;
+
+    this.age += dt;
+    this.puff.visible = this.age < DIVE.puff.seconds;
+    this.puff.material.uniforms.age.value = this.age;
+  }
+}

@@ -674,6 +674,10 @@ export const ROADS = {
   /** Height of a bridge deck over the water at its middle, metres, and the
    *  least it clears the tide anywhere. */
   bridgeRise: 2.5,
+  /** What stops people walking off the side of one. It goes higher above the
+   *  road than the parapet does, as it is their head that is kept out of
+   *  walls and not their knees; a little way below; and is this thick. */
+  bridgeStop: {high: 1.9, low: 0.5, thick: 0.4},
   bridgeClearance: 5.5,
   /** A causeway: a road on a bank of stone across the water, with a wall down
    *  each side. How far over the tide it is, half its width between the walls,
@@ -883,6 +887,8 @@ export const STREETS = {
    *  each, but never to less than this half-width. */
   offWall: 0.45,
   narrowest: 1.5,
+  /** Metres it narrows by at each side for each one along. */
+  taper: 0.06,
   /** In the old streets the paving runs right up to the houses: across a gap
    *  of up to this much more than a pavement. */
   paveToWall: 3,
@@ -891,6 +897,29 @@ export const STREETS = {
   standard: [[3, -202, 16]] as ReadonlyArray<readonly [number, number, number]>,
   /** Height of a kerb. */
   kerb: 0.12,
+  /** How near a kerb has to be found to where it is, metres. */
+  cutSlack: 0.01,
+  /** The yellow lines: world/yellowLines.ts. Metres, all of it. */
+  yellow: {
+    /** The middle of each in from the kerb, and how wide they are. */
+    lines: [0.28, 0.47] as const,
+    thick: 0.09,
+    color: 0xe6bc46,
+    /** They are one ribbon: its middle, which is halfway between them, and how
+     *  far it goes to each side, which has to take in both and a little for
+     *  their soft edges. */
+    inset: 0.375,
+    ribbon: 0.2,
+    /** The squares the way it runs is looked for in; the steps it is laid in;
+     *  and how many times its corners are eased. */
+    fine: 0.5,
+    step: 0.6,
+    ease: 3,
+    /** Over the street, so as not to flicker with it. */
+    proud: 0.006,
+    /** Any shorter than this is left out. */
+    shortest: 2,
+  },
   /** A kerb is drawn in one piece for as far as it is straight to within
    *  this, metres, and never longer than that. */
   kerbSlack: 0.012,
@@ -4765,6 +4794,165 @@ export const SHADOW = {
   /** How far ahead of the camera a square is centred, as a share of its
    *  half-width, so most of it is in front and little is wasted behind. */
   ahead: 0.72,
+};
+
+/** The person you are, in front of the camera: src/person. Metres, seconds and
+ *  radians. */
+export const PERSON = {
+  /** Metres a second with the stick pushed all the way. Quicker than anyone
+   *  runs, as the town is half a kilometre across; but not so quick that
+   *  their legs are a blur. */
+  run: 8,
+  /** Faster than this they run rather than walk. */
+  walk: 2.6,
+  swim: 4.5,
+  /** Their feet are this far under when they float: they swim with their
+   *  back just out of the water, and wade where it is shallower. */
+  floats: -0.97,
+  /** What they can step up on to without a jump; and out of the water, which
+   *  has to be as much as the side of a pier. */
+  step: 0.8,
+  climbOut: 3.7,
+  /** Off the edge of something they fall, this much faster every second. */
+  gravity: 18,
+  /** They follow the ground down if it drops no more than this in a frame,
+   *  or they would hop all the way down every hill. */
+  hug: 0.4,
+  /** How quickly they turn to the way they are going, and how quickly one
+   *  way of holding themselves becomes another. */
+  turn: 9,
+  settle: 9,
+  /** How far they lean over to fly, and at what speed that is all the way. */
+  prone: 1.25,
+  proneAt: 16,
+  /** How tall each choice is, against the middle one. */
+  heights: [0.86, 1, 1.12] as const,
+  /** Their shadow: pixels each way, metres from the middle of them to its
+   *  edge, how dark, and how far it falls before it has faded away. */
+  shadow: {size: 256, reach: 1.7, dark: 0.92, fades: [5, 26] as const},
+};
+
+/** Coming down from high up with the down button held: core/flyCamera.ts for
+ *  the fall, person/person.ts for the landing, person/rush.ts for the rest. */
+export const DIVE = {
+  /** It begins once the button has been held this long, seconds, with at least
+   *  this many metres still to go. Letting go ends it. */
+  held: 0.7,
+  from: 28,
+  /** They fall this much faster every second, up to this, metres a second:
+   *  from the first look, over the harbour, it is about two seconds down. */
+  faster: 30,
+  most: 130,
+  /** How quickly the camera comes over the top of them, and goes back; how far
+   *  down it looks, as near to straight as leaves some sense of which way is
+   *  forward; and how much further off it is, and wider its view, degrees. */
+  over: 2.6,
+  back: 3.2,
+  pitch: -1.28,
+  off: 1.45,
+  wider: 16,
+  /** They get their feet under them this long before the ground, seconds; and
+   *  stay down on one knee this long, all but the last bit of it held fast. */
+  ready: 0.22,
+  kneel: 0.95,
+  stuck: 0.7,
+  /** Into the water they go down this far, and are this long coming up. */
+  plunge: 1.5,
+  under: 0.9,
+  /** The jolt the camera gets, metres. */
+  jolt: 0.16,
+  /** All the while the camera comes back to looking this far down, so that
+   *  they are seen from behind when they land. */
+  level: -0.2,
+  /** Any slower than this and it is only a landing; and at this it is as big
+   *  as they come. Metres a second. */
+  gentle: 24,
+  hard: 90,
+  wind: {
+    streaks: 420,
+    /** The box they are in, how thick they are, and how long for each metre a
+     *  second. */
+    wide: 22,
+    tall: 34,
+    thin: 0.018,
+    stretch: 0.05,
+    strength: 0.5,
+    bright: 2.2,
+  },
+  puff: {
+    clouds: 90,
+    bits: 320,
+    seconds: 1.7,
+    /** In the same measure as the sun's light: see SKY.sunIntensity. */
+    light: 1.45,
+    /** How far up it is drawn after somebody leaving, metres. */
+    chase: 24,
+    dust: {thick: 0.24, cloud: 0xb3a792, bits: [0x7d7466, 0xa89c88]},
+    grass: {thick: 0.13, cloud: 0x9da37c, bits: [0x4f8a2a, 0x86b545]},
+    water: {thick: 0.12, cloud: 0xeaf6fa, bits: [0xffffff, 0xb4dcea]},
+  },
+};
+
+/** Going up off one knee: down is held on the ground, and then up. */
+export const LAUNCH = {
+  /** Up has to come within this long of letting go of down, seconds; and they
+   *  stay on their knee for this much of it. */
+  within: 0.9,
+  waits: 0.35,
+  /** Metres a second straight up at first, and how quickly that is lost. */
+  speed: 75,
+  fades: 1.25,
+  /** How long it lasts with the button held, and for only a tap of it. */
+  lasts: 2.4,
+  tap: 0.55,
+  /** The camera goes up with them, tilted down so as to see what they have
+   *  left on the ground: how far it tilts, how far it is left below them,
+   *  metres, how much further off it is, and how much wider, degrees. */
+  pitch: -0.42,
+  lag: 0.9,
+  off: 1.75,
+  wider: 14,
+  power: 1.9,
+};
+
+/** How the camera follows them. */
+export const FOLLOW = {
+  /** Metres behind their eyes and above, which leaves the middle of the
+   *  picture clear with them standing just below it. */
+  back: 4.7,
+  up: 0.25,
+  /** The camera is kept this far from walls. Up against one it comes in close
+   *  at once, and goes back out at this rate a second; closer to them than
+   *  `hide` they are not drawn, or you would see the inside of their head. */
+  clear: 0.45,
+  out: 3,
+  hide: 1.1,
+  /** Steps are taken by the person at once and by the camera at this rate. */
+  smooth: 10,
+  /** Never lower than this above the ground. */
+  floor: 0.4,
+  /** Coming round behind them as they go: radians a second for each radian it
+   *  is out by, and at the most; and how gently that starts and stops. All
+   *  the way from in front of them takes about two seconds. A stick turned
+   *  further than `newPush` at once is a new push, and `pushEase` is how
+   *  slowly it has to be turned not to be one. */
+  swing: {
+    turn: 2.6,
+    turnMost: 2.4,
+    turnEase: 6,
+    newPush: 0.6,
+    pushEase: 2,
+  },
+  /** Up high nothing nearer than a few metres is drawn, for want of numbers
+   *  to tell near from far (VIEW.nearPerMetre). So they are drawn bigger there
+   *  and further off, which looks the same. They are this many metres long
+   *  for each metre of that. */
+  grow: 0.4,
+  /** While choosing what they look like: how near the camera comes, sideways
+   *  and tall screens; how it tilts; and how far it looks to one side of
+   *  them, or below, so that they stand clear of the panel. */
+  dress: {back: 3.3, backTall: 4.6, pitch: -0.1, side: 0.3, below: 0.3},
+  dressRate: 5,
 };
 
 /** The first look: from over the harbour, back at the town on its hill. */
