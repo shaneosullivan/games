@@ -249,6 +249,12 @@ middle of town, where Pearse Street meets the Long Quay.
 - **Speed.** It is built for how it looks, with full-resolution textures,
   shadows and up to 56,000 trees and bushes. Phones and tablets get a lighter
   version, but it has not been tuned on a real one.
+- **Memory.** iOS closes a page that uses too much, without a word. So shapes
+  go to the graphics card as they are made and are not kept in the page
+  (`src/render/builder.ts`), and code run for every square of the map makes no
+  new objects. If a phone or tablet still fails part way, the next try builds
+  the `light` town in `src/config.ts` (`src/core/careful.ts`). The simulator
+  does not enforce the limit: measure there, but try it on a real one.
 
 ## Checking the whole map
 

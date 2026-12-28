@@ -14,9 +14,10 @@ import {
   VIEW,
   WATER,
 } from "./config";
+import {tooMuch, trying, wasTooMuch} from "./core/careful";
 import {FlyCamera} from "./core/flyCamera";
 import {air, paintCover} from "./render/air";
-import {sendToCard} from "./render/builder";
+import {buildFor, forgetSpares, sendNumbers} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {Picture} from "./render/picture";
 import {Sharpness} from "./render/sharpness";
@@ -76,7 +77,7 @@ import {buildPonds} from "./world/ponds";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
 import {buildSchoolRoofs, buildSports} from "./world/school";
-import {buildSigns} from "./world/signs";
+import {buildSigns, letterAt} from "./world/signs";
 import {solids} from "./world/solids";
 import {buildSteps} from "./world/steps";
 import {buildStreet} from "./world/street";
@@ -111,7 +112,13 @@ async function start(): Promise<void> {
 
   // What the device can be asked for. A tablet says it has no mouse.
   const tablet = window.matchMedia("(hover: none)").matches;
-  const quality: Quality = tablet ? QUALITY.tablet : QUALITY.high;
+  const light = tablet && wasTooMuch();
+  const quality: Quality = light
+    ? QUALITY.light
+    : tablet
+      ? QUALITY.tablet
+      : QUALITY.high;
+  const standing = tablet ? trying() : () => {};
 
   // No smoothing of edges here: that is done in render/picture.ts, on the
   // picture before it is fitted to the screen.
@@ -127,6 +134,15 @@ async function start(): Promise<void> {
   // Not if it goes at once, though, or a device that cannot hold the town
   // would load it over and over.
   const began = performance.now();
+  let steady = false;
+  renderer.domElement.addEventListener("webglcontextlost", () => {
+    // Taken back while the town was still going up: it was too much. Once
+    // more, with less; but only once.
+    if (tablet && !light && !steady) {
+      tooMuch();
+      location.reload();
+    }
+  });
   renderer.domElement.addEventListener("webglcontextrestored", () => {
     if (performance.now() - began > 60000) {
       location.reload();
@@ -150,6 +166,10 @@ async function start(): Promise<void> {
   );
 
   await arrival.step(DONE.read);
+  // All of the town in memory at once is more than a phone allows a page, so
+  // each part goes to the graphics card as soon as it is made.
+  buildFor(renderer);
+  letterAt(quality.lettering);
   const {map, land, hedges} = readTown(packed);
   const {roads: roadHeights, field} = land;
   const shore = standShore(map.ground, land.pieces);
@@ -166,6 +186,8 @@ async function start(): Promise<void> {
   await arrival.step(DONE.streets);
   const streets = buildStreets(map, roadHeights, stacks);
   digCourt(map.ground, streets.mask);
+  sendNumbers(streets.mask);
+  sendNumbers(shore.edge);
   await arrival.step(DONE.ground);
   const terrain = buildTerrain(
     map,
@@ -176,15 +198,18 @@ async function start(): Promise<void> {
     quality,
   );
   const kerbs = streets.kerbs.tiles(townMaterial());
-  // The biggest things go to the graphics card as soon as they are made. All
-  // of the town in memory at once is more than a phone allows a page.
-  sendToCard(renderer, streets.group, kerbs);
   await arrival.step(DONE.buildings);
   const buildings = buildBuildings(map, streets, quality);
-  sendToCard(renderer, buildings.mesh, buildings.fine, buildings.edges);
   await arrival.step(DONE.trees);
   const roads = buildRoads(map, roadHeights, streets);
-  const greenery = buildGreenery(map, streets, shore, hedges, renderer);
+  const greenery = buildGreenery(
+    map,
+    streets,
+    shore,
+    hedges,
+    renderer,
+    quality.hedge,
+  );
   await arrival.step(DONE.places);
   const harbour = buildHarbour(map);
   const parking = buildParking(map, streets);
@@ -284,6 +309,7 @@ async function start(): Promise<void> {
     buildSchoolGrounds(map, buildings.index),
     buildGaaGrounds(map),
   );
+  forgetSpares();
   await arrival.step(DONE.water);
   // Drawn, but not drawn again in the water: see UNREFLECTED.
   for (const thing of [roads, kerbs, streets.group, greenery.group, parking]) {
@@ -402,6 +428,11 @@ async function start(): Promise<void> {
   };
   requestAnimationFrame(frame);
   requestAnimationFrame(() => requestAnimationFrame(() => arrival.leave()));
+  // Not at once: the last of it is only drawn as the camera comes in.
+  setTimeout(() => {
+    steady = true;
+    standing();
+  }, ARRIVAL.settled * 1000);
 
   if (import.meta.env.DEV) {
     // The whole toolkit for poking at it from the console.

@@ -73,6 +73,8 @@ interface Shaping {
 /** Metres to a pixel of the edge picture, and how far each way it knows. */
 const CELL = 1.5;
 const KNOWN = 15;
+/** Rows of that picture worked out at once. */
+const STRIP = 128;
 /** No piece of the shore is this long, metres. */
 const LONGEST = 30;
 
@@ -237,35 +239,42 @@ export function shapeShore(map: MapData): Shaping {
 export function standShore(g: Grid, pieces: Array<ShorePiece>): Shore {
   const width = Math.ceil(((g.width - 1) * g.cell) / CELL) + 1;
   const height = Math.ceil(((g.height - 1) * g.cell) / CELL) + 1;
-  const fine = nearestPiece(pieces, g.x0, g.z0, CELL, width, height, KNOWN);
   const data = new Uint8Array(width * height * 2).fill(255);
-  for (let k = 0; k < width * height; k++) {
-    const n = fine.piece[k];
-    if (n >= 0) {
-      data[k * 2] = Math.round(((fine.d[k] + KNOWN) / (KNOWN * 2)) * 255);
-    }
-    data[k * 2 + 1] = n >= 0 && pieces[n].edge ? 255 : 0;
-  }
-  // Out where nothing is known the picture is blank. Its last pixels over
-  // the water are carried on one further, or halfway from "far out" to
-  // "nowhere near" would read as a wall, and draw a line of foam along it.
-  for (let k = 0; k < width * height; k++) {
-    if (fine.piece[k] < 0 || fine.d[k] >= 0) {
-      continue;
-    }
-    for (const o of [
-      -1,
-      1,
-      -width,
-      width,
-      -width - 1,
-      -width + 1,
-      width - 1,
-      width + 1,
-    ]) {
-      const to = k + o;
-      if (to >= width && to < width * (height - 1) && fine.piece[to] < 0) {
-        data[to * 2] = 0;
+  // A strip at a time. It takes eight times the room that the picture does,
+  // which for all of it at once is a quarter of a gigabyte.
+  const room = roomFor(width * (STRIP + 2));
+  for (let from = 0; from < height; from += STRIP) {
+    const to = Math.min(height, from + STRIP);
+    // And a row more on each side, to see what its neighbours are.
+    const top = Math.max(0, from - 1);
+    const rows = Math.min(height, to + 1) - top;
+    const z0 = g.z0 + top * CELL;
+    const z1 = z0 + rows * CELL;
+    const near = pieces.filter(
+      p =>
+        Math.max(p.az, p.bz) > z0 - KNOWN - CELL &&
+        Math.min(p.az, p.bz) < z1 + KNOWN + CELL,
+    );
+    const fine = nearestPiece(near, g.x0, z0, CELL, width, rows, KNOWN, room);
+    /** Out over the water, as far as that is known. */
+    const wet = (k: number): boolean => fine.piece[k] >= 0 && fine.d[k] < 0;
+    for (let k = (from - top) * width; k < (to - top) * width; k++) {
+      const at = (top * width + k) * 2;
+      const n = fine.piece[k];
+      data[at + 1] = n >= 0 && near[n].edge ? 255 : 0;
+      if (n >= 0) {
+        data[at] = Math.round(((fine.d[k] + KNOWN) / (KNOWN * 2)) * 255);
+        continue;
+      }
+      // Out where nothing is known the picture is blank. Its last pixels over
+      // the water are carried on one further, or halfway from "far out" to
+      // "nowhere near" would read as a wall, and draw a line of foam along it.
+      if (at >= width * 2 && at < width * (height - 1) * 2) {
+        for (const o of [-width, 0, width]) {
+          if (wet(k + o - 1) || wet(k + o) || wet(k + o + 1)) {
+            data[at] = 0;
+          }
+        }
       }
     }
   }
@@ -391,6 +400,22 @@ function along(p: ShorePiece, x: number, z: number): number {
   return Math.min(1, Math.max(0, t));
 }
 
+/** For each of a grid of spots: the piece of shore nearest to it, or -1, and
+ *  how far inland of that it is; and what is kept while finding out. */
+interface Room {
+  piece: Int32Array;
+  d: Float32Array;
+  best: Float32Array;
+  lean: Float32Array;
+}
+
+const roomFor = (spots: number): Room => ({
+  piece: new Int32Array(spots),
+  d: new Float32Array(spots),
+  best: new Float32Array(spots),
+  lean: new Float32Array(spots),
+});
+
 function nearestPiece(
   pieces: ReadonlyArray<ShorePiece>,
   x0: number,
@@ -399,11 +424,13 @@ function nearestPiece(
   width: number,
   height: number,
   reach: number,
-): {piece: Int32Array; d: Float32Array} {
-  const piece = new Int32Array(width * height).fill(-1);
-  const d = new Float32Array(width * height);
-  const best = new Float32Array(width * height).fill(reach);
-  const lean = new Float32Array(width * height);
+  /** To do it in, if it is to be done again and again. */
+  room: Room = roomFor(width * height),
+): Room {
+  const {piece, d, best, lean} = room;
+  piece.fill(-1);
+  best.fill(reach);
+  lean.fill(0);
   pieces.forEach((p, n) => {
     const i0 = Math.max(
       0,
@@ -448,7 +475,7 @@ function nearestPiece(
       }
     }
   });
-  return {piece, d};
+  return room;
 }
 
 /** The coast as whole lines. The map draws it in several that meet end to

@@ -18,7 +18,7 @@ export function buildRoads(
   smooth: Grid,
   streets: Streets,
 ): THREE.Group {
-  const b = new MeshBuilder();
+  const b = new MeshBuilder({cell: 450, castShadow: false});
   b.bare(0.4);
   const {roads, ground} = map;
   const white = new THREE.Color(0xe9e6da);
@@ -203,7 +203,7 @@ export function buildRoads(
     }
   }
 
-  return b.tiles(townMaterial(), {cell: 450, castShadow: false});
+  return b.tiles(townMaterial());
 }
 
 /** A bank of rough stone under a road that crosses the water, a wall along each

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {MeshBuilder} from "../render/builder";
+import {MeshBuilder, sendPicture} from "../render/builder";
 import {dress} from "../render/lit";
 import {SignSpot} from "./buildings";
 
@@ -14,6 +14,12 @@ const ROW = 128;
 const WIDTH = 4096;
 const PAD = 40;
 
+/** Pixels to each one asked for, along and up: see QUALITY.lettering. */
+let sharp = 1;
+export function letterAt(share: number): void {
+  sharp = share;
+}
+
 const fontFor = (text: string): string =>
   // Capitals are a sign-writer's block letters; mixed case, a serif.
   text === text.toUpperCase()
@@ -24,7 +30,7 @@ export function buildSigns(
   spots: Array<SignSpot>,
   maxAnisotropy: number,
 ): THREE.Mesh {
-  const b = new MeshBuilder();
+  const b = new MeshBuilder({cell: Infinity});
   const scratch = document.createElement("canvas").getContext("2d");
   if (!scratch) {
     throw new Error("no 2D canvas to letter the signs on");
@@ -46,14 +52,16 @@ export function buildSigns(
     placed.push({spot, x, y, w});
     x += w;
   }
-  const height = THREE.MathUtils.ceilPowerOfTwo(y + ROW);
+  // No taller than it need be: as a power of two, half of it was blank.
+  const height = y + ROW;
   const canvas = document.createElement("canvas");
-  canvas.width = WIDTH;
-  canvas.height = height;
+  canvas.width = WIDTH * sharp;
+  canvas.height = height * sharp;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     throw new Error("no 2D canvas to letter the signs on");
   }
+  ctx.scale(sharp, sharp);
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
   for (const {spot, x: px, y: py, w} of placed) {
@@ -97,6 +105,7 @@ export function buildSigns(
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = maxAnisotropy;
+  sendPicture(texture);
   const mesh = new THREE.Mesh(
     b.geometry(),
     dress(new THREE.MeshStandardMaterial({map: texture, roughness: 0.5})),
@@ -117,16 +126,20 @@ export function placard(
   look: THREE.MeshStandardMaterialParameters = {roughness: 0.6},
 ): THREE.Mesh {
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = pixels;
+  const [w, h] = pixels;
+  canvas.width = Math.round(w * sharp);
+  canvas.height = Math.round(h * sharp);
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     throw new Error("no 2D canvas to letter a notice on");
   }
-  draw(ctx, canvas.width, canvas.height);
+  ctx.scale(sharp, sharp);
+  draw(ctx, w, h);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  const b = new MeshBuilder();
+  sendPicture(map);
+  const b = new MeshBuilder({cell: Infinity});
   // To the right of somebody reading it.
   const right = {x: out.z, z: -out.x};
   const corner = (s: number, t: number): THREE.Vector3 =>

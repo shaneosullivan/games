@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {ROADS, STREET} from "../config";
-import {MeshBuilder, UP} from "../render/builder";
+import {MeshBuilder, UP, sendPicture} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
 import {MapData, heightAt} from "./mapData";
 import {Streets} from "./streets";
@@ -18,10 +18,10 @@ interface Spot {
 
 export function buildStreet(map: MapData, streets: Streets): THREE.Group {
   const group = new THREE.Group();
-  const paint = new MeshBuilder();
+  const paint = new MeshBuilder({castShadow: false});
   paint.bare(0.8);
   const metal = new MeshBuilder();
-  const plates = new MeshBuilder();
+  const plates = new MeshBuilder({cell: Infinity});
   const {roads, ground} = map;
 
   const roadAt = (x: number, z: number): Spot | null => {
@@ -284,7 +284,7 @@ export function buildStreet(map: MapData, streets: Streets): THREE.Group {
     }
   }
 
-  const painted = paint.tiles(townMaterial(), {castShadow: false});
+  const painted = paint.tiles(townMaterial());
   const posts = metal.tiles(townMaterial());
   const signs = new THREE.Mesh(
     plates.geometry(),
@@ -357,5 +357,6 @@ function signSheet(): THREE.Texture {
   c.fillText("BUS", size * 2.5, 206);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  sendPicture(texture);
   return texture;
 }

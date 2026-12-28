@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {waysIn} from "./paths";
 import {GROUND, PATHS, Quality, SCILLY, TENNIS_CLUB} from "../config";
-import {rng} from "../render/builder";
+import {onCard, rng, sendPicture, sendToCard} from "../render/builder";
 import {SURFACE_GLSL, dress} from "../render/lit";
 import {NOISE_GLSL} from "../render/noise";
 import {LAYER, Surfaces} from "../render/surfaces";
@@ -123,11 +123,9 @@ export function buildTerrain(
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     texture.anisotropy = maxAnisotropy;
-    // The graphics card has its own copy now, and this one is hundreds of
-    // megabytes on a laptop. A canvas is only let go of by being emptied.
-    texture.onUpdate = () => {
-      canvas.width = canvas.height = 0;
-    };
+    // At once: this is hundreds of megabytes on a laptop, and the next one
+    // is to be painted yet.
+    sendPicture(texture);
     return texture;
   };
   const colour = picture(paintGround(map, shore, quality.ground, false), true);
@@ -240,7 +238,7 @@ export function buildTerrain(
   // Cut in squares, so that the ones out of sight are not drawn, nor the
   // ones at the bottom of the harbour ever. The hills shade each other, and
   // a cliff shades the beach under it.
-  const pieces = squares(sheet(map.ground, true), map.ground).map(looks =>
+  const pieces = squares(map.ground).map(looks =>
     looks.map(({geometry, from}) => {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.receiveShadow = mesh.castShadow = true;
@@ -249,6 +247,8 @@ export function buildTerrain(
       return {mesh, from};
     }),
   );
+  // The ways of drawing each share their lists, so one will do.
+  sendToCard(pieces.map(looks => looks[0].mesh.geometry));
   const update = (eye: THREE.Vector3): void => {
     for (const looks of pieces) {
       const box = looks[0].mesh.geometry.boundingBox as THREE.Box3;
@@ -267,7 +267,7 @@ export function buildTerrain(
   // The country beyond: no hedges are mapped out there, so the shader makes
   // some up — a patchwork of fields, each its own green.
   const far = new THREE.Mesh(
-    sheet(map.far, false),
+    sheet(map.far),
     dress(
       new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.95}),
       {
@@ -287,6 +287,7 @@ export function buildTerrain(
       },
     ),
   );
+  sendToCard([far.geometry]);
   far.receiveShadow = true;
   group.add(far);
   return {group, colour, made, update};
@@ -299,57 +300,91 @@ interface Look {
   from: number;
 }
 
-/** The same corners, a square of them at a time, and each square again using
- *  only every second one, fourth and eighth. Most of the country is so smooth
- *  that it makes no difference a field away. */
-function squares(whole: THREE.BufferGeometry, g: Grid): Array<Array<Look>> {
+/** Which way the ground faces at a post. */
+function facing(g: Grid, i: number, j: number, out: THREE.Vector3): void {
+  const at = (u: number, v: number): number =>
+    g.h[
+      Math.min(g.height - 1, Math.max(0, v)) * g.width +
+        Math.min(g.width - 1, Math.max(0, u))
+    ];
+  const dx = (at(i + 1, j) - at(i - 1, j)) / (2 * g.cell);
+  const dz = (at(i, j + 1) - at(i, j - 1)) / (2 * g.cell);
+  out.set(-dx, 1, -dz).normalize();
+}
+
+/** The ground a square of it at a time, and each square again using only
+ *  every second post, fourth and eighth. Most of the country is so smooth
+ *  that it makes no difference a field away.
+ *
+ *  Each has its own corners, and few enough of them to be counted in two
+ *  bytes; and there are none for the bottom of the harbour. */
+function squares(g: Grid): Array<Array<Look>> {
   const side = 64;
-  const all = (whole.index as THREE.BufferAttribute).array;
-  const position = whole.getAttribute("position");
   const out: Array<Array<Look>> = [];
   const across = g.width - 1;
-  for (let j0 = 0; j0 < g.height - 1; j0 += side) {
+  const down = g.height - 1;
+  const n = new THREE.Vector3();
+  for (let j0 = 0; j0 < down; j0 += side) {
     for (let i0 = 0; i0 < across; i0 += side) {
       const i1 = Math.min(across, i0 + side);
-      const j1 = Math.min(g.height - 1, j0 + side);
-      const box = new THREE.Box3();
-      const p = new THREE.Vector3();
+      const j1 = Math.min(down, j0 + side);
+      const wide = i1 - i0 + 1;
+      const corners = wide * (j1 - j0 + 1);
+      const positions = new Float32Array(corners * 3);
+      const normals = new Int16Array(corners * 4);
+      const uvs = new Uint16Array(corners * 2);
+      let k = 0;
       for (let j = j0; j <= j1; j++) {
-        for (let i = i0; i <= i1; i++) {
-          box.expandByPoint(p.fromBufferAttribute(position, j * g.width + i));
+        for (let i = i0; i <= i1; i++, k++) {
+          positions[k * 3] = g.x0 + i * g.cell;
+          positions[k * 3 + 1] = g.h[j * g.width + i];
+          positions[k * 3 + 2] = g.z0 + j * g.cell;
+          facing(g, i, j, n);
+          normals[k * 4] = Math.round(n.x * 32767);
+          normals[k * 4 + 1] = Math.round(n.y * 32767);
+          normals[k * 4 + 2] = Math.round(n.z * 32767);
+          uvs[k * 2] = Math.round((i / across) * 65535);
+          uvs[k * 2 + 1] = Math.round((1 - j / down) * 65535);
         }
       }
+      const box = new THREE.Box3().setFromArray(positions);
       if (box.max.y < GROUND.unseenBelow) {
         continue;
       }
-      const index = new Uint32Array((i1 - i0) * (j1 - j0) * 6);
-      for (let j = j0; j < j1; j++) {
-        const from = (j * across + i0) * 6;
-        index.set(
-          all.subarray(from, from + (i1 - i0) * 6) as Uint32Array,
-          (j - j0) * (i1 - i0) * 6,
-        );
-      }
-      const look = (list: Uint32Array, from: number): Look => {
-        const geometry = new THREE.BufferGeometry();
-        for (const name of Object.keys(whole.attributes)) {
-          geometry.setAttribute(name, whole.getAttribute(name));
-        }
-        geometry.setIndex(new THREE.BufferAttribute(list, 1));
-        geometry.boundingBox = box;
-        geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-        return {geometry, from};
-      };
-      const looks = [look(index, 0)];
+      const lists = [{list: rowsOf(i0, j0, i1, j1), off: 0}];
       for (const step of [2, 4, 8]) {
         // A square at the far edge of the map may not divide up evenly.
         if ((i1 - i0) % step || (j1 - j0) % step) {
           break;
         }
-        const {list, off} = coarser(g, i0, j0, i1, j1, step);
-        looks.push(look(list, off * GROUND.farPerMetre));
+        lists.push(coarser(g, i0, j0, i1, j1, step));
       }
-      out.push(looks);
+      // All the ways of drawing it end to end, each using its own part.
+      const all = new Uint16Array(
+        lists.reduce((sum, {list}) => sum + list.length, 0),
+      );
+      const shared = {
+        position: onCard(positions, 3),
+        normal: onCard(normals, 4, true),
+        uv: onCard(uvs, 2, true),
+      };
+      const index = onCard(all, 1);
+      let start = 0;
+      out.push(
+        lists.map(({list, off}): Look => {
+          all.set(list, start);
+          const geometry = new THREE.BufferGeometry();
+          for (const [name, attribute] of Object.entries(shared)) {
+            geometry.setAttribute(name, attribute);
+          }
+          geometry.setIndex(index);
+          geometry.setDrawRange(start, list.length);
+          geometry.boundingBox = box;
+          geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+          start += list.length;
+          return {geometry, from: off * GROUND.farPerMetre};
+        }),
+      );
     }
   }
   return out;
@@ -364,8 +399,9 @@ function coarser(
   i1: number,
   j1: number,
   step: number,
-): {list: Uint32Array; off: number} {
-  const list = new Uint32Array((((i1 - i0) * (j1 - j0)) / step / step) * 6);
+): {list: Uint16Array; off: number} {
+  const wide = i1 - i0 + 1;
+  const list = new Uint16Array((((i1 - i0) * (j1 - j0)) / step / step) * 6);
   let n = 0;
   let off = 0;
   for (let j = j0; j < j1; j += step) {
@@ -374,7 +410,10 @@ function coarser(
       const b = a + step;
       const c = a + step * g.width;
       const d = c + step;
-      list.set([a, c, b, b, c, d], n);
+      // Counted from the square's own first corner.
+      const p = (j - j0) * wide + (i - i0);
+      const q = p + step * wide;
+      list.set([p, q, p + step, p + step, q, q + step], n);
       n += 6;
       for (let v = 0; v <= step; v++) {
         for (let u = 0; u <= step; u++) {
@@ -394,74 +433,68 @@ function coarser(
   return {list, off};
 }
 
-/** A grid of heights as a mesh. Split the way `heightAt` reads it: each
- *  square from its north-east corner to its south-west. */
-function sheet(g: Grid, textured: boolean): THREE.BufferGeometry {
+/** The triangles of a square of the grid, by its own corners. Split the way
+ *  `heightAt` reads it: from its north-east corner to its south-west. */
+function rowsOf(
+  i0: number,
+  j0: number,
+  i1: number,
+  j1: number,
+): Uint16Array | Uint32Array {
+  const wide = i1 - i0 + 1;
+  const size = (i1 - i0) * (j1 - j0) * 6;
+  const list =
+    wide * (j1 - j0 + 1) > 65535
+      ? new Uint32Array(size)
+      : new Uint16Array(size);
+  let p = 0;
+  for (let j = 0; j < j1 - j0; j++) {
+    for (let i = 0; i < i1 - i0; i++) {
+      const a = j * wide + i;
+      const b = a + wide;
+      list[p++] = a;
+      list[p++] = b;
+      list[p++] = a + 1;
+      list[p++] = b;
+      list[p++] = b + 1;
+      list[p++] = a + 1;
+    }
+  }
+  return list;
+}
+
+/** The country beyond, which is one coarse grid, coloured by its corners. */
+function sheet(g: Grid): THREE.BufferGeometry {
   const n = g.width * g.height;
   const positions = new Float32Array(n * 3);
   const normals = new Float32Array(n * 3);
-  const uvs = new Float32Array(n * 2);
   const colors = new Float32Array(n * 3);
   const color = new THREE.Color();
   const low = new THREE.Color(0x6d9549);
   const high = new THREE.Color(0x86a25a);
   const bed = new THREE.Color(GROUND.seabedDeep);
-  const at = (i: number, j: number): number =>
-    g.h[
-      Math.min(g.height - 1, Math.max(0, j)) * g.width +
-        Math.min(g.width - 1, Math.max(0, i))
-    ];
+  const up = new THREE.Vector3();
   for (let j = 0; j < g.height; j++) {
     for (let i = 0; i < g.width; i++) {
       const k = j * g.width + i;
       positions[k * 3] = g.x0 + i * g.cell;
       positions[k * 3 + 1] = g.h[k];
       positions[k * 3 + 2] = g.z0 + j * g.cell;
-      const dx = (at(i + 1, j) - at(i - 1, j)) / (2 * g.cell);
-      const dz = (at(i, j + 1) - at(i, j - 1)) / (2 * g.cell);
-      const len = Math.hypot(dx, 1, dz);
-      normals[k * 3] = -dx / len;
-      normals[k * 3 + 1] = 1 / len;
-      normals[k * 3 + 2] = -dz / len;
-      uvs[k * 2] = i / (g.width - 1);
-      uvs[k * 2 + 1] = 1 - j / (g.height - 1);
-      if (!textured) {
-        if (g.h[k] < 0) {
-          color.copy(bed);
-        } else {
-          color.copy(low).lerp(high, Math.min(1, g.h[k] / 140));
-        }
-        colors[k * 3] = color.r;
-        colors[k * 3 + 1] = color.g;
-        colors[k * 3 + 2] = color.b;
+      facing(g, i, j, up);
+      up.toArray(normals, k * 3);
+      if (g.h[k] < 0) {
+        color.copy(bed);
+      } else {
+        color.copy(low).lerp(high, Math.min(1, g.h[k] / 140));
       }
-    }
-  }
-  const index = new Uint32Array((g.width - 1) * (g.height - 1) * 6);
-  let p = 0;
-  for (let j = 0; j < g.height - 1; j++) {
-    for (let i = 0; i < g.width - 1; i++) {
-      const a = j * g.width + i;
-      const b = a + g.width;
-      const c = a + 1;
-      const d = b + 1;
-      index[p++] = a;
-      index[p++] = b;
-      index[p++] = c;
-      index[p++] = b;
-      index[p++] = d;
-      index[p++] = c;
+      color.toArray(colors, k * 3);
     }
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
-  if (textured) {
-    geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-  } else {
-    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  }
-  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  geometry.setAttribute("position", onCard(positions, 3));
+  geometry.setAttribute("normal", onCard(normals, 3));
+  geometry.setAttribute("color", onCard(colors, 3));
+  geometry.setIndex(onCard(rowsOf(0, 0, g.width - 1, g.height - 1), 1));
   geometry.computeBoundingSphere();
   return geometry;
 }
@@ -562,6 +595,7 @@ function paintGround(
     size * (g.width / (g.width - 1)),
     size * (g.height / (g.height - 1)),
   );
+  base.width = base.height = 0;
 
   // ---- coat two: the fields ----------------------------------------------
   if (!made) {
@@ -766,6 +800,7 @@ function paintGround(
       ctx.globalAlpha = 1;
     }
   }
+  grain.width = grain.height = 0;
   return canvas;
 }
 
@@ -950,4 +985,6 @@ function paintFields(
   ctx.globalAlpha = 0.85;
   ctx.drawImage(work, 0, 0, size, size);
   ctx.globalAlpha = 1;
+  // Not left for the browser to get round to.
+  work.width = work.height = mask.width = mask.height = 0;
 }

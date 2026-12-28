@@ -858,6 +858,35 @@ class Face {
       this.rect(a0, a1, y0, y1, 0, color, layer);
       return;
     }
+    if (
+      a0 < hole.a0 &&
+      hole.a0 < hole.a1 &&
+      hole.a1 < a1 &&
+      y0 <= hole.y0 &&
+      hole.y0 < hole.y1 &&
+      hole.y1 <= y1
+    ) {
+      // A frame round it, mitred at its corners.
+      const frame = (h: Hole): Array<[number, number]> => [
+        [h.a0, h.y0],
+        [h.a0, h.y1],
+        [h.a1, h.y1],
+        [h.a1, h.y0],
+      ];
+      const outer = frame({a0, a1, y0, y1});
+      const inner = frame(hole);
+      this.b.band(
+        outer.map(([a, y]) => this.at(a, y)),
+        inner.map(([a, y]) => this.at(a, y)),
+        outer.map(() => this.normal),
+        color,
+        outer.flatMap((p, k) => [
+          this.uv(layer, ...p),
+          this.uv(layer, ...inner[k]),
+        ]),
+      );
+      return;
+    }
     this.rect(a0, hole.a0, y0, y1, 0, color, layer);
     this.rect(hole.a1, a1, y0, y1, 0, color, layer);
     this.rect(hole.a0, hole.a1, y0, hole.y0, 0, color, layer);
@@ -1125,10 +1154,10 @@ export function buildBuildings(
   streets: Streets,
   quality: Quality,
 ): Buildings {
-  const b = new MeshBuilder();
+  const b = new MeshBuilder({cell: 260});
   /** The small parts, kept apart so they can be left out from far away. */
-  const fine = new MeshBuilder();
-  b.edges = new MeshBuilder();
+  const fine = new MeshBuilder({cell: 80, roofs: false});
+  b.edges = new MeshBuilder({cell: 120, roofs: false});
   if (quality.trimmed > 0) {
     fine.only = b.edges.only = (x, z) => townness(x, z) >= quality.trimmed;
   }
@@ -1224,7 +1253,19 @@ export function buildBuildings(
     return false;
   };
 
-  for (let i = 0; i < buildings.count; i++) {
+  // One square of the map after another, so that each is done with before the
+  // next: see MOST_KEPT in render/builder.ts.
+  const SQUARE = 260;
+  const square = Int32Array.from(
+    rings,
+    r =>
+      Math.floor((r?.[0].x ?? 0) / SQUARE) * 4096 +
+      Math.floor((r?.[0].z ?? 0) / SQUARE),
+  );
+  const order = rings
+    .map((_, i) => i)
+    .sort((p, q) => square[p] - square[q] || p - q);
+  for (const i of order) {
     const ring = rings[i];
     if (!ring) {
       continue;
@@ -3201,9 +3242,9 @@ export function buildBuildings(
   }
 
   return {
-    mesh: b.tiles(townMaterial(), {cell: 260}),
-    fine: fine.tiles(townMaterial(), {cell: 80, roofs: false}),
-    edges: b.edges.tiles(townMaterial(), {cell: 120, roofs: false}),
+    mesh: b.tiles(townMaterial()),
+    fine: fine.tiles(townMaterial()),
+    edges: b.edges.tiles(townMaterial()),
     index,
     signs,
   };

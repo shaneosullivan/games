@@ -13,7 +13,8 @@ export type ToGlobe =
     }
   | {say: "resize"; width: number; height: number}
   | {say: "headFor"; goal: number}
-  | {say: "land"};
+  | {say: "land"}
+  | {say: "leave"};
 
 /** "flying" once there is an Earth to see; "grey" when the cloud fills the
  *  view; "failed" if there is no drawing it. */
@@ -22,6 +23,7 @@ export type FromGlobe = "flying" | "grey" | "failed";
 // The page's own types are loaded here, not a worker's.
 const page = self as unknown as {
   postMessage(message: FromGlobe): void;
+  close(): void;
   onmessage: ((e: MessageEvent<ToGlobe>) => void) | null;
   requestAnimationFrame?(draw: (now: number) => void): void;
 };
@@ -59,6 +61,12 @@ page.onmessage = ({data}) => {
     globe?.resize(data.width, data.height);
   } else if (data.say === "headFor") {
     globe?.headFor(data.goal);
+  } else if (data.say === "leave") {
+    // Stopping a worker leaves its pictures on the graphics card until the
+    // browser gets round to them, just when the town needs the room.
+    globe?.dispose();
+    globe = null;
+    page.close();
   } else {
     globe?.land();
   }

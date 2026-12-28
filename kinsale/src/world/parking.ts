@@ -11,7 +11,7 @@ import {Streets} from "./streets";
 export function buildParking(map: MapData, streets: Streets): THREE.Group {
   const {areas, ground} = map;
   // ---- car parks ----------------------------------------------------------
-  const lines = new MeshBuilder();
+  const lines = new MeshBuilder({castShadow: false});
   lines.bare(0.7);
   const white = new THREE.Color(STREET.paint);
   const parking = AREA_KINDS.indexOf("parking");
@@ -107,7 +107,7 @@ export function buildParking(map: MapData, streets: Streets): THREE.Group {
     }
   }
 
-  return lines.tiles(townMaterial(), {castShadow: false});
+  return lines.tiles(townMaterial());
 }
 
 /** Whether a spot is under a roof, near enough. */

@@ -29,7 +29,7 @@ const DARK = new THREE.Color(0x1d1f22);
 
 export function buildGlenHouse(map: MapData, streets: Streets): THREE.Group {
   const H = GLEN_HOUSE;
-  const b = new MeshBuilder();
+  const b = new MeshBuilder({cell: 60});
   b.bare(0.45);
   const g = map.ground;
   const random = rng(877912665);
@@ -659,7 +659,7 @@ export function buildGlenHouse(map: MapData, streets: Streets): THREE.Group {
       spiky(b, x, y, z, size, palm, palm ? 0x5c7a3a : 0x8f9a55, random);
     }
   }
-  return b.tiles(townMaterial(), {cell: 60});
+  return b.tiles(townMaterial());
 
   /** Iron railings, plain or with gilded points. */
   function rail(

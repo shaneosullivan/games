@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type {Streets} from "./streets";
 import {GREEN, WATER} from "../config";
-import {MeshBuilder, Paint, UP, rng, vary, sendToCard} from "../render/builder";
+import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {churchyardTrees, inChurchyard} from "./multose";
@@ -160,6 +160,7 @@ export function buildGreenery(
   shore: Shore,
   hedges: Uint8Array,
   renderer: THREE.WebGLRenderer,
+  hedge: number,
 ): Greenery {
   const group = new THREE.Group();
   const g = map.ground;
@@ -293,7 +294,7 @@ export function buildGreenery(
   }
 
   // ---- hedges, walls, fences, streams -------------------------------------
-  const b = new MeshBuilder();
+  const b = new MeshBuilder({cell: 450, roofs: false});
   const hedging: Array<Plant> = [];
   const streamColor = new THREE.Color(WATER.color).multiplyScalar(1.15);
   const {lines} = map;
@@ -468,7 +469,7 @@ export function buildGreenery(
   }
   const walled = roadWallRuns(map, streets);
   hedging.push(...drawRoadWalls(map, streets, walled, b));
-  const roadside = buildHedgerows(map, streets, b, hedges);
+  const roadside = buildHedgerows(map, streets, b, hedges, hedge);
   hedging.push(...gardenBushes(streets));
   hedging.push(
     ...limeHeads(streets),
@@ -533,9 +534,7 @@ export function buildGreenery(
       }
     }
   }
-  const boundaries = b.tiles(townMaterial(), {cell: 450, roofs: false});
-  sendToCard(renderer, boundaries);
-  group.add(boundaries);
+  group.add(b.tiles(townMaterial()));
 
   const trees = buildTrees(
     [...spots, ...hedging, ...roadside.bushes],

@@ -42,6 +42,9 @@ export const ARRIVAL = {
    *  and this far down, radians. It swings out to the side by a share of the
    *  way, for a turn to lean into. */
   swoop: {back: 1250, high: 1560, pitch: -1.3, swing: 0.2, seconds: 5.2},
+  /** Seconds after landing before a tablet is taken to be able to hold it all:
+   *  see core/careful.ts. The swoop has been seen by then. */
+  settled: 9,
   /** Seconds for the grey to clear, and for a picture to come up. */
   fadeOut: 1.1,
   fadeIn: 0.6,
@@ -166,7 +169,8 @@ export const LIGHT = {
 };
 
 /** How much is drawn. "high" is a laptop or a desktop; "tablet" is what an
- *  iPad is given.
+ *  iPad or a phone is given; "light" is for one of those that ran out of
+ *  memory with that: see core/careful.ts.
  *
  *  `ground` is the width of the painted ground, pixels. 8192 over 5.3 km is
  *  0.65 m a pixel: enough for a field or a car park, and roads are real
@@ -178,7 +182,10 @@ export const LIGHT = {
  *  A phone closes the page if it takes too much memory, and it was the
  *  smallest things that took the most. `trimmed` is how far into town
  *  (`townness`, 0 to 1) a building must be to have its smallest parts and the
- *  edges of its windows; 0 is everywhere. */
+ *  edges of its windows; 0 is everywhere, and more than 1 nowhere. `lettering` is how sharp the signs
+ *  are, against 128 pixels to the height of a shop's. `hedge` is how many
+ *  steps of a roadside bank are drawn as one: it is mostly bushes that show,
+ *  and the bank behind them was a sixth of all the corners in the town. */
 export const QUALITY = {
   high: {
     surface: 1024,
@@ -190,6 +197,8 @@ export const QUALITY = {
     shadow: 3072,
     clouds: 0.5,
     corners: 14,
+    lettering: 1,
+    hedge: 1,
     grass: 90000,
   },
   tablet: {
@@ -202,7 +211,23 @@ export const QUALITY = {
     shadow: 1536,
     clouds: 0.34,
     corners: 8,
+    lettering: 0.5,
+    hedge: 2,
     grass: 24000,
+  },
+  light: {
+    surface: 256,
+    ground: 2048,
+    made: 1024,
+    trimmed: 2,
+    pixelRatio: 1,
+    samples: 2,
+    shadow: 1024,
+    clouds: 0.34,
+    corners: 8,
+    lettering: 0.5,
+    hedge: 4,
+    grass: 12000,
   },
 };
 export type Quality = (typeof QUALITY)["high"];

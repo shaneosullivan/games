@@ -129,7 +129,7 @@ export function inLane(x: number, z: number): boolean {
 }
 
 export function buildFrontGardens(streets: Streets): THREE.Group {
-  const b = new MeshBuilder();
+  const b = new MeshBuilder({cell: 60});
   b.bare(0.5);
   const random = rng(815);
   const top = (x: number, z: number): number => streets.top(x, z);
@@ -264,7 +264,7 @@ export function buildFrontGardens(streets: Streets): THREE.Group {
     }
   }
   walledLane(b, streets);
-  return b.tiles(townMaterial(), {cell: 60});
+  return b.tiles(townMaterial());
 }
 
 /** The little roof of a shed or a porch, its gable to the street. */

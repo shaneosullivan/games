@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {TENNIS_CLUB} from "../config";
-import {Paint, UP} from "../render/builder";
+import {Paint, UP, sendPicture} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {levelPlots} from "./gaaGrounds";
@@ -78,6 +78,7 @@ function netting(cells: number, ink: string, wide: number): THREE.Texture {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
+  sendPicture(map);
   return map;
 }
 

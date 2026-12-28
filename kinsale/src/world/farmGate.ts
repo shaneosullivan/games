@@ -14,7 +14,7 @@ import type {Streets} from "./streets";
 
 export function buildFarmGate(map: MapData, streets: Streets): THREE.Group {
   const F = FARM_GATE;
-  const b = new MeshBuilder();
+  const b = new MeshBuilder({cell: 80});
   b.bare(0.6);
   const lie = (x: number, z: number): number =>
     Math.max(heightAt(map.ground, x, z), streets.top(x, z));
@@ -111,7 +111,7 @@ export function buildFarmGate(map: MapData, streets: Streets): THREE.Group {
     }
   }
   barn(b, map);
-  return b.tiles(townMaterial(), {cell: 80});
+  return b.tiles(townMaterial());
 }
 
 /** The barn: one bent sheet of tin from eave to eave. */

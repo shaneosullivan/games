@@ -182,7 +182,7 @@ export function arrive(host: HTMLElement): Arrival {
     },
     leave() {
       window.removeEventListener("resize", resize);
-      worker?.terminate();
+      tell({say: "leave"});
       globe?.dispose();
       root.classList.add("gone");
       // Not `transitionend`, which never comes if the page is put away.

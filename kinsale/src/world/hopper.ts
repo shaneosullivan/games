@@ -115,7 +115,7 @@ export function buildHopper(streets: Streets): {
   const b = new MeshBuilder();
   b.bare(0.55);
   // Netting, that is seen through.
-  const net = new MeshBuilder();
+  const net = new MeshBuilder({cell: Infinity});
   const foot = streets.top(...HOPPER.middle);
   const f = new Frame(b, HOPPER.middle, HOPPER.along, foot);
   hopper(b, net, f);

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {PALETTE, TRIM} from "../config";
-import {MeshBuilder, Paint, UP} from "../render/builder";
+import {MeshBuilder, Paint} from "../render/builder";
 import {LAYER} from "../render/surfaces";
 
 // The small solid things that stop a building being a painted box: gutters
@@ -72,42 +72,20 @@ export function drum(
   lid: THREE.Color | null = color,
 ): void {
   const slope = (r0 - r1) / Math.max(0.01, height);
+  const low: Array<V> = [];
+  const high: Array<V> = [];
+  const leans: Array<V> = [];
   for (let s = 0; s < sides; s++) {
-    const a0 = (s / sides) * Math.PI * 2;
-    const a1 = ((s + 1) / sides) * Math.PI * 2;
-    const p = (a: number, r: number, h: number): V => ({
-      x: x + Math.cos(a) * r,
-      y: y + h,
-      z: z + Math.sin(a) * r,
-    });
-    const n = (a: number): V => ({x: Math.cos(a), y: slope, z: Math.sin(a)});
-    b.smooth(
-      p(a0, r0, 0),
-      p(a1, r0, 0),
-      p(a1, r1, height),
-      n(a0),
-      n(a1),
-      n(a1),
-      color,
-    );
-    b.smooth(
-      p(a0, r0, 0),
-      p(a1, r1, height),
-      p(a0, r1, height),
-      n(a0),
-      n(a1),
-      n(a0),
-      color,
-    );
-    if (lid) {
-      b.tri(
-        {x, y: y + height, z},
-        p(a0, r1, height),
-        p(a1, r1, height),
-        UP,
-        lid,
-      );
-    }
+    const a = (s / sides) * Math.PI * 2;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    low.push({x: x + cos * r0, y, z: z + sin * r0});
+    high.push({x: x + cos * r1, y: y + height, z: z + sin * r1});
+    leans.push({x: cos, y: slope, z: sin});
+  }
+  b.band(low, high, leans, color);
+  if (lid) {
+    b.lid(high, lid);
   }
 }
 

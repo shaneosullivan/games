@@ -67,7 +67,7 @@ export function limeHeads(streets: Streets): Array<Plant> {
 
 export function buildFriaryChurch(streets: Streets): THREE.Group {
   const F = FRIARY;
-  const b = new MeshBuilder();
+  const b = new MeshBuilder({cell: 60});
   b.bare(0.5);
   const [mx, mz] = F.middle;
   const [ax, az] = F.back;
@@ -632,7 +632,7 @@ export function buildFriaryChurch(streets: Streets): THREE.Group {
       pipe(b, from, to, 0.09, bark);
     }
   }
-  return b.tiles(townMaterial(), {cell: 60});
+  return b.tiles(townMaterial());
 }
 
 /** The bell, in a frame of green iron on four splayed legs, with its wheel. */

@@ -1007,7 +1007,7 @@ function awningStripes(
  *  Milk Market Street, laid over the ordinary paving; but not on the road. */
 function paving(streets: Streets): THREE.Group {
   const M = MILK_MARKET;
-  const b = new MeshBuilder();
+  const b = new MeshBuilder({castShadow: false});
   b.bare(0.5);
   const brick = new Paint(M.brick, LAYER.setts);
   const flags = new Paint(M.flags, LAYER.flags);
@@ -1085,5 +1085,5 @@ function paving(streets: Streets): THREE.Group {
       lay(i * s, k * s, s);
     }
   }
-  return b.tiles(townMaterial(), {castShadow: false});
+  return b.tiles(townMaterial());
 }

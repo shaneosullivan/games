@@ -85,6 +85,17 @@ export interface Streets {
 
 const HASH = 8;
 
+/** A spot with no road by it. */
+const nowhere = (): Spot => ({
+  d: STREETS.reach,
+  y: 0,
+  pave: 0,
+  paved: 0,
+  track: 0,
+  lines: 0,
+  brown: 0,
+});
+
 export function buildStreets(
   map: MapData,
   smooth: Grid,
@@ -246,10 +257,12 @@ export function buildStreets(
   }
 
   const beside: Array<number> = [];
-  const at = (x: number, z: number): Spot | null => {
+  /** What the road is doing at a spot, put into `out`: or false, if there is
+   *  no road near it. The whole map is asked, so it makes nothing new. */
+  const measure = (x: number, z: number, out: Spot): boolean => {
     const bin = bins.get(key(Math.floor(x / HASH), Math.floor(z / HASH)));
     if (!bin) {
-      return null;
+      return false;
     }
     let d = Infinity;
     let sum = 0;
@@ -259,7 +272,7 @@ export function buildStreets(
     let track = 0;
     let lines = 0;
     let brown = 0;
-    beside.length = 0;
+    let sides = 0;
     for (const p of bin) {
       const dx = p.bx - p.ax;
       const dz = p.bz - p.az;
@@ -293,31 +306,35 @@ export function buildStreets(
       y += w * (p.ya + (p.yb - p.ya) * t);
       const bare =
         p.side !== 0 && (dx * (z - p.az) - dz * (x - p.ax)) * p.side < 0;
-      beside.push(away, bare ? 0 : p.pa + (p.pb - p.pa) * t);
+      beside[sides++] = away;
+      beside[sides++] = bare ? 0 : p.pa + (p.pb - p.pa) * t;
       brown += w * p.brick;
       paved += w * p.paved;
       track += w * p.track;
       lines += w * p.lines;
     }
     if (d > STREETS.reach) {
-      return null;
+      return false;
     }
     // Anything with a pavement keeps it round the corner. It is measured
     // against the nearest road and not from the spot: a width that shrank
     // with distance would leave the back of the pavement in teeth.
-    for (let k = 0; k < beside.length; k += 2) {
+    for (let k = 0; k < sides; k += 2) {
       const near = Math.max(0, 1 - (beside[k] - d) / 3);
       pave = Math.max(pave, beside[k + 1] * near);
     }
-    return {
-      d,
-      y: y / sum + ROADS.lift,
-      pave,
-      paved: paved / sum,
-      track: track / sum,
-      lines: lines / sum,
-      brown: brown / sum,
-    };
+    out.d = d;
+    out.y = y / sum + ROADS.lift;
+    out.pave = pave;
+    out.paved = paved / sum;
+    out.track = track / sum;
+    out.lines = lines / sum;
+    out.brown = brown / sum;
+    return true;
+  };
+  const at = (x: number, z: number): Spot | null => {
+    const spot = nowhere();
+    return measure(x, z, spot) ? spot : null;
   };
 
   // ---- the surface ---------------------------------------------------------
@@ -325,7 +342,7 @@ export function buildStreets(
   const width = Math.floor(((ground.width - 1) * ground.cell) / s) + 1;
   const height = Math.floor(((ground.height - 1) * ground.cell) / s) + 1;
   const far = new Uint8Array(width * height).fill(255);
-  const b = new MeshBuilder();
+  const b = new MeshBuilder({cell: 360, castShadow: false});
   b.finish = LAYER.plain;
   const PER = 48;
 
@@ -345,7 +362,12 @@ export function buildStreets(
       blocks.add((bi + 8) * 4096 + bj + 8);
     }
   }
-  const spots: Array<Spot | null> = new Array((PER + 1) ** 2).fill(null);
+  // All that follows is done for every square of every road, so the things it
+  // is done with are used again and again. Made new each time they came to
+  // gigabytes, and a tablet closed the page before it could tidy them away.
+  const spots = Array.from({length: (PER + 1) ** 2}, nowhere);
+  /** Whether each of those has a road near it. */
+  const near = new Uint8Array(spots.length);
   const made = new Int32Array((PER + 1) ** 2);
   const colour = new THREE.Color();
   interface Corner extends Spot {
@@ -354,39 +376,38 @@ export function buildStreets(
     /** Which corner of the sheet it is, or -1 for one made by a cut. */
     grid: number;
   }
-  const nothing: Spot = {
-    d: STREETS.reach,
-    y: 0,
-    pave: 0,
-    paved: 0,
-    track: 0,
-    lines: 0,
-    brown: 0,
-  };
-  const off = (s: Spot | null): boolean => !s || s.d - s.pave > 0;
+  const blank = (): Corner => ({...nowhere(), x: 0, z: 0, grid: -1});
+  const off = (k: number): boolean =>
+    !near[k] || spots[k].d - spots[k].pave > 0;
+  /** Corners made by cuts, taken up again from the first for each triangle. */
+  const cuts: Array<Corner> = [];
+  let cutsUsed = 0;
   const between = (p: Corner, q: Corner, t: number): Corner => {
-    const m = (a: number, c: number): number => a + (c - a) * t;
-    return {
-      x: m(p.x, q.x),
-      z: m(p.z, q.z),
-      d: m(p.d, q.d),
-      y: m(p.y, q.y),
-      pave: m(p.pave, q.pave),
-      paved: m(p.paved, q.paved),
-      track: m(p.track, q.track),
-      brown: m(p.brown, q.brown),
-      lines: m(p.lines, q.lines),
-      grid: -1,
-    };
+    const c = (cuts[cutsUsed++] ??= blank());
+    c.x = p.x + (q.x - p.x) * t;
+    c.z = p.z + (q.z - p.z) * t;
+    c.d = p.d + (q.d - p.d) * t;
+    c.y = p.y + (q.y - p.y) * t;
+    c.pave = p.pave + (q.pave - p.pave) * t;
+    c.paved = p.paved + (q.paved - p.paved) * t;
+    c.track = p.track + (q.track - p.track) * t;
+    c.brown = p.brown + (q.brown - p.brown) * t;
+    c.lines = p.lines + (q.lines - p.lines) * t;
+    return c;
   };
   /** The part of a shape where `f` is not above nothing; and, if there was a
    *  cut, its two ends. */
+  interface Clipped {
+    kept: Array<Corner>;
+    cut: Array<Corner>;
+  }
   const clip = (
-    shape: Array<Corner>,
+    shape: ReadonlyArray<Corner>,
     f: (c: Corner) => number,
-  ): {kept: Array<Corner>; cut: Array<Corner>} => {
-    const kept: Array<Corner> = [];
-    const cut: Array<Corner> = [];
+    out: Clipped,
+  ): Clipped => {
+    const {kept, cut} = out;
+    kept.length = cut.length = 0;
     for (let k = 0; k < shape.length; k++) {
       const p = shape[k];
       const q = shape[(k + 1) % shape.length];
@@ -406,8 +427,16 @@ export function buildStreets(
         }
       }
     }
-    return {kept, cut};
+    return out;
   };
+  const onRoad: Clipped = {kept: [], cut: []};
+  const offRoad: Clipped = {kept: [], cut: []};
+  const onPath: Clipped = {kept: [], cut: []};
+  const inRoad = (c: Corner): number => c.d;
+  const outOfRoad = (c: Corner): number => -c.d;
+  const inPath = (c: Corner): number => c.d - c.pave;
+  const spot = {x: 0, y: 0, z: 0};
+  const across: [number, number] = [0, 0];
   const lay = (c: Corner, pavement: boolean): number => {
     if (!pavement && c.grid >= 0 && made[c.grid] >= 0) {
       return made[c.grid];
@@ -421,24 +450,27 @@ export function buildStreets(
       (pavement ? c.brown : c.track) ** 2,
     );
     b.wall(c.y + c.d, 0, c.lines, pavement ? 1 : 0);
-    const n = b.point(
-      {x: c.x, y: c.y + (pavement ? STREETS.kerb : 0), z: c.z},
-      UP,
-      colour,
-      [c.d, pavement ? c.pave : 0],
-    );
+    spot.x = c.x;
+    spot.y = c.y + (pavement ? STREETS.kerb : 0);
+    spot.z = c.z;
+    across[0] = c.d;
+    across[1] = pavement ? c.pave : 0;
+    const n = b.point(spot, UP, colour, across);
     if (!pavement && c.grid >= 0) {
       made[c.grid] = n;
     }
     return n;
   };
-  const fan = (shape: Array<Corner>, pavement: boolean): void => {
+  const fan = (shape: ReadonlyArray<Corner>, pavement: boolean): void => {
     if (shape.length < 3) {
       return;
     }
-    const ids = shape.map(c => lay(c, pavement));
-    for (let k = 1; k + 1 < ids.length; k++) {
-      b.face(ids[0], ids[k + 1], ids[k]);
+    const first = lay(shape[0], pavement);
+    let last = lay(shape[1], pavement);
+    for (let k = 2; k < shape.length; k++) {
+      const next = lay(shape[k], pavement);
+      b.face(first, next, last);
+      last = next;
     }
   };
   const kerbs = new MeshBuilder();
@@ -469,22 +501,19 @@ export function buildStreets(
     const nz = (-(q.x - p.x) / len) * away;
     // With no height given, up to the ground, where a road is cut into a
     // hill: or there is a gap under the edge of the grass to see through.
-    const v = (c: Corner, y: number | null): THREE.Vector3 =>
-      new THREE.Vector3(
-        c.x,
-        y === null
-          ? Math.max(c.y, heightAt(map.ground, c.x, c.z) + 0.05)
-          : c.y + y,
-        c.z,
-      );
-    const [p0, p1, q0, q1] = [v(p, low), v(p, high), v(q, low), v(q, high)];
+    const top = (c: Corner): number =>
+      high === null
+        ? Math.max(c.y, heightAt(map.ground, c.x, c.z) + 0.05)
+        : c.y + high;
+    const pTop = top(p);
+    const qTop = top(q);
     // Most roads lie on the ground and not in it, and then the bank would be
     // upside down and buried.
-    if (p1.y <= p0.y && q1.y <= q0.y) {
+    if (pTop <= p.y + low && qTop <= q.y + low) {
       return;
     }
-    const a = {x: p.x, z: p.z, low: p0.y, high: p1.y};
-    const c = {x: q.x, z: q.z, low: q0.y, high: q1.y};
+    const a = {x: p.x, z: p.z, low: p.y + low, high: pTop};
+    const c = {x: q.x, z: q.z, low: q.y + low, high: qTop};
     // Always the same way along for the way it looks, so they join up.
     const forward = nx * (q.z - p.z) - nz * (q.x - p.x) > 0;
     runs[
@@ -511,20 +540,32 @@ export function buildStreets(
     });
   };
 
-  for (const block of blocks) {
+  // In order along and then down the map, so that each part of it is done
+  // with before the next: see MOST_KEPT in render/builder.ts.
+  const nothing = nowhere();
+  const four = [blank(), blank(), blank(), blank()];
+  const halves = [
+    [four[0], four[1], four[2]],
+    [four[1], four[3], four[2]],
+  ];
+  for (const block of [...blocks].sort((p, q) => p - q)) {
     const bi = Math.floor(block / 4096) - 8;
     const bj = (block % 4096) - 8;
     if (bi < 0 || bj < 0) {
       continue;
     }
     made.fill(-1);
+    // Its corners belong to several triangles each, so it is not cut up.
+    b.on(ground.x0 + bi * PER * s, ground.z0 + bj * PER * s);
     for (let j = 0; j <= PER; j++) {
       for (let i = 0; i <= PER; i++) {
         const gi = bi * PER + i;
         const gj = bj * PER + j;
-        const spot = at(ground.x0 + gi * s, ground.z0 + gj * s);
-        spots[j * (PER + 1) + i] = spot;
-        if (spot && gi < width && gj < height) {
+        const k = j * (PER + 1) + i;
+        const spot = spots[k];
+        const found = measure(ground.x0 + gi * s, ground.z0 + gj * s, spot);
+        near[k] = found ? 1 : 0;
+        if (found && gi < width && gj < height) {
           const out = spot.d - spot.pave;
           far[gj * width + gi] = Math.round(
             THREE.MathUtils.clamp((out + 2) / 6, 0, 1) * 255,
@@ -536,28 +577,18 @@ export function buildStreets(
       for (let i = 0; i < PER; i++) {
         // Most of the ground is nowhere near a road.
         const k = j * (PER + 1) + i;
-        if (
-          off(spots[k]) &&
-          off(spots[k + 1]) &&
-          off(spots[k + PER + 1]) &&
-          off(spots[k + PER + 2])
-        ) {
+        if (off(k) && off(k + 1) && off(k + PER + 1) && off(k + PER + 2)) {
           continue;
         }
-        const four = [
-          [i, j],
-          [i + 1, j],
-          [i, j + 1],
-          [i + 1, j + 1],
-        ].map(([u, v]): Corner => {
+        for (let n = 0; n < 4; n++) {
+          const u = i + (n & 1);
+          const v = j + (n >> 1);
           const grid = v * (PER + 1) + u;
-          return {
-            ...(spots[grid] ?? nothing),
-            x: ground.x0 + (bi * PER + u) * s,
-            z: ground.z0 + (bj * PER + v) * s,
-            grid,
-          };
-        });
+          Object.assign(four[n], near[grid] ? spots[grid] : nothing);
+          four[n].x = ground.x0 + (bi * PER + u) * s;
+          four[n].z = ground.z0 + (bj * PER + v) * s;
+          four[n].grid = grid;
+        }
         // A corner too far from any road to have a height borrows one.
         const known = four.find(c => c.y !== 0);
         for (const c of four) {
@@ -565,14 +596,12 @@ export function buildStreets(
             c.y = known.y;
           }
         }
-        for (const three of [
-          [four[0], four[1], four[2]],
-          [four[1], four[3], four[2]],
-        ]) {
-          const road = clip(three, c => c.d);
+        for (const three of halves) {
+          cutsUsed = 0;
+          const road = clip(three, inRoad, onRoad);
           fan(road.kept, false);
-          const rest = clip(three, c => -c.d);
-          const path = clip(rest.kept, c => c.d - c.pave);
+          const rest = clip(three, outOfRoad, offRoad);
+          const path = clip(rest.kept, inPath, onPath);
           const paved = three.some(c => c.pave > 0.35);
           if (paved) {
             fan(path.kept, true);
@@ -590,11 +619,7 @@ export function buildStreets(
   }
 
   const group = new THREE.Group();
-  const surface = b.tiles(streetMaterial(stacks), {
-    cell: 360,
-    castShadow: false,
-  });
-  group.add(surface);
+  group.add(b.tiles(streetMaterial(stacks)));
 
   const mask = new THREE.DataTexture(
     far,

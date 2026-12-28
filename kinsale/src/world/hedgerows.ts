@@ -298,6 +298,8 @@ export function buildHedgerows(
   streets: Streets,
   b: MeshBuilder,
   hedges: Uint8Array,
+  /** How many steps of the bank to draw as one. */
+  together: number,
 ): Hedgerows {
   const R = ROADSIDE;
   const g = map.ground;
@@ -358,19 +360,35 @@ export function buildHedgerows(
     // different years.
     let tall = 0.75 + random() * 0.5;
     let sinceTree = random() * R.treeEvery;
-    for (let k = 0; k + 1 < at.length; k++) {
+    /** Where the piece of bank being drawn starts, and its height there. */
+    let from = -1;
+    let low = 0;
+    const goes = (k: number): boolean => {
       if (!up[k] || !up[k + 1]) {
+        return false;
+      }
+      const len = Math.hypot(at[k + 1].x - at[k].x, at[k + 1].z - at[k].z);
+      return len >= 0.2 && len <= R.step * 2.5;
+    };
+    for (let k = 0; k + 1 < at.length; k++) {
+      if (!goes(k)) {
         continue;
       }
       const p = at[k];
       const q = at[k + 1];
       const len = Math.hypot(q.x - p.x, q.z - p.z);
-      if (len < 0.2 || len > R.step * 2.5) {
-        continue;
-      }
       const was = tall;
       tall = THREE.MathUtils.clamp(tall + (random() - 0.5) * 0.24, 0.65, 1.3);
-      bank(p, q, was, tall, !(k > 0 && up[k - 1]), !up[k + 2]);
+      const green = vary(leaves, random, 0.12);
+      if (from < 0) {
+        from = k;
+        low = was;
+      }
+      if (k + 1 - from >= together || !goes(k + 1)) {
+        const first = !(from > 0 && up[from - 1]);
+        bank(at[from], q, low, tall, first, !up[k + 2], green);
+        from = -1;
+      }
       found.long += len;
       sinceTree += len;
       const beyond = lane ? 1.5 : 1;
@@ -409,6 +427,7 @@ export function buildHedgerows(
     h1: number,
     first: boolean,
     last: boolean,
+    green: THREE.Color,
   ): void {
     const v = (e: Spot, o: number, y: number): THREE.Vector3 => {
       const x = e.x + e.ox * o;
@@ -416,7 +435,6 @@ export function buildHedgerows(
       return new THREE.Vector3(x, heightAt(g, x, z) + y, z);
     };
     const w = R.wide / 2;
-    const green = vary(leaves, random, 0.12);
     const section = (h: number): Array<[number, number]> => [
       [-w, -0.3],
       [-w * 0.72, R.bank],
