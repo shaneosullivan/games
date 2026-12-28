@@ -16,6 +16,7 @@ import {
   SWING,
   type StationId,
   TOOL,
+  TREAT,
 } from "./config";
 import {Album} from "./core/album";
 import {Music} from "./core/music";
@@ -29,6 +30,7 @@ import {Wardrobe, WEAR, type WearId, type Worn} from "./dog/wear";
 import {type Mote, Motes} from "./render/motes";
 import {Stage} from "./render/stage";
 import {Shop} from "./shop/shop";
+import {Feeding, type TreatId, TREATS} from "./shop/treats";
 import {type ToolId, TOOLS} from "./tools";
 import {ChallengeCard} from "./ui/challenge";
 import {Gallery, saveButton} from "./ui/gallery";
@@ -39,6 +41,7 @@ import {
   ownCan,
   patternCan,
   TOOL_ICONS,
+  TREAT_ICONS,
   wearIcon,
 } from "./ui/icons";
 import {button, Panel, wordButton} from "./ui/panel";
@@ -80,6 +83,7 @@ export class Game {
   readonly shop = new Shop();
   readonly motes = new Motes();
   readonly sounds = new Sounds();
+  private readonly feeding = new Feeding(this.motes, this.sounds);
   readonly music = new Music();
   dog: Dog | null = null;
   wardrobe: Wardrobe | null = null;
@@ -153,6 +157,8 @@ export class Game {
   private readonly work = document.createElement("div");
   private readonly held = document.createElement("div");
   private readonly growth = document.createElement("div");
+  private readonly jar = document.createElement("div");
+  private readonly larder = document.createElement("div");
   private readonly undoing: HTMLButtonElement;
 
   private slow = 0;
@@ -164,7 +170,11 @@ export class Game {
     private readonly ui: HTMLElement,
   ) {
     this.stage = new Stage(app);
-    this.stage.scene.add(this.shop.group, this.motes.points);
+    this.stage.scene.add(
+      this.shop.group,
+      this.motes.points,
+      this.feeding.group,
+    );
     this.stage.shine(0, 0.6);
 
     this.front.className = "front";
@@ -239,6 +249,22 @@ export class Game {
       this.undoing,
       button("round", "Start this dog again", GLYPH.again, () => this.again()),
     );
+    // The treats, beside the button that opens them.
+    this.larder.className = "larder hidden";
+    for (const {id, name} of TREATS) {
+      this.larder.append(
+        button("treat", name, TREAT_ICONS[id], () => this.treat(id)),
+      );
+    }
+    this.jar.className = "jar hidden";
+    this.jar.append(
+      button("round", "Treats", TREAT_ICONS.biscuit, () => {
+        this.growth.classList.add("hidden");
+        this.larder.classList.toggle("hidden");
+        this.sounds.pop();
+      }),
+      this.larder,
+    );
     const turn = document.createElement("div");
     turn.className = "turn";
     for (const [name, icon, way] of [
@@ -268,6 +294,7 @@ export class Game {
     );
     turn.prepend(
       button("round", "How big it is", GLYPH.size, () => {
+        this.larder.classList.add("hidden");
         this.growth.classList.toggle("hidden");
         this.sounds.pop();
       }),
@@ -310,6 +337,7 @@ export class Game {
       languageButton(() => this.sounds.pop()),
       button("round", "My dogs", GLYPH.gallery, () => this.visitGallery()),
       this.challenge.star,
+      this.jar,
     );
 
     ui.append(
@@ -360,12 +388,14 @@ export class Game {
     this.front.classList.add("hidden");
     this.mode = "choosing";
     this.stop();
+    this.feeding.stop(null);
     this.dog?.dispose();
     this.dog = null;
     this.wardrobe = null;
     this.work.classList.add("hidden");
     this.panel.root.classList.add("hidden");
     this.home.classList.add("hidden");
+    this.jar.classList.add("hidden");
     this.picker.classList.remove("hidden");
   }
 
@@ -406,9 +436,12 @@ export class Game {
     this.work.classList.remove("hidden");
     this.panel.root.classList.remove("hidden");
     this.home.classList.remove("hidden");
+    this.jar.classList.remove("hidden");
     this.shop.suds.clear();
     this.grown = GROWN.choices[GROWN.usual].by;
     this.growth.classList.add("hidden");
+    this.larder.classList.add("hidden");
+    this.feeding.stop(null);
     this.showGrown();
     this.station = "bath";
     this.tool = this.picked.bath;
@@ -423,6 +456,39 @@ export class Game {
     window.setTimeout(() => this.sounds.woof(breed.build.size), 350);
     dog.joy = 1;
   }
+
+  /** Throws it one. The next has to wait until that is eaten. */
+  private treat(id: TreatId): void {
+    const {dog, feeding} = this;
+    if (!dog || feeding.busy || this.hop < 1) {
+      return;
+    }
+    this.stop();
+    this.sounds.pop();
+    // On a telephone it is over the dog, and this is the bit to watch.
+    if (Math.min(window.innerWidth, window.innerHeight) < 600) {
+      this.larder.classList.add("hidden");
+    }
+    // From about where whoever is playing is, and a bit to the right.
+    const {position: eye, matrixWorld} = this.stage.camera;
+    const mouth = dog.mouth();
+    const side = new V().setFromMatrixColumn(matrixWorld, 0);
+    const from = mouth.clone().lerp(eye, 0.35).addScaledVector(side, 0.45);
+    feeding.give(id, from);
+    this.rest = 0;
+  }
+
+  /** Turns it round to be seen, if it has its back to everybody. */
+  private faceUs(dt: number): void {
+    const off = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
+    if (this.feeding.busy && Math.abs(off) > TREAT.turn && this.facing) {
+      this.yaw += (Math.sign(off) * TREAT.turn - off) * ease(6, dt);
+    }
+    this.facing =
+      this.feeding.busy && (this.facing || Math.abs(off) > TREAT.hidden);
+  }
+
+  private facing = false;
 
   /** Bigger or smaller than it came in. */
   private grow(by: number): void {
@@ -846,6 +912,7 @@ export class Game {
       }
       canvas.setPointerCapture(id);
       this.growth.classList.add("hidden");
+      this.larder.classList.add("hidden");
       this.fingers.set(id, {id, x, y});
       if (this.fingers.size > 1) {
         this.stop();
@@ -1522,7 +1589,15 @@ export class Game {
       }
       this.growing(dog, dt);
       this.move(dog, dt);
-      dog.update(dt, this.stroke === "tool" || this.stroke === "wear");
+      this.faceUs(dt);
+      this.feeding.update(dt, dog);
+      dog.update(
+        dt,
+        this.stroke === "tool" || this.stroke === "wear" || this.feeding.busy,
+      );
+      if (this.feeding.busy) {
+        this.rest = 0;
+      }
       if (dog.isShaking) {
         this.drops(dog, dt);
       }
@@ -1566,7 +1641,8 @@ export class Game {
     this.shop.raise(this.step);
     const t = smooth(this.hop);
     dog.group.position.lerpVectors(this.from, to, t);
-    dog.group.position.y += Math.sin(this.hop * Math.PI) * 0.75;
+    dog.group.position.y +=
+      Math.sin(this.hop * Math.PI) * 0.75 + this.feeding.jump * dog.size;
     // It faces the way it is jumping.
     const along = Math.sign(to.x - this.from.x) * (Math.PI / 2);
     const mid = Math.sin(this.hop * Math.PI);

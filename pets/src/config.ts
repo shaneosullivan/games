@@ -263,6 +263,25 @@ export const BUCKET = {
   dye: 0.45,
 } as const;
 
+/** Something to eat. */
+export const TREAT = {
+  /** Seconds in the air, how many bites, how long each takes, and how long it
+   *  jumps about for afterwards. */
+  fly: 0.75,
+  bites: 3,
+  chew: 0.42,
+  glad: 0.7,
+  /** How high it is thrown, and how high the dog jumps. */
+  arc: 0.28,
+  jump: 0.09,
+  /** How long a biscuit is, next to a dog's head. */
+  size: 0.17,
+  /** A dog facing further away than this turns round, as far as `turn`, or
+   *  nobody would see it eat. */
+  hidden: 1.35,
+  turn: 0.9,
+} as const;
+
 /** Foam on the bath. Sizes are in shop units; the tub is an oval. */
 export const SUDS = {
   bubbles: 260,
@@ -317,4 +336,6 @@ export const SOUND = {
   brush: 0.1,
   pop: 0.12,
   chime: 0.13,
+  crunch: 0.3,
+  gulp: 0.16,
 } as const;

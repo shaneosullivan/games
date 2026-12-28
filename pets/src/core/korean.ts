@@ -49,6 +49,15 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Big: "크게",
   Giant: "아주 크게",
 
+  // Treats
+  Treats: "간식",
+  Biscuit: "비스킷",
+  Sausage: "소시지",
+  Carrot: "당근",
+  Cheese: "치즈",
+  Apple: "사과",
+  Pupcake: "멍케이크",
+
   // Stations and tools
   Bath: "목욕",
   "Dry & brush": "말리고 빗기",

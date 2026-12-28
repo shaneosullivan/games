@@ -186,6 +186,19 @@ export class Sounds {
     this.tick(2600, 0.4, 1.1, SOUND.splash * 0.5);
   }
 
+  /** Two teeth's worth, never quite the same twice. */
+  crunch(): void {
+    const by = 0.85 + Math.random() * 0.3;
+    this.tick(1500 * by, 0, 0.07, SOUND.crunch);
+    this.tick(2400 * by, 0.05, 0.05, SOUND.crunch * 0.7);
+    this.tick(1000 * by, 0.11, 0.06, SOUND.crunch * 0.6);
+  }
+
+  gulp(): void {
+    this.note(210, 0, 0.12, SOUND.gulp);
+    this.note(340, 0.09, 0.12, SOUND.gulp);
+  }
+
   chime(): void {
     [659, 784, 988, 1319].forEach((f, i) =>
       this.note(f, i * 0.09, 0.6, SOUND.chime),

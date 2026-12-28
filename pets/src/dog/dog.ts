@@ -87,6 +87,9 @@ export class Dog {
   /** From 0 to 1: how pleased it is, and how much it is screwing its eyes up. */
   joy = 0.35;
   squint = 0;
+  /** How wide its mouth is, from 0 to 1, while it is eating; or nothing, and it
+   *  pants when it likes. */
+  bite: number | null = null;
   /** Seconds left of a shake. */
   private shaking = 0;
   private wag = 0;
@@ -270,6 +273,18 @@ export class Dog {
     );
   }
 
+  /** Where in the shop to put something for it to bite: just in front of its
+   *  teeth, and clear of its beard. */
+  mouth(): THREE.Vector3 {
+    const {mouth, joints, h} = this.frame;
+    const at = new THREE.Vector3(...mouth);
+    at.sub(new THREE.Vector3(...joints.head.at));
+    at.y -= 0.012 * h;
+    at.z += 0.03 * h;
+    this.group.updateMatrixWorld(true);
+    return this.bones.head.localToWorld(at);
+  }
+
   /** Whole body, nose to tail. */
   shake(seconds: number): void {
     this.shaking = seconds;
@@ -315,7 +330,9 @@ export class Dog {
     );
     const pant = Math.max(0, this.joy - 0.25) * (1 - this.squint);
     bones.jaw.rotation.x =
-      0.03 + pant * (0.3 + 0.05 * Math.sin(t * 11)) * (1 - shake);
+      this.bite === null
+        ? 0.03 + pant * (0.3 + 0.05 * Math.sin(t * 11)) * (1 - shake)
+        : 0.03 + this.bite * 0.42;
     const prick = this.breed.build.ears.kind === "prick";
     const flick = Math.max(0, Math.sin(t * 0.9) - 0.96) * Math.sin(t * 40) * 6;
     const cut = this.groom.geo.attributes.hair as THREE.BufferAttribute;
@@ -361,7 +378,9 @@ export class Dog {
       this.shut,
       this.gaze.x * 0.25,
       this.gaze.y * 0.25,
-      THREE.MathUtils.clamp(pant * 1.6, 0, 1),
+      this.bite === null
+        ? THREE.MathUtils.clamp(pant * 1.6, 0, 1)
+        : this.bite * 0.3,
     );
     this.squint = Math.max(0, this.squint - dt * 2.4);
     this.joy += (0.35 - this.joy) * ease(0.35, dt);
