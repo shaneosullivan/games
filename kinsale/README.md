@@ -124,6 +124,10 @@ no swoop: the grey fades in and out.
 The pictures of the Earth are NASA's (Blue Marble, and Landsat closer in), from its
 [Global Imagery Browse Services](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api),
 and in the public domain. `node kinsale/tools/fetch-globe.mjs` fetches them again.
+`globe.webp` is the globe as the game first draws it, shown until the moving
+one is ready and, on a phone or tablet, instead of it. If the look of the globe
+changes, draw a square one with `ARRIVAL.fov` widened by `ARRIVAL.still.across`
+and save that over it.
 We acknowledge the use of imagery provided by services from NASA's Global Imagery
 Browse Services (GIBS), part of NASA's Earth Science Data and Information System
 (ESDIS).
@@ -252,9 +256,11 @@ middle of town, where Pearse Street meets the Long Quay.
 - **Memory.** iOS closes a page that uses too much, without a word. So shapes
   go to the graphics card as they are made and are not kept in the page
   (`src/render/builder.ts`), and code run for every square of the map makes no
-  new objects. If a phone or tablet still fails part way, the next try builds
-  the `light` town in `src/config.ts` (`src/core/careful.ts`). The simulator
-  does not enforce the limit: measure there, but try it on a real one.
+  new objects. A phone or tablet is given the `tablet` town in `src/config.ts`,
+  an older iPad the `light` one, and any that fails part way gets the next one
+  down when it tries again (`src/core/careful.ts`). The simulator does not
+  enforce the limit: measure there, but try it on a real one. What would do
+  away with it is keeping only the part of town near the camera.
 
 ## Checking the whole map
 

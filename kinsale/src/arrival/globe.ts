@@ -27,6 +27,8 @@ export class Globe {
   /** How much of each picture shows, so that it fades in when it arrives. */
   private readonly shown = NAMES.map(() => 0);
   private readonly here = NAMES.map(() => false);
+  /** Pictures that have arrived, or never will. */
+  private readonly settled = NAMES.map(() => false);
 
   /** How far along the way down, 0 to 1, and how fast. */
   private along = 0;
@@ -77,6 +79,12 @@ export class Globe {
     gl.uniform1f(this.where("radius"), ARRIVAL.radius);
   }
 
+  /** Whether there is land to see on it. Until then it hangs where it is, and
+   *  there is a picture of it to look at instead: see arrival.ts. */
+  get ready(): boolean {
+    return this.settled[0] && this.settled[1];
+  }
+
   resize(width: number, height: number): void {
     this.canvas.width = width;
     this.canvas.height = height;
@@ -98,12 +106,17 @@ export class Globe {
 
   /** Draws one picture. True once there is nothing but grey to see. */
   frame(now: number): boolean {
-    const dt = this.last < 0 ? 0 : Math.min(0.1, (now - this.last) / 1000);
+    const dt =
+      this.last < 0 || !this.ready
+        ? 0
+        : Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     this.time += dt;
     this.here.forEach((here, i) => {
       if (here) {
-        this.shown[i] = Math.min(1, this.shown[i] + dt / ARRIVAL.fadeIn);
+        // These two are on it from the first.
+        this.shown[i] =
+          i < 2 ? 1 : Math.min(1, this.shown[i] + dt / ARRIVAL.fadeIn);
       }
     });
 
@@ -233,6 +246,7 @@ export class Globe {
       // A blue ball with clouds on it will do. This must never be what stops
       // the town from loading.
     }
+    this.settled[i] = true;
   }
 
   private smooth(): void {

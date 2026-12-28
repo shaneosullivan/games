@@ -1,3 +1,4 @@
+import earthUrl from "../assets/globe.webp?inline";
 import coastUrl from "../assets/globe-coast.webp";
 import britainUrl from "../assets/globe-britain.webp";
 import europeUrl from "../assets/globe-europe.webp";
@@ -25,6 +26,13 @@ const CSS = `
   bottom: max(34px, calc(env(safe-area-inset-bottom) + 14px));
   text-align: center; color: #fff; font: 600 22px/1.2 system-ui, sans-serif;
   text-shadow: 0 1px 10px rgba(0,0,0,0.7); transition: opacity 500ms; }
+.k-arrival img { position: absolute; left: 50%; top: 50%; max-width: none;
+  width: ${ARRIVAL.still.across * 100}vmin; transform: translate(-50%, -50%);
+  transition: transform ${ARRIVAL.still.seconds}s linear,
+  opacity ${ARRIVAL.still.fade}s; }
+.k-arrival img.nearer {
+  transform: translate(-50%, -50%) scale(${ARRIVAL.still.nearer}); }
+.k-arrival.landing img { opacity: 0; }
 .k-arrival.landing p { opacity: 0; }
 .k-arrival.gone { opacity: 0; pointer-events: none; }
 `;
@@ -53,7 +61,10 @@ export interface Arrival {
 const pause = (ms = 0): Promise<void> =>
   new Promise(done => setTimeout(done, ms));
 
-export function arrive(host: HTMLElement): Arrival {
+/** `simply` is for a phone or a tablet. The Earth takes hundreds of megabytes
+ *  to fly down to, just when the town needs them, so there it is only a
+ *  picture that slowly comes nearer. */
+export function arrive(host: HTMLElement, simply: boolean): Arrival {
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -63,7 +74,12 @@ export function arrive(host: HTMLElement): Arrival {
   const words = document.createElement("p");
   words.setAttribute("role", "status");
   words.textContent = t("Building the town…");
-  root.append(canvas, words);
+  // A picture of the Earth just as it will first be drawn, to look at until
+  // it has been.
+  const earth = new Image();
+  earth.alt = "";
+  earth.src = earthUrl;
+  root.append(earth, words);
   host.appendChild(root);
 
   const [r, g, b] = ARRIVAL.grey.map(v => Math.round(v * 255));
@@ -103,10 +119,34 @@ export function arrive(host: HTMLElement): Arrival {
   const tell = (message: ToGlobe, hand: Array<Transferable> = []): void =>
     worker?.postMessage(message, hand);
 
-  if ("transferControlToOffscreen" in canvas) {
+  /** The real one is there: take the picture away. */
+  const real = (): void => {
+    canvas.style.visibility = "visible";
+    earth.remove();
+  };
+  if (simply) {
+    void earth
+      .decode()
+      .then(() => {
+        // The browser does the moving, and goes on with it while the page is
+        // busy. It has to have been somewhere before it can move from there.
+        earth.getBoundingClientRect();
+        earth.classList.toggle("nearer", !still);
+      })
+      .catch(() => {
+        // Then there are only the words to look at.
+      })
+      // Two frames on it is on the screen, where building cannot stop it.
+      .then(() =>
+        requestAnimationFrame(() => requestAnimationFrame(() => onFlying())),
+      );
+  } else if ("transferControlToOffscreen" in canvas) {
     worker = new GlobeWorker();
     worker.onmessage = ({data}: MessageEvent<FromGlobe>) => {
       failed = data === "failed";
+      if (data === "flying") {
+        real();
+      }
       onFlying();
       if (data !== "flying") {
         onGrey();
@@ -133,6 +173,10 @@ export function arrive(host: HTMLElement): Arrival {
     tell({say: "resize", width, height});
     globe?.resize(width, height);
   };
+  if (!simply) {
+    canvas.style.visibility = "hidden";
+    root.prepend(canvas);
+  }
   window.addEventListener("resize", resize);
   const headFor = (goal: number): void => {
     if (!still) {
@@ -145,17 +189,25 @@ export function arrive(host: HTMLElement): Arrival {
     still,
     headFor,
     async open() {
-      if (worker) {
+      if (worker || simply) {
         await Promise.race([flying, pause(ARRIVAL.curtain * 1000)]);
       }
     },
     async step(upTo) {
       headFor(upTo);
       globe?.frame(performance.now());
+      if (globe?.ready) {
+        real();
+      }
       await pause();
     },
     async land() {
       root.classList.add("landing");
+      if (simply) {
+        goGrey();
+        await pause(ARRIVAL.still.fade * 1000);
+        return;
+      }
       if (still || failed) {
         goGrey();
         return;

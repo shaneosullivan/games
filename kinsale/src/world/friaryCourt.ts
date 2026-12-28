@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import {FRIARY_COURT, STREETS} from "../config";
+import {FRIARY_COURT} from "../config";
 import {MeshBuilder, Paint, UP, rng} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {Grid, MapData, heightAt} from "./mapData";
 import {wallAlong} from "./planting";
 import {pipe} from "./steps";
-import type {Streets} from "./streets";
+import {type Streets, maskCell} from "./streets";
 
 // The concrete tennis court below the Friary, as it was in the 1980s. It is
 // overgrown now; this is from the memory of somebody who played on it. It is
@@ -79,7 +79,7 @@ export function courtFloor(x: number, z: number, ground: number): number {
  *  Before the ground is built, which reads the same picture. */
 export function digCourt(ground: Grid, mask: THREE.DataTexture): void {
   const {data, width} = mask.image as {data: Uint8Array; width: number};
-  const s = STREETS.cell;
+  const s = maskCell();
   const rings = [FRIARY_COURT.ring, FRIARY_COURT.landing, stairRing()];
   const all = rings.flat();
   const xs = all.map(p => p[0]);

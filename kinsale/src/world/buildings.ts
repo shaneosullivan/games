@@ -2820,7 +2820,8 @@ export function buildBuildings(
   }
 
   /** A window set back in the wall, with its sill and, where the building
-   *  has them picked out, its surround. Returns the hole to leave for it. */
+   *  has them picked out, its surround. Returns the hole to leave for it, or
+   *  null if it is only laid on the wall: see `flat` in QUALITY. */
   function windowIn(
     f: Face,
     centre: number,
@@ -2831,13 +2832,17 @@ export function buildBuildings(
     style: Style,
     wall: THREE.Color,
     sill: boolean,
-  ): Hole {
+  ): Hole | null {
     const a0 = centre - width / 2;
     const a1 = centre + width / 2;
     const y1 = y0 + height;
     const depth = BUILD.reveal;
     const reveal = style.trim ?? wall.clone().multiplyScalar(0.8);
-    f.rim(a0, a1, y0, y1, 0, -depth, reveal);
+    const {x, z} = f.at(centre, 0);
+    const flat = townness(x, z) < quality.flat;
+    if (!flat) {
+      f.rim(a0, a1, y0, y1, 0, -depth, reveal);
+    }
     // The pointed and round-headed windows are drawn in their own stone or
     // plaster, which has to be the wall's colour; the rest are their own
     // white.
@@ -2846,8 +2851,21 @@ export function buildBuildings(
       width,
       height,
       Math.abs((a0 * 7.13 + y0 * 3.7 + f.at(0, 0).x) % 1),
-      () => f.rect(a0, a1, y0, y1, -depth, own ? wall : WHITE, layer, true),
+      () =>
+        f.rect(
+          a0,
+          a1,
+          y0,
+          y1,
+          flat ? 0.03 : -depth,
+          own ? wall : WHITE,
+          layer,
+          true,
+        ),
     );
+    if (flat) {
+      return null;
+    }
     if (sill && layer !== LAYER.hole) {
       // From the glass out past the wall, so rain drips clear of it.
       const color = style.trim ?? sillColor;

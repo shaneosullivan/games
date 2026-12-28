@@ -81,10 +81,40 @@ const LONGEST = 30;
 /** Shader source: metres inland of the nearest sea wall; less than nothing
  *  is out over the water, and KNOWN is nowhere near one. The picture's second
  *  part says whether the shore it is measured from is walled at all. */
+/** How many squares of the shore's picture each dot of it stands for, each
+ *  way: see `thinEdge`. */
+let every = 1;
+
+/** Keeps only every so many dots of the picture of the shore. It is distances
+ *  that are in it, so all that goes is the sharpness of the corners. Before
+ *  anything is made that reads it. */
+export function thinEdge(edge: THREE.DataTexture, by: number): void {
+  if (by === 1) {
+    return;
+  }
+  every = by;
+  const {data, width, height} = edge.image as {
+    data: Uint8Array;
+    width: number;
+    height: number;
+  };
+  const wide = Math.ceil(width / by);
+  const tall = Math.ceil(height / by);
+  const kept = new Uint8Array(wide * tall * 2);
+  for (let j = 0; j < tall; j++) {
+    for (let i = 0; i < wide; i++) {
+      const from = (j * width + i) * by * 2;
+      kept[(j * wide + i) * 2] = data[from];
+      kept[(j * wide + i) * 2 + 1] = data[from + 1];
+    }
+  }
+  edge.image = {data: kept, width: wide, height: tall};
+}
+
 export const SHORE_GLSL = (g: Grid): string => /* glsl */ `
 uniform sampler2D shoreEdge;
 float inlandOf(vec2 p) {
-  vec2 at = (p - vec2(${g.x0.toFixed(1)}, ${g.z0.toFixed(1)})) / ${CELL.toFixed(1)} + 0.5;
+  vec2 at = (p - vec2(${g.x0.toFixed(1)}, ${g.z0.toFixed(1)})) / ${(CELL * every).toFixed(1)} + 0.5;
   vec2 e = textureLod(shoreEdge, at / vec2(textureSize(shoreEdge, 0)), 0.0).rg;
   return e.g > 0.5 ? e.r * ${(KNOWN * 2).toFixed(1)} - ${KNOWN.toFixed(1)} : ${KNOWN.toFixed(1)};
 }

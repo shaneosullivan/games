@@ -20,10 +20,15 @@ import {AREA_KINDS, Grid, MapData, NO_NAME, heightAt} from "./mapData";
 
 /** Shader source: metres outside the back of the nearest pavement, from -2
  *  to 4. */
+/** The squares the streets were worked out in, metres: STREETS.cell, or what
+ *  the device could manage. Whatever reads the mask needs to know. */
+let square: number = STREETS.cell;
+export const maskCell = (): number => square;
+
 export const ROADSIDE_GLSL = (g: Grid): string => /* glsl */ `
 uniform sampler2D roadMask;
 float roadsideAt(vec2 p) {
-  vec2 at = (p - vec2(${g.x0.toFixed(1)}, ${g.z0.toFixed(1)})) / ${STREETS.cell.toFixed(1)} + 0.5;
+  vec2 at = (p - vec2(${g.x0.toFixed(1)}, ${g.z0.toFixed(1)})) / ${square.toFixed(3)} + 0.5;
   return textureLod(roadMask, at / vec2(textureSize(roadMask, 0)), 0.0).r * 6.0 - 2.0;
 }
 `;
@@ -100,6 +105,7 @@ export function buildStreets(
   map: MapData,
   smooth: Grid,
   stacks: Surfaces,
+  cell: number = STREETS.cell,
 ): Streets {
   const {roads, ground} = map;
   const bins = new Map<number, Array<Piece>>();
@@ -338,7 +344,7 @@ export function buildStreets(
   };
 
   // ---- the surface ---------------------------------------------------------
-  const s = STREETS.cell;
+  const s = (square = cell);
   const width = Math.floor(((ground.width - 1) * ground.cell) / s) + 1;
   const height = Math.floor(((ground.height - 1) * ground.cell) / s) + 1;
   const far = new Uint8Array(width * height).fill(255);

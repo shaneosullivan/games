@@ -280,11 +280,12 @@ export class FlyCamera {
       return;
     }
     this.grabbed = null;
-    // Sideways the town goes with the finger, as a photograph would; up and
-    // down the view does: drag up to look up.
+    // The town goes with a finger, as a photograph would, both ways. With a
+    // mouse only sideways: up and down the view does, so drag up to look up.
+    const down = e.pointerType === "mouse" ? -1 : 1;
     this.yaw += (e.clientX - finger.x) * FLY.look;
     this.pitch = THREE.MathUtils.clamp(
-      this.pitch - (e.clientY - finger.y) * FLY.look,
+      this.pitch + down * (e.clientY - finger.y) * FLY.look,
       -1.45,
       1.2,
     );

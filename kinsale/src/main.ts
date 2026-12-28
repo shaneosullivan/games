@@ -14,7 +14,7 @@ import {
   VIEW,
   WATER,
 } from "./config";
-import {tooMuch, trying, wasTooMuch} from "./core/careful";
+import {isTablet, levelToTry, tooMuch, trying} from "./core/careful";
 import {FlyCamera} from "./core/flyCamera";
 import {air, paintCover} from "./render/air";
 import {buildFor, forgetSpares, sendNumbers} from "./render/builder";
@@ -58,7 +58,8 @@ import {buildHarbour} from "./world/harbour";
 import {buildLandmarks} from "./world/landmarks";
 import {heightAt} from "./world/mapData";
 import {buildParking} from "./world/parking";
-import {standShore} from "./world/shore";
+import {standShore, thinEdge} from "./world/shore";
+import {potsWith} from "./world/trimmings";
 import {buildRoads} from "./world/roads";
 import {buildScilly} from "./world/scilly";
 import {buildCreekHead} from "./world/creekHead";
@@ -102,23 +103,21 @@ async function start(): Promise<void> {
   // also how a menu is asked for, over the top of the controls.
   document.addEventListener("contextmenu", e => e.preventDefault());
 
-  const arrival = arrive(app);
+  // What the device can be asked for.
+  const tablet = isTablet();
+  const level = tablet ? levelToTry() : 0;
+  const quality: Quality = tablet
+    ? [QUALITY.tablet, QUALITY.light, QUALITY.least][level]
+    : QUALITY.high;
+  const standing = tablet ? trying(level) : () => {};
+
+  const arrival = arrive(app, tablet);
   const DONE = ARRIVAL.done;
   const packed = await fetchTown(townUrl, bytes =>
     arrival.headFor(DONE.fetched * Math.min(1, bytes / ARRIVAL.bytes)),
   );
 
   await arrival.open();
-
-  // What the device can be asked for. A tablet says it has no mouse.
-  const tablet = window.matchMedia("(hover: none)").matches;
-  const light = tablet && wasTooMuch();
-  const quality: Quality = light
-    ? QUALITY.light
-    : tablet
-      ? QUALITY.tablet
-      : QUALITY.high;
-  const standing = tablet ? trying() : () => {};
 
   // No smoothing of edges here: that is done in render/picture.ts, on the
   // picture before it is fitted to the screen.
@@ -137,9 +136,8 @@ async function start(): Promise<void> {
   let steady = false;
   renderer.domElement.addEventListener("webglcontextlost", () => {
     // Taken back while the town was still going up: it was too much. Once
-    // more, with less; but only once.
-    if (tablet && !light && !steady) {
-      tooMuch();
+    // more, with less, if there is any less.
+    if (tablet && !steady && tooMuch(level)) {
       location.reload();
     }
   });
@@ -170,9 +168,11 @@ async function start(): Promise<void> {
   // each part goes to the graphics card as soon as it is made.
   buildFor(renderer);
   letterAt(quality.lettering);
+  potsWith(quality.pots);
   const {map, land, hedges} = readTown(packed);
   const {roads: roadHeights, field} = land;
   const shore = standShore(map.ground, land.pieces);
+  thinEdge(shore.edge, quality.edge);
   await arrival.step(DONE.painted);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const stacks = surfaces(renderer, quality.surface);
@@ -184,7 +184,7 @@ async function start(): Promise<void> {
   scene.environment = skyLight(renderer, sky);
 
   await arrival.step(DONE.streets);
-  const streets = buildStreets(map, roadHeights, stacks);
+  const streets = buildStreets(map, roadHeights, stacks, quality.road);
   digCourt(map.ground, streets.mask);
   sendNumbers(streets.mask);
   sendNumbers(shore.edge);

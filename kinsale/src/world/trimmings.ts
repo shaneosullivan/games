@@ -109,6 +109,13 @@ const POT_DARK = new THREE.Color(0x1b1512);
 
 /** A chimney: the stack, the courses that step out at its head, a skim of
  *  mortar on top, and a pot for every hearth. */
+/** How many sides a chimney pot is given. They were a tenth of all the
+ *  corners in the town. */
+let potSides = 8;
+export function potsWith(sides: number): void {
+  potSides = sides;
+}
+
 export function chimney(
   b: MeshBuilder,
   x: number,
@@ -128,7 +135,7 @@ export function chimney(
   b.box(x, y + height - 0.14, z, ux, uz, length + 0.2, width + 0.2, 0.14, band);
   const cap = new Paint(0x8d8a82, LAYER.concrete);
   b.box(x, y + height, z, ux, uz, length + 0.06, width + 0.06, 0.06, cap);
-  const pots = Math.max(1, Math.round(length / 0.42));
+  const pots = potSides ? Math.max(1, Math.round(length / 0.42)) : 0;
   for (let k = 0; k < pots; k++) {
     if (random() < 0.12) {
       continue;
@@ -138,7 +145,22 @@ export function chimney(
     const pz = z + uz * t;
     const tall = 0.34 + random() * 0.32;
     const shade = POT.clone().multiplyScalar(0.8 + random() * 0.5);
-    drum(b, px, y + height + 0.05, pz, 0.13, 0.105, tall, 8, shade, POT_DARK);
+    drum(
+      b,
+      px,
+      y + height + 0.05,
+      pz,
+      0.13,
+      0.105,
+      tall,
+      potSides,
+      shade,
+      POT_DARK,
+    );
+    if (potSides < 8) {
+      // Without its rim, which needs somebody near to see it.
+      continue;
+    }
     drum(
       b,
       px,

@@ -22,6 +22,11 @@ export const ARRIVAL = {
   top: 34000e3,
   wait: 85e3,
   bottom: 2600,
+  /** The picture of it from up there: assets/globe.webp, this many times as
+   *  wide as the shorter side of the screen, so that there are stars all the
+   *  way out. On a phone or a tablet it is all there is: it grows this much in
+   *  so many seconds, and then fades into the grey. */
+  still: {across: 2.2, nearer: 2.1, seconds: 22, fade: 0.7},
   /** Degrees across the shorter side of the screen. */
   fov: 42,
   /** Where the sun is: east, north and up, with Kinsale in the middle. Off to
@@ -169,8 +174,9 @@ export const LIGHT = {
 };
 
 /** How much is drawn. "high" is a laptop or a desktop; "tablet" is what an
- *  iPad or a phone is given; "light" is for one of those that ran out of
- *  memory with that: see core/careful.ts.
+ *  iPad or a phone is given; "light" is for an older iPad, or for one of
+ *  those that ran out of memory with that; and "least" for when even that was
+ *  too much: see core/careful.ts.
  *
  *  `ground` is the width of the painted ground, pixels. 8192 over 5.3 km is
  *  0.65 m a pixel: enough for a field or a car park, and roads are real
@@ -182,8 +188,13 @@ export const LIGHT = {
  *  A phone closes the page if it takes too much memory, and it was the
  *  smallest things that took the most. `trimmed` is how far into town
  *  (`townness`, 0 to 1) a building must be to have its smallest parts and the
- *  edges of its windows; 0 is everywhere, and more than 1 nowhere. `lettering` is how sharp the signs
- *  are, against 128 pixels to the height of a shop's. `hedge` is how many
+ *  edges of its windows; 0 is everywhere, and more than 1 nowhere. `lettering`
+ *  is how sharp the signs are, against 128 pixels to the height of a shop's.
+ *  `road` is the size of the squares the streets are worked out in, metres:
+ *  see STREETS. `pots` is how many sides a chimney pot has. Less far
+ *  into town than `flat`, windows are laid on the wall and not set into it: the
+ *  picture on the glass has its bars and frame in any case. `edge` is how many
+ *  dots of the shore's picture are made into one. `hedge` is how many
  *  steps of a roadside bank are drawn as one: it is mostly bushes that show,
  *  and the bank behind them was a sixth of all the corners in the town. */
 export const QUALITY = {
@@ -199,6 +210,10 @@ export const QUALITY = {
     corners: 14,
     lettering: 1,
     hedge: 1,
+    road: 1.5,
+    pots: 8,
+    flat: 0,
+    edge: 1,
     grass: 90000,
   },
   tablet: {
@@ -213,6 +228,10 @@ export const QUALITY = {
     corners: 8,
     lettering: 0.5,
     hedge: 2,
+    road: 1.5,
+    pots: 8,
+    flat: 0,
+    edge: 1,
     grass: 24000,
   },
   light: {
@@ -225,9 +244,31 @@ export const QUALITY = {
     shadow: 1024,
     clouds: 0.34,
     corners: 8,
-    lettering: 0.5,
+    lettering: 0.35,
     hedge: 4,
+    road: 2.25,
+    pots: 4,
+    flat: 0.5,
+    edge: 2,
     grass: 12000,
+  },
+  least: {
+    surface: 128,
+    ground: 1024,
+    made: 512,
+    trimmed: 2,
+    pixelRatio: 1,
+    samples: 0,
+    shadow: 512,
+    clouds: 0.25,
+    corners: 8,
+    lettering: 0.25,
+    hedge: 8,
+    road: 3,
+    pots: 0,
+    flat: 2,
+    edge: 2,
+    grass: 2000,
   },
 };
 export type Quality = (typeof QUALITY)["high"];
@@ -793,9 +834,10 @@ export const STREETS = {
   laneGap: 0.12,
   /** Longest stretch of a road taken as straight in height, metres. */
   step: 4,
-  /** The squares the surface is worked out in, metres. The kerb is found
-   *  exactly along the sides of these, so straight runs come out straight
-   *  whatever the size; this only sets how round a corner is. */
+  /** The squares the surface is worked out in, metres, unless QUALITY says
+   *  otherwise. The kerb is found exactly along the sides of these, so
+   *  straight runs come out straight whatever the size; this only sets how
+   *  round a corner is. */
   cell: 1.5,
   /** How far from a road's edge anything is worked out: a pavement and a
    *  square beyond it. */

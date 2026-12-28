@@ -29,6 +29,7 @@ const page = self as unknown as {
 };
 
 let globe: Globe | null = null;
+let flying = false;
 
 const next = (draw: (now: number) => void): void => {
   if (page.requestAnimationFrame) {
@@ -43,6 +44,11 @@ const draw = (now: number): void => {
     page.postMessage("grey");
     return;
   }
+  if (globe?.ready && !flying) {
+    flying = true;
+    // Once that picture is on the screen.
+    next(() => page.postMessage("flying"));
+  }
   next(draw);
 };
 
@@ -56,7 +62,6 @@ page.onmessage = ({data}) => {
     }
     globe.resize(data.width, data.height);
     next(draw);
-    next(() => page.postMessage("flying"));
   } else if (data.say === "resize") {
     globe?.resize(data.width, data.height);
   } else if (data.say === "headFor") {
