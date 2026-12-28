@@ -237,9 +237,10 @@ export class FlyCamera {
       this.zoom(this.apart() / before);
       return;
     }
-    this.yaw -= (e.clientX - finger.x) * FLY.look;
+    // The town goes with the finger, as a map or a photograph would.
+    this.yaw += (e.clientX - finger.x) * FLY.look;
     this.pitch = THREE.MathUtils.clamp(
-      this.pitch - (e.clientY - finger.y) * FLY.look,
+      this.pitch + (e.clientY - finger.y) * FLY.look,
       -1.45,
       1.2,
     );
