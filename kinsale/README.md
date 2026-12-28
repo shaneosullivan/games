@@ -124,10 +124,11 @@ no swoop: the grey fades in and out.
 The pictures of the Earth are NASA's (Blue Marble, and Landsat closer in), from its
 [Global Imagery Browse Services](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api),
 and in the public domain. `node kinsale/tools/fetch-globe.mjs` fetches them again.
-`globe.webp` is the globe as the game first draws it, shown until the moving
-one is ready and, on a phone or tablet, instead of it. If the look of the globe
-changes, draw a square one with `ARRIVAL.fov` widened by `ARRIVAL.still.across`
-and save that over it.
+`globe.webp` is the globe as the game first draws it, and `globe-stars.webp` the
+sky all round it. They are shown until the moving one is ready and, on a phone or
+tablet, instead of it. If the look of the globe changes, draw each again, square,
+with `ARRIVAL.fov` changed to take in `ARRIVAL.still.globe` or `still.stars` times
+as much, and save them over these.
 We acknowledge the use of imagery provided by services from NASA's Global Imagery
 Browse Services (GIBS), part of NASA's Earth Science Data and Information System
 (ESDIS).

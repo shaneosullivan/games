@@ -22,11 +22,20 @@ export const ARRIVAL = {
   top: 34000e3,
   wait: 85e3,
   bottom: 2600,
-  /** The picture of it from up there: assets/globe.webp, this many times as
-   *  wide as the shorter side of the screen, so that there are stars all the
-   *  way out. On a phone or a tablet it is all there is: it grows this much in
-   *  so many seconds, and then fades into the grey. */
-  still: {across: 2.2, nearer: 2.1, seconds: 22, fade: 0.7},
+  /** Pictures of it from up there: assets/globe.webp, and globe-stars.webp for
+   *  all round it, this many times as wide as the shorter side of the screen.
+   *  On a phone or a tablet they are all there is. They come up to `closest`
+   *  times as big, most of the way in the first `eager` seconds, and then in
+   *  a `dive` of so many seconds go off `into` the grey. */
+  still: {
+    globe: 0.5,
+    stars: 2.2,
+    closest: 5,
+    eager: 14,
+    seconds: 40,
+    dive: 0.9,
+    into: 14,
+  },
   /** Degrees across the shorter side of the screen. */
   fov: 42,
   /** Where the sun is: east, north and up, with Kinsale in the middle. Off to

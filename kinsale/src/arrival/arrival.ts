@@ -1,4 +1,5 @@
 import earthUrl from "../assets/globe.webp?inline";
+import starsUrl from "../assets/globe-stars.webp?inline";
 import coastUrl from "../assets/globe-coast.webp";
 import britainUrl from "../assets/globe-britain.webp";
 import europeUrl from "../assets/globe-europe.webp";
@@ -18,6 +19,19 @@ import GlobeWorker from "./globe.worker?worker&inline";
 // straight to the screen. Where a browser has no way to do that, the page
 // draws one picture between each piece of work and the next.
 
+/** The way in towards the picture of the Earth: off at once, so that it is
+ *  plain that it moves, and slower and slower, as there is no telling how long
+ *  it has to last. */
+function nearer(): string {
+  const {closest, eager, seconds} = ARRIVAL.still;
+  const steps = 24;
+  return Array.from({length: steps + 1}, (_, k) => {
+    const gone = 1 - Math.exp((-seconds * k) / steps / eager);
+    const scale = 1 + (closest - 1) * gone;
+    return `${((k / steps) * 100).toFixed(2)}% { transform: scale(${scale.toFixed(3)}); }`;
+  }).join(" ");
+}
+
 const CSS = `
 .k-arrival { position: absolute; inset: 0; z-index: 50; background: #000;
   transition: opacity ${ARRIVAL.fadeOut}s ease-in-out; }
@@ -26,13 +40,14 @@ const CSS = `
   bottom: max(34px, calc(env(safe-area-inset-bottom) + 14px));
   text-align: center; color: #fff; font: 600 22px/1.2 system-ui, sans-serif;
   text-shadow: 0 1px 10px rgba(0,0,0,0.7); transition: opacity 500ms; }
-.k-arrival img { position: absolute; left: 50%; top: 50%; max-width: none;
-  width: ${ARRIVAL.still.across * 100}vmin; transform: translate(-50%, -50%);
-  transition: transform ${ARRIVAL.still.seconds}s linear,
-  opacity ${ARRIVAL.still.fade}s; }
-.k-arrival img.nearer {
-  transform: translate(-50%, -50%) scale(${ARRIVAL.still.nearer}); }
-.k-arrival.landing img { opacity: 0; }
+.k-arrival .earth { position: absolute; left: 50%; top: 50%; width: 0;
+  height: 0; }
+.k-arrival .earth.nearer { animation: k-nearer ${ARRIVAL.still.seconds}s linear both; }
+.k-arrival .earth.dive { transition:
+  transform ${ARRIVAL.still.dive}s ease-in, opacity ${ARRIVAL.still.dive}s ease-in; }
+.k-arrival .earth img { position: absolute; max-width: none;
+  transform: translate(-50%, -50%); }
+@keyframes k-nearer { ${nearer()} }
 .k-arrival.landing p { opacity: 0; }
 .k-arrival.gone { opacity: 0; pointer-events: none; }
 `;
@@ -76,9 +91,20 @@ export function arrive(host: HTMLElement, simply: boolean): Arrival {
   words.textContent = t("Building the town…");
   // A picture of the Earth just as it will first be drawn, to look at until
   // it has been.
-  const earth = new Image();
-  earth.alt = "";
-  earth.src = earthUrl;
+  const earth = document.createElement("div");
+  earth.className = "earth";
+  const pieces = [
+    [starsUrl, ARRIVAL.still.stars],
+    [earthUrl, ARRIVAL.still.globe],
+  ] as const;
+  const images = pieces.map(([url, across]) => {
+    const image = new Image();
+    image.alt = "";
+    image.src = url;
+    image.style.width = `${across * 100}vmin`;
+    return image;
+  });
+  earth.append(...images);
   root.append(earth, words);
   host.appendChild(root);
 
@@ -125,12 +151,10 @@ export function arrive(host: HTMLElement, simply: boolean): Arrival {
     earth.remove();
   };
   if (simply) {
-    void earth
-      .decode()
+    void Promise.all(images.map(i => i.decode()))
       .then(() => {
         // The browser does the moving, and goes on with it while the page is
-        // busy. It has to have been somewhere before it can move from there.
-        earth.getBoundingClientRect();
+        // busy.
         earth.classList.toggle("nearer", !still);
       })
       .catch(() => {
@@ -205,7 +229,18 @@ export function arrive(host: HTMLElement, simply: boolean): Arrival {
       root.classList.add("landing");
       if (simply) {
         goGrey();
-        await pause(ARRIVAL.still.fade * 1000);
+        if (!still) {
+          // On from wherever it has got to.
+          earth.style.transform = getComputedStyle(earth).transform;
+          earth.classList.remove("nearer");
+          earth.getBoundingClientRect();
+        }
+        earth.classList.add("dive");
+        earth.style.opacity = "0";
+        if (!still) {
+          earth.style.transform = `scale(${ARRIVAL.still.into})`;
+        }
+        await pause(ARRIVAL.still.dive * 1000);
         return;
       }
       if (still || failed) {
