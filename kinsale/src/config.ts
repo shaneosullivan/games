@@ -3108,6 +3108,9 @@ export const GREEN = {
    *  you: a bush is by then eight pixels across and a tree twenty. */
   flatBush: 450,
   flatTree: 750,
+  /** Each of those melts into the next over this last share of the way to it,
+   *  or a tree on the line snaps from one to the other and back as you move. */
+  melt: 0.15,
   /** Pixels across each of those pictures. More than they are ever shown at,
    *  because they are shrunk better than they are stretched. */
   farPicture: 128,

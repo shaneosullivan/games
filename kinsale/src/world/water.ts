@@ -298,7 +298,14 @@ export function buildWater(
 
       mesh.visible = false;
       renderer.setRenderTarget(target);
+      // The shadows are drawn once each time they are asked for, by whichever
+      // picture comes first and with only what that one can see. This one
+      // sees no trees (UNREFLECTED), so it must leave them for the real one:
+      // or trees go in and out of the shade as you fly.
+      const {shadowMap} = renderer;
+      shadowMap.autoUpdate = false;
       renderer.render(scene, mirror);
+      shadowMap.autoUpdate = true;
       renderer.setRenderTarget(null);
       mesh.visible = true;
     },

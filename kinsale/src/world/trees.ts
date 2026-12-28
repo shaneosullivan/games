@@ -2,7 +2,7 @@ import * as THREE from "three";
 import {GREEN} from "../config";
 import {rng, vary} from "../render/builder";
 import {dress} from "../render/lit";
-import {buildFarTrees} from "./farTrees";
+import {MELT_GLSL, MELT_VERTEX_GLSL, buildFarTrees} from "./farTrees";
 
 // Trees, bushes and hedges: a few branches, a dark heart, and sprays of
 // leaves hung all over the outside of it.
@@ -15,7 +15,8 @@ import {buildFarTrees} from "./farTrees";
 // Every tree is drawn at one of three finenesses. All of them are in the
 // coarse meshes and in the plain ones, always, and the few near the camera
 // are also in the fine ones. The vertices of the two that are not wanted at
-// a tree's distance fold themselves away to nothing, and a whole square of
+// a tree's distance fold themselves away to nothing (see MELT_GLSL for where
+// one gives way to the next), and a whole square of
 // country that is all one or the other is only drawn the once.
 //
 // Beyond that again, which from up in the air is nearly all of them, each is
@@ -468,17 +469,14 @@ const LEAF_VERTEX = /* glsl */ `
   varying vec3 vLeafy;
   varying vec2 vLeaf;
   uniform vec3 nearFrom;
-  uniform vec2 shownFrom;`;
-const WIND = (fold: boolean): string => /* glsl */ `
+  uniform vec2 shownFrom;
+  ${MELT_VERTEX_GLSL}`;
+const WIND = /* glsl */ `
   vLeafy = leafy;
   vLeaf = uv;
   {
     vec3 root = instanceMatrix[3].xyz;
-    ${
-      fold
-        ? "float off = distance(root, nearFrom); if (off < shownFrom.x || off >= shownFrom.y) transformed *= 0.0;"
-        : ""
-    }
+    if (!melt(distance(root, nearFrom), shownFrom.x, shownFrom.y)) transformed *= 0.0;
     float tall = max(0.0, position.y);
     float gust = 0.6 + 0.4 * sin(airTime * 0.35 + root.x * 0.011 + root.z * 0.017);
     transformed.x += sin(airTime * 1.1 + root.x * 0.13) * tall * tall * 0.0016 * gust;
@@ -501,8 +499,8 @@ const glow = (green: string): string => /* glsl */ `
 function leafMaterial(
   picture: THREE.Texture,
   from: THREE.IUniform,
-  /** Nearest and furthest it is drawn, or null for wherever it is put. */
-  shown: readonly [number, number] | null,
+  /** Nearest and furthest it is drawn. */
+  shown: readonly [number, number],
 ): THREE.MeshStandardMaterial {
   const wood = new THREE.Color(GREEN.trunk);
   return dress(
@@ -516,14 +514,16 @@ function leafMaterial(
     {
       uniforms: {
         nearFrom: from,
-        shownFrom: {value: new THREE.Vector2(...(shown ?? [0, 0]))},
+        shownFrom: {value: new THREE.Vector2(...shown)},
       },
       vertexPars: LEAF_VERTEX,
-      vertex: WIND(shown !== null),
+      vertex: WIND,
       fragmentPars: /* glsl */ `
         varying vec3 vLeafy;
-        varying vec2 vLeaf;`,
+        varying vec2 vLeaf;
+        ${MELT_GLSL}`,
       colour: /* glsl */ `
+        melted();
         {
           float isLeaf = step(vLeaf.x, 2.0);
           // Shrunk pictures lose their thin parts, and a far tree would go
@@ -563,7 +563,7 @@ export function buildTrees(
   const group = new THREE.Group();
   const picture = leafPicture();
   const from = {value: new THREE.Vector3(1e9, 0, 0)};
-  const detailed = leafMaterial(picture, from, null);
+  const detailed = leafMaterial(picture, from, [0, GREEN.near]);
 
   const random = rng(99);
   const matrices = new Float32Array(plants.length * 16);
@@ -724,32 +724,40 @@ export function buildTrees(
   const last = new THREE.Vector3(1e9, 0, 0);
   const update = (eye: THREE.Vector3): void => {
     pictures.eye.copy(eye);
+    from.value.copy(eye);
     if (eye.distanceTo(last) < GREEN.nearStep) {
       return;
     }
     last.copy(eye);
-    from.value.copy(eye);
+    // What is sorted out here has to do until the camera has moved this far.
+    const spare = GREEN.nearStep;
+    const begins = 1 - GREEN.melt;
     for (const {far, plain, plainFrom, flatFrom} of squares) {
       const {center, radius} = far.boundingSphere as THREE.Sphere;
       const away = center.distanceTo(eye);
-      far.visible = away - radius < plainFrom;
-      plain.visible = away + radius >= plainFrom && away - radius < flatFrom;
+      far.visible = away - radius - spare < plainFrom;
+      plain.visible =
+        away + radius + spare >= plainFrom * begins &&
+        away - radius - spare < flatFrom;
       // Both fold their trees away as they are drawn, but not as their
       // shadows are, and one shadow each is enough.
       plain.castShadow = !far.visible;
     }
     for (const {mesh, sphere} of flats) {
-      mesh.visible = sphere.center.distanceTo(eye) + sphere.radius >= nearest;
+      mesh.visible =
+        sphere.center.distanceTo(eye) + sphere.radius + spare >=
+        nearest * begins;
     }
     const counts = close.map(() => 0);
-    const reach = Math.ceil(GREEN.near / CELL);
+    const reach = Math.ceil((GREEN.near + spare) / CELL);
     const ci = Math.floor(eye.x / CELL);
     const cj = Math.floor(eye.z / CELL);
     for (let j = -reach; j <= reach; j++) {
       for (let i = -reach; i <= reach; i++) {
         for (const k of cells.get(`${ci + i},${cj + j}`) ?? []) {
           const p = plants[k];
-          if (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) >= GREEN.near) {
+          const off = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
+          if (off >= GREEN.near + spare) {
             continue;
           }
           const mesh = close[p.shape];

@@ -19,6 +19,30 @@ export interface Sitter {
   from: number;
 }
 
+// Where one way of drawing a tree gives way to the next, both are drawn, each
+// in the pixels the other leaves: more and more of them the further off it is.
+// Both go by the same number for each pixel, so there is never a hole.
+
+/** Shader source for the corners: works out how much of a tree this far off
+ *  is to be seen, and says false if that is none. */
+export const MELT_VERTEX_GLSL = /* glsl */ `
+  varying vec2 vMelt;
+  float meltAt(float off, float line) {
+    return line <= 0.0 ? 1.0 : clamp((off / line - ${(1 - GREEN.melt).toFixed(3)}) / ${GREEN.melt.toFixed(3)}, 0.0, 1.0);
+  }
+  bool melt(float off, float from, float to) {
+    vMelt = vec2(meltAt(off, from), meltAt(off, to));
+    return vMelt.x > 0.0 && vMelt.y < 1.0;
+  }`;
+
+/** And for the pixels: leaves out the ones that are the other's. */
+export const MELT_GLSL = /* glsl */ `
+  varying vec2 vMelt;
+  void melted() {
+    float mine = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+    if (mine >= vMelt.x || mine < vMelt.y) discard;
+  }`;
+
 /** Where a plant is and what colour, as the pictures want it. */
 export interface FarPlants {
   /** x, height of the ground, z and size of each. */
@@ -172,7 +196,7 @@ const facing = (kinds: number, sunward: boolean): string => /* glsl */ `
     vAcross = mat3(viewMatrix) * across * flip;
     vUpward = mat3(viewMatrix) * upward;
     vToward = mat3(viewMatrix) * toEye;
-    float reach = distance(tree.xyz, nearFrom) < frame.z ? 0.0 : frame.y * tree.w;
+    float reach = melt(distance(tree.xyz, nearFrom), frame.z, 1e9) ? frame.y * tree.w : 0.0;
     vReach = reach;
     transformed = tree.xyz + vec3(0.0, frame.x * tree.w, 0.0)
       + (across * position.x + upward * position.y) * reach;
@@ -191,7 +215,8 @@ const facingPars = (kinds: number): string => /* glsl */ `
   varying vec3 vAcross;
   varying vec3 vUpward;
   varying vec3 vToward;
-  varying float vReach;`;
+  varying float vReach;
+  ${MELT_VERTEX_GLSL}`;
 
 const PICTURE = /* glsl */ `
   uniform sampler2D farTrees;
@@ -252,8 +277,9 @@ export function buildFarTrees(
       uniforms,
       vertexPars: `uniform vec3 sunDir;\n${facingPars(kinds)}`,
       vertex: facing(kinds, false),
-      fragmentPars: PICTURE,
+      fragmentPars: `${PICTURE}\n${MELT_GLSL}`,
       colour: /* glsl */ `
+        melted();
         vec4 far = farTree();
         diffuseColor.a = far.a;
         diffuseColor.rgb = vec3(0.92, 1.0, 0.62) * vStain * far.b * far.b * ${(BRIGHTEST * GREEN.farShade).toFixed(3)};
