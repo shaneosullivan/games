@@ -4,8 +4,8 @@ import {MeshBuilder, Paint, rng} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import type {Grid, MapData} from "./mapData";
-import {bench, bunch, inside} from "./outside";
-import {wallAlong} from "./planting";
+import {bench, bunch} from "./outside";
+import {spiky, wallAlong} from "./planting";
 import {ringDistance} from "./ring";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
@@ -16,6 +16,22 @@ import {drum} from "./trimmings";
 // in the side of Compass Hill, with one straight path down it, beds of
 // flowers, long seats, and a row of pollarded limes along the wall over the
 // town. From photographs, and from the air.
+
+/** Outside and inside of each bed, in turn. */
+const SCHEMES = [
+  [
+    [0xf4d32a, 0xf0c21c],
+    [0x5b2a78, 0x7a3a98],
+  ],
+  [
+    [0xc4161f, 0xd8262c],
+    [0xf28a1c, 0xf5a02a],
+  ],
+  [
+    [0xf2f0ea, 0xf4d32a],
+    [0xe0368a, 0xc4161f],
+  ],
+] as const;
 
 const RING = BOWLING_GREEN.ring.flat();
 const PARK = BOWLING_GREEN.carPark.flat();
@@ -171,7 +187,7 @@ export function buildBowlingGreen(streets: Streets): THREE.Group {
 
   // Beds cut in the grass: a low mound of soil, no two quite the same shape,
   // and clumps of different flowers all through it.
-  for (const [x, z, long, wide] of G.beds) {
+  [...G.beds, ...G.show].forEach(([x, z, long, wide], which) => {
     const turn = Math.atan2(G.path[1], G.path[0]);
     const y = lie(x, z);
     const wobble = Array.from({length: 18}, () => 0.88 + random() * 0.2);
@@ -211,20 +227,64 @@ export function buildBowlingGreen(streets: Streets): THREE.Group {
         soil,
       );
     });
-    const many = Math.round(long * wide * 2.6);
-    for (let k = 0; k < many; k++) {
-      const [px, pz] = on(random() * Math.PI * 2, Math.sqrt(random()) * 0.82);
-      if (!inside(edge, px, pz)) {
-        continue;
+    // Bedded out in rings, as a parks man does it: a low edging, a band of
+    // one colour, a taller one inside, and red spikes in the middle.
+    const [outer, inner] = SCHEMES[which % SCHEMES.length];
+    for (const [r, s, colours] of [
+      [0.84, 0.2, outer],
+      [0.6, 0.24, inner],
+      [0.34, 0.28, inner],
+    ] as const) {
+      const round = Math.PI * (long + wide) * 0.5 * r;
+      const n = Math.max(5, Math.round(round / (s * 1.5)));
+      for (let k = 0; k < n; k++) {
+        const [px, pz] = on(((k + random() * 0.4) / n) * Math.PI * 2, r);
+        const up = lie(px, pz) + 0.1 + s * 0.6 + (1 - r) * 0.2;
+        bunch(b, {x: px, y: up, z: pz}, [s, s * 0.8, s], random, 0.8, colours);
       }
-      const s = 0.2 + random() * 0.16;
-      bunch(
-        b,
-        {x: px, y: lie(px, pz) + 0.14 + s * 0.6, z: pz},
-        [s, s * 0.8, s],
-        random,
-        0.55,
+    }
+    if (which % 2 === 0) {
+      spiky(b, x, y + 0.25, z, 0.95, false, 0x8a3038, random);
+    }
+  });
+
+  // The path is tarmac, where the map's others are gravel.
+  const tarmac = new Paint(0x6e6e6e, LAYER.tarmac);
+  const [from, to] = G.walk;
+  const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  b.box(
+    (from[0] + to[0]) / 2,
+    G.floor - 0.2,
+    (from[1] + to[1]) / 2,
+    (to[0] - from[0]) / len,
+    (to[1] - from[1]) / len,
+    len,
+    2.1,
+    0.2 + G.walkLift,
+    tarmac,
+  );
+
+  // The pool, in a ring of stone on an apron of setts, with its one jet.
+  const [px, pz] = G.pool.at;
+  const {radius, apron} = G.pool;
+  const setts = new Paint(0x9a958a, LAYER.setts);
+  const water = new THREE.Color(0x3f5f6a);
+  drum(b, px, G.floor - 0.2, pz, apron, apron, 0.28, 40, setts, setts);
+  drum(b, px, G.floor, pz, radius + 0.35, radius + 0.35, 0.3, 32, cope, cope);
+  drum(b, px, G.floor, pz, radius, radius, 0.31, 32, water, water);
+  const spray = new THREE.Color(0xe8f1f4);
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * Math.PI * 2;
+    let last = new THREE.Vector3(px, G.floor + 0.3, pz);
+    for (let t = 1; t <= 5; t++) {
+      const r = 0.09 * t;
+      const next = new THREE.Vector3(
+        px + Math.cos(a) * r,
+        G.floor + 0.3 + 0.85 * (1 - ((t - 2.2) / 2.8) ** 2),
+        pz + Math.sin(a) * r,
       );
+      pipe(b, last, next, 0.004, spray);
+      last = next;
     }
   }
 
@@ -239,7 +299,7 @@ export function buildBowlingGreen(streets: Streets): THREE.Group {
       b,
       new THREE.Vector3(x, y + 0.04, z),
       turn,
-      new THREE.Color(0x6b4630),
+      new THREE.Color(0xa8232b),
       G.seatLong,
     );
   }

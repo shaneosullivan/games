@@ -70,9 +70,10 @@ export function bunch(
   r: readonly [number, number, number],
   random: () => number,
   bloom = 0.35,
+  petals: ReadonlyArray<number> = PETALS,
 ): void {
   const pair = [0, 1].map(
-    () => new THREE.Color(PETALS[Math.floor(random() * PETALS.length)]),
+    () => new THREE.Color(petals[Math.floor(random() * petals.length)]),
   );
   const count = Math.round(40 + 260 * (r[0] * r[1] + r[0] * r[2]));
   for (let k = 0; k < count; k++) {
@@ -122,13 +123,14 @@ export function trail(
   along: V,
   long: number,
   random: () => number,
+  petals?: ReadonlyArray<number>,
 ): void {
   const n = Math.max(1, Math.round(long / 0.28));
   for (let k = 0; k < n; k++) {
     const t = ((k + 0.5) / n - 0.5) * long;
     const at = p.clone().addScaledVector(along, t);
     at.y += (random() - 0.5) * 0.08;
-    bunch(b, at, [0.19, 0.15, 0.19], random);
+    bunch(b, at, [0.19, 0.15, 0.19], random, petals ? 0.7 : 0.35, petals);
   }
 }
 

@@ -28,12 +28,12 @@ import {buildFriaryCourt, courtFloor, digCourt} from "./world/friaryCourt";
 import {buildFrontGardens} from "./world/frontGardens";
 import {buildGreyhound} from "./world/greyhound";
 import {buildBowlingGreen, levelGreen} from "./world/bowlingGreen";
+import {buildMunicipalHall} from "./world/municipalHall";
 import {buildDesmondCastle} from "./world/desmondCastle";
 import {
   buildCommercialHall,
   buildConvent,
   buildMethodist,
-  buildMunicipalHall,
   buildTemperance,
 } from "./world/townHalls";
 import {

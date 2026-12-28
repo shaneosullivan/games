@@ -161,8 +161,8 @@ src/
   world/houseKit.ts  the parts those and the next few share: a house, its letters
   world/chairmansLane.ts Chairman's Lane, with the Giant's Cottage
   world/desmondCastle.ts Desmond Castle on Cork Street
-  world/townHalls.ts Methodist church, Temperance, Commercial and Municipal Halls,
-                     and the convent
+  world/townHalls.ts Methodist church, Temperance and Commercial Halls, the convent
+  world/municipalHall.ts the Municipal Hall and its terrace
   world/townHotels.ts Perryville House, Long Quay House, the Blue Haven
   world/bowlingGreen.ts the level garden in front of the Municipal Hall
   world/frame.ts     walls, roofs and windows for buildings built by hand

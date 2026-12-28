@@ -8,7 +8,6 @@ import {Face, Frame, arched, bar, glaze} from "./frame";
 import {houseKit} from "./houseKit";
 import {
   battenLights,
-  battlements,
   block,
   disc,
   panelled,
@@ -24,7 +23,7 @@ import {drum} from "./trimmings";
 
 // The town's public buildings, each by hand: the Methodist church and the
 // Temperance Hall side by side on Short Quay, the Commercial Hall that is
-// Cronin's, the Municipal Hall over the bowling green, and the convent. Fronts
+// Cronin's, and the convent. Fronts
 // are the map's lines; heights and openings are off Street View and
 // photographs. Nobody has photographed most of their backs.
 
@@ -616,144 +615,6 @@ export function buildCommercialHall(streets: Streets): Built {
   }
   group.add(b.tiles(townMaterial()));
   return {group, signs};
-}
-
-// ---- the Municipal Hall -----------------------------------------------------
-export function buildMunicipalHall(streets: Streets): THREE.Group {
-  const kit = houseKit(streets.top, 1820);
-  const {b, group, roof, black, white, flat, lights} = kit;
-  const M = TOWN_LANDMARKS.municipal;
-  const {f, wide} = wallBetween(b, M.left, M.right, M.foot);
-  const deep = 15.8;
-  const top = 9.4;
-  const rubble = new Paint(0x94836b, LAYER.stacked);
-  const cut = new Paint(0xb8b2a4, LAYER.concrete);
-  const pink = new Paint(0xdcab9b, LAYER.render);
-  const low = -2.5;
-  block(b, f, [0, wide], [0, deep], [low, top + 0.75], rubble, null);
-  bar(b, f.face("back", deep), 0, low, wide, top + 0.75, 0.02, pink);
-  f.pitched({
-    u0: 0.7,
-    u1: wide - 0.7,
-    d0: 0.7,
-    d1: deep - 0.7,
-    eave: top,
-    ridge: top + 2.6,
-    along: "u",
-    wall: rubble,
-    roof,
-    over: 0.05,
-    trim: black,
-    deep: -top + 1,
-  });
-  const teeth = {wide: 0.95, gap: 0.65, tall: 0.7, thick: 0.5, corner: 0};
-  battlements(f, [0, wide], [0, deep], top + 0.74, teeth, rubble, [
-    "front",
-    "left",
-    "right",
-  ]);
-  const faces = [
-    [f.face("front", 0), wide, 5],
-    [f.face("left", 0), deep, 3],
-    [f.face("right", wide), deep, 3],
-  ] as const;
-  for (const [face, long, bays] of faces) {
-    slab(b, face, 0, top - 0.1, long, top + 0.08, 0.16, cut);
-    slab(b, face, 0, 4.75, long, 4.9, 0.1, cut);
-    slab(b, face, 0, low, long, 0.5, 0.12, rubble);
-    for (let k = 0; k < bays; k++) {
-      // Between the towers, which take two metres of each end.
-      const u = 2 + ((long - 4) * (k + 0.5)) / bays;
-      for (const [sill, tall] of [
-        [1.15, 2.75],
-        [5.6, 2.75],
-      ]) {
-        if (face === faces[0][0] && k === 2 && sill < 2) {
-          continue;
-        }
-        lights(face, white, cut, [[u, sill, 1.25, tall]], {
-          head: "pointed",
-          panes: [2, 4],
-          rim: 0.2,
-        });
-        // Tracery: a smaller arch over each half.
-        for (const s of [-1, 1]) {
-          arched(
-            b,
-            "pointed",
-            face,
-            u + s * 0.31,
-            sill + 0.05,
-            0.24,
-            tall - 0.55,
-            0.09,
-            white,
-            0.05,
-          );
-        }
-      }
-    }
-  }
-  // The door out to the green, up a step.
-  const front = faces[0][0];
-  const m = wide / 2;
-  arched(b, "pointed", front, m, 0.15, 0.85, 3.1, 0.03, flat(0x27382f));
-  arched(b, "pointed", front, m, 0.15, 0.85, 3.1, 0.14, cut, 0.26);
-  bar(b, front, m - 0.015, 0.15, m + 0.015, 2.9, 0.04, black);
-  f.box(m, -0.5, low, 2.6, 1, 0.12 - low, cut);
-  // The corners stand out, and up over the rest.
-  for (const u of [0.95, wide - 0.95]) {
-    for (const d of [0.95, deep - 0.95]) {
-      const a = u < m ? -0.25 : wide - 2;
-      const c = d < 5 ? -0.25 : deep - 2;
-      const back = d > 5;
-      block(b, f, [a, a + 2.25], [c, c + 2.25], [low, top + 1.7], rubble, null);
-      battlements(
-        f,
-        [a, a + 2.25],
-        [c, c + 2.25],
-        top + 1.68,
-        {wide: 0.62, gap: 0.2, tall: 0.62, thick: 0.4, corner: 0},
-        rubble,
-      );
-      b.quad(
-        f.at(a, c, top + 1.6),
-        f.at(a + 2.25, c, top + 1.6),
-        f.at(a + 2.25, c + 2.25, top + 1.6),
-        f.at(a, c + 2.25, top + 1.6),
-        {x: 0, y: 1, z: 0},
-        cut,
-      );
-      if (back) {
-        bar(
-          b,
-          f.face("back", c + 2.25),
-          a,
-          low,
-          a + 2.25,
-          top + 1.7,
-          0.02,
-          pink,
-        );
-      } else {
-        const face = f.face("front", -0.25);
-        for (const y of [2, 6.4]) {
-          lancet(kit, face, a + 1.12, y, 0.24, 1.6, cut);
-        }
-        slab(b, face, a, top + 0.9, a + 2.25, top + 1.05, 0.12, cut);
-      }
-    }
-  }
-  // Out on the Mall it is only a plain wall, with the way out in a fire.
-  const rear = f.face("back", deep);
-  const p = f.at(m, deep + 0.6, 0);
-  const y = streets.top(p.x, p.z) - M.foot;
-  slab(b, rear, 0, y + 3.1, wide, y + 3.25, 0.1, pink);
-  panelled(b, rear, m, y + 0.08, 1.7, 2.15, flat(0xb8262a), 2);
-  glaze(b, "square", rear, m, y + 2.3, 0.85, 0.4, 0.04);
-  lights(rear, white, pink, [[m + 4.5, y + 3.2, 1, 1]]);
-  group.add(b.tiles(townMaterial()));
-  return group;
 }
 
 // ---- the convent ------------------------------------------------------------

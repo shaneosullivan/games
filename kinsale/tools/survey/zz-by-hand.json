@@ -654,7 +654,7 @@
     "roof": "hip",
     "ground": "blank",
     "door": "#c8282c",
-    "notes": "rear of hall on The Mall: mostly blank salmon-pink wall, string course, one high sash, red boarded fire-exit door with fanlight. Built in src/world/townHalls.ts.",
+    "notes": "rear of hall on The Mall: mostly blank salmon-pink wall, string course, one high sash, red boarded fire-exit door with fanlight. Built in src/world/municipalHall.ts.",
     "byHand": true,
     "stands": 23
   },

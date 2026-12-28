@@ -683,7 +683,29 @@ export const TOWN_LANDMARKS = {
   cronins: {left: [30.78, 5.84], right: [11.95, 31.46]},
   /** It stands with its back to the Mall and its front a storey lower, on the
    *  green; so its foot is given, not taken from the ground. */
-  municipal: {left: [74.64, 379.62], right: [66.42, 361.69], foot: 23.1},
+  municipal: {
+    left: [74.64, 379.62],
+    right: [66.42, 361.69],
+    foot: 23,
+    deep: 15.8,
+    /** Heights over the lawn: the terrace; the string course under the first
+     *  floor, and the one under the battlements; the parapet; the towers. */
+    terrace: 0.9,
+    second: 7.9,
+    band: 12.8,
+    parapet: 14.2,
+    towerTop: 16.1,
+    /** Sill and height of the windows on each floor. */
+    windows: [
+      [3.5, 3.6],
+      [8.3, 3.95],
+    ],
+    /** Where the left tower ends along the front, and the right one begins. */
+    towers: [5.1, 15],
+    terraceDeep: 3,
+    seats: [17.4, 23.6],
+    tubs: [0.6, 4.1, 9, 14.6],
+  },
   convent: {left: [-85.77, 153.86], right: [-128.84, 116.64]},
   perryville: {left: [105.95, 9.06], right: [131.36, 12.01]},
   longQuay: {left: [92.1, 7.5], right: [105.93, 9.05]},
@@ -745,7 +767,6 @@ export const BOWLING_GREEN = {
     [90.7, 355.6, 2.8, 2.1],
     [92.9, 362, 3.4, 2.1],
     [95.6, 369, 3, 2],
-    [81.5, 375.4, 5, 3.6],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
   /** x, z, and which side of the path: -1 is the hall's. */
   seats: [
@@ -755,10 +776,22 @@ export const BOWLING_GREEN = {
     [92.6, 374.2, 1],
   ] as ReadonlyArray<readonly [number, number, number]>,
   seatLong: 2.8,
+  /** The tarmac path down the middle, over the gravel one the map lays. */
+  walk: [
+    [77.6, 332.4],
+    [91, 375.9],
+  ] as const,
+  walkLift: 0.14,
+  /** The little round pool on its apron of setts, by the car park. */
+  pool: {at: [82.2, 374.6], radius: 1.7, apron: 4.2},
+  /** The big square-planted beds near the hall. */
+  show: [[79.4, 366.6, 5.4, 2.4]] as ReadonlyArray<
+    readonly [number, number, number, number]
+  >,
   /** The bank up to the Mall, and the end over Green Hill either side of the
    *  steps. */
   shrubs: [
-    {from: [58.5, 342.5], to: [66, 359], rows: 3},
+    {from: [58.5, 342.5], to: [62.4, 351.5], rows: 3},
     {from: [73.5, 332.2], to: [57.5, 339.6], rows: 2},
   ] as ReadonlyArray<{
     from: readonly [number, number];
