@@ -1,0 +1,198 @@
+import coastUrl from "../assets/globe-coast.webp";
+import britainUrl from "../assets/globe-britain.webp";
+import europeUrl from "../assets/globe-europe.webp";
+import munsterUrl from "../assets/globe-munster.webp";
+import worldUrl from "../assets/globe-world.webp";
+import {ARRIVAL} from "../config";
+import {t} from "../core/words";
+import {Globe} from "./globe";
+import type {FromGlobe, ToGlobe} from "./globe.worker";
+import GlobeWorker from "./globe.worker?worker&inline";
+
+// What there is to look at while the town is built: the Earth from far off,
+// coming nearer as the work gets done, then a cloud, and out of the cloud the
+// town.
+//
+// The page cannot draw while it is building, so this is drawn by a worker,
+// straight to the screen. Where a browser has no way to do that, the page
+// draws one picture between each piece of work and the next.
+
+const CSS = `
+.k-arrival { position: absolute; inset: 0; z-index: 50; background: #000;
+  transition: opacity ${ARRIVAL.fadeOut}s ease-in-out; }
+.k-arrival canvas { width: 100%; height: 100%; }
+.k-arrival p { position: absolute; left: 0; right: 0; margin: 0;
+  bottom: max(34px, calc(env(safe-area-inset-bottom) + 14px));
+  text-align: center; color: #fff; font: 600 22px/1.2 system-ui, sans-serif;
+  text-shadow: 0 1px 10px rgba(0,0,0,0.7); transition: opacity 500ms; }
+.k-arrival.landing p { opacity: 0; }
+.k-arrival.gone { opacity: 0; pointer-events: none; }
+`;
+
+export interface Arrival {
+  /** Whether whoever is looking has asked for things not to move about. */
+  readonly still: boolean;
+  /** Settles when the Earth is there to be seen. The heavy work should wait
+   *  for that, as it keeps the graphics card from getting to anything else. */
+  open(): Promise<void>;
+  /** For work that goes on by itself, like a download: make for here, 0 to 1,
+   *  and no further. */
+  headFor(goal: number): void;
+  /**
+   * Call before each piece of work, with how much will be done when it is
+   * finished, 0 to 1. The way down makes for there while the work goes on,
+   * so that it keeps moving through the long pieces.
+   */
+  step(upTo: number): Promise<void>;
+  /** The town is ready. Settles when there is only grey to be seen. */
+  land(): Promise<void>;
+  /** Clears the grey away, and everything here with it. */
+  leave(): void;
+}
+
+const pause = (ms = 0): Promise<void> =>
+  new Promise(done => setTimeout(done, ms));
+
+export function arrive(host: HTMLElement): Arrival {
+  const style = document.createElement("style");
+  style.textContent = CSS;
+  document.head.appendChild(style);
+  const root = document.createElement("div");
+  root.className = "k-arrival";
+  const canvas = document.createElement("canvas");
+  const words = document.createElement("p");
+  words.setAttribute("role", "status");
+  words.textContent = t("Building the town…");
+  root.append(canvas, words);
+  host.appendChild(root);
+
+  const [r, g, b] = ARRIVAL.grey.map(v => Math.round(v * 255));
+  const goGrey = (): void => {
+    root.style.background = `rgb(${r}, ${g}, ${b})`;
+    canvas.style.visibility = "hidden";
+  };
+
+  const size = (): {width: number; height: number} => {
+    const scale = Math.min(devicePixelRatio, ARRIVAL.pixelRatio);
+    return {
+      width: Math.max(1, Math.round(innerWidth * scale)),
+      height: Math.max(1, Math.round(innerHeight * scale)),
+    };
+  };
+  // A worker has no idea where the page is, so it is told in full.
+  const full = (url: string): string => new URL(url, document.baseURI).href;
+  const pictures = {
+    world: full(worldUrl),
+    europe: full(europeUrl),
+    britain: full(britainUrl),
+    munster: full(munsterUrl),
+    coast: full(coastUrl),
+  };
+  // Not everybody's stomach likes to be flown at the ground. The Earth hangs
+  // where it is for them, and the grey comes over it.
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let worker: Worker | null = null;
+  let globe: Globe | null = null;
+  let failed = false;
+  let onGrey: () => void = () => {};
+  let onFlying: () => void = () => {};
+  const flying = new Promise<void>(done => {
+    onFlying = done;
+  });
+  const tell = (message: ToGlobe, hand: Array<Transferable> = []): void =>
+    worker?.postMessage(message, hand);
+
+  if ("transferControlToOffscreen" in canvas) {
+    worker = new GlobeWorker();
+    worker.onmessage = ({data}: MessageEvent<FromGlobe>) => {
+      failed = data === "failed";
+      onFlying();
+      if (data !== "flying") {
+        onGrey();
+      }
+    };
+    worker.onerror = () => {
+      failed = true;
+      onFlying();
+      onGrey();
+    };
+    const sheet = canvas.transferControlToOffscreen();
+    tell({say: "start", canvas: sheet, pictures, ...size()}, [sheet]);
+  } else {
+    try {
+      globe = new Globe(canvas, pictures);
+      const {width, height} = size();
+      globe.resize(width, height);
+    } catch {
+      failed = true;
+    }
+  }
+  const resize = (): void => {
+    const {width, height} = size();
+    tell({say: "resize", width, height});
+    globe?.resize(width, height);
+  };
+  window.addEventListener("resize", resize);
+  const headFor = (goal: number): void => {
+    if (!still) {
+      tell({say: "headFor", goal});
+      globe?.headFor(goal);
+    }
+  };
+
+  return {
+    still,
+    headFor,
+    async open() {
+      if (worker) {
+        await Promise.race([flying, pause(ARRIVAL.curtain * 1000)]);
+      }
+    },
+    async step(upTo) {
+      headFor(upTo);
+      globe?.frame(performance.now());
+      await pause();
+    },
+    async land() {
+      root.classList.add("landing");
+      if (still || failed) {
+        goGrey();
+        return;
+      }
+      // Whatever becomes of the picture, the town is not kept waiting for it.
+      const grey = new Promise<void>(done => {
+        onGrey = done;
+      });
+      tell({say: "land"});
+      if (globe) {
+        const drawn = globe;
+        drawn.land();
+        const draw = (now: number): void => {
+          if (drawn.frame(now)) {
+            onGrey();
+          } else {
+            requestAnimationFrame(draw);
+          }
+        };
+        requestAnimationFrame(draw);
+      }
+      await Promise.race([grey, pause(ARRIVAL.patience * 1000)]);
+      goGrey();
+    },
+    leave() {
+      window.removeEventListener("resize", resize);
+      worker?.terminate();
+      globe?.dispose();
+      root.classList.add("gone");
+      // Not `transitionend`, which never comes if the page is put away.
+      setTimeout(
+        () => {
+          root.remove();
+          style.remove();
+        },
+        ARRIVAL.fadeOut * 1000 + 200,
+      );
+    },
+  };
+}

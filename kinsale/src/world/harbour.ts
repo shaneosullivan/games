@@ -4,6 +4,7 @@ import {MeshBuilder, Paint, UP, rng} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {Berth, boatMeshes} from "./boats";
+import {onLedges} from "./dockBeach";
 import {MapData, heightAt, inGround} from "./mapData";
 
 // The working edge of the town: piers and quays, slipways, the marinas'
@@ -156,6 +157,7 @@ export function buildHarbour(map: MapData): Harbour {
       continue;
     }
     if (
+      onLedges(x, z) ||
       taken.some(([ox, oz]) => Math.hypot(ox - x, oz - z) < HARBOUR.mooringGap)
     ) {
       continue;

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {AUTO, MeshBuilder, UP, vary} from "../render/builder";
+import {AUTO, MeshBuilder, Paint, UP, vary} from "../render/builder";
 import {inset} from "./buildings";
 import {LAYER, TILE, tiled} from "./facades";
 import {Grid, heightAt} from "./mapData";
@@ -23,7 +23,6 @@ export interface Hole {
   y1: number;
 }
 
-const STONE = TILE[LAYER.stone];
 const BLANK = AUTO;
 const DOWN = {x: 0, y: -1, z: 0};
 /** Longest stretch of wall drawn as one piece, metres. */
@@ -88,8 +87,10 @@ export function thickWall(
   for (const s of stops) {
     yRef = Math.max(yRef, topAt(s));
   }
+  const layer = color instanceof Paint ? color.layer : LAYER.stone;
+  const tile = TILE[layer];
   const uv = (s: number, y: number): [number, number] =>
-    tiled(LAYER.stone, s / STONE, (yRef - y) / STONE);
+    tiled(layer, s / tile, (yRef - y) / tile);
   const outN = {x: nx, y: 0, z: nz};
   const inN = {x: -nx, y: 0, z: -nz};
   // The side away from the weather is the darker one.

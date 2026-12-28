@@ -5,6 +5,83 @@ import type {RoadWall} from "./world/roadWalls";
 
 // Every tunable number in the town, grouped by what it tunes.
 
+/**
+ * The way in: the Earth from space, coming nearer while the town is built, and
+ * a cloud to go through at the end. See src/arrival/.
+ */
+export const ARRIVAL = {
+  /** What it comes down on: the middle of town, ORIGIN in tools/geo.mjs. */
+  lat: 51.7058,
+  lon: -8.5225,
+  /** The Earth's radius, metres. */
+  radius: 6371e3,
+  /** Metres up at the start; as near as it comes until the town is ready; and
+   *  where it ends, inside the cloud. From the first, the Earth is half as wide
+   *  as a screen: far off, but big enough to tell what it is. The second still
+   *  has Cork harbour in view beside Kinsale's. */
+  top: 34000e3,
+  wait: 85e3,
+  bottom: 2600,
+  /** Degrees across the shorter side of the screen. */
+  fov: 42,
+  /** Where the sun is: east, north and up, with Kinsale in the middle. Off to
+   *  the west, so that night has come to the right-hand edge. A unit long. */
+  sun: [-0.62, -0.14, 0.772] as const,
+  /** How quickly it makes for where the work has got to. 1 is a second or
+   *  two behind. */
+  eager: 1.1,
+  /** Seconds to go down through the cloud, and how many more if the town was
+   *  ready while it was still out in space. */
+  dive: 2.4,
+  diveFromSpace: 1.5,
+  /** The inside of the cloud: the grey the town comes out of. */
+  grey: [0.74, 0.77, 0.8] as const,
+  /** Out of the cloud, and down in a swoop to the first look at the town.
+   *  It comes out this far back from there and this high, metres, which is
+   *  among the town's own clouds (see CLOUDS), facing north as the Earth was
+   *  and this far down, radians. It swings out to the side by a share of the
+   *  way, for a turn to lean into. */
+  swoop: {back: 1250, high: 1560, pitch: -1.3, swing: 0.2, seconds: 5.2},
+  /** Seconds for the grey to clear, and for a picture to come up. */
+  fadeOut: 1.1,
+  fadeIn: 0.6,
+  /** The longest the town waits for the cloud, seconds, if a browser stops
+   *  drawing it. */
+  patience: 6,
+  /** And the longest the work waits for the Earth to be there to look at. The
+   *  town is being downloaded in that time anyway. */
+  curtain: 1.5,
+  /** Dots to a point of the screen, at the most. Every one is worked out on
+   *  the same graphics card the town is being sent to. */
+  pixelRatio: 1.25,
+  cloudMap: [2048, 1024] as const,
+  /** How much of the work is done when each piece of it is, by the clock on a
+   *  laptop. The file with the town in it is about this many bytes; it comes
+   *  squeezed, so there is no asking how big it will be. */
+  bytes: 6.86e6,
+  done: {
+    fetched: 0.2,
+    read: 0.21,
+    painted: 0.23,
+    streets: 0.44,
+    ground: 0.51,
+    buildings: 0.64,
+    trees: 0.75,
+    places: 0.79,
+    landmarks: 0.84,
+    water: 0.85,
+    drawn: 1,
+  },
+  /** The edges of the closer pictures, degrees, as fetched by
+   *  tools/fetch-globe.mjs. */
+  pictures: {
+    europe: {south: 35, west: -38, north: 68, east: 24},
+    britain: {south: 47.5, west: -17, north: 59.5, east: 3},
+    munster: {south: 51.05, west: -10.9, north: 52.8, east: -6.15},
+    coast: {south: 51.45, west: -8.93, north: 51.96, east: -8.11},
+  },
+};
+
 export const VIEW = {
   /** Vertical field of view, degrees. */
   fov: 55,
@@ -401,8 +478,13 @@ export const PATHS = {
   halfRoad: [3.7, 3.2, 2.8, 2.5, 1.7, 1.4, 0.85, 1.1],
   colour: "#807e7a",
   /** A terrace whose doors open on a footpath with a lawn beyond it, and
-   *  that no path crosses: Roseabbey Park. West, north, east and south. */
-  none: [-480, 5, -372, 24] as const,
+   *  that no path crosses: Roseabbey Park. West, north, east and south;
+   *  and anywhere else there is none. */
+  none: [
+    [-480, 5, -372, 24],
+    // Man Friday, whose path is its own: world/manFriday.ts.
+    [340, 75, 372, 108],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
 };
 
 /** The parts an estate house is dressed with, metres, as measured by eye
@@ -582,13 +664,16 @@ export const SHORE = {
   climb: [0.11, 0.3] as const,
   lowTo: 120,
   /** Steep wooded banks with a path along their foot: where, as x and z then
-   *  x and z; how high the path is and how far in it reaches; then how
+   *  x and z, and how far in the path reaches; how high it is; then how
    *  steeply the bank goes up, and how far in this is seen to. */
-  banks: [[535, -20, 1345, 600]] as ReadonlyArray<
-    readonly [number, number, number, number]
-  >,
+  banks: [
+    [535, -20, 1345, 600, 13],
+    // The headland south of the Dock beach, and the one James Fort is on:
+    // no path, only bramble down to the rocks.
+    [640, 1203, 745, 1900, 3],
+    [700, 985, 880, 1116, 3],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
   bankFoot: 3.2,
-  bankLedge: 13,
   bankClimb: 0.95,
   bankTo: 60,
   /** The path ends in a wall, a strip of scrub, and then a low cliff: how
@@ -615,7 +700,7 @@ export const SHORE = {
   boulders: 0.55,
   /** Roads on a sea wall for their whole length, however high the elevation
    *  data has the hill behind. Seen in photographs from the air. */
-  walled: ["Pier Road"] as ReadonlyArray<string>,
+  walled: ["Pier Road", "The Low Road"] as ReadonlyArray<string>,
   /** Roads by the water with only a bank below them. Seen in Street View. */
   natural: ["Scilly Walk", "Castlepark", "High Road"] as ReadonlyArray<string>,
   /** The cobbled walk by the marina, with its bollards and chains, runs
@@ -644,6 +729,24 @@ export const SHORE = {
   stone: 0x8b867a,
   rubble: 0x7d776a,
   weed: 0x3f4231,
+  /** Where the bank below a road is woods down to the water, with the wall up
+   *  at the road: x and z, then x and z. */
+  wooded: [
+    [398, -36, 445, 60],
+    [318, 38, 400, 100],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** Round the head of the creek the wall is thin slates laid flat, and a
+   *  bit taller: x and z, then x and z. */
+  slated: [[404, -102, 452, -40]] as ReadonlyArray<
+    readonly [number, number, number, number]
+  >,
+  slate: 0x858076,
+  slatedTall: 1,
+  /** Where the wall along a road is open for a slip: the middle of the gap,
+   *  and metres each side of it. */
+  openings: [[441.3, -94.9, 2.2]] as ReadonlyArray<
+    readonly [number, number, number]
+  >,
   coping: 0xa39f94,
   setts: 0x8d877c,
   iron: 0x1b1c1e,
@@ -674,6 +777,32 @@ export const STREETS = {
   reach: 6,
   /** Width of pavement on a main road, a through road and a street. */
   pavement: [2, 1.8, 1.6] as const,
+  /** Roads with a footpath down one side only, whatever is built along them,
+   *  of brown brick or of flags: where, x and z then x and z; a spot on the side
+   *  that has none; and how wide. */
+  footpaths: [
+    {
+      road: "The Low Road",
+      box: [402, -103, 456, 48],
+      away: [420, -40],
+      wide: 1.8,
+      brick: true,
+    },
+    // Past The Spaniard and Man Friday: the wall is right on the road.
+    {
+      road: "The Low Road",
+      box: [325, 48, 420, 125],
+      away: [355, 85],
+      wide: 1.6,
+      brick: false,
+    },
+  ] as ReadonlyArray<{
+    road: string;
+    box: readonly [number, number, number, number];
+    away: readonly [number, number];
+    wide: number;
+    brick: boolean;
+  }>,
   /** Where walls pinch a street it narrows to fit between them, this far off
    *  each, but never to less than this half-width. */
   offWall: 0.45,
@@ -771,6 +900,498 @@ export const SPANIARD = {
   tables: [1.8, 4.2, 9.2, 11.4, 15.6],
   /** The raised walk along the Low Road, behind railings on a stone wall. */
   terrace: {from: 1.5, to: 30, out: 9.1, top: -0.75},
+};
+
+/** The stables at Ringrone: world/ringrone.ts. The two ends of the gate, left
+ *  and right from the lane; how far the worn ground runs out from it to the
+ *  road, and in. */
+export const RINGRONE = {
+  gate: [
+    [-499, 1934],
+    [-492.6, 1932.9],
+  ] as const,
+  tall: 1.3,
+  bars: 7,
+  out: 3.4,
+  inside: 5,
+  steel: 0x899196,
+  ground: 0x8a8781,
+};
+
+/** The Dock bar and what is round it: world/dockBar.ts. Its front is off the
+ *  map, left and right for somebody looking at it from the water; the rest is
+ *  metres along that, back from it and up from the terrace, measured off
+ *  Street View against the width of the front. */
+export const DOCK_BAR = {
+  left: [534.9, 1010] as const,
+  right: [535.3, 1022.6] as const,
+  /** The terrace, over the tide. */
+  foot: 3.22,
+  deep: 6.4,
+  eave: 5.55,
+  ridge: 8.1,
+  upper: [1.05, 3, 4.98, 6.95, 8.97, 11],
+  lower: [0.95, 2.95],
+  lamps: [2.02, 5.97, 9.98],
+  door: 4.95,
+  shop: [6.75, 11.65] as const,
+  /** THE DOCK on the slates: how wide and how tall. */
+  name: [8.2, 1.5] as const,
+  /** The house behind, along the front; how far back it and the wing by the
+   *  lane reach; and the wing's windows. */
+  rear: [
+    [-3.4, 6.4],
+    [13.2, 18],
+    [8.4, 11.4, 14.2, 16.6],
+  ] as const,
+  terrace: {
+    out: 10.2,
+    end: 12.4,
+    gap: [4.3, 6.3] as const,
+    /** The high wall on the marina's side runs this far out. */
+    high: 2.8,
+    frame: {u: [0.35, 6.3] as const, out: 5.2, cloth: 3.9},
+    tables: [
+      [1.6, -2.6],
+      [4.2, -3.4],
+      [8.2, -3],
+      [10.6, -3.6],
+      [2.2, -7.2],
+      [8.4, -7.4],
+      [10.8, -7.2],
+    ] as ReadonlyArray<readonly [number, number]>,
+    barrels: [
+      [0.6, -5.4],
+      [6.6, -1.1],
+      [11.6, -9.4],
+    ] as ReadonlyArray<readonly [number, number]>,
+    /** Along, back and how big. */
+    bushes: [
+      [0.75, -8.9, 0.75],
+      [11.4, -5.5, 0.6],
+    ] as ReadonlyArray<readonly [number, number, number]>,
+    lamp: [523.9, 1022.9] as const,
+  },
+  marina: {
+    south: [
+      [524.8, 1009.3],
+      [532, 1008.6],
+    ] as const,
+    north: [
+      [522.8, 996.2],
+      [533.4, 994.8],
+    ] as const,
+    link: [
+      [523.2, 996.3],
+      [524.3, 1004.4],
+    ] as const,
+    linkDeep: 5.6,
+  },
+  cottage: {
+    left: [537.1, 1042.8] as const,
+    right: [552, 1043.7] as const,
+    deep: 6.8,
+  },
+};
+
+/** Numbers 1 to 3 Haven Hill: see world/havenHill.ts. `left` and `right` are
+ *  the north and south ends of the side to the harbour. */
+export const HAVEN_HILL = {
+  tiles: 0x514a44,
+  cedar: 0x9c5230,
+  leaf: 0x5f8a2c,
+  leafTop: 0x74a236,
+  roadWall: 0x76878c,
+  one: {
+    left: [1861.1, 630.3] as const,
+    right: [1861.5, 644.5] as const,
+    deep: 10.4,
+    ridge: 5,
+    /** The gutters and the top of the roof. */
+    y: [2.55, 5.95] as const,
+    windows: [
+      [1.2, 2.9],
+      [10.3, 12.2],
+    ] as ReadonlyArray<readonly [number, number]>,
+    box: [5, 8.9] as const,
+    dormers: [
+      [2.2, 4.3],
+      [9.7, 11.8],
+    ] as ReadonlyArray<readonly [number, number]>,
+    bay: [3.6, 7.2] as const,
+    terrace: {u: [3.6, 11.4] as const, out: 4.6},
+  },
+  two: {
+    left: [1848.9, 603] as const,
+    right: [1848, 625] as const,
+    ridge: 7.9,
+    deep: 13.6,
+    /** How far the old house is back from the new boxes on its front. */
+    set: 2.5,
+    y: [2.5, 4.75] as const,
+    north: [0, 6.6] as const,
+    south: [15.4, 22] as const,
+  },
+  three: {
+    left: [1890.7, 598] as const,
+    right: [1890.1, 612.4] as const,
+    ridge: 6.1,
+    deep: 13,
+    /** How far the half behind the ridge comes out past the half in front. */
+    ahead: 1.8,
+    wall: 0xb4c3d6,
+    y: [2.5, 4.9] as const,
+    conservatory: [2.6, 9] as const,
+    out: 4,
+  },
+  hedges: [
+    // Number 2: along the road up, down the side to the green, and between it
+    // and its neighbours.
+    {
+      line: [
+        [1832.8, 607.2],
+        [1830.6, 604.4],
+        [1865.6, 594.6],
+      ],
+      tall: 1.35,
+      thick: 1.1,
+    },
+    {
+      line: [
+        [1823.4, 606],
+        [1828, 614.4],
+        [1837.8, 633.8],
+      ],
+      tall: 1.35,
+      thick: 1.1,
+    },
+    {
+      line: [
+        [1838.2, 633.8],
+        [1849.6, 631.6],
+        [1858.2, 630],
+      ],
+      tall: 1.2,
+      thick: 0.9,
+    },
+    {
+      line: [
+        [1866.4, 594.8],
+        [1870.3, 612.9],
+        [1877, 626],
+        [1885.8, 645.4],
+      ],
+      tall: 1.5,
+      thick: 1.5,
+    },
+    // Number 1: behind its rails, and behind the wall on the fort road.
+    {
+      line: [
+        [1838.4, 634.6],
+        [1847.4, 652.4],
+      ],
+      tall: 1.25,
+      thick: 0.8,
+    },
+    {
+      line: [
+        [1850.4, 658.4],
+        [1853.6, 664.8],
+      ],
+      tall: 1.35,
+      thick: 0.8,
+    },
+    {
+      line: [
+        [1855, 664.6],
+        [1884.6, 645.8],
+      ],
+      tall: 1.6,
+      thick: 0.9,
+    },
+    // Number 3.
+    {
+      line: [
+        [1874.9, 594.6],
+        [1874.9, 592.8],
+        [1909.6, 581.6],
+      ],
+      tall: 1.35,
+      thick: 1.1,
+    },
+  ] as ReadonlyArray<{
+    line: ReadonlyArray<readonly [number, number]>;
+    tall: number;
+    thick: number;
+  }>,
+  blackRails: [
+    [
+      [1837.2, 634],
+      [1846.7, 653],
+    ],
+    [
+      [1849.5, 658.8],
+      [1852.6, 665.2],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  /** Number 7's and number 8's, over the road. */
+  whiteRails: [
+    [
+      [1825.4, 596.6],
+      [1859.6, 586],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  brownRails: [
+    [
+      [1868.6, 583.4],
+      [1890.4, 576.6],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  rubble: [
+    [1850.6, 668.4],
+    [1854, 667],
+  ] as ReadonlyArray<readonly [number, number]>,
+  painted: [
+    [1854, 667],
+    [1885.4, 647],
+  ] as ReadonlyArray<readonly [number, number]>,
+  piers: [
+    {at: [1847.3, 654.2], stone: false},
+    {at: [1849.2, 658.2], stone: false},
+    {at: [1860.4, 585.6], stone: true},
+    {at: [1867.4, 583.6], stone: true},
+    {at: [1891.4, 576.2], stone: true},
+    {at: [1898.4, 574.2], stone: true},
+  ] as ReadonlyArray<{at: readonly [number, number]; stone: boolean}>,
+};
+
+/** The Dock beach, under Castlepark, and the rocks either side of it: see
+ *  world/dockBeach.ts. */
+export const DOCK_BEACH = {
+  /** The sand, from the green round by the water and back under the bank. */
+  sand: [
+    [643.9, 1092.2],
+    [650.3, 1088.3],
+    [656.8, 1084.3],
+    [662.9, 1081.9],
+    [665.3, 1087.9],
+    [673.3, 1088.6],
+    [676.1, 1095.3],
+    [682.5, 1102.5],
+    [693.3, 1097.3],
+    [696, 1103],
+    [681.9, 1113.9],
+    [667.9, 1145.3],
+    [657.6, 1158.9],
+    [653.9, 1172.9],
+    [652.4, 1183.5],
+    [650.4, 1201.7],
+    [643.3, 1195.2],
+    [632.6, 1184.7],
+    [628.2, 1175.3],
+    [623.3, 1166.3],
+    [627.9, 1158.8],
+    [638.1, 1154],
+    [648.7, 1140.5],
+    [645.7, 1131.5],
+    [650.6, 1125.8],
+    [641.5, 1114.8],
+    [642.9, 1106.9],
+    [638.3, 1099.1],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Which of those corners are at the water, first and last. */
+  tide: [9, 15] as const,
+  /** Height of the top of the sand; how steeply the bank goes up from there
+   *  to the field; and how far back that is made sure of. */
+  top: 2.2,
+  climb: 0.95,
+  reach: 26,
+  /** The stone wall between the sand and the green. */
+  wall: [
+    [642.6, 1091.6],
+    [650, 1087],
+    [656.4, 1083],
+    [663.2, 1080.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Rock poking through the sand: x and z, how far it spreads, how high it
+   *  stands and how many ribs of it. */
+  outcrops: [
+    [646, 1120, 8, 2.1, 46],
+    [651, 1127.5, 5, 1.3, 20],
+    [692, 1104.5, 6, 0.5, 18],
+    [640, 1152, 4.5, 1.2, 14],
+    [634, 1181, 5, 1.3, 18],
+    [648, 1197, 5, 0.8, 16],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+  /** Loose stones, mostly along the foot of the bank. */
+  stones: 150,
+  /** Ledges the tide has cut: the shore they lie off, which side of it the
+   *  water is, how far out they reach and what colour they are. */
+  ledges: [
+    {
+      line: [
+        [650.4, 1201.7],
+        [661.4, 1212.9],
+        [671.3, 1225.7],
+        [680.6, 1240.3],
+        [678.1, 1250],
+      ],
+      side: -1,
+      out: 13,
+      pale: 0.15,
+    },
+    {
+      line: [
+        [678.1, 1250],
+        [684.2, 1255.9],
+        [690.8, 1259.4],
+        [692, 1270.5],
+        [690.4, 1282.3],
+        [701.1, 1288.3],
+        [703.5, 1295.5],
+        [698, 1309.1],
+        [692, 1320.6],
+        [683.1, 1334.7],
+      ],
+      side: -1,
+      out: 19,
+      pale: 0.75,
+    },
+    {
+      line: [
+        [683.1, 1334.7],
+        [679.4, 1350.2],
+        [680.8, 1358.3],
+        [690, 1364.8],
+        [684, 1377],
+        [689, 1394],
+        [698, 1399],
+        [696, 1417],
+        [706, 1444],
+        [714, 1460],
+        [710, 1482],
+        [716, 1510],
+        [707, 1521],
+        [715, 1539],
+        [717, 1561],
+        [730, 1583],
+        [728, 1607],
+        [731, 1637],
+      ],
+      side: -1,
+      out: 10,
+      pale: 0.4,
+    },
+    {
+      line: [
+        [699, 1106],
+        [708.6, 1113.5],
+        [717.3, 1105.7],
+        [729.8, 1103.4],
+        [753.8, 1096.1],
+        [759.1, 1089.7],
+        [762.3, 1074],
+        [773, 1062],
+        [775, 1043.2],
+        [789.9, 1041.3],
+        [785.4, 1035.2],
+        [789.6, 1026.1],
+        [789.4, 1007.3],
+      ],
+      side: 1,
+      out: 17,
+      pale: 0.7,
+    },
+  ] as ReadonlyArray<{
+    line: ReadonlyArray<readonly [number, number]>;
+    side: number;
+    out: number;
+    pale: number;
+  }>,
+  /** The way the beds of rock run, and how high the ledges are at the shore. */
+  strike: [0.9, -0.436] as const,
+  ledgeTall: 1.5,
+  slate: 0x4a4a48,
+  tan: 0x9a8f7a,
+  weed: 0x45432f,
+};
+
+/** Man Friday, the restaurant below the road by The Spaniard: see
+ *  world/manFriday.ts. Along the front, and back from it. */
+export const MAN_FRIDAY = {
+  left: [344.4, 99] as const,
+  right: [373.6, 79.9] as const,
+  wall: 0xe9e5da,
+  cabin: 0x26352f,
+  ranges: [
+    {u: [9.3, 34.9], d: [0, 5.1], eave: 2.35, ridge: 4.5},
+    {u: [7.2, 31.5], d: [5.1, 9.9], eave: 2.35, ridge: 4.8},
+    {u: [0, 9.3], d: [0, 6.4], eave: 2.35, ridge: 4.6},
+  ] as ReadonlyArray<{
+    u: readonly [number, number];
+    d: readonly [number, number];
+    eave: number;
+    ridge: number;
+  }>,
+  sunRoom: {u: [11.1, 17.9] as const, d: [9.9, 12.8] as const},
+  lean: {
+    u: [26, 31.2] as const,
+    d: [9.9, 16.5] as const,
+    eave: 2.2,
+    ridge: 2.9,
+  },
+  /** The hollow it stands in: how far down, and how the sides come up. */
+  hollow: {
+    at: [355.8, 84.4],
+    run: [0.837, -0.547],
+    half: [18.5, 8.5],
+    down: 1.2,
+    level: 0.5,
+    bank: 6,
+    reach: 40,
+  } as {
+    at: readonly [number, number];
+    run: readonly [number, number];
+    half: readonly [number, number];
+    down: number;
+    level: number;
+    bank: number;
+    reach: number;
+  },
+  /** The wall along the road and the gate in it, by how far along. */
+  wallRun: [-14, 58] as const,
+  gate: [-1.6, 1.2] as const,
+  door: 5.95,
+  wallTall: 0.95,
+  verge: 0.3,
+};
+
+/** Beside the Low Road: the blue house's gate, by its two posts; and Scilly's
+ *  name on its green railing in the garden, left to right as read. */
+export const LOW_ROAD = {
+  gate: {from: [455.85, -80.4], to: [456.15, -83.2]},
+  name: {left: [433.4, 9.2], right: [432.2, 13]},
+  notice: [432.6, 1.5],
+} as {
+  gate: {
+    from: readonly [number, number];
+    to: readonly [number, number];
+  };
+  name: {
+    left: readonly [number, number];
+    right: readonly [number, number];
+  };
+  notice: readonly [number, number];
+};
+
+/** The slip at the head of the creek: world/creekHead.ts. The gap in the
+ *  wall is between two corners of the coast in tools/build-map.mjs. */
+export const CREEK_HEAD = {
+  from: [439.2, -95.6] as const,
+  to: [443.4, -94.2] as const,
+  long: 11,
+  bottom: -1.2,
+  bollards: 5,
 };
 
 /** Kinsale Tennis Club, and the rugby pitches next door: world/tennisClub.ts.
@@ -1145,9 +1766,12 @@ export const ROAD_WALLS = {
   /** The foot of a wall is looked for between these distances from the middle
    *  of the road, and stands this clear of the tarmac or the pavement. */
   nearest: 1.4,
-  furthest: 5.2,
+  furthest: 6.6,
   clear: 0.3,
   offHouse: 0.5,
+  /** On a wall lower than this the ivy keeps to the top, or it would cover
+   *  the whole face of it. */
+  low: 1.3,
   ivy: 0x3d5a2c,
   faces: {
     rubble: {color: 0x8b867a, layer: LAYER.stone, thick: 0.5, coping: null},
@@ -1164,6 +1788,50 @@ export const ROAD_WALLS = {
     {color: number; layer: number; thick: number; coping: number | null}
   >,
   list: [
+    // ---- the Low Road, down from The Spaniard to the head of the creek ----
+    // To the water: slate, right against the tarmac, ivy over the top of it.
+    {
+      from: [412, 50],
+      to: [446.5, -62],
+      side: "left",
+      face: "slate",
+      tall: 1.05,
+      ivy: 0.45,
+    },
+    // To the hill: a low wall behind the footpath, then the garden with the
+    // name of the place in it, then a bank of ivy as high as a house door.
+    {
+      from: [414, 47],
+      to: [422, 25],
+      side: "right",
+      face: "rubble",
+      tall: 1.1,
+      ivy: 0.7,
+    },
+    {
+      from: [431.5, -8],
+      to: [448, -70],
+      side: "right",
+      face: "rubble",
+      tall: 2.3,
+      back: 0.8,
+      cover: 3,
+    },
+    // The blue house's, with a gate in it.
+    {
+      from: [448.6, -73],
+      to: [450.4, -80],
+      side: "right",
+      face: "white",
+      tall: 1.7,
+    },
+    {
+      from: [450.9, -83.6],
+      to: [451.1, -88.5],
+      side: "right",
+      face: "white",
+      tall: 1.7,
+    },
     // ---- Chairman's Lane, holding up the gardens across from the cottages --
     {
       from: [-108, -133],
@@ -3318,8 +3986,15 @@ export const ROADSIDE = {
   few: 4,
   square: 24,
   /** Roads with open grass beside them and no hedge, by where one end is:
-   *  the drive to the house in the middle of Compass Hill. */
-  openRoads: [[95, 653]] as ReadonlyArray<readonly [number, number]>,
+   *  the drive to the house in the middle of Compass Hill, for one. */
+  openRoads: [
+    [95, 653],
+    // Haven Hill and the drives off it: see world/havenHill.ts.
+    [1801.1, 610.7],
+    [1825.7, 603.1],
+    [1869.3, 589.5],
+    [1838, 661.9],
+  ] as ReadonlyArray<readonly [number, number]>,
   /** And stretches of the others with nothing between them and the field:
    *  the middle of each, and metres round it. */
   open: [
@@ -3329,6 +4004,10 @@ export const ROADSIDE = {
     [288, 440, 30],
     // The tennis club and the rugby club, which share a drive.
     [2060, -258, 92],
+    // The bend round the head of the creek: a wall one side, a bank of ivy or
+    // open grass the other.
+    [440, -88, 24],
+    [416, -80, 18],
   ] as ReadonlyArray<readonly [number, number, number]>,
   offWall: 3.2,
   offDrive: 3,
@@ -3556,16 +4235,334 @@ export const FORTS = {
     barrackArea: 140,
     storeArea: 30,
   },
+  /** See world/jamesFort.ts, which says which way `p` and `q` run. */
   james: {
-    /** The outer earthwork: a grass bank this high and this wide at its
-     *  foot. */
-    bank: 3.6,
-    bankFoot: 13,
-    /** Which side of the inner fort the gate is on: metres east and south
-     *  of its middle. The path comes up to the south-east wall. */
-    gate: [6, 14],
-    /** The building in the middle of the inner fort: how long and wide. */
-    keep: [15, 7],
+    middle: [711, 804] as const,
+    run: [0.841, -0.541] as const,
+    /** Half the length and width of the level ground the stone fort is on. */
+    court: [24, 19] as const,
+    /** The outer earthwork: a bank this high and this wide at its foot; and
+     *  where paths go through it, as x, z and how wide a gap. */
+    bank: 3.4,
+    bankFoot: 17,
+    gaps: [
+      [753, 866, 9],
+      [703, 931, 7],
+      [752, 745, 5],
+    ] as ReadonlyArray<readonly [number, number, number]>,
+    stone: 0x7b7973,
+    grass: 0x7d9443,
+    /** The wall, from the west bastion round by the north. */
+    wall: [
+      [678.4, 801.6],
+      [683.9, 799.2],
+      [691.6, 797.9],
+      [714, 784.2],
+      [712.5, 782.7],
+      [711.1, 781.2],
+      [719.4, 773.9],
+      [724.5, 788.4],
+      [732.6, 801.9],
+      [736.2, 799.4],
+      [742.4, 806],
+      [740.8, 808.2],
+      [730.6, 810.9],
+      [707.6, 825.3],
+      [709.8, 828.1],
+      [701.1, 833.2],
+      [698.3, 828.4],
+      [697.2, 823.7],
+      [696.6, 822.6],
+      [688.3, 807.3],
+      [684.1, 808.7],
+    ] as ReadonlyArray<readonly [number, number]>,
+    wallTall: 4.1,
+    wallThick: 0.95,
+    /** The stretches of that left out for a way in, and those with notches
+     *  along the top. */
+    postern: [3, 4] as const,
+    notched: [13, 14, 15, 16],
+    /** The gate: which stretch, how far along it, half its width and where
+     *  its arch springs from. */
+    gate: {edge: 18, along: 4.6, half: 0.95, spring: 2.15},
+    terrace: 1.7,
+    terraces: [
+      [
+        [12.6, 11.5],
+        [-14.6, 11.5],
+        [-14.6, 15.9],
+        [12.6, 15.9],
+      ],
+      [
+        [14.6, 2.8],
+        [19.2, 2.8],
+        [19.5, -5.8],
+        [22.6, -20],
+        [13, -18.2],
+        [13.6, -15],
+        [14.6, -11.5],
+      ],
+      [
+        [16.4, 10],
+        [23.4, 9.9],
+        [25, 18.4],
+        [22.8, 19.2],
+        [12.6, 16],
+        [12.6, 12.8],
+        [16.4, 12.8],
+      ],
+      [
+        [12, -15],
+        [12, -11.5],
+        [-7, -11.5],
+        [-7, -15.2],
+      ],
+      [
+        [-20.9, -9.8],
+        [-24.9, -11],
+        [-25.8, -19.1],
+        [-20.2, -18.2],
+        [-16.8, -16.4],
+        [-16.8, -9.8],
+      ],
+    ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+    /** The low walls that hold those up on the inside. */
+    retaining: [
+      [
+        [12.6, 11.5],
+        [-14.6, 11.5],
+      ],
+      [
+        [14.6, -11.5],
+        [14.6, 2.8],
+      ],
+      [
+        [14.6, 2.8],
+        [19.4, 2.8],
+      ],
+      [
+        [13.6, -15.4],
+        [14.6, -11.5],
+      ],
+      [
+        [16.4, 10],
+        [19.4, 10],
+      ],
+      [
+        [-7, -11.5],
+        [12, -11.5],
+      ],
+      [
+        [12, -11.5],
+        [12, -15.4],
+      ],
+      [
+        [-16.8, -16.6],
+        [-16.8, -9.8],
+      ],
+      [
+        [-16.8, -9.8],
+        [-20.9, -9.8],
+      ],
+    ] as ReadonlyArray<
+      readonly [readonly [number, number], readonly [number, number]]
+    >,
+    steps: {at: [-16.8, 13.6] as const, wide: 3, count: 7},
+    towers: [
+      {
+        ring: [
+          [719.8, 802.1],
+          [726.3, 797.9],
+          [731.5, 805.9],
+          [725, 810.1],
+        ],
+        ragged: 2.6,
+        tall: 8.9,
+      },
+      {
+        ring: [
+          [689.8, 801.4],
+          [697.3, 797.1],
+          [702.2, 805.4],
+          [694.6, 809.7],
+        ],
+        ragged: 0.5,
+        tall: 8.7,
+      },
+    ] as ReadonlyArray<{
+      ring: ReadonlyArray<readonly [number, number]>;
+      ragged: number;
+      tall: number;
+    }>,
+    tower: {
+      thick: 1.15,
+      levelHeight: 2.9,
+      windowW: 0.5,
+      windowH: 0.95,
+      sill: 1.2,
+      spacing: 4.2,
+      doors: true,
+      gables: false,
+      pitch: 0,
+      cross: 0,
+      follow: false,
+    },
+    /** The house and its yard: each wall's ends, its height, how thick, how
+     *  broken, and its openings as along, along, up, up. */
+    house: [
+      {
+        line: [
+          [8.6, 5.2],
+          [-9, 5.2],
+        ],
+        tall: 4.6,
+        thick: 0.8,
+        ragged: 1.3,
+        openings: [
+          [2.4, 3.5, 1.1, 2.6],
+          [6, 7.1, 1.1, 2.6],
+          [9.4, 10.5, 1.1, 2.6],
+          [14, 15.1, 0, 2.2],
+        ],
+      },
+      {
+        line: [
+          [-3.6, -3.4],
+          [-3.6, 5.2],
+        ],
+        tall: 5.4,
+        thick: 0.8,
+        ragged: 0.8,
+        openings: [
+          [2.6, 3.7, 0.9, 1.9],
+          [2.6, 3.7, 3.1, 4.2],
+          [5.4, 6.4, 0, 2.1],
+        ],
+      },
+      {
+        line: [
+          [-9, -3],
+          [-9, 5.2],
+        ],
+        tall: 1.2,
+        thick: 0.7,
+        ragged: 0.5,
+        openings: [[3.4, 4.6, 0, 3]],
+      },
+      {
+        line: [
+          [-9, -3],
+          [-3.6, -3],
+        ],
+        tall: 2.4,
+        thick: 0.7,
+        ragged: 1.4,
+        openings: [],
+      },
+      {
+        line: [
+          [3.4, -1],
+          [3.4, 5.2],
+        ],
+        tall: 2.2,
+        thick: 0.7,
+        ragged: 1.2,
+        openings: [[2, 3, 0, 3]],
+      },
+      {
+        line: [
+          [-3.6, -3.6],
+          [4.6, -3.6],
+        ],
+        tall: 1.7,
+        thick: 0.7,
+        ragged: 0.9,
+        openings: [[4, 5.2, 0, 3]],
+      },
+      {
+        line: [
+          [11.4, 3],
+          [11.4, -7.8],
+        ],
+        tall: 1.5,
+        thick: 0.7,
+        ragged: 0.4,
+        openings: [],
+      },
+      {
+        line: [
+          [11.4, -7.8],
+          [-8, -7.8],
+        ],
+        tall: 1.35,
+        thick: 0.7,
+        ragged: 0.4,
+        openings: [[8.6, 9.8, 0, 3]],
+      },
+    ] as ReadonlyArray<{
+      line: readonly [readonly [number, number], readonly [number, number]];
+      tall: number;
+      thick: number;
+      ragged: number;
+      openings: ReadonlyArray<readonly [number, number, number, number]>;
+    }>,
+    /** The chimneys, on that cross wall and the tower: where, how wide and
+     *  how high. */
+    stacks: [
+      [-3.9, -3.2, 1.25, 8.6],
+      [-3.9, 4.9, 1.25, 8.2],
+      [6.6, 5, 1.1, 7.2],
+    ] as ReadonlyArray<readonly [number, number, number, number]>,
+    slab: [-28.6, 6.6, 5.6, 3.4] as const,
+    /** Where, how far it spreads and how many bushes. */
+    gorse: [
+      [24, -26, 4, 10],
+      [28, -21, 3, 7],
+      [31, -9, 3, 6],
+      [40, -27, 5, 9],
+      [47, -18, 6, 8],
+      [52, 8, 6, 7],
+      [-40, -50, 6, 6],
+    ] as ReadonlyArray<readonly [number, number, number, number]>,
+    /** Bracken on the mounds outside the walls, brown as it is for most of the
+     *  year: the corners of each, how high it is, and how many plants. */
+    mounds: [
+      {
+        ring: [
+          [12.8, -22.5],
+          [-22, -22.5],
+          [-19, -27],
+          [-14, -30],
+          [-2, -34],
+          [12, -33.6],
+        ],
+        tall: 1.7,
+        many: 260,
+      },
+      {
+        ring: [
+          [23, 25],
+          [8, 31],
+          [-3, 35.5],
+          [-21, 34],
+          [-34, 24],
+          [-34, 19],
+          [-24, 27],
+          [-10, 28],
+          [5, 23],
+          [20, 22],
+        ],
+        tall: 1.2,
+        many: 230,
+      },
+    ] as ReadonlyArray<{
+      ring: ReadonlyArray<readonly [number, number]>;
+      tall: number;
+      many: number;
+    }>,
+    bracken: [0x6b6040, 0x625a3b, 0x746746, 0x5c5f37],
+    furze: [0x7d8330, 0x9a8f28, 0x6c7a30],
+    blossom: [0xf0bd1c, 0xe0a60f, 0xf6cf45],
   },
   /** The harbour light on Charles Fort, metres, measured off a photograph by
    *  its door, which is taken as 2 m. */
@@ -3645,39 +4642,6 @@ export const RUINS = {
     cross: 0,
     follow: false,
   },
-  /** James Fort's inner wall: thick enough to walk on, no windows. */
-  enclosure: {
-    height: 4.2,
-    thick: 1.8,
-    levelHeight: 4.2,
-    windowW: 0,
-    windowH: 0,
-    sill: 0,
-    spacing: 4,
-    doors: false,
-    gables: false,
-    pitch: 0,
-    ragged: 1.4,
-    cross: 0,
-    follow: true,
-    gateWidth: 2.8,
-    gateHeight: 3.2,
-  },
-  keep: {
-    height: 4.6,
-    thick: 0.9,
-    levelHeight: 4.6,
-    windowW: 0.8,
-    windowH: 1.2,
-    sill: 1.3,
-    spacing: 4,
-    doors: true,
-    gables: true,
-    pitch: 0.7,
-    ragged: 1.6,
-    cross: 0,
-    follow: false,
-  },
   /** The blockhouse: walls a gun could not knock down, low wide ports. */
   blockhouse: {
     height: 4.6,
@@ -3725,6 +4689,12 @@ export const SHADOW = {
   /** How far ahead of the camera a square is centred, as a share of its
    *  half-width, so most of it is in front and little is wasted behind. */
   ahead: 0.72,
+};
+
+/** The first look: from over the harbour, back at the town on its hill. */
+export const FIRST_LOOK = {
+  from: [620, 150, 560] as const,
+  at: [-150, 10, -40] as const,
 };
 
 /** Somewhere to jump to: where the camera goes, and what it looks at. Each is

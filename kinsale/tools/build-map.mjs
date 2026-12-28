@@ -42,10 +42,11 @@ const FAR_CELL = 64;
 const FAR_HALF = 9280;
 const FAR_N = (2 * FAR_HALF) / FAR_CELL + 1;
 /** Out there, anything measured under this is the sea, which the satellite's
- *  heights have dead flat at nought. It is drawn at least so deep, that no
+ *  heights have dead flat: at nought in the open, and at a half or one metre
+ *  up the creeks, where the tide goes out over mud. It is drawn at least so deep, that no
  *  swell or slope of the coarse sheet lifts it out of the water; and land at
  *  least so high. */
-const FAR_SEA = 0.25;
+const FAR_SEA = 1.05;
 const FAR_SEA_DEEP = 5;
 const FAR_LAND_LOW = 2;
 
@@ -277,6 +278,68 @@ for (const id of REST_OF_TISAXON) {
     ways.delete(id);
   }
 }
+// The head of the creek below The Spaniard. The map has the water's edge under
+// the road that goes round it, so the wall there was pushed out from all sides
+// at once and folded over itself. This is the same edge clear of the road; the
+// slip goes down between the third and fourth corners of the second line.
+const CREEK_HEAD = {
+  393286806: {at: -1, spots: [[430.6, -89.5]]},
+  393600914: {
+    spots: [
+      [430.6, -89.5],
+      [433.4, -93.6],
+      [436.6, -95.2],
+      [439.2, -95.6],
+      [443.4, -94.2],
+    ],
+  },
+  472103643: {
+    spots: [
+      [443.4, -94.2],
+      [446.2, -92.2],
+      [447, -88.5],
+    ],
+  },
+  393524046: {
+    at: 0,
+    // The next one down the creek goes too: the wall is right on the road.
+    drop: 2,
+    spots: [
+      [447, -88.5],
+      [446.6, -80.5],
+      [443.8, -67.9],
+      [441.6, -59.5],
+    ],
+  },
+};
+for (const [id, {at, drop = 1, spots}] of Object.entries(CREEK_HEAD)) {
+  const way = ways.get(Number(id));
+  if (!way) {
+    continue;
+  }
+  const made = spots.map((spot, k) => {
+    const name = `creek ${id} ${k}`;
+    nodes.set(name, spot);
+    return name;
+  });
+  way.nodes =
+    at === undefined
+      ? made
+      : at === 0
+        ? [...made, ...way.nodes.slice(drop)]
+        : [...way.nodes.slice(0, -1), ...made];
+}
+// Its slip is built by hand (src/world/creekHead.ts) and is no road; and the
+// stream that runs in is under the road, and then it is the creek.
+// Man Friday's path is laid with its gate (src/world/manFriday.ts).
+// So is the way in to the stables at Ringrone (src/world/ringrone.ts).
+// And the hedges and walls of Haven Hill (src/world/havenHill.ts).
+for (const id of [
+  665028323, 1500754246, 1500754247, 628293706, 724878709, 974621415, 974621416,
+  974621417, 974621418, 974621419, 974621420, 974621423, 974620724,
+]) {
+  ways.delete(id);
+}
 /** The bits of a road's flags: 2 is a tunnel. */
 const BRIDGE = 1;
 const CAUSEWAY = 4;
@@ -347,6 +410,10 @@ function seaMask() {
     [51.697, -8.505],
     [51.7025, -8.517],
     [51.6978, -8.5432],
+    // The tidal creek of the River Stick, east of the town, which meets the
+    // sea outside the picture. Left out, only a strip along its banks is dug
+    // (src/world/shore.ts) and a field is left standing down the middle.
+    [51.71775, -8.49285],
   ];
   const stack = [];
   for (const [lat, lon] of seeds) {
@@ -1061,6 +1128,202 @@ const REPLACED = new Set([
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
 const EXTRA_AREAS = [
+  // The green between Castlepark Village and the sand.
+  {
+    kind: "grass",
+    ring: [
+      [586, 1058],
+      [608, 1060],
+      [650, 1054],
+      [670, 1066],
+      [663, 1079],
+      [650, 1086],
+      [640, 1092],
+      [604, 1090],
+    ],
+  },
+  // The bank behind the Dock beach, and the bramble on south from it.
+  {
+    kind: "scrub",
+    ring: [
+      [641, 1100],
+      [643, 1107],
+      [641.5, 1115],
+      [649, 1126],
+      [645, 1132],
+      [647, 1140],
+      [637, 1153],
+      [626, 1158],
+      [621.5, 1166],
+      [626.5, 1176],
+      [631, 1185.5],
+      [642, 1196.5],
+      [649, 1202],
+      [660, 1214],
+      [669, 1226.5],
+      [677.5, 1241],
+      [676, 1250],
+      [636, 1234],
+      [638, 1227],
+      [636.6, 1221.5],
+      [625, 1200],
+      [606, 1180],
+      [603.6, 1157.6],
+      [614, 1138.5],
+      [624, 1121.5],
+      [622.8, 1104],
+    ],
+  },
+  {
+    kind: "scrub",
+    ring: [
+      [575, 1236],
+      [634.8, 1234.5],
+      [676, 1250],
+      [688, 1260],
+      [689, 1282],
+      [699, 1290],
+      [695, 1309],
+      [680, 1335],
+      [676, 1350],
+      [677, 1360],
+      [610, 1364],
+      [614.6, 1317],
+      [613.5, 1252.4],
+    ],
+  },
+  // Along the clifftop past the two fields.
+  {
+    kind: "scrub",
+    ring: [
+      [687, 1508],
+      [697, 1504],
+      [712, 1512],
+      [704, 1521],
+      [712, 1540],
+      [714, 1562],
+      [727, 1584],
+      [725, 1608],
+      [727, 1640],
+      [676, 1660],
+      [695, 1624],
+      [691, 1564.5],
+    ],
+  },
+  // Ploughed when the satellite passed over.
+  {
+    kind: "stubble",
+    ring: [
+      [481, 1235],
+      [556.5, 1243],
+      [613.5, 1252.4],
+      [614.6, 1317],
+      [608, 1355],
+      [605, 1402],
+      [620.6, 1496],
+      [567, 1513],
+      [554, 1470],
+      [537, 1436],
+      [451.4, 1316.6],
+    ],
+  },
+  {
+    kind: "stubble",
+    ring: [
+      [340, 1440.5],
+      [434, 1355],
+      [473, 1402],
+      [528, 1432],
+      [564, 1530],
+      [545.4, 1539],
+      [548, 1573],
+      [464, 1611.5],
+      [430, 1556],
+    ],
+  },
+  {
+    kind: "stubble",
+    ring: [
+      [633.5, 1496],
+      [686, 1509],
+      [691, 1564.5],
+      [635, 1570.5],
+    ],
+  },
+  // Haven Hill: where the cars stand at numbers 1, 2 and 3.
+  {
+    kind: "tarmac",
+    ring: [
+      [1835.6, 625],
+      [1846.5, 624],
+      [1847.5, 631],
+      [1838.6, 632.8],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [1862, 646],
+      [1873, 646.4],
+      [1871.5, 651.6],
+      [1858, 656.5],
+      [1851, 657.4],
+      [1851, 653],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [1884, 613.6],
+      [1897, 613.6],
+      [1897, 621],
+      [1886, 621.6],
+    ],
+  },
+  // The Dock bar's terrace and the gravel round it, along the marina's front.
+  {
+    kind: "yard",
+    ring: [
+      [520.6, 985],
+      [534, 985],
+      [536, 1010],
+      [536.4, 1025.5],
+      [520.6, 1026],
+      [521.4, 1007],
+    ],
+  },
+  // Castlepark Village: gravel from door to door, and no lawns.
+  {
+    kind: "yard",
+    ring: [
+      [557, 978],
+      [581, 974],
+      [613, 988],
+      [627, 1003],
+      [634, 1018],
+      [640, 1032],
+      [642, 1047],
+      [606, 1051],
+      [588, 1044],
+      [560, 1043],
+      [557, 1026],
+    ],
+  },
+  // Man Friday: a garden all round it, and woods from there to the creek.
+  {
+    kind: "garden",
+    ring: [
+      [336, 113],
+      [366, 95],
+      [368, 86],
+      [396, 66],
+      [408, 46],
+      [398, 44],
+      [366, 58],
+      [334, 84],
+      [330, 104],
+    ],
+  },
   // High Road: the overgrown bank between it and Ardbrack Heights.
   {
     kind: "scrub",
@@ -1716,8 +1979,11 @@ EXTRA_AREAS.push(
       [-473, 1908.5],
       [-472, 1920],
       [-487, 1924.5],
-      [-489, 1934],
-      [-499, 1934],
+      [-489, 1931.6],
+      [-491.8, 1932.2],
+      [-491, 1936.6],
+      [-500.6, 1938.2],
+      [-499.6, 1934],
     ],
   },
   // Madden Park, over the road from Charles Fort: the football club's car
@@ -2732,6 +2998,17 @@ const EXTRA_BUILDINGS = [
       [1819, 861],
     ],
   },
+  // The Dock: the marina's low stone range between its two gables.
+  {
+    id: 9955001,
+    tags: {building: "yes"},
+    ring: [
+      [523.2, 996.3],
+      [528.8, 995.6],
+      [529.9, 1003.7],
+      [524.3, 1004.4],
+    ],
+  },
   // Ringrone: the shed behind the stables.
   {
     id: 9953001,
@@ -2847,14 +3124,25 @@ EXTRA_LINES.push(
       [608, 61],
     ],
   },
+  // April Cottage's garden, by The Dock.
+  {
+    kind: "hedge",
+    pts: [
+      [534.4, 1043.4],
+      [534.6, 1032.6],
+      [551, 1032],
+    ],
+  },
   // Ringrone: tall hedges down both sides of the lane, with the gap for the
   // stables' gate, and post-and-rail round the arena.
   {
-    kind: "tree_row",
+    kind: "hedge",
     pts: [
-      [-488, 1934.5],
-      [-466, 1930],
-      [-446, 1925.5],
+      [-491.6, 1933.6],
+      [-485, 1933.6],
+      [-470, 1931.1],
+      [-460, 1929.4],
+      [-450, 1927.2],
       [-430, 1920],
     ],
   },
@@ -2872,7 +3160,8 @@ EXTRA_LINES.push(
     kind: "hedge",
     pts: [
       [-540, 1941.5],
-      [-507, 1937.5],
+      [-507, 1937.4],
+      [-500, 1935],
     ],
   },
   {
@@ -2892,6 +3181,209 @@ EXTRA_LINES.push(
       [-460.4, 1899],
       [-458.5, 1912.6],
       [-466, 1918],
+    ],
+  },
+  // Bramble along the bank behind the sand, thick to the foot of it.
+  {
+    kind: "hedge",
+    pts: [
+      [638.5, 1105],
+      [638, 1115],
+      [646, 1126.5],
+      [641.5, 1132],
+      [644, 1139.5],
+      [635.5, 1150.5],
+      [625.5, 1155.5],
+      [619.5, 1166],
+      [625, 1177.5],
+      [629.5, 1187.5],
+      [641, 1198.5],
+      [648, 1205],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [628, 1106],
+      [629, 1121],
+      [627, 1139],
+      [618, 1150],
+      [612, 1160],
+      [615, 1180],
+      [628, 1196],
+      [643, 1212],
+    ],
+  },
+  // The fields on the headland behind the Dock beach, as they lie now.
+  {
+    kind: "hedge",
+    pts: [
+      [525, 1112],
+      [522, 1135],
+      [512, 1160],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [505, 1165],
+      [572, 1170],
+      [607, 1179],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [622.8, 1101],
+      [624, 1121.5],
+      [614, 1138.5],
+      [603.6, 1157.6],
+      [607, 1179],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [575, 1183],
+      [606, 1180],
+      [625, 1200],
+      [636.6, 1221.5],
+      [638, 1227],
+      [634.8, 1234],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [634.8, 1234],
+      [579.5, 1235.4],
+      [568, 1236.5],
+      [575, 1209],
+      [575, 1183],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [481, 1235],
+      [556.5, 1243],
+      [613.5, 1252.4],
+      [614.6, 1317],
+      [608, 1355],
+      [605, 1402],
+      [620.6, 1496],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [451.4, 1316.6],
+      [481, 1235],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [620.6, 1496],
+      [567, 1513],
+      [554, 1470],
+      [537, 1436],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [340, 1440.5],
+      [434, 1355],
+      [473, 1402],
+      [528, 1432],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [340, 1440.5],
+      [430, 1556],
+      [464, 1611.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [564, 1530],
+      [622, 1498],
+      [633.5, 1496],
+      [682, 1505],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [633.5, 1496],
+      [635, 1570.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [691, 1564.5],
+      [635, 1570.5],
+      [652, 1658.5],
+      [588, 1667],
+      [504.4, 1705.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [686, 1509],
+      [691, 1564.5],
+      [695, 1624],
+      [674, 1658.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [507, 1812],
+      [545.4, 1812],
+      [643.7, 1775.6],
+      [673.6, 1761],
+      [708, 1744],
+      [763, 1838],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [652, 1786.7],
+      [695, 1855],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [438.6, 1585.8],
+      [361.7, 1628.6],
+      [302, 1694],
+      [330, 1750],
+      [225, 1842],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [330, 1750],
+      [470, 1664.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [641, 1090],
+      [649, 1085],
+      [656, 1081],
+      [664, 1078.4],
     ],
   },
   // Round Charles Fort: the clipped hedges of Haven Hill and the fort road.
@@ -2924,25 +3416,11 @@ EXTRA_LINES.push(
   {
     kind: "hedge",
     pts: [
-      [1856, 676],
-      [1889, 652],
-      [1930, 622],
-    ],
-  },
-  {
-    kind: "hedge",
-    pts: [
-      [1833, 604],
-      [1846, 640],
-      [1856, 663],
-    ],
-  },
-  {
-    kind: "hedge",
-    pts: [
-      [1833, 601],
-      [1867, 593],
-      [1888, 640],
+      [1888, 645],
+      [1976.8, 580.8],
+      [1980.3, 577.1],
+      [1977.6, 569.9],
+      [1972.5, 554.4],
     ],
   },
   {
@@ -3376,8 +3854,50 @@ for (const way of ways.values()) {
   }
 }
 
+/** A ring with holes in it as one line: in along a cut to each hole, round it
+ *  the other way and back out. The game knows nothing of holes. */
+function withHoles(outer, holes) {
+  let line = ring(outer);
+  for (const hole of holes) {
+    const h = ring(hole).reverse();
+    let best = [Infinity, 0, 0];
+    line.forEach(([x, z], i) =>
+      h.forEach(([u, v], j) => {
+        const d = Math.hypot(u - x, v - z);
+        if (d < best[0]) {
+          best = [d, i, j];
+        }
+      }),
+    );
+    const [, i, j] = best;
+    line = [
+      ...line.slice(0, i + 1),
+      ...h.slice(j),
+      ...h.slice(0, j + 1),
+      ...line.slice(i),
+    ];
+  }
+  return line;
+}
+const within = ([x, z], r) => {
+  let is = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [ax, az] = r[i];
+    const [bx, bz] = r[j];
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) {
+      is = !is;
+    }
+  }
+  return is;
+};
+
 for (const rel of relations) {
   const t = rel.tags ?? {};
+  const inner = rel.members
+    .filter(m => m.type === "way" && m.role === "inner")
+    .map(m => ways.get(m.ref))
+    .filter(way => way && isClosed(way))
+    .map(pointsOf);
   for (const m of rel.members) {
     if (m.type !== "way" || m.role !== "outer") {
       continue;
@@ -3391,7 +3911,12 @@ for (const rel of relations) {
     } else {
       const k = areaKind(t);
       if (k >= 0) {
-        areas.add(ring(pointsOf(way)).map(clamp), {kind: k});
+        // Only thickets: nothing is planted in the rest by what kind it is.
+        const outer = pointsOf(way);
+        const holes = /^(scrub|wood)$/.test(t.natural ?? "")
+          ? inner.filter(h => within(h[0], outer))
+          : [];
+        areas.add(withHoles(outer, holes).map(clamp), {kind: k});
       }
     }
   }
@@ -3399,6 +3924,57 @@ for (const rel of relations) {
 
 /** Single trees the open map has not got, seen in Street View. */
 const EXTRA_TREES = [
+  // Round The Dock bar and April Cottage.
+  [541, 1033.6],
+  [547.5, 1033.8],
+  [554.6, 995],
+  [554, 987.5],
+  // Below the Low Road, on the bank down to the creek.
+  [411.2, 34.8],
+  [407.2, 35.0],
+  [412.5, 30.2],
+  [409.9, 31.4],
+  [415.5, 24.2],
+  [410.7, 24.3],
+  [415.9, 18.3],
+  [411.7, 20.8],
+  [418.8, 14.9],
+  [414.4, 13.1],
+  [419.3, 8.9],
+  [415.9, 9.6],
+  [422.1, 1.8],
+  [417.2, 3.5],
+  [422.9, -3.5],
+  [418.6, -3.7],
+  [425.4, -6.9],
+  [420.3, -8.6],
+  [426.9, -13.3],
+  [422.6, -12.5],
+  [427.7, -19.3],
+  [423.6, -19.2],
+  [428.6, -25.1],
+  [425.6, -25.9],
+  [430.0, -29.6],
+  [426.1, -29.9],
+  [432.4, -36.0],
+  [429.2, -36.4],
+  // Round Man Friday.
+  [338, 97],
+  [341, 104],
+  [350, 82],
+  [345, 79.5],
+  [338.5, 87],
+  [349, 75],
+  [356, 71],
+  [362, 66],
+  [372, 63],
+  [380, 66],
+  [386, 60],
+  [377, 55],
+  [392, 55],
+  [395, 62],
+  [366, 58],
+  [355, 63],
   // Scilly: the cypress and the fir on the lawns by the old dock.
   [233.5, 146.5],
   [237.5, 170.5],

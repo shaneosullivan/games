@@ -1024,5 +1024,30 @@
     "roof": "hip",
     "ground": "house",
     "notes": "Kinsale Rugby Football Club: hipped slate roof. From the air."
+  },
+  {
+    "id": 628293705,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#e9e5da",
+    "finish": "render",
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Man Friday. Street View Oct 2025 and from the air: low cottages below the road. Built in src/world/manFriday.ts."
+  },
+  {
+    "id": 665028320,
+    "seen": true,
+    "storeys": 2,
+    "wall": "#6fa8c6",
+    "finish": "render",
+    "roof": "gable",
+    "roofColour": "#4d5156",
+    "ground": "house",
+    "chimneys": false,
+    "trim": "#ffffff",
+    "door": "#4c5b66",
+    "notes": "Pale blue modern house at the head of the creek. Street View Oct 2025."
   }
 ]

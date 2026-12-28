@@ -50,12 +50,14 @@ export function wallAlong(
   thick: number,
   face: THREE.Color,
   coping: THREE.Color | null,
+  /** How far it goes down below its line, so no slope shows under it. */
+  deep = 0.8,
 ): void {
   let last: THREE.Vector3 | null = null;
   const end = (p: THREE.Vector3, q: THREE.Vector3): void => {
     const len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
     const u = {x: (q.x - p.x) / len, z: (q.z - p.z) / len};
-    b.box(p.x, p.y - 0.8, p.z, u.x, u.z, 0.02, thick, tall + 0.8, face);
+    b.box(p.x, p.y - deep, p.z, u.x, u.z, 0.02, thick, tall + deep, face);
   };
   along(line, 1.5, lie, (p, q) => {
     if (!last || last.distanceTo(p) > 0.01) {
@@ -72,8 +74,8 @@ export function wallAlong(
     const w = thick / 2;
     for (const s of [-1, 1]) {
       b.quad(
-        to(p, w * s, -0.8),
-        to(q, w * s, -0.8),
+        to(p, w * s, -deep),
+        to(q, w * s, -deep),
         to(q, w * s, tall),
         to(p, w * s, tall),
         n.clone().multiplyScalar(s),

@@ -19,6 +19,8 @@ interface Swoop {
   over: Float32Array;
   /** How much of the first of those it has climbed, from 0 to 1. */
   lifted: number;
+  /** It is already going fast when it starts: see `comeIn`. */
+  falling: boolean;
 }
 
 /**
@@ -278,10 +280,11 @@ export class FlyCamera {
       return;
     }
     this.grabbed = null;
-    // The town goes with the finger, as a map or a photograph would.
+    // Sideways the town goes with the finger, as a photograph would; up and
+    // down the view does: drag up to look up.
     this.yaw += (e.clientX - finger.x) * FLY.look;
     this.pitch = THREE.MathUtils.clamp(
-      this.pitch + (e.clientY - finger.y) * FLY.look,
+      this.pitch - (e.clientY - finger.y) * FLY.look,
       -1.45,
       1.2,
     );
@@ -383,6 +386,42 @@ export class FlyCamera {
     this.flyTo(at);
   }
 
+  /**
+   * Come to where it is now, looking at `target`, out of the sky: from
+   * `back` metres behind and `high` up, facing north and down. A hand on the
+   * stick or the glass stops it like any other flight.
+   */
+  comeIn(
+    target: THREE.Vector3,
+    from: {
+      back: number;
+      high: number;
+      pitch: number;
+      swing: number;
+      seconds: number;
+    },
+  ): void {
+    const to = this.position.clone();
+    const away = to.clone().sub(target).setY(0).normalize();
+    this.position.addScaledVector(away, from.back).setY(from.high);
+    this.yaw = 0;
+    this.pitch = from.pitch;
+    this.swoop = {
+      from: this.position.clone(),
+      to,
+      target,
+      t: 0,
+      seconds: from.seconds,
+      rise: 0,
+      swing: from.back * from.swing,
+      yaw: this.yaw,
+      pitch: this.pitch,
+      over: new Float32Array(2),
+      lifted: 1,
+      falling: true,
+    };
+  }
+
   /** Swoop to a place: up and round in an arc, and down to look at it. */
   flyTo(target: THREE.Vector3): void {
     const from = this.position.clone();
@@ -421,6 +460,7 @@ export class FlyCamera {
       pitch: this.pitch,
       over: new Float32Array(0),
       lifted: 0,
+      falling: false,
     };
     this.swoop.over = this.clearance(this.swoop);
     if (this.swoop.over[0] < 0.1) {
@@ -431,15 +471,21 @@ export class FlyCamera {
 
   /** Where a flight is after a share of its time, but for the roofs. */
   private along(s: Swoop, t: number, at: THREE.Vector3): void {
-    // Slow away, quick through the middle, slow to arrive.
-    const e = t * t * t * (t * (t * 6 - 15) + 10);
+    // Slow away, quick through the middle, slow to arrive; or if it comes in
+    // falling, quick from the first and only slow to arrive.
+    const e = s.falling
+      ? 1 - (1 - t) * (1 - t) * (1 - t)
+      : t * t * t * (t * (t * 6 - 15) + 10);
     const arc = Math.sin(Math.PI * e);
     const dx = s.to.x - s.from.x;
     const dz = s.to.z - s.from.z;
     const len = Math.hypot(dx, dz) || 1;
     at.set(
       s.from.x + dx * e + (-dz / len) * s.swing * arc,
-      s.from.y + (s.to.y - s.from.y) * e + s.rise * arc,
+      // Falling, the height goes first, and it levels out along the water.
+      s.to.y +
+        (s.from.y - s.to.y) * (s.falling ? Math.pow(1 - e, 1.35) : 1 - e) +
+        s.rise * arc,
       s.from.z + dz * e + (dx / len) * s.swing * arc,
     );
   }
@@ -511,7 +557,7 @@ export class FlyCamera {
     const lz = s.target.z - this.position.z;
     const wantYaw = Math.atan2(-lx, -lz);
     const wantPitch = Math.atan2(ly, Math.hypot(lx, lz));
-    const look = Math.min(1, s.t * 2.2);
+    const look = Math.min(1, s.t * (s.falling ? 1.35 : 2.2));
     const k = look * look * (3 - 2 * look);
     const before = this.yaw;
     this.yaw =

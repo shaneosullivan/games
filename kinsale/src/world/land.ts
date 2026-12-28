@@ -1,7 +1,10 @@
 import {FORTS, ROADS, SITES} from "../config";
 import {levelGreen} from "./bowlingGreen";
+import {levelDockBeach} from "./dockBeach";
 import {levelGaa} from "./gaaGrounds";
 import {dryUnder, gradeRoads, levelDisc, levelUnder} from "./grading";
+import {levelJamesFort} from "./jamesFort";
+import {levelManFriday} from "./manFriday";
 import {Grid, MapData} from "./mapData";
 import {FieldLevel, levelField} from "./school";
 import {levelTennisClub} from "./tennisClub";
@@ -31,6 +34,9 @@ export function layLand(map: MapData): Land {
   const field = levelField(map);
   levelGaa(map);
   levelTennisClub(map);
+  levelManFriday(map);
+  levelDockBeach(map);
+  levelJamesFort(map);
   const roads = gradeRoads(map, shore.hold, shore.onBank);
   shore.finish();
   dryUnder(map, roads);

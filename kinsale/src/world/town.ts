@@ -97,6 +97,32 @@ export function readTown(buffer: ArrayBuffer): Town {
   };
 }
 
-export async function loadTown(url: string): Promise<Town> {
-  return readTown(await (await fetch(url)).arrayBuffer());
+/** Downloads it, saying as it goes how many bytes have come. */
+export async function fetchTown(
+  url: string,
+  come: (bytes: number) => void,
+): Promise<ArrayBuffer> {
+  const res = await fetch(url);
+  const reader = res.body?.getReader();
+  if (!reader) {
+    return res.arrayBuffer();
+  }
+  const pieces: Array<Uint8Array> = [];
+  let bytes = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) {
+      break;
+    }
+    pieces.push(value);
+    bytes += value.length;
+    come(bytes);
+  }
+  const whole = new Uint8Array(bytes);
+  let at = 0;
+  for (const piece of pieces) {
+    whole.set(piece, at);
+    at += piece.length;
+  }
+  return whole.buffer;
 }

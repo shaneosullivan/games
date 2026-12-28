@@ -1,9 +1,12 @@
 import {audit} from "./audit";
 import * as THREE from "three";
+import {arrive} from "./arrival/arrival";
 import townUrl from "./assets/kinsale-town.bin";
 import {Joystick} from "../../shared/touchControls";
 import {
+  ARRIVAL,
   CLOUDS,
+  FIRST_LOOK,
   QUALITY,
   Quality,
   TRIM,
@@ -57,6 +60,12 @@ import {buildParking} from "./world/parking";
 import {standShore} from "./world/shore";
 import {buildRoads} from "./world/roads";
 import {buildScilly} from "./world/scilly";
+import {buildCreekHead} from "./world/creekHead";
+import {buildDockBar} from "./world/dockBar";
+import {buildDockBeach} from "./world/dockBeach";
+import {buildHavenHill} from "./world/havenHill";
+import {buildManFriday} from "./world/manFriday";
+import {buildRingrone} from "./world/ringrone";
 import {buildSpaniard} from "./world/spaniard";
 import {buildWhiteHouseYard} from "./world/whiteHouseYard";
 import {buildTennisClub} from "./world/tennisClub";
@@ -74,7 +83,7 @@ import {buildStreet} from "./world/street";
 import {buildSky, skyLight} from "./world/sky";
 import {buildStreets} from "./world/streets";
 import {buildTerrain} from "./world/terrain";
-import {loadTown} from "./world/town";
+import {fetchTown, readTown} from "./world/town";
 import {buildWater, heightTexture} from "./world/water";
 
 // Kinsale: the town, its harbour and the two forts, built from the map.
@@ -91,6 +100,14 @@ async function start(): Promise<void> {
   // Holding a finger down is how the stick is used, and on Android that is
   // also how a menu is asked for, over the top of the controls.
   document.addEventListener("contextmenu", e => e.preventDefault());
+
+  const arrival = arrive(app);
+  const DONE = ARRIVAL.done;
+  const packed = await fetchTown(townUrl, bytes =>
+    arrival.headFor(DONE.fetched * Math.min(1, bytes / ARRIVAL.bytes)),
+  );
+
+  await arrival.open();
 
   // What the device can be asked for. A tablet says it has no mouse.
   const tablet = window.matchMedia("(hover: none)").matches;
@@ -122,7 +139,7 @@ async function start(): Promise<void> {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   let fly: FlyCamera | null = null;
-  const hud = buildHud(
+  buildHud(
     app,
     place => fly?.lookFrom(...place.from, ...place.at),
     lift => {
@@ -132,9 +149,11 @@ async function start(): Promise<void> {
     },
   );
 
-  const {map, land, hedges} = await loadTown(townUrl);
+  await arrival.step(DONE.read);
+  const {map, land, hedges} = readTown(packed);
   const {roads: roadHeights, field} = land;
   const shore = standShore(map.ground, land.pieces);
+  await arrival.step(DONE.painted);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const stacks = surfaces(renderer, quality.surface);
   townMaterial(stacks);
@@ -144,8 +163,10 @@ async function start(): Promise<void> {
   scene.add(sky);
   scene.environment = skyLight(renderer, sky);
 
+  await arrival.step(DONE.streets);
   const streets = buildStreets(map, roadHeights, stacks);
   digCourt(map.ground, streets.mask);
+  await arrival.step(DONE.ground);
   const terrain = buildTerrain(
     map,
     stacks,
@@ -158,10 +179,13 @@ async function start(): Promise<void> {
   // The biggest things go to the graphics card as soon as they are made. All
   // of the town in memory at once is more than a phone allows a page.
   sendToCard(renderer, streets.group, kerbs);
+  await arrival.step(DONE.buildings);
   const buildings = buildBuildings(map, streets, quality);
   sendToCard(renderer, buildings.mesh, buildings.fine, buildings.edges);
+  await arrival.step(DONE.trees);
   const roads = buildRoads(map, roadHeights, streets);
   const greenery = buildGreenery(map, streets, shore, hedges, renderer);
+  await arrival.step(DONE.places);
   const harbour = buildHarbour(map);
   const parking = buildParking(map, streets);
   const hopper = buildHopper(streets);
@@ -172,6 +196,11 @@ async function start(): Promise<void> {
   const chairmansLane = buildChairmansLane(streets);
   const scilly = buildScilly(streets);
   const spaniard = buildSpaniard(streets);
+  const manFriday = buildManFriday(streets);
+  const creekHead = buildCreekHead(streets);
+  const dockBar = buildDockBar(streets);
+  const dockBeach = buildDockBeach(streets);
+  const havenHill = buildHavenHill(streets);
   const tennisClub = buildTennisClub(streets);
   const whiteHouseYard = buildWhiteHouseYard(streets);
   const temperance = buildTemperance(streets);
@@ -188,12 +217,15 @@ async function start(): Promise<void> {
     ...chairmansLane.signs,
     ...scilly.signs,
     ...spaniard.signs,
+    ...manFriday.signs,
+    ...dockBar.signs,
     ...whiteHouseYard.signs,
     ...temperance.signs,
     ...commercialHall.signs,
     ...perryville.signs,
     ...blueHaven.signs,
   ];
+  await arrival.step(DONE.landmarks);
   scene.add(
     terrain.group,
     streets.group,
@@ -225,6 +257,12 @@ async function start(): Promise<void> {
     chairmansLane.group,
     scilly.group,
     spaniard.group,
+    manFriday.group,
+    creekHead,
+    dockBar.group,
+    dockBeach,
+    havenHill,
+    buildRingrone(streets),
     tennisClub,
     whiteHouseYard.group,
     temperance.group,
@@ -246,6 +284,7 @@ async function start(): Promise<void> {
     buildSchoolGrounds(map, buildings.index),
     buildGaaGrounds(map),
   );
+  await arrival.step(DONE.water);
   // Drawn, but not drawn again in the water: see UNREFLECTED.
   for (const thing of [roads, kerbs, streets.group, greenery.group, parking]) {
     thing.traverse(o => o.layers.set(UNREFLECTED));
@@ -279,7 +318,8 @@ async function start(): Promise<void> {
     renderer.domElement,
   );
   // The first look: from over the harbour, back at the town on its hill.
-  fly.lookFrom(620, 150, 560, -150, 10, -40);
+  const {from: firstFrom, at: firstAt} = FIRST_LOOK;
+  fly.lookFrom(...firstFrom, ...firstAt);
 
   const picture = new Picture(renderer, quality);
   const flyer = fly;
@@ -301,10 +341,7 @@ async function start(): Promise<void> {
   window.addEventListener("resize", resize);
   resize();
 
-  let last = performance.now();
-  const frame = (now: number): void => {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
+  const draw = (dt: number): void => {
     flyer.update(dt);
     air.time.value += dt;
     air.drift.value.x -= CLOUDS.wind[0] * dt;
@@ -338,11 +375,33 @@ async function start(): Promise<void> {
     renderer.info.reset();
     water.reflect(renderer, scene, camera);
     picture.draw(scene, camera);
+  };
+
+  // The first picture is the slow one, as everything has to reach the graphics
+  // card for it. So it is drawn behind the cloud: one from where the swoop
+  // ends, and one from where it starts, which sees other parts of the town.
+  // Asking for a dot of it back waits until the card is really done, or the
+  // way through the cloud would stick while it caught up.
+  await arrival.step(DONE.drawn);
+  draw(0);
+  if (!arrival.still) {
+    flyer.comeIn(new THREE.Vector3(...firstAt), ARRIVAL.swoop);
+  }
+  draw(0);
+  const gl = renderer.getContext();
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  await arrival.land();
+
+  let last = performance.now();
+  const frame = (now: number): void => {
+    const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
+    last = now;
+    draw(dt);
     sharpness.frame(now);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  hud.ready();
+  requestAnimationFrame(() => requestAnimationFrame(() => arrival.leave()));
 
   if (import.meta.env.DEV) {
     // The whole toolkit for poking at it from the console.

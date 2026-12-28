@@ -45,6 +45,11 @@ interface Piece {
   /** Set in stone instead of tarmac; an unmade track. */
   paved: number;
   track: number;
+  /** Which side has the only footpath, 1 or -1, by the sign of the cross of
+   *  the way it runs and the way to the spot; 0 if both have, or neither. */
+  side: number;
+  /** 1 where its footpath is of brick. */
+  brick: number;
   /** Yellow lines along its kerbs. */
   lines: number;
   /** Nothing further from its middle than this, squared, is near it. */
@@ -61,6 +66,8 @@ export interface Spot {
   paved: number;
   track: number;
   lines: number;
+  /** Footpath of brown brick, not flags. */
+  brown: number;
 }
 
 export interface Streets {
@@ -157,9 +164,18 @@ export function buildStreets(
     half = half.map(
       (h, k) => (half[Math.max(0, k - 1)] + h * 2 + (half[k + 1] ?? h)) / 4,
     );
+    const only = STREETS.footpaths.filter(f => f.road === name);
+    const footpath = (x: number, z: number) =>
+      only.find(
+        ({box}) => x > box[0] && x < box[2] && z > box[1] && z < box[3],
+      );
     const paving = line.map((p, k) => {
       if (lane) {
         return 0;
+      }
+      const path = footpath(p.x, p.z);
+      if (path) {
+        return path.wide;
       }
       const to = off[k] - half[k];
       const w =
@@ -184,7 +200,16 @@ export function buildStreets(
         continue;
       }
       const mid = townness((a.x + b.x) / 2, (a.z + b.z) / 2);
+      const path =
+        footpath(a.x, a.z) && footpath((a.x + b.x) / 2, (a.z + b.z) / 2);
       const piece: Piece = {
+        brick: path?.brick ? 1 : 0,
+        side: path
+          ? -Math.sign(
+              (b.x - a.x) * (path.away[1] - a.z) -
+                (b.z - a.z) * (path.away[0] - a.x),
+            )
+          : 0,
         ax: a.x,
         az: a.z,
         bx: b.x,
@@ -233,6 +258,7 @@ export function buildStreets(
     let paved = 0;
     let track = 0;
     let lines = 0;
+    let brown = 0;
     beside.length = 0;
     for (const p of bin) {
       const dx = p.bx - p.ax;
@@ -265,7 +291,10 @@ export function buildStreets(
       const w = 1 / (near * near * near * near);
       sum += w;
       y += w * (p.ya + (p.yb - p.ya) * t);
-      beside.push(away, p.pa + (p.pb - p.pa) * t);
+      const bare =
+        p.side !== 0 && (dx * (z - p.az) - dz * (x - p.ax)) * p.side < 0;
+      beside.push(away, bare ? 0 : p.pa + (p.pb - p.pa) * t);
+      brown += w * p.brick;
       paved += w * p.paved;
       track += w * p.track;
       lines += w * p.lines;
@@ -287,6 +316,7 @@ export function buildStreets(
       paved: paved / sum,
       track: track / sum,
       lines: lines / sum,
+      brown: brown / sum,
     };
   };
 
@@ -331,6 +361,7 @@ export function buildStreets(
     paved: 0,
     track: 0,
     lines: 0,
+    brown: 0,
   };
   const off = (s: Spot | null): boolean => !s || s.d - s.pave > 0;
   const between = (p: Corner, q: Corner, t: number): Corner => {
@@ -343,6 +374,7 @@ export function buildStreets(
       pave: m(p.pave, q.pave),
       paved: m(p.paved, q.paved),
       track: m(p.track, q.track),
+      brown: m(p.brown, q.brown),
       lines: m(p.lines, q.lines),
       grid: -1,
     };
@@ -382,7 +414,12 @@ export function buildStreets(
     }
     // What the corner is, for the shader: how far in from the edge, and
     // which of the kinds of surface.
-    colour.setRGB(c.paved ** 2, pavement ? 1 : 0, c.track ** 2);
+    // A pavement is never a track, so there the third says it is brick.
+    colour.setRGB(
+      c.paved ** 2,
+      pavement ? 1 : 0,
+      (pavement ? c.brown : c.track) ** 2,
+    );
     b.wall(c.y + c.d, 0, c.lines, pavement ? 1 : 0);
     const n = b.point(
       {x: c.x, y: c.y + (pavement ? STREETS.kerb : 0), z: c.z},
@@ -819,18 +856,19 @@ function streetMaterial(stacks: Surfaces): THREE.MeshStandardMaterial {
         vec3 kind = vColor.rgb * vColor.rgb;
         float path = step(0.5, kind.g);
         float setts = smoothstep(0.4, 0.6, kind.r) * (1.0 - path);
+        float brick = step(0.5, kind.b) * path;
         float dirt = smoothstep(0.35, 0.65, kind.b) * (1.0 - path);
         vec2 w = vWorld.xz;
         vec3 big = texture(surfaceColour, vec3(w * 0.031, ${LAYER.noise}.0)).rgb;
         vec3 mid = texture(surfaceColour, vec3(w * 0.13, ${LAYER.noise}.0)).rgb;
         // One of the three, whichever this is: they never fade into each
         // other, they meet at a line.
-        float layer = path > 0.5 ? ${LAYER.flags}.0 : setts > 0.5 ? ${LAYER.setts}.0 : dirt > 0.5 ? ${LAYER.gravel}.0 : ${LAYER.tarmac}.0;
-        float tile = path > 0.5 ? ${TILE[LAYER.flags].toFixed(1)} : setts > 0.5 || dirt > 0.5 ? 2.0 : ${TILE[LAYER.tarmac].toFixed(1)};
+        float layer = brick > 0.5 ? ${LAYER.brick}.0 : path > 0.5 ? ${LAYER.flags}.0 : setts > 0.5 ? ${LAYER.setts}.0 : dirt > 0.5 ? ${LAYER.gravel}.0 : ${LAYER.tarmac}.0;
+        float tile = brick > 0.5 ? ${TILE[LAYER.brick].toFixed(1)} : path > 0.5 ? ${TILE[LAYER.flags].toFixed(1)} : setts > 0.5 || dirt > 0.5 ? 2.0 : ${TILE[LAYER.tarmac].toFixed(1)};
         vec2 at = w / tile;
         vec4 surfC = surfColour(at, layer);
         vec4 surfR = texture(surfaceRelief, vec3(at, layer));
-        vec3 base = path > 0.5 ? vec3(0.36, 0.35, 0.33) : setts > 0.5 ? vec3(0.33, 0.31, 0.28) : dirt > 0.5 ? vec3(0.34, 0.29, 0.21) : vec3(0.135, 0.138, 0.145);
+        vec3 base = brick > 0.5 ? vec3(0.2, 0.155, 0.135) : path > 0.5 ? vec3(0.36, 0.35, 0.33) : setts > 0.5 ? vec3(0.33, 0.31, 0.28) : dirt > 0.5 ? vec3(0.34, 0.29, 0.21) : vec3(0.135, 0.138, 0.145);
         vec3 c = base * surfC.rgb * 1.35;
         float rough = surfR.b;
         c *= 0.78 + 0.44 * big.r;

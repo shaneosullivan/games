@@ -568,7 +568,9 @@
     "ground": "house",
     "view": 215,
     "door": "#7a4a34",
-    "notes": "White and brick panels under a long low roof."
+    "notes": "Street View 2025. Built in src/world/havenHill.ts.",
+    "byHand": true,
+    "height": 2.6
   },
   {
     "id": 703842076,
@@ -582,7 +584,9 @@
     "pitch": 0.35,
     "ground": "house",
     "view": 215,
-    "notes": "White boxes stepping down, one timber-faced; mono roofs."
+    "notes": "Street View 2025. Built in src/world/havenHill.ts.",
+    "byHand": true,
+    "height": 2.6
   },
   {
     "id": 703842077,
@@ -596,7 +600,9 @@
     "roofColour": "#53565b",
     "ground": "house",
     "view": 200,
-    "notes": "White, a glass sun-room; grey roof."
+    "notes": "Street View 2025. Built in src/world/havenHill.ts.",
+    "byHand": true,
+    "height": 2.6
   },
   {
     "id": 703842058,
@@ -667,5 +673,18 @@
     "band": "#1f6b3a",
     "chimneys": false,
     "notes": "Kinsale AFC clubhouse, Madden Park."
+  },
+  {
+    "id": 950202879,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#f3f3f0",
+    "finish": "render",
+    "upper": "plain",
+    "roof": "flat",
+    "ground": "house",
+    "byHand": true,
+    "height": 3.3,
+    "notes": "Now a room of number 2, Haven Hill. Built in src/world/havenHill.ts."
   }
 ]

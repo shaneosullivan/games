@@ -6,6 +6,7 @@ import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {BUILDING_KINDS, MapData, heightAt} from "./mapData";
 import {P, ruinShell, stoneBlock} from "./masonry";
+import {buildJamesFort} from "./jamesFort";
 import {railing} from "./planting";
 import {solids} from "./solids";
 
@@ -653,131 +654,6 @@ function turret(
   }
 }
 
-/**
- * James Fort.
- *
- * Older than Charles Fort by seventy years and never rebuilt in stone: what
- * is left of the outer work is a grassed bank, a pentagon with a bastion at
- * each corner, which is the line the map gives. In the middle of it stands
- * the stone fort it protected, whose outline the map has too: a thick wall
- * with a small bastion at each corner, broken down in places, one gate.
- */
-function jamesFort(b: MeshBuilder, map: MapData): void {
-  const mark = map.landmarks.find(l => l.name.startsWith("James' Fort"));
-  if (!mark) {
-    return;
-  }
-  const g = map.ground;
-  const spec = FORTS.james;
-  const ring: Array<P> = mark.ring.map(([x, z]) => ({x, z}));
-  const n = ring.length;
-  const random = rng(1602);
-  const grass = new Paint(PALETTE.fortGrass, LAYER.grass);
-  const blank = AUTO;
-  // Across the bank: how far from its middle line, and how high. Rounded
-  // over, as four hundred years of weather leave an earthwork.
-  const half = spec.bankFoot / 2;
-  const profile: Array<[number, number]> = [
-    [-half, -0.4],
-    [-half * 0.62, spec.bank * 0.55],
-    [-half * 0.3, spec.bank * 0.93],
-    [0, spec.bank],
-    [half * 0.3, spec.bank * 0.93],
-    [half * 0.62, spec.bank * 0.55],
-    [half, -0.4],
-  ];
-  const normalAt = (i: number): P => {
-    const a = ring[(i + n - 1) % n];
-    const c = ring[(i + 1) % n];
-    const len = Math.hypot(c.x - a.x, c.z - a.z) || 1;
-    return {x: -(c.z - a.z) / len, z: (c.x - a.x) / len};
-  };
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const ni = normalAt(i);
-    const nj = normalAt(j);
-    const color = vary(grass, random, 0.07);
-    const point = (k: number, nk: P, s: number): THREE.Vector3 => {
-      const x = ring[k].x + nk.x * profile[s][0];
-      const z = ring[k].z + nk.z * profile[s][0];
-      return v(x, heightAt(g, x, z) + profile[s][1], z);
-    };
-    for (let s = 0; s + 1 < profile.length; s++) {
-      const a = point(i, ni, s);
-      const c = point(j, nj, s);
-      const d = point(j, nj, s + 1);
-      const e = point(i, ni, s + 1);
-      const run = profile[s + 1][0] - profile[s][0];
-      const rise = profile[s + 1][1] - profile[s][1];
-      b.quad(
-        a,
-        c,
-        d,
-        e,
-        {x: -ni.x * rise, y: run, z: -ni.z * rise},
-        color.clone().multiplyScalar(1 - Math.abs(rise / run) * 0.12),
-        blank,
-        blank,
-        blank,
-        blank,
-      );
-    }
-  }
-
-  // The inner fort, from its own outline on the map.
-  const stone = new Paint(PALETTE.fortStone, LAYER.stone);
-  const within = buildingsWithin(map, mark.ring)
-    .filter(w => w.kind === "ruins")
-    .sort((p, q) => q.area - p.area);
-  const fort = within[0];
-  if (!fort) {
-    return;
-  }
-  let cx = 0;
-  let cz = 0;
-  for (const p of fort.ring) {
-    cx += p.x / fort.ring.length;
-    cz += p.z / fort.ring.length;
-  }
-  ruinShell(
-    b,
-    g,
-    fort.ring,
-    {...RUINS.enclosure, gate: {x: cx + spec.gate[0], z: cz + spec.gate[1]}},
-    stone,
-    random,
-  );
-  // The building that stood in the middle of it, of which the walls remain.
-  // Its place and size are read off the view from the air; the map has only
-  // the fort's own wall.
-  let longest = 0;
-  let ax = 1;
-  let az = 0;
-  for (let i = 0; i < fort.ring.length; i++) {
-    const p = fort.ring[i];
-    const q = fort.ring[(i + 1) % fort.ring.length];
-    const len = Math.hypot(q.x - p.x, q.z - p.z);
-    if (len > longest) {
-      longest = len;
-      ax = (q.x - p.x) / len;
-      az = (q.z - p.z) / len;
-    }
-  }
-  const [long, wide] = spec.keep;
-  const corner = (su: number, sw: number): P => ({
-    x: cx + (ax * su * long) / 2 - (az * sw * wide) / 2,
-    z: cz + (az * su * long) / 2 + (ax * sw * wide) / 2,
-  });
-  ruinShell(
-    b,
-    g,
-    [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)],
-    RUINS.keep,
-    stone,
-    random,
-  );
-}
-
 /** The blockhouse: a gun platform at the water's edge below James Fort, its
  *  thick walls still standing, the gun ports looking down the harbour. */
 function blockhouse(b: MeshBuilder, map: MapData): void {
@@ -952,7 +828,7 @@ export function buildLandmarks(map: MapData): THREE.Group {
   const b = new MeshBuilder();
   b.bare(0.6);
   const rampart = charlesFort(b, map);
-  jamesFort(b, map);
+  buildJamesFort(b, map);
   blockhouse(b, map);
   if (rampart) {
     harbourLight(b, rampart);

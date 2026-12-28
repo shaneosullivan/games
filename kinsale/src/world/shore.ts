@@ -138,6 +138,10 @@ export function shapeShore(map: MapData): Shaping {
     g.height,
     SHORE.bankTo,
   );
+  /** How far in from the rocks each post's own bank starts to climb. */
+  const ledges = foot.piece.map(n =>
+    n < 0 ? 0 : bankAt(banks[n].ax, banks[n].az),
+  );
   /** Holds the ground down along those banks. The roads' own smoothed
    *  heights need it too, or the walk is lifted straight back up. */
   const hold = (grid: Grid): void => {
@@ -145,7 +149,7 @@ export function shapeShore(map: MapData): Shaping {
       const d = foot.d[k];
       if (foot.piece[k] >= 0 && d > 0) {
         const most =
-          SHORE.bankFoot + Math.max(0, d - SHORE.bankLedge) * SHORE.bankClimb;
+          SHORE.bankFoot + Math.max(0, d - ledges[k]) * SHORE.bankClimb;
         grid.h[k] = Math.min(grid.h[k], most);
       }
     }
@@ -190,7 +194,7 @@ export function shapeShore(map: MapData): Shaping {
     hold,
     onBank: post =>
       foot.piece[post] >= 0 &&
-      foot.d[post] > SHORE.bankLedge &&
+      foot.d[post] > ledges[post] &&
       foot.d[post] < SHORE.bankTo - 4,
     finish() {
       const back = SHORE.wallBack;
@@ -314,6 +318,14 @@ export function standShore(g: Grid, pieces: Array<ShorePiece>): Shore {
       .map(p => [p.ax, p.az, p.bx, p.bz, p.edge === "parapet" ? 3.5 : 9]),
     build: () => buildWalls(pieces),
   };
+}
+
+/** How far in the ledge of the bank here reaches, or -1 if there is none. */
+function bankAt(x: number, z: number): number {
+  const bank = SHORE.banks.find(
+    ([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1,
+  );
+  return bank ? bank[4] : -1;
 }
 
 const walled = (p: ShorePiece): boolean => p.edge !== null && p.edge !== "rock";
@@ -519,6 +531,13 @@ function shorePieces(map: MapData): Array<ShorePiece> {
         behind < SHORE.highest ||
         townness(p.x, p.z) > SHORE.townEdge ||
         (road !== null && SHORE.walled.includes(road.name));
+      if (
+        SHORE.wooded.some(
+          ([x0, z0, x1, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1,
+        )
+      ) {
+        return null;
+      }
       if (road && quayside && road.d < SHORE.roadNear) {
         if (SHORE.natural.includes(road.name)) {
           return house ? "quay" : null;
@@ -531,13 +550,7 @@ function shorePieces(map: MapData): Array<ShorePiece> {
       return house ? "quay" : null;
     });
     evenOut(edges);
-    const banked = pts.map(
-      (p, k) =>
-        !edges[k] &&
-        SHORE.banks.some(
-          ([x0, z0, x1, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1,
-        ),
-    );
+    const banked = pts.map((p, k) => !edges[k] && bankAt(p.x, p.z) >= 0);
     banked.forEach((is, k) => {
       if (is) {
         edges[k] = "rock";
@@ -664,12 +677,13 @@ function roadsNear(
       const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
       if (!best || d < best.d) {
         const kind = roads.meta.kind[i];
-        const name = roads.meta.name[i];
-        best = {
-          d,
-          half: ROADS.widths[kind] / 2 + (STREETS.pavement[kind] ?? 0),
-          name: name === NO_NAME ? "" : map.names[name],
-        };
+        const called = roads.meta.name[i];
+        const name = called === NO_NAME ? "" : map.names[called];
+        // Where there is only the one footpath it is not on the water's side.
+        const path = STREETS.footpaths.some(f => f.road === name)
+          ? 0
+          : (STREETS.pavement[kind] ?? 0);
+        best = {d, half: ROADS.widths[kind] / 2 + path, name};
       }
     }
     return best;
@@ -719,6 +733,7 @@ function buildWalls(pieces: ReadonlyArray<ShorePiece>): THREE.Group {
   const random = rng(1601);
   const stone = new Paint(SHORE.stone, LAYER.ashlar);
   const rubble = new Paint(SHORE.rubble, LAYER.stone);
+  const slates = new Paint(SHORE.slate, LAYER.stacked);
   const weed = new Paint(SHORE.weed, LAYER.stone);
   const coping = new Paint(SHORE.coping, LAYER.concrete);
   const setts = new Paint(SHORE.setts, LAYER.setts);
@@ -768,8 +783,16 @@ function buildWalls(pieces: ReadonlyArray<ShorePiece>): THREE.Group {
     };
     const out = {x: p.ox, y: 0, z: p.oz};
     const inn = {x: -p.ox, y: 0, z: -p.oz};
-    const parapet = p.edge === "parapet";
-    const face = vary(parapet ? rubble : stone, random, 0.06);
+    // Open for a slip: only the wall under it, and no stones along the top.
+    const open = SHORE.openings.some(
+      ([x, z, r]) =>
+        Math.hypot((p.ax + p.bx) / 2 - x, (p.az + p.bz) / 2 - z) < r,
+    );
+    const parapet = p.edge === "parapet" && !open;
+    const slated = SHORE.slated.some(
+      ([x0, z0, x1, z1]) => p.ax > x0 && p.ax < x1 && p.az > z0 && p.az < z1,
+    );
+    const face = vary(slated ? slates : parapet ? rubble : stone, random, 0.06);
     const tide = (end: 0 | 1): THREE.Vector3 => foot(end, SHORE.tide);
     b.quad(
       foot(0, SHORE.deep),
@@ -779,7 +802,7 @@ function buildWalls(pieces: ReadonlyArray<ShorePiece>): THREE.Group {
       out,
       weed,
     );
-    const lip = parapet ? SHORE.parapet : 0.06;
+    const lip = parapet ? (slated ? SHORE.slatedTall : SHORE.parapet) : 0.06;
     b.quad(tide(0), tide(1), at(1, 0, lip), at(0, 0, lip), out, face);
 
     const strip = (
@@ -847,7 +870,7 @@ function buildWalls(pieces: ReadonlyArray<ShorePiece>): THREE.Group {
     const every = p.edge === "promenade" ? SHORE.bollardEvery : 14;
     const due = Math.floor((walked + len) / every) > Math.floor(walked / every);
     walked += len;
-    if (parapet) {
+    if (parapet || open) {
       post = null;
       return;
     }

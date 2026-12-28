@@ -27,6 +27,9 @@ export interface RoadWall {
   hedge?: number;
   /** How much of its length has ivy hanging over the top, of 1. */
   ivy?: number;
+  /** Ivy down the whole front of it and heaped along the top: how many rows
+   *  of it, one over the other. */
+  cover?: number;
   /** Iron railings on top, this tall. */
   rail?: number;
 }
@@ -249,6 +252,32 @@ export function drawRoadWalls(
     if (wall.rail) {
       railing(b, line, above(wall.tall), "white", wall.rail);
     }
+    if (wall.cover) {
+      const rows = wall.cover;
+      for (let k = 0; k + 1 < line.length; k++) {
+        const [ax, az] = line[k];
+        const [bx, bz] = line[k + 1];
+        const len = Math.hypot(bx - ax, bz - az) || 1;
+        for (let r = 0; r <= rows; r++) {
+          const t = random();
+          const x = ax + (bx - ax) * t;
+          const z = az + (bz - az) * t;
+          // The road is a step to one side of the line: whichever is nearer.
+          const [ox, oz] = [-(bz - az) / len, (bx - ax) / len];
+          const near = (s: number): number =>
+            streets.at(x + ox * s, z + oz * s)?.d ?? Infinity;
+          const way = near(0.5) < near(-0.5) ? 1 : -1;
+          const out = (r === rows ? -0.3 : 0.15) * way;
+          found.push({
+            x: x + ox * out,
+            y: lie(x, z) + (wall.tall * r) / rows - 0.15,
+            z: z + oz * out,
+            size: (r === rows ? 0.55 : 0.32) + random() * 0.2,
+            shape: BUSH,
+          });
+        }
+      }
+    }
     if (wall.ivy) {
       let k = 0;
       while (k + 2 < line.length) {
@@ -266,6 +295,7 @@ export function drawRoadWalls(
             f.thick + 0.12,
             ivy,
             null,
+            wall.tall < W.low ? 0 : undefined,
           );
           for (const [x, z] of piece) {
             const y = lie(x, z) + wall.tall - 0.12;

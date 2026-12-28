@@ -1,14 +1,12 @@
 import {PLACES} from "../config";
 import {t} from "../core/words";
 
-// What is on the glass besides the town: a row of places to jump to, two
+// What is on the glass besides the town: places to jump to, two
 // buttons for up and down, and the credit the map data asks for.
 //
-// On a phone the places would cover half the view, so there they are put away
-// behind one button in the corner, and spring out of it when it is pressed.
+// The places would cover too much of the view, so they are put away behind
+// one button in the corner, and spring out of it when it is pressed.
 
-/** A phone, whichever way up it is held. */
-const PHONE = "(max-width: 600px), (max-height: 480px)";
 /** Milliseconds between one place setting off and the next. */
 const STAGGER = 28;
 
@@ -21,36 +19,31 @@ const PIN = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
 const CSS = `
 .k-hud { position: absolute; inset: 0; pointer-events: none;
   font: 600 17px/1 system-ui, -apple-system, sans-serif; color: #fff; }
-.k-places { position: absolute; top: max(12px, env(safe-area-inset-top));
-  left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 8px;
-  justify-content: center; padding: 0 12px; }
 .k-hud button { pointer-events: auto; font: inherit; color: inherit;
   border: 2px solid rgba(255,255,255,0.55); background: rgba(20,40,60,0.42);
   border-radius: 999px; padding: 12px 18px;
   -webkit-tap-highlight-color: transparent; touch-action: none; }
-.k-hud .k-toggle { display: none; }
-@media ${PHONE} {
-  .k-hud .k-toggle { display: grid; place-items: center; position: absolute;
-    top: max(12px, env(safe-area-inset-top));
-    left: max(12px, env(safe-area-inset-left));
-    width: 52px; height: 52px; padding: 0; }
-  .k-toggle svg { transition: transform 380ms cubic-bezier(0.34,1.7,0.5,1); }
-  .k-toggle[aria-expanded="true"] svg { transform: scale(1.18) rotate(-14deg); }
-  .k-places { top: calc(max(12px, env(safe-area-inset-top)) + 62px);
-    justify-content: flex-start;
-    padding: 0 max(12px, env(safe-area-inset-right)) 0
-      max(12px, env(safe-area-inset-left)); }
-  /* Shut, each sits shrunk to nothing on the pin; --dx and --dy are the way
-     there from its own place. The curve runs past the end and comes back. */
-  .k-places button { opacity: 0; visibility: hidden; pointer-events: none;
-    transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.1);
-    transition: transform 200ms ease-in, opacity 160ms ease-in 40ms,
-      visibility 0s 200ms; }
-  .k-places.open button { opacity: 1; visibility: visible;
-    pointer-events: auto; transform: none;
-    transition: transform 480ms cubic-bezier(0.34,1.56,0.64,1) var(--wait, 0ms),
-      opacity 140ms ease-out var(--wait, 0ms), visibility 0s; }
-}
+.k-hud .k-toggle { display: grid; place-items: center; position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  width: 52px; height: 52px; padding: 0; }
+.k-toggle svg { transition: transform 380ms cubic-bezier(0.34,1.7,0.5,1); }
+.k-toggle[aria-expanded="true"] svg { transform: scale(1.18) rotate(-14deg); }
+.k-places { position: absolute; left: 0; right: 0; display: flex;
+  flex-wrap: wrap; gap: 8px; justify-content: flex-start;
+  top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  padding: 0 max(12px, env(safe-area-inset-right)) 0
+    max(12px, env(safe-area-inset-left)); }
+/* Shut, each sits shrunk to nothing on the pin; --dx and --dy are the way
+   there from its own place. The curve runs past the end and comes back. */
+.k-places button { opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.1);
+  transition: transform 200ms ease-in, opacity 160ms ease-in 40ms,
+    visibility 0s 200ms; }
+.k-places.open button { opacity: 1; visibility: visible;
+  pointer-events: auto; transform: none;
+  transition: transform 480ms cubic-bezier(0.34,1.56,0.64,1) var(--wait, 0ms),
+    opacity 140ms ease-out var(--wait, 0ms), visibility 0s; }
 /* Sideways there is no height to spare, but there is room beside the pin. */
 @media (max-height: 480px) {
   .k-places { top: max(12px, env(safe-area-inset-top));
@@ -68,24 +61,15 @@ const CSS = `
   bottom: max(6px, env(safe-area-inset-bottom));
   font: 400 11px/1.2 system-ui, sans-serif; color: rgba(255,255,255,0.8);
   text-shadow: 0 1px 2px rgba(0,0,0,0.6); white-space: nowrap; }
-.k-loading { position: absolute; inset: 0; display: grid; place-items: center;
-  background: #cfe3f0; color: #24435c; font: 700 26px/1 system-ui, sans-serif;
-  transition: opacity 400ms; }
-.k-loading.gone { opacity: 0; pointer-events: none; }
 `;
 
 export type Place = (typeof PLACES)[number];
-
-export interface Hud {
-  /** Take the "building the town" card away. */
-  ready(): void;
-}
 
 export function buildHud(
   host: HTMLElement,
   goTo: (place: Place) => void,
   setLift: (lift: number) => void,
-): Hud {
+): void {
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -100,7 +84,7 @@ export function buildHud(
   toggle.innerHTML = PIN;
   toggle.setAttribute("aria-label", t("Places"));
   const show = (open: boolean): void => {
-    // Measured each time: turning the phone round lays them out afresh.
+    // Measured each time: turning a phone round lays them out afresh.
     const pin = toggle.getBoundingClientRect();
     const home = places.getBoundingClientRect();
     [...places.children].forEach((child, i) => {
@@ -165,16 +149,7 @@ export function buildHud(
   credit.className = "k-credit";
   credit.textContent = "Map data © OpenStreetMap contributors";
 
-  const loading = document.createElement("div");
-  loading.className = "k-loading";
-  loading.textContent = t("Building the town…");
-
-  root.append(places, toggle, lift, credit, loading);
+  root.append(places, toggle, lift, credit);
   host.appendChild(root);
   show(false);
-  return {
-    ready() {
-      loading.classList.add("gone");
-    },
-  };
 }

@@ -34,7 +34,7 @@ const AREA_PAINT: Array<[AreaKind, string, number]> = [
   ["scrub", "#4d7036", 0.92],
   ["wood", "#456f36", 0.9],
   ["rock", "#8a8473", 0.9],
-  ["beach", "#d8c797", 1],
+  ["beach", "#b7ad95", 1],
   ["sand", "#d8c797", 1],
   // Before the pitch inside it, which is painted over its middle.
   ["track", "#b5503f", 1],
@@ -690,8 +690,11 @@ function paintGround(
   ctx.lineJoin = "round";
   for (const way of doors) {
     const [dx, dz] = way.door;
-    const [x0, z0, x1, z1] = PATHS.none;
-    if (dx > x0 && dx < x1 && dz > z0 && dz < z1) {
+    if (
+      PATHS.none.some(
+        ([x0, z0, x1, z1]) => dx > x0 && dx < x1 && dz > z0 && dz < z1,
+      )
+    ) {
       continue;
     }
     if (way.gap < 0.3 || way.through) {

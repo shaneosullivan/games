@@ -105,6 +105,29 @@ for the game that uses the town to decide. The painted parking bays are there
 (`src/world/parking.ts`) for one to fill. Boats on their moorings are part of
 the harbour and stay.
 
+## While it loads
+
+`src/arrival/`. Building the town takes several seconds, so there is something to
+watch: the Earth from far out in space, with Kinsale in the middle, coming nearer
+as the work gets done. When the town is ready it goes down through a cloud until
+there is only grey, and the camera comes out of it over the harbour mouth and
+swoops round to its first look at the town (`comeIn` in `core/flyCamera.ts`).
+
+The page stops dead for a second or two at a time while it builds, so the Earth is
+drawn by a worker, which carries on regardless. It is plain WebGL, not three.js,
+to keep the worker small. `main.ts` calls `arrival.step()` before each piece of
+work with how far along the way it will be at the end of it; `ARRIVAL.done` in
+`src/config.ts` holds those shares, and wants looking at again if a piece gets
+much slower. For anybody whose device asks for less motion, there is no flight and
+no swoop: the grey fades in and out.
+
+The pictures of the Earth are NASA's (Blue Marble, and Landsat closer in), from its
+[Global Imagery Browse Services](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api),
+and in the public domain. `node kinsale/tools/fetch-globe.mjs` fetches them again.
+We acknowledge the use of imagery provided by services from NASA's Global Imagery
+Browse Services (GIBS), part of NASA's Earth Science Data and Information System
+(ESDIS).
+
 ## Where the land meets the water
 
 `src/world/shore.ts`. Where a road or a house stands by the tide line there is
@@ -127,9 +150,11 @@ tools/
   build-map.mjs      .cache + survey -> src/assets/kinsale-map.bin
   bake.mjs           map + the game's code -> src/assets/kinsale-town.bin
   fetch-photos.mjs   reference photos into .cache/photos
+  fetch-globe.mjs    NASA's pictures of the Earth -> src/assets/globe-*.webp
 src/
   config.ts          every tunable number, colour and viewpoint
   main.ts            puts the scene together and runs it
+  arrival/           the Earth from space, and the way down, while it loads
   core/flyCamera.ts  the camera you fly
   ui/hud.ts          place buttons, up and down, the map credit
   bake.ts            what is worked out before publishing; not in the game
@@ -155,10 +180,19 @@ src/
   world/scillyWalk.ts the low wall and railings along the Scilly Walk
   world/scilly.ts    Scilly's houses and bars, its dock and boathouse
   world/spaniard.ts  The Spaniard, with the painting on its gable
+  world/manFriday.ts Man Friday, in its hollow below the road
+  world/dockBar.ts   The Dock bar, the marina's gables, April Cottage
+  world/jamesFort.ts the star of banks, and the stone fort inside it
+  world/dockBeach.ts the Dock beach: its sand, bank, and the rock either side
+  world/havenHill.ts 1, 2 and 3 Haven Hill, and their clipped hedges
+  world/ringrone.ts  the double gate into the stables at Ringrone
+  world/creekHead.ts the slip at the top of the creek, and the signs beside
+                     the road down to it
   world/whiteHouseYard.ts the White House's back door, and the rusty shed by it
   world/tennisClub.ts the tennis club, and the rugby club's pitches
   world/hedgerows.ts hedges and field gates along the country roads
-  world/roadWalls.ts the stone walls along Compass Hill and Winter's Hill
+  world/roadWalls.ts the stone walls along Compass Hill, Winter's Hill
+                     and the Low Road
   world/farmGate.ts  the farm gate on Compass Hill, and the barn behind it
   world/steps.ts     flights of steps, wherever the map has one
   world/glenHouse.ts the stone and slate house by the steps to Cork Street
