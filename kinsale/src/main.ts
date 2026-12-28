@@ -16,6 +16,7 @@ import {FlyCamera} from "./core/flyCamera";
 import {air, paintCover} from "./render/air";
 import {townMaterial} from "./render/lit";
 import {Picture} from "./render/picture";
+import {Sharpness} from "./render/sharpness";
 import {Sun} from "./render/sun";
 import {surfaces} from "./render/surfaces";
 import {buildHud} from "./ui/hud";
@@ -124,7 +125,7 @@ async function start(): Promise<void> {
   const kerbs = streets.kerbs.tiles(townMaterial());
   const buildings = buildBuildings(map, streets);
   const roads = buildRoads(map, roadHeights, streets);
-  const greenery = buildGreenery(map, streets, shore);
+  const greenery = buildGreenery(map, streets, shore, renderer);
   const harbour = buildHarbour(map);
   const parking = buildParking(map, streets);
   const hopper = buildHopper(streets);
@@ -202,14 +203,18 @@ async function start(): Promise<void> {
 
   const picture = new Picture(renderer, quality);
   const flyer = fly;
+  const fit = (share: number): void => {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    picture.resize(Math.round(size.x * share), Math.round(size.y * share));
+  };
+  const sharpness = new Sharpness(fit);
 
   const resize = (): void => {
     renderer.setPixelRatio(
       Math.min(window.devicePixelRatio, quality.pixelRatio),
     );
     renderer.setSize(window.innerWidth, window.innerHeight);
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    picture.resize(size.x, size.y);
+    fit(sharpness.share);
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
   };
@@ -253,6 +258,7 @@ async function start(): Promise<void> {
     renderer.info.reset();
     water.reflect(renderer, scene, camera);
     picture.draw(scene, camera);
+    sharpness.frame(now);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -275,6 +281,7 @@ async function start(): Promise<void> {
         sun,
         air,
         picture,
+        sharpness,
         water,
         terrain,
       },

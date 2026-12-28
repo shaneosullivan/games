@@ -112,6 +112,34 @@ export const QUALITY = {
 };
 export type Quality = (typeof QUALITY)["high"];
 
+/** Drawing the picture smaller when frames come slowly: render/sharpness.ts.
+ *  Times are milliseconds a frame for the first two, and then seconds. */
+export const SHARPNESS = {
+  /** Shares of full size, each way, best first. The last is less than half
+   *  the pixels, and about as soft as can go unnoticed on the move. */
+  steps: [1, 0.88, 0.77, 0.67],
+  /** Slower than this and it goes down: 40 frames a second. */
+  slow: 25,
+  /** Quicker than this and it may go back up: 54 a second, near enough all
+   *  that most screens will show. */
+  quick: 18.5,
+  /** Going all the way down must bring a frame to this share of what it was,
+   *  or it was not worth it. */
+  worthIt: 0.92,
+  watch: 0.75,
+  /** Left out after a change, whose own first frames are slow. */
+  settle: 0.4,
+  /** How long it must have been quick before it tries a step up; and the most
+   *  that grows to, doubling each time it was wrong. */
+  patience: 3,
+  mostPatience: 48,
+  /** How long to leave it alone once fewer pixels have been no help, and the
+   *  most that grows to, doubling each time. */
+  rest: 20,
+  mostRest: 320,
+  away: 1,
+};
+
 export const GROUND = {
   /** Width of the painted ground, pixels. 8192 over 5.3 km is 0.65 m a pixel:
    *  enough for a field or a car park, and roads are real geometry on top. */
@@ -155,6 +183,18 @@ export const WATER = {
   /** The reflection's own resolution. The ripples break it up anyway, and
    *  drawing the scene a second time is one of the dearest things here. */
   reflection: 1024,
+  /** It is drawn again every so many frames while the camera is moving, and
+   *  while it is still. It is laid on the water by where the camera was when
+   *  it was drawn, so an old one is a hair out of date and not out of place.
+   *  A game that puts moving boats in will want the second lower. */
+  reflectEvery: 2,
+  reflectStillEvery: 10,
+  /** Drawn this much wider than the view, so that there is some to spare at
+   *  the edges when the camera turns between one and the next. */
+  reflectWider: 1.08,
+  /** Metres the camera must have gone in one frame to have jumped somewhere
+   *  else, when the old one will not do at all. */
+  reflectJump: 60,
   /** How far the waves lean. */
   roughness: 0.42,
   /** How quickly the bottom is lost to sight: share for each metre down. */
@@ -2879,6 +2919,24 @@ export const GREEN = {
    *  then a dozen pixels across, and a tree forty. */
   plainBush: 260,
   plainTree: 420,
+  /** And from this far off each is one flat picture of itself, turned to face
+   *  you: a bush is by then eight pixels across and a tree twenty. */
+  flatBush: 450,
+  flatTree: 750,
+  /** Pixels across each of those pictures. More than they are ever shown at,
+   *  because they are shrunk better than they are stretched. */
+  farPicture: 128,
+  /** How much a picture is thickened each time it is halved in size, or thin
+   *  parts are lost and a far wood goes bald. */
+  farThicken: 0.4,
+  /** How far out on its sunny side a flat tree asks whether it is in shadow,
+   *  as a share of its reach: far enough to be clear of its own. */
+  farSunny: 0.8,
+  /** And how much darker they are, for the shade that the leaves of a real
+   *  crown throw on each other. */
+  farShade: 0.86,
+  /** Room to leave above the ground for any tree, metres. */
+  tallest: 14,
   nearStep: 6,
   nearMost: 4000,
   /** Blades of grass reach this far from the camera, metres. */

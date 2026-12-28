@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {GREEN} from "../config";
 import {rng, vary} from "../render/builder";
 import {dress} from "../render/lit";
+import {buildFarTrees} from "./farTrees";
 
 // Trees, bushes and hedges: a few branches, a dark heart, and sprays of
 // leaves hung all over the outside of it.
@@ -15,8 +16,10 @@ import {dress} from "../render/lit";
 // coarse meshes and in the plain ones, always, and the few near the camera
 // are also in the fine ones. The vertices of the two that are not wanted at
 // a tree's distance fold themselves away to nothing, and a whole square of
-// country that is all one or the other is only drawn the once. From up in
-// the air nearly everything is plain, which is a fifth of the work.
+// country that is all one or the other is only drawn the once.
+//
+// Beyond that again, which from up in the air is nearly all of them, each is
+// only a picture of itself: see farTrees.ts.
 
 /** x, z, height of the ground, size, kind, a number of its own. */
 export interface Plant {
@@ -484,6 +487,17 @@ const WIND = (fold: boolean): string => /* glsl */ `
     transformed += vec3(sin(airTime * 3.1 + o.x + o.y), sin(airTime * 2.6 + o.z), sin(airTime * 3.4 + o.y)) * 0.035 * leafy.z * gust;
   }`;
 
+/** Leaves are thin: looking toward the sun they glow. */
+const glow = (green: string): string => /* glsl */ `
+        #if NUM_DIR_LIGHTS > 0
+        {
+          vec3 L = directionalLights[0].direction;
+          float behind = pow(clamp(dot(-normalize(vViewPosition), L) * 0.5 + 0.5, 0.0, 1.0), 3.0);
+          float wrap = clamp(0.5 - 0.5 * dot(normal, L), 0.0, 1.0);
+          reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.1, 0.45) * RECIPROCAL_PI * ${green} * (0.16 + 0.75 * behind) * (0.35 + 0.65 * wrap);
+        }
+        #endif`;
+
 function leafMaterial(
   picture: THREE.Texture,
   from: THREE.IUniform,
@@ -531,16 +545,7 @@ function leafMaterial(
         }`,
       // The round crown's normal, whichever side of the card is showing.
       bend: "normal = normalize(vNormal);",
-      after: /* glsl */ `
-        #if NUM_DIR_LIGHTS > 0
-        {
-          // Leaves are thin: looking toward the sun they glow.
-          vec3 L = directionalLights[0].direction;
-          float behind = pow(clamp(dot(-normalize(vViewPosition), L) * 0.5 + 0.5, 0.0, 1.0), 3.0);
-          float wrap = clamp(0.5 - 0.5 * dot(normal, L), 0.0, 1.0);
-          reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.1, 0.45) * RECIPROCAL_PI * vLeafy.y * (0.16 + 0.75 * behind) * (0.35 + 0.65 * wrap);
-        }
-        #endif`,
+      after: glow("vLeafy.y"),
     },
   );
 }
@@ -551,7 +556,10 @@ const CELL = 40;
 /** Squares the far trees are drawn in, metres. */
 const BLOCK = 500;
 
-export function buildTrees(plants: ReadonlyArray<Plant>): Trees {
+export function buildTrees(
+  plants: ReadonlyArray<Plant>,
+  renderer: THREE.WebGLRenderer,
+): Trees {
   const group = new THREE.Group();
   const picture = leafPicture();
   const from = {value: new THREE.Vector3(1e9, 0, 0)};
@@ -598,20 +606,26 @@ export function buildTrees(plants: ReadonlyArray<Plant>): Trees {
     far: THREE.InstancedMesh;
     plain: THREE.InstancedMesh;
     plainFrom: number;
+    flatFrom: number;
   }> = [];
   const close: Array<THREE.InstancedMesh> = [];
+  const farFrom = SHAPES.map((_, s) =>
+    s === BUSH ? GREEN.flatBush : GREEN.flatTree,
+  );
+  const coarse = SHAPES.map((shape, s) => grow(shape, COARSE, 70 + s));
   SHAPES.forEach((shape, s) => {
     // One mesh to a square of country, so that those behind the camera are
     // not drawn.
     const plainFrom = s === BUSH ? GREEN.plainBush : GREEN.plainTree;
+    const flatFrom = farFrom[s];
     const looks = [
       {
-        geometry: grow(shape, COARSE, 70 + s),
+        geometry: coarse[s],
         material: leafMaterial(picture, from, [GREEN.near, plainFrom]),
       },
       {
         geometry: grow(shape, PLAIN, 270 + s),
-        material: leafMaterial(picture, from, [plainFrom, 1e9]),
+        material: leafMaterial(picture, from, [plainFrom, flatFrom]),
       },
     ];
     const blocks = new Map<string, Array<number>>();
@@ -648,7 +662,7 @@ export function buildTrees(plants: ReadonlyArray<Plant>): Trees {
         mesh.matrixAutoUpdate = false;
         group.add(mesh);
       }
-      squares.push({far, plain, plainFrom});
+      squares.push({far, plain, plainFrom, flatFrom});
     }
     const fine = new THREE.InstancedMesh(
       grow(shape, FINE, 170 + s),
@@ -667,21 +681,65 @@ export function buildTrees(plants: ReadonlyArray<Plant>): Trees {
     close.push(fine);
   });
 
+  // The pictures: all the kinds in a square go in the one mesh.
+  const pictures = buildFarTrees(
+    renderer,
+    picture,
+    coarse.map((geometry, s) => ({geometry, from: farFrom[s]})),
+    from,
+    glow("1.0"),
+  );
+  const nearest = Math.min(...farFrom);
+  const whole = new Map<string, Array<number>>();
+  plants.forEach((p, i) => {
+    const key = `${Math.floor(p.x / BLOCK)},${Math.floor(p.z / BLOCK)}`;
+    const list = whole.get(key) ?? [];
+    list.push(i);
+    whole.set(key, list);
+  });
+  const flats: Array<{mesh: THREE.Mesh; sphere: THREE.Sphere}> = [];
+  for (const mine of whole.values()) {
+    const spots = new Float32Array(mine.length * 4);
+    const looks = new Uint8Array(mine.length * 4);
+    const box = new THREE.Box3();
+    mine.forEach((i, n) => {
+      const p = plants[i];
+      spots.set([p.x, p.y, p.z, p.size], n * 4);
+      for (let c = 0; c < 3; c++) {
+        looks[n * 4 + c] = Math.round(
+          Math.sqrt(Math.min(1, Math.max(0, colors[i * 3 + c]))) * 255,
+        );
+      }
+      looks[n * 4 + 3] = p.shape;
+      box.expandByPoint(at.set(p.x, p.y, p.z));
+    });
+    const sphere = box
+      .expandByScalar(GREEN.tallest)
+      .getBoundingSphere(new THREE.Sphere());
+    const mesh = pictures.mesh({spots, looks, sphere});
+    group.add(mesh);
+    flats.push({mesh, sphere});
+  }
+
   const last = new THREE.Vector3(1e9, 0, 0);
   const update = (eye: THREE.Vector3): void => {
+    pictures.eye.copy(eye);
     if (eye.distanceTo(last) < GREEN.nearStep) {
       return;
     }
     last.copy(eye);
     from.value.copy(eye);
-    for (const {far, plain, plainFrom} of squares) {
+    for (const {far, plain, plainFrom, flatFrom} of squares) {
       const {center, radius} = far.boundingSphere as THREE.Sphere;
       const away = center.distanceTo(eye);
       far.visible = away - radius < plainFrom;
-      plain.visible = away + radius >= plainFrom;
+      plain.visible = away + radius >= plainFrom && away - radius < flatFrom;
       // Both fold their trees away as they are drawn, but not as their
       // shadows are, and one shadow each is enough.
       plain.castShadow = !far.visible;
+    }
+    for (const {mesh, sphere} of flats) {
+      mesh.visible = sphere.center.distanceTo(eye) + sphere.radius >= nearest;
     }
     const counts = close.map(() => 0);
     const reach = Math.ceil(GREEN.near / CELL);

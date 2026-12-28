@@ -156,6 +156,7 @@ export function buildGreenery(
   map: MapData,
   streets: Streets,
   shore: Shore,
+  renderer: THREE.WebGLRenderer,
 ): Greenery {
   const group = new THREE.Group();
   const g = map.ground;
@@ -526,7 +527,10 @@ export function buildGreenery(
   const boundaries = b.tiles(townMaterial(), {cell: 450});
   group.add(boundaries);
 
-  const trees = buildTrees([...spots, ...hedging, ...roadside.bushes]);
+  const trees = buildTrees(
+    [...spots, ...hedging, ...roadside.bushes],
+    renderer,
+  );
   group.add(trees.group);
   return {
     group,

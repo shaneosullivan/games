@@ -200,6 +200,14 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
 - Trees and bushes are drawn in full near by, as a few cards further off, and as
   a lump and five to fourteen cards beyond that (`GREEN.near`, `plainBush`,
   `plainTree`).
+- Further off again each is one flat picture of itself, turned to face the
+  camera and lit like the rest (`GREEN.flatBush`, `flatTree`;
+  `world/farTrees.ts`).
+- The water's reflection is drawn every second frame, every tenth while the
+  camera is still, and not at all where no sea can be seen (`WATER.reflectEvery`,
+  `reflectStillEvery`). **A game with moving boats will want the second lower.**
+- When frames still come slowly the picture is drawn at a smaller size, and put
+  back once they do not (`SHARPNESS`, `render/sharpness.ts`).
 - The smallest parts of buildings, the edges of windows and the faces of kerbs
   each stop at their own distance (`TRIM`).
 - The ground uses fewer posts wherever that moves it by less than a third of a

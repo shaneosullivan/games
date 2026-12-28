@@ -177,6 +177,41 @@ export function buildWater(
   mesh.frustumCulled = false;
   mesh.renderOrder = 5;
 
+  // Whether any of the sea could be seen, the last time anyone asked: down in
+  // a street there is none, and nothing to draw a reflection for. The graphics
+  // card is asked how much of it was not behind something, and answers a frame
+  // or two later.
+  let seen = true;
+  let asked: WebGLQuery | null = null;
+  let asking = false;
+  let counting = false;
+  mesh.onBeforeRender = renderer => {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    asked ??= gl.createQuery();
+    if (!asked) {
+      return;
+    }
+    if (asking) {
+      if (!gl.getQueryParameter(asked, gl.QUERY_RESULT_AVAILABLE)) {
+        return;
+      }
+      seen = Boolean(gl.getQueryParameter(asked, gl.QUERY_RESULT));
+    }
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED, asked);
+    asking = true;
+    counting = true;
+  };
+  mesh.onAfterRender = renderer => {
+    if (counting) {
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      gl.endQuery(gl.ANY_SAMPLES_PASSED);
+      counting = false;
+    }
+  };
+
+  let since = Infinity;
+  const lastAt = new THREE.Vector3(1e9, 0, 0);
+  const lastTurn = new THREE.Quaternion();
   const mirror = new THREE.PerspectiveCamera();
   const look = new THREE.Vector3();
   const plane = new THREE.Plane();
@@ -204,6 +239,17 @@ export function buildWater(
     mesh,
     reflect(renderer, scene, camera) {
       camera.updateMatrixWorld();
+      since++;
+      const jumped = camera.position.distanceTo(lastAt) > WATER.reflectJump;
+      const still =
+        camera.position.equals(lastAt) && camera.quaternion.equals(lastTurn);
+      const every = still ? WATER.reflectStillEvery : WATER.reflectEvery;
+      if (!jumped && (!seen || since < every)) {
+        return;
+      }
+      since = 0;
+      lastAt.copy(camera.position);
+      lastTurn.copy(camera.quaternion);
       camera.getWorldDirection(look);
       mirror.position.set(
         camera.position.x,
@@ -221,6 +267,8 @@ export function buildWater(
       mirror.far = camera.far;
       mirror.updateMatrixWorld();
       mirror.projectionMatrix.copy(camera.projectionMatrix);
+      mirror.projectionMatrix.elements[0] /= WATER.reflectWider;
+      mirror.projectionMatrix.elements[5] /= WATER.reflectWider;
       project
         .copy(halve)
         .multiply(mirror.projectionMatrix)
