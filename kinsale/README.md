@@ -6,7 +6,8 @@ blockhouse, the Dock beach and the bridge over the Bandon. About 5 km square in
 full detail, with the hills beyond it out to the horizon.
 
 This is the first step of a Kinsale game — the place itself. For now you fly
-round it: the stick moves, a drag anywhere off it turns your head, a pinch goes
+round it: the stick moves, a drag anywhere off it turns your head (or, with Shift
+held on a keyboard, slides you sideways and up), a pinch goes
 nearer or further, ▲ and ▼ go up and down, and the buttons along the top jump to
 the sights. On a phone those are behind the pin in the corner.
 
@@ -152,6 +153,10 @@ src/
   world/roads.ts     paths, steps, bridges
   world/shore.ts     quay walls, promenade, rocks: where land meets water
   world/scillyWalk.ts the low wall and railings along the Scilly Walk
+  world/scilly.ts    Scilly's houses and bars, its dock and boathouse
+  world/spaniard.ts  The Spaniard, with the painting on its gable
+  world/whiteHouseYard.ts the White House's back door, and the rusty shed by it
+  world/tennisClub.ts the tennis club, and the rugby club's pitches
   world/hedgerows.ts hedges and field gates along the country roads
   world/roadWalls.ts the stone walls along Compass Hill and Winter's Hill
   world/farmGate.ts  the farm gate on Compass Hill, and the barn behind it

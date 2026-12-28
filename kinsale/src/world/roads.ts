@@ -27,6 +27,7 @@ export function buildRoads(
   for (let i = 0; i < roads.count; i++) {
     const kind = roads.meta.kind[i];
     const bridge = (roads.meta.flags[i] & 1) === 1;
+    const causeway = (roads.meta.flags[i] & 4) === 4;
     const half = ROADS.widths[kind] / 2;
     const color = new Paint(
       ROADS.colors[kind],
@@ -72,6 +73,11 @@ export function buildRoads(
     );
     const deck = (d: number): number => {
       const t = d / run;
+      if (causeway) {
+        const {clear, taper} = ROADS.causeway;
+        const on = Math.min(1, Math.min(d, run - d) / taper);
+        return Math.max(clear * on, y0 + (y1 - y0) * t);
+      }
       return Math.max(
         ROADS.bridgeClearance * Math.min(1, Math.sin(Math.PI * t) * 3),
         y0 + (y1 - y0) * t + Math.sin(Math.PI * t) * ROADS.bridgeRise,
@@ -88,10 +94,17 @@ export function buildRoads(
       const nx = -(c.z - a.z) / len;
       const nz = (c.x - a.x) / len;
       const p = line[k];
-      const lx = p.x + nx * half;
-      const lz = p.z + nz * half;
-      const rx = p.x - nx * half;
-      const rz = p.z - nz * half;
+      const side = causeway
+        ? THREE.MathUtils.lerp(
+            half,
+            ROADS.causeway.half,
+            Math.min(1, Math.min(p.d, run - p.d) / ROADS.causeway.taper),
+          )
+        : half;
+      const lx = p.x + nx * side;
+      const lz = p.z + nz * side;
+      const rx = p.x - nx * side;
+      const rz = p.z - nz * side;
       if (bridge) {
         const y = Math.max(deck(p.d), heightAt(ground, p.x, p.z)) + lift;
         left.push(new THREE.Vector3(lx, y, lz));
@@ -146,7 +159,9 @@ export function buildRoads(
       b.quad(centre[k], centre[k + 1], right[k + 1], right[k], up, color);
     }
 
-    if (bridge) {
+    if (causeway) {
+      buildCauseway(b, left, right);
+    } else if (bridge) {
       buildBridgeSides(b, left, right, color);
     }
 
@@ -189,6 +204,95 @@ export function buildRoads(
   }
 
   return b.tiles(townMaterial(), {cell: 450, castShadow: false});
+}
+
+/** A bank of rough stone under a road that crosses the water, a wall along each
+ *  edge of it with grass growing out of the top, and one arch near the start
+ *  to let the river through. */
+function buildCauseway(
+  b: MeshBuilder,
+  left: Array<THREE.Vector3>,
+  right: Array<THREE.Vector3>,
+): void {
+  const rough = new Paint(0x77736a, LAYER.stacked);
+  const moss = new Paint(0x7d8452, LAYER.stone);
+  const {wall, thick} = ROADS.causeway;
+  const up = {x: 0, y: 1, z: 0};
+  const arch = Math.min(8, left.length - 2);
+  for (const [side, sign] of [
+    [left, 1],
+    [right, -1],
+  ] as Array<[Array<THREE.Vector3>, number]>) {
+    for (let k = 0; k + 1 < side.length; k++) {
+      const p = side[k];
+      const q = side[k + 1];
+      const len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+      const n = {
+        x: (-(q.z - p.z) / len) * sign,
+        y: 0,
+        z: ((q.x - p.x) / len) * sign,
+      };
+      const to = (v: THREE.Vector3, out: number, dy: number): THREE.Vector3 =>
+        new THREE.Vector3(v.x + n.x * out, v.y + dy, v.z + n.z * out);
+      const inward = {x: -n.x, y: 0, z: -n.z};
+      b.quad(
+        to(p, 0, -0.2),
+        to(q, 0, -0.2),
+        to(q, 0, wall),
+        to(p, 0, wall),
+        inward,
+        rough,
+      );
+      b.quad(
+        to(p, 0, wall),
+        to(q, 0, wall),
+        to(q, thick, wall),
+        to(p, thick, wall),
+        up,
+        moss,
+      );
+      // It leans out a little on its way down into the river.
+      const lean = {x: n.x, y: 0.12, z: n.z};
+      b.quad(
+        to(p, thick + 1.1, -8),
+        to(q, thick + 1.1, -8),
+        to(q, thick, wall),
+        to(p, thick, wall),
+        lean,
+        rough,
+      );
+      if (k === arch) {
+        const mid = p.clone().lerp(q, 0.5);
+        const hole = new Paint(0x101214, LAYER.hole);
+        const on = (a: number, y: number): THREE.Vector3 =>
+          new THREE.Vector3(
+            mid.x + ((q.x - p.x) / len) * a + n.x * (thick + 0.32 - y * 0.12),
+            y,
+            mid.z + ((q.z - p.z) / len) * a + n.z * (thick + 0.32 - y * 0.12),
+          );
+        const spring = 0.5;
+        const half = 1.5;
+        b.quad(
+          on(-half, -3),
+          on(half, -3),
+          on(half, spring),
+          on(-half, spring),
+          n,
+          hole,
+        );
+        for (let s = 0; s < 8; s++) {
+          const [a, c] = [(s / 8) * Math.PI, ((s + 1) / 8) * Math.PI];
+          b.tri(
+            on(0, spring),
+            on(Math.cos(a) * half, spring + Math.sin(a) * 1.2),
+            on(Math.cos(c) * half, spring + Math.sin(c) * 1.2),
+            n,
+            hole,
+          );
+        }
+      }
+    }
+  }
 }
 
 /** A bridge's edge beams, parapets and the piers that hold it up. */

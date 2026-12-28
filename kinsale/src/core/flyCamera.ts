@@ -26,8 +26,8 @@ interface Swoop {
  *
  * The stick moves it over the ground the way it is facing, a drag anywhere
  * else turns its head, a pinch goes nearer or further, and two buttons take it
- * up and down. It goes faster
- * the higher it is, so that a walk along the quay and a sweep out to the
+ * up and down. With a mouse, a drag with Shift held slides it over the ground
+ * instead of turning it. It goes faster the higher it is, so that a walk along the quay and a sweep out to the
  * forts are both a few seconds on the stick.
  */
 export class FlyCamera {
@@ -48,6 +48,8 @@ export class FlyCamera {
   private readonly fingers = new Map<number, {x: number; y: number}>();
   /** While pinching: the way to what is between the fingers, and how far. */
   private pinch: {ray: THREE.Vector3; far: number} | null = null;
+  /** While dragging with Shift held: how far off the thing taken hold of is. */
+  private grabbed: number | null = null;
   private roll = 0;
   /** The touch that is down, if it might yet be a tap; and the last tap. */
   private pressed: {id: number; x: number; y: number} | null = null;
@@ -269,6 +271,13 @@ export class FlyCamera {
       this.zoom(this.apart() / before);
       return;
     }
+    if (e.pointerType === "mouse" && e.shiftKey) {
+      this.pan(finger, e);
+      finger.x = e.clientX;
+      finger.y = e.clientY;
+      return;
+    }
+    this.grabbed = null;
     // The town goes with the finger, as a map or a photograph would.
     this.yaw += (e.clientX - finger.x) * FLY.look;
     this.pitch = THREE.MathUtils.clamp(
@@ -280,7 +289,29 @@ export class FlyCamera {
     finger.y = e.clientY;
   };
 
+  /** Slide over the ground, never up or down, so that what the mouse took
+   *  hold of stays under it. Shift may go down or up in the middle of a drag:
+   *  each time it goes down is a new hold. */
+  private pan(
+    from: {x: number; y: number},
+    to: {clientX: number; clientY: number},
+  ): void {
+    this.grabbed ??= this.startPinch(from.x, from.y).far;
+    const tall = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const metres = (this.grabbed * tall) / window.innerHeight;
+    // Ground seen at a slant is squashed: a pixel up the screen is more of it
+    // than a pixel across. Seen edge on it would be no end of it.
+    const slant = Math.max(FLY.panSlant, Math.abs(Math.sin(this.pitch)));
+    const side = -(to.clientX - from.x) * metres;
+    const ahead = ((to.clientY - from.y) * metres) / slant;
+    const sin = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    this.position.x += cos * side - sin * ahead;
+    this.position.z += -sin * side - cos * ahead;
+  }
+
   private onUp = (e: PointerEvent): void => {
+    this.grabbed = null;
     if (this.fingers.delete(e.pointerId)) {
       // Whichever is left goes back to turning the head.
       this.pinch = null;

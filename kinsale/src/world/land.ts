@@ -4,6 +4,7 @@ import {levelGaa} from "./gaaGrounds";
 import {dryUnder, gradeRoads, levelDisc, levelUnder} from "./grading";
 import {Grid, MapData} from "./mapData";
 import {FieldLevel, levelField} from "./school";
+import {levelTennisClub} from "./tennisClub";
 import {ShorePiece, shapeShore} from "./shore";
 
 // The lie of the land: the survey's hills, cut and banked for everything that
@@ -29,6 +30,7 @@ export function layLand(map: MapData): Land {
   }
   const field = levelField(map);
   levelGaa(map);
+  levelTennisClub(map);
   const roads = gradeRoads(map, shore.hold, shore.onBank);
   shore.finish();
   dryUnder(map, roads);

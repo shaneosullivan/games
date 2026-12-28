@@ -41,6 +41,13 @@ const GH = (Z1 - Z0) / CELL + 1;
 const FAR_CELL = 64;
 const FAR_HALF = 9280;
 const FAR_N = (2 * FAR_HALF) / FAR_CELL + 1;
+/** Out there, anything measured under this is the sea, which the satellite's
+ *  heights have dead flat at nought. It is drawn at least so deep, that no
+ *  swell or slope of the coarse sheet lifts it out of the water; and land at
+ *  least so high. */
+const FAR_SEA = 0.25;
+const FAR_SEA_DEEP = 5;
+const FAR_LAND_LOW = 2;
 
 /** The land-or-sea picture the coast is traced on, in metres a pixel. */
 const MASK = 2;
@@ -259,6 +266,23 @@ for (const el of osm.elements) {
     relations.push(el);
   }
 }
+
+// Tisaxon Bridge, up the Bandon, is three ways end to end. Each would be a
+// bridge of its own, down to the river and up again where they meet.
+const [TISAXON, ...REST_OF_TISAXON] = [396792460, 28227714, 393402528];
+for (const id of REST_OF_TISAXON) {
+  const [whole, part] = [ways.get(TISAXON), ways.get(id)];
+  if (whole && part) {
+    whole.nodes = [...whole.nodes, ...part.nodes.slice(1)];
+    ways.delete(id);
+  }
+}
+/** The bits of a road's flags: 2 is a tunnel. */
+const BRIDGE = 1;
+const CAUSEWAY = 4;
+/** The wall at the bottom of Chairman's Lane with The White House's back door
+ *  in it, that is built by hand: src/world/whiteHouseYard.ts. */
+const WALLS_BY_HAND = new Set([885538908, 885538910]);
 
 const pointsOf = way => way.nodes.map(id => nodes.get(id)).filter(Boolean);
 const isClosed = way =>
@@ -748,13 +772,20 @@ function heights(sea) {
 }
 
 function farHeights() {
+  // Two sources, as the one with a sea bed makes the bed up from soundings
+  // miles apart: it had a bar of dry land right across the harbour mouth.
   const dem11 = elevation(11);
+  const measured = copernicus();
   const h = new Float32Array(FAR_N * FAR_N);
   for (let j = 0; j < FAR_N; j++) {
     for (let i = 0; i < FAR_N; i++) {
       const x = -FAR_HALF + i * FAR_CELL;
       const z = -FAR_HALF + j * FAR_CELL;
-      let v = dem11(x, z);
+      const land = measured(x, z);
+      let v =
+        land < FAR_SEA
+          ? Math.min(-FAR_SEA_DEEP, dem11(x, z))
+          : Math.max(FAR_LAND_LOW, land);
       // Sunk out of sight beneath the detailed ground, which is drawn over it.
       const inset = Math.min(x - X0, X1 - x, z - Z0, Z1 - z);
       if (inset > 0) {
@@ -2344,6 +2375,28 @@ EXTRA_AREAS.push(
     ],
   },
 );
+// Scilly: the grass by the brick house and Raffeen, from the air. The lawns by
+// the dock are SCILLY.lawns, in src/config.ts.
+EXTRA_AREAS.push(
+  {
+    kind: "garden",
+    ring: [
+      [248.5, 205],
+      [256, 202],
+      [264, 214],
+      [258, 221],
+    ],
+  },
+  {
+    kind: "garden",
+    ring: [
+      [273, 210],
+      [287, 209],
+      [288, 219],
+      [274, 220],
+    ],
+  },
+);
 for (const extra of EXTRA_AREAS) {
   areas.add(extra.ring, {kind: AREA_KINDS.indexOf(extra.kind)});
 }
@@ -2408,6 +2461,19 @@ const SPLITS = {
     [0, 1, 1.3, 3.7],
     [1.3, 1.7, 3.3, 3.7],
     [1.7, 2, 3, 3.3],
+  ],
+  // The Granary on the Glen; the rusty shed by the back door of The White
+  // House; the stone range along Chairman's Lane; and what is between them.
+  885218657: [
+    [0, 1, 2, [-27.6, -147.8], [-49.5, -111.2]],
+    [6, [-48, -118.5], [-52.1, -110.9], 7],
+    [5, [-62.3, -126.8], [-55, -121.2], [-32.7, -150.5]],
+    [
+      [-28.7, -146],
+      [-32.7, -150.5],
+      [-55, -121.2],
+      [-46.5, -117.8],
+    ],
   ],
   // Two sheds end to end across the top of the yard south of the Mill Wheel.
   752939382: [
@@ -3232,6 +3298,13 @@ for (const way of ways.values()) {
   if (way.id === 1352315372) {
     pts.length = 2;
   }
+  // The White House's back door is a little nearer the shed than the map has it.
+  if (way.id === 885538911) {
+    pts[1] = [-70.4, -112];
+  }
+  if (way.id === 885538909) {
+    pts[0] = [-69.6, -111.7];
+  }
   // Robin Rise: the tarmac stops where its paved court begins.
   if (way.id === 752939377) {
     pts.length = 3;
@@ -3250,7 +3323,9 @@ for (const way of ways.values()) {
         // A car's width between a wall and a bank, whatever the map calls it.
         kind:
           way.id === SCILLY_WALK ? ROAD_KINDS.service : ROAD_KINDS[t.highway],
-        flags: t.bridge && t.bridge !== "no" ? 1 : 0,
+        flags:
+          (t.bridge && t.bridge !== "no" ? BRIDGE : 0) |
+          (way.id === TISAXON ? CAUSEWAY : 0),
         name: nameIndex(t.name),
       });
     }
@@ -3260,6 +3335,9 @@ for (const way of ways.values()) {
     for (const run of clipLine(pts)) {
       lines.add(run, {kind: LINE_KINDS.coast});
     }
+  }
+  if (WALLS_BY_HAND.has(way.id)) {
+    continue;
   }
   const lineKind =
     LINE_KINDS[t.barrier] ??
@@ -3321,6 +3399,9 @@ for (const rel of relations) {
 
 /** Single trees the open map has not got, seen in Street View. */
 const EXTRA_TREES = [
+  // Scilly: the cypress and the fir on the lawns by the old dock.
+  [233.5, 146.5],
+  [237.5, 170.5],
   // The young trees between the two schools, and those by the car park.
   [-492.5, 96.0],
   [-484.8, 96.4],

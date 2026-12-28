@@ -7,6 +7,7 @@ import {LAYER} from "../render/surfaces";
 import {churchyardTrees, inChurchyard} from "./multose";
 import {robinBushes} from "./robinRise";
 import {limeHeads} from "./friaryChurch";
+import {inTennisClub} from "./tennisClub";
 import {greenBushes, inGreen} from "./bowlingGreen";
 import {inCourt} from "./friaryCourt";
 import {gardenBushes, inLane} from "./frontGardens";
@@ -192,6 +193,7 @@ export function buildGreenery(
       inLane(x, z) ||
       inCourt(x, z, 3.5) ||
       inGreen(x, z, 1) ||
+      inTennisClub(x, z) ||
       inChurchyard(x, z)
     ) {
       return;

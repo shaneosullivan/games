@@ -56,6 +56,10 @@ import {heightAt} from "./world/mapData";
 import {buildParking} from "./world/parking";
 import {standShore} from "./world/shore";
 import {buildRoads} from "./world/roads";
+import {buildScilly} from "./world/scilly";
+import {buildSpaniard} from "./world/spaniard";
+import {buildWhiteHouseYard} from "./world/whiteHouseYard";
+import {buildTennisClub} from "./world/tennisClub";
 import {buildScillyWalk} from "./world/scillyWalk";
 import {buildMultose} from "./world/multose";
 import {buildParishChurch} from "./world/parishChurch";
@@ -166,6 +170,10 @@ async function start(): Promise<void> {
   const greyhound = buildGreyhound(streets);
   const milkMarket = buildMilkMarket(streets);
   const chairmansLane = buildChairmansLane(streets);
+  const scilly = buildScilly(streets);
+  const spaniard = buildSpaniard(streets);
+  const tennisClub = buildTennisClub(streets);
+  const whiteHouseYard = buildWhiteHouseYard(streets);
   const temperance = buildTemperance(streets);
   const commercialHall = buildCommercialHall(streets);
   const perryville = buildPerryville(streets);
@@ -178,6 +186,9 @@ async function start(): Promise<void> {
     ...greyhound.signs,
     ...milkMarket.signs,
     ...chairmansLane.signs,
+    ...scilly.signs,
+    ...spaniard.signs,
+    ...whiteHouseYard.signs,
     ...temperance.signs,
     ...commercialHall.signs,
     ...perryville.signs,
@@ -212,6 +223,10 @@ async function start(): Promise<void> {
     greyhound.group,
     milkMarket.group,
     chairmansLane.group,
+    scilly.group,
+    spaniard.group,
+    tennisClub,
+    whiteHouseYard.group,
     temperance.group,
     commercialHall.group,
     perryville.group,

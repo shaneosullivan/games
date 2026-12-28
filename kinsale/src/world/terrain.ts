@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {waysIn} from "./paths";
-import {GROUND, PATHS, Quality} from "../config";
+import {GROUND, PATHS, Quality, SCILLY, TENNIS_CLUB} from "../config";
 import {rng} from "../render/builder";
 import {SURFACE_GLSL, dress} from "../render/lit";
 import {NOISE_GLSL} from "../render/noise";
@@ -8,6 +8,7 @@ import {LAYER, Surfaces} from "../render/surfaces";
 import {townness} from "./buildings";
 import {SHORE_GLSL, Shore} from "./shore";
 import {ROADSIDE_GLSL} from "./streets";
+import {penCorners} from "./tennisClub";
 import {AREA_KINDS, AreaKind, Grid, LINE, MapData} from "./mapData";
 
 // The ground: one detailed sheet under the town and the harbour, a coarse one
@@ -567,6 +568,19 @@ function paintGround(
     paintFields(ctx, map, size);
   }
 
+  const fill = (ring: ReadonlyArray<readonly [number, number]>): void => {
+    ctx.beginPath();
+    ring.forEach(([x, z], k) =>
+      k ? ctx.lineTo(px(x), pz(z)) : ctx.moveTo(px(x), pz(z)),
+    );
+    ctx.fill();
+  };
+  const green = AREA_PAINT.find(([kind]) => kind === "garden");
+  const lawn = made ? "#000000" : (green?.[1] ?? "#6f9f4a");
+  // The tennis club's grass is kept mown, whatever the field round it is.
+  ctx.fillStyle = lawn;
+  fill(TENNIS_CLUB.grounds);
+
   // ---- coat three: what the map has outlines for --------------------------
   const {areas} = map;
   const trace = (i: number): void => {
@@ -709,6 +723,15 @@ function paintGround(
     ctx.moveTo(px(ax), pz(az));
     ctx.lineTo(px(bx), pz(bz));
     ctx.stroke();
+  }
+
+  // But for two lawns that are nearly all edge.
+  ctx.fillStyle = lawn;
+  SCILLY.lawns.forEach(fill);
+  // And the courts are hard, so that no grass comes up through them.
+  if (made) {
+    ctx.fillStyle = "#30ff00";
+    penCorners().forEach(fill);
   }
 
   if (made) {

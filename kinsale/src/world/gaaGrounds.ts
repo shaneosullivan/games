@@ -21,7 +21,7 @@ import {pipe} from "./steps";
 /** Metres each coat stands above the one below: see world/school.ts. */
 const COAT = 0.05;
 
-interface Plot {
+export interface Plot {
   /** Its middle, the way its long side runs, and half its sizes. */
   at: readonly [number, number];
   run: readonly [number, number];
@@ -29,7 +29,7 @@ interface Plot {
 }
 
 /** How far outside a plot a spot is, or how far in as a minus. */
-function outside(p: Plot, x: number, z: number): number {
+export function outside(p: Plot, x: number, z: number): number {
   const dx = x - p.at[0];
   const dz = z - p.at[1];
   const u = Math.abs(dx * p.run[0] + dz * p.run[1]) - p.half[0];
@@ -46,15 +46,35 @@ const plots = (): Array<Plot> => [
 
 /** Each pitch is cut level into the hill, with a bank down to the next. */
 export function levelGaa(map: MapData): void {
+  levelPlots(map, plots(), GAA, heights => {
+    // The clubhouse is on a level with the pitch it looks out over.
+    heights[heights.length - 1] = heights[0];
+    heights[heights.length - 2] = heights[0] - GAA.park.down;
+  });
+}
+
+/** Cuts each plot level, at the average height of the ground in it unless
+ *  `settle` has something to say about that, with a bank round it. */
+export function levelPlots(
+  map: MapData,
+  all: ReadonlyArray<Plot>,
+  about: {
+    middle: readonly [number, number];
+    reach: number;
+    level: number;
+    bank: number;
+  },
+  settle?: (heights: Array<number>) => void,
+): void {
+  const {middle, reach, level, bank} = about;
   const g = map.ground;
-  const all = plots();
   const sums = all.map(() => [0, 0]);
   const near: Array<{n: number; off: Array<number>}> = [];
   for (let j = 0; j < g.height; j++) {
     for (let i = 0; i < g.width; i++) {
       const x = g.x0 + i * g.cell;
       const z = g.z0 + j * g.cell;
-      if (Math.hypot(x - GAA.middle[0], z - GAA.middle[1]) > GAA.reach) {
+      if (Math.hypot(x - middle[0], z - middle[1]) > reach) {
         continue;
       }
       const n = j * g.width + i;
@@ -65,21 +85,18 @@ export function levelGaa(map: MapData): void {
           sums[k][1]++;
         }
       });
-      if (Math.min(...off) < GAA.level + GAA.bank) {
+      if (Math.min(...off) < level + bank) {
         near.push({n, off});
       }
     }
   }
   const heights = sums.map(([sum, count]) => sum / Math.max(1, count));
-  // The clubhouse is on a level with the pitch it looks out over.
-  heights[all.length - 1] = heights[0];
-  heights[all.length - 2] = heights[0] - GAA.park.down;
+  settle?.(heights);
   for (const {n, off} of near) {
     let pull = 0;
     let sum = 0;
     off.forEach((d, k) => {
-      const w =
-        1 - THREE.MathUtils.smoothstep(d, GAA.level, GAA.level + GAA.bank);
+      const w = 1 - THREE.MathUtils.smoothstep(d, level, level + bank);
       // Squared, so that between two the nearer has nearly all the say.
       pull += w * w;
       sum += w * w * heights[k];

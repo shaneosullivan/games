@@ -276,6 +276,10 @@ export const FLY = {
   climb: 9,
   /** Radians a pixel of drag. */
   look: 0.0042,
+  /** Dragging with Shift held goes over the ground as if it were seen at no
+   *  flatter a slant than this (the sine of it), or from low down one flick
+   *  of the mouse would cross the harbour. */
+  panSlant: 0.35,
   /** Pinching brings whatever is between the fingers nearer by as much as
    *  they part. It is taken to be no nearer or further than this, metres: so
    *  you slow to a stop in front of a thing, and the sky can be pinched too. */
@@ -514,6 +518,10 @@ export const ROADS = {
    *  least it clears the tide anywhere. */
   bridgeRise: 2.5,
   bridgeClearance: 5.5,
+  /** A causeway: a road on a bank of stone across the water, with a wall down
+   *  each side. How far over the tide it is, half its width between the walls,
+   *  and how long it takes to narrow to that from the road at each end. */
+  causeway: {clear: 2.7, half: 2.7, taper: 14, wall: 0.95, thick: 0.4},
   /** Levelling the ground for the roads (world/grading.ts). Kinds from this
    *  one on — footpaths and steps — take the hill as they find it. */
   gradeBelowKind: 6,
@@ -738,6 +746,267 @@ export const CHAIRMANS_LANE = {
     yellow: 0xf0bf2c,
   },
 };
+
+/** The Spaniard: world/spaniard.ts. Its High Road front is off the map, left
+ *  and right for somebody looking at it; the rest is metres along that from
+ *  the painted end, back from it, and up from its doorsteps. */
+export const SPANIARD = {
+  left: [381, 98.1] as const,
+  right: [415.3, 70.8] as const,
+  yellow: 0xf2c21c,
+  slates: 0x35302f,
+  red: 0xc62a26,
+  /** Where the tall old house ends, where the roof steps, and the far end. */
+  main: 18.5,
+  mid: 30,
+  end: 43.8,
+  deep: 6.4,
+  eave: 4.75,
+  ridge: 7.2,
+  lowEave: 2.75,
+  lowRidge: 5,
+  above: [2, 5.3, 10, 13.2, 16.1],
+  below: [2, 5, 10, 16.1],
+  doors: [6.9, 13],
+  tables: [1.8, 4.2, 9.2, 11.4, 15.6],
+  /** The raised walk along the Low Road, behind railings on a stone wall. */
+  terrace: {from: 1.5, to: 30, out: 9.1, top: -0.75},
+};
+
+/** Kinsale Tennis Club, and the rugby pitches next door: world/tennisClub.ts.
+ *  A pen is its middle, the way its courts run, and half its sizes: along
+ *  them, and across. */
+export const TENNIS_CLUB = {
+  middle: [2070, -280] as const,
+  reach: 110,
+  /** Level this far past each pen, and then a bank this wide. */
+  level: 3,
+  bank: 6,
+  /** The club's own ground: mown, and nothing growing wild on it. */
+  grounds: [
+    [1990, -231],
+    [2027.5, -278],
+    [2088, -343],
+    [2113, -368],
+    [2146, -339],
+    [2106, -277],
+    [2086, -287],
+    [2060, -240],
+    [2052, -215],
+    [2020, -205],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** `courts` are how far across the pen each one's middle is; `gate` and
+   *  `windy` which side has the gate and which the wind cloth, and `lights`
+   *  where the masts are: along, and which side. */
+  pens: [
+    {
+      at: [2026.9, -244.65],
+      run: [-0.577, 0.817],
+      half: [17.6, 14.4],
+      courts: [-6.9, 6.9],
+      gate: 0,
+      windy: 2,
+      poles: true,
+      small: false,
+      lights: [
+        [-10, -1],
+        [10, -1],
+        [-10, 1],
+        [10, 1],
+      ],
+    },
+    {
+      at: [2048.35, -277.95],
+      run: [-0.585, 0.811],
+      half: [15.9, 8.6],
+      courts: [0],
+      gate: 0,
+      windy: 2,
+      poles: false,
+      small: false,
+      lights: [
+        [-9, -1],
+        [9, -1],
+        [-9, 1],
+        [9, 1],
+      ],
+    },
+    {
+      at: [2063.35, -297.7],
+      run: [-0.597, 0.803],
+      half: [8.6, 5],
+      courts: [0],
+      gate: 0,
+      windy: 2,
+      poles: false,
+      small: true,
+      lights: [
+        [0, -1],
+        [0, 1],
+      ],
+    },
+    {
+      at: [2111.85, -329],
+      run: [0.689, -0.723],
+      half: [16.6, 15.7],
+      courts: [-7.6, 7.6],
+      gate: 3,
+      windy: 0,
+      poles: false,
+      small: false,
+      lights: [
+        [-10, -1],
+        [0, -1],
+        [10, -1],
+        [-10, 1],
+        [0, 1],
+        [10, 1],
+      ],
+    },
+  ] as ReadonlyArray<{
+    at: readonly [number, number];
+    run: readonly [number, number];
+    half: readonly [number, number];
+    courts: ReadonlyArray<number>;
+    gate: number;
+    windy: number;
+    poles: boolean;
+    small: boolean;
+    lights: ReadonlyArray<readonly [number, number]>;
+  }>,
+  court: 0x2a62b8,
+  surround: 0xb5523a,
+  cloth: 0x24402f,
+  /** The size of a court is the rules': the lines, and how far the net is
+   *  from the service line. The blue goes on past the lines a little. */
+  full: {long: 23.77, wide: 10.97, singles: 8.23, service: 6.4},
+  small: {long: 14, wide: 8, singles: 6, service: 4},
+  line: 0.08,
+  apron: [0.5, 0.35] as const,
+  fence: {tall: 2.75, post: 3, color: 0x1f3a2c},
+  mast: 8,
+  /** Which side of the last pen the golden cypresses are. */
+  cypresses: -1,
+  clubhouse: [
+    [2060.2, -269.2],
+    [2068.8, -263.3],
+    [2061.2, -252.2],
+    [2052.5, -258.1],
+  ] as ReadonlyArray<readonly [number, number]>,
+  board: {at: [2019, -221.5] as const, look: [2022.4, -219.2] as const},
+  stone: [2024.5, -219.6] as const,
+  rugby: [
+    [
+      [2088.8, -280.5],
+      [2170.7, -222.8],
+      [2131.1, -167],
+      [2049.2, -224.6],
+    ],
+    [
+      [2145.2, -329.1],
+      [2223.8, -271.8],
+      [2189.4, -224.8],
+      [2110.7, -282.1],
+    ],
+    [
+      [2190.1, -400],
+      [2275.2, -339.7],
+      [2239.4, -289.5],
+      [2154.3, -349.7],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+};
+
+/** The White House's back door and the shed by it, at the bottom of Chairman's
+ *  Lane: world/whiteHouseYard.ts. */
+export const WHITE_HOUSE_YARD = {
+  shedLeft: [-63.8, -124.8] as const,
+  shedRight: [-67.9, -117.2] as const,
+  wallEnd: [-72.7, -106] as const,
+  /** Where the next range up the lane begins. */
+  gap: [-62.3, -126.8] as const,
+  shed: {
+    deep: 17,
+    eave: 3.8,
+    ridge: 6.3,
+    /** How wide a sheet of tin is, and how many have been replaced. */
+    sheet: 0.95,
+    newer: 0.14,
+  },
+  rust: 0x6e3524,
+  red: 0xa8202c,
+  /** The middle of the door, along the wall from the shed; how wide the red
+   *  front round it is; and how high the wall. */
+  door: 5.7,
+  front: 4.2,
+  wallTop: 3.75,
+};
+
+/** The houses of Scilly that are built by hand: world/scilly.ts. Each is its
+ *  front, left and right for somebody looking at it, off the map, and how far
+ *  back it goes, metres. */
+export const SCILLY = {
+  /** The terrace of five, from the water. Its gardens are a storey under the
+   *  lane: three floors to the sea, and two to the lane. */
+  terrace: {
+    left: [495.8, 141.9],
+    right: [521.5, 123.7],
+    deep: 8.75,
+    foot: 1.65,
+    lane: 2.6,
+    eave: 7.85,
+    rise: 2.9,
+    slates: 0x746c80,
+    /** The paint on the lane side, from the blue one up. */
+    paint: [0x1f3f9c, 0xecdc92, 0x57544f, 0xd9786a, 0xd9d0ae],
+    doors: [0xe08a2c, 0x22304a, 0x2a2c30, 0x2a2c30, 0x3a4a3c],
+    /** The jetty off the end of the gardens, on scaffold poles. */
+    jetty: {from: 9, to: 25, wide: 3.2},
+  },
+  laneHouse: {left: [487.8, 127.7], right: [499.3, 120.9], deep: 7.9},
+  tinStore: {left: [499.3, 120.9], right: [513.2, 112.5], deep: 7.1},
+  ardNaLir: {left: [325, 136.8], right: [330.8, 145.3], foot: 4.2},
+  kipper: {left: [325.3, 200.9], right: [328.5, 218.9], deep: 10, foot: 2.75},
+  harbourBar: {left: [316.5, 187.8], right: [325.3, 186.7], deep: 10.8},
+  clapboard: {left: [301.6, 192.2], right: [315.5, 191.2], deep: 13},
+  corafinne: {left: [456.9, 121.1], right: [472.4, 113.4], foot: 4.95},
+  oceanbreeze: {left: [486.3, 56.4], right: [494.5, 50], foot: 16.1},
+  orangeRow: {left: [383.1, 104.7], right: [372.2, 115.3], deep: 6.7},
+  store: {left: [255.2, 130.5], right: [262.1, 164.9], deep: 7.5},
+  boathouse: {left: [246.6, 164.4], right: [242.7, 177.1], deep: 9},
+  brickHouse: {left: [239.7, 188.3], right: [245.9, 202.6], deep: 7.5},
+  raffeen: {left: [270.7, 193.5], right: [271.9, 207.9]},
+  /** The lawns on the two arms of the dock. The quays pave everything this
+   *  near the water, and these are painted back over them. */
+  lawns: [
+    [
+      [227.4, 141],
+      [244.3, 137.2],
+      [246.3, 147.2],
+      [229, 151.6],
+    ],
+    [
+      [231, 164.2],
+      [245.4, 163.2],
+      [241.8, 177.6],
+      [232.6, 176.4],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  /** The clipped hedges round the two lawns either side of the dock. */
+  hedges: [
+    [
+      [244, 137.5],
+      [227.6, 141.2],
+      [229, 151.8],
+    ],
+    [
+      [245, 163.2],
+      [231, 164.4],
+      [232.4, 176.4],
+      [241.6, 177.8],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+} as const;
 
 /** Where the fronts of the big buildings in the town begin and end, left and
  *  right for somebody looking at them, off the map: world/desmondCastle.ts,
@@ -3058,6 +3327,8 @@ export const ROADSIDE = {
     // The Town Pier and its slip: concrete, setts and railings.
     [318, 476, 48],
     [288, 440, 30],
+    // The tennis club and the rugby club, which share a drive.
+    [2060, -258, 92],
   ] as ReadonlyArray<readonly [number, number, number]>,
   offWall: 3.2,
   offDrive: 3,
