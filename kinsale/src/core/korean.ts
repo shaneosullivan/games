@@ -12,6 +12,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "James Fort": "제임스 요새",
   "The Dock": "독 해변",
   "The Bridge": "다리",
+  Places: "장소",
   Up: "위로",
   Down: "아래로",
   "Building the town…": "마을을 짓는 중…",

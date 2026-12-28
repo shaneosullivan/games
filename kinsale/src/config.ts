@@ -233,6 +233,13 @@ export const FLY = {
   climb: 9,
   /** Radians a pixel of drag. */
   look: 0.0042,
+  /** Pinching brings whatever is between the fingers nearer by as much as
+   *  they part. It is taken to be no nearer or further than this, metres: so
+   *  you slow to a stop in front of a thing, and the sky can be pinched too. */
+  pinchNearest: 6,
+  pinchFurthest: 500,
+  /** The same for a laptop's touchpad, for each notch it reports. */
+  pinchPad: 0.01,
   /** Never closer to the ground than a person's eyes. */
   eyeHeight: 1.7,
   ceiling: 1800,

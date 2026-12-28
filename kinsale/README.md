@@ -6,8 +6,9 @@ blockhouse, the Dock beach and the bridge over the Bandon. About 5 km square in
 full detail, with the hills beyond it out to the horizon.
 
 This is the first step of a Kinsale game — the place itself. For now you fly
-round it: the stick moves, a drag turns your head, ▲ and ▼ go up and down, and
-the buttons along the top jump to the sights.
+round it: the stick moves, a drag anywhere off it turns your head, a pinch goes
+nearer or further, ▲ and ▼ go up and down, and the buttons along the top jump to
+the sights. On a phone those are behind the pin in the corner.
 
 ```bash
 npm --prefix kinsale run dev     # look at it

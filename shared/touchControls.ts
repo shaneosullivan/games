@@ -17,6 +17,9 @@
  * the screen moves the knob, measured from wherever the thumb went down. A
  * visible stick you are also required to hit would be worse than an
  * invisible one.
+ *
+ * Unless the rest of the glass is wanted for something else, as it is where a
+ * drag turns your head: then `onlyInside` keeps the stick to its own ring.
  */
 
 /** What a flight or walk model needs from a stick, without the stick. */
@@ -38,12 +41,17 @@ export interface JoystickOptions {
    *  it, so that turning round works at once instead of only after coming all
    *  the way back. */
   trails?: boolean;
+  /** Only a thumb that lands on the ring moves it, and the knob goes to the
+   *  thumb. For an `always` stick. */
+  onlyInside?: boolean;
 }
 
 /** How far the knob travels for a full push, and how much of the middle is
  *  nothing. A thumb resting on glass is never quite still. */
 const RADIUS = 68;
 const DEADZONE = 0.08;
+/** How much bigger than it looks a ring is to hit, where it has to be. */
+const GENEROUS = 1.2;
 
 export class Joystick {
   /** -1..1, screen axes. y is positive downward. */
@@ -74,6 +82,7 @@ export class Joystick {
   private readonly radius: number;
   private readonly always: boolean;
   private readonly trails: boolean;
+  private readonly onlyInside: boolean;
   private readonly root: HTMLDivElement;
   private readonly knob: HTMLDivElement;
 
@@ -82,6 +91,7 @@ export class Joystick {
     this.radius = options.radius ?? RADIUS;
     this.always = options.shows === "always";
     this.trails = options.trails ?? false;
+    this.onlyInside = options.onlyInside ?? false;
 
     this.root = document.createElement("div");
     this.root.className = this.always
@@ -118,9 +128,20 @@ export class Joystick {
     this.root.style.display = visible ? "" : "none";
   }
 
-  private inZone(x: number, y: number): boolean {
+  /** The middle of the ring. The root is a point, with the ring round it. */
+  private middle(): {x: number; y: number} {
+    const {left, top} = this.root.getBoundingClientRect();
+    return {x: left, y: top};
+  }
+
+  /** Whether a finger coming down here would be the stick's. */
+  inZone(x: number, y: number): boolean {
     if (this.anywhere) {
       return true;
+    }
+    if (this.onlyInside) {
+      const at = this.middle();
+      return Math.hypot(x - at.x, y - at.y) < this.radius * GENEROUS;
     }
     return x < window.innerWidth * 0.55 && y > window.innerHeight * 0.3;
   }
@@ -147,6 +168,12 @@ export class Joystick {
     }
     this.root.classList.add("active");
     this.setKnob(0, 0);
+    if (this.onlyInside) {
+      const at = this.middle();
+      this.baseX = at.x;
+      this.baseY = at.y;
+      this.onMove(e);
+    }
   };
 
   private onMove = (e: PointerEvent): void => {

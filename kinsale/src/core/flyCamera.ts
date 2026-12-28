@@ -6,7 +6,8 @@ import type {StickInput} from "../../../shared/touchControls";
  * Looking round the town: a camera you fly like a small, patient drone.
  *
  * The stick moves it over the ground the way it is facing, a drag anywhere
- * else turns its head, and two buttons take it up and down. It goes faster
+ * else turns its head, a pinch goes nearer or further, and two buttons take it
+ * up and down. It goes faster
  * the higher it is, so that a walk along the quay and a sweep out to the
  * forts are both a few seconds on the stick.
  */
@@ -20,9 +21,11 @@ export class FlyCamera {
 
   private readonly velocity = new THREE.Vector3();
   private readonly held = new Set<string>();
-  private dragId: number | null = null;
-  private lastX = 0;
-  private lastY = 0;
+  /** The fingers on the glass and not on the stick, in the order they came:
+   *  one turns the head, and two pinch. */
+  private readonly fingers = new Map<number, {x: number; y: number}>();
+  /** While pinching: the way to what is between the fingers, and how far. */
+  private pinch: {ray: THREE.Vector3; far: number} | null = null;
   private roll = 0;
   /** The touch that is down, if it might yet be a tap; and the last tap. */
   private pressed: {id: number; x: number; y: number} | null = null;
@@ -43,7 +46,9 @@ export class FlyCamera {
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
-    private readonly stick: StickInput,
+    private readonly stick: StickInput & {
+      inZone(x: number, y: number): boolean;
+    },
     private readonly groundAt: (x: number, z: number) => number,
     surface: HTMLElement,
   ) {
@@ -55,11 +60,21 @@ export class FlyCamera {
     window.addEventListener("keyup", e =>
       this.held.delete(e.key.toLowerCase()),
     );
-    // A zoom for a mouse; on glass the buttons do the same job.
+    // Safari would otherwise zoom the page as well.
+    document.addEventListener("gesturestart", e => e.preventDefault());
+    // A zoom for a mouse. A pinch on a touchpad comes as one of these too,
+    // with the control key said to be down.
     surface.addEventListener(
       "wheel",
       e => {
         e.preventDefault();
+        if (e.ctrlKey) {
+          this.swoop = null;
+          this.pinch = this.startPinch(e.clientX, e.clientY);
+          this.zoom(Math.exp(-e.deltaY * FLY.pinchPad));
+          this.pinch = null;
+          return;
+        }
         const forward = this.forward(new THREE.Vector3());
         this.position.addScaledVector(
           forward,
@@ -165,11 +180,7 @@ export class FlyCamera {
       this.lastTap = null;
       this.stopping = e.pointerId;
     }
-    // The left of the glass, low down, is the stick's. A drag that starts
-    // anywhere else turns the head. (The numbers are the stick's own.)
-    const sticks =
-      e.clientX < window.innerWidth * 0.55 &&
-      e.clientY > window.innerHeight * 0.3;
+    const sticks = this.stick.inZone(e.clientX, e.clientY);
     // A mouse has no thumb on the stick: it can double-click anywhere.
     if (
       this.stopping !== e.pointerId &&
@@ -177,31 +188,69 @@ export class FlyCamera {
     ) {
       this.pressed = {id: e.pointerId, x: e.clientX, y: e.clientY};
     }
-    if (this.dragId !== null || sticks) {
+    if (sticks || this.fingers.size >= 2) {
       return;
     }
-    this.dragId = e.pointerId;
-    this.lastX = e.clientX;
-    this.lastY = e.clientY;
+    this.fingers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (this.fingers.size === 2) {
+      const [a, b] = [...this.fingers.values()];
+      this.pinch = this.startPinch((a.x + b.x) / 2, (a.y + b.y) / 2);
+      // Neither of them is a tap now.
+      this.pressed = this.lastTap = null;
+    }
   };
 
-  private onMove = (e: PointerEvent): void => {
-    if (e.pointerId !== this.dragId) {
+  private apart(): number {
+    const [a, b] = [...this.fingers.values()];
+    return Math.max(20, Math.hypot(a.x - b.x, a.y - b.y));
+  }
+
+  private startPinch(x: number, y: number): {ray: THREE.Vector3; far: number} {
+    const ray = this.rayAt(x, y);
+    const far = this.groundAlong(ray) ?? FLY.pinchFurthest;
+    return {
+      ray,
+      far: THREE.MathUtils.clamp(far, FLY.pinchNearest, FLY.pinchFurthest),
+    };
+  }
+
+  /** Go towards what is being pinched until it looks `by` times as big. */
+  private zoom(by: number): void {
+    if (!this.pinch) {
       return;
     }
-    this.yaw -= (e.clientX - this.lastX) * FLY.look;
+    const {ray, far} = this.pinch;
+    const next = Math.max(FLY.pinchNearest, far / by);
+    this.position.addScaledVector(ray, far - next);
+    this.pinch.far = next;
+  }
+
+  private onMove = (e: PointerEvent): void => {
+    const finger = this.fingers.get(e.pointerId);
+    if (!finger) {
+      return;
+    }
+    if (this.pinch) {
+      const before = this.apart();
+      finger.x = e.clientX;
+      finger.y = e.clientY;
+      this.zoom(this.apart() / before);
+      return;
+    }
+    this.yaw -= (e.clientX - finger.x) * FLY.look;
     this.pitch = THREE.MathUtils.clamp(
-      this.pitch - (e.clientY - this.lastY) * FLY.look,
+      this.pitch - (e.clientY - finger.y) * FLY.look,
       -1.45,
       1.2,
     );
-    this.lastX = e.clientX;
-    this.lastY = e.clientY;
+    finger.x = e.clientX;
+    finger.y = e.clientY;
   };
 
   private onUp = (e: PointerEvent): void => {
-    if (e.pointerId === this.dragId) {
-      this.dragId = null;
+    if (this.fingers.delete(e.pointerId)) {
+      // Whichever is left goes back to turning the head.
+      this.pinch = null;
     }
     if (e.pointerId === this.stopping) {
       this.stopping = null;
@@ -228,9 +277,9 @@ export class FlyCamera {
     }
   };
 
-  /** Fly to whatever ground is under a spot on the glass. */
-  private flyToScreen(clientX: number, clientY: number): void {
-    const ray = new THREE.Vector3(
+  /** The way out from the eye through a spot on the glass. */
+  private rayAt(clientX: number, clientY: number): THREE.Vector3 {
+    return new THREE.Vector3(
       (clientX / window.innerWidth) * 2 - 1,
       1 - (clientY / window.innerHeight) * 2,
       0.5,
@@ -238,21 +287,30 @@ export class FlyCamera {
       .unproject(this.camera)
       .sub(this.camera.position)
       .normalize();
+  }
+
+  /** How far off the ground is that way, or null for the sky. */
+  private groundAlong(ray: THREE.Vector3): number | null {
     // Walk out along the line of sight to where it goes into the ground,
     // or the sea. Longer steps further out, where a miss matters less.
     const at = this.position.clone();
-    let reached = false;
     for (let far = 2; far < 9000; far += Math.max(1.5, far * 0.02)) {
       at.copy(this.position).addScaledVector(ray, far);
       if (at.y <= Math.max(0, this.groundAt(at.x, at.z))) {
-        reached = true;
-        break;
+        return far;
       }
     }
-    if (!reached) {
-      // The sky.
+    return null;
+  }
+
+  /** Fly to whatever ground is under a spot on the glass. */
+  private flyToScreen(clientX: number, clientY: number): void {
+    const ray = this.rayAt(clientX, clientY);
+    const far = this.groundAlong(ray);
+    if (far === null) {
       return;
     }
+    const at = this.position.clone().addScaledVector(ray, far);
     at.y = Math.max(0, this.groundAt(at.x, at.z));
     this.flyTo(at);
   }

@@ -261,7 +261,11 @@ async function start(): Promise<void> {
   scene.add(grass.mesh);
   scene.add(water.mesh);
 
-  const stick = new Joystick(app, {shows: "always", side: "left"});
+  const stick = new Joystick(app, {
+    shows: "always",
+    side: "left",
+    onlyInside: true,
+  });
   fly = new FlyCamera(
     camera,
     stick,

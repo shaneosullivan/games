@@ -3,6 +3,20 @@ import {t} from "../core/words";
 
 // What is on the glass besides the town: a row of places to jump to, two
 // buttons for up and down, and the credit the map data asks for.
+//
+// On a phone the places would cover half the view, so there they are put away
+// behind one button in the corner, and spring out of it when it is pressed.
+
+/** A phone, whichever way up it is held. */
+const PHONE = "(max-width: 600px), (max-height: 480px)";
+/** Milliseconds between one place setting off and the next. */
+const STAGGER = 28;
+
+/** A pin on a map. */
+const PIN = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+  <path fill="currentColor" fill-rule="evenodd" d="M12 2a7.5 7.5 0 0 0-7.5 7.5
+  C4.5 15 12 22 12 22s7.5-7 7.5-12.5A7.5 7.5 0 0 0 12 2Zm0 4.7a2.8 2.8 0 1 1 0
+  5.6 2.8 2.8 0 0 1 0-5.6Z"/></svg>`;
 
 const CSS = `
 .k-hud { position: absolute; inset: 0; pointer-events: none;
@@ -14,6 +28,37 @@ const CSS = `
   border: 2px solid rgba(255,255,255,0.55); background: rgba(20,40,60,0.42);
   border-radius: 999px; padding: 12px 18px;
   -webkit-tap-highlight-color: transparent; touch-action: none; }
+.k-hud .k-toggle { display: none; }
+@media ${PHONE} {
+  .k-hud .k-toggle { display: grid; place-items: center; position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    width: 52px; height: 52px; padding: 0; }
+  .k-toggle svg { transition: transform 380ms cubic-bezier(0.34,1.7,0.5,1); }
+  .k-toggle[aria-expanded="true"] svg { transform: scale(1.18) rotate(-14deg); }
+  .k-places { top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+    justify-content: flex-start;
+    padding: 0 max(12px, env(safe-area-inset-right)) 0
+      max(12px, env(safe-area-inset-left)); }
+  /* Shut, each sits shrunk to nothing on the pin; --dx and --dy are the way
+     there from its own place. The curve runs past the end and comes back. */
+  .k-places button { opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.1);
+    transition: transform 200ms ease-in, opacity 160ms ease-in 40ms,
+      visibility 0s 200ms; }
+  .k-places.open button { opacity: 1; visibility: visible;
+    pointer-events: auto; transform: none;
+    transition: transform 480ms cubic-bezier(0.34,1.56,0.64,1) var(--wait, 0ms),
+      opacity 140ms ease-out var(--wait, 0ms), visibility 0s; }
+}
+/* Sideways there is no height to spare, but there is room beside the pin. */
+@media (max-height: 480px) {
+  .k-places { top: max(12px, env(safe-area-inset-top));
+    padding-left: calc(max(12px, env(safe-area-inset-left)) + 62px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-hud .k-places button, .k-hud .k-toggle svg { transition: none !important; }
+}
 .k-hud button:active, .k-hud button.held { background: rgba(255,255,255,0.35); }
 .k-lift { position: absolute; right: max(18px, env(safe-area-inset-right));
   bottom: max(26px, env(safe-area-inset-bottom)); display: flex;
@@ -50,6 +95,32 @@ export function buildHud(
 
   const places = document.createElement("div");
   places.className = "k-places";
+  const toggle = document.createElement("button");
+  toggle.className = "k-toggle ui-interactive";
+  toggle.innerHTML = PIN;
+  toggle.setAttribute("aria-label", t("Places"));
+  const show = (open: boolean): void => {
+    // Measured each time: turning the phone round lays them out afresh.
+    const pin = toggle.getBoundingClientRect();
+    const home = places.getBoundingClientRect();
+    [...places.children].forEach((child, i) => {
+      const {style, offsetLeft, offsetTop, offsetWidth, offsetHeight} =
+        child as HTMLElement;
+      const x = home.left + offsetLeft + offsetWidth / 2;
+      const y = home.top + offsetTop + offsetHeight / 2;
+      style.setProperty("--dx", `${pin.left + pin.width / 2 - x}px`);
+      style.setProperty("--dy", `${pin.top + pin.height / 2 - y}px`);
+      style.setProperty("--wait", `${i * STAGGER}ms`);
+    });
+    // So that they set off from the pin, and not from where they last were.
+    void places.offsetWidth;
+    places.classList.toggle("open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+  toggle.addEventListener("pointerdown", e => {
+    e.stopPropagation();
+    show(!places.classList.contains("open"));
+  });
   for (const place of PLACES) {
     const button = document.createElement("button");
     // The stick leaves alone anything marked as a control of its own.
@@ -58,6 +129,7 @@ export function buildHud(
     button.addEventListener("pointerdown", e => {
       e.stopPropagation();
       goTo(place);
+      show(false);
     });
     places.appendChild(button);
   }
@@ -97,8 +169,9 @@ export function buildHud(
   loading.className = "k-loading";
   loading.textContent = t("Building the town…");
 
-  root.append(places, lift, credit, loading);
+  root.append(places, toggle, lift, credit, loading);
   host.appendChild(root);
+  show(false);
   return {
     ready() {
       loading.classList.add("gone");
