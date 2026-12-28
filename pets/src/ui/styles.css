@@ -168,6 +168,39 @@ canvas {
   height: var(--big);
 }
 
+/* The treats, hanging down from their button. */
+.jar {
+  position: relative;
+}
+
+.larder {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 18px);
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 66px);
+  gap: 4px;
+  padding: 8px;
+  border-radius: 24px;
+  background: var(--purple);
+  box-shadow: 6px 8px 0 rgb(0 60 110 / 30%);
+}
+
+.ui .treat {
+  width: 66px;
+  height: 66px;
+  padding: 9px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  transition: transform 0.12s;
+}
+
+.ui .treat:active {
+  background: var(--deep);
+  transform: scale(0.9);
+}
+
 /* The board of tools. */
 .panel {
   --w: clamp(176px, 22vw, 290px);
@@ -561,7 +594,7 @@ canvas {
   position: absolute;
   top: max(20px, env(safe-area-inset-top));
   /* Between the buttons in one corner and those in the other. */
-  left: 396px;
+  left: 470px;
   right: 96px;
   width: fit-content;
   margin: 0 auto;
@@ -1164,7 +1197,7 @@ canvas {
   }
 
   .say {
-    left: 312px;
+    left: 370px;
     right: 82px;
   }
 
@@ -1216,9 +1249,14 @@ canvas {
     width: 280px;
   }
 
+  /* Its button is the second one along. */
+  .larder {
+    left: -20px;
+  }
+
   .say {
-    top: calc(max(14px, env(safe-area-inset-top)) + 78px);
-    left: 84px;
+    top: calc(max(14px, env(safe-area-inset-top)) + 152px);
+    left: 20px;
     right: 90px;
     padding: 10px 16px;
   }

@@ -42,6 +42,9 @@ gallery in the repo root.
 - **Bubble bath** can be poured on the dog or straight into the water.
 - **The brush** catches the hair and pulls it, until it slips out and springs
   back.
+- **Treats** are behind the biscuit button: six of them, all things a real dog
+  may have. Tap one and it is thrown, caught and crunched up, and the dog jumps
+  for joy. Nobody has to: a dog here is never hungry.
 - **Tap a thing to wear** and it goes on where it belongs. **Drag it** and it
   goes wherever you drop it: a crown on a tail, a collar round a leg. Drag it
   off the dog to take it off. The dots change its colour.
@@ -111,6 +114,7 @@ src/
   shop/shop.ts       the building, inside and out
   shop/bucket.ts     the bucket, and what comes out of it
   shop/suds.ts       the foam on the bath
+  shop/treats.ts     things to eat, and the eating of them
   share/             sharing a dog: see below
   ui/                the purple board, its paper-cut icons and the stylesheet
   core/              sounds, the tune, the writing, the photograph album, and the zoom lock

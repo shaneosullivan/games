@@ -274,3 +274,33 @@ export const GLYPH = {
     `<path fill="#fff" d="M10 32h18l8-12h28l8 12h18v50H10z"/><circle cx="50" cy="56" r="17" fill="#a800b5"/><circle cx="50" cy="56" r="9" fill="#fff"/>`,
   ),
 };
+
+/** Things to eat. */
+export const TREAT_ICONS = {
+  biscuit: svg(`<g transform="rotate(-24 50 50)">
+    <g fill="#e8b068"><circle cx="22" cy="40" r="14"/><circle cx="22" cy="60" r="14"/><circle cx="78" cy="40" r="14"/><circle cx="78" cy="60" r="14"/><path d="M22 38h56v24H22z"/></g>
+    <path fill="#c98b41" d="M22 54h56a14 14 0 1 1-13 12H35a14 14 0 1 1-13-12z"/>
+    <g fill="#9c6227"><circle cx="38" cy="47" r="2.6"/><circle cx="50" cy="47" r="2.6"/><circle cx="62" cy="47" r="2.6"/></g></g>`),
+  sausage: svg(`
+    <path d="M20 40c12 30 48 30 60 0" fill="none" stroke="#c4532f" stroke-width="25" stroke-linecap="round"/>
+    <path d="M22 50c14 24 44 24 57-1" fill="none" stroke="#9c3c1d" stroke-width="9" stroke-linecap="round"/>
+    <path d="M32 47l6 7M47 52v9M62 53l6-7" stroke="#ffb27d" stroke-width="4" stroke-linecap="round"/>`),
+  carrot: svg(`<g transform="rotate(38 50 50)">
+    <path fill="#4fae3c" d="M48 30C34 20 36 8 40 4c4 6 6 8 8 12 0-8 2-12 4-15 3 5 4 9 3 15 3-4 6-6 10-8 1 8-3 16-11 22z"/>
+    <path fill="#ff8a1f" d="M34 38c0-14 32-14 32 0 0 20-10 46-16 58-6-12-16-38-16-58z"/>
+    <path fill="#e0700c" d="M52 27c8 1 14 4 14 11 0 20-10 46-16 58 4-20 8-46 2-69z"/>
+    <path d="M36 46h11M55 58h8M42 68h8" stroke="#c95f05" stroke-width="3" stroke-linecap="round"/></g>`),
+  cheese: svg(`
+    <path fill="#ffe07a" d="M8 48L72 18c12 4 20 14 20 30z"/><path fill="#ffc62e" d="M8 48h84v32H8z"/>
+    <g fill="#e0a21c"><circle cx="30" cy="64" r="7"/><circle cx="58" cy="70" r="5"/><circle cx="74" cy="58" r="6"/><ellipse cx="66" cy="36" rx="7" ry="4"/></g>`),
+  apple: svg(`
+    <path fill="#e5222e" d="M50 32c10-9 36-6 36 20 0 22-16 40-26 40-4 0-6-2-10-2s-6 2-10 2c-10 0-26-18-26-40 0-26 26-29 36-20z"/>
+    <path fill="#c01722" d="M70 27c10 3 16 11 16 25 0 22-16 40-26 40-4 0-6-2-10-2 22-6 34-36 20-63z"/>
+    <path d="M50 32c0-10 2-16 6-22" stroke="#6b4323" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path fill="#4fae3c" d="M56 20c6-12 18-14 26-10-4 10-14 16-26 10z"/>`),
+  pupcake: svg(`
+    <path fill="#5cc4e8" d="M22 56h56l-9 36H31z"/><path fill="#3aa3c9" d="M56 56h22l-9 36H54zM34 56h7l3 36h-7z"/>
+    <path fill="#ff9cc1" d="M18 58c-6-12 4-20 12-20 0-14 12-20 20-20s20 6 20 20c8 0 18 8 12 20z"/>
+    <path fill="#f27aa8" d="M62 21c5 3 8 9 8 17 8 0 18 8 12 20H58c12-8 12-24 4-37z"/>
+    <g fill="#e8b068"><circle cx="38" cy="14" r="6"/><circle cx="38" cy="22" r="6"/><circle cx="62" cy="14" r="6"/><circle cx="62" cy="22" r="6"/><path d="M38 13h24v10H38z"/></g>`),
+} as const;
