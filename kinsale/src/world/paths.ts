@@ -1,11 +1,14 @@
 import {PATHS} from "../config";
 import {ringDistance} from "./ring";
 import {BUILDING_KINDS, MapData, ROAD, Shapes} from "./mapData";
+import {packRows, unpackRows} from "./pack";
 
 /** The way from a road to somebody's front door. */
 export interface DoorPath {
   /** Which building it is for. */
   building: number;
+  /** Which of its walls, by the corner it starts from. */
+  wall: number;
   /** The middle of the front wall, and the nearest spot on a road. */
   door: [number, number];
   road: [number, number];
@@ -84,7 +87,7 @@ function filed(
           );
           const px = ax + (bx - ax) * t;
           const pz = az + (bz - az) * t;
-          const d = Math.hypot(px - x, pz - z) - half;
+          const d = Math.sqrt((px - x) ** 2 + (pz - z) ** 2) - half;
           if (!best || d < best.d) {
             best = {x: px, z: pz, d};
           }
@@ -180,6 +183,80 @@ export function doorPaths(map: MapData): Array<DoorPath> {
 
 const known = new WeakMap<MapData, Ways>();
 
+/** The middle of a building's wall, half its length, and the way it runs. */
+function wallOf(
+  map: MapData,
+  building: number,
+  wall: number,
+): Pick<DoorPath, "door" | "half" | "along"> {
+  const {starts, counts, coords} = map.buildings;
+  const a = (starts[building] + wall) * 2;
+  const b = (starts[building] + ((wall + 1) % counts[building])) * 2;
+  const dx = coords[b] - coords[a];
+  const dz = coords[b + 1] - coords[a + 1];
+  const len = Math.hypot(dx, dz);
+  return {
+    door: [(coords[a] + coords[b]) / 2, (coords[a + 1] + coords[b + 1]) / 2],
+    half: len / 2,
+    along: [dx / len, dz / len],
+  };
+}
+
+/** Which list a way is in, and whether it is through something or round it. */
+const IS = {door: 1, wall: 2, through: 4, round: 8};
+
+/** Everything `waysIn` finds, to be read back by `knowWays`. */
+export function packWays(map: MapData): Uint8Array {
+  const {doors, walls} = waysIn(map);
+  const isDoor = new Set(doors);
+  const isWall = new Set(walls);
+  const all = [...new Set([...doors, ...walls])].sort(
+    (p, q) => p.building - q.building || p.wall - q.wall,
+  );
+  const cm = (v: number): number => Math.round(v * 100);
+  return packRows(
+    all.map(w => [
+      w.building,
+      w.wall,
+      (isDoor.has(w) ? IS.door : 0) |
+        (isWall.has(w) ? IS.wall : 0) |
+        (w.through ? IS.through : 0) |
+        (w.via ? IS.round : 0),
+      // From the door, which is a smaller number than where it is.
+      cm(w.road[0] - w.door[0]),
+      cm(w.road[1] - w.door[1]),
+      cm(w.gap),
+      w.via ? cm(w.via[0] - w.door[0]) : 0,
+      w.via ? cm(w.via[1] - w.door[1]) : 0,
+    ]),
+  );
+}
+
+export function knowWays(map: MapData, packed: Uint8Array): void {
+  const ways: Ways = {doors: [], walls: []};
+  for (const r of unpackRows(packed)) {
+    const [building, wall, is, rx, rz, gap, vx, vz] = r;
+    const at = wallOf(map, building, wall);
+    const [x, z] = at.door;
+    const way: DoorPath = {
+      building,
+      wall,
+      ...at,
+      road: [x + rx / 100, z + rz / 100],
+      gap: gap / 100,
+      through: (is & IS.through) !== 0,
+      via: is & IS.round ? [x + vx / 100, z + vz / 100] : null,
+    };
+    if (is & IS.door) {
+      ways.doors.push(way);
+    }
+    if (is & IS.wall) {
+      ways.walls.push(way);
+    }
+  }
+  known.set(map, ways);
+}
+
 /** As `doorPaths`, with the rest of the walls. Worked out once. */
 export function waysIn(map: MapData): Ways {
   const had = known.get(map);
@@ -195,21 +272,15 @@ export function waysIn(map: MapData): Ways {
     if (NO_DOOR.has(BUILDING_KINDS[buildings.meta.kind[i]] ?? "")) {
       continue;
     }
-    const start = buildings.starts[i];
     const n = buildings.counts[i];
     const front = map.fronts[i];
     const ways: Array<{score: number; way: DoorPath}> = [];
     for (let k = 0; k < n; k++) {
-      const ax = buildings.coords[(start + k) * 2];
-      const az = buildings.coords[(start + k) * 2 + 1];
-      const bx = buildings.coords[(start + ((k + 1) % n)) * 2];
-      const bz = buildings.coords[(start + ((k + 1) % n)) * 2 + 1];
-      const len = Math.hypot(bx - ax, bz - az);
-      if (len < 2) {
+      const wall = wallOf(map, i, k);
+      if (wall.half < 1) {
         continue;
       }
-      const x = (ax + bx) / 2;
-      const z = (az + bz) / 2;
+      const [x, z] = wall.door;
       const road = nearest(x, z);
       if (!road || road.d > PATHS.longest) {
         continue;
@@ -220,11 +291,10 @@ export function waysIn(map: MapData): Ways {
         score: front ? Math.hypot(front[0] - x, front[1] - z) : road.d,
         way: {
           building: i,
-          door: [x, z],
+          wall: k,
+          ...wall,
           road: [road.x, road.z],
           gap: road.d,
-          half: len / 2,
-          along: [(bx - ax) / len, (bz - az) / len],
           through: blocked(i, x, z, road.x, road.z),
           via: null,
         },

@@ -63,6 +63,13 @@ The short of it:
 - `tools/` fetches real map and elevation data and boils it down to
   `src/assets/kinsale-map.bin`. **Never edit the `.bin`**: change
   `tools/build-map.mjs` and run it.
+- `src/assets/kinsale-town.bin` is what the game loads: that map with the slow
+  sums already done, by the game's own code (`src/bake.ts`). The pre-commit hook
+  and the build remake it when the code it came from changes. If a merge
+  conflicts in it, take either and run `node tools/bake.mjs`.
+- Anything slow to work out with a short answer belongs in the bake; shapes
+  don't, as they are far quicker made than downloaded. In code run a million
+  times, `Math.hypot` and `**` are several times slower than writing it out.
 - `src/world/` turns that file into meshes when the game starts. How things
   look is decided there and in `src/config.ts`, not in the map file.
 - The world is metres, **+x east, +z south**, origin in the middle of town.

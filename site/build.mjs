@@ -93,12 +93,12 @@ const VERSION_FILE = "version.json";
  * the gallery's.
  *
  * The extension list is what keeps the rule honest: only media, 3D models
- * included, is treated as immutable, so nothing else that happens to carry a
+ * and maps included, is treated as immutable, so nothing else that happens to carry a
  * dash and eight characters can wander into a cache that is never cleared.
  */
 const ASSET_CACHE_NAME = "chofter-assets";
 const ASSET_CACHE_JS = `const ASSET_CACHE = '${ASSET_CACHE_NAME}';
-const IMMUTABLE = /-[A-Za-z0-9_-]{8}\\.(?:jpe?g|png|gif|webp|avif|svg|woff2?|mp3|ogg|wav|glb)$/i;
+const IMMUTABLE = /-[A-Za-z0-9_-]{8}\\.(?:jpe?g|png|gif|webp|avif|svg|woff2?|mp3|ogg|wav|glb|bin)$/i;
 const isImmutable = (pathname) => IMMUTABLE.test(pathname);`;
 
 /**

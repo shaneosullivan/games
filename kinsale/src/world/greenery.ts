@@ -157,6 +157,7 @@ export function buildGreenery(
   map: MapData,
   streets: Streets,
   shore: Shore,
+  hedges: Uint8Array,
   renderer: THREE.WebGLRenderer,
 ): Greenery {
   const group = new THREE.Group();
@@ -465,7 +466,7 @@ export function buildGreenery(
   }
   const walled = roadWallRuns(map, streets);
   hedging.push(...drawRoadWalls(map, streets, walled, b));
-  const roadside = buildHedgerows(map, streets, b, walled);
+  const roadside = buildHedgerows(map, streets, b, hedges);
   hedging.push(...gardenBushes(streets));
   hedging.push(
     ...limeHeads(streets),

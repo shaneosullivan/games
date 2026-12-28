@@ -1,0 +1,102 @@
+import {Land, besideRoads} from "./land";
+import {Grid, MapData, readMap} from "./mapData";
+import {knowWays, packWays} from "./paths";
+import {pack, packRows, unpack, unpackRows, unwrap, wrap} from "./pack";
+import {ShorePiece, pieceFrom, pieceRow} from "./shore";
+
+// The one file the game loads: the map, with everything already worked out
+// about it that is slow to work out and quick to say. Written by src/bake.ts.
+
+export interface Town {
+  map: MapData;
+  land: Land;
+  /** For each spot along each road where there might be a hedge, whether there
+   *  is: see `hedgeSpots` in world/hedgerows.ts. */
+  hedges: Uint8Array;
+}
+
+interface Notes {
+  /** What it was made from: see tools/bake.mjs. */
+  made: string;
+  ground: Omit<Grid, "h">;
+  far: Omit<Grid, "h">;
+  field: number;
+}
+
+const CM = 100;
+
+/** `rest` is the map file without its two grids of heights, which are in here
+ *  as they ended up instead. */
+export function packTown(
+  town: Town,
+  rest: Uint8Array,
+  made: string,
+): Uint8Array {
+  const {map, land, hedges} = town;
+  const bare = ({h: _, ...g}: Grid): Omit<Grid, "h"> => g;
+  const notes: Notes = {
+    made,
+    ground: bare(map.ground),
+    far: bare(map.far),
+    field: land.field.y,
+  };
+  const cm = (h: Float32Array): Int32Array =>
+    Int32Array.from(h, v => Math.round(v * CM));
+  const ground = cm(map.ground.h);
+  // The roads are at the height of the ground beside them, or very nearly.
+  const near = besideRoads(map);
+  const roads = cm(land.roads.h).map((v, k) => (near[k] ? v - ground[k] : 0));
+  return wrap(
+    new Map([
+      ["notes", new TextEncoder().encode(JSON.stringify(notes))],
+      ["map", rest],
+      ["ground", pack(ground, map.ground.width)],
+      ["roads", pack(roads, map.ground.width)],
+      ["far", pack(cm(map.far.h), map.far.width)],
+      ["shore", packRows(land.pieces.map(pieceRow))],
+      ["ways", packWays(map)],
+      ["hedges", hedges],
+    ]),
+  );
+}
+
+export function readTown(buffer: ArrayBuffer): Town {
+  const parts = unwrap(buffer);
+  const part = (name: string): Uint8Array => {
+    const p = parts.get(name);
+    if (!p) {
+      throw new Error(`the town has no "${name}"`);
+    }
+    return p;
+  };
+  const notes = JSON.parse(new TextDecoder().decode(part("notes"))) as Notes;
+  const metres = (cm: Int32Array): Float32Array => {
+    // Float32Array.from does this too, ten times slower.
+    const h = new Float32Array(cm.length);
+    for (let k = 0; k < h.length; k++) {
+      h[k] = cm[k] / CM;
+    }
+    return h;
+  };
+  const {width} = notes.ground;
+  const ground = unpack(part("ground"), width);
+  const roads = unpack(part("roads"), width).map((v, k) => v + ground[k]);
+  const map = readMap(buffer, part("map").byteOffset, {
+    ground: {...notes.ground, h: metres(ground)},
+    far: {...notes.far, h: metres(unpack(part("far"), notes.far.width))},
+  });
+  knowWays(map, part("ways"));
+  return {
+    map,
+    land: {
+      roads: {...notes.ground, h: metres(roads)},
+      pieces: unpackRows(part("shore")).map((r): ShorePiece => pieceFrom(r)),
+      field: {y: notes.field},
+    },
+    hedges: part("hedges").slice(),
+  };
+}
+
+export async function loadTown(url: string): Promise<Town> {
+  return readTown(await (await fetch(url)).arrayBuffer());
+}

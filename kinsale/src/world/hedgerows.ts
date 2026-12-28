@@ -66,7 +66,10 @@ function segDistance(s: Seg, x: number, z: number): number {
     1,
     Math.max(0, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1)),
   );
-  return Math.hypot(s[0] + dx * t - x, s[1] + dz * t - z);
+  // Not Math.hypot, which is many times slower: see `at` in streets.ts.
+  const ex = s[0] + dx * t - x;
+  const ez = s[1] + dz * t - z;
+  return Math.sqrt(ex * ex + ez * ez);
 }
 
 export interface Hedgerows {
@@ -77,17 +80,116 @@ export interface Hedgerows {
   long: number;
 }
 
-export function buildHedgerows(
+/** A spot beside a road: the way out from the road, and the way along it. */
+interface Spot {
+  x: number;
+  z: number;
+  ox: number;
+  oz: number;
+  dx: number;
+  dz: number;
+}
+
+/** Both sides of every road that might have a hedge, in even steps. */
+function roadsides(map: MapData): Array<{at: Array<Spot>; lane: boolean}> {
+  const R = ROADSIDE;
+  const {roads} = map;
+  const sides: Array<{at: Array<Spot>; lane: boolean}> = [];
+  for (let i = 0; i < roads.count; i++) {
+    const kind = roads.meta.kind[i];
+    const lane = kind === ROAD.service || kind === ROAD.track;
+    if (kind > ROAD.street && !lane) {
+      continue;
+    }
+    // Neither a bridge nor a tunnel has a hedge on it.
+    if (roads.meta.flags[i] & 3) {
+      continue;
+    }
+    // This one has a wall: see world/scillyWalk.ts.
+    const name = roads.meta.name[i];
+    if (name !== NO_NAME && map.names[name] === WALK.name) {
+      continue;
+    }
+    const s = roads.starts[i];
+    const pts: Array<[number, number]> = [];
+    for (let k = 0; k < roads.counts[i]; k++) {
+      pts.push([roads.coords[(s + k) * 2], roads.coords[(s + k) * 2 + 1]]);
+    }
+    if (openRoad(pts)) {
+      continue;
+    }
+    const spots = evenly(pts, R.step);
+    if (spots.length < 6) {
+      continue;
+    }
+    const off = ROADS.widths[kind] / 2 + R.verge + R.wide / 2;
+    for (const side of [1, -1]) {
+      sides.push({
+        lane,
+        at: spots.map(([x, z, dx, dz]) => {
+          const ox = -dz * side;
+          const oz = dx * side;
+          return {x: x + ox * off, z: z + oz * off, ox, oz, dx, dz};
+        }),
+      });
+    }
+  }
+  return sides;
+}
+
+/** What the ground is at a spot, by the map's name for it. */
+function groundKinds(map: MapData): (x: number, z: number) => string {
+  const {areas} = map;
+  // What the ground beyond is. Later areas lie over earlier ones.
+  const boxes = Array.from({length: areas.count}, (_, i) => {
+    const s = areas.starts[i];
+    const c = areas.coords.subarray(s * 2, (s + areas.counts[i]) * 2);
+    let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let k = 0; k < c.length; k += 2) {
+      x0 = Math.min(x0, c[k]);
+      x1 = Math.max(x1, c[k]);
+      z0 = Math.min(z0, c[k + 1]);
+      z1 = Math.max(z1, c[k + 1]);
+    }
+    return {c, x0, x1, z0, z1, kind: AREA_KINDS[areas.meta.kind[i]] ?? ""};
+  });
+  return (x, z) => {
+    let found = "";
+    for (const a of boxes) {
+      if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1) {
+        continue;
+      }
+      let inside = false;
+      const {c} = a;
+      for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) {
+        if (
+          c[i + 1] > z !== c[j + 1] > z &&
+          x < c[i] + ((z - c[i + 1]) / (c[j + 1] - c[i + 1])) * (c[j] - c[i])
+        ) {
+          inside = !inside;
+        }
+      }
+      if (inside) {
+        found = a.kind;
+      }
+    }
+    return found;
+  };
+}
+
+/**
+ * Whether there is a hedge at each spot of `roadsides`, one after another: 1
+ * or 0. It has to look at every wall, drive and house near each, so it is
+ * found before the game is published: see src/bake.ts.
+ */
+export function hedgeSpots(
   map: MapData,
   streets: Streets,
-  b: MeshBuilder,
   walled: ReadonlyArray<WallRun>,
-): Hedgerows {
+): Uint8Array {
   const R = ROADSIDE;
   const g = map.ground;
-  const random = rng(7247);
-  const {roads, buildings, lines, areas} = map;
-
+  const {buildings, lines} = map;
   const walls = new Filed<Seg>(R.square);
   const homes = new Filed<readonly [number, number]>(R.crowd);
   for (let i = 0; i < buildings.count; i++) {
@@ -137,43 +239,8 @@ export function buildHedgerows(
     }
   }
 
-  // What the ground beyond is. Later areas lie over earlier ones.
-  const boxes = Array.from({length: areas.count}, (_, i) => {
-    const s = areas.starts[i];
-    const c = areas.coords.subarray(s * 2, (s + areas.counts[i]) * 2);
-    let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
-    for (let k = 0; k < c.length; k += 2) {
-      x0 = Math.min(x0, c[k]);
-      x1 = Math.max(x1, c[k]);
-      z0 = Math.min(z0, c[k + 1]);
-      z1 = Math.max(z1, c[k + 1]);
-    }
-    return {c, x0, x1, z0, z1, kind: AREA_KINDS[areas.meta.kind[i]] ?? ""};
-  });
-  const groundAt = (x: number, z: number): string => {
-    let found = "";
-    for (const a of boxes) {
-      if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1) {
-        continue;
-      }
-      let inside = false;
-      const {c} = a;
-      for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) {
-        if (
-          c[i + 1] > z !== c[j + 1] > z &&
-          x < c[i] + ((z - c[i + 1]) / (c[j + 1] - c[i + 1])) * (c[j] - c[i])
-        ) {
-          inside = !inside;
-        }
-      }
-      if (inside) {
-        found = a.kind;
-      }
-    }
-    return found;
-  };
+  const groundAt = groundKinds(map);
   const bare = new Set<string>(R.bare);
-  const growing = new Set<string>(R.growing);
 
   /** Whether a hedge would stand at a spot beside a road. */
   const stands = (x: number, z: number, ox: number, oz: number): boolean => {
@@ -212,12 +279,31 @@ export function buildHedgerows(
     // An estate has garden walls, and those are drawn by hand.
     let crowd = 0;
     for (const [hx, hz] of homes.near(x, z)) {
-      if (Math.hypot(hx - x, hz - z) < R.crowd && ++crowd > R.few) {
+      if ((hx - x) ** 2 + (hz - z) ** 2 < R.crowd ** 2 && ++crowd > R.few) {
         return false;
       }
     }
     return !bare.has(groundAt(x + ox * 3, z + oz * 3));
   };
+
+  return Uint8Array.from(
+    roadsides(map).flatMap(({at}) =>
+      at.map(p => (stands(p.x, p.z, p.ox, p.oz) ? 1 : 0)),
+    ),
+  );
+}
+
+export function buildHedgerows(
+  map: MapData,
+  streets: Streets,
+  b: MeshBuilder,
+  hedges: Uint8Array,
+): Hedgerows {
+  const R = ROADSIDE;
+  const g = map.ground;
+  const random = rng(7247);
+  const groundAt = groundKinds(map);
+  const growing = new Set<string>(R.growing);
 
   const found: Hedgerows = {bushes: [], trees: [], gates: [], long: 0};
   const earth = new Paint(R.earth, LAYER.grass);
@@ -226,51 +312,18 @@ export function buildHedgerows(
   const timber = new Paint(R.timber, LAYER.boards);
   const gravel = new Paint(R.gravel, LAYER.gravel);
 
-  for (let i = 0; i < roads.count; i++) {
-    const kind = roads.meta.kind[i];
-    const lane = kind === ROAD.service || kind === ROAD.track;
-    if (kind > ROAD.street && !lane) {
-      continue;
-    }
-    // Neither a bridge nor a tunnel has a hedge on it.
-    if (roads.meta.flags[i] & 3) {
-      continue;
-    }
-    // This one has a wall: see world/scillyWalk.ts.
-    const name = roads.meta.name[i];
-    if (name !== NO_NAME && map.names[name] === WALK.name) {
-      continue;
-    }
-    const s = roads.starts[i];
-    const pts: Array<[number, number]> = [];
-    for (let k = 0; k < roads.counts[i]; k++) {
-      pts.push([roads.coords[(s + k) * 2], roads.coords[(s + k) * 2 + 1]]);
-    }
-    if (openRoad(pts)) {
-      continue;
-    }
-    const spots = evenly(pts, R.step);
-    if (spots.length < 6) {
-      continue;
-    }
-    const off = ROADS.widths[kind] / 2 + R.verge + R.wide / 2;
-    for (const side of [1, -1]) {
-      run(spots, side, off, lane);
-    }
+  let first = 0;
+  for (const {at, lane} of roadsides(map)) {
+    // Gates are cut out of it, so its own copy.
+    run(at, Array.from(hedges.subarray(first, first + at.length)), lane);
+    first += at.length;
   }
 
   function run(
-    spots: ReadonlyArray<readonly [number, number, number, number]>,
-    side: number,
-    off: number,
+    at: ReadonlyArray<Spot>,
+    up: Array<number>,
     lane: boolean,
   ): void {
-    const at = spots.map(([x, z, dx, dz]) => {
-      const ox = -dz * side;
-      const oz = dx * side;
-      return {x: x + ox * off, z: z + oz * off, ox, oz, dx, dz};
-    });
-    const up = at.map(p => stands(p.x, p.z, p.ox, p.oz));
     // Gates: one to about every field, with hedge on both sides of it.
     let since = random() * R.gateEvery;
     const wide = Math.ceil(R.gateGap / R.step);
@@ -282,7 +335,7 @@ export function buildHedgerows(
         }
         let whole = true;
         for (let c = k - 3; c <= k + wide + 3; c++) {
-          whole = whole && up[c];
+          whole = whole && up[c] === 1;
         }
         const m = at[k + Math.floor(wide / 2)];
         if (
@@ -295,7 +348,7 @@ export function buildHedgerows(
           continue;
         }
         for (let c = k; c < k + wide; c++) {
-          up[c] = false;
+          up[c] = 0;
         }
         gate(m);
         since = -random() * R.gateEvery * 0.6;
@@ -347,15 +400,6 @@ export function buildHedgerows(
       }
     }
   }
-
-  type Spot = {
-    x: number;
-    z: number;
-    ox: number;
-    oz: number;
-    dx: number;
-    dz: number;
-  };
 
   /** A few steps of it: the earth, and the dark mass the bushes grow from. */
   function bank(

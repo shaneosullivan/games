@@ -22,7 +22,7 @@ import {drum, sweep} from "./trimmings";
 type Edge = "parapet" | "promenade" | "quay" | "rock";
 
 /** A few metres of shore. Land is to its left. */
-interface Piece {
+export interface ShorePiece {
   ax: number;
   az: number;
   bx: number;
@@ -56,18 +56,25 @@ export interface Shore {
   /** Metres from the water's edge, less than nothing if out in it, or a long
    *  way if there is none near. */
   inland(x: number, z: number): number;
+  build(): THREE.Group;
+}
+
+/** The ground being shaped to the shore. */
+interface Shaping {
+  pieces: Array<ShorePiece>;
   /** Keeps ground, or a copy of it, down on the banks of SHORE.banks. */
   hold(grid: Grid): void;
   /** Whether a post of the ground is on the slope of one of them. */
   onBank(post: number): boolean;
   /** Brings the ground out to the walls. After the roads are levelled. */
   finish(): void;
-  build(): THREE.Group;
 }
 
 /** Metres to a pixel of the edge picture, and how far each way it knows. */
 const CELL = 1.5;
 const KNOWN = 15;
+/** No piece of the shore is this long, metres. */
+const LONGEST = 30;
 
 /** Shader source: metres inland of the nearest sea wall; less than nothing
  *  is out over the water, and KNOWN is nowhere near one. The picture's second
@@ -81,7 +88,7 @@ float inlandOf(vec2 p) {
 }
 `;
 
-export function surveyShore(map: MapData): Shore {
+export function shapeShore(map: MapData): Shaping {
   map.ground = finer(map.ground);
   const g = map.ground;
   const pieces = shorePieces(map);
@@ -89,7 +96,7 @@ export function surveyShore(map: MapData): Shore {
   // The elevation data is a 30 m blur of hillside, treetops and roofs, and
   // has the quays eight metres up. Behind a wall the land starts at the
   // height of a quay and only then climbs.
-  const walls = pieces.filter(p => p.edge && p.edge !== "rock");
+  const walls = pieces.filter(walled);
   const back = nearestPiece(
     walls,
     g.x0,
@@ -149,7 +156,7 @@ export function surveyShore(map: MapData): Shore {
   const near = nearestPiece(pieces, g.x0, g.z0, g.cell, g.width, g.height, 26);
   const before = {...g, h: g.h.slice()};
   /** The height the land gets to once it is clear of the shore. */
-  const inland = (p: Piece, x: number, z: number, d: number): number => {
+  const inland = (p: ShorePiece, x: number, z: number, d: number): number => {
     const back = Math.max(0, SHORE.run + 2 - d);
     return Math.max(
       SHORE.floor,
@@ -178,89 +185,13 @@ export function surveyShore(map: MapData): Shore {
     }
   }
 
-  const width = Math.ceil(((g.width - 1) * g.cell) / CELL) + 1;
-  const height = Math.ceil(((g.height - 1) * g.cell) / CELL) + 1;
-  const fine = nearestPiece(pieces, g.x0, g.z0, CELL, width, height, KNOWN);
-  const data = new Uint8Array(width * height * 2).fill(255);
-  for (let k = 0; k < width * height; k++) {
-    const n = fine.piece[k];
-    if (n >= 0) {
-      data[k * 2] = Math.round(((fine.d[k] + KNOWN) / (KNOWN * 2)) * 255);
-    }
-    data[k * 2 + 1] = n >= 0 && pieces[n].edge ? 255 : 0;
-  }
-  // Out where nothing is known the picture is blank. Its last pixels over
-  // the water are carried on one further, or halfway from "far out" to
-  // "nowhere near" would read as a wall, and draw a line of foam along it.
-  for (let k = 0; k < width * height; k++) {
-    if (fine.piece[k] >= 0 || k < width || k >= width * (height - 1)) {
-      continue;
-    }
-    for (const o of [
-      -1,
-      1,
-      -width,
-      width,
-      -width - 1,
-      -width + 1,
-      width - 1,
-      width + 1,
-    ]) {
-      if (fine.piece[k + o] >= 0 && fine.d[k + o] < 0) {
-        data[k * 2] = 0;
-        break;
-      }
-    }
-  }
-  const edge = new THREE.DataTexture(
-    data,
-    width,
-    height,
-    THREE.RGFormat,
-    THREE.UnsignedByteType,
-  );
-  edge.magFilter = edge.minFilter = THREE.LinearFilter;
-  edge.unpackAlignment = 1;
-  edge.needsUpdate = true;
-
   return {
-    edge,
+    pieces,
     hold,
-    brink: pieces
-      .filter(p => p.edge === "rock")
-      .map(p => ({
-        x: p.ax,
-        z: p.az,
-        ox: p.ox,
-        oz: p.oz,
-        long: Math.hypot(p.bx - p.ax, p.bz - p.az),
-      })),
-    inland(x, z) {
-      let best = Infinity;
-      let d = Infinity;
-      for (const p of pieces) {
-        const t = along(p, x, z);
-        const dx = x - (p.ax + (p.bx - p.ax) * t);
-        const dz = z - (p.az + (p.bz - p.az) * t);
-        const far = Math.hypot(dx, dz);
-        if (far < best) {
-          best = far;
-          d = dx * p.ox + dz * p.oz > 0 ? -far : far;
-        }
-      }
-      return d;
-    },
     onBank: post =>
       foot.piece[post] >= 0 &&
       foot.d[post] > SHORE.bankLedge &&
       foot.d[post] < SHORE.bankTo - 4,
-    hard: walls.map(p => [
-      p.ax,
-      p.az,
-      p.bx,
-      p.bz,
-      p.edge === "parapet" ? 3.5 : 9,
-    ]),
     finish() {
       const back = SHORE.wallBack;
       for (const p of pieces) {
@@ -295,7 +226,123 @@ export function surveyShore(map: MapData): Shore {
         }
       }
     },
+  };
+}
+
+/** The shore, once the ground has been shaped to it. */
+export function standShore(g: Grid, pieces: Array<ShorePiece>): Shore {
+  const width = Math.ceil(((g.width - 1) * g.cell) / CELL) + 1;
+  const height = Math.ceil(((g.height - 1) * g.cell) / CELL) + 1;
+  const fine = nearestPiece(pieces, g.x0, g.z0, CELL, width, height, KNOWN);
+  const data = new Uint8Array(width * height * 2).fill(255);
+  for (let k = 0; k < width * height; k++) {
+    const n = fine.piece[k];
+    if (n >= 0) {
+      data[k * 2] = Math.round(((fine.d[k] + KNOWN) / (KNOWN * 2)) * 255);
+    }
+    data[k * 2 + 1] = n >= 0 && pieces[n].edge ? 255 : 0;
+  }
+  // Out where nothing is known the picture is blank. Its last pixels over
+  // the water are carried on one further, or halfway from "far out" to
+  // "nowhere near" would read as a wall, and draw a line of foam along it.
+  for (let k = 0; k < width * height; k++) {
+    if (fine.piece[k] < 0 || fine.d[k] >= 0) {
+      continue;
+    }
+    for (const o of [
+      -1,
+      1,
+      -width,
+      width,
+      -width - 1,
+      -width + 1,
+      width - 1,
+      width + 1,
+    ]) {
+      const to = k + o;
+      if (to >= width && to < width * (height - 1) && fine.piece[to] < 0) {
+        data[to * 2] = 0;
+      }
+    }
+  }
+  const edge = new THREE.DataTexture(
+    data,
+    width,
+    height,
+    THREE.RGFormat,
+    THREE.UnsignedByteType,
+  );
+  edge.magFilter = edge.minFilter = THREE.LinearFilter;
+  edge.unpackAlignment = 1;
+  edge.needsUpdate = true;
+
+  return {
+    edge,
+    brink: pieces
+      .filter(p => p.edge === "rock")
+      .map(p => ({
+        x: p.ax,
+        z: p.az,
+        ox: p.ox,
+        oz: p.oz,
+        long: Math.hypot(p.bx - p.ax, p.bz - p.az),
+      })),
+    inland(x, z) {
+      let best = Infinity;
+      let d = Infinity;
+      for (const p of pieces) {
+        // They are short: from one end it is plain which are too far off.
+        const ex = x - p.ax;
+        const ez = z - p.az;
+        const reach = best + LONGEST;
+        if (ex * ex + ez * ez > reach * reach) {
+          continue;
+        }
+        const t = along(p, x, z);
+        const dx = x - (p.ax + (p.bx - p.ax) * t);
+        const dz = z - (p.az + (p.bz - p.az) * t);
+        const far = Math.sqrt(dx * dx + dz * dz);
+        if (far < best) {
+          best = far;
+          d = dx * p.ox + dz * p.oz > 0 ? -far : far;
+        }
+      }
+      return d;
+    },
+    hard: pieces
+      .filter(walled)
+      .map(p => [p.ax, p.az, p.bx, p.bz, p.edge === "parapet" ? 3.5 : 9]),
     build: () => buildWalls(pieces),
+  };
+}
+
+const walled = (p: ShorePiece): boolean => p.edge !== null && p.edge !== "rock";
+
+const EDGES: ReadonlyArray<Edge | null> = [
+  null,
+  "parapet",
+  "promenade",
+  "quay",
+  "rock",
+];
+const MM = 1000;
+
+/** A piece as a row of whole numbers, and back. */
+export const pieceRow = (p: ShorePiece): Array<number> => [
+  ...[p.ax, p.az, p.bx, p.bz, p.ta, p.tb].map(v => Math.round(v * MM)),
+  EDGES.indexOf(p.edge),
+  p.bank ? 1 : 0,
+];
+
+export function pieceFrom(row: ReadonlyArray<number>): ShorePiece {
+  const [ax, az, bx, bz, ta, tb] = row.map(v => v / MM);
+  const len = Math.hypot(bx - ax, bz - az) || 1;
+  return {
+    ...{ax, az, bx, bz, ta, tb},
+    ox: -(bz - az) / len,
+    oz: (bx - ax) / len,
+    edge: EDGES[row[6]],
+    bank: row[7] === 1,
   };
 }
 
@@ -325,7 +372,7 @@ function finer(g: Grid): Grid {
 }
 
 /** How far along a piece a spot is, 0..1. */
-function along(p: Piece, x: number, z: number): number {
+function along(p: ShorePiece, x: number, z: number): number {
   const dx = p.bx - p.ax;
   const dz = p.bz - p.az;
   const t = ((x - p.ax) * dx + (z - p.az) * dz) / (dx * dx + dz * dz || 1);
@@ -333,7 +380,7 @@ function along(p: Piece, x: number, z: number): number {
 }
 
 function nearestPiece(
-  pieces: ReadonlyArray<Piece>,
+  pieces: ReadonlyArray<ShorePiece>,
   x0: number,
   z0: number,
   cell: number,
@@ -369,7 +416,7 @@ function nearestPiece(
         const t = along(p, x, z);
         const dx = x - (p.ax + (p.bx - p.ax) * t);
         const dz = z - (p.az + (p.bz - p.az) * t);
-        const far = Math.hypot(dx, dz);
+        const far = Math.sqrt(dx * dx + dz * dz);
         const k = j * width + i;
         if (far > best[k] + 1e-3) {
           continue;
@@ -427,11 +474,11 @@ function coasts(lines: MapData["lines"]): Array<Array<{x: number; z: number}>> {
 }
 
 /** The tide line in even steps, each marked with what stands along it. */
-function shorePieces(map: MapData): Array<Piece> {
+function shorePieces(map: MapData): Array<ShorePiece> {
   const {lines, ground} = map;
   const roads = roadsNear(map);
   const houses = housesNear(map);
-  const all: Array<Piece> = [];
+  const all: Array<ShorePiece> = [];
   for (const coast of coasts(lines)) {
     const pts: Array<{x: number; z: number}> = [];
     for (const {x, z} of coast) {
@@ -666,7 +713,7 @@ function housesNear(map: MapData): (x: number, z: number) => boolean {
   };
 }
 
-function buildWalls(pieces: ReadonlyArray<Piece>): THREE.Group {
+function buildWalls(pieces: ReadonlyArray<ShorePiece>): THREE.Group {
   const b = new MeshBuilder();
   b.bare(0.8);
   const random = rng(1601);
@@ -856,7 +903,7 @@ function chance(x: number, z: number, n: number): number {
 
 /** A few metres of low cliff: dark rock, broken and nearly upright, from
  *  under the grass down to a skirt of weed that the tide covers. */
-function crag(b: MeshBuilder, p: Piece, random: () => number): void {
+function crag(b: MeshBuilder, p: ShorePiece, random: () => number): void {
   const rows = SHORE.crag;
   const spot = (end: number, r: number): THREE.Vector3 => {
     const x = p.ax + (p.bx - p.ax) * end;

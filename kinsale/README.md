@@ -27,11 +27,12 @@ Nothing in the town is placed by hand. What is where comes from real data:
 
 The credit to OpenStreetMap is on screen, as its licence asks.
 
-Two scripts turn that into the one file the game loads:
+Three scripts turn that into the one file the game loads:
 
 ```bash
 node kinsale/tools/fetch.mjs       # downloads into kinsale/.cache (gitignored)
 node kinsale/tools/build-map.mjs   # writes src/assets/kinsale-map.bin, ~1.4 MB
+node kinsale/tools/bake.mjs        # writes src/assets/kinsale-town.bin, the one loaded
 ```
 
 `build-map.mjs` decides what is **where**: it traces the coast to 2 m, writes
@@ -40,6 +41,14 @@ outline as plain points in metres. The game decides how things **look**, when it
 starts: `src/world/` raises walls and roofs from the outlines, lays roads on the
 ground, plants the woods and the hedges, moors the boats. So a house's colour or
 a hedge's height is tuned in `src/config.ts` without rebuilding the map.
+
+`bake.mjs` runs the part of the game's own code that takes long to work out and
+little to write down, so that nobody waits for it: the ground levelled for the
+roads and pitches, the sea walls, the way to each front door, and where there is
+a hedge. It needs no downloads and never has to be run by hand. A pre-commit hook
+(`.githooks/pre-commit`, turned on by `npm install` at the top of the repo) runs
+it when the game's code has changed, and so do the build and the dev server if
+the file is not what the code would make.
 
 What the map cannot say — how tall, what roof, what colour — is worked out by
 rule (`src/world/buildings.ts`) and set right by name for the buildings
@@ -115,13 +124,18 @@ tools/
   survey/*.json      what each building was seen to look like
   survey-todo.mjs    lists the buildings nobody has looked at yet
   build-map.mjs      .cache + survey -> src/assets/kinsale-map.bin
+  bake.mjs           map + the game's code -> src/assets/kinsale-town.bin
   fetch-photos.mjs   reference photos into .cache/photos
 src/
   config.ts          every tunable number, colour and viewpoint
   main.ts            puts the scene together and runs it
   core/flyCamera.ts  the camera you fly
   ui/hud.ts          place buttons, up and down, the map credit
-  world/mapData.ts   reads the map file; heightAt()
+  bake.ts            what is worked out before publishing; not in the game
+  world/town.ts      reads and writes the file the game loads
+  world/pack.ts      lists of numbers, written small
+  world/land.ts      the ground, shaped for what stands on it
+  world/mapData.ts   reads the map; heightAt()
   world/solids.ts    what you cannot fly through, and how you slide round it
   world/grading.ts   levels the ground under the roads, before anything else
   world/terrain.ts   the ground, and the picture painted on it

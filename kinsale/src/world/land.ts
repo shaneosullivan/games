@@ -1,0 +1,65 @@
+import {FORTS, ROADS, SITES} from "../config";
+import {levelGreen} from "./bowlingGreen";
+import {levelGaa} from "./gaaGrounds";
+import {dryUnder, gradeRoads, levelDisc, levelUnder} from "./grading";
+import {Grid, MapData} from "./mapData";
+import {FieldLevel, levelField} from "./school";
+import {ShorePiece, shapeShore} from "./shore";
+
+// The lie of the land: the survey's hills, cut and banked for everything that
+// was ever built on them. This is long work with a short answer, so it is not
+// done in the game but before it is published: see src/bake.ts.
+
+export interface Land {
+  /** The height each road was levelled to. Only right beside a road. */
+  roads: Grid;
+  /** The water's edge, a few metres at a time. */
+  pieces: Array<ShorePiece>;
+  /** How high the school's field was dug. */
+  field: FieldLevel;
+}
+
+/** Shapes `map.ground` and says what was done to it. */
+export function layLand(map: MapData): Land {
+  // First, before anything asks the ground how high it is.
+  const shore = shapeShore(map);
+  levelUnder(map, "James Fort Block House", FORTS.blockhousePad);
+  for (const site of SITES) {
+    levelDisc(map, site.x, site.z, site.radius, site.pad, site.height);
+  }
+  const field = levelField(map);
+  levelGaa(map);
+  const roads = gradeRoads(map, shore.hold, shore.onBank);
+  shore.finish();
+  dryUnder(map, roads);
+  levelGreen(map, roads);
+  return {roads, pieces: shore.pieces, field};
+}
+
+/** Every post of the ground that a road is laid by the height of. */
+export function besideRoads(map: MapData): Uint8Array {
+  const {roads, ground: g} = map;
+  const near = new Uint8Array(g.h.length);
+  for (let i = 0; i < roads.count; i++) {
+    if (roads.meta.kind[i] >= ROADS.gradeBelowKind) {
+      continue;
+    }
+    for (let k = 0; k + 1 < roads.counts[i]; k++) {
+      const [ax, az, bx, bz] = roads.coords.subarray(
+        (roads.starts[i] + k) * 2,
+        (roads.starts[i] + k) * 2 + 4,
+      );
+      const steps = Math.ceil(Math.hypot(bx - ax, bz - az)) || 1;
+      for (let s = 0; s <= steps; s++) {
+        const u = Math.floor((ax + ((bx - ax) * s) / steps - g.x0) / g.cell);
+        const v = Math.floor((az + ((bz - az) * s) / steps - g.z0) / g.cell);
+        for (let j = Math.max(0, v - 1); j <= v + 2 && j < g.height; j++) {
+          for (let c = Math.max(0, u - 1); c <= u + 2 && c < g.width; c++) {
+            near[j * g.width + c] = 1;
+          }
+        }
+      }
+    }
+  }
+  return near;
+}

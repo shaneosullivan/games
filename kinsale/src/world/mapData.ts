@@ -1,5 +1,3 @@
-import mapUrl from "../assets/kinsale-map.bin";
-
 // The reading side of tools/build-map.mjs: the shape of the ground and every
 // outline on it, in metres, with +x east and +z SOUTH of the middle of town.
 
@@ -246,13 +244,55 @@ interface Header {
   sections: Record<string, Section>;
 }
 
-export async function loadMap(): Promise<MapData> {
-  const buffer = await (await fetch(mapUrl)).arrayBuffer();
-  const headerLength = new DataView(buffer).getUint32(0, true);
-  const header = JSON.parse(
-    new TextDecoder().decode(new Uint8Array(buffer, 4, headerLength)),
-  ) as Header;
-  const base = 4 + headerLength;
+function readHeader(buffer: ArrayBuffer, from: number): [Header, number] {
+  const length = new DataView(buffer).getUint32(from, true);
+  const text = new TextDecoder().decode(
+    new Uint8Array(buffer, from + 4, length),
+  );
+  return [JSON.parse(text) as Header, from + 4 + length];
+}
+
+/** The map file less its two grids of heights, which are most of it. */
+export function mapWithoutHeights(buffer: ArrayBuffer): Uint8Array {
+  const [header, base] = readHeader(buffer, 0);
+  const kept: Array<Uint8Array> = [];
+  const sections: Header["sections"] = {};
+  let offset = 0;
+  for (const [name, s] of Object.entries(header.sections)) {
+    if (name === "ground" || name === "far") {
+      continue;
+    }
+    sections[name] = {...s, offset};
+    const size = Math.ceil((s.length * 2) / 4) * 4;
+    const bytes = new Uint8Array(size);
+    bytes.set(new Uint8Array(buffer, base + s.offset, s.length * 2));
+    kept.push(bytes);
+    offset += size;
+  }
+  let text = JSON.stringify({...header, sections});
+  // Its length in bytes, for names with accents in them.
+  const spare = new TextEncoder().encode(text).length % 4;
+  text += " ".repeat((4 - spare) % 4);
+  const head = new TextEncoder().encode(text);
+  const out = new Uint8Array(4 + head.length + offset);
+  new DataView(out.buffer).setUint32(0, head.length, true);
+  out.set(head, 4);
+  let at = 4 + head.length;
+  for (const bytes of kept) {
+    out.set(bytes, at);
+    at += bytes.length;
+  }
+  return out;
+}
+
+/** Reads the map from where it starts in a file. Its heights are given, if
+ *  they have been taken out of it. */
+export function readMap(
+  buffer: ArrayBuffer,
+  from: number,
+  heights?: Pick<MapData, "ground" | "far">,
+): MapData {
+  const [header, base] = readHeader(buffer, from);
 
   const view = (name: string): Int16Array | Uint16Array => {
     const s = header.sections[name];
@@ -294,8 +334,8 @@ export async function loadMap(): Promise<MapData> {
 
   return {
     // Heights travel as centimetres.
-    ground: {...header.ground, h: metres("ground", 0.01)},
-    far: {...header.far, h: metres("far", 0.01)},
+    ground: heights?.ground ?? {...header.ground, h: metres("ground", 0.01)},
+    far: heights?.far ?? {...header.far, h: metres("far", 0.01)},
     names: header.names,
     landmarks: header.landmarks,
     ponds: header.ponds,

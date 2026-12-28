@@ -47,6 +47,8 @@ interface Piece {
   track: number;
   /** Yellow lines along its kerbs. */
   lines: number;
+  /** Nothing further from its middle than this, squared, is near it. */
+  far: number;
 }
 
 export interface Spot {
@@ -74,7 +76,7 @@ export interface Streets {
   kerbs: MeshBuilder;
 }
 
-const HASH = 24;
+const HASH = 8;
 
 export function buildStreets(
   map: MapData,
@@ -197,6 +199,7 @@ export function buildStreets(
         track: kind === 5 ? 1 : 0,
         // Yellow lines belong to the old streets, not to housing estates.
         lines: yellow && mid > 0.6 ? 1 : 0,
+        far: (Math.max(half[k], half[k + 1]) + STREETS.reach) ** 2 + 1e-6,
       };
       const r = full + STREETS.reach;
       const i0 = Math.floor((Math.min(a.x, b.x) - r) / HASH);
@@ -217,6 +220,7 @@ export function buildStreets(
     }
   }
 
+  const beside: Array<number> = [];
   const at = (x: number, z: number): Spot | null => {
     const bin = bins.get(key(Math.floor(x / HASH), Math.floor(z / HASH)));
     if (!bin) {
@@ -229,7 +233,7 @@ export function buildStreets(
     let paved = 0;
     let track = 0;
     let lines = 0;
-    const beside: Array<number> = [];
+    beside.length = 0;
     for (const p of bin) {
       const dx = p.bx - p.ax;
       const dz = p.bz - p.az;
@@ -242,7 +246,14 @@ export function buildStreets(
         ),
       );
       const half = p.ha + (p.hb - p.ha) * t;
-      const away = Math.hypot(p.ax + dx * t - x, p.az + dz * t - z) - half;
+      // Asked millions of times: Math.hypot and ** are many times slower.
+      const ex = p.ax + dx * t - x;
+      const ez = p.az + dz * t - z;
+      const square = ex * ex + ez * ez;
+      if (square > p.far) {
+        continue;
+      }
+      const away = Math.sqrt(square) - half;
       if (away > STREETS.reach) {
         continue;
       }
@@ -250,7 +261,8 @@ export function buildStreets(
       // Where roads meet, each has its say in how high the surface is, and
       // the nearest has by far the most: so one runs into another without
       // a step.
-      const w = 1 / (0.25 + Math.max(0, away + half)) ** 4;
+      const near = 0.25 + Math.max(0, away + half);
+      const w = 1 / (near * near * near * near);
       sum += w;
       y += w * (p.ya + (p.yb - p.ya) * t);
       beside.push(away, p.pa + (p.pb - p.pa) * t);
@@ -320,6 +332,7 @@ export function buildStreets(
     track: 0,
     lines: 0,
   };
+  const off = (s: Spot | null): boolean => !s || s.d - s.pave > 0;
   const between = (p: Corner, q: Corner, t: number): Corner => {
     const m = (a: number, c: number): number => a + (c - a) * t;
     return {
@@ -353,7 +366,12 @@ export function buildStreets(
       if (fp <= 0 !== fq <= 0) {
         const c = between(p, q, fp / (fp - fq));
         kept.push(c);
-        cut.push(c);
+        // Where it leaves what is kept, and then where it comes back in.
+        if (fp <= 0) {
+          cut.unshift(c);
+        } else {
+          cut.push(c);
+        }
       }
     }
     return {kept, cut};
@@ -408,19 +426,10 @@ export function buildStreets(
     if (len < 0.01) {
       return;
     }
-    let nx = (q.z - p.z) / len;
-    let nz = -(q.x - p.x) / len;
-    // Which side the road is on.
-    const e = 0.2;
-    const mx = (p.x + q.x) / 2;
-    const mz = (p.z + q.z) / 2;
-    const further =
-      (at(mx + nx * e, mz + nz * e)?.d ?? 9) >
-      (at(mx - nx * e, mz - nz * e)?.d ?? 9);
-    if (further === inward) {
-      nx = -nx;
-      nz = -nz;
-    }
+    // The cut runs with the road always on the same side of it: see `clip`.
+    const away = inward ? -1 : 1;
+    const nx = ((q.z - p.z) / len) * away;
+    const nz = (-(q.x - p.x) / len) * away;
     // With no height given, up to the ground, where a road is cut into a
     // hill: or there is a gap under the edge of the grass to see through.
     const v = (c: Corner, y: number | null): THREE.Vector3 =>
@@ -488,6 +497,16 @@ export function buildStreets(
     }
     for (let j = 0; j < PER; j++) {
       for (let i = 0; i < PER; i++) {
+        // Most of the ground is nowhere near a road.
+        const k = j * (PER + 1) + i;
+        if (
+          off(spots[k]) &&
+          off(spots[k + 1]) &&
+          off(spots[k + PER + 1]) &&
+          off(spots[k + PER + 2])
+        ) {
+          continue;
+        }
         const four = [
           [i, j],
           [i + 1, j],
@@ -502,9 +521,6 @@ export function buildStreets(
             grid,
           };
         });
-        if (four.every(c => c.d - c.pave > 0)) {
-          continue;
-        }
         // A corner too far from any road to have a height borrows one.
         const known = four.find(c => c.y !== 0);
         for (const c of four) {
@@ -520,7 +536,7 @@ export function buildStreets(
           fan(road.kept, false);
           const rest = clip(three, c => -c.d);
           const path = clip(rest.kept, c => c.d - c.pave);
-          const paved = Math.max(...three.map(c => c.pave)) > 0.35;
+          const paved = three.some(c => c.pave > 0.35);
           if (paved) {
             fan(path.kept, true);
             upright(road.cut, -0.02, STREETS.kerb, true, kerbColor);

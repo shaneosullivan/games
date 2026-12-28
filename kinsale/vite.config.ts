@@ -1,6 +1,7 @@
 import {fileURLToPath, URL} from "node:url";
 import {defineConfig} from "vite";
 import {viteSingleFile} from "vite-plugin-singlefile";
+import {bakedTown} from "./tools/bake.mjs";
 
 // The same single-file setup the gallery expects of every game: one built
 // index.html with the JS and CSS inlined, images and models left as siblings
@@ -24,7 +25,7 @@ export default defineConfig({
   // Relative URLs so the built file works from any sub-path, not just a root.
   base: "./",
 
-  plugins: [viteSingleFile({useRecommendedBuildConfig: false})],
+  plugins: [bakedTown(), viteSingleFile({useRecommendedBuildConfig: false})],
 
   // Vite's built-in asset list doesn't include models, so a bare `.glb` import
   // would be handed to the JS parser and the build would die. This treats them

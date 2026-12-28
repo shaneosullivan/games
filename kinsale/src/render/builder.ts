@@ -241,7 +241,8 @@ export class MeshBuilder {
     this.uv.data[at] = uv[0];
     this.uv.data[at + 1] = uv[1];
     at = this.nor.room(4);
-    const len = Math.hypot(n.x, n.y, n.z) || 1;
+    // Not Math.hypot: this is run for every corner of everything there is.
+    const len = Math.sqrt(n.x * n.x + n.y * n.y + n.z * n.z) || 1;
     this.nor.data[at] = Math.round((n.x / len) * 127);
     this.nor.data[at + 1] = Math.round((n.y / len) * 127);
     this.nor.data[at + 2] = Math.round((n.z / len) * 127);

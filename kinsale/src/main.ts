@@ -1,12 +1,11 @@
 import {audit} from "./audit";
 import * as THREE from "three";
+import townUrl from "./assets/kinsale-town.bin";
 import {Joystick} from "../../shared/touchControls";
 import {
   CLOUDS,
-  FORTS,
   QUALITY,
   Quality,
-  SITES,
   TRIM,
   UNREFLECTED,
   VIEW,
@@ -22,13 +21,12 @@ import {Sun} from "./render/sun";
 import {surfaces} from "./render/surfaces";
 import {buildHud} from "./ui/hud";
 import {buildBuildings} from "./world/buildings";
-import {dryUnder, gradeRoads, levelDisc, levelUnder} from "./world/grading";
 import {buildFarmGate} from "./world/farmGate";
 import {buildFriaryChurch} from "./world/friaryChurch";
 import {buildFriaryCourt, courtFloor, digCourt} from "./world/friaryCourt";
 import {buildFrontGardens} from "./world/frontGardens";
 import {buildGreyhound} from "./world/greyhound";
-import {buildBowlingGreen, levelGreen} from "./world/bowlingGreen";
+import {buildBowlingGreen} from "./world/bowlingGreen";
 import {buildMunicipalHall} from "./world/municipalHall";
 import {buildDesmondCastle} from "./world/desmondCastle";
 import {
@@ -45,7 +43,7 @@ import {
 import {buildChairmansLane} from "./world/chairmansLane";
 import {buildMilkMarket} from "./world/milkMarket";
 import {buildCourthouse} from "./world/courthouse";
-import {buildGaaGrounds, levelGaa} from "./world/gaaGrounds";
+import {buildGaaGrounds} from "./world/gaaGrounds";
 import {buildGlenHouse} from "./world/glenHouse";
 import {buildGrass} from "./world/grass";
 import {buildGreenery} from "./world/greenery";
@@ -54,9 +52,9 @@ import {buildHopper} from "./world/hopper";
 import {buildTouristOffice} from "./world/touristOffice";
 import {buildHarbour} from "./world/harbour";
 import {buildLandmarks} from "./world/landmarks";
-import {heightAt, loadMap} from "./world/mapData";
+import {heightAt} from "./world/mapData";
 import {buildParking} from "./world/parking";
-import {surveyShore} from "./world/shore";
+import {standShore} from "./world/shore";
 import {buildRoads} from "./world/roads";
 import {buildScillyWalk} from "./world/scillyWalk";
 import {buildMultose} from "./world/multose";
@@ -64,7 +62,7 @@ import {buildParishChurch} from "./world/parishChurch";
 import {buildPonds} from "./world/ponds";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
-import {buildSchoolRoofs, buildSports, levelField} from "./world/school";
+import {buildSchoolRoofs, buildSports} from "./world/school";
 import {buildSigns} from "./world/signs";
 import {solids} from "./world/solids";
 import {buildSteps} from "./world/steps";
@@ -72,6 +70,7 @@ import {buildStreet} from "./world/street";
 import {buildSky, skyLight} from "./world/sky";
 import {buildStreets} from "./world/streets";
 import {buildTerrain} from "./world/terrain";
+import {loadTown} from "./world/town";
 import {buildWater, heightTexture} from "./world/water";
 
 // Kinsale: the town, its harbour and the two forts, built from the map.
@@ -129,19 +128,9 @@ async function start(): Promise<void> {
     },
   );
 
-  const map = await loadMap();
-  // First, before anything asks the ground how high it is.
-  const shore = surveyShore(map);
-  levelUnder(map, "James Fort Block House", FORTS.blockhousePad);
-  for (const site of SITES) {
-    levelDisc(map, site.x, site.z, site.radius, site.pad, site.height);
-  }
-  const field = levelField(map);
-  levelGaa(map);
-  const roadHeights = gradeRoads(map, shore.hold, shore.onBank);
-  shore.finish();
-  dryUnder(map, roadHeights);
-  levelGreen(map, roadHeights);
+  const {map, land, hedges} = await loadTown(townUrl);
+  const {roads: roadHeights, field} = land;
+  const shore = standShore(map.ground, land.pieces);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const stacks = surfaces(renderer, quality.surface);
   townMaterial(stacks);
@@ -168,7 +157,7 @@ async function start(): Promise<void> {
   const buildings = buildBuildings(map, streets, quality);
   sendToCard(renderer, buildings.mesh, buildings.fine, buildings.edges);
   const roads = buildRoads(map, roadHeights, streets);
-  const greenery = buildGreenery(map, streets, shore, renderer);
+  const greenery = buildGreenery(map, streets, shore, hedges, renderer);
   const harbour = buildHarbour(map);
   const parking = buildParking(map, streets);
   const hopper = buildHopper(streets);

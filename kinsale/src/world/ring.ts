@@ -20,10 +20,9 @@ export function ringDistance(
       1,
       Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / len2),
     );
-    best = Math.min(
-      best,
-      Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z),
-    );
+    const dx = ax + (bx - ax) * t - x;
+    const dz = az + (bz - az) * t - z;
+    best = Math.min(best, dx * dx + dz * dz);
   }
-  return inside ? 0 : best;
+  return inside ? 0 : Math.sqrt(best);
 }

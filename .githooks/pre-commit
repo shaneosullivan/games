@@ -1,0 +1,17 @@
+#!/bin/sh
+# Kinsale is published with much of itself already worked out, in one file made
+# from its map and its code: see kinsale/tools/bake.mjs. This keeps that file in
+# step, and in the same commit. `npm install` at the top of the repo turns it on.
+#
+# Nothing is lost if it does not run: the build checks the file too.
+
+git diff --cached --quiet -- kinsale/src kinsale/tools kinsale/package-lock.json && exit 0
+
+cd "$(git rev-parse --show-toplevel)" || exit 0
+if [ ! -d kinsale/node_modules/esbuild ]; then
+  echo "kinsale: not installed here, so its town file is left for the build"
+  exit 0
+fi
+
+node kinsale/tools/bake.mjs || exit 1
+git add kinsale/src/assets/kinsale-town.bin

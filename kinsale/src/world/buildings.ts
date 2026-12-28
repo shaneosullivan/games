@@ -138,7 +138,7 @@ export function inset(
 export function townness(x: number, z: number): number {
   let best = 0;
   for (const [cx, cz, inner, outer] of BUILD.colourfulQuarters) {
-    const d = Math.hypot(x - cx, z - cz);
+    const d = Math.sqrt((x - cx) ** 2 + (z - cz) ** 2);
     best = Math.max(best, 1 - THREE.MathUtils.smoothstep(d, inner, outer));
   }
   return best;

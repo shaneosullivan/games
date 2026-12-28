@@ -69,7 +69,9 @@ export function gradeRoads(
             if (ii < 0 || ii >= width) {
               continue;
             }
-            const d = Math.hypot(g.x0 + ii * cell - x, g.z0 + j * cell - z);
+            const dx = g.x0 + ii * cell - x;
+            const dz = g.z0 + j * cell - z;
+            const d = Math.sqrt(dx * dx + dz * dz);
             const n = j * width + ii;
             // The nearest road wins a post, but measured from the edge of
             // each one's level ground, so a lane does not lose its own
@@ -381,7 +383,9 @@ export function levelDisc(
   const reach = radius + pad * 2;
   for (let j = 0; j < g.height; j++) {
     for (let i = 0; i < g.width; i++) {
-      const d = Math.hypot(g.x0 + i * g.cell - cx, g.z0 + j * g.cell - cz);
+      const dx = g.x0 + i * g.cell - cx;
+      const dz = g.z0 + j * g.cell - cz;
+      const d = Math.sqrt(dx * dx + dz * dz);
       const n = j * g.width + i;
       if (d > reach || g.h[n] < low) {
         continue;
