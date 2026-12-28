@@ -66,6 +66,10 @@ The short of it:
 - `src/world/` turns that file into meshes when the game starts. How things
   look is decided there and in `src/config.ts`, not in the map file.
 - The world is metres, **+x east, +z south**, origin in the middle of town.
+- The camera is kept out of buildings by `world/solids.ts`: each one's outline,
+  and its roof as read off the meshes when they are made. A building on the map
+  is in it already; masonry drawn with `thickWall()` is too. Anything else big
+  enough to fly into needs a `solids.add()`.
 - Anything laid on the ground uses `heightAt()` from `world/mapData.ts`, which
   reads the same two triangles per square that the ground is drawn with.
 - `.cache/` is gitignored: raw downloads, reference photos and the lists of

@@ -3,6 +3,7 @@ import {AUTO, MeshBuilder, UP, vary} from "../render/builder";
 import {inset} from "./buildings";
 import {LAYER, TILE, tiled} from "./facades";
 import {Grid, heightAt} from "./mapData";
+import {solids} from "./solids";
 
 // Stone walls with thickness: two faces, a top, and openings that go right
 // through, so a ruin can be looked into and out of. The forts are made of
@@ -150,6 +151,17 @@ export function thickWall(
       continue;
     }
     face(sa, sb, y, ta, tb);
+    // Too high up in a wall to matter, or a way through to be left open.
+    const most = Math.max(ta, tb);
+    solids.add(
+      [out(sa, 0), out(sb, 0), inn(sb, 0), inn(sa, 0)],
+      most,
+      most - y,
+    );
+    if (here.length > 0 && here[0].y0 - base > 1) {
+      const sill = here[0].y0;
+      solids.add([out(sa, 0), out(sb, 0), inn(sb, 0), inn(sa, 0)], sill);
+    }
     b.quad(
       out(sa, ta),
       out(sb, tb),

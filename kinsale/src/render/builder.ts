@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {BAND} from "./lit";
 import {LAYER, TILE} from "./surfaces";
+import {solids} from "../world/solids";
 
 /** A colour that knows what it is the colour of, so that whatever is drawn
  *  in it comes out in that material: stone, grass, planks. */
@@ -114,6 +115,8 @@ export interface TileOptions {
   cell?: number;
   castShadow?: boolean;
   receiveShadow?: boolean;
+  /** Whether it may have roofs in it, for world/solids.ts. */
+  roofs?: boolean;
 }
 
 /**
@@ -431,6 +434,7 @@ export class MeshBuilder {
    */
   tiles(material: THREE.Material, options: TileOptions = {}): THREE.Group {
     const {cell = 200, castShadow = true, receiveShadow = true} = options;
+    const {roofs = castShadow} = options;
     const group = new THREE.Group();
     if (this.index.used === 0) {
       return group;
@@ -438,6 +442,10 @@ export class MeshBuilder {
     const whole = this.attributes();
     const p = whole.getAttribute("position").array as Float32Array;
     const index = this.index.done();
+    if (roofs) {
+      const normals = whole.getAttribute("normal").array as Int8Array;
+      solids.roofed(p, normals, index);
+    }
     const piles = new Map<number, Array<number>>();
     for (let t = 0; t < index.length; t += 3) {
       const a = index[t] * 3;

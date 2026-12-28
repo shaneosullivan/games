@@ -3,6 +3,7 @@ import {doorPaths} from "./paths";
 import {BUILD, ESTATE, PALETTE, Quality, TRIM} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
+import {solids} from "./solids";
 import {LAYER, TILE, fit, tiled} from "./facades";
 import {
   BUILDING_KINDS,
@@ -1284,6 +1285,10 @@ export function buildBuildings(
       applySurvey(style, seen, random);
     }
 
+    if (style.roof !== "none" || seen?.byHand) {
+      // A roof on posts can be gone under.
+      solids.addBuilding(ring, kind === "roof" ? 1 : Infinity);
+    }
     if (seen?.byHand) {
       index.push({
         name,
@@ -1414,6 +1419,10 @@ export function buildBuildings(
     fine.wall(floor, floor + style.wall, seed, weather * 0.7);
     const eave = floor + style.wall;
     const foot = lo - 0.6;
+    if (style.roof === "none") {
+      // Only its walls: the inside is open to the sky.
+      ring.forEach((p, k) => solids.add([p, ring[(k + 1) % n]], eave));
+    }
     const levelBase = (level: number): number =>
       floor +
       (level <= 0
@@ -3193,8 +3202,8 @@ export function buildBuildings(
 
   return {
     mesh: b.tiles(townMaterial(), {cell: 260}),
-    fine: fine.tiles(townMaterial(), {cell: 80}),
-    edges: b.edges.tiles(townMaterial(), {cell: 120}),
+    fine: fine.tiles(townMaterial(), {cell: 80, roofs: false}),
+    edges: b.edges.tiles(townMaterial(), {cell: 120, roofs: false}),
     index,
     signs,
   };

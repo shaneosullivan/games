@@ -7,6 +7,7 @@ import {LAYER} from "../render/surfaces";
 import {BUILDING_KINDS, MapData, heightAt} from "./mapData";
 import {P, ruinShell, stoneBlock} from "./masonry";
 import {railing} from "./planting";
+import {solids} from "./solids";
 
 // The things built by hand rather than by rule: the two forts that face each
 // other across the harbour, the blockhouse below James Fort, the lighthouse
@@ -275,6 +276,33 @@ function charlesFort(b: MeshBuilder, map: MapData): Rampart | null {
       spans.push([0, gate.t - half], [gate.t + half, 1]);
     }
     for (const [t0, t1] of spans) {
+      const spot = (t: number, back: number): P => ({
+        x:
+          p.x +
+          (q.x - p.x) * t -
+          (outward[i].x + (outward[j].x - outward[i].x) * t) * back,
+        z:
+          p.z +
+          (q.z - p.z) * t -
+          (outward[i].z + (outward[j].z - outward[i].z) * t) * back,
+      });
+      const level = Math.min(top[i], top[j]);
+      const wall = (deep: number): Array<P> => [
+        spot(t0, -spec.batter),
+        spot(t1, -spec.batter),
+        spot(t1, deep),
+        spot(t0, deep),
+      ];
+      solids.add(
+        wall(spec.parapetThick),
+        Math.max(top[i], top[j]) + spec.parapet,
+      );
+      // And the bank behind it, down to the parade ground.
+      solids.add(wall(spec.bank + spec.bankSlope), (x, z) => {
+        const f = (nearestOnRing(outer, x, z).d - spec.bank) / spec.bankSlope;
+        const ground = heightAt(g, x, z);
+        return level + (ground - level) * THREE.MathUtils.clamp(f, 0, 1);
+      });
       stoneFace(
         b,
         foot(i).lerp(foot(j), t0),

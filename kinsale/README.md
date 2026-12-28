@@ -122,6 +122,7 @@ src/
   core/flyCamera.ts  the camera you fly
   ui/hud.ts          place buttons, up and down, the map credit
   world/mapData.ts   reads the map file; heightAt()
+  world/solids.ts    what you cannot fly through, and how you slide round it
   world/grading.ts   levels the ground under the roads, before anything else
   world/terrain.ts   the ground, and the picture painted on it
   world/buildings.ts every building: walls with windows cut in, shopfronts, roofs

@@ -66,6 +66,7 @@ import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
 import {buildSchoolRoofs, buildSports, levelField} from "./world/school";
 import {buildSigns} from "./world/signs";
+import {solids} from "./world/solids";
 import {buildSteps} from "./world/steps";
 import {buildStreet} from "./world/street";
 import {buildSky, skyLight} from "./world/sky";
@@ -270,6 +271,7 @@ async function start(): Promise<void> {
     camera,
     stick,
     (x, z) => courtFloor(x, z, heightAt(map.ground, x, z)),
+    solids,
     renderer.domElement,
   );
   // The first look: from over the harbour, back at the town on its hill.

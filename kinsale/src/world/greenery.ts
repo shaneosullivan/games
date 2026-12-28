@@ -530,7 +530,7 @@ export function buildGreenery(
       }
     }
   }
-  const boundaries = b.tiles(townMaterial(), {cell: 450});
+  const boundaries = b.tiles(townMaterial(), {cell: 450, roofs: false});
   sendToCard(renderer, boundaries);
   group.add(boundaries);
 

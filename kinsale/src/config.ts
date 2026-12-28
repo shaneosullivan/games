@@ -223,6 +223,49 @@ export const WATER = {
  */
 export const UNREFLECTED = 1;
 
+/** Not going through buildings: world/solids.ts. */
+export const BUMP = {
+  /** Roofs are known this finely from above, metres. */
+  roofCell: 0.75,
+  /** A wall is as high as its roof is this far in from it, metres. */
+  brink: 0.4,
+  /** The closest the eye comes to a wall, metres, at street level. */
+  closest: 0.6,
+  /** Higher up nothing very near is drawn (`near` in VIEW), so it has to keep
+   *  further off or it would see into the wall: this many times as far. More
+   *  than once, because the corners of the screen look out at a slant. */
+  clear: 1.75,
+  /** Share of its speed that it keeps along a wall it is going straight at. */
+  keep: 0.7,
+  /** Which way round it goes. It looks this many metres ahead for a way past,
+   *  and will not go back more than so many to get there: in a dead end it
+   *  stays. Leaning along the wall by more than `lean` (0 is dead straight at
+   *  it, 1 is alongside) makes that way seem this share of its length. It
+   *  thinks again when it is steered so many radians away from where it was
+   *  going, or has been clear of walls for so many seconds. */
+  lookAhead: 90,
+  back: 20,
+  lean: 0.2,
+  favour: 0.3,
+  veer: 0.3,
+  forget: 0.4,
+  /** A wall met this long after the last is a new one, to be thought about
+   *  again; but carrying on the same way round seems this much shorter. */
+  anew: 0.05,
+  steady: 0.7,
+  /** How finely it feels for the way along a wall, radians. */
+  feel: 0.26,
+  /** A flight to a tapped place goes over roofs by this much, metres. It is
+   *  looked over in so many parts; it starts climbing for a roof this share of
+   *  the flight ahead, smoothed over so many parts either side; and if there
+   *  are eaves over it to begin with, takes so long to rise past them. */
+  over: 2,
+  parts: 200,
+  ahead: 0.25,
+  blur: 5,
+  liftSeconds: 0.7,
+};
+
 export const FLY = {
   /** Metres a second at the ground, and the extra for each metre of height:
    *  from high up the town is small, and crossing it should not take longer. */

@@ -1,6 +1,25 @@
 import * as THREE from "three";
-import {FLY} from "../config";
+import {BUMP, FLY, VIEW} from "../config";
+import {Glider, Solids} from "../world/solids";
 import type {StickInput} from "../../../shared/touchControls";
+
+/** A flight to a place that was tapped. */
+interface Swoop {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  target: THREE.Vector3;
+  t: number;
+  seconds: number;
+  rise: number;
+  swing: number;
+  yaw: number;
+  pitch: number;
+  /** How far above its path it has to be at each part of the way, to be
+   *  over the roofs. */
+  over: Float32Array;
+  /** How much of the first of those it has climbed, from 0 to 1. */
+  lifted: number;
+}
 
 /**
  * Looking round the town: a camera you fly like a small, patient drone.
@@ -20,6 +39,9 @@ export class FlyCamera {
   lift = 0;
 
   private readonly velocity = new THREE.Vector3();
+  /** Where it was last known to be clear of everything. */
+  private readonly was = new THREE.Vector3();
+  private readonly glider: Glider;
   private readonly held = new Set<string>();
   /** The fingers on the glass and not on the stick, in the order they came:
    *  one turns the head, and two pinch. */
@@ -32,17 +54,7 @@ export class FlyCamera {
   private lastTap: {x: number; y: number; t: number} | null = null;
   /** The press that ended a flight, until it is let go. */
   private stopping: number | null = null;
-  private swoop: {
-    from: THREE.Vector3;
-    to: THREE.Vector3;
-    target: THREE.Vector3;
-    t: number;
-    seconds: number;
-    rise: number;
-    swing: number;
-    yaw: number;
-    pitch: number;
-  } | null = null;
+  private swoop: Swoop | null = null;
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -50,8 +62,10 @@ export class FlyCamera {
       inZone(x: number, y: number): boolean;
     },
     private readonly groundAt: (x: number, z: number) => number,
+    private readonly solids: Solids,
     surface: HTMLElement,
   ) {
+    this.glider = new Glider(solids);
     surface.addEventListener("pointerdown", this.onDown);
     window.addEventListener("pointermove", this.onMove);
     window.addEventListener("pointerup", this.onUp);
@@ -102,6 +116,15 @@ export class FlyCamera {
     const dz = atZ - z;
     this.yaw = Math.atan2(-dx, -dz);
     this.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    this.glider.settle(this.position, this.radius());
+    this.was.copy(this.position);
+  }
+
+  /** How near it may come to a wall. */
+  private radius(at = this.position): number {
+    const above = at.y - Math.max(0, this.groundAt(at.x, at.z));
+    const near = VIEW.near + Math.max(0, above) * VIEW.nearPerMetre;
+    return Math.max(BUMP.closest, near * BUMP.clear);
   }
 
   update(dt: number): void {
@@ -113,6 +136,7 @@ export class FlyCamera {
       this.swoop = null;
     }
     if (this.stepSwoop(dt)) {
+      this.was.copy(this.position);
       this.place();
       return;
     }
@@ -134,7 +158,14 @@ export class FlyCamera {
       (-cos * fwd - sin * side) * speed,
     );
     this.velocity.lerp(want, 1 - Math.exp(-FLY.response * dt));
-    this.position.addScaledVector(this.velocity, dt);
+    // What a pinch or a wheel has done since the last time, and then the stick.
+    const by = this.position.clone().sub(this.was);
+    this.position.copy(this.was);
+    if (by.lengthSq() > 0) {
+      this.glider.move(this.position, by, this.radius(), false, 0);
+    }
+    by.copy(this.velocity).multiplyScalar(dt);
+    this.glider.move(this.position, by, this.radius(), true, dt);
 
     this.place();
   }
@@ -149,6 +180,7 @@ export class FlyCamera {
       floor,
       FLY.ceiling,
     );
+    this.was.copy(this.position);
 
     this.camera.position.copy(this.position);
     this.camera.rotation.set(this.pitch, this.yaw, this.roll, "YXZ");
@@ -290,14 +322,19 @@ export class FlyCamera {
       .normalize();
   }
 
-  /** How far off the ground is that way, or null for the sky. */
+  /** The top of whatever is at a spot: a roof, the ground or the sea. */
+  private surfaceAt(x: number, z: number): number {
+    return Math.max(0, this.groundAt(x, z), this.solids.topNear(x, z, 0.01));
+  }
+
+  /** How far off the ground or a roof is that way, or null for the sky. */
   private groundAlong(ray: THREE.Vector3): number | null {
     // Walk out along the line of sight to where it goes into the ground,
     // or the sea. Longer steps further out, where a miss matters less.
     const at = this.position.clone();
     for (let far = 2; far < 9000; far += Math.max(1.5, far * 0.02)) {
       at.copy(this.position).addScaledVector(ray, far);
-      if (at.y <= Math.max(0, this.groundAt(at.x, at.z))) {
+      if (at.y <= this.surfaceAt(at.x, at.z)) {
         return far;
       }
     }
@@ -312,7 +349,6 @@ export class FlyCamera {
       return;
     }
     const at = this.position.clone().addScaledVector(ray, far);
-    at.y = Math.max(0, this.groundAt(at.x, at.z));
     this.flyTo(at);
   }
 
@@ -332,6 +368,7 @@ export class FlyCamera {
       target.y + back * FLY.swoopLookDown,
       target.z - (dz / dist) * back,
     );
+    to.y = Math.max(to.y, this.solids.topNear(to.x, to.z, 3) + BUMP.over + 1);
     // Swing out to whichever side the camera is already turned towards.
     const facing = Math.atan2(-dx, -dz);
     const turn = Math.atan2(
@@ -351,8 +388,73 @@ export class FlyCamera {
       swing: dist * FLY.swoopSwing * (turn < 0 ? 1 : -1),
       yaw: this.yaw,
       pitch: this.pitch,
+      over: new Float32Array(0),
+      lifted: 0,
     };
+    this.swoop.over = this.clearance(this.swoop);
+    if (this.swoop.over[0] < 0.1) {
+      this.swoop.lifted = 1;
+    }
     this.velocity.set(0, 0, 0);
+  }
+
+  /** Where a flight is after a share of its time, but for the roofs. */
+  private along(s: Swoop, t: number, at: THREE.Vector3): void {
+    // Slow away, quick through the middle, slow to arrive.
+    const e = t * t * t * (t * (t * 6 - 15) + 10);
+    const arc = Math.sin(Math.PI * e);
+    const dx = s.to.x - s.from.x;
+    const dz = s.to.z - s.from.z;
+    const len = Math.hypot(dx, dz) || 1;
+    at.set(
+      s.from.x + dx * e + (-dz / len) * s.swing * arc,
+      s.from.y + (s.to.y - s.from.y) * e + s.rise * arc,
+      s.from.z + dz * e + (dx / len) * s.swing * arc,
+    );
+  }
+
+  /** How much higher a flight must be than its path, all the way along, to go
+   *  over the roofs under it: worked out before it sets off, so that it climbs
+   *  in good time and comes down gently. */
+  private clearance(s: Swoop): Float32Array {
+    const parts = BUMP.parts;
+    const need = new Float32Array(parts + 1);
+    const at = new THREE.Vector3();
+    const last = s.from.clone();
+    for (let k = 0; k <= parts; k++) {
+      this.along(s, k / parts, at);
+      const gone = Math.hypot(at.x - last.x, at.z - last.z);
+      last.copy(at);
+      const top = this.solids.topNear(at.x, at.z, this.radius(at) + gone);
+      if (top > -Infinity) {
+        const path = at.y;
+        at.y = Math.max(at.y, top);
+        need[k] = Math.max(0, top + this.radius(at) + BUMP.over - path);
+      }
+    }
+    // Each roof is a hump with a flat top and long slopes; the highest hump
+    // at each part of the way is the one that counts.
+    const flat = BUMP.blur * 2 + 1;
+    const slope = BUMP.ahead * parts;
+    let over = need.map((_, k) => {
+      let most = 0;
+      for (let j = 0; j <= parts; j++) {
+        const u = Math.min(1, Math.max(0, Math.abs(j - k) - flat) / slope);
+        most = Math.max(most, need[j] * (0.5 + 0.5 * Math.cos(Math.PI * u)));
+      }
+      return most;
+    });
+    for (let twice = 0; twice < 2; twice++) {
+      const sharp = over;
+      over = sharp.map((_, k) => {
+        let sum = 0;
+        for (let j = -BUMP.blur; j <= BUMP.blur; j++) {
+          sum += sharp[Math.min(parts, Math.max(0, k + j))];
+        }
+        return sum / (BUMP.blur * 2 + 1);
+      });
+    }
+    return over;
   }
 
   /** One step of a flight in progress. False once it is over. */
@@ -361,18 +463,17 @@ export class FlyCamera {
     if (!s) {
       return false;
     }
-    s.t = Math.min(1, s.t + dt / s.seconds);
-    // Slow away, quick through the middle, slow to arrive.
-    const e = s.t * s.t * s.t * (s.t * (s.t * 6 - 15) + 10);
-    const arc = Math.sin(Math.PI * e);
-    const dx = s.to.x - s.from.x;
-    const dz = s.to.z - s.from.z;
-    const len = Math.hypot(dx, dz) || 1;
-    this.position.set(
-      s.from.x + dx * e + (-dz / len) * s.swing * arc,
-      s.from.y + (s.to.y - s.from.y) * e + s.rise * arc,
-      s.from.z + dz * e + (dx / len) * s.swing * arc,
-    );
+    if (s.lifted < 1) {
+      // Beside a house it goes straight up first, and on from over the eaves.
+      s.lifted = Math.min(1, s.lifted + dt / BUMP.liftSeconds);
+    } else {
+      s.t = Math.min(1, s.t + dt / s.seconds);
+    }
+    this.along(s, s.t, this.position);
+    const part = s.t * (s.over.length - 1);
+    const i = Math.min(s.over.length - 2, Math.floor(part));
+    const over = s.over[i] + (s.over[i + 1] - s.over[i]) * (part - i);
+    this.position.y += over * THREE.MathUtils.smoothstep(s.lifted, 0, 1);
     // The head turns to the place early, and stays on it all the way in.
     const lx = s.target.x - this.position.x;
     const ly = s.target.y - this.position.y;
