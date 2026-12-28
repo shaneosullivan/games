@@ -50,6 +50,24 @@ const floats = (): Store<Float32Array> =>
 const byte = (v: number): number =>
   v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255);
 
+/**
+ * Numbers for the graphics card, forgotten here once it has them. The whole
+ * town is over half a gigabyte of them, and an iPad that has to hold it twice
+ * closes the page. So nothing may read a mesh's corners after it is drawn.
+ */
+function onCard(
+  data: THREE.TypedArray,
+  size: number,
+  normalized = false,
+): THREE.BufferAttribute {
+  const attribute = new THREE.BufferAttribute(data, size, normalized);
+  attribute.onUpload(() => {
+    // three only looks at this again if told that it has changed.
+    attribute.array = null as unknown as THREE.TypedArray;
+  });
+  return attribute;
+}
+
 export interface TileOptions {
   /** Width of a tile of ground, metres. */
   cell?: number;
@@ -339,24 +357,18 @@ export class MeshBuilder {
   /** The whole of it as one piece. */
   geometry(): THREE.BufferGeometry {
     const g = this.attributes();
-    g.setIndex(new THREE.BufferAttribute(this.index.done(), 1));
+    g.setIndex(onCard(this.index.done(), 1));
     g.computeBoundingSphere();
     return g;
   }
 
   private attributes(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(this.pos.done(), 3));
-    g.setAttribute(
-      "normal",
-      new THREE.BufferAttribute(this.nor.done(), 4, true),
-    );
-    g.setAttribute(
-      "color",
-      new THREE.BufferAttribute(this.col.done(), 4, true),
-    );
-    g.setAttribute("uv", new THREE.BufferAttribute(this.uv.done(), 2));
-    g.setAttribute("aux", new THREE.BufferAttribute(this.aux.done(), 4, true));
+    g.setAttribute("position", onCard(this.pos.done(), 3));
+    g.setAttribute("normal", onCard(this.nor.done(), 4, true));
+    g.setAttribute("color", onCard(this.col.done(), 4, true));
+    g.setAttribute("uv", onCard(this.uv.done(), 2));
+    g.setAttribute("aux", onCard(this.aux.done(), 4, true));
     return g;
   }
 
@@ -401,7 +413,7 @@ export class MeshBuilder {
       for (const name of Object.keys(whole.attributes)) {
         g.setAttribute(name, whole.getAttribute(name));
       }
-      g.setIndex(new THREE.BufferAttribute(list, 1));
+      g.setIndex(onCard(list, 1));
       g.boundingBox = box.clone();
       g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       const mesh = new THREE.Mesh(g, material);

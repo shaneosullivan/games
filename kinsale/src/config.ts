@@ -89,10 +89,19 @@ export const LIGHT = {
 };
 
 /** How much is drawn. "high" is a laptop or a desktop; "tablet" is what an
- *  iPad is given. */
+ *  iPad is given.
+ *
+ *  `ground` is the width of the painted ground, pixels. 8192 over 5.3 km is
+ *  0.65 m a pixel: enough for a field or a car park, and roads are real
+ *  geometry on top. A tablet must not have more than 4096: many an iPad gives
+ *  back a blank canvas for anything over 4096 x 4096, and 8192 is 357 MB of
+ *  picture besides. `made` is the second picture, of what the ground is made
+ *  of, only looked at for where one thing stops and another starts. */
 export const QUALITY = {
   high: {
     surface: 1024,
+    ground: 8192,
+    made: 4096,
     pixelRatio: 2,
     samples: 4,
     shadow: 3072,
@@ -102,6 +111,8 @@ export const QUALITY = {
   },
   tablet: {
     surface: 512,
+    ground: 4096,
+    made: 2048,
     pixelRatio: 1.25,
     samples: 2,
     shadow: 1536,
@@ -141,12 +152,6 @@ export const SHARPNESS = {
 };
 
 export const GROUND = {
-  /** Width of the painted ground, pixels. 8192 over 5.3 km is 0.65 m a pixel:
-   *  enough for a field or a car park, and roads are real geometry on top. */
-  textureSize: 8192,
-  /** The second picture, of what the ground is made of. It is only looked
-   *  at for where one thing stops and another starts. */
-  madeSize: 4096,
   /** Sea bed deeper than this everywhere is never seen through the water,
    *  metres. */
   unseenBelow: -5.5,

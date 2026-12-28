@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {waysIn} from "./paths";
-import {GROUND, PATHS} from "../config";
+import {GROUND, PATHS, Quality} from "../config";
 import {rng} from "../render/builder";
 import {SURFACE_GLSL, dress} from "../render/lit";
 import {NOISE_GLSL} from "../render/noise";
@@ -115,19 +115,22 @@ export function buildTerrain(
   mask: THREE.DataTexture,
   shore: Shore,
   maxAnisotropy: number,
+  quality: Quality,
 ): Terrain {
   const group = new THREE.Group();
   const picture = (canvas: HTMLCanvasElement, srgb: boolean): THREE.Texture => {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     texture.anisotropy = maxAnisotropy;
+    // The graphics card has its own copy now, and this one is hundreds of
+    // megabytes on a laptop. A canvas is only let go of by being emptied.
+    texture.onUpdate = () => {
+      canvas.width = canvas.height = 0;
+    };
     return texture;
   };
-  const colour = picture(
-    paintGround(map, shore, GROUND.textureSize, false),
-    true,
-  );
-  const made = picture(paintGround(map, shore, GROUND.madeSize, true), false);
+  const colour = picture(paintGround(map, shore, quality.ground, false), true);
+  const made = picture(paintGround(map, shore, quality.made, true), false);
   const stacked = {
     surfaceColour: {value: stacks.colour},
     surfaceRelief: {value: stacks.relief},

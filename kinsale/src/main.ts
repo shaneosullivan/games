@@ -99,6 +99,12 @@ async function start(): Promise<void> {
   });
   app.appendChild(renderer.domElement);
   renderer.info.autoReset = false;
+  // A tablet may take the graphics card back while the game is put away. The
+  // town is not kept in memory once it is on the card (see `onCard` in
+  // render/builder.ts), so there is nothing to put back: build it again.
+  renderer.domElement.addEventListener("webglcontextrestored", () =>
+    location.reload(),
+  );
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(VIEW.fov, 1, VIEW.near, VIEW.far);
@@ -140,7 +146,14 @@ async function start(): Promise<void> {
 
   const streets = buildStreets(map, roadHeights, stacks);
   digCourt(map.ground, streets.mask);
-  const terrain = buildTerrain(map, stacks, streets.mask, shore, anisotropy);
+  const terrain = buildTerrain(
+    map,
+    stacks,
+    streets.mask,
+    shore,
+    anisotropy,
+    quality,
+  );
   const kerbs = streets.kerbs.tiles(townMaterial());
   const buildings = buildBuildings(map, streets);
   const roads = buildRoads(map, roadHeights, streets);
