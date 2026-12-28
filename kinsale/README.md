@@ -1,0 +1,209 @@
+# Kinsale
+
+The town of Kinsale, Co. Cork, and its harbour, in 3D: the painted streets, the
+quays and marinas, Scilly and Summercove, Charles Fort, James Fort and its
+blockhouse, the Dock beach and the bridge over the Bandon. About 5 km square in
+full detail, with the hills beyond it out to the horizon.
+
+This is the first step of a Kinsale game — the place itself. For now you fly
+round it: the stick moves, a drag turns your head, ▲ and ▼ go up and down, and
+the buttons along the top jump to the sights.
+
+```bash
+npm --prefix kinsale run dev     # look at it
+npm --prefix kinsale run build   # typecheck, then build
+```
+
+## Where it comes from
+
+Nothing in the town is placed by hand. What is where comes from real data:
+
+| What                                                                                 | From                                                                                            | Asks for                                                                                                                                         |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 3,700 building outlines, every road and path, hedges, walls, woods, piers, the coast | [OpenStreetMap](https://www.openstreetmap.org/copyright), through the Overpass API              | © OpenStreetMap contributors, ODbL                                                                                                               |
+| The shape of the ground                                                              | [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) on AWS open data         | © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved |
+| The far hills on the horizon                                                         | [Terrain tiles](https://registry.opendata.aws/terrain-tiles/) on AWS open data (Mapzen/Tilezen) | credits in the data set's own listing                                                                                                            |
+
+The credit to OpenStreetMap is on screen, as its licence asks.
+
+Two scripts turn that into the one file the game loads:
+
+```bash
+node kinsale/tools/fetch.mjs       # downloads into kinsale/.cache (gitignored)
+node kinsale/tools/build-map.mjs   # writes src/assets/kinsale-map.bin, ~1.4 MB
+```
+
+`build-map.mjs` decides what is **where**: it traces the coast to 2 m, writes
+the ground so that it crosses sea level exactly on that line, and packs every
+outline as plain points in metres. The game decides how things **look**, when it
+starts: `src/world/` raises walls and roofs from the outlines, lays roads on the
+ground, plants the woods and the hedges, moors the boats. So a house's colour or
+a hedge's height is tuned in `src/config.ts` without rebuilding the map.
+
+What the map cannot say — how tall, what roof, what colour — is worked out by
+rule (`src/world/buildings.ts`) and set right by name for the buildings
+somebody would look for. The two forts are built by hand in
+`src/world/landmarks.ts`, on the lines the map gives for their ramparts.
+
+### Looking at the real buildings
+
+The map knows where a building's walls are and nothing about what it looks
+like. For the old streets that comes from looking: `tools/survey-plan.mjs`
+works out, for every building near a street, the spot on the road square-on to
+its front and the bearing to face it, and writes lists of street-level viewer
+links into `.cache/survey/`. Each is looked at and what is there written down
+in `tools/survey/*.json` — floors, wall colour and finish, roof, whether the
+ground floor is a house or a shop or a pub, the shopfront's colour and the
+name over the door.
+
+`build-map.mjs` folds those records into the map file, and
+`src/world/buildings.ts` builds each surveyed building to match. Nothing is
+copied from any imagery: no pixels, no textures. The walls, windows, doors and
+shop signs are all drawn by the game from those written facts.
+
+`tools/survey/schools.json` and `hotels.json` are written by hand in the same
+form, from published photographs: each block's height, walls and roof. The
+`z-` files were written later from Street View, photographs from the air and
+the satellite picture — the Mill Wheel, the pier, High Road, Scilly, the
+schools, Ballinacubby — and win where they and an earlier file disagree. Where
+the map draws as one outline what is really several blocks of different
+heights — the community school, the Trident, Actons — `SPLITS` in
+`build-map.mjs` cuts the outline into them first.
+
+What the map has not got at all goes in `build-map.mjs` too: `EXTRA_BUILDINGS`,
+`EXTRA_AREAS` for woods, scrub and lawns, and `EXTRA_LINES` for garden walls and
+hedges.
+
+Records are keyed by the building's number on the map, so they survive the
+map being fetched again. Buildings nobody has looked at yet are built by rule.
+
+```bash
+node kinsale/tools/survey-plan.mjs   # writes .cache/survey/batch-NN.json
+node kinsale/tools/build-map.mjs     # picks up tools/survey/*.json
+```
+
+`tools/fetch-photos.mjs` can also download openly licensed, location-tagged
+photos from Wikimedia Commons into `.cache/photos/` for reference, with a
+`sources.json` of their URLs. The photos are deleted once looked at; the URL
+lists stay (locally, not checked in) so they can be fetched again.
+
+## What is not in it
+
+**No cars, vans or buses.** Which vehicles there are, and whether they move, is
+for the game that uses the town to decide. The painted parking bays are there
+(`src/world/parking.ts`) for one to fill. Boats on their moorings are part of
+the harbour and stay.
+
+## Where the land meets the water
+
+`src/world/shore.ts`. Where a road or a house stands by the tide line there is
+a vertical wall; the ground is carried out level behind it and cut off along
+its line, because a sheet of heights cannot stand on end. `SHORE.walled` names
+roads that are walled whatever the elevation data says, `SHORE.natural` the few
+with only a bank below them, and `SHORE.banks` the steep wooded slopes with a
+path along the foot, from Scilly round to Summercove.
+
+## Layout
+
+```
+tools/
+  geo.mjs            where the model is on the Earth; degrees to metres
+  fetch.mjs          downloads map data and terrain tiles into .cache
+  front.mjs          which wall of a building faces its street
+  survey-plan.mjs    where to stand to look at each building
+  survey/*.json      what each building was seen to look like
+  survey-todo.mjs    lists the buildings nobody has looked at yet
+  build-map.mjs      .cache + survey -> src/assets/kinsale-map.bin
+  fetch-photos.mjs   reference photos into .cache/photos
+src/
+  config.ts          every tunable number, colour and viewpoint
+  main.ts            puts the scene together and runs it
+  core/flyCamera.ts  the camera you fly
+  ui/hud.ts          place buttons, up and down, the map credit
+  world/mapData.ts   reads the map file; heightAt()
+  world/grading.ts   levels the ground under the roads, before anything else
+  world/terrain.ts   the ground, and the picture painted on it
+  world/buildings.ts every building: walls with windows cut in, shopfronts, roofs
+  world/stepped.ts   Ardbrack Heights: side walls, a long roof, balconies
+  world/facades.ts   the finishes and the window and door pictures
+  world/signs.ts     the names over the shops, lettered
+  world/street.ts    zebra crossings, traffic lights, road signs, lamps
+  world/landmarks.ts Charles Fort, James Fort, the blockhouse, the harbour light
+  world/masonry.ts   thick stone walls with openings through them, for the ruins
+  world/school.ts    the community school's track and pitch, the schools' roofs
+  world/parking.ts   painted parking bays, empty
+  world/streets.ts   roads, kerbs and pavements as one surface
+  world/roads.ts     paths, steps, bridges
+  world/shore.ts     quay walls, promenade, rocks: where land meets water
+  world/scillyWalk.ts the low wall and railings along the Scilly Walk
+  world/hedgerows.ts hedges and field gates along the country roads
+  world/roadWalls.ts the stone walls along Compass Hill and Winter's Hill
+  world/farmGate.ts  the farm gate on Compass Hill, and the barn behind it
+  world/steps.ts     flights of steps, wherever the map has one
+  world/glenHouse.ts the stone and slate house by the steps to Cork Street
+  world/friaryCourt.ts the sunken tennis court by the Friary, as in the 1980s
+  world/friaryChurch.ts the Friary, its forecourt, bell, grotto and limes
+  world/parishChurch.ts St John the Baptist's, with its court and railings
+  world/multose.ts   St Multose's: church, ruin, churchyard wall and tombs
+  world/hopper.ts    the grain hopper and crane on the Town Pier, and round it
+  world/harbourOffice.ts  the harbour master's on the pier
+  world/touristOffice.ts  the tourist office on Emmet Place
+
+  world/robinRise.ts Robin Rise at Knocknahilan, its sheds and its fence
+  world/gaaGrounds.ts the new GAA grounds, as they will be when finished
+  world/schoolGrounds.ts fences, lights and walls round the two schools
+  world/ponds.ts     still water up on the hills
+  world/frame.ts     walls, roofs and windows for buildings built by hand
+  world/frontGardens.ts gardens of Cork Street and Barrack Street, and the lane
+  world/planting.ts  garden walls, railings and clipped bushes for all of those
+  world/greenery.ts  where trees, hedges and garden walls go
+  world/trees.ts     what a tree is made of
+  world/grass.ts     blades of grass near the camera
+  world/harbour.ts   piers, pontoons
+  world/boats.ts     the boats
+  world/sky.ts       the sky and the light it gives
+  world/water.ts     the sea (the frog game's reflecting water)
+  render/picture.ts  the finished picture: sun, moving clouds, haze, bloom
+  render/lit.ts      the material nearly everything is made of
+```
+
+The world is flat and metric: **+x is east, +z is south**, and the origin is the
+middle of town, where Pearse Street meets the Long Quay.
+
+## What would make it better
+
+- **Finer ground.** The elevation data is about 30 m, with the quays and the
+  streets behind them set by hand (`KNOWN_LEVELS` in `build-map.mjs`). Ireland's open LiDAR
+  (GSI / OPW, 2 m, CC BY 4.0) would give the real streets their real slopes;
+  its server was refusing connections when this was built. `build-map.mjs`
+  would take it in place of the Copernicus tile.
+- **The rest of the survey.** About 960 buildings have been looked at; the
+  other houses, mostly out of town, are built by rule.
+- **Speed.** It is built for how it looks, with full-resolution textures,
+  shadows and up to 56,000 trees and bushes. Phones and tablets get a lighter
+  version, but it has not been tuned on a real one.
+
+## Checking the whole map
+
+In a dev build, `kinsale.audit()` in the console goes over every building,
+road and tree for things that could not be so: doors in the air or in the
+ground, houses with no way in, buildings in the road, in the sea or in each
+other, big blocks all one colour, roads too steep to drive, trees in the
+street. It gives each kind as a list with places, worst first; see
+[src/audit.ts](src/audit.ts). Run it after anything that moves the ground.
+
+## Keeping it quick
+
+The whole town is on show at once from up in the air, so what matters is not
+drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
+
+- Trees and bushes are drawn in full near by, as a few cards further off, and as
+  a lump and five to fourteen cards beyond that (`GREEN.near`, `plainBush`,
+  `plainTree`).
+- The smallest parts of buildings, the edges of windows and the faces of kerbs
+  each stop at their own distance (`TRIM`).
+- The ground uses fewer posts wherever that moves it by less than a third of a
+  pixel, and no grain beyond `GROUND.plainFrom`.
+- A shadow picture is redrawn only once the camera has gone far enough to need a
+  different one (`SHADOW.slack`). **A game that adds things that move must have
+  the nearest one redrawn every frame**, or their shadows will stay behind.

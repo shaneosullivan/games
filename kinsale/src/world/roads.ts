@@ -1,0 +1,268 @@
+import * as THREE from "three";
+import {ROADS} from "../config";
+import {MeshBuilder, Paint} from "../render/builder";
+import {townMaterial} from "../render/lit";
+import {LAYER} from "../render/surfaces";
+import {Grid, MapData, ROAD, heightAt} from "./mapData";
+import {Streets} from "./streets";
+
+/**
+ * What is not a street: footpaths and bridges, as ribbons laid along the lines
+ * the map gives. Steps are in world/steps.ts. And the white line down the middle of a big road,
+ * which is laid on top of the street's own surface.
+ *
+ * `smooth` is the height each road was levelled to (world/grading.ts).
+ */
+export function buildRoads(
+  map: MapData,
+  smooth: Grid,
+  streets: Streets,
+): THREE.Group {
+  const b = new MeshBuilder();
+  b.bare(0.4);
+  const {roads, ground} = map;
+  const white = new THREE.Color(0xe9e6da);
+  const up = {x: 0, y: 1, z: 0};
+
+  for (let i = 0; i < roads.count; i++) {
+    const kind = roads.meta.kind[i];
+    const bridge = (roads.meta.flags[i] & 1) === 1;
+    const half = ROADS.widths[kind] / 2;
+    const color = new Paint(
+      ROADS.colors[kind],
+      bridge ? LAYER.tarmac : kind === 7 ? LAYER.flags : LAYER.gravel,
+    );
+    const lift = ROADS.lift + (7 - kind) * ROADS.liftStep;
+    const graded = kind < ROADS.gradeBelowKind;
+
+    // The road's own points, with extra ones wherever two are far apart.
+    const line: Array<{x: number; z: number; d: number}> = [];
+    let run = 0;
+    const start = roads.starts[i];
+    for (let k = 0; k < roads.counts[i]; k++) {
+      const x = roads.coords[(start + k) * 2];
+      const z = roads.coords[(start + k) * 2 + 1];
+      if (k > 0) {
+        const prev = line[line.length - 1];
+        const len = Math.hypot(x - prev.x, z - prev.z);
+        const pieces = Math.max(1, Math.ceil(len / ROADS.step));
+        for (let s = 1; s <= pieces; s++) {
+          line.push({
+            x: prev.x + ((x - prev.x) * s) / pieces,
+            z: prev.z + ((z - prev.z) * s) / pieces,
+            d: run + (len * s) / pieces,
+          });
+        }
+        run += len;
+      } else {
+        line.push({x, z, d: 0});
+      }
+    }
+    if (line.length < 2 || run < 0.5) {
+      continue;
+    }
+
+    // A bridge does not follow the ground, which under it is river bed. Its
+    // deck runs straight from one bank to the other with a slight hump.
+    const y0 = heightAt(ground, line[0].x, line[0].z);
+    const y1 = heightAt(
+      ground,
+      line[line.length - 1].x,
+      line[line.length - 1].z,
+    );
+    const deck = (d: number): number => {
+      const t = d / run;
+      return Math.max(
+        ROADS.bridgeClearance * Math.min(1, Math.sin(Math.PI * t) * 3),
+        y0 + (y1 - y0) * t + Math.sin(Math.PI * t) * ROADS.bridgeRise,
+      );
+    };
+
+    const left: Array<THREE.Vector3> = [];
+    const right: Array<THREE.Vector3> = [];
+    const centre: Array<THREE.Vector3> = [];
+    for (let k = 0; k < line.length; k++) {
+      const a = line[Math.max(0, k - 1)];
+      const c = line[Math.min(line.length - 1, k + 1)];
+      const len = Math.hypot(c.x - a.x, c.z - a.z) || 1;
+      const nx = -(c.z - a.z) / len;
+      const nz = (c.x - a.x) / len;
+      const p = line[k];
+      const lx = p.x + nx * half;
+      const lz = p.z + nz * half;
+      const rx = p.x - nx * half;
+      const rz = p.z - nz * half;
+      if (bridge) {
+        const y = Math.max(deck(p.d), heightAt(ground, p.x, p.z)) + lift;
+        left.push(new THREE.Vector3(lx, y, lz));
+        right.push(new THREE.Vector3(rx, y, rz));
+        centre.push(new THREE.Vector3(p.x, y, p.z));
+      } else {
+        // Level from kerb to kerb, at the height the ground beside it was
+        // graded to. The ground was only moved at its own 10 m posts, so it
+        // can still stand a hand higher somewhere across the road: the road
+        // goes over that rather than under it.
+        const y =
+          Math.max(
+            graded ? heightAt(smooth, p.x, p.z) : -Infinity,
+            heightAt(ground, lx, lz),
+            heightAt(ground, rx, rz),
+            heightAt(ground, p.x, p.z),
+          ) + lift;
+        left.push(new THREE.Vector3(lx, y, lz));
+        right.push(new THREE.Vector3(rx, y, rz));
+        centre.push(new THREE.Vector3(p.x, y, p.z));
+      }
+    }
+    if (!bridge) {
+      // What is left is the odd step where the ground won. Run a hand along
+      // the road to take those out; it only ever lifts, never buries.
+      for (let again = 0; again < ROADS.easePasses; again++) {
+        const ys = centre.map(v => v.y);
+        for (let k = 1; k + 1 < centre.length; k++) {
+          const y = Math.max(ys[k], (ys[k - 1] + ys[k] + ys[k + 1]) / 3);
+          left[k].y = right[k].y = centre[k].y = y;
+        }
+      }
+    }
+    for (let k = 0; k + 1 < line.length; k++) {
+      // Two strips, split down the middle, so the road can crown over a
+      // ridge instead of slicing through it.
+      // Roads proper are laid in world/streets.ts; and a footpath stops
+      // where it comes to one, or to its pavement.
+      if (!bridge && (kind < ROADS.gradeBelowKind || kind === ROAD.steps)) {
+        break;
+      }
+      const spot = bridge
+        ? null
+        : streets.at(
+            (centre[k].x + centre[k + 1].x) / 2,
+            (centre[k].z + centre[k + 1].z) / 2,
+          );
+      if (spot && spot.d < spot.pave) {
+        continue;
+      }
+      b.quad(left[k], left[k + 1], centre[k + 1], centre[k], up, color);
+      b.quad(centre[k], centre[k + 1], right[k + 1], right[k], up, color);
+    }
+
+    if (bridge) {
+      buildBridgeSides(b, left, right, color);
+    }
+
+    if (kind <= 1 && run > 12) {
+      const period = ROADS.dash + ROADS.gap;
+      for (let k = 0; k + 1 < line.length; k++) {
+        if (line[k].d % period > ROADS.dash) {
+          continue;
+        }
+        const p = centre[k];
+        const q = centre[k + 1];
+        if (!bridge) {
+          // On the road as it was laid, and not across a junction: there the
+          // edge is further off than half this road's own width.
+          const sp = streets.at(p.x, p.z);
+          const sq = streets.at(q.x, q.z);
+          if (!sp || !sq || sp.d < -half - 0.25 || sq.d < -half - 0.25) {
+            continue;
+          }
+          p.y = sp.y;
+          q.y = sq.y;
+        }
+        const len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+        const t = Math.min(1, ROADS.dash / len);
+        const ex = p.x + (q.x - p.x) * t;
+        const ez = p.z + (q.z - p.z) * t;
+        const ey = p.y + (q.y - p.y) * t;
+        const nx = (-(q.z - p.z) / len) * (ROADS.lineWidth / 2);
+        const nz = ((q.x - p.x) / len) * (ROADS.lineWidth / 2);
+        b.quad(
+          new THREE.Vector3(p.x + nx, p.y + 0.03, p.z + nz),
+          new THREE.Vector3(ex + nx, ey + 0.03, ez + nz),
+          new THREE.Vector3(ex - nx, ey + 0.03, ez - nz),
+          new THREE.Vector3(p.x - nx, p.y + 0.03, p.z - nz),
+          up,
+          white,
+        );
+      }
+    }
+  }
+
+  return b.tiles(townMaterial(), {cell: 450, castShadow: false});
+}
+
+/** A bridge's edge beams, parapets and the piers that hold it up. */
+function buildBridgeSides(
+  b: MeshBuilder,
+  left: Array<THREE.Vector3>,
+  right: Array<THREE.Vector3>,
+  deckColor: THREE.Color,
+): void {
+  const concrete = new Paint(0xa9a79f, LAYER.concrete);
+  const rail = new Paint(0xd4d2ca, LAYER.concrete);
+  const depth = 1.1;
+  const parapet = 1.05;
+  for (const [side, sign] of [
+    [left, 1],
+    [right, -1],
+  ] as Array<[Array<THREE.Vector3>, number]>) {
+    for (let k = 0; k + 1 < side.length; k++) {
+      const p = side[k];
+      const q = side[k + 1];
+      const len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+      const n = {
+        x: (-(q.z - p.z) / len) * sign,
+        y: 0,
+        z: ((q.x - p.x) / len) * sign,
+      };
+      const drop = (v: THREE.Vector3, dy: number): THREE.Vector3 =>
+        new THREE.Vector3(v.x, v.y + dy, v.z);
+      b.quad(drop(p, -depth), drop(q, -depth), q, p, n, concrete);
+      b.quad(p, q, drop(q, parapet), drop(p, parapet), n, rail);
+      // Seen from the road as well as from the water.
+      b.quad(
+        p,
+        q,
+        drop(q, parapet),
+        drop(p, parapet),
+        {x: -n.x, y: 0, z: -n.z},
+        rail,
+      );
+    }
+  }
+  // The underside, and a pier every 28 m or so where the deck is over water.
+  let since = 0;
+  for (let k = 0; k + 1 < left.length; k++) {
+    const down = {x: 0, y: -1, z: 0};
+    const under = (v: THREE.Vector3): THREE.Vector3 =>
+      new THREE.Vector3(v.x, v.y - depth, v.z);
+    b.quad(
+      under(left[k]),
+      under(left[k + 1]),
+      under(right[k + 1]),
+      under(right[k]),
+      down,
+      deckColor,
+    );
+    since += left[k].distanceTo(left[k + 1]);
+    if (since > 28 && left[k].y > 4) {
+      since = 0;
+      const cx = (left[k].x + right[k].x) / 2;
+      const cz = (left[k].z + right[k].z) / 2;
+      const dx = right[k].x - left[k].x;
+      const dz = right[k].z - left[k].z;
+      const w = Math.hypot(dx, dz) || 1;
+      b.box(
+        cx,
+        -8,
+        cz,
+        dx / w,
+        dz / w,
+        w * 0.8,
+        1.6,
+        left[k].y - depth + 8,
+        concrete,
+      );
+    }
+  }
+}

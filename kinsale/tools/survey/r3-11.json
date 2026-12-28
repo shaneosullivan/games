@@ -1,0 +1,298 @@
+[
+  {
+    "id": 705712127,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 3,
+    "wall": "#b9bcbf",
+    "finish": "render",
+    "upper": "plain",
+    "roof": "gable",
+    "roofColour": "#4a4d52",
+    "ground": "house",
+    "notes": "plain grey house side-on to road, black iron railings on low wall in front, tree and shrubs hide left end"
+  },
+  {
+    "id": 705705905,
+    "seen": false,
+    "notes": "completely hidden behind high stone retaining wall topped with ferns and trees"
+  },
+  {
+    "id": 705712126,
+    "seen": false,
+    "notes": "hidden behind tall hedge; only the tip of a white gable shows"
+  },
+  {
+    "id": 705705904,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 1,
+    "wall": "#c9c4b4",
+    "finish": "pebbledash",
+    "upper": "sash",
+    "roof": "gable",
+    "ground": "blank",
+    "notes": "back wall of house on the low side of road; nearly blank, one small window under eaves, red creeper"
+  },
+  {
+    "id": 705705909,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#e4e4e0",
+    "finish": "pebbledash",
+    "trim": "#ffffff",
+    "upper": "sash",
+    "roof": "hip",
+    "ground": "house",
+    "door": "#b5b09a",
+    "notes": "white roughcast house on road edge, central arched doorway with fanlight, lantern beside door, deep white eaves"
+  },
+  {
+    "id": 705705908,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 5,
+    "wall": "#9db4dc",
+    "finish": "render",
+    "trim": "#f2f0e6",
+    "upper": "plain",
+    "roof": "gable",
+    "ground": "house",
+    "door": "#c4264f",
+    "notes": "long sky-blue house on road edge, cream window surrounds, recessed raspberry-red door with porthole window"
+  },
+  {
+    "id": 705705901,
+    "seen": true,
+    "storeys": 1,
+    "attic": true,
+    "wall": "#f0efe9",
+    "finish": "render",
+    "upper": "plain",
+    "roof": "hip",
+    "roofColour": "#8a6248",
+    "ground": "house",
+    "notes": "below road level behind stone wall and gate piers with lanterns; brown tiled hipped roof with dormer, brick chimneys, paved drive"
+  },
+  {
+    "id": 705705910,
+    "seen": true,
+    "storeys": 1,
+    "attic": true,
+    "bays": 2,
+    "wall": "#f0d5d3",
+    "finish": "render",
+    "trim": "#b5475a",
+    "upper": "plain",
+    "roof": "gable",
+    "ground": "house",
+    "notes": "two joined cottages: left pale pink with red window surrounds and dormer; right white with blue shutters, two gabled dormers"
+  },
+  {
+    "id": 965967247,
+    "seen": false,
+    "notes": "hidden below road behind high stone wall; only a tiled roof ridge and chimneys show"
+  },
+  {
+    "id": 965967246,
+    "seen": false,
+    "notes": "no Street View imagery here; link showed an unrelated photo of Charles Fort"
+  },
+  {
+    "id": 705705906,
+    "seen": false,
+    "notes": "no Street View imagery here; link showed an unrelated photo of a car park"
+  },
+  {
+    "id": 705712123,
+    "seen": false,
+    "notes": "no Street View imagery here; link showed an unrelated photo inside Charles Fort"
+  },
+  {
+    "id": 705712124,
+    "seen": false,
+    "notes": "no Street View imagery; link opened a user's 2016 photo (dark grey 3-storey 3-bay sash house, white door, steps)"
+  },
+  {
+    "id": 974686057,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#e0605c",
+    "finish": "render",
+    "upper": "plain",
+    "roof": "gable",
+    "ground": "house",
+    "door": "#5c6360",
+    "notes": "coral-red roughcast cottage on road edge, white windows with red sills, dark grey 3-storey house attached left"
+  },
+  {
+    "id": 974686056,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 1,
+    "wall": "#3d4f4b",
+    "finish": "render",
+    "upper": "sash",
+    "roof": "gable",
+    "ground": "house",
+    "door": "#e02b2b",
+    "notes": "narrow dark green house, recessed bright red door on left, white sash windows, taller grey house attached right"
+  },
+  {
+    "id": 974686055,
+    "seen": true,
+    "storeys": 3,
+    "bays": 1,
+    "wall": "#a9aaa6",
+    "finish": "render",
+    "trim": "#e6e6e2",
+    "upper": "plain",
+    "ground": "house",
+    "door": "#1c1c1c",
+    "notes": "low confidence: view same as previous; taken as taller mid-grey house right of green one, recessed black door"
+  },
+  {
+    "id": 974686054,
+    "seen": true,
+    "bays": 1,
+    "wall": "#efdcdc",
+    "finish": "slate",
+    "trim": "#ffffff",
+    "upper": "sash",
+    "ground": "house",
+    "door": "#8fa8a0",
+    "notes": "Anchor Cottage: pale pink render ground floor, hung slates above; name plaque by door; view too close to count storeys"
+  },
+  {
+    "id": 974686053,
+    "seen": true,
+    "bays": 2,
+    "wall": "#a9abb8",
+    "finish": "slate",
+    "upper": "plain",
+    "ground": "house",
+    "notes": "lilac-grey render ground floor, hung slates above, white windows, round plaque, arched doorways either side; likely 3 storeys"
+  },
+  {
+    "id": 705705889,
+    "seen": true,
+    "storeys": 1,
+    "attic": false,
+    "wall": "#e6dfc8",
+    "finish": "render",
+    "roof": "gable-end",
+    "ground": "garage",
+    "door": "#8fb09a",
+    "notes": "small cream outbuilding, gable to road with pale green boarded door, behind curved cream boundary wall, cobbled forecourt, telegraph pole in front"
+  },
+  {
+    "id": 705712125,
+    "seen": true,
+    "storeys": 3,
+    "bays": 2,
+    "wall": "#a9abb8",
+    "finish": "slate",
+    "upper": "plain",
+    "ground": "house",
+    "door": "#3f5f96",
+    "notes": "low confidence: same lilac-grey house as 974686053; render ground floor, hung slates above, arched blue door at left, round plaque"
+  },
+  {
+    "id": 705705888,
+    "seen": true,
+    "wall": "#e6dfc8",
+    "finish": "render",
+    "ground": "blank",
+    "notes": "low confidence: cream house below road behind stepped cream wall; only parapets, two chimney stacks, round window and blue plaque show"
+  },
+  {
+    "id": 705705895,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#2e2c2e",
+    "finish": "slate",
+    "trim": "#e8e4d8",
+    "upper": "sash",
+    "roof": "gable",
+    "ground": "house",
+    "door": "#2f6fd0",
+    "notes": "black hung slates over whole front, bright blue door at left under slate canopy, cream sash windows, lane and stone wall to left"
+  },
+  {
+    "id": 705705894,
+    "seen": true,
+    "storeys": 2,
+    "attic": true,
+    "bays": 1,
+    "wall": "#eeead8",
+    "finish": "render",
+    "upper": "sash",
+    "roof": "gable",
+    "ground": "house",
+    "notes": "cream house right of slate-hung one; shallow bow window on ground floor, slate canopy over door, rooflight; sage green house attached right"
+  },
+  {
+    "id": 705705887,
+    "seen": true,
+    "storeys": 2,
+    "wall": "#f1f1ee",
+    "finish": "render",
+    "roof": "gable-end",
+    "ground": "blank",
+    "notes": "blank white side wall with stepped sloping parapet and chimney, dark door at far left end; car park and harbour beyond"
+  },
+  {
+    "id": 705705891,
+    "seen": true,
+    "storeys": 1,
+    "attic": false,
+    "wall": "#5a3a2c",
+    "finish": "timber",
+    "trim": "#ffffff",
+    "roof": "gable",
+    "roofColour": "#5a5650",
+    "ground": "house",
+    "notes": "below road behind stone wall; dark brown timber-clad gable with white bargeboards, dark green chimney pot, sea behind"
+  },
+  {
+    "id": 705393853,
+    "seen": true,
+    "storeys": 1,
+    "attic": true,
+    "finish": "render",
+    "roof": "gable",
+    "roofColour": "#6a6660",
+    "ground": "house",
+    "notes": "low confidence: below road behind stone wall, only grey slate roof with rooflight and chimney seen; cream green-roofed bungalow to its left"
+  },
+  {
+    "id": 705705892,
+    "seen": true,
+    "storeys": 2,
+    "wall": "#6f8fb5",
+    "finish": "render",
+    "upper": "plain",
+    "ground": "house",
+    "notes": "low confidence: view oblique from main road; modern mid-blue house with large dark-framed windows, low grey wall lettered LYTTLE HOME, mustard house beyond"
+  },
+  {
+    "id": 705705893,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#f1f1ee",
+    "finish": "render",
+    "ground": "blank",
+    "door": "#1c1c1c",
+    "notes": "low confidence: oblique view; long blank white wall on corner with one black door, taller white gable with chimney behind"
+  }
+]

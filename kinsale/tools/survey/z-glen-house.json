@@ -1,0 +1,14 @@
+[
+  {
+    "id": 877912665,
+    "seen": true,
+    "storeys": 2,
+    "wall": "#6c6a65",
+    "finish": "stone",
+    "roof": "gable",
+    "ground": "house",
+    "byHand": true,
+    "stands": 16.6,
+    "notes": "Street View, Aug 2011 and Oct 2025: the stone and slate house by the steps, built in src/world/glenHouse.ts."
+  }
+]

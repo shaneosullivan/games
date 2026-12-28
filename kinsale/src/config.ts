@@ -1,0 +1,3181 @@
+import {LAYER} from "./render/surfaces";
+import type {Plot} from "./world/frontGardens";
+import type {Shed} from "./world/robinRise";
+import type {RoadWall} from "./world/roadWalls";
+
+// Every tunable number in the town, grouped by what it tunes.
+
+export const VIEW = {
+  /** Vertical field of view, degrees. */
+  fov: 55,
+  /** Nearest and furthest things drawn, metres. The far ground reaches about
+   *  9 km from the middle of town; the near plane is as far out as it can go
+   *  without clipping a wall you are standing against, because every metre it
+   *  comes in costs depth precision out at the horizon. So it moves: this
+   *  at street level, and out by this share of the height above it. */
+  near: 0.25,
+  nearPerMetre: 0.03,
+  far: 20000,
+};
+
+export const SKY = {
+  zenith: 0x2f6fc4,
+  horizon: 0xbcd6ea,
+  /** How bright the sky is, in the same measure as the sun's light. */
+  brightness: 1.15,
+  /** The sun, for the light and for where it is seen: degrees clockwise from
+   *  north, and degrees above the horizon. A summer afternoon, from the
+   *  south-west, low enough to throw a shadow as long as the thing that
+   *  casts it and to rake across the fronts along the quays. */
+  sunAzimuth: 222,
+  sunElevation: 40,
+  sunColor: 0xffe9c9,
+  /** Three divides light by pi on its way off a matt surface: 9.5 makes a
+   *  sunlit white wall about three times as bright as one in the shade. */
+  sunIntensity: 9.5,
+  /** The sun's own face: how wide, in degrees. Twice what it is really, as
+   *  it always is in pictures; the glare hides its edge anyway. */
+  sunWidth: 1.1,
+  /** What the ground throws back up, seen in the undersides of things. */
+  groundLight: 0x6d6a52,
+};
+
+export const CLOUDS = {
+  /** One tile of cloud map covers this much sky before it repeats, metres. */
+  tile: 9000,
+  /** How much of the sky they fill, 0..1. A few, with open blue between. */
+  amount: 0.3,
+  /** Height of their flat bottoms, and how deep the biggest are, metres. */
+  base: 1150,
+  depth: 330,
+  /** How sharply a cloud's edge goes from clear air to white, and how thick
+   *  it gets. Low numbers are soft and see-through; much over 2 and they turn
+   *  to cotton wool. */
+  edge: 1.5,
+  thick: 1.15,
+  /** The wind that carries them: metres a second, east and south. A good
+   *  deal quicker than real, so that you can see them go. */
+  wind: [15, -7] as const,
+  /** Share of the sun's light a cloud's shadow takes away. */
+  shade: 0.45,
+  /** Steps along the line of sight through a cloud, and toward the sun at
+   *  each. More is smoother and dearer. */
+  steps: 130,
+  lightSteps: 5,
+  /** The sky curves down to the horizon: the radius it does it at, metres.
+   *  Smaller than the Earth's, so distant clouds crowd down to the hills. */
+  curve: 420000,
+};
+
+export const LIGHT = {
+  /** How bright it is inside a room, against outside. */
+  indoors: 0.5,
+  /** The camera's exposure. */
+  exposure: 0.66,
+  /** The shade is lit by the sky, but also by every sunlit wall and street
+   *  across the way, which nothing here works out: so what falls from the
+   *  sky is warmed by this much. */
+  skyTint: [1.22, 1.02, 0.8] as const,
+  /** How much the brightest things bleed into their surroundings. */
+  bloom: 0.055,
+  /** Haze: the share of a view lost for each metre of it at sea level, and
+   *  the height at which there is a third as much. */
+  haze: 0.000085,
+  hazeHeight: 420,
+  /** Corners: how far off, in metres, a surface can shade another, and how
+   *  dark that gets. */
+  cornerReach: 1.6,
+  cornerDark: 1.15,
+};
+
+/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what an
+ *  iPad is given. */
+export const QUALITY = {
+  high: {
+    surface: 1024,
+    pixelRatio: 2,
+    samples: 4,
+    shadow: 3072,
+    clouds: 0.5,
+    corners: 14,
+    grass: 90000,
+  },
+  tablet: {
+    surface: 512,
+    pixelRatio: 1.25,
+    samples: 2,
+    shadow: 1536,
+    clouds: 0.34,
+    corners: 8,
+    grass: 24000,
+  },
+};
+export type Quality = (typeof QUALITY)["high"];
+
+export const GROUND = {
+  /** Width of the painted ground, pixels. 8192 over 5.3 km is 0.65 m a pixel:
+   *  enough for a field or a car park, and roads are real geometry on top. */
+  textureSize: 8192,
+  /** The second picture, of what the ground is made of. It is only looked
+   *  at for where one thing stops and another starts. */
+  madeSize: 4096,
+  /** Sea bed deeper than this everywhere is never seen through the water,
+   *  metres. */
+  unseenBelow: -5.5,
+  /** The ground is drawn from fewer posts once it is this many metres off
+   *  for every metre that doing so moves it: a third of a pixel. */
+  farPerMetre: 5500,
+  /** Beyond this many metres its blades and pebbles are only a colour. */
+  plainFrom: 750,
+  grass: 0x6f9a48,
+  rock: 0x7f7a66,
+  shore: 0x8d8470,
+  sand: 0xcdbd8f,
+  seabedShallow: 0xa59d7c,
+  seabedDeep: 0x2f4a50,
+  /** The hard ground round buildings: how far out from the walls it reaches
+   *  in the old streets and elsewhere, metres, its colour, and how solid. In
+   *  the middle of town it joins up into yards and lanes; in an estate it is
+   *  a path round the house. Further than this out, even in the old streets,
+   *  what is behind a house is its garden. */
+  yardReach: [5.5, 2.4] as const,
+  yardColor: "#7c7a74",
+  yardAlpha: [1, 0.45] as const,
+  /** Height above the tide at which the shore's bare rock gives way to
+   *  grass, metres. */
+  shoreTop: 1.3,
+  /** Steepness (rise over run) at which grass has turned to rock. */
+  rockSlope: 0.9,
+};
+
+export const WATER = {
+  /** The channel, and over the sand at the edge. */
+  color: 0x0f3b45,
+  shallow: 0x3f8f86,
+  /** The reflection's own resolution. The ripples break it up anyway, and
+   *  drawing the scene a second time is one of the dearest things here. */
+  reflection: 1024,
+  /** How far the waves lean. */
+  roughness: 0.42,
+  /** How quickly the bottom is lost to sight: share for each metre down. */
+  murk: 0.75,
+};
+
+/**
+ * The layer for everything the water's reflection leaves out.
+ *
+ * The reflection is the whole scene drawn again upside down. Buildings, the
+ * forts, the boats and the near ground are worth that; twenty thousand trees
+ * and every road and hedge are not — nobody looks for a hedge's reflection.
+ * Those go on this layer, which the camera draws and the reflection does not.
+ */
+export const UNREFLECTED = 1;
+
+export const FLY = {
+  /** Metres a second at the ground, and the extra for each metre of height:
+   *  from high up the town is small, and crossing it should not take longer. */
+  speed: 14,
+  speedPerMetre: 0.55,
+  maxSpeed: 260,
+  /** Metres a second straight up or down, scaled the same way. */
+  climb: 9,
+  /** Radians a pixel of drag. */
+  look: 0.0042,
+  /** Never closer to the ground than a person's eyes. */
+  eyeHeight: 1.7,
+  ceiling: 1800,
+  /** How quickly speed catches up with the stick; higher is snappier. */
+  response: 6,
+  /** Two taps this close together, in time and on the glass, are one
+   *  double tap; a tap is a touch that barely moved. */
+  doubleTapMs: 380,
+  doubleTapPixels: 36,
+  /** Flying to a tapped place. It takes this long, and longer the further
+   *  it is, between these two... */
+  swoopSeconds: 1.7,
+  swoopSecondsPerKm: 2.6,
+  swoopLongest: 5,
+  /** ...climbs this share of the distance on the way, never more than
+   *  this many metres, and swings this share of it out to one side... */
+  swoopRise: 0.22,
+  swoopRiseMost: 220,
+  swoopSwing: 0.14,
+  /** ...and ends this share of the distance back from the place, between
+   *  these two, looking down on it at this slope. */
+  swoopStandOff: 0.28,
+  swoopNearest: 32,
+  swoopFurthest: 150,
+  swoopLookDown: 0.42,
+  /** How far it leans into a turn: radians for each radian a second, and
+   *  the most. */
+  bank: 0.22,
+  bankMost: 0.32,
+};
+
+export const BUILD = {
+  /** Metres of wall to each of the big panes on the side with the view. */
+  viewBay: 3.6,
+  /** A building on posts: how far apart they stand and how thick they
+   *  are; and a balcony: how far it stands out and the height of its rail. */
+  stiltSpacing: 4.5,
+  stiltWidth: 0.5,
+  balconyDepth: 1.3,
+  balconyRail: 1.05,
+  /** Floor-to-floor heights, metres. Shops and old ground floors are taller. */
+  groundFloor: 3.1,
+  /** ...and a ground floor that is a shop or a pub taller again. */
+  shopFloor: 3.4,
+  /** How far a window is set back into its wall, metres. */
+  reveal: 0.17,
+  upperFloor: 2.8,
+  /** Width of wall given to one window, metres. */
+  bay: 3,
+  /** Rise of an ordinary roof over half the building's width: about 38°. */
+  pitch: 0.78,
+  /** No roof climbs more than this above its eaves, however wide. */
+  maxRise: 4.6,
+  /** How far a roof sticks out past the wall, metres. */
+  overhang: 0.3,
+  /** How much of its bounding rectangle an outline must fill to get a plain
+   *  ridged roof. Below this it is an L or a T. */
+  gableFill: 0.76,
+  /** Half-width past which a building is flat-roofed: sheds, supermarkets. */
+  flatBeyond: 12.5,
+  /** Width of one house in a painted terrace, metres. */
+  houseWidth: 6.5,
+  /** Share of fronts in the old streets that are a real colour rather than
+   *  white or cream. */
+  paintedShare: 0.62,
+  /** Share of houses outside the old town that are bungalows. */
+  bungalowShare: 0.42,
+  /** Where the painted streets are: x, z, the radius inside which a building
+   *  is fully "old town", and the radius at which that has faded out. The
+   *  centre between Market Square and the quays; Scilly; Summercove. */
+  colourfulQuarters: [
+    [-110, 30, 260, 460],
+    [420, 150, 110, 240],
+    [1370, 650, 90, 200],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+};
+
+/** The level shelf each house is built on: see world/grading.ts. */
+export const TERRACE = {
+  /** Level this far out from the walls, then this much bank back to the
+   *  hill. The ground is known every 5 m, so any less level than that and a
+   *  corner of the house could still catch the slope. */
+  pad: 4,
+  bank: 6,
+  /** A house this near the road is level with it; one further back may be
+   *  up or down from it by this much for each metre of drive. */
+  level: 3,
+  drive: 0.16,
+  /** Ground within this many metres of a road's edge is the road's. */
+  clearOfRoad: 2,
+  /** Floor to floor, for one built down a slope. */
+  floor: 2.8,
+  /** No house stands lower than this over the tide. */
+  least: 1.7,
+};
+
+/** The ways from the road to the front doors: see world/paths.ts. */
+export const PATHS = {
+  /** Nobody's drive is longer than this, metres, unless the map drew it. A
+   *  farm's can be. */
+  longest: 240,
+  /** How far from its door a path may turn to get round next door. */
+  bend: 45,
+  /** A front this near the road has paving all the way across to it. */
+  pavedTo: 7,
+  /** How wide a garden path is, and a drive wide enough for a car, which is
+   *  what a front further than this from the road gets. */
+  path: 1.6,
+  drive: 3.1,
+  driveFrom: 5,
+  /** Half the width of each kind of road, as ROADS.widths. */
+  halfRoad: [3.7, 3.2, 2.8, 2.5, 1.7, 1.4, 0.85, 1.1],
+  colour: "#807e7a",
+  /** A terrace whose doors open on a footpath with a lawn beyond it, and
+   *  that no path crosses: Roseabbey Park. West, north, east and south. */
+  none: [-480, 5, -372, 24] as const,
+};
+
+/** The parts an estate house is dressed with, metres, as measured by eye
+ *  against the doors of Eltin's Wood and The Court. */
+export const ESTATE = {
+  /** The gable over the front: how wide, the most of the front it may take,
+   *  its steepness, and how far it stands out, which has to clear the edge
+   *  of the main roof (BUILD.overhang). */
+  peak: {timber: 2.7, plain: 4.6, share: 0.72, pitch: 0.95, out: 0.36},
+  beam: 0.13,
+  beamColor: 0x3f464e,
+  /** The bay window: width, depth, sill, head and the top of its lid. */
+  bay: {width: 2.1, out: 0.55, sill: 0.8, head: 2.15, lid: 2.72},
+  /** The roof over the door: width, depth, height of its edge, rise. */
+  porch: {width: 1.7, out: 0.8, y: 2.35, rise: 0.62},
+  brickFoot: 0.72,
+};
+
+/** The small solid parts of a building: see world/trimmings.ts. */
+export const TRIM = {
+  /** Which way every aerial and every dish looks, radians from east toward
+   *  south: at the mast over the hill to the north, and at the satellite low
+   *  in the south-east. */
+  transmitter: -2.2,
+  satellite: 1.2,
+  /** Beyond this many metres the smallest parts are not drawn, nor beyond
+   *  this many the sills, reveals and surrounds of windows, which by then
+   *  are a quarter of a pixel. */
+  seenFrom: 320,
+  edgesFrom: 700,
+  /** And beyond this many the upright faces of the kerbstones. */
+  kerbsFrom: 800,
+  /** Thickness of a roof at its edge, and how far it hangs past a gable: in
+   *  the old streets the slates stop flush with the wall. */
+  roofThick: 0.13,
+  verge: [0.28, 0.05] as const,
+  /** Share of houses with each of these. */
+  band: 0.45,
+  quoins: 0.14,
+  dish: 0.22,
+  aerial: 0.4,
+  rooflight: 0.22,
+  /** ...and share of fronts in the painted streets with flowers out. */
+  flowers: 0.34,
+  awning: 0.2,
+};
+
+export const PALETTE = {
+  pot: 0xa8593a,
+  stilt: 0x8b8f92,
+  balconyRail: 0xa9bcc6,
+  /** Render, as most Irish houses are: whites, creams, greys. */
+  plainWalls: [
+    0xf2efe6, 0xefe8d6, 0xe9e2cf, 0xf5f3ee, 0xe3ddcf, 0xd9d6cc, 0xece4c8,
+    0xdcd3bd, 0xf0ead9, 0xcfcabd,
+  ],
+  /** The fronts Kinsale is known for, as seen along Pearse Street, Main
+   *  Street and the Milk Market: strong and saturated — cobalt, emerald,
+   *  crimson, mustard — with the odd charcoal or slate-hung front between. */
+  brightWalls: [
+    0xe8b93a, 0xe0432f, 0x1f5fb0, 0xd42a4a, 0x2f9a63, 0xe9853a, 0x7a4f9a,
+    0xf2cf3f, 0x1f8f96, 0xe07a93, 0x8fb7d9, 0xc0392f, 0x2f4f8f, 0xf2a7a0,
+    0x4fa84f, 0xd9a32a, 0xa82a3f, 0x4a84cc, 0xf0e3a0, 0xf4f0e6, 0x4a4b50,
+    0x3a3d42, 0xe85a3a, 0xb34a2f,
+  ],
+  /** Slate: blue-grey, some of it weathered darker or browner. */
+  roofs: [0x565d66, 0x4d535c, 0x60656b, 0x585a5e, 0x6a6c6f, 0x4a4f57, 0x5d5852],
+  flatRoof: 0x8a8c8a,
+  /** Front doors, where nobody has seen the real one. */
+  doors: [
+    0x2f4a63, 0x7a1f24, 0x1f4a3a, 0x1d1d1f, 0xc9a227, 0x5b2a5e, 0x8a5a36,
+    0x2c6e8f, 0xf1efe8,
+  ],
+  /** Shopfronts, likewise: the deep colours they are painted in. */
+  shopfronts: [
+    0x1f3a5f, 0x7a1f24, 0x1f4a3a, 0x222326, 0x4b3a63, 0xc9a227, 0x1f6f78,
+    0xb8452f,
+  ],
+  gutter: 0x2b2c2e,
+  sill: 0xd8d4c8,
+  frame: 0xf6f4ee,
+  /** The rendered ground floor under a slate-hung upper one. */
+  underSlates: 0xe8e2d2,
+  chimney: 0xa49a8c,
+  stone: 0x8f8a7e,
+  /** The forts' rubble: darker and browner than dressed church stone. */
+  fortStone: 0x77715f,
+  fortGrass: 0x6a9446,
+  timber: 0x7a5f45,
+  sheds: [0x9aa39a, 0x7f8f7a, 0xb5b0a2, 0x6f7f72, 0xa09482],
+  shedRoofs: [0x6f7a72, 0x8a4f3f, 0x5f6b62, 0x7d8280, 0x4f6a57],
+};
+
+export const ROADS = {
+  /** Width in metres and colour of each kind of road, in the map's order:
+   *  main road, through road, street, pedestrian street, service lane, farm
+   *  track, footpath, steps. */
+  widths: [7.4, 6.4, 5.6, 5, 3.4, 2.8, 1.7, 2.2],
+  colors: [
+    0x56585b, 0x5a5c5e, 0x606264, 0xa39c8c, 0x6c6c6a, 0x8f8367, 0xb3a98f,
+    0x9c978c,
+  ],
+  /** How far a road stands proud of the ground, metres. Coplanar faces
+   *  flicker; this is the smallest gap that survives a view from across the
+   *  harbour. Busier roads sit a hair higher so they win at a junction. */
+  lift: 0.12,
+  liftStep: 0.012,
+  /** Longest stretch between two points of a road, metres. The ground bends
+   *  every 10 m, and a road that only touched it at the map's own points
+   *  would cut through every rise in between. */
+  step: 3.5,
+  /** Height of a bridge deck over the water at its middle, metres, and the
+   *  least it clears the tide anywhere. */
+  bridgeRise: 2.5,
+  bridgeClearance: 5.5,
+  /** Levelling the ground for the roads (world/grading.ts). Kinds from this
+   *  one on — footpaths and steps — take the hill as they find it. */
+  gradeBelowKind: 6,
+  /** Level ground past each edge of the roadway, metres. The ground bends
+   *  every 10 m, so less than a post's spacing here and a road could pass
+   *  between two posts without either being levelled for it. */
+  gradeShoulder: 8,
+  /** Then this much bank or cutting to get back to the hill. */
+  gradeVerge: 16,
+  /** How often along a road the ground is told its height, metres. */
+  gradeStep: 4,
+  /** How far each way a road's height is averaged, in metres, twice over:
+   *  enough to keep a hill and lose a bump. */
+  gradeSmooth: 20,
+  /** On a bank between two roads the ground is let hang from one to the
+   *  other: it is held level this far past the edge of each, and settled this
+   *  many times over. */
+  gradeKeep: 6.5,
+  gradeSettle: 60,
+  /** Ground lower than this, metres, is shore: left as it is. */
+  gradeAbove: 1.2,
+  /** No road climbs faster than this, metres a metre: the steepest hill in
+   *  the town is about one in four. */
+  steepest: 0.25,
+  /** Times a road's own heights are averaged along its length. */
+  easePasses: 6,
+  /** White line down the middle of the two biggest kinds: width, and the
+   *  length of a dash and of a gap. */
+  lineWidth: 0.16,
+  dash: 3,
+  gap: 6,
+};
+
+/** Where the land meets the water: see world/shore.ts. */
+export const SHORE = {
+  /** The shore is walked in steps this long, metres. */
+  step: 2.5,
+  /** An open shore: how far in it takes to reach the height of the land,
+   *  how steep it is at the water, how fast the bed falls away outside. */
+  run: 14,
+  slope: 0.22,
+  bed: 0.2,
+  /** The quays and the reclaimed middle of the town stand this far above
+   *  the tide, which the elevation data does not know. */
+  floor: 2.2,
+  /** It is walled where a road's middle runs this near the water, or a
+   *  house stands this near; but a house where the land behind is higher
+   *  than this is on a cliff and not a quay. */
+  roadNear: 24,
+  houseNear: 20,
+  highest: 11,
+  /** Inside the town, where every road by the water is on a quay whatever
+   *  the elevation data says: how "town" a spot must be. */
+  townEdge: 0.02,
+  /** Height of the ground behind a wall, and how steeply it may climb from
+   *  there, in town and out of it, until this far back. */
+  quay: 2.7,
+  climb: [0.11, 0.3] as const,
+  lowTo: 120,
+  /** Steep wooded banks with a path along their foot: where, as x and z then
+   *  x and z; how high the path is and how far in it reaches; then how
+   *  steeply the bank goes up, and how far in this is seen to. */
+  banks: [[535, -20, 1345, 600]] as ReadonlyArray<
+    readonly [number, number, number, number]
+  >,
+  bankFoot: 3.2,
+  bankLedge: 13,
+  bankClimb: 0.95,
+  bankTo: 60,
+  /** The path ends in a wall, a strip of scrub, and then a low cliff: how
+   *  much there is between path and cliff, and the furthest the shore is
+   *  moved out to make room for it. */
+  bankSpare: 4.2,
+  bankPush: 9,
+  /** Down the cliff, a row at a time: how far out it is, what share of the
+   *  height of the ground above, how much more, and how rough. The first two
+   *  are turf hanging over; the last few are under weed, and under water. */
+  crag: [
+    [-0.9, 1, 0.06, 0],
+    [0.15, 1, -0.12, 0.12],
+    [0.3, 0.72, 0, 0.3],
+    [0.75, 0.42, 0, 0.42],
+    [1.1, 0.12, 0.35, 0.4],
+    [2.3, 0, 0.12, 0.45],
+    [4.2, 0, -0.6, 0.5],
+    [8, 0, -3, 0],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  weedFrom: 4,
+  crags: [0x3b3833, 0x322f2c, 0x45413b, 0x383531],
+  turf: 0x54692f,
+  boulders: 0.55,
+  /** Roads on a sea wall for their whole length, however high the elevation
+   *  data has the hill behind. Seen in photographs from the air. */
+  walled: ["Pier Road"] as ReadonlyArray<string>,
+  /** Roads by the water with only a bank below them. Seen in Street View. */
+  natural: ["Scilly Walk", "Castlepark", "High Road"] as ReadonlyArray<string>,
+  /** The cobbled walk by the marina, with its bollards and chains, runs
+   *  through this rectangle: x and z, then x and z. */
+  promenade: [110, 70, 345, 520] as const,
+  /** Gaps shorter than this in a wall are walled too; walls shorter than
+   *  this are left out; and one is never moved out further than this. */
+  gapClosed: 26,
+  shortest: 22,
+  pushMost: 5,
+  /** Its height is the ground's this far behind it, eased along its length
+   *  this many times. */
+  wallBack: 4,
+  easePasses: 10,
+  /** The bottom of the wall, and how far its foot stands out past its top. */
+  deep: -4,
+  batter: 0.22,
+  /** Weed grows up to here above the middle of the tide. */
+  tide: 0.55,
+  /** The wall along the edge of the road: thigh-high rubble. */
+  parapet: 0.82,
+  parapetThick: 0.45,
+  copingWide: 0.55,
+  promenadeWide: 4.2,
+  bollardEvery: 2.6,
+  stone: 0x8b867a,
+  rubble: 0x7d776a,
+  weed: 0x3f4231,
+  coping: 0xa39f94,
+  setts: 0x8d877c,
+  iron: 0x1b1c1e,
+};
+
+/** Roads, kerbs and pavements as one surface: see world/streets.ts. */
+export const STREETS = {
+  /** Named streets in the middle of town with no yellow lines, because they
+   *  are estates. Those with no name have none either. */
+  unlined: [
+    "Ballincubby Estate",
+    "Rectory Court",
+    "The Orchards",
+    "Presentation Terrace",
+  ] as ReadonlyArray<string>,
+  /** Longest stretch of a road taken as straight in height, metres. */
+  step: 4,
+  /** The squares the surface is worked out in, metres. The kerb is found
+   *  exactly along the sides of these, so straight runs come out straight
+   *  whatever the size; this only sets how round a corner is. */
+  cell: 1.5,
+  /** How far from a road's edge anything is worked out: a pavement and a
+   *  square beyond it. */
+  reach: 6,
+  /** Width of pavement on a main road, a through road and a street. */
+  pavement: [2, 1.8, 1.6] as const,
+  /** Where walls pinch a street it narrows to fit between them, this far off
+   *  each, but never to less than this half-width. */
+  offWall: 0.45,
+  narrowest: 1.5,
+  /** In the old streets the paving runs right up to the houses: across a gap
+   *  of up to this much more than a pavement. */
+  paveToWall: 3,
+  /** But not here, x, z and metres round: the foot of the steps from New
+   *  Road, which has a building near it on the other side only. */
+  standard: [[3, -202, 16]] as ReadonlyArray<readonly [number, number, number]>,
+  /** Height of a kerb. */
+  kerb: 0.12,
+  kerbColor: 0xb4b0a6,
+  bankColor: 0x5d5a45,
+};
+
+export const STREET = {
+  /** Road paint, a little off white as it is once driven on. */
+  paint: 0xe6e3d6,
+  pole: 0x8d9296,
+  /** A zebra crossing: how far it runs along the road, and the width of a
+   *  stripe (and of the gap after it), metres. */
+  crossingDepth: 2.8,
+  stripe: 0.5,
+};
+
+/** Flights of steps, metres: world/steps.ts. */
+export const STAIR = {
+  /** The line of one is gone along in bits this long. */
+  every: 0.11,
+  rise: 0.165,
+  /** Up for each along at the most: a tread of 30 cm. */
+  steepest: 0.55,
+  /** How far over the ground, so that no grass comes through. */
+  clear: 0.06,
+  tread: 0x9a958b,
+  riser: 0x7b766c,
+  side: 0x7d776a,
+  /** Pipe rails, on any flight that climbs more than this; none along a
+   *  part of it that is nearer level than so much for each along. */
+  railFrom: 1.2,
+  flat: 0.09,
+  rail: 0.95,
+  railIn: 0.1,
+  postEvery: 1.76,
+  steel: 0x9aa2a6,
+};
+
+/** The walls along Compass Hill and Winter's Hill: see world/roadWalls.ts.
+ *  Walked in Street View, October 2025, from the top of Winter's Hill south
+ *  and right round the hill to the Mall. Metres. */
+export const ROAD_WALLS = {
+  /** A road has to pass this near both ends of a stretch to be its road. */
+  reach: 14,
+  step: 1.5,
+  /** The foot of a wall is looked for between these distances from the middle
+   *  of the road, and stands this clear of the tarmac or the pavement. */
+  nearest: 1.4,
+  furthest: 5.2,
+  clear: 0.3,
+  offHouse: 0.5,
+  ivy: 0x3d5a2c,
+  faces: {
+    rubble: {color: 0x8b867a, layer: LAYER.stone, thick: 0.5, coping: null},
+    slate: {color: 0x858076, layer: LAYER.stacked, thick: 0.5, coping: null},
+    sand: {color: 0xa08d6e, layer: LAYER.stacked, thick: 0.45, coping: null},
+    white: {
+      color: 0xe6e5df,
+      layer: LAYER.render,
+      thick: 0.25,
+      coping: 0xc9c7c0,
+    },
+  } as Record<
+    "rubble" | "slate" | "sand" | "white",
+    {color: number; layer: number; thick: number; coping: number | null}
+  >,
+  list: [
+    // ---- Compass Hill, down the west side ----------------------------------
+    {
+      from: [-179, 438],
+      to: [-247, 604],
+      side: "left",
+      face: "rubble",
+      tall: 2.1,
+      ivy: 0.35,
+    },
+    {
+      from: [-247, 604],
+      to: [-266, 645],
+      side: "left",
+      face: "rubble",
+      tall: 1.8,
+      ivy: 0.9,
+    },
+    {
+      from: [-176, 429],
+      to: [-187, 458],
+      side: "right",
+      face: "rubble",
+      tall: 1.0,
+      hedge: 1.1,
+    },
+    {
+      from: [-192, 467],
+      to: [-198, 482],
+      side: "right",
+      face: "rubble",
+      tall: 1.25,
+    },
+    {
+      from: [-201, 489],
+      to: [-215, 526],
+      side: "right",
+      face: "rubble",
+      tall: 1.25,
+    },
+    {
+      from: [-219, 540],
+      to: [-233, 572],
+      side: "right",
+      face: "rubble",
+      tall: 0.9,
+      hedge: 0.8,
+    },
+    // ---- round by the point -------------------------------------------------
+    {
+      from: [-350, 815],
+      to: [-377, 831],
+      side: "right",
+      face: "sand",
+      tall: 1.6,
+    },
+    {
+      from: [-527, 962],
+      to: [-538, 1010],
+      side: "left",
+      face: "rubble",
+      tall: 2,
+      ivy: 0.85,
+    },
+    {
+      from: [-498, 1067],
+      to: [-424, 1025],
+      side: "right",
+      face: "rubble",
+      tall: 1.6,
+      ivy: 0.5,
+    },
+    {
+      from: [-396, 1015],
+      to: [-368, 1007],
+      side: "right",
+      face: "rubble",
+      tall: 1.4,
+      ivy: 0.3,
+    },
+    {
+      from: [-359, 1005],
+      to: [-300, 1003],
+      side: "right",
+      face: "rubble",
+      tall: 1.4,
+      ivy: 0.3,
+    },
+    {
+      from: [-262, 1010],
+      to: [-150, 977],
+      side: "right",
+      face: "rubble",
+      tall: 1.5,
+      ivy: 0.8,
+    },
+    // ---- up the harbour side ------------------------------------------------
+    {
+      from: [-137, 971],
+      to: [-72, 936],
+      side: "left",
+      face: "sand",
+      tall: 0.9,
+      hedge: 1.3,
+    },
+    {from: [-22, 906], to: [66, 862], side: "left", face: "slate", tall: 1.2},
+    {from: [100, 826], to: [197, 723], side: "right", face: "slate", tall: 1.3},
+    {
+      from: [98, 828],
+      to: [129, 797],
+      side: "left",
+      face: "sand",
+      tall: 1.2,
+      hedge: 0.9,
+    },
+    {from: [142, 782], to: [187, 736], side: "left", face: "sand", tall: 1.1},
+    {
+      from: [193, 728],
+      to: [189, 612],
+      side: "left",
+      face: "rubble",
+      tall: 2.1,
+      ivy: 0.2,
+    },
+    {from: [213, 690], to: [205, 643], side: "right", face: "slate", tall: 1.1},
+    {
+      from: [189, 612],
+      to: [172, 580],
+      side: "left",
+      face: "rubble",
+      tall: 1.6,
+      ivy: 0.4,
+    },
+    {from: [191, 615], to: [165, 566], side: "right", face: "white", tall: 0.9},
+    {
+      from: [158, 555],
+      to: [140, 527],
+      side: "right",
+      face: "rubble",
+      tall: 2.3,
+      ivy: 0.8,
+    },
+    {
+      from: [152, 545],
+      to: [139, 525],
+      side: "left",
+      face: "white",
+      tall: 0.5,
+      rail: 0.85,
+    },
+    {
+      from: [101, 480],
+      to: [86, 453],
+      side: "left",
+      face: "rubble",
+      tall: 1.7,
+      ivy: 0.7,
+    },
+    {
+      from: [74, 427],
+      to: [62, 401],
+      side: "left",
+      face: "rubble",
+      tall: 1.9,
+      ivy: 0.3,
+    },
+    {
+      from: [79, 437],
+      to: [62, 401],
+      side: "right",
+      face: "rubble",
+      tall: 1.1,
+      ivy: 0.3,
+    },
+    // ---- Winter's Hill, down to the Mall --------------------------------------
+    {
+      from: [-160, 387],
+      to: [-126, 367],
+      side: "right",
+      face: "rubble",
+      tall: 2,
+      ivy: 0.8,
+    },
+    {
+      from: [-118, 363],
+      to: [-101, 354],
+      side: "right",
+      face: "slate",
+      tall: 3,
+      ivy: 0.4,
+    },
+    {from: [-93, 351], to: [-85, 348], side: "right", face: "slate", tall: 2.3},
+    {from: [-79, 346], to: [-51, 337], side: "right", face: "rubble", tall: 2},
+    {
+      from: [-44, 335],
+      to: [-3, 319],
+      side: "right",
+      face: "slate",
+      tall: 2.1,
+      ivy: 0.6,
+    },
+    {
+      from: [-97, 353],
+      to: [-54, 338],
+      side: "left",
+      face: "rubble",
+      tall: 1,
+      back: 4.5,
+    },
+    {
+      from: [-24, 328],
+      to: [2, 317],
+      side: "left",
+      face: "rubble",
+      tall: 1.7,
+      ivy: 0.7,
+    },
+    // The lower lane, below the houses.
+    {
+      from: [-197, 417],
+      to: [-222, 456],
+      side: "left",
+      face: "slate",
+      tall: 1.1,
+    },
+  ] as ReadonlyArray<RoadWall>,
+};
+
+/** The gate of the farm on Compass Hill, and the barn behind it: see
+ *  world/farmGate.ts. Set out from the spot its photograph was taken. */
+export const FARM_GATE = {
+  gate: [
+    [-161.4, 431],
+    [-165.2, 434],
+  ] as const,
+  gateTall: 2,
+  board: 0.14,
+  wood: 0x4a2f26,
+  steel: 0x2b2a2a,
+  /** Left of it and right, each from the road in to the gate. */
+  walls: [
+    [
+      [-165.8, 402],
+      [-168.6, 412],
+      [-169.6, 418],
+      [-168.8, 421.8],
+      [-166.8, 425.2],
+      [-164.2, 428.3],
+      [-161.3, 430.9],
+    ],
+    [
+      [-165.3, 434.1],
+      [-167.6, 435],
+      [-170.6, 435.2],
+      [-173.6, 434.6],
+      [-175.6, 436.4],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  tall: 2.15,
+  thick: 0.5,
+  stone: 0xa3a39e,
+  /** A name on each wall: x and z, and which way it faces. */
+  plates: [
+    [-165.75, 427, -0.77, 0.64],
+    [-169.6, 434.85, -0.05, -1],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  slate: 0x4c5661,
+  gravel: 0x5d5c5b,
+  apron: [
+    [-170.6, 419.5],
+    [-174.8, 432.5],
+  ] as const,
+  /** The middle of the barn from end to end, and across it. */
+  barn: {
+    along: [
+      [-148, 449],
+      [-125, 444],
+    ] as const,
+    wide: 18.4,
+    eave: 3.4,
+    rise: 3.4,
+    color: 0x8f989c,
+    wall: 0x7f878a,
+    door: 0x5c6468,
+  },
+};
+
+/** The tennis court below the Friary as it was in the 1980s: see
+ *  world/friaryCourt.ts. Its outline is off the satellite picture, moved to
+ *  sit against the map's own line for Catholic Walk. Metres. */
+export const FRIARY_COURT = {
+  /** The middles of its walls: north-west, north-east, south-east and
+   *  south-west corners. */
+  ring: [
+    [-160.2, -266.4],
+    [-132.6, -280],
+    [-121, -264],
+    [-160, -250.5],
+  ] as const,
+  /** Height above the sea: level with the ground at the foot of the steps,
+   *  which is 3 m below the Walk. */
+  floor: 31.05,
+  /** The top of the wall at each of those corners. It stands 2.3 m over the
+   *  Walk, measured in Street View. */
+  tops: [36.5, 36.6, 34.2, 34.1] as const,
+  thick: 0.6,
+  /** How far the ground is cut away under the walls beside the steps. */
+  under: 0.75,
+  stone: 0x8f897d,
+  lintel: 0x8e897e,
+  concrete: 0xb4afa3,
+  /** Poured in this many bays, along and across. */
+  bays: [10, 5] as const,
+  middle: [-141.9, -265.1] as const,
+  lie: [0.92, -0.392] as const,
+  /** Half the lengths and widths the rules give, and the width of a line. */
+  court: {long: 11.885, wide: 5.485, singles: 4.115, service: 6.4, line: 0.05},
+  lines: 0xf0eee6,
+  net: {
+    half: 6.4,
+    ends: 1.07,
+    middle: 0.914,
+    mesh: 0.11,
+    cord: 0x20231f,
+    post: 0x2f4a36,
+  },
+  /** Down the outside of the west wall, from the Walk to the landing. */
+  steps: {
+    line: [
+      [-166.4, -262.7],
+      [-165.2, -258.8],
+      [-162.9, -256],
+      [-161.4, -253.3],
+    ] as ReadonlyArray<readonly [number, number]>,
+    half: 0.65,
+    count: 19,
+    /** The slab at the top of them, from there back to the road. */
+    slab: 0.8,
+    /** Thick enough to cover where the ground is cut, which is not exact. */
+    wall: 0.6,
+    guard: 0.9,
+    tread: 0xa39e92,
+    riser: 0x8c877c,
+  },
+  landing: [
+    [-162.1, -253.3],
+    [-160.1, -253.3],
+    [-160.1, -251],
+    [-162.1, -251],
+  ] as const,
+  /** Where in the west wall the gate is, as shares of it from the north. */
+  gate: {
+    along: [0.855, 0.925] as const,
+    tall: 1.95,
+    sheet: 0.75,
+    /** How far it stands open, radians. */
+    open: 0.5,
+    rust: 0x6e432c,
+    paint: 0x4d5b4a,
+  },
+  /** The strawberries along the north wall. */
+  berries: {
+    bed: 0.75,
+    ends: 1.2,
+    every: 0.34,
+    size: 0.19,
+    stalks: 11,
+    fruit: 5,
+    soil: 0x4c3a2a,
+    leaf: 0x4c8a35,
+    red: 0xc91f25,
+  },
+};
+
+/** The Friary church, and the forecourt before it: see
+ *  world/friaryChurch.ts. Metres; heights are worked out from Street View,
+ *  against the width of the front on the map. */
+export const FRIARY = {
+  /** The middle of the foot of the front, and the way in from it. */
+  middle: [-188, -265.5] as const,
+  back: [-0.569, -0.822] as const,
+  nave: {
+    half: 6.1,
+    eave: 9.6,
+    ridge: 12.3,
+    windows: {at: [3.6, 7.9, 12.2], sill: 4.6, half: 0.5, tall: 4.1},
+    pipes: [1.1, 10, 15.4],
+  },
+  /** The arms of the cross: how far in they start and stop, how far out. */
+  transept: {
+    from: 15.8,
+    to: 25.2,
+    out: 9.7,
+    eave: 9.6,
+    ridge: 12.9,
+    window: {sill: 3.7, half: 0.68, tall: 4.2},
+  },
+  /** The five sides of the end, and the peak of its roof. */
+  chancel: {
+    ring: [
+      [-6, 25],
+      [-6, 28.6],
+      [-2.4, 32.4],
+      [2.9, 32.4],
+      [6.4, 28.9],
+      [6.4, 25],
+    ],
+    peak: [0.2, 26.4] as const,
+    eave: 8.7,
+    ridge: 12.2,
+  },
+  porch: {
+    from: 0.9,
+    long: 4.7,
+    wide: 3.3,
+    tall: 3.9,
+    door: {half: 0.72, tall: 2.95},
+  },
+  gable: {
+    deep: 0.75,
+    shoulder: 10.7,
+    top: 12.9,
+    /** Half the flat bit in the middle, under the tall pinnacle. */
+    flat: 0.75,
+    pier: 1.15,
+    course: 4.8,
+    lancets: [
+      [-2.2, 3.9],
+      [0, 4.75],
+      [2.2, 3.9],
+    ] as ReadonlyArray<readonly [number, number]>,
+    lancetHalf: 0.5,
+    door: {half: 0.95, tall: 4.1, leaf: 2.55},
+  },
+  stone: 0x9d9c98,
+  dressed: 0xaaa9a3,
+  recess: 0x4e4f4e,
+  render: 0xe6e2d6,
+  slate: 0x585a5d,
+  ridge: 0x4d4541,
+  glassLead: 0x7f8588,
+  door: 0x6e1f1b,
+  pipe: 0x1f1f20,
+  apron: {half: 7.6, deep: 3.4, color: 0x8f8c86},
+  white: 0xecebe5,
+  whiteWall: [
+    [-175.5, -278.3],
+    [-170, -278.2],
+    [-165.8, -275.6],
+    [-162, -273.2],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Roughcast, from there along the lane to the friars' own gate. */
+  gardenWall: [
+    [-162, -273.2],
+    [-143.2, -281.9],
+    [-135.5, -285.9],
+    [-136.3, -291],
+  ] as ReadonlyArray<readonly [number, number]>,
+  cement: 0xb3ada0,
+  bell: [-172.6, -281.6] as const,
+  green: 0x1f6b45,
+  grotto: {
+    at: [-171.3, -256.2] as const,
+    /** Toward the church door. */
+    faces: [-16, -9] as const,
+    wide: 2.1,
+    tall: 4,
+    stones: 150,
+    rock: 0x857f74,
+    rails: [
+      [-168.9, -261.5],
+      [-175.4, -258.4],
+      [-181.6, -255.5],
+    ] as ReadonlyArray<readonly [number, number]>,
+  },
+  /** The pollards down both sides of Carmel Avenue. */
+  limes: {
+    road: [
+      [-185, -258],
+      [-150, -199],
+      [-133, -171],
+    ] as ReadonlyArray<readonly [number, number]>,
+    first: 9,
+    every: 6.2,
+    off: 4.6,
+    trunk: 3,
+    bark: 0x6d6252,
+  },
+};
+
+/** What stands round the two schools: see world/schoolGrounds.ts. Placed off
+ *  the satellite picture. */
+/**
+ * Kinsale GAA's new grounds: see world/gaaGrounds.ts. Metres, east and south
+ * of the middle of town. `run` is the way a pitch's long side lies, and
+ * `half` is half its length and half its width.
+ */
+export const GAA = {
+  middle: [-1155, -550] as const,
+  reach: 330,
+  /** Level this far past the edge of each pitch, and then a bank this wide. */
+  level: 4,
+  bank: 9,
+  pitches: [
+    {at: [-1018.2, -565.3], run: [0.9397, -0.342], half: [68.5, 42]},
+    {at: [-1137, -534], run: [0.342, 0.9397], half: [68.5, 42]},
+    {at: [-1290, -556], run: [0.9397, -0.342], half: [65, 39]},
+    {at: [-1250, -465], run: [0.9397, -0.342], half: [65, 39]},
+  ] as ReadonlyArray<{
+    at: readonly [number, number];
+    run: readonly [number, number];
+    half: readonly [number, number];
+  }>,
+  astro: {
+    at: [-1182.3, -625.3] as const,
+    run: [0.921, -0.39] as const,
+    half: [46, 17] as const,
+  },
+  /** The strip the buildings stand on, north of the first pitch. Everything
+   *  after it is measured along and across this. */
+  club: {
+    at: [-1041.9, -621.6] as const,
+    run: [0.9397, -0.342] as const,
+    half: [55, 9] as const,
+  },
+  /** The car park behind it, and how far down. */
+  park: {
+    at: [-1062.1, -641.9] as const,
+    run: [0.9397, -0.342] as const,
+    half: [39, 8] as const,
+    down: 1.4,
+  },
+  turf: 0x5f9440,
+  astroTurf: 0x2f6e44,
+  /** Goalposts, metres tall. */
+  posts: 8,
+  /** Which pitch is lit, and how tall the lights are there and at the
+   *  astroturf: 21 metres, and between 12 and 18. */
+  lit: 1,
+  lights: [21, 15] as const,
+  net: {tall: 12, half: 16, behind: 3, cord: 1, color: 0x2e3a34},
+  fence: {tall: 3, post: 3, mesh: 0.3, color: 0x2f5a42},
+  /** Each window: along the front, up from the floor, wide, tall, lights. */
+  houses: [
+    // The clubhouse.
+    {
+      u: -20,
+      v: 0,
+      wide: 36,
+      deep: 13,
+      eave: 3.4,
+      ridge: 5.4,
+      wall: 0xebe9e2,
+      roof: 0x4b5358,
+      metal: false,
+      terrace: true,
+      windows: [
+        [-14.5, 0.9, 2, 1.3, 2],
+        [-10.5, 0.9, 2, 1.3, 2],
+        [-6.5, 0.05, 1.1, 2.2, 1],
+        [0, 0.1, 9, 2.5, 6],
+        [7, 0.05, 1.1, 2.2, 1],
+        [11, 0.9, 2, 1.3, 2],
+        [15, 0.9, 2, 1.3, 2],
+      ],
+    },
+    // The gym.
+    {
+      u: 13,
+      v: 0,
+      wide: 20,
+      deep: 12,
+      eave: 4,
+      ridge: 5.6,
+      wall: 0x27477f,
+      roof: 0x4b5358,
+      metal: true,
+      terrace: false,
+      windows: [
+        [-5, 0.1, 5, 2.6, 4],
+        [2, 0.05, 1.8, 2.3, 2],
+        [7, 0.1, 3.5, 2.6, 3],
+      ],
+    },
+    // The store.
+    {
+      u: -48,
+      v: 1,
+      wide: 11,
+      deep: 8,
+      eave: 3,
+      ridge: 4,
+      wall: 0x5d6a66,
+      roof: 0x4b5358,
+      metal: true,
+      terrace: false,
+      windows: [],
+    },
+  ] as ReadonlyArray<{
+    u: number;
+    v: number;
+    wide: number;
+    deep: number;
+    eave: number;
+    ridge: number;
+    wall: number;
+    roof: number;
+    metal: boolean;
+    terrace: boolean;
+    windows: ReadonlyArray<readonly [number, number, number, number, number]>;
+  }>,
+  playground: {u: 38, v: 0},
+};
+
+export const SCHOOL_GROUNDS = {
+  post: 2.6,
+  /** Finer than this and it is only noise from across the yard. */
+  mesh: 0.22,
+  fences: [
+    // Round the big yard of Scoil Naomh Eltin.
+    {
+      line: [
+        [-451.8, 81],
+        [-391.3, 83.8],
+        [-392.4, 99.4],
+        [-451.8, 97.8],
+        [-451.8, 84],
+      ],
+      tall: 2.4,
+      color: 0x3c5a46,
+    },
+    // Round the Community School's hard court.
+    {
+      line: [
+        [-504.7, 200.7],
+        [-501.8, 182.8],
+        [-439.5, 196.3],
+        [-445.6, 213.7],
+        [-504.7, 200.7],
+      ],
+      tall: 3,
+      color: 0x3a4046,
+    },
+  ] as ReadonlyArray<{
+    line: ReadonlyArray<readonly [number, number]>;
+    tall: number;
+    color: number;
+  }>,
+  wall: [
+    [-497, 101.4],
+    [-480, 102.4],
+    [-449.5, 103.6],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** On the flat black roof of the new classrooms, a metre and a bit each. */
+  rooflights: {
+    size: 1.3,
+    /** Over the floor of the building. */
+    up: 4.25,
+    at: [
+      [-443.3, 110.6],
+      [-437.1, 111.1],
+      [-428.0, 111.7],
+      [-418.8, 112.4],
+      [-406.6, 113.3],
+      [-400.5, 113.7],
+      [-394.4, 114.1],
+      [-385.1, 115.0],
+      [-434.1, 116.1],
+      [-425.1, 116.9],
+      [-416.1, 117.3],
+      [-400.8, 118.6],
+      [-391.5, 119.1],
+      [-407.1, 122.6],
+      [-400.9, 123.1],
+      [-394.8, 123.5],
+      [-385.6, 124.1],
+    ] as ReadonlyArray<readonly [number, number]>,
+  },
+  lights: {
+    at: [
+      [-499, 201.6],
+      [-473, 207.4],
+      [-496, 183.6],
+      [-470, 189.2],
+      [-446, 194.4],
+    ] as ReadonlyArray<readonly [number, number]>,
+    lookAt: [-473, 198.4] as const,
+    tall: 9,
+    pole: 0x6f777b,
+  },
+};
+
+/** Ponds in the fields: see world/ponds.ts. */
+export const PONDS = {
+  color: 0x2f4a47,
+  roughness: 0.08,
+  opacity: 0.93,
+  /** How far past its mapped edge the water is laid, to reach the bank. */
+  spread: 1.12,
+};
+
+/** The parish church in Friars Street: see world/parishChurch.ts. Metres:
+ *  the plan is the map's, the heights off Street View against the doors. */
+export const PARISH = {
+  middle: [-219.8, -140.55] as const,
+  back: [0.25, -0.968] as const,
+  nave: {
+    half: 8.35,
+    eave: 10.4,
+    ridge: 14,
+    windows: {at: [3.4, 7.7, 12], sill: 2.7, half: 0.8, tall: 5.4},
+  },
+  /** The arms of the T. */
+  cross: {
+    left: -14.3,
+    right: 13.3,
+    from: 15.2,
+    mid: 22.35,
+    to: 29.5,
+    eave: 9.6,
+    window: {sill: 4.2, half: 0.78, tall: 3.9},
+  },
+  /** The priest's end, built on to the east arm. */
+  vestry: {
+    from: 15.9,
+    deep: 6,
+    to: 21.2,
+    eave: 5.9,
+    ridge: 8,
+    windows: [14.7, 17, 19.5],
+  },
+  front: {
+    cornice: 10.2,
+    apex: 14.9,
+    /** Half the bay that stands forward in the middle. */
+    bay: 2.6,
+    pier: 1.5,
+    string: 7.5,
+    mid: {sill: 4.5, half: 0.95, tall: 4.4},
+    side: {u: 4.85, sill: 4.6, half: 0.72, tall: 3.7},
+    block: 15.7,
+    crown: 18.4,
+  },
+  court: {
+    half: 8.8,
+    /** How far in front of the church the street wall is. */
+    wall: -5,
+    gate: [18.6, 22.2] as const,
+    flags: 0xa9a59c,
+    rubble: 0x8c7a66,
+    poles: [
+      [10.6, 3],
+      [12.8, 1.8],
+      [15, 0.6],
+    ] as ReadonlyArray<readonly [number, number]>,
+  },
+  ashlar: 0x9d9c96,
+  smooth: 0xa8a69f,
+  rubble: 0x827a69,
+  slate: 0x5d5b5b,
+  white: 0xecebe6,
+  door: 0x542a20,
+  iron: 0x23272b,
+};
+
+/** The grain hopper on the Town Pier, and its crane: see world/hopper.ts. In
+ *  the hopper's own metres `u` is towards the water and `d` along the quay,
+ *  away from the Trident. Sizes scaled off Street View. */
+export const HOPPER = {
+  middle: [298, 504] as const,
+  along: [0.844, -0.536] as const,
+  /** Half of it across the quay and along it, over the corner posts. */
+  half: [2.25, 2.6] as const,
+  /** The way in for a lorry: a tipper is 4 m tall at the most, and this
+   *  leaves it room under the flaps. */
+  bay: 4.6,
+  /** Where the walls stop, the top of the rim, and how far that leans out. */
+  wall: 6.75,
+  rim: 7.45,
+  flare: 0.75,
+  /** The windbreak on the road side: half its length, how tall, how far it
+   *  leans out, its bays and its rows. */
+  screen: {half: 4.2, tall: 2.6, lean: 1.05, bays: 7, rows: 3},
+  /** How full of grain it is, up from the ground. */
+  grain: 6.35,
+  plaque: "Built by Jerry O'Sullivan",
+  steel: 0x4a525b,
+  pale: 0x8d9194,
+  dark: 0x2b3036,
+} as const;
+
+/** The crane that fills it. */
+export const CRANE = {
+  /** In the hopper's metres: between it and the edge of the quay, which is at
+   *  8.6, and clear of the lorry's way through. */
+  at: [5.1, 6.2] as const,
+  boom: 23,
+  /** How far out the grab hangs. As far as the middle of the hopper is from
+   *  here; and the same reach the other way is the middle of a ship's hold,
+   *  4 m beyond the quay wall. */
+  reach: 8.03,
+  /** Degrees round from over the hopper: 180 or so puts it over a ship. */
+  turn: 0,
+  /** The bottom of the open grab, up from the ground, clear of the rim. */
+  grab: 8.7,
+  orange: 0xd9481f,
+  lattice: 0x3a3d40,
+} as const;
+
+/** The harbour master's on the pier: see world/harbourOffice.ts. */
+export const HARBOUR_OFFICE = {
+  middle: [310.35, 483.15] as const,
+  into: [0.907, -0.42] as const,
+  /** Half its width at the ground, and half that of the balcony round it. */
+  ground: 4.25,
+  balcony: 5.2,
+  floor: 2.75,
+  parapet: 4.05,
+  eave: 5,
+  peak: 6.9,
+  mast: 11,
+} as const;
+
+/** The tourist office: see world/touristOffice.ts. The plan is the map's; the
+ *  heights are scaled off Street View by the width of its front. */
+export const TOURIST = {
+  middle: [12.85, 46.45] as const,
+  into: [0.604, -0.797] as const,
+  /** Half its width and depth over the corner posts. */
+  half: [6.14, 5.71] as const,
+  /** How far the walls stand in from the posts. */
+  inset: 0.75,
+  eave: 2.85,
+  apex: 7.4,
+  /** The gable in the middle of each side. Its slope carries on down as a
+   *  white timber to the foot of the corner. */
+  gable: 5.65,
+  sign: "Ionad F\u00e1ilte | Tourist Information Centre",
+  green: 0x1f8a3f,
+  bubble: 0x5cc23a,
+  stone: 0x74787a,
+  slate: 0x57575a,
+} as const;
+
+/** St Multose's and its churchyard: see world/multose.ts. The plan is the map's
+ *  own outline; the heights are off photographs, against the tower's width on
+ *  the map. Metres: `u` south of the ridge, `d` east of the west door. */
+export const MULTOSE = {
+  middle: [-247.17, -5.05] as const,
+  east: [0.9995, 0.031] as const,
+  length: 41.95,
+  ridge: 11.5,
+  /** Down so much for every metre out from the ridge. */
+  fall: 0.695,
+  aisle: {south: 9.35, end: 28.77},
+  /** Half its width. */
+  chancel: 5.15,
+  west: {at: 0.8, sill: 4, half: 1.85, tall: 5},
+  /** Where, sill, half width, height, lights, and whether they are painted. */
+  southWindows: [
+    [4.6, 1.3, 0.95, 2.9, 3, true],
+    [19.6, 1.3, 1.15, 3.1, 3, true],
+    [24.2, 1.5, 0.45, 1.1, 2, false],
+  ] as ReadonlyArray<
+    readonly [number, number, number, number, number, boolean]
+  >,
+  north: {d0: 15.7, d1: 26.9, out: 17.75, eave: 6.2, apex: 9.4},
+  organ: {end: 39, out: 9.65, low: 4.2, high: 6.3},
+  /** Where the south transept was joined on, and what stands of it. */
+  stub: {d0: 8.7, d1: 17, apex: 9.2},
+  ruin: {
+    out: 17.4,
+    thick: 0.8,
+    eave: 5,
+    pitch: 1.05,
+    apex: 9.3,
+    window: {half: 1, sill: 3.1, tall: 3.4},
+  },
+  tower: {
+    /** How far north of the ridge its near side is. */
+    from: 2.85,
+    half: 3.6,
+    under: 3.35,
+    string: 18,
+    upper: 3.02,
+    pinnacle: 3.1,
+    top: 24.7,
+    horn: 0.95,
+    bell: 20.4,
+    lancet: 14.9,
+    /** Along, height, width, height of each. */
+    slits: [
+      [0.2, 12.2, 0.32, 0.8],
+      [-1.6, 12.6, 0.36, 0.6],
+      [0.3, 9.6, 0.34, 0.6],
+      [1.7, 4.4, 0.16, 1.2],
+    ] as ReadonlyArray<readonly [number, number, number, number]>,
+    spire: 30.2,
+    spireHalf: 2.35,
+  },
+  stone: 0x8f8878,
+  dressed: 0x9d9a90,
+  slate: 0x625f68,
+  door: 0x6b2620,
+  brick: 0x93594a,
+  lead: 0x55595c,
+  iron: 0x1d2022,
+  white: 0xdcdbd3,
+  yard: [
+    [-225.9, -34.3],
+    [-243.6, -34.2],
+    [-272.7, -24],
+    [-280.9, -19.4],
+    [-284.9, -12.8],
+    [-283.7, -2.1],
+    [-273.1, 18.8],
+    [-268.3, 19],
+    [-261.9, 25.9],
+    [-257.2, 23.6],
+    [-243.4, 25.1],
+    [-237.9, 38.1],
+    [-218, 31.1],
+    [-206.2, 54.6],
+    [-173, 39.8],
+    [-184.4, 23.9],
+    [-196.3, -8.2],
+    [-207.2, -24.4],
+    [-210.9, -23.3],
+    [-217, -31.3],
+  ] as ReadonlyArray<readonly [number, number]>,
+  gate: {
+    left: [-222.4, -33.1] as const,
+    right: [-226.1, -34.35] as const,
+    wide: 3.905,
+    tall: 3.3,
+    inward: [-0.32, 0.947] as const,
+  },
+  wall: {
+    color: 0x857d6c,
+    pier: 0x96938a,
+    thick: 0.5,
+    /** Above the churchyard; and never less than this over the street. */
+    over: 0.75,
+    leastOutside: 1.7,
+    /** From one side of the gates right round to the other. */
+    line: [
+      [-226.7, -34.4],
+      [-243.6, -34.2],
+      [-258, -29.4],
+      [-272.7, -24],
+      [-280.9, -19.4],
+      [-284.9, -12.8],
+      [-285, -7],
+      [-283.7, -2.1],
+      [-273.4, 18.4],
+      [-268.3, 19],
+      [-261.9, 25.4],
+      [-257.2, 23.6],
+      [-243.4, 25.1],
+      [-237.9, 38.1],
+      [-218, 31.1],
+      [-206.2, 54.6],
+      [-173, 39.8],
+      [-184.4, 23.9],
+      [-196.3, -8.2],
+      [-207.2, -24.4],
+      [-210.9, -23.3],
+      [-217, -31.3],
+      [-221.8, -32.9],
+    ] as ReadonlyArray<readonly [number, number]>,
+    /** Between the old ground and the new. */
+    between: [
+      [-218, 30.4],
+      [-216.4, 21.7],
+      [-213, 15.4],
+      [-203.5, 10.2],
+    ] as ReadonlyArray<readonly [number, number]>,
+  },
+  yew: {at: [-265.6, -9.6] as const, tall: 8.6, wide: 7.2, color: 0x5d7a4a},
+  /** Where, how big, and which shape; -1 is a bush. */
+  trees: [
+    [-274.5, 7, 0.55, 1],
+    [-236.8, 24.5, 0.6, 0],
+    [-214.8, 24, 0.5, 2],
+    [-222.4, 13.5, 0.42, 1],
+    [-198.8, -1.5, 0.7, 0],
+    [-224.4, -28.8, 0.36, 2],
+    [-219.6, -29.4, 0.95, -1],
+    [-215.4, -26, 0.85, -1],
+    [-237.4, -30.6, 0.9, -1],
+    [-242.5, -31.2, 0.7, -1],
+    [-252.5, 6.4, 0.8, -1],
+    [-281, 7.6, 0.8, -1],
+    [-248, 20.5, 0.6, -1],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  graves: {
+    /** Feet to the east, as they are nearly all laid. */
+    turn: 0.03,
+    count: 185,
+    old: [0x74736b, 0x807c70, 0x69696a, 0x8b8674, 0x77705c],
+    fresh: [0x8f8f8b, 0xa9a79f, 0x55575a, 0xc2c0b8, 0x77756e],
+    tomb: 0x7d7768,
+    concrete: 0x9b988c,
+    paths: [
+      [
+        [-224.3, -34],
+        [-227.5, -30.2],
+        [-234.2, -24.9],
+        [-246.2, -19.3],
+        [-249.2, -15],
+        [-249.5, -4],
+      ],
+      [
+        [-246.2, -19.3],
+        [-262, -26.4],
+      ],
+    ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+    /** The vaults and box tombs: where, long, wide, tall, and coped or flat. */
+    tombs: [
+      [-253.4, -12.4, 3.2, 2.6, 1.05, false],
+      [-253.2, -8.6, 4.2, 2.4, 0.95, true],
+      [-258.4, -12.6, 3, 2.4, 0.85, false],
+      [-257.6, -16.6, 3.4, 2.4, 0.8, true],
+      [-270.2, -17.4, 4.4, 2.6, 0.95, true],
+      [-255.2, -4, 2.6, 1.4, 0.8, false],
+      [-263.4, 1.6, 3.8, 2.2, 1.1, false],
+      [-258.4, 5, 3.4, 2, 1.1, false],
+      [-263.8, 7.6, 4.2, 2.4, 1.3, true],
+      [-256.4, 14.4, 3.2, 1.8, 0.9, false],
+      [-266, 13.2, 3, 1.8, 0.9, false],
+      [-243.6, 14.8, 3, 1.6, 0.9, true],
+    ] as ReadonlyArray<
+      readonly [number, number, number, number, number, boolean]
+    >,
+    railed: [-272.8, -5.6] as const,
+    vault: [-253.8, 19.4] as const,
+    /** The three plots with the dead of the Lusitania, May 1915. */
+    lusitania: [
+      [-249.4, 9.6],
+      [-249.4, 11.4],
+      [-249.4, 13.2],
+    ] as ReadonlyArray<readonly [number, number]>,
+    newer: [
+      [-218, 31.1],
+      [-216.4, 21.7],
+      [-213, 15.4],
+      [-203.5, 10.2],
+      [-191.6, 4.6],
+      [-184.4, 23.9],
+      [-173, 39.8],
+      [-206.2, 54.6],
+    ] as ReadonlyArray<readonly [number, number]>,
+    rowEvery: 2.7,
+    along: 1.45,
+  },
+};
+
+/** Robin Rise: see world/robinRise.ts. Off its owners' photographs, and the
+ *  satellite picture for where things stand. In the house's own metres `u`
+ *  is west of its middle and `d` south of it. */
+export const ROBIN_RISE = {
+  middle: [-309, -2551] as const,
+  /** The east gable, the middle one and the west one. */
+  gables: [
+    {u0: -4.8, u1: 0, d0: -4.8, d1: 3, eave: 5.2, ridge: 7.9},
+    {u0: 0, u1: 4.4, d0: -4.8, d1: 3, eave: 5.2, ridge: 7.7},
+    {u0: 4.4, u1: 10.2, d0: -3.1, d1: 7.8, eave: 4.9, ridge: 7.9},
+  ],
+  plinth: 0.9,
+  bay: {half: 1.6, deep: 0.8, sill: 1, head: 2.35, top: 3.25},
+  /** The round-ended room. The band of windows upstairs is in twentieths of
+   *  the way round, from the north; the ones below in radians. */
+  round: {
+    u: -5.5,
+    d: 1.7,
+    r: 3.1,
+    top: 7.75,
+    band: [3, 15] as const,
+    sill: 3.5,
+    head: 4.85,
+    lower: [1.05, 2.3],
+  },
+  leanTo: {u0: -4.6, u1: 4.4, d: 4.9, high: 3.1, low: 2.45},
+  pergola: {
+    at: [-310, -2545.6, -304.4, -2541.9] as const,
+    tall: 2.4,
+    leaves: 130,
+  },
+  chimneys: [
+    [4.7, 0.6, 5.4],
+    [0.2, 1.1, 5.4],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  /** Block paving, from under the pergola to the shrubs. */
+  court: {
+    x0: -314,
+    x1: -297,
+    z0: -2543,
+    z1: -2533.4,
+    cell: 1.2,
+    color: 0x9c948a,
+  },
+  annexe: {middle: [-319.6, -2560.6] as const, long: 8, deep: 3.4},
+  /** Along the edge of the yard, below the garden. */
+  walls: [
+    [
+      [-308.6, -2565.6],
+      [-295.5, -2565.4],
+      [-293.4, -2560],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  /** Between here and the bungalow next door: grey boards, in panels that
+   *  no longer quite line up. */
+  fence: {
+    line: [
+      [-319, -2529.4],
+      [-294.6, -2528.9],
+    ] as ReadonlyArray<readonly [number, number]>,
+    tall: 1.55,
+    panel: 1.85,
+    wood: 0xa9a59b,
+  },
+  /** Shrubs about the paved court, x, z and size. */
+  bushes: [
+    [-316.4, -2541.5, 0.55],
+    [-315.6, -2538.6, 0.6],
+    [-317.6, -2536.4, 0.8],
+    [-315.2, -2535.4, 0.5],
+    [-313, -2532.9, 0.5],
+    [-310.8, -2532.7, 0.62],
+    [-308.4, -2532.8, 0.5],
+    [-306, -2532.6, 0.55],
+    [-303.6, -2532.7, 0.48],
+    [-301.2, -2532.5, 0.6],
+    [-298.8, -2532.6, 0.5],
+    [-316, -2530.4, 0.5],
+    [-312.6, -2530.3, 0.42],
+    [-309.4, -2530.3, 0.46],
+    [-305.8, -2530.2, 0.42],
+    [-302.4, -2530.2, 0.5],
+    [-298.4, -2530, 0.44],
+    [-303.6, -2541.4, 0.4],
+    [-299, -2551, 0.5],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  sheds: [
+    // The big one, its gable to the yard, with panels on the south slope.
+    {
+      middle: [-309.65, -2574.3],
+      back: [-0.998, -0.06],
+      wide: 19.2,
+      deep: 12.2,
+      eave: 4.1,
+      ridge: 7,
+      gable: true,
+      wall: 0x23482f,
+      roof: 0x6b7f6c,
+      clear: 0,
+      doors: [[2.1, 5.6, 4.1]],
+      small: [[-7.6, 2.2]],
+      panels: true,
+    },
+    // Across the top of the yard.
+    {
+      middle: [-295.7, -2576.15],
+      back: [0.155, -0.988],
+      wide: 12.1,
+      deep: 6.4,
+      eave: 4,
+      ridge: 4.8,
+      gable: false,
+      wall: 0x55694f,
+      roof: 0x69716a,
+      clear: 2,
+      doors: [
+        [-3, 3.7, 3.2],
+        [3.6, 3.5, 3.1],
+      ],
+      small: [[0.4, 2.2]],
+    },
+    {
+      middle: [-304.3, -2579.15],
+      back: [0.158, -0.987],
+      wide: 5.7,
+      deep: 4.8,
+      eave: 3.1,
+      ridge: 3.8,
+      gable: false,
+      wall: 0x4a5f47,
+      roof: 0x69716a,
+      clear: 2,
+      doors: [],
+      small: [[-1.6, 2.1]],
+    },
+    // The lime-green one by the way in, one side patched with old tin.
+    {
+      middle: [-285.75, -2572.05],
+      back: [0.95, 0.313],
+      wide: 10,
+      deep: 11.4,
+      eave: 2.7,
+      ridge: 3.9,
+      gable: true,
+      wall: 0x5d7f2c,
+      roof: 0x7c8a72,
+      clear: 2,
+      doors: [],
+      small: [[1.4, 2.1]],
+      patched: [0x5d8fb5, 0xc9b55a, 0x9a5a3a, 0x86a9bd, 0xb8b4a4],
+    },
+  ] as ReadonlyArray<Shed>,
+  wall: 0xecdc9a,
+  brick: 0x8a5a48,
+  slate: 0x565b63,
+  brown: 0x6a3a26,
+  white: 0xeeece4,
+  block: 0x9a968a,
+};
+
+/** What the gardens of Cork Street and Barrack Street are made of: see
+ *  world/frontGardens.ts. Heights and thicknesses in metres. */
+export const GARDEN = {
+  /** The pavement is looked for this far out from a house, and taken to be
+   *  this far where it is not found. */
+  deepest: 16,
+  usual: 6,
+  /** Paving stands this proud of the ground it is laid on. */
+  proud: 0.05,
+  hedge: 0x4a6f2f,
+  walls: {
+    stone: {
+      color: 0x8f897c,
+      layer: LAYER.stone,
+      tall: 0.75,
+      thick: 0.4,
+      coping: null,
+    },
+    stub: {
+      color: 0x8c8578,
+      layer: LAYER.stacked,
+      tall: 1.2,
+      thick: 0.5,
+      coping: null,
+    },
+    render: {
+      color: 0xa39a88,
+      layer: LAYER.pebbledash,
+      tall: 1.05,
+      thick: 0.22,
+      coping: 0xa8a398,
+    },
+    block: {
+      color: 0xb0aca0,
+      layer: LAYER.ashlar,
+      tall: 1.3,
+      thick: 0.3,
+      coping: 0xa8a398,
+    },
+    kerb: {
+      color: 0xb3aea2,
+      layer: LAYER.concrete,
+      tall: 0.25,
+      thick: 0.16,
+      coping: null,
+    },
+  } as Record<
+    "stone" | "stub" | "render" | "block" | "kerb",
+    {
+      color: number;
+      layer: number;
+      tall: number;
+      thick: number;
+      coping: number | null;
+    }
+  >,
+  paving: {
+    concrete: {color: 0xa8a399, layer: LAYER.concrete},
+    slabs: {color: 0xa59f92, layer: LAYER.flags},
+    brick: {color: 0x9c8577, layer: LAYER.setts},
+    tarmac: {color: 0x6c6c6b, layer: LAYER.tarmac},
+    gravel: {color: 0xb5ab95, layer: LAYER.gravel},
+    lawn: {color: 0x7da24c, layer: LAYER.grass},
+  },
+  /** For each kind: metres between posts, how thick those are, the rails as
+   *  shares of its height, half the thickness of one, and metres between
+   *  bars where it has them. */
+  railing: {
+    estate: {
+      post: 1.8,
+      thick: 0.045,
+      rails: [0.3, 0.65, 0.98],
+      rail: 0.016,
+      bars: 0,
+      color: 0,
+    },
+    pipe: {
+      post: 1.8,
+      thick: 0.055,
+      rails: [0.5, 1],
+      rail: 0.027,
+      bars: 0,
+      color: 0,
+    },
+    white: {
+      post: 1.7,
+      thick: 0.05,
+      rails: [0.5, 1],
+      rail: 0.022,
+      bars: 0,
+      color: 0,
+    },
+    picket: {
+      post: 1.6,
+      thick: 0.09,
+      rails: [0.25, 0.8],
+      rail: 0.025,
+      bars: 0.13,
+      color: 0,
+    },
+    iron: {
+      post: 1.7,
+      thick: 0.045,
+      rails: [0.12, 0.92],
+      rail: 0.016,
+      bars: 0.12,
+      color: 0,
+    },
+    gilt: {
+      post: 2.1,
+      thick: 0.045,
+      rails: [0.12, 0.88],
+      rail: 0.016,
+      bars: 0.15,
+      color: 0,
+    },
+    slats: {
+      post: 1.8,
+      thick: 0.1,
+      rails: [1],
+      rail: 0.03,
+      bars: 0,
+      color: 0x4a332c,
+    },
+    screen: {
+      post: 1.8,
+      thick: 0.1,
+      rails: [1],
+      rail: 0.03,
+      bars: 0,
+      color: 0x3d5a45,
+    },
+  },
+};
+
+const RED_LEAF = 0x9a3038;
+const GOLD_LEAF = 0xb9b04a;
+
+/** The gardens themselves, as they were in October 2025. */
+export const PLOTS: ReadonlyArray<Plot> = [
+  // ---- Cork Street, from the top of the steps down -------------------------
+  {
+    // Cream and white: a car's space, two stubs of wall, roses.
+    from: [-43.5, -248.1],
+    to: [-50.3, -240.9],
+    pieces: [
+      {pave: "concrete", u: [0, 4.1], v: [0.1, 5.6]},
+      {
+        rail: "pipe",
+        line: [
+          [-0.2, 0.2],
+          [-0.2, 5.8],
+        ],
+      },
+      {
+        wall: "stub",
+        line: [
+          [4.3, 0.4],
+          [5.5, 0.4],
+        ],
+      },
+      {
+        wall: "stub",
+        line: [
+          [4.45, 0.6],
+          [4.45, 1.6],
+        ],
+      },
+      {pave: "slabs", u: [5.7, 8.1], v: [0.1, 4]},
+      {
+        wall: "stub",
+        line: [
+          [8.3, 0.4],
+          [9.2, 0.4],
+        ],
+      },
+      {pave: "concrete", u: [9.4, 10.4], v: [0.1, 6]},
+      {
+        grow: "bush",
+        at: [
+          [5.2, 1.3],
+          [5, 2.6],
+        ],
+        size: 0.3,
+      },
+      {grow: "bush", at: [[8.5, 3.6]], size: 0.32},
+      {
+        grow: "clipped",
+        at: [
+          [6.2, 4.4],
+          [7.2, 4.5],
+        ],
+        size: 0.5,
+      },
+      {
+        grow: "flowers",
+        at: [
+          [8.8, 1.3],
+          [8.8, 2.4],
+        ],
+        size: 1,
+      },
+    ],
+  },
+  {
+    // The blue one: a green fence, a ramp for a car, a high hedge.
+    from: [-51.2, -239.3],
+    to: [-58.1, -232.1],
+    pieces: [
+      {
+        rail: "screen",
+        line: [
+          [0.2, 0.2],
+          [0.2, 6],
+        ],
+        tall: 1.1,
+      },
+      {pave: "concrete", u: [0.4, 5.2], v: [0.1, 5.4]},
+      {
+        wall: "kerb",
+        line: [
+          [1.6, 0.6],
+          [1.6, 4],
+        ],
+      },
+      {
+        rail: "slats",
+        line: [
+          [5.4, 0.5],
+          [5.4, 6],
+        ],
+        tall: 1.25,
+      },
+      {
+        hedge: [
+          [5.7, 0.7],
+          [9.7, 0.7],
+        ],
+        tall: 2.3,
+        thick: 1.1,
+      },
+      {
+        hedge: [
+          [6.1, 1.2],
+          [6.1, 3.4],
+        ],
+        tall: 2.2,
+        thick: 0.9,
+      },
+      {shed: [8.4, 5], size: [2.2, 1.6, 1.7], color: 0x2f4a3c},
+    ],
+  },
+  {
+    from: [-60.1, -230.8],
+    to: [-66, -222.6],
+    pieces: [
+      {
+        rail: "picket",
+        line: [
+          [0.1, 0.3],
+          [1.3, 0.3],
+        ],
+        tall: 1.1,
+      },
+      {pave: "concrete", u: [0.1, 1.3], v: [0.3, 5]},
+      {
+        hedge: [
+          [1.5, 0.5],
+          [5, 0.5],
+        ],
+        tall: 1.05,
+        thick: 0.7,
+      },
+      {
+        grow: "bush",
+        at: [
+          [2, 1.9],
+          [3.6, 2.1],
+          [4.8, 1.8],
+        ],
+        size: 0.42,
+      },
+      {grow: "bush", at: [[3, 3.2]], size: 0.5, tint: GOLD_LEAF},
+      {
+        rail: "estate",
+        line: [
+          [5.2, 0.3],
+          [8.4, 0.3],
+        ],
+      },
+      {
+        rail: "pipe",
+        line: [
+          [8.5, 0.3],
+          [9.7, 0.3],
+        ],
+      },
+      {pave: "concrete", u: [8.5, 9.7], v: [0.3, 5]},
+      {
+        grow: "bush",
+        at: [
+          [5.9, 1.2],
+          [7.4, 1.4],
+        ],
+        size: 0.35,
+      },
+      {grow: "flowers", at: [[6.6, 2.4]], size: 2},
+    ],
+  },
+  {
+    // White: cottage flowers behind estate railings, a gate to each.
+    from: [-68.2, -220],
+    to: [-73.6, -211.7],
+    pieces: [
+      {
+        rail: "estate",
+        line: [
+          [0, 0.3],
+          [4.2, 0.3],
+        ],
+      },
+      {
+        rail: "iron",
+        line: [
+          [4.3, 0.3],
+          [5.3, 0.3],
+        ],
+      },
+      {
+        rail: "estate",
+        line: [
+          [5.4, 0.3],
+          [9.9, 0.3],
+        ],
+      },
+      {
+        rail: "estate",
+        line: [
+          [4.8, 0.5],
+          [4.8, 5],
+        ],
+      },
+      {pave: "concrete", u: [3.7, 5.6], v: [0.3, 4.6]},
+      {
+        grow: "flowers",
+        at: [
+          [1, 0.9],
+          [2.8, 0.9],
+          [6.7, 0.9],
+          [8.6, 0.9],
+        ],
+        size: 1.7,
+      },
+      {
+        grow: "bush",
+        at: [
+          [0.8, 2.4],
+          [6.6, 2.6],
+        ],
+        size: 0.3,
+      },
+      {grow: "bush", at: [[9.2, 1.6]], size: 0.35, tint: GOLD_LEAF},
+      {
+        grow: "clipped",
+        at: [
+          [2.6, 2.4],
+          [8, 2.6],
+        ],
+        size: 0.55,
+      },
+    ],
+  },
+  {
+    // Fenian Kelly Terrace's own end: roses, a gate, and a ramp with rails.
+    from: [-74, -209.6],
+    to: [-79.4, -201.3],
+    pieces: [
+      {
+        rail: "estate",
+        line: [
+          [0, 0.3],
+          [3.6, 0.3],
+        ],
+      },
+      {
+        grow: "flowers",
+        at: [
+          [0.9, 0.9],
+          [2.6, 0.9],
+        ],
+        size: 1.7,
+      },
+      {grow: "bush", at: [[3.3, 1.2]], size: 0.42, tint: 0x8a8a3a},
+      {
+        rail: "pipe",
+        line: [
+          [4, 0.3],
+          [5.2, 0.3],
+        ],
+      },
+      {pave: "concrete", u: [4, 5.2], v: [0.3, 4.6]},
+      {
+        rail: "pipe",
+        line: [
+          [5.3, 0.4],
+          [9.3, 0.4],
+        ],
+      },
+      {
+        rail: "pipe",
+        line: [
+          [5.3, 1.9],
+          [9.3, 1.9],
+          [9.3, 0.6],
+        ],
+      },
+      {
+        rail: "iron",
+        line: [
+          [9.5, 2],
+          [9.5, 5],
+        ],
+      },
+      {pave: "concrete", u: [5.3, 9.3], v: [0.5, 1.8]},
+      {pave: "lawn", u: [5.4, 8.2], v: [2, 3.6]},
+      {shed: [8.6, 6.3], size: [1.7, 2.3, 1.75], color: 0xa9743f},
+    ],
+  },
+  // ---- Barrack Street, from the top of the steps up ------------------------
+  {
+    // Green: topiary behind a low wall, and down the side of the lane.
+    from: [-32.8, -259.3],
+    to: [-36.9, -254.4],
+    pieces: [
+      {
+        wall: "render",
+        line: [
+          [0.2, 0.3],
+          [8.2, 0.3],
+          [8.2, 9],
+        ],
+      },
+      {
+        grow: "clipped",
+        at: [
+          [1, 1.1],
+          [2.2, 1],
+          [3.5, 1.1],
+          [4.7, 1],
+          [6, 1.1],
+          [7.2, 1.1],
+          [7.4, 2.5],
+          [7.4, 3.9],
+          [7.4, 5.3],
+          [7.4, 6.8],
+        ],
+        size: 0.95,
+      },
+      {grow: "bush", at: [[1.4, 3]], size: 0.5},
+      {pave: "slabs", u: [4.4, 5.6], v: [2, 7]},
+    ],
+  },
+  {
+    // Purple: a drive up to a gabled porch, green boards along its edge.
+    from: [-28.7, -264.3],
+    to: [-32.8, -259.3],
+    pieces: [
+      {pave: "concrete", u: [0.2, 4], v: [0.1, 7.4]},
+      {
+        wall: "render",
+        line: [
+          [0, 0.3],
+          [0, 8],
+        ],
+        tall: 1.3,
+      },
+      {pier: [4.3, 0.4], tall: 1.5, wide: 0.45, color: 0xd9cba0},
+      {
+        wall: "render",
+        line: [
+          [4.6, 0.4],
+          [6.4, 0.4],
+        ],
+        tall: 1.2,
+      },
+      {grow: "bush", at: [[5.2, 1.8]], size: 0.72},
+      {grow: "bush", at: [[6.2, 1.9]], size: 0.6, tint: GOLD_LEAF},
+      {
+        porch: [2.2, 7.6],
+        size: [3.6, 1.8, 2.2],
+        color: 0x6f3a8a,
+        trim: 0x5e8f4e,
+      },
+    ],
+  },
+  {
+    // Teal: azaleas, a lawn, an iron gate.
+    from: [-17.7, -271.7],
+    to: [-21.7, -266.8],
+    pieces: [
+      {pier: [0.2, 0.35], tall: 1.45, wide: 0.5, color: 0xa39a88},
+      {
+        rail: "iron",
+        line: [
+          [0.5, 0.35],
+          [1.5, 0.35],
+        ],
+        tall: 1.15,
+      },
+      {pave: "slabs", u: [0.5, 1.5], v: [0.3, 8]},
+      {pier: [1.8, 0.35], tall: 1.45, wide: 0.5, color: 0xa39a88},
+      {
+        wall: "render",
+        line: [
+          [2.1, 0.35],
+          [6.1, 0.35],
+        ],
+      },
+      {pave: "lawn", u: [1.7, 6], v: [2, 6.5]},
+      {
+        grow: "bush",
+        at: [
+          [2.6, 1.3],
+          [3.2, 5],
+        ],
+        size: 0.3,
+        tint: RED_LEAF,
+      },
+      {
+        grow: "clipped",
+        at: [
+          [4.4, 1.3],
+          [5.6, 1.4],
+        ],
+        size: 0.7,
+        tint: GOLD_LEAF,
+      },
+      {
+        grow: "flowers",
+        at: [
+          [2.8, 2.4],
+          [5, 2.5],
+        ],
+        size: 1.4,
+      },
+    ],
+  },
+  {
+    // Pink: clipped domes over the wall, pots up a brick path.
+    from: [-13.7, -276.7],
+    to: [-17.7, -271.7],
+    pieces: [
+      {pave: "brick", u: [0, 1.8], v: [0.1, 8]},
+      {pier: [2.1, 0.35], tall: 1.45, wide: 0.5, color: 0xa39a88},
+      {
+        wall: "render",
+        line: [
+          [2.4, 0.35],
+          [6.2, 0.35],
+        ],
+      },
+      {
+        grow: "clipped",
+        at: [
+          [3, 1.3],
+          [4.3, 1.4],
+          [5.5, 1.3],
+        ],
+        size: 1,
+      },
+      {grow: "bush", at: [[4.2, 3]], size: 0.3, tint: RED_LEAF},
+      {grow: "flax", at: [[5.4, 3]], size: 1.1, tint: 0x7a4a45},
+      {
+        grow: "flowers",
+        at: [
+          [2.2, 2],
+          [2.2, 3.6],
+        ],
+        size: 0.6,
+      },
+    ],
+  },
+  {
+    // Lavender: tall mixed shrubs that nearly hide it.
+    from: [-9.7, -281.7],
+    to: [-13.7, -276.7],
+    pieces: [
+      {pier: [0.2, 0.35], tall: 1.45, wide: 0.5, color: 0xa39a88},
+      {
+        wall: "render",
+        line: [
+          [0.4, 0.35],
+          [6.3, 0.35],
+        ],
+      },
+      {grow: "bush", at: [[1.2, 1.7]], size: 0.8, tint: 0x3f5a35},
+      {grow: "bush", at: [[2.8, 1.5]], size: 0.6, tint: GOLD_LEAF},
+      {grow: "bush", at: [[4.8, 1.9]], size: 0.85},
+      {grow: "flowers", at: [[5.8, 3.4]], size: 1},
+    ],
+  },
+  {
+    // White: given over to cars.
+    from: [-5.6, -286.6],
+    to: [-9.7, -281.7],
+    pieces: [{pave: "tarmac", u: [-0.6, 6.2], v: [0.1, 8]}],
+  },
+  {
+    from: [1.4, -301.2],
+    to: [-5.8, -291.9],
+    pieces: [
+      {pave: "tarmac", u: [0.2, 9], v: [0.1, 7]},
+      {
+        wall: "render",
+        line: [
+          [9.2, 0.4],
+          [11.6, 0.4],
+        ],
+        tall: 0.8,
+      },
+      {
+        grow: "bush",
+        at: [
+          [10.2, 1.8],
+          [11.2, 2.6],
+        ],
+        size: 0.8,
+        tint: 0x4a6038,
+      },
+    ],
+  },
+  {
+    // Cream: a brick forecourt, flowerpots along the wall beside it.
+    from: [7, -308.6],
+    to: [2.3, -302.8],
+    pieces: [
+      {pave: "brick", u: [0, 7.4], v: [0.1, 7]},
+      {
+        wall: "render",
+        line: [
+          [7.6, 0.8],
+          [7.6, 6.6],
+        ],
+        tall: 0.55,
+      },
+      {pier: [7.6, 0.4], tall: 1.1, wide: 0.6, color: 0xd9c9a0},
+      {
+        grow: "flowers",
+        at: [
+          [7.3, 1.6],
+          [7.3, 3.2],
+          [7.3, 4.8],
+        ],
+        size: 0.5,
+      },
+    ],
+  },
+  // ---- the other side of Barrack Street -------------------------------------
+  {
+    // Pink and blue: a strip of gravel behind a rubble wall, one dark palm.
+    from: [-33.5, -284.3],
+    to: [-25.7, -293.5],
+    pieces: [
+      {
+        wall: "stone",
+        line: [
+          [0, 0.25],
+          [9.6, 0.25],
+        ],
+      },
+      {pave: "gravel", u: [0, 9.6], v: [0.4, 2]},
+      {grow: "palm", at: [[5.6, 1.1]], size: 1.25, tint: 0x5a3038},
+      {pave: "brick", u: [9.9, 12], v: [0.1, 4]},
+      {
+        wall: "render",
+        line: [
+          [12.1, 0.3],
+          [12.1, 5],
+        ],
+        tall: 1.2,
+      },
+    ],
+  },
+  {
+    // The bank below the friary: grey blocks holding it up, and buddleia.
+    from: [-19.5, -316.5],
+    to: [13.5, -351.8],
+    pieces: [
+      {
+        wall: "block",
+        line: [
+          [1, 0.4],
+          [47, 0.4],
+        ],
+      },
+      {
+        grow: "bush",
+        at: [
+          [2, 1.8],
+          [4.6, 2],
+          [7, 1.8],
+          [9.6, 2.1],
+          [12.2, 1.9],
+          [15, 2],
+          [17.6, 1.8],
+          [20, 2.1],
+          [22.8, 1.9],
+          [25.4, 2],
+          [28, 1.8],
+          [30.6, 2.1],
+          [33.4, 1.9],
+          [36, 2],
+          [38.8, 1.8],
+          [41.4, 2.1],
+          [44, 1.9],
+        ],
+        size: 0.85,
+        tint: 0x64753f,
+      },
+      {
+        grow: "bush",
+        at: [
+          [3.4, 3.9],
+          [8.4, 4.1],
+          [13.6, 3.8],
+          [18.8, 4.1],
+          [24, 3.9],
+          [29.2, 4.1],
+          [34.6, 3.8],
+          [40, 4],
+        ],
+        size: 1.05,
+      },
+    ],
+  },
+];
+
+/** The lane on foot from Cork Street down to Newman's Mall, between tall old
+ *  stone walls. Its line is off the satellite picture: metres, x and z. */
+export const WALLED_LANE = {
+  line: [
+    [-86.4, -205.6],
+    [-82, -201.6],
+    [-71, -193.4],
+    [-57, -187.2],
+    [-45.4, -182],
+  ] as ReadonlyArray<readonly [number, number]>,
+  half: 0.8,
+  every: 0.5,
+  /** The three steps at the bottom. */
+  steps: 3,
+  rise: 0.17,
+  tread: 0.5,
+  thick: 0.45,
+  /** Height at the top end and from a third of the way down, and which bit of
+   *  the lane each starts at: on the right the first of it is the gable of a
+   *  house. */
+  walls: {
+    left: {tall: [1.3, 2.5], from: 2},
+    right: {tall: [2.4, 2.8], from: 16},
+  } as Record<
+    "left" | "right",
+    {tall: readonly [number, number]; from: number}
+  >,
+  floor: 0x8c887e,
+  riser: 0x7b766c,
+  stone: 0x8a8375,
+};
+
+/** The stone and slate house by the steps up to Cork Street, metres, by eye
+ *  from Street View: world/glenHouse.ts. Everything is measured from the
+ *  front left corner of its tall wing: along the front, back from it, up. */
+export const GLEN_HOUSE = {
+  x: -15.4,
+  z: -206.3,
+  along: [0.84, -0.543] as const,
+  wing: {
+    wide: 5.2,
+    deep: 7.4,
+    crest: 5,
+    eave: 5,
+    ridge: 6.9,
+    first: 2.5,
+    /** Where the balcony stops and the slates begin; and how far those lean
+     *  out at the foot. */
+    split: 2.15,
+    lean: 0.95,
+  },
+  chimney: {
+    plan: [-0.95, 0.2, 0.9, 3.3],
+    top: 9.4,
+    slot: 0.24,
+    slots: [7, 8.6],
+  } as const,
+  low: {
+    left: -8.8,
+    right: 1.5,
+    front: 3.9,
+    crest: 10.6,
+    back: 15.6,
+    eave: 2.45,
+    ridge: 4.7,
+    dormer: [-8.1, -4.9, 6.3, 4.65],
+    point: [2.5, 21.9],
+  } as const,
+  round: [-10.5, 5.6, 2.1] as readonly [number, number, number],
+  /** Left, right and front edge of the terrace; the gate in its railings;
+   *  and the length of the steps down from that. */
+  terrace: [-12.6, 5.2, -2] as const,
+  gate: [3.5, 4.8] as const,
+  path: 5.5,
+  stone: 0x6c6a65,
+  dry: 0x65635f,
+  coping: 0x8f8b82,
+  slate: 0x3e4247,
+  hung: 0x5a6068,
+  clipped: 0x4f7a2c,
+  golden: 0xa79a2c,
+  /** Walls round about, as x and z; height and thickness. */
+  walls: [
+    [
+      [
+        [-8.3, -204.9],
+        [-6.1, -207.3],
+      ],
+      0.55,
+      0.35,
+    ],
+    [
+      [
+        [-11.4, -213.6],
+        [-26.5, -230.6],
+      ],
+      1.9,
+      0.4,
+    ],
+    [
+      [
+        [-9.6, -217.4],
+        [-24.5, -234.3],
+      ],
+      1.7,
+      0.4,
+    ],
+  ] as ReadonlyArray<
+    readonly [ReadonlyArray<readonly [number, number]>, number, number]
+  >,
+  plants: [
+    [-11.5, -2.8, "golden", 1.2],
+    [-8.6, -2.9, "golden", 1],
+    [-5.6, -2.8, "golden", 1.25],
+    [-1.4, -2.9, "golden", 1.1],
+    [0.6, -3.4, "clipped", 1.1],
+    [2.5, -3, "clipped", 1.2],
+    [2.9, -4.6, "clipped", 0.7],
+    [-3.6, -3.6, "flax", 1.4],
+    [-7.2, -4.6, "flax", 1.3],
+    [1.6, -4.2, "flax", 1.3],
+    [6.3, -2.4, "clipped", 1.1],
+    [7.4, -1.2, "clipped", 1.2],
+    [-14.2, 1.5, "palm", 2.2],
+    [-15.6, 3.2, "palm", 2.5],
+    [-14, 4.6, "palm", 2],
+  ] as ReadonlyArray<
+    readonly [number, number, "clipped" | "golden" | "flax" | "palm", number]
+  >,
+};
+
+/** The low wall and the railings of the Scilly Walk: world/scillyWalk.ts. */
+export const WALK = {
+  name: "Scilly Walk",
+  /** The stretch with the harbour just below it, west to east. */
+  from: 548,
+  to: 1372,
+  nearWater: 16,
+  step: 1.2,
+  /** Outside the edge of the path. */
+  off: 0.32,
+  tall: 0.68,
+  thick: 0.3,
+  /** Its stout round piers, one every so many metres. */
+  pierEvery: 7,
+  concrete: 0xa9a69c,
+  /** Past here it is older, of rubble, flat on top and without piers. */
+  rubbleFrom: 1010,
+  rubble: 0x857f72,
+  /** Railings on a kerb in place of the wall, from and to, as x. The first
+   *  four are as seen in Street View; no other stretch showed any. */
+  railings: [
+    [730, 760],
+    [790, 822],
+    [880, 960],
+    [992, 1010],
+  ] as ReadonlyArray<readonly [number, number]>,
+  kerb: 0.22,
+  rail: 1.08,
+  postEvery: 2.4,
+  barEvery: 0.13,
+  steel: 0x98a2a8,
+};
+
+/** The hedges along the country roads: world/hedgerows.ts. */
+export const ROADSIDE = {
+  step: 2,
+  /** Grass between the tarmac and the foot of the bank. */
+  verge: 0.9,
+  /** Through the bottom of the bank, its height, and that of the hedge. */
+  wide: 2.3,
+  bank: 0.65,
+  tall: 1.3,
+  bush: 0.8,
+  /** How often there are two bushes to a step and not one. */
+  double: 0.45,
+  /** None where it is any more "town" than this, or lower than this above
+   *  the tide, or where more than so many houses stand this near. */
+  town: 0.02,
+  dry: 2.9,
+  crowd: 48,
+  few: 4,
+  square: 24,
+  /** Roads with open grass beside them and no hedge, by where one end is:
+   *  the drive to the house in the middle of Compass Hill. */
+  openRoads: [[95, 653]] as ReadonlyArray<readonly [number, number]>,
+  /** And stretches of the others with nothing between them and the field:
+   *  the middle of each, and metres round it. */
+  open: [
+    [-360, 830, 26],
+    // The Town Pier and its slip: concrete, setts and railings.
+    [318, 476, 48],
+    [288, 440, 30],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  offWall: 3.2,
+  offDrive: 3,
+  offDrawn: 3.4,
+  /** Kinds of ground with no hedge round them, and those nobody would put a
+   *  field gate into. */
+  bare: ["beach", "parking", "pitch", "playground", "yard", "court", "track"],
+  growing: ["wood", "scrub", "park", "cemetery", "garden", "golf"],
+  treeEvery: 26,
+  /** The share of it in yellow flower, and of dead bracken, and colours. */
+  gorse: 0.05,
+  gorseColor: 0x9a8f2c,
+  brown: 0.12,
+  brownColor: 0x6d6233,
+  earth: 0x5f7a38,
+  leaves: 0x35552a,
+  /** A gate about so often, the gap left for it, the gate itself, and how
+   *  far back from the line of the hedge it hangs. */
+  gateEvery: 130,
+  gateGap: 6,
+  gateWide: 3.7,
+  gateBack: 0.9,
+  bars: 6,
+  steel: 0xa7aeb2,
+  timber: 0x6b5b48,
+  gravel: 0x8f8778,
+};
+
+/** The houses of Ardbrack Heights, metres: see world/stepped.ts. Measured by
+ *  eye against their own balconies in the owner's photograph. */
+export const STEPPED = {
+  storey: 2.75,
+  /** How far back the ridge is, as a share of the depth. */
+  crest: 0.62,
+  /** Rise of the roof toward the water for each metre back, and behind. */
+  slope: {house: 0.95, block: 1.65},
+  backSlope: 0.75,
+  /** Side walls: how thick, how far above the slates, and how high over the
+   *  top balcony's floor they are at the front. */
+  thick: 0.28,
+  proud: 0.28,
+  shoulder: 1.15,
+  balcony: 1.35,
+  panel: 0.95,
+  pane: 1.05,
+  slit: [0.5, 1] as const,
+  /** The block's two ways out on to its balcony, as shares of its width, and
+   *  how far back they are; then the windows in its slope: where across, how
+   *  wide, how far up from the balcony, how long. */
+  recess: [0.24, 0.42, 0.54, 0.72],
+  recessBack: 0.95,
+  lights: [
+    [0.11, 1, 0.5, 1.4],
+    [0.88, 1, 0.5, 1.4],
+    [0.16, 3.9, 3.2, 1.1],
+    [0.36, 1, 3.2, 1.5],
+    [0.54, 2.2, 2.9, 2],
+    [0.83, 3.7, 3.2, 1.1],
+    [0.1, 0.95, 6.2, 1.4],
+    [0.28, 0.95, 6.2, 1.4],
+    [0.4, 0.95, 6.2, 1.4],
+    [0.53, 0.95, 6.2, 1.4],
+    [0.65, 0.95, 6.2, 1.4],
+    [0.84, 0.95, 6.2, 1.4],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+};
+
+export const GREEN = {
+  /** Copper maples, which are nothing like green: x and z. */
+  copper: [[-11.6, -193.4]] as ReadonlyArray<readonly [number, number]>,
+  copperColor: 0x4a2430,
+  hedge: {width: 2.0, height: 2.1, color: 0x3f6a2e},
+  wall: {width: 0.55, height: 1.25, color: 0x8d887b},
+  fence: {width: 0.12, height: 1.1, color: 0x7a6a55},
+  /** A fence is posts with rails between, at these heights up them. */
+  post: {every: 2.4, thick: 0.1, rails: [0.4, 0.75, 1.05]},
+  /** A tree every so many metres along a hedge or a row, give or take. */
+  hedgeTreeEvery: 34,
+  rowTreeEvery: 9,
+  /** Square metres of wood, and of scrub, to one tree or bush. */
+  woodArea: 58,
+  scrubArea: 30,
+  /** Of garden, to one shrub or small tree. */
+  gardenArea: 34,
+  /** A bush every so many metres along a hedge. */
+  hedgeBushEvery: 1.9,
+  /** And along the top of the rocks below the Scilly Walk. */
+  brinkEvery: 1.1,
+  /** Trees this near the camera are drawn in full, metres; which ones those
+   *  are is looked at again each time it has moved this far; and no more
+   *  than this many of a kind. */
+  near: 110,
+  /** And from this far off they are only a few cards and a lump: a bush is
+   *  then a dozen pixels across, and a tree forty. */
+  plainBush: 260,
+  plainTree: 420,
+  nearStep: 6,
+  nearMost: 4000,
+  /** Blades of grass reach this far from the camera, metres. */
+  grassReach: 34,
+  /** How dark the underside of a crown is, against its sunlit top. */
+  crownShade: 0.5,
+  /** The most trees the whole scene will hold. */
+  maxTrees: 60000,
+  /** Crown colours, picked between at random. */
+  crowns: [0x3d6b2c, 0x4a7a33, 0x355f2a, 0x56853a, 0x2f5a2b, 0x4f7d3a],
+  conifer: 0x2c4f33,
+  trunk: 0x5d4a37,
+};
+
+/**
+ * The Community School's running track and pitch, measured off the map: the
+ * middle of both, the way they lie, and half the sizes of each, metres.
+ */
+export const FIELD = {
+  x: -507.4,
+  z: 241.3,
+  /** Which way the long side runs, as a unit x and z. */
+  along: [0.981, 0.194] as const,
+  pitch: [36.2, 25] as const,
+  /** The track: half its straights, and the radius of its outside edge. */
+  straight: 20,
+  outer: 34.2,
+  lanes: 5,
+  laneWidth: 1.05,
+  /** The straight runs on past the bend for the start of the sprints. */
+  chute: 14,
+  /** Level ground this far out from the track, easing back over as much. */
+  apron: 10,
+  turf: 0x2c6b45,
+  red: 0x8a3a34,
+  grey: 0x85868a,
+  line: 0xf2f2ee,
+  mast: 14,
+  net: 5,
+};
+
+/** Car parks: width and depth of a bay, and the aisle between rows. */
+export const PARKING = {bay: 2.5, deep: 4.9, aisle: 6.2};
+
+export const HARBOUR = {
+  /** Working boats are painted, and not in white. */
+  workHulls: [0x1f4f8a, 0x2f6a4a, 0xa8322a, 0x22262b, 0x2c6f8f, 0xd98a2c],
+  /** Top of a stone pier or quay above the tide, metres. */
+  pierTop: 2.6,
+  pierColor: 0x9c988c,
+  /** A pier drawn on the map as a single line is this wide. */
+  pierWidth: 4,
+  /** A floating pontoon: how high it rides, how wide, what colour. */
+  pontoonTop: 0.5,
+  pontoonWidth: 2.4,
+  pontoonColor: 0xa89b84,
+  slipWidth: 6,
+  /** Metres of pontoon to one berth on each side. */
+  berth: 8.5,
+  /** Boats swinging on moorings: how many, how far apart at least, and the
+   *  band of depth they lie in. With the sea bed falling at 1 in 5 that is
+   *  20 to 60 m off the shore, which is where moorings are. */
+  moorings: 170,
+  mooringGap: 26,
+  mooringDepth: [-12, -4] as const,
+  /** Moorings are only laid in the sheltered water: x and z ranges. Up the
+   *  harbour from the forts, and the reach below the bridge. */
+  mooringBox: {x0: -1700, x1: 1750, z0: -300, z1: 1750},
+  hulls: [
+    0xf3f1ea, 0xf3f1ea, 0xf3f1ea, 0xf3f1ea, 0xeeeade, 0x1c2f52, 0x7c1f24,
+    0x1f4a3a,
+  ],
+};
+
+export const FORTS = {
+  charles: {
+    /** Height of the rampart above the ground inside it, metres, and the
+     *  least the outer face stands above the ground outside. */
+    height: 5.5,
+    minFace: 6.5,
+    /** How far the outer face leans in as it rises: metres at the foot. */
+    batter: 1.4,
+    /** The stone parapet along the edge: how high, and how thick. */
+    parapet: 1.1,
+    parapetThick: 0.9,
+    /** Width of the walk drawn to the wall's own line. Only wide enough to
+     *  cover the edge of the bank behind it, which is a sheet of squares:
+     *  3.4 m is a square and a half on the diagonal, and a bit. */
+    walk: 3.4,
+    /** The bank of earth behind the wall: level this far in, then down to
+     *  the ground over this much more. A bastion under twice their sum
+     *  across is filled to the top. */
+    bank: 10,
+    bankSlope: 7,
+    /** The bank stops this far short of any building. */
+    bankClear: 2.6,
+    /** Size of the squares the bank is drawn in. */
+    earthStep: 1.5,
+    /** The gate: half the width of the way through, the height to the
+     *  underside of the gatehouse, and how deep the gatehouse is. */
+    gateHalf: 2.1,
+    gateHeight: 4.2,
+    gateDepth: 7,
+    /** A sentry box stands on every corner sharper than this, degrees. */
+    sentryAngle: 105,
+    /** Ruins bigger than this on the ground, square metres, are barrack
+     *  blocks; over the second, stores; under it, only footings are left. */
+    barrackArea: 140,
+    storeArea: 30,
+  },
+  james: {
+    /** The outer earthwork: a grass bank this high and this wide at its
+     *  foot. */
+    bank: 3.6,
+    bankFoot: 13,
+    /** Which side of the inner fort the gate is on: metres east and south
+     *  of its middle. The path comes up to the south-east wall. */
+    gate: [6, 14],
+    /** The building in the middle of the inner fort: how long and wide. */
+    keep: [15, 7],
+  },
+  /** The harbour light on Charles Fort, metres, measured off a photograph by
+   *  its door, which is taken as 2 m. */
+  light: {
+    /** The corner of the fort it stands in, and how far in from the wall
+     *  ahead of it and the one to its right. */
+    near: [1580.6, 1124.6] as const,
+    in: [3.6, 3.5] as const,
+    wide: 3.4,
+    room: 2.3,
+    /** The lantern: across half of it, up to the glass, and the glass. */
+    lantern: 0.98,
+    sill: 1.5,
+    glass: 0.9,
+    /** Which way the glass looks, and the red part of it: degrees round
+     *  from the right-hand side toward the sea. */
+    window: [-70, 150] as const,
+    redGlass: [-62, -30] as const,
+    rail: 1.1,
+    white: 0xe9e9e4,
+    red: 0xa3222a,
+    green: 0x0f4a35,
+  },
+  /** The blockhouse stands on a ledge: the ground is level this far out
+   *  from its walls, and back to the hillside over as much again. */
+  blockhousePad: 6,
+};
+
+/** What is left standing of each kind of roofless building. See `Ruin` in
+ *  world/masonry.ts for what each number is. */
+export const RUINS = {
+  /** The barrack blocks of Charles Fort: two tall storeys of rubble stone,
+   *  rows of windows, a gable and a stack at each end. */
+  barrack: {
+    height: 6.8,
+    thick: 0.75,
+    levelHeight: 3.2,
+    windowW: 1,
+    windowH: 1.55,
+    sill: 0.95,
+    spacing: 3.1,
+    doors: true,
+    gables: true,
+    pitch: 0.75,
+    ragged: 0.7,
+    cross: 9,
+    follow: false,
+  },
+  store: {
+    height: 3.9,
+    thick: 0.65,
+    levelHeight: 3.5,
+    windowW: 0.9,
+    windowH: 1.3,
+    sill: 1,
+    spacing: 3.4,
+    doors: true,
+    gables: true,
+    pitch: 0.75,
+    ragged: 0.8,
+    cross: 0,
+    follow: false,
+  },
+  /** Too small to have been more than a well-head or an oven: a low ring. */
+  footing: {
+    height: 1.1,
+    thick: 0.45,
+    levelHeight: 3,
+    windowW: 0,
+    windowH: 0,
+    sill: 0,
+    spacing: 3,
+    doors: false,
+    gables: false,
+    pitch: 0,
+    ragged: 0.3,
+    cross: 0,
+    follow: false,
+  },
+  /** James Fort's inner wall: thick enough to walk on, no windows. */
+  enclosure: {
+    height: 4.2,
+    thick: 1.8,
+    levelHeight: 4.2,
+    windowW: 0,
+    windowH: 0,
+    sill: 0,
+    spacing: 4,
+    doors: false,
+    gables: false,
+    pitch: 0,
+    ragged: 1.4,
+    cross: 0,
+    follow: true,
+    gateWidth: 2.8,
+    gateHeight: 3.2,
+  },
+  keep: {
+    height: 4.6,
+    thick: 0.9,
+    levelHeight: 4.6,
+    windowW: 0.8,
+    windowH: 1.2,
+    sill: 1.3,
+    spacing: 4,
+    doors: true,
+    gables: true,
+    pitch: 0.7,
+    ragged: 1.6,
+    cross: 0,
+    follow: false,
+  },
+  /** The blockhouse: walls a gun could not knock down, low wide ports. */
+  blockhouse: {
+    height: 4.6,
+    thick: 1.5,
+    levelHeight: 4.6,
+    windowW: 1.3,
+    windowH: 0.9,
+    sill: 1.4,
+    spacing: 4.5,
+    doors: false,
+    gables: false,
+    pitch: 0,
+    ragged: 0.9,
+    cross: 0,
+    follow: false,
+  },
+};
+
+/**
+ * Buildings that stand on made ground the height data has not got: a quay
+ * built out over the shore reads there as a slope into the sea, and a
+ * building on it would stand on a wall three storeys high. The ground in
+ * each circle is brought down to the one height.
+ */
+export const SITES = [
+  // The Trident Hotel, on its quay at World's End.
+  {x: 292, z: 560, radius: 46, pad: 8, height: 2.4},
+];
+
+export const SHADOW = {
+  /** Half-widths of the three squares of ground that have shadows, metres,
+   *  each with its own picture: a doorway, a street, the town. All three
+   *  grow as the camera climbs. */
+  reach: [42, 210, 1500] as const,
+  /** The last of them grows more slowly, being so big to begin with: by this
+   *  much at each step up. */
+  farGrows: [1, 1, 1.5, 2.2] as const,
+  /** Nothing in the town moves and nor does the sun, so a shadow picture is
+   *  good until the camera has gone somewhere else: it is redrawn once the
+   *  square ought to have moved this share of its half-width. A game that
+   *  adds things that move will want the nearest redrawn every frame. */
+  slack: 0.07,
+  /** Camera heights at which the squares double, metres. */
+  growAt: 45,
+  /** How far ahead of the camera a square is centred, as a share of its
+   *  half-width, so most of it is in front and little is wasted behind. */
+  ahead: 0.72,
+};
+
+/** Somewhere to jump to: where the camera goes, and what it looks at. Each is
+ *  x, y, z in metres — east, up, SOUTH of the middle of town. */
+export const PLACES: ReadonlyArray<{
+  name: string;
+  from: readonly [number, number, number];
+  at: readonly [number, number, number];
+}> = [
+  {name: "Town", from: [330, 110, 330], at: [-150, 10, -40]},
+  {name: "Scilly", from: [200, 60, 330], at: [450, 10, 120]},
+  {name: "High Road", from: [560, 85, 260], at: [660, 38, -40]},
+  {name: "The Pier", from: [400, 45, 470], at: [240, 6, 440]},
+  {name: "The Schools", from: [-400, 75, 370], at: [-490, 25, 200]},
+  {name: "Mill Wheel", from: [-322, 24, -2652], at: [-264, 14, -2698]},
+  {name: "Summercove", from: [1150, 60, 800], at: [1400, 8, 650]},
+  {name: "Charles Fort", from: [1380, 110, 1330], at: [1620, 15, 1050]},
+  {name: "James Fort", from: [930, 95, 1010], at: [700, 12, 810]},
+  {name: "The Dock", from: [520, 45, 1290], at: [654, 2, 1129]},
+  {name: "The Bridge", from: [-560, 60, 1130], at: [-254, 6, 1367]},
+];

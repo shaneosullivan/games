@@ -110,6 +110,21 @@
         "dev"
       ],
       "port": 5173
+    },
+    {
+      "name": "kinsale",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "kinsale",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5175",
+        "--strictPort"
+      ],
+      "port": 5175
     }
   ]
 }

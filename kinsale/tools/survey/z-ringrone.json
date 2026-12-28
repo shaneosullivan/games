@@ -1,0 +1,52 @@
+[
+  {
+    "id": 724878710,
+    "seen": true,
+    "storeys": 1,
+    "height": 2.7,
+    "wall": "#6b5a48",
+    "finish": "timber",
+    "upper": "plain",
+    "roof": "gable",
+    "roofColour": "#5c655f",
+    "roofFinish": "metal",
+    "pitch": 0.22,
+    "ground": "blank",
+    "chimneys": false,
+    "stable": true,
+    "notes": "Stables, not a house: long, low and dark-roofed, the doors on the yard side. From above only; walls are a guess."
+  },
+  {
+    "id": 7248787101,
+    "seen": true,
+    "storeys": 1,
+    "height": 2.4,
+    "wall": "#6b5a48",
+    "finish": "timber",
+    "upper": "plain",
+    "roof": "gable",
+    "roofColour": "#6d7272",
+    "roofFinish": "metal",
+    "pitch": 0.22,
+    "ground": "blank",
+    "chimneys": false,
+    "stable": true,
+    "notes": "The lower range on their right."
+  },
+  {
+    "id": 9953001,
+    "seen": true,
+    "storeys": 1,
+    "height": 3.2,
+    "wall": "#8f9a92",
+    "finish": "metal",
+    "upper": "plain",
+    "roof": "gable",
+    "roofColour": "#c9ccca",
+    "roofFinish": "metal",
+    "pitch": 0.3,
+    "ground": "garage",
+    "chimneys": false,
+    "notes": "The long shed behind, pale metal roof. From above only."
+  }
+]

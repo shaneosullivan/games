@@ -1,0 +1,380 @@
+[
+  {
+    "id": 877893463,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "wall": "#f2f2f2",
+    "finish": "render",
+    "upper": "plain",
+    "roof": "gable-end",
+    "roofColour": "#4a4844",
+    "ground": "blank",
+    "notes": "white house showing its gable to the road, two small windows only, chimney on gable, dark grey plinth, railings beside"
+  },
+  {
+    "id": 1352315373,
+    "seen": true,
+    "storeys": 1,
+    "attic": false,
+    "wall": "#9a8a74",
+    "finish": "stone",
+    "upper": "plain",
+    "roof": "gable",
+    "roofColour": "#55524c",
+    "ground": "house",
+    "door": "#5f6a5e",
+    "notes": "low rubble-stone cottage with warm brown and grey stones, white window, grey-green door at left, black gutter, stone chimneys"
+  },
+  {
+    "id": 877893422,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 10,
+    "wall": "#d9cfae",
+    "finish": "pebbledash",
+    "trim": "#f0f0ec",
+    "upper": "plain",
+    "roof": "gable",
+    "roofColour": "#4a4a4c",
+    "ground": "house",
+    "door": "#1f2f55",
+    "notes": "long terrace of narrow one-bay houses, each roughcast a different pale shade, white band at upper sills, brick chimneys"
+  },
+  {
+    "id": 877893423,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 3,
+    "wall": "#9c8672",
+    "finish": "pebbledash",
+    "trim": "#f2f2f0",
+    "upper": "plain",
+    "roof": "gable",
+    "ground": "house",
+    "door": "#f2f2f0",
+    "notes": "brown-buff pebbledash, white window surrounds and corner strips, white panelled door with brass letterbox, white fascia"
+  },
+  {
+    "id": 877893425,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#f1f0ea",
+    "finish": "render",
+    "trim": "#6a3a2a",
+    "upper": "sash",
+    "roof": "gable",
+    "ground": "house",
+    "door": "#6e3524",
+    "notes": "white terrace house, red-brown timber windows with glazing bars, brown panelled door at left, moulded eaves cornice"
+  },
+  {
+    "id": 877893424,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#f0e9c4",
+    "finish": "render",
+    "trim": "#f4f4f0",
+    "upper": "sash",
+    "roof": "gable",
+    "ground": "house",
+    "door": "#d9d6b8",
+    "notes": "cream terrace house, white windows with glazing bars, cream panelled door at right beside neighbour's brown door"
+  },
+  {
+    "id": 877893426,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 1,
+    "wall": "#f1f0ea",
+    "finish": "render",
+    "trim": "#6a3a2a",
+    "upper": "sash",
+    "roof": "gable",
+    "ground": "house",
+    "door": "#6e3524",
+    "notes": "narrow white house, red-brown windows, brown door at left, dark painted plinth"
+  },
+  {
+    "id": 877893427,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 1,
+    "wall": "#efe6d2",
+    "finish": "render",
+    "trim": "#5a3a28",
+    "upper": "sash",
+    "roof": "gable",
+    "ground": "house",
+    "door": "#6a3a24",
+    "notes": "off-white house slightly taller than neighbours, brown windows, wide ground window, glazed porch with brown double doors"
+  },
+  {
+    "id": 877893428,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#e8807a",
+    "finish": "render",
+    "trim": "#7a3a30",
+    "upper": "sash",
+    "roof": "gable",
+    "ground": "house",
+    "door": "#6a3a24",
+    "notes": "salmon pink end house, red-brown windows and sills; flat-roofed cream garage with navy timber doors adjoining to south"
+  },
+  {
+    "id": 877893434,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#7f7f78",
+    "finish": "render",
+    "upper": "sash",
+    "roof": "gable",
+    "roofColour": "#3f3f42",
+    "ground": "house",
+    "door": "#f0f0f0",
+    "notes": "terrace house in bare unpainted grey render, white windows, white half-glazed door at left, red-brick chimney"
+  },
+  {
+    "id": 877893436,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#8fb0d6",
+    "finish": "render",
+    "upper": "plain",
+    "roof": "gable",
+    "roofColour": "#3f3f42",
+    "ground": "house",
+    "door": "#f0f0f0",
+    "notes": "pale blue south end of terrace, white windows, satellite dish; single-storey blue annexe with railed roof terrace to south"
+  },
+  {
+    "id": 830300198,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "wall": "#9fc0e0",
+    "finish": "render",
+    "roof": "gable",
+    "roofColour": "#4a4a4c",
+    "ground": "blank",
+    "notes": "side wall to the lane: pale blue upper over bare rubble-stone ground floor, no-right-turn road sign fixed to it"
+  },
+  {
+    "id": 877893437,
+    "seen": true,
+    "storeys": 2,
+    "attic": true,
+    "bays": 3,
+    "wall": "#f4f4f2",
+    "finish": "render",
+    "trim": "#6b6b6b",
+    "upper": "sash",
+    "roof": "gable",
+    "roofColour": "#3a3a3c",
+    "ground": "house",
+    "door": "#f0f0f0",
+    "notes": "white house, grey window frames and sills, wide flat-roofed box dormer, small name plaque by recessed door at right"
+  },
+  {
+    "id": 877893430,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 6,
+    "wall": "#f3f2ea",
+    "finish": "render",
+    "upper": "plain",
+    "roof": "gable",
+    "roofColour": "#4a4a4c",
+    "ground": "house",
+    "door": "#6a3020",
+    "notes": "modern terrace of three; slate-roofed canted bay windows on ground floor, one house with front gablet, grey or brown frames"
+  },
+  {
+    "id": 877893438,
+    "seen": true,
+    "storeys": 1,
+    "attic": false,
+    "bays": 3,
+    "wall": "#cfc9b8",
+    "finish": "pebbledash",
+    "trim": "#b5584a",
+    "upper": "plain",
+    "roof": "gable",
+    "roofColour": "#6a4a3c",
+    "ground": "house",
+    "door": "#c8202a",
+    "notes": "bungalow with projecting front gable, terracotta window surrounds, glazed porch, red side door, white garden wall with terracotta copings, flowers"
+  },
+  {
+    "id": 877893431,
+    "seen": true,
+    "storeys": 1,
+    "attic": false,
+    "bays": 4,
+    "wall": "#5f7f9c",
+    "finish": "render",
+    "trim": "#f2f2f2",
+    "upper": "plain",
+    "roof": "gable",
+    "roofColour": "#5a5248",
+    "ground": "house",
+    "door": "#f2f2f2",
+    "notes": "low slate-blue bungalow row, white windows, white glazed porch door, concrete-tiled roof, hedge to north"
+  },
+  {
+    "id": 877893432,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#86837a",
+    "finish": "render",
+    "upper": "sash",
+    "roof": "gable",
+    "roofColour": "#3f3f42",
+    "ground": "house",
+    "door": "#f0f0f0",
+    "notes": "north end of terrace, bare unpainted grey render, white windows, white door at left, street lamp in front"
+  },
+  {
+    "id": 877893435,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#eef0f2",
+    "finish": "render",
+    "trim": "#2a2a2c",
+    "upper": "sash",
+    "roof": "gable",
+    "roofColour": "#3f3f42",
+    "ground": "house",
+    "door": "#b8c2cc",
+    "notes": "white terrace house, windows edged in black with black sills, pale grey panelled door at left"
+  },
+  {
+    "id": 877893433,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "bays": 2,
+    "wall": "#d2554c",
+    "finish": "render",
+    "trim": "#f0f0f0",
+    "upper": "sash",
+    "roof": "gable",
+    "roofColour": "#3f3f42",
+    "ground": "house",
+    "door": "#f0f0f0",
+    "notes": "red terrace house, white windows and sills, white door with red oval glass at left, red downpipe"
+  },
+  {
+    "id": 877962317,
+    "seen": true,
+    "storeys": 2,
+    "attic": false,
+    "wall": "#5c5c5e",
+    "finish": "render",
+    "trim": "#f0f0f0",
+    "upper": "plain",
+    "roof": "gable-end",
+    "ground": "house",
+    "notes": "uncertain match, seen obliquely from Blind Gate: dark grey gabled house behind red-brick wall, beside white semi-detached pair"
+  },
+  {
+    "id": 876181759,
+    "seen": false
+  },
+  {
+    "id": 876181758,
+    "seen": false
+  },
+  {
+    "id": 876181757,
+    "seen": false
+  },
+  {
+    "id": 758691097,
+    "seen": false
+  },
+  {
+    "id": 877962332,
+    "seen": false
+  },
+  {
+    "id": 877962333,
+    "seen": false
+  },
+  {
+    "id": 877962334,
+    "seen": false
+  },
+  {
+    "id": 877962335,
+    "seen": false
+  },
+  {
+    "id": 877962336,
+    "seen": false
+  },
+  {
+    "id": 877962337,
+    "seen": false
+  },
+  {
+    "id": 877962331,
+    "seen": false
+  },
+  {
+    "id": 877962330,
+    "seen": false
+  },
+  {
+    "id": 877962329,
+    "seen": false
+  },
+  {
+    "id": 876181761,
+    "seen": false
+  },
+  {
+    "id": 876181760,
+    "seen": false
+  },
+  {
+    "id": 876181750,
+    "seen": false
+  },
+  {
+    "id": 876181763,
+    "seen": false
+  },
+  {
+    "id": 876181762,
+    "seen": false
+  },
+  {
+    "id": 876181751,
+    "seen": false
+  },
+  {
+    "id": 876181764,
+    "seen": false
+  }
+]

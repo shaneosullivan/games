@@ -1,0 +1,13 @@
+[
+  {
+    "id": 678638549,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#7f878a",
+    "finish": "metal",
+    "roof": "gable",
+    "ground": "barn",
+    "byHand": true,
+    "notes": "Street View, Oct 2025: a round-roofed tin barn, built in src/world/farmGate.ts."
+  }
+]

@@ -1,0 +1,97 @@
+[
+  {
+    "id": 517451371,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#ecebe4",
+    "finish": "render",
+    "upper": "casement",
+    "roof": "hip",
+    "roofColour": "#4b4a49",
+    "ground": "house",
+    "notes": "Kinsale Community School, the old school: low white rendered wings under dark hipped roofs. From the builder's aerial photographs."
+  },
+  {
+    "id": 5174513711,
+    "seen": true,
+    "storeys": 3,
+    "wall": "#e8e4d8",
+    "finish": "render",
+    "upper": "casement",
+    "roof": "flat",
+    "roofColour": "#b4b7ba",
+    "ground": "house",
+    "notes": "Kinsale Community School, the three-storey classroom block of 2018: pale walls, bands of windows, flat metal roof."
+  },
+  {
+    "id": 517451374,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#e6e4dc",
+    "finish": "render",
+    "upper": "casement",
+    "roof": "flat",
+    "roofColour": "#4f5154",
+    "ground": "house",
+    "notes": "Kinsale Community School, single-storey classroom block: dark flat roof with rooflights."
+  },
+  {
+    "id": 290721410,
+    "seen": true,
+    "storeys": 3,
+    "wall": "#d6d9da",
+    "finish": "render",
+    "roof": "gable",
+    "roofColour": "#c4c7c9",
+    "ground": "blank",
+    "notes": "Kinsale Community School sports hall: a long pale metal-clad shed, low pitched roof, few windows."
+  },
+  {
+    "id": 554359141,
+    "seen": true,
+    "storeys": 2,
+    "wall": "#eeeeea",
+    "finish": "render",
+    "upper": "casement",
+    "roof": "gable",
+    "roofColour": "#34558c",
+    "ground": "house",
+    "notes": "Scoil Naomh Eltin (2014): two storeys, white, blue roof."
+  },
+  {
+    "id": 5174513712,
+    "seen": true,
+    "storeys": 2,
+    "wall": "#ecebe4",
+    "finish": "render",
+    "upper": "casement",
+    "roof": "hip",
+    "roofColour": "#4b4a49",
+    "ground": "house",
+    "notes": "Kinsale Community School, the old school: low white rendered wings under dark hipped roofs. From the builder's aerial photographs."
+  },
+  {
+    "id": 5174513713,
+    "seen": true,
+    "storeys": 2,
+    "wall": "#ecebe4",
+    "finish": "render",
+    "upper": "casement",
+    "roof": "hip",
+    "roofColour": "#4b4a49",
+    "ground": "house",
+    "notes": "Kinsale Community School, the old school: low white rendered wings under dark hipped roofs. From the builder's aerial photographs."
+  },
+  {
+    "id": 5174513714,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#ecebe4",
+    "finish": "render",
+    "upper": "casement",
+    "roof": "hip",
+    "roofColour": "#4b4a49",
+    "ground": "house",
+    "notes": "Kinsale Community School, the old school: low white rendered wings under dark hipped roofs. From the builder's aerial photographs."
+  }
+]

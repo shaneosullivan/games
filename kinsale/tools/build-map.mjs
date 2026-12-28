@@ -1,0 +1,3568 @@
+#!/usr/bin/env node
+// Boils the downloads in .cache down to src/assets/kinsale-map.bin, the one
+// file the game loads: the shape of the ground, and every building, road,
+// hedge, wood and pier as plain outlines in metres.
+//
+//   node tools/fetch.mjs       # once, or to pick up newer map data
+//   node tools/build-map.mjs   # after changing anything in here
+//
+// The game turns the outlines into meshes when it starts (src/world/), so how
+// a house or a hedge LOOKS is decided there, and can be tuned without coming
+// back here. This file only decides what is where.
+//
+// The file is a 4-byte length, that many bytes of JSON, then the arrays the
+// JSON points into. See src/world/mapData.ts for the reading side.
+
+import {existsSync, readFileSync, readdirSync, writeFileSync} from "node:fs";
+import {dirname, join} from "node:path";
+import {fileURLToPath} from "node:url";
+import {inflateSync} from "node:zlib";
+import {STREETS, frontOf} from "./front.mjs";
+import {CORE_BBOX, tileXY, toLat, toLon, toX, toZ} from "./geo.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const cache = join(here, "..", ".cache");
+const OUT = join(here, "..", "src", "assets", "kinsale-map.bin");
+
+// ---- the two grids ----------------------------------------------------------
+
+/** Metres between posts of the detailed ground. The elevation data is about
+ *  30 m, so this is not hiding anything; what it buys is a coastline that
+ *  lands within a couple of metres of the real one (see `heights`). */
+const CELL = 10;
+const X0 = Math.ceil(toX(CORE_BBOX.w) / CELL) * CELL;
+const X1 = Math.floor(toX(CORE_BBOX.e) / CELL) * CELL;
+const Z0 = Math.ceil(toZ(CORE_BBOX.n) / CELL) * CELL;
+const Z1 = Math.floor(toZ(CORE_BBOX.s) / CELL) * CELL;
+const GW = (X1 - X0) / CELL + 1;
+const GH = (Z1 - Z0) / CELL + 1;
+
+/** The far ground: coarse, and only there to give the horizon its hills. */
+const FAR_CELL = 64;
+const FAR_HALF = 9280;
+const FAR_N = (2 * FAR_HALF) / FAR_CELL + 1;
+
+/** The land-or-sea picture the coast is traced on, in metres a pixel. */
+const MASK = 2;
+const MW = Math.round((X1 - X0) / MASK) + 1;
+const MH = Math.round((Z1 - Z0) / MASK) + 1;
+
+// ---- reading PNGs -----------------------------------------------------------
+
+/** Decodes an 8-bit RGB or RGBA PNG to tightly packed RGB. Enough for terrain
+ *  tiles, and it saves the whole pipeline from needing a dependency. */
+function decodePng(buf) {
+  let p = 8;
+  let width = 0;
+  let height = 0;
+  let channels = 3;
+  const idat = [];
+  while (p < buf.length) {
+    const len = buf.readUInt32BE(p);
+    const type = buf.toString("latin1", p + 4, p + 8);
+    const data = buf.subarray(p + 8, p + 8 + len);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      const colour = data[9];
+      if (data[8] !== 8 || (colour !== 2 && colour !== 6)) {
+        throw new Error(`unsupported PNG: depth ${data[8]} colour ${colour}`);
+      }
+      channels = colour === 6 ? 4 : 3;
+    } else if (type === "IDAT") {
+      idat.push(data);
+    }
+    p += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const out = new Uint8Array(width * height * 3);
+  const line = new Uint8Array(stride);
+  const prev = new Uint8Array(stride);
+  for (let y = 0; y < height; y++) {
+    const off = y * (stride + 1);
+    const filter = raw[off];
+    for (let i = 0; i < stride; i++) {
+      const x = raw[off + 1 + i];
+      const a = i >= channels ? line[i - channels] : 0;
+      const b = prev[i];
+      const c = i >= channels ? prev[i - channels] : 0;
+      let v = x;
+      if (filter === 1) {
+        v = x + a;
+      } else if (filter === 2) {
+        v = x + b;
+      } else if (filter === 3) {
+        v = x + ((a + b) >> 1);
+      } else if (filter === 4) {
+        const pa = Math.abs(b - c);
+        const pb = Math.abs(a - c);
+        const pc = Math.abs(a + b - 2 * c);
+        v = x + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
+      }
+      line[i] = v & 255;
+    }
+    for (let x = 0; x < width; x++) {
+      out[(y * width + x) * 3] = line[x * channels];
+      out[(y * width + x) * 3 + 1] = line[x * channels + 1];
+      out[(y * width + x) * 3 + 2] = line[x * channels + 2];
+    }
+    prev.set(line);
+  }
+  return {width, height, rgb: out};
+}
+
+/** The Copernicus height model, as something to ask heights of. A GeoTIFF is
+ *  a table of numbered facts and then tiles of squashed numbers; this reads
+ *  the one kind this file is — tiled, deflated, 32-bit floats stored as
+ *  differences — and no other. */
+function copernicus() {
+  const b = readFileSync(join(cache, "copernicus", "N51W009.tif"));
+  const facts = b.readUInt32LE(4);
+  const tag = {};
+  for (let i = 0; i < b.readUInt16LE(facts); i++) {
+    const p = facts + 2 + i * 12;
+    const type = b.readUInt16LE(p + 2);
+    const count = b.readUInt32LE(p + 4);
+    const size = {3: 2, 4: 4, 12: 8}[type];
+    if (!size) {
+      continue;
+    }
+    const from = count * size <= 4 ? p + 8 : b.readUInt32LE(p + 8);
+    tag[b.readUInt16LE(p)] = Array.from({length: count}, (_, k) =>
+      type === 3
+        ? b.readUInt16LE(from + k * 2)
+        : type === 4
+          ? b.readUInt32LE(from + k * 4)
+          : b.readDoubleLE(from + k * 8),
+    );
+  }
+  if (tag[259][0] !== 8 || tag[317][0] !== 3) {
+    throw new Error("the Copernicus tile is not packed the way it was");
+  }
+  const [tw] = tag[322];
+  const [th] = tag[323];
+  const across = Math.ceil(tag[256][0] / tw);
+  const tiles = new Map();
+  const tile = n => {
+    let out = tiles.get(n);
+    if (!out) {
+      const from = tag[324][n];
+      const raw = inflateSync(b.subarray(from, from + tag[325][n]));
+      out = new Float32Array(tw * th);
+      const four = Buffer.alloc(4);
+      for (let y = 0; y < th; y++) {
+        const line = raw.subarray(y * tw * 4, (y + 1) * tw * 4);
+        for (let k = 1; k < line.length; k++) {
+          line[k] = (line[k] + line[k - 1]) & 255;
+        }
+        for (let x = 0; x < tw; x++) {
+          // All the first bytes of a row together, then all the second...
+          for (let k = 0; k < 4; k++) {
+            four[k] = line[k * tw + x];
+          }
+          out[y * tw + x] = four.readFloatBE(0);
+        }
+      }
+      tiles.set(n, out);
+    }
+    return out;
+  };
+  const px = (c, r) =>
+    tile(Math.floor(r / th) * across + Math.floor(c / tw))[
+      (r % th) * tw + (c % tw)
+    ];
+  const [sx, sy] = tag[33550];
+  const [, , , west, north] = tag[33922];
+  return (x, z) => {
+    const c = (toLon(x) - west) / sx - 0.5;
+    const r = (north - toLat(z)) / sy - 0.5;
+    const i = Math.floor(c);
+    const j = Math.floor(r);
+    const f = c - i;
+    const g = r - j;
+    return (
+      (px(i, j) * (1 - f) + px(i + 1, j) * f) * (1 - g) +
+      (px(i, j + 1) * (1 - f) + px(i + 1, j + 1) * f) * g
+    );
+  };
+}
+
+/** Every terrain tile of one zoom, as something to ask heights of. */
+function elevation(zoom) {
+  const tiles = new Map();
+  for (const name of readdirSync(join(cache, "terrarium"))) {
+    const m = /^(\d+)_(\d+)_(\d+)\.png$/.exec(name);
+    if (!m || Number(m[1]) !== zoom) {
+      continue;
+    }
+    const png = decodePng(readFileSync(join(cache, "terrarium", name)));
+    const h = new Float32Array(256 * 256);
+    for (let i = 0; i < h.length; i++) {
+      // The "terrarium" encoding: metres, offset so the sea bed fits.
+      h[i] =
+        png.rgb[i * 3] * 256 +
+        png.rgb[i * 3 + 1] +
+        png.rgb[i * 3 + 2] / 256 -
+        32768;
+    }
+    tiles.set(`${m[2]}_${m[3]}`, h);
+  }
+  const at = (px, py) => {
+    const tx = Math.floor(px / 256);
+    const ty = Math.floor(py / 256);
+    const tile = tiles.get(`${tx}_${ty}`);
+    if (!tile) {
+      return 0;
+    }
+    return tile[(py - ty * 256) * 256 + (px - tx * 256)];
+  };
+  /** Metres above sea level at a world position, between the four nearest. */
+  return (x, z) => {
+    const t = tileXY(zoom, toLat(z), toLon(x));
+    const fx = t.x * 256 - 0.5;
+    const fy = t.y * 256 - 0.5;
+    const ix = Math.floor(fx);
+    const iy = Math.floor(fy);
+    const u = fx - ix;
+    const v = fy - iy;
+    return (
+      at(ix, iy) * (1 - u) * (1 - v) +
+      at(ix + 1, iy) * u * (1 - v) +
+      at(ix, iy + 1) * (1 - u) * v +
+      at(ix + 1, iy + 1) * u * v
+    );
+  };
+}
+
+// ---- the map ----------------------------------------------------------------
+
+const osm = JSON.parse(readFileSync(join(cache, "osm.json"), "utf8"));
+const nodes = new Map();
+const ways = new Map();
+const relations = [];
+const taggedNodes = [];
+for (const el of osm.elements) {
+  if (el.type === "node") {
+    nodes.set(el.id, [toX(el.lon), toZ(el.lat)]);
+    if (el.tags) {
+      taggedNodes.push(el);
+    }
+  } else if (el.type === "way") {
+    // A way that belongs to a relation comes twice, the second time as a bare
+    // list of nodes. Keeping the last one loses its tags — which is how the
+    // town's own stretch of coastline went missing and the sea came in.
+    if (el.tags || !ways.has(el.id)) {
+      ways.set(el.id, el);
+    }
+  } else {
+    relations.push(el);
+  }
+}
+
+const pointsOf = way => way.nodes.map(id => nodes.get(id)).filter(Boolean);
+const isClosed = way =>
+  way.nodes.length > 3 && way.nodes[0] === way.nodes[way.nodes.length - 1];
+const inside = ([x, z]) => x >= X0 && x <= X1 && z >= Z0 && z <= Z1;
+
+// ---- land or sea ------------------------------------------------------------
+
+/** 1 where there is water. Drawn by walling the picture off along every
+ *  coastline and then pouring the sea in from places known to be wet: it needs
+ *  no assembling of coast pieces into rings, and a gap in the coast shows up
+ *  at once as a town under water. */
+function seaMask() {
+  const wall = new Uint8Array(MW * MH);
+  const px = x => Math.round((x - X0) / MASK);
+  const pz = z => Math.round((z - Z0) / MASK);
+  const plot = (x, y) => {
+    if (x >= 0 && x < MW && y >= 0 && y < MH) {
+      wall[y * MW + x] = 1;
+    }
+  };
+  for (const way of ways.values()) {
+    if (way.tags?.natural !== "coastline") {
+      continue;
+    }
+    const pts = pointsOf(way);
+    for (let i = 1; i < pts.length; i++) {
+      // Bresenham: a line with no diagonal gaps a four-way flood could
+      // squeeze through.
+      let x = px(pts[i - 1][0]);
+      let y = pz(pts[i - 1][1]);
+      const x2 = px(pts[i][0]);
+      const y2 = pz(pts[i][1]);
+      const dx = Math.abs(x2 - x);
+      const dy = -Math.abs(y2 - y);
+      const sx = x < x2 ? 1 : -1;
+      const sy = y < y2 ? 1 : -1;
+      let err = dx + dy;
+      for (;;) {
+        plot(x, y);
+        if (x === x2 && y === y2) {
+          break;
+        }
+        const e2 = 2 * err;
+        if (e2 >= dy) {
+          err += dy;
+          x += sx;
+        }
+        if (e2 <= dx) {
+          err += dx;
+          y += sy;
+        }
+      }
+    }
+  }
+
+  const sea = new Uint8Array(MW * MH);
+  // The middle of the harbour between the two forts; the inner harbour off the
+  // town pier; and the Bandon above the bridge. The river is seeded on its own
+  // because the bridge's causeway is mapped as coast and all but closes it.
+  const seeds = [
+    [51.697, -8.505],
+    [51.7025, -8.517],
+    [51.6978, -8.5432],
+  ];
+  const stack = [];
+  for (const [lat, lon] of seeds) {
+    const i = pz(toZ(lat)) * MW + px(toX(lon));
+    if (wall[i]) {
+      throw new Error(`sea seed ${lat},${lon} sits on the coastline`);
+    }
+    stack.push(i);
+  }
+  while (stack.length) {
+    const i = stack.pop();
+    if (sea[i] || wall[i]) {
+      continue;
+    }
+    sea[i] = 1;
+    const x = i % MW;
+    if (x > 0) {
+      stack.push(i - 1);
+    }
+    if (x < MW - 1) {
+      stack.push(i + 1);
+    }
+    if (i >= MW) {
+      stack.push(i - MW);
+    }
+    if (i < MW * (MH - 1)) {
+      stack.push(i + MW);
+    }
+  }
+
+  // Ponds and the wide stretches of river that are mapped as areas: but only
+  // where they lie as low as the sea. One up a hill is in `ponds`.
+  for (const way of ways.values()) {
+    const t = way.tags ?? {};
+    if (t.natural === "water" && isClosed(way) && !HILL_PONDS.has(way.id)) {
+      fillPolygon(pointsOf(way), (x, y) => {
+        sea[y * MW + x] = 1;
+      });
+    }
+  }
+  return sea;
+}
+
+/** Even-odd scanline fill of a ring of world points onto the mask grid. */
+function fillPolygon(pts, set) {
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const p of pts) {
+    minZ = Math.min(minZ, p[1]);
+    maxZ = Math.max(maxZ, p[1]);
+  }
+  const y0 = Math.max(0, Math.ceil((minZ - Z0) / MASK));
+  const y1 = Math.min(MH - 1, Math.floor((maxZ - Z0) / MASK));
+  for (let y = y0; y <= y1; y++) {
+    const z = Z0 + y * MASK;
+    const xs = [];
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i];
+      const b = pts[j];
+      if (a[1] > z !== b[1] > z) {
+        xs.push(a[0] + ((z - a[1]) / (b[1] - a[1])) * (b[0] - a[0]));
+      }
+    }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const xa = Math.max(0, Math.ceil((xs[k] - X0) / MASK));
+      const xb = Math.min(MW - 1, Math.floor((xs[k + 1] - X0) / MASK));
+      for (let x = xa; x <= xb; x++) {
+        set(x, y);
+      }
+    }
+  }
+}
+
+/** Exact distance, in pixels, from every pixel to the nearest one where
+ *  `target` is set (Felzenszwalb & Huttenlocher's two-pass transform). */
+function distanceTo(target, w, h) {
+  const INF = 1e12;
+  const d = new Float64Array(w * h);
+  for (let i = 0; i < d.length; i++) {
+    d[i] = target[i] ? 0 : INF;
+  }
+  const n = Math.max(w, h);
+  const f = new Float64Array(n);
+  const out = new Float64Array(n);
+  const v = new Int32Array(n);
+  const zed = new Float64Array(n + 1);
+  const pass = len => {
+    let k = 0;
+    v[0] = 0;
+    zed[0] = -INF;
+    zed[1] = INF;
+    for (let q = 1; q < len; q++) {
+      let s;
+      for (;;) {
+        const p = v[k];
+        s = (f[q] + q * q - (f[p] + p * p)) / (2 * q - 2 * p);
+        if (s <= zed[k]) {
+          k--;
+        } else {
+          break;
+        }
+      }
+      k++;
+      v[k] = q;
+      zed[k] = s;
+      zed[k + 1] = INF;
+    }
+    k = 0;
+    for (let q = 0; q < len; q++) {
+      while (zed[k + 1] < q) {
+        k++;
+      }
+      const p = v[k];
+      out[q] = (q - p) * (q - p) + f[p];
+    }
+  };
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      f[y] = d[y * w + x];
+    }
+    pass(h);
+    for (let y = 0; y < h; y++) {
+      d[y * w + x] = out[y];
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      f[x] = d[y * w + x];
+    }
+    pass(w);
+    for (let x = 0; x < w; x++) {
+      d[y * w + x] = Math.sqrt(out[x]);
+    }
+  }
+  return d;
+}
+
+function blur(src, w, h, radius) {
+  const kernel = [];
+  let sum = 0;
+  const half = Math.ceil(3 * radius);
+  for (let i = -half; i <= half; i++) {
+    const k = Math.exp((-i * i) / (2 * radius * radius));
+    kernel.push(k);
+    sum += k;
+  }
+  const tmp = new Float32Array(w * h);
+  const dst = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let a = 0;
+      for (let k = -half; k <= half; k++) {
+        const xx = Math.min(w - 1, Math.max(0, x + k));
+        a += src[y * w + xx] * kernel[k + half];
+      }
+      tmp[y * w + x] = a / sum;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let a = 0;
+      for (let k = -half; k <= half; k++) {
+        const yy = Math.min(h - 1, Math.max(0, y + k));
+        a += tmp[yy * w + x] * kernel[k + half];
+      }
+      dst[y * w + x] = a / sum;
+    }
+  }
+  return dst;
+}
+
+const smoothstep = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+// ---- the ground -------------------------------------------------------------
+
+/** How far up the shore the ground is drawn as a plain slope out of the water
+ *  before the measured heights take over, metres. */
+const SHORE_RUN = 14;
+/** Rise of that slope, metres a metre. */
+const SHORE_SLOPE = 0.22;
+/** Dry land never sits lower than this once it is clear of the shore: the
+ *  quays and the reclaimed middle of the town are a couple of metres above
+ *  the tide, and the elevation data has them at zero. */
+const LAND_FLOOR = 2.4;
+/** The sea bed falls away at this slope from the waterline, to this depth. */
+const BED_SLOPE = 0.2;
+const BED_DEPTH = 14;
+
+/**
+ * Streets whose height is known better than the satellites know it: the quays
+ * stand just over the spring tide, and the old streets behind them were laid
+ * out level with them, along the foot of Compass Hill. Seen from orbit at
+ * 30 m the hill and the rooftops smear over both. Each is a line of
+ * [x, z, metres above the sea]; the ground within `flat` of it is brought to
+ * that height, and beyond that it may climb no faster than a rock face does.
+ */
+const KNOWN_LEVELS = [
+  {
+    name: "Pier Road",
+    flat: 12,
+    line: [
+      [129, 176, 3.4],
+      [186, 274, 3.6],
+      [234, 367, 3.8],
+      [272, 454, 4],
+      [285, 486, 4],
+      [280, 504, 4.1],
+      [241, 534, 4.6],
+      [270, 582, 4.6],
+      [285, 603, 4.8],
+    ],
+  },
+  {
+    name: "Main Street and Lower O'Connell Street",
+    flat: 18,
+    line: [
+      [-85, 34, 6.5],
+      [-33, 83, 6.5],
+      [31, 134, 6],
+      [47, 183, 5.6],
+      [69, 257, 5.5],
+      [112, 323, 5.3],
+      [152, 404, 5],
+      [187, 460, 5],
+      [215, 502, 4.9],
+      [239, 535, 4.6],
+    ],
+  },
+  {
+    // Cut into the foot of the hill, with the bare rock left standing behind.
+    name: "Dun Carrig",
+    flat: 17,
+    line: [
+      [210, 514, 4.9],
+      [233, 551, 4.7],
+      [244, 566, 4.6],
+    ],
+  },
+  {
+    // The plots between the two, on ground won from the harbour.
+    name: "behind Pier Road",
+    flat: 32,
+    line: [
+      [95, 215, 4.4],
+      [180, 345, 4.5],
+      [222, 430, 4.5],
+      [252, 495, 4.3],
+    ],
+  },
+];
+/** Metres up for each metre back that the hill may climb behind them. */
+const ROCK_FACE = 1.3;
+
+function level(h) {
+  for (const {flat, line} of KNOWN_LEVELS) {
+    for (let j = 0; j < GH; j++) {
+      for (let i = 0; i < GW; i++) {
+        const x = X0 + i * CELL;
+        const z = Z0 + j * CELL;
+        let near = Infinity;
+        let y = 0;
+        for (let k = 0; k + 1 < line.length; k++) {
+          const [ax, az, ay] = line[k];
+          const [bx, bz, by] = line[k + 1];
+          const len2 = (bx - ax) ** 2 + (bz - az) ** 2;
+          const t = Math.min(
+            1,
+            Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / len2),
+          );
+          const d = Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z);
+          if (d < near) {
+            near = d;
+            y = ay + (by - ay) * t;
+          }
+        }
+        const k = j * GW + i;
+        const out = near - flat;
+        h[k] = out <= 0 ? y : Math.min(h[k], y + out * ROCK_FACE);
+      }
+    }
+  }
+}
+
+/** Takes off whatever stands on the ground and is narrower than `r` posts
+ *  each way: the lowest height round each post, then the highest of those.
+ *  A slope comes through it unchanged; a house or a clump of trees, which
+ *  the satellites cannot tell from a hillock, does not. */
+function bare(h, r) {
+  const pass = (src, pick, di, dj) => {
+    const out = new Float32Array(src.length);
+    for (let j = 0; j < GH; j++) {
+      for (let i = 0; i < GW; i++) {
+        let v = src[j * GW + i];
+        for (let s = -r; s <= r; s++) {
+          const ii = Math.min(GW - 1, Math.max(0, i + s * di));
+          const jj = Math.min(GH - 1, Math.max(0, j + s * dj));
+          v = pick(v, src[jj * GW + ii]);
+        }
+        out[j * GW + i] = v;
+      }
+    }
+    return out;
+  };
+  const low = pass(pass(h, Math.min, 1, 0), Math.min, 0, 1);
+  return pass(pass(low, Math.max, 1, 0), Math.max, 0, 1);
+}
+
+/** Ponds well above the tide, by the map's number for them. Treated as sea
+ *  they would be cut right down to it: the one behind Summercove was a pit
+ *  sixty metres deep. */
+const HILL_PONDS = new Set([693295964]);
+/** How far a pond's bed is under its water, and the water under its bank. */
+const POND = {deep: 1.3, bank: 0.5};
+const ponds = [];
+
+/** Hollows out each pond, with its water level with the lowest of its bank. */
+function dig(dem) {
+  for (const way of ways.values()) {
+    if (!HILL_PONDS.has(way.id)) {
+      continue;
+    }
+    const edge = ring(pointsOf(way));
+    const at = (x, z) => {
+      const i = Math.round((x - X0) / CELL);
+      const j = Math.round((z - Z0) / CELL);
+      return j * GW + i;
+    };
+    const low = Math.min(...edge.map(([x, z]) => dem[at(x, z)]));
+    const water = low - POND.bank;
+    for (let j = 0; j < GH; j++) {
+      for (let i = 0; i < GW; i++) {
+        const x = X0 + i * CELL;
+        const z = Z0 + j * CELL;
+        // Metres from the bank: less than nothing in the water.
+        let d = Infinity;
+        let wet = false;
+        for (let a = 0, b = edge.length - 1; a < edge.length; b = a++) {
+          const [ax, az] = edge[a];
+          const [bx, bz] = edge[b];
+          const l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+          const s = Math.min(
+            1,
+            Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2),
+          );
+          d = Math.min(
+            d,
+            Math.hypot(ax + (bx - ax) * s - x, az + (bz - az) * s - z),
+          );
+          if (
+            az > z !== bz > z &&
+            x < ax + ((z - az) / (bz - az)) * (bx - ax)
+          ) {
+            wet = !wet;
+          }
+        }
+        const k = j * GW + i;
+        if (wet) {
+          dem[k] = water - Math.min(POND.deep, 0.3 + d * 0.15);
+        } else if (d < 60) {
+          // The hill comes down to it no faster than a bank does.
+          dem[k] = Math.min(dem[k], water + POND.bank + d * 0.35);
+          dem[k] = Math.max(dem[k], water + Math.min(POND.bank, d * 0.1));
+        }
+      }
+    }
+    ponds.push({
+      level: Math.round(water * 100) / 100,
+      ring: edge.map(([x, z]) => [
+        Math.round(x * 10) / 10,
+        Math.round(z * 10) / 10,
+      ]),
+    });
+  }
+}
+
+function heights(sea) {
+  const land = new Uint8Array(sea.length);
+  for (let i = 0; i < sea.length; i++) {
+    land[i] = sea[i] ? 0 : 1;
+  }
+  const toSea = distanceTo(sea, MW, MH);
+  const toLand = distanceTo(land, MW, MH);
+
+  const measured = copernicus();
+  const raw = new Float32Array(GW * GH);
+  for (let j = 0; j < GH; j++) {
+    for (let i = 0; i < GW; i++) {
+      raw[j * GW + i] = Math.max(0, measured(X0 + i * CELL, Z0 + j * CELL));
+    }
+  }
+  // The source is a 30 m lattice, which left alone reads as facets on every
+  // hillside.
+  const dem = blur(bare(raw, 3), GW, GH, 1.6);
+  level(dem);
+  dig(dem);
+
+  // The height at a post is written so that it crosses zero exactly where the
+  // coast is: rising with the distance inland, falling with the distance out
+  // to sea. Between posts the ground is a straight line, so the waterline it
+  // draws follows the real coast to well within a post's spacing — far better
+  // than the elevation data, which has never heard of a pier.
+  const h = new Float32Array(GW * GH);
+  const step = CELL / MASK;
+  for (let j = 0; j < GH; j++) {
+    for (let i = 0; i < GW; i++) {
+      const m = j * step * MW + i * step;
+      const k = j * GW + i;
+      if (sea[m]) {
+        h[k] = -Math.min(BED_DEPTH, toLand[m] * MASK * BED_SLOPE);
+      } else {
+        const d = toSea[m] * MASK;
+        const shore = d * SHORE_SLOPE;
+        const inland = Math.max(dem[k], LAND_FLOOR);
+        h[k] = shore + (inland - shore) * smoothstep(0, SHORE_RUN, d);
+      }
+    }
+  }
+  return h;
+}
+
+function farHeights() {
+  const dem11 = elevation(11);
+  const h = new Float32Array(FAR_N * FAR_N);
+  for (let j = 0; j < FAR_N; j++) {
+    for (let i = 0; i < FAR_N; i++) {
+      const x = -FAR_HALF + i * FAR_CELL;
+      const z = -FAR_HALF + j * FAR_CELL;
+      let v = dem11(x, z);
+      // Sunk out of sight beneath the detailed ground, which is drawn over it.
+      const inset = Math.min(x - X0, X1 - x, z - Z0, Z1 - z);
+      if (inset > 0) {
+        v -= 4 + smoothstep(0, 150, inset) * 60;
+      }
+      h[j * FAR_N + i] = Math.max(-30, v);
+    }
+  }
+  return h;
+}
+
+// ---- outlines ---------------------------------------------------------------
+
+/** Tenths of a metre, which a 16-bit number holds across the whole model. */
+const Q = 10;
+
+class Shapes {
+  constructor(metaNames) {
+    this.counts = [];
+    this.coords = [];
+    this.metaNames = metaNames;
+    this.meta = metaNames.map(() => []);
+  }
+  add(pts, meta) {
+    if (pts.length < 2) {
+      return;
+    }
+    this.counts.push(pts.length);
+    for (const [x, z] of pts) {
+      this.coords.push(Math.round(x * Q), Math.round(z * Q));
+    }
+    this.metaNames.forEach((name, i) => this.meta[i].push(meta[name] ?? 0));
+  }
+  get length() {
+    return this.counts.length;
+  }
+}
+
+/** The runs of a line that lie inside the detailed area. */
+function clipLine(pts) {
+  const runs = [];
+  let run = [];
+  for (const p of pts) {
+    if (inside(p)) {
+      run.push(p);
+    } else if (run.length) {
+      runs.push(run);
+      run = [];
+    }
+  }
+  if (run.length) {
+    runs.push(run);
+  }
+  return runs;
+}
+
+const clamp = ([x, z]) => [
+  Math.min(X1, Math.max(X0, x)),
+  Math.min(Z1, Math.max(Z0, z)),
+];
+
+/** A ring without its repeated last point, wound anticlockwise seen from
+ *  above with +z towards the viewer... which is to say: of positive area in
+ *  (x, z). Everything downstream may rely on the winding. */
+function ring(pts) {
+  const r = pts.slice();
+  const a = r[0];
+  const b = r[r.length - 1];
+  if (a[0] === b[0] && a[1] === b[1]) {
+    r.pop();
+  }
+  let area = 0;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    area += r[j][0] * r[i][1] - r[i][0] * r[j][1];
+  }
+  if (area < 0) {
+    r.reverse();
+  }
+  return r;
+}
+
+const names = [];
+const nameIndex = name => {
+  if (!name) {
+    return 0xffff;
+  }
+  let i = names.indexOf(name);
+  if (i < 0) {
+    i = names.push(name) - 1;
+  }
+  return i;
+};
+
+// The orders here are the numbers the game reads; src/world/mapData.ts has the
+// same lists. Add to the END of one, never the middle.
+const BUILDING_KINDS = [
+  "house",
+  "yes",
+  "garage",
+  "shed",
+  "farm",
+  "apartments",
+  "terrace",
+  "commercial",
+  "church",
+  "school",
+  "hotel",
+  "industrial",
+  "ruins",
+  "greenhouse",
+  "roof",
+  "tank",
+  "public",
+];
+const BUILDING_ALIAS = {
+  detached: "house",
+  semidetached_house: "house",
+  residential: "house",
+  bungalow: "house",
+  cabin: "house",
+  static_caravan: "shed",
+  garages: "garage",
+  carport: "roof",
+  farm_auxiliary: "farm",
+  barn: "farm",
+  stable: "farm",
+  cowshed: "farm",
+  retail: "commercial",
+  office: "commercial",
+  pub: "commercial",
+  supermarket: "commercial",
+  chapel: "church",
+  cathedral: "church",
+  college: "school",
+  kindergarten: "school",
+  warehouse: "industrial",
+  storage_tank: "tank",
+  civic: "public",
+  hospital: "public",
+  fire_station: "public",
+  government: "public",
+  construction: "yes",
+  hut: "shed",
+  boathouse: "shed",
+  service: "shed",
+};
+const ROAD_KINDS = {
+  primary: 0,
+  secondary: 0,
+  primary_link: 0,
+  secondary_link: 0,
+  tertiary: 1,
+  tertiary_link: 1,
+  unclassified: 2,
+  residential: 2,
+  living_street: 2,
+  pedestrian: 3,
+  service: 4,
+  track: 5,
+  footway: 6,
+  path: 6,
+  cycleway: 6,
+  bridleway: 6,
+  steps: 7,
+};
+/** The stretch of the Scilly Walk under Ardbrack Heights. */
+const SCILLY_WALK = 48825782;
+const LINE_KINDS = {
+  hedge: 0,
+  wall: 1,
+  retaining_wall: 1,
+  city_wall: 1,
+  fence: 2,
+  tree_row: 3,
+  stream: 4,
+  river: 5,
+  ditch: 4,
+  drain: 4,
+  // Not a thing in itself: the line the quay walls are stood along.
+  coast: 6,
+};
+const AREA_KINDS = [
+  "farmland",
+  "meadow",
+  "grass",
+  "residential",
+  "wood",
+  "scrub",
+  "beach",
+  "wetland",
+  "pitch",
+  "park",
+  "cemetery",
+  "parking",
+  "farmyard",
+  "commercial",
+  "heath",
+  "sand",
+  "rock",
+  "playground",
+  "school",
+  "construction",
+  "golf",
+  "track",
+  "court",
+  "yard",
+  "garden",
+  // A field after the barley is cut.
+  "stubble",
+  // Schoolyards and the like: tarmac with no bays painted on it.
+  "tarmac",
+];
+
+function areaKind(t) {
+  const v =
+    t.natural ?? t.landuse ?? t.leisure ?? t.amenity ?? t.golf ?? undefined;
+  const alias = {
+    forest: "wood",
+    grassland: "heath",
+    garden: "park",
+    village_green: "grass",
+    recreation_ground: "grass",
+    grave_yard: "cemetery",
+    industrial: "commercial",
+    retail: "commercial",
+    bare_rock: "rock",
+    shingle: "rock",
+    mud: "wetland",
+    orchard: "wood",
+    golf_course: "golf",
+    soccer_golf: "golf",
+    sports_centre: undefined,
+  };
+  let k = v in alias ? alias[v] : v;
+  if (k === "pitch" && ["basketball", "tennis", "multi"].includes(t.sport)) {
+    // A hard court, painted; not grass.
+    k = "court";
+  }
+  // Written down as a horse track in the fields south of the golf course,
+  // but there is nothing there except the fields.
+  if (t.sport === "horse_racing") {
+    return -1;
+  }
+  // The primary school's are only lines on its tarmac.
+  if (t.sport === "basketball" && !t.name) {
+    k = "tarmac";
+  }
+  // The Community School's pitch is artificial: no blades of grass grow on
+  // it. world/school.ts lays the turf.
+  if (t.name === "Fitzsimons Park") {
+    k = "track";
+  }
+  return AREA_KINDS.indexOf(k);
+}
+
+const buildings = new Shapes(["kind", "levels", "name", "id"]);
+const roads = new Shapes(["kind", "flags", "name"]);
+const lines = new Shapes(["kind"]);
+const areas = new Shapes(["kind"]);
+const piers = new Shapes(["closed"]);
+const landmarks = [];
+
+// Ground the map has not got, read off the view from the air: corners in
+// metres, east and south of the middle of town.
+/** Ways whose ground has changed since they were drawn: a field ploughed on
+ *  Compass Hill, and a thicket in Roseabbey Park with a house in it now.
+ *  What is there instead is in EXTRA_AREAS. */
+const REPLACED = new Set([
+  1163073550, 759856430,
+  // The meadow, thicket and farm tracks where the GAA grounds now are.
+  231639484, 735127338, 735127337, 735127340,
+]);
+/** Lines that belong with the areas below, for EXTRA_LINES. */
+const EXTRA_LINES_LATER = [];
+const EXTRA_AREAS = [
+  // High Road: the overgrown bank between it and Ardbrack Heights.
+  {
+    kind: "scrub",
+    ring: [
+      [745.7, -41.9],
+      [784.7, -33.2],
+      [905.9, -15.9],
+      [944.8, -5.1],
+      [944.8, 12.2],
+      [1005.4, 42.5],
+      [996.8, 68.5],
+      [905.9, 38.2],
+      [828.0, 7.9],
+      [815.0, 1.4],
+      [767.3, -20.2],
+    ],
+  },
+  // Below Ardbrack Heights, down to the Scilly Walk.
+  {
+    kind: "scrub",
+    ring: [
+      [750.0, 12.2],
+      [776.0, 29.6],
+      [793.3, 37.4],
+      [879.9, 62.0],
+      [949.2, 77.2],
+      [1005.4, 77.2],
+      [1053.1, 90.2],
+      [1077.3, 124.8],
+      [1053.1, 124.8],
+      [1005.4, 98.8],
+      [944.8, 88.0],
+      [879.9, 72.9],
+      [828.0, 57.7],
+      [750.0, 51.2],
+      [724.1, 54.7],
+      [724.1, 25.2],
+    ],
+  },
+  // The steep gardens under the first villas.
+  {
+    kind: "scrub",
+    ring: [
+      [628.8, 25.2],
+      [672.1, 16.6],
+      [724.1, 12.2],
+      [745.7, 46.9],
+      [689.4, 51.2],
+      [633.1, 57.7],
+      [555.2, 88.0],
+      [550.9, 72.9],
+      [576.9, 55.5],
+    ],
+  },
+  // Trees between the houses at the top of the hill.
+  {
+    kind: "wood",
+    ring: [
+      [641.8, -39.7],
+      [724.1, -35.4],
+      [724.1, -7.2],
+      [672.1, -13.7],
+      [641.8, -15.9],
+    ],
+  },
+  // The big wood between the Scilly Walk and High Road.
+  {
+    kind: "wood",
+    ring: [
+      [1069.4, 101.6],
+      [1104.1, 88.6],
+      [1130.0, 84.3],
+      [1156.0, 123.2],
+      [1160.3, 153.5],
+      [1195.0, 149.2],
+      [1203.6, 201.2],
+      [1225.3, 227.1],
+      [1255.6, 270.4],
+      [1277.2, 296.4],
+      [1285.9, 339.7],
+      [1259.9, 357.0],
+      [1208.0, 357.0],
+      [1186.3, 313.7],
+      [1173.3, 266.1],
+      [1156.0, 240.1],
+      [1130.0, 209.8],
+      [1095.4, 170.9],
+      [1069.4, 140.6],
+      [1047.8, 123.2],
+    ],
+  },
+  // The Mill Wheel: the wooded stream north of Abbey Lane.
+  {
+    kind: "wood",
+    ring: [
+      [-307.2, -2817.3],
+      [-272.8, -2830.2],
+      [-216.7, -2821.6],
+      [-212.4, -2782.8],
+      [-208.1, -2774.2],
+      [-216.7, -2739.7],
+      [-246.9, -2731.1],
+      [-259.8, -2733.3],
+      [-262.0, -2711.7],
+      [-283.5, -2711.7],
+      [-298.6, -2761.3],
+      [-305.1, -2791.4],
+    ],
+  },
+  // West of the main road there.
+  {
+    kind: "wood",
+    ring: [
+      [-320.2, -2748.3],
+      [-307.2, -2748.3],
+      [-294.3, -2709.6],
+      [-302.9, -2666.4],
+      [-320.2, -2662.1],
+    ],
+  },
+  // Belt along the field, and the wood at its end.
+  {
+    kind: "wood",
+    ring: [
+      [-466.7, -2644.9],
+      [-419.3, -2657.8],
+      [-324.5, -2672.9],
+      [-307.2, -2666.4],
+      [-324.5, -2657.8],
+      [-410.7, -2640.6],
+      [-440.9, -2619.0],
+      [-484.0, -2601.8],
+      [-505.5, -2571.6],
+      [-557.2, -2571.6],
+      [-557.2, -2644.9],
+      [-531.4, -2653.5],
+      [-496.9, -2640.6],
+    ],
+  },
+  // Along the stream behind the bar.
+  {
+    kind: "wood",
+    ring: [
+      [-250.3, -2688.0],
+      [-238.3, -2683.7],
+      [-234.0, -2575.9],
+      [-195.2, -2567.3],
+      [-173.6, -2558.7],
+      [-177.9, -2550.1],
+      [-216.7, -2558.7],
+      [-238.3, -2550.1],
+      [-249.1, -2507.0],
+      [-255.5, -2507.0],
+      [-252.9, -2627.7],
+    ],
+  },
+  // South side of Abbey Lane.
+  {
+    kind: "wood",
+    ring: [
+      [-238.3, -2706.1],
+      [-195.2, -2722.5],
+      [-173.6, -2746.2],
+      [-169.3, -2739.7],
+      [-195.2, -2713.9],
+      [-225.3, -2698.8],
+    ],
+  },
+  // Round the farmhouse.
+  {
+    kind: "wood",
+    ring: [
+      [-328.8, -2593.2],
+      [-315.9, -2601.8],
+      [-290.0, -2610.4],
+      [-281.4, -2588.9],
+      [-319.3, -2584.6],
+      [-319.3, -2524.2],
+      [-328.8, -2524.2],
+    ],
+  },
+  // Belt between two fields.
+  {
+    kind: "wood",
+    ring: [
+      [-436.6, -2619.0],
+      [-423.6, -2623.3],
+      [-417.2, -2507.0],
+      [-436.6, -2507.0],
+    ],
+  },
+  // Beside the main road.
+  {
+    kind: "wood",
+    ring: [
+      [-300.8, -2653.5],
+      [-287.8, -2653.5],
+      [-279.2, -2601.8],
+      [-298.6, -2593.2],
+    ],
+  },
+  // The bar's own yard, along the road.
+  {
+    kind: "parking",
+    ring: [
+      [-280.5, -2703.1],
+      [-271.0, -2703.1],
+      [-265.9, -2666.4],
+      [-275.3, -2666.4],
+    ],
+  },
+  // The schools: trees along the south side of the track.
+  {
+    kind: "wood",
+    ring: [
+      [-568.8, 263.8],
+      [-509.5, 278.6],
+      [-467.1, 291.3],
+      [-437.5, 272.2],
+      [-412.1, 280.7],
+      [-454.4, 306.1],
+      [-492.6, 295.5],
+      [-534.9, 282.8],
+      [-568.8, 274.4],
+    ],
+  },
+  // East side, between the schools and Ballinacubby.
+  {
+    kind: "wood",
+    ring: [
+      [-382.4, 134.5],
+      [-369.7, 107.0],
+      [-363.3, 85.8],
+      [-357.0, 90.0],
+      [-365.5, 132.4],
+      [-386.6, 170.5],
+      [-395.1, 217.1],
+      [-405.7, 217.1],
+      [-398.5, 170.5],
+    ],
+  },
+  // Along Abbey View.
+  {
+    kind: "wood",
+    ring: [
+      [-636.6, 179.0],
+      [-623.9, 176.9],
+      [-657.8, 238.3],
+      [-676.9, 246.8],
+      [-672.7, 225.6],
+    ],
+  },
+  // Between the road and the car park.
+  {
+    kind: "wood",
+    ring: [
+      [-577.3, 111.2],
+      [-571.0, 115.5],
+      [-615.5, 191.7],
+      [-640.9, 242.6],
+      [-647.2, 246.8],
+      [-623.9, 183.2],
+    ],
+  },
+  // Behind the care centre.
+  {
+    kind: "wood",
+    ring: [
+      [-666.3, 321.0],
+      [-594.3, 335.8],
+      [-539.2, 342.1],
+      [-539.2, 349.4],
+      [-602.7, 344.3],
+      [-666.3, 329.4],
+    ],
+  },
+  // Compass Hill.
+  {
+    kind: "wood",
+    ring: [
+      [43.8, 485.6],
+      [86.2, 494.0],
+      [107.4, 519.5],
+      [137.1, 536.4],
+      [162.5, 578.8],
+      [170.9, 600.0],
+      [35.4, 600.0],
+      [31.1, 540.6],
+    ],
+  },
+  // Compass Hill, above the pier.
+  {
+    kind: "wood",
+    ring: [
+      [154.0, 494.0],
+      [196.4, 494.0],
+      [228.2, 540.6],
+      [236.6, 574.5],
+      [228.2, 583.0],
+      [200.6, 553.4],
+      [175.2, 515.2],
+    ],
+  },
+  // The Town Pier, which is concrete and setts from wall to wall.
+  {
+    kind: "yard",
+    ring: [
+      [290.8, 518.8],
+      [361.2, 473.2],
+      [348.1, 448.1],
+      [302.7, 470.3],
+      [292.7, 447.5],
+      [281.4, 424.8],
+      [270, 430],
+      [280, 455],
+      [287.5, 473],
+      [290, 487],
+      [287, 499],
+      [283, 508],
+    ],
+  },
+  // Kinsale Community School's hard yard, between the old school and the
+  // running track.
+  {
+    kind: "yard",
+    ring: [
+      [-510, 183],
+      [-454, 200.5],
+      [-460, 214],
+      [-515, 204],
+    ],
+  },
+  // Ballinacubby: verges, greens and gardens, among the houses.
+  {
+    kind: "grass",
+    ring: [
+      [-380, 112],
+      [-262, 110],
+      [-250, 150],
+      [-231, 215],
+      [-233, 232],
+      [-341, 226],
+      [-392, 228],
+    ],
+  },
+  // And the lawns of the newer houses south of the road.
+  {
+    kind: "grass",
+    ring: [
+      [-341, 228],
+      [-234, 234],
+      [-215, 276],
+      [-245, 282],
+      [-306, 280],
+      [-330, 285],
+    ],
+  },
+  // The belt of trees between Ballinacubby and the school.
+  {
+    kind: "wood",
+    ring: [
+      [-381, 110],
+      [-369, 119],
+      [-381, 177],
+      [-394, 213],
+      [-387, 226],
+      [-410, 249],
+      [-412, 213],
+      [-394, 164],
+    ],
+  },
+  // Round the bungalow at the bottom of Ballinacubby.
+  {
+    kind: "wood",
+    ring: [
+      [-347, 220],
+      [-329, 226],
+      [-329, 285],
+      [-387, 294],
+      [-405, 294],
+      [-401, 271],
+      [-351, 271],
+      [-345, 249],
+    ],
+  },
+  // Behind the newer houses.
+  {
+    kind: "wood",
+    ring: [
+      [-306, 266],
+      [-285, 277],
+      [-265, 270],
+      [-246, 270],
+      [-246, 277],
+      [-306, 280],
+    ],
+  },
+  // Monastery Gardens.
+  {
+    kind: "wood",
+    ring: [
+      [-245, 272],
+      [-232, 283],
+      [-238, 300],
+      [-255, 318],
+      [-262, 312],
+    ],
+  },
+  // East of Blind Gate.
+  {
+    kind: "wood",
+    ring: [
+      [-221, 204],
+      [-190, 199],
+      [-163, 204],
+      [-163, 216],
+      [-190, 212],
+      [-218, 219],
+    ],
+  },
+  // Rough ground behind Rampart Lane.
+  {
+    kind: "scrub",
+    ring: [
+      [-181, 168],
+      [-150, 172],
+      [-141, 205],
+      [-160, 218],
+      [-175, 195],
+    ],
+  },
+];
+/** The bank under Ardbrack Heights, from the gardens down to the tide with
+ *  the Scilly Walk through the middle. Laid down more than once below: each
+ *  time plants it again, and it is a thicket, not a slope with bushes on. */
+const SCILLY_BANK = {
+  kind: "scrub",
+  ring: [
+    [668, 45],
+    [700, 36],
+    [738, 8],
+    [752, 6],
+    [770, 16],
+    [790, 27],
+    [815, 38],
+    [850, 44],
+    [880, 51],
+    [915, 60],
+    [952, 70],
+    [1000, 90],
+    [1000, 116],
+    [950, 92],
+    [900, 80],
+    [841, 70],
+    [759, 62],
+    [668, 64],
+  ],
+};
+EXTRA_AREAS.push(
+  // Below the stone house by the steps: its lawn, and the rock garden.
+  {
+    kind: "grass",
+    ring: [
+      [-15.0, -203.9],
+      [-6.8, -208.3],
+      [-3.0, -203.0],
+      [-3.9, -197.7],
+      [-12.5, -194.5],
+    ],
+  },
+  {
+    kind: "scrub",
+    ring: [
+      [-28.3, -194.9],
+      [-15.5, -202.7],
+      [-13.3, -199.3],
+      [-13.6, -194.3],
+      [-24.2, -188.7],
+    ],
+  },
+  {
+    kind: "scrub",
+    ring: [
+      [-28.3, -194.9],
+      [-15.5, -202.7],
+      [-13.3, -199.3],
+      [-13.6, -194.3],
+      [-24.2, -188.7],
+    ],
+  },
+  // The yard between the green sheds south of the Mill Wheel, and the paved
+  // court below the house.
+  {
+    kind: "yard",
+    ring: [
+      [-310, -2582],
+      [-287, -2577],
+      [-286, -2560],
+      [-293, -2560.2],
+      [-295.7, -2565.6],
+      [-310, -2565.8],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [-314, -2543],
+      [-303, -2542.6],
+      [-296, -2546],
+      [-290, -2545.6],
+      [-294, -2539],
+      [-298, -2533.4],
+      [-314, -2533.4],
+    ],
+  },
+  // Trees all round the yellow house and the bungalow: a belt down the field
+  // side, over the top of the yard, and along the road.
+  {
+    kind: "wood",
+    ring: [
+      [-332, -2594],
+      [-324, -2592],
+      [-326, -2545],
+      [-318, -2526],
+      [-322, -2490],
+      [-345, -2490],
+      [-340, -2540],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [-326, -2598],
+      [-306, -2602],
+      [-292, -2632],
+      [-279, -2640],
+      [-268, -2592],
+      [-272, -2578],
+      [-290, -2584],
+      [-324, -2588],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [-283, -2542],
+      [-268, -2541],
+      [-262, -2510],
+      [-278, -2508],
+    ],
+  },
+  // The hillside between Compass Hill and the harbour road, thick with trees
+  // and scrub all the way round to World's End.
+  {
+    kind: "wood",
+    ring: [
+      [-232, 1031],
+      [-161, 990],
+      [-112, 968],
+      [-85, 972],
+      [-40, 948],
+      [4, 941],
+      [49, 924],
+      [70, 918],
+      [76, 946],
+      [22, 975],
+      [-40, 995],
+      [-94, 1020],
+      [-143, 1045],
+      [-223, 1058],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [45, 884],
+      [96, 864],
+      [129, 832],
+      [174, 794],
+      [205, 758],
+      [238, 718],
+      [262, 718],
+      [245, 767],
+      [210, 808],
+      [156, 848],
+      [125, 883],
+      [93, 915],
+      [67, 901],
+    ],
+  },
+  // The rock face behind Lower O'Connell Street, all grown over.
+  {
+    kind: "wood",
+    ring: [
+      [122, 486],
+      [158, 530],
+      [180, 568],
+      [196, 600],
+      [216, 640],
+      [228, 632],
+      [220, 588],
+      [207, 552],
+      [190, 508],
+      [160, 470],
+    ],
+  },
+  ...Array(7).fill(SCILLY_BANK),
+  // Ringrone: the riding arena, the paddock beside it and the stable yard.
+  {
+    kind: "sand",
+    ring: [
+      [-501.8, 1887],
+      [-463, 1875.3],
+      [-460.4, 1899],
+      [-473, 1902.5],
+      [-484, 1908],
+      [-499, 1924],
+    ],
+  },
+  {
+    kind: "sand",
+    ring: [
+      [-472, 1903],
+      [-460.4, 1899],
+      [-458.5, 1912.6],
+      [-471, 1920],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [-498, 1925],
+      [-484, 1915.5],
+      [-473, 1908.5],
+      [-472, 1920],
+      [-487, 1924.5],
+      [-489, 1934],
+      [-499, 1934],
+    ],
+  },
+  // Madden Park, over the road from Charles Fort: the football club's car
+  // park and its way in, and the gravel compound at the corner.
+  {
+    kind: "parking",
+    ring: [
+      [1822.6, 877],
+      [1840.6, 859],
+      [1860.7, 881],
+      [1858, 926],
+      [1850, 926],
+      [1840.6, 904],
+    ],
+  },
+  {
+    kind: "parking",
+    ring: [
+      [1808, 953],
+      [1846, 928],
+      [1851, 921],
+      [1858, 924],
+      [1851, 934],
+      [1818, 957],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [1678, 858],
+      [1698, 836.5],
+      [1717, 855.5],
+      [1699.5, 882],
+    ],
+  },
+  // The apartments' own car park, below The Terrace.
+  {
+    kind: "parking",
+    ring: [
+      [1585, 737],
+      [1596, 737],
+      [1606, 762],
+      [1593, 766],
+    ],
+  },
+  // The thicket between Haven Hill and the fort road.
+  {
+    kind: "scrub",
+    ring: [
+      [1660, 742],
+      [1700, 722],
+      [1752, 696],
+      [1772, 716],
+      [1740, 748],
+      [1700, 790],
+      [1676, 822],
+      [1660, 800],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [1650, 678],
+      [1662, 690],
+      [1652, 712],
+      [1636, 704],
+      [1640, 684],
+    ],
+  },
+  // Eltin's Wood: the belts of trees it is named for.
+  {
+    kind: "wood",
+    ring: [
+      [-712, 491],
+      [-694, 495],
+      [-700, 530],
+      [-704, 548],
+      [-724, 545],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [-706, 413],
+      [-688, 409],
+      [-690, 440],
+      [-704, 452],
+      [-712, 446],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [-428, 468],
+      [-406, 466],
+      [-404, 518],
+      [-372, 540],
+      [-366, 562],
+      [-392, 568],
+      [-420, 536],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [-566, 576],
+      [-524, 578],
+      [-519, 596],
+      [-532, 638],
+      [-556, 640],
+      [-561, 600],
+    ],
+  },
+);
+// Upper Cork Street and Barrack Street: long gardens behind the houses, short
+// ones in front, and trees on the bank down to New Road. From the air.
+EXTRA_AREAS.push(
+  // Between the Scilly Walk and the water, before Ardbrack.
+  {
+    kind: "scrub",
+    ring: [
+      [546, 94],
+      [565, 85],
+      [588, 77],
+      [634, 62],
+      [668, 57],
+      [668, 70],
+      [634, 78],
+      [590, 96],
+      [552, 112],
+    ],
+  },
+  {
+    kind: "garden",
+    ring: [
+      [-96.5, -184],
+      [-75, -204],
+      [-62, -206],
+      [-47, -195],
+      [-53, -184],
+      [-66, -165],
+      [-77, -148],
+      [-96, -158],
+      [-105, -169],
+    ],
+  },
+  {
+    kind: "garden",
+    ring: [
+      [-66, -204],
+      [-58, -214],
+      [-50, -224],
+      [-42, -232],
+      [-35, -241],
+      [-20, -228],
+      [-32, -216],
+      [-31, -205],
+      [-45, -197],
+      [-55, -195],
+    ],
+  },
+  {
+    kind: "garden",
+    ring: [
+      [-4.6, -284],
+      [20.6, -270],
+      [24, -261],
+      [-1.3, -240],
+      [-17.9, -248],
+      [-22, -260],
+    ],
+  },
+  {
+    kind: "garden",
+    ring: [
+      [-84, -204],
+      [-88, -208.5],
+      [-72, -228],
+      [-46.5, -253.5],
+      [-42, -249],
+      [-52, -240],
+      [-60, -231],
+      [-67, -222],
+      [-75, -211],
+      [-80, -203],
+    ],
+  },
+  {
+    kind: "garden",
+    ring: [
+      [-38, -264],
+      [-31, -271.5],
+      [-17, -288.5],
+      [-7, -299],
+      [-2, -296],
+      [-10, -285],
+      [-22, -271],
+      [-30, -262],
+    ],
+  },
+  {
+    kind: "garden",
+    ring: [
+      [-140, -204],
+      [-124.7, -221],
+      [-105, -228],
+      [-109.5, -217],
+      [-129, -195],
+    ],
+  },
+  {
+    kind: "garden",
+    ring: [
+      [-170, -260],
+      [-135.5, -280],
+      [-124.7, -269],
+      [-133.4, -256],
+      [-155, -249.5],
+      [-168, -247],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [7.4, -310.5],
+      [21.8, -301.7],
+      [35, -288.5],
+      [20.7, -275.3],
+      [-0.2, -293],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [20.7, -275],
+      [36, -285],
+      [56, -298],
+      [57, -289.6],
+      [26, -263],
+      [4, -239],
+      [-0.2, -243],
+      [24, -261],
+    ],
+  },
+  {
+    kind: "scrub",
+    ring: [
+      [-20, -231],
+      [-14, -246],
+      [0, -238],
+      [1, -222],
+      [0.5, -207],
+      [-3, -209],
+      [-6.5, -214.5],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [-213.6, -254],
+      [-190, -254],
+      [-174.6, -221],
+      [-155, -191],
+      [-161.6, -178],
+      [-183, -204],
+      [-213.6, -217],
+    ],
+  },
+);
+// The worn ground in front of the farm gate at the top of Compass Hill.
+EXTRA_AREAS.push({
+  kind: "yard",
+  ring: [
+    [-170, 419],
+    [-161.4, 431],
+    [-165.2, 434],
+    [-175, 433],
+    [-176, 425],
+  ],
+});
+// The ground round the two schools, off the satellite picture.
+EXTRA_AREAS.push(
+  // Scoil Naomh Eltin: the small yard, and the big one with a fence round it
+  {
+    kind: "tarmac",
+    ring: [
+      [-479.4, 79.5],
+      [-453.4, 79.5],
+      [-453.4, 97],
+      [-479.4, 97],
+    ],
+  },
+  // And the big one.
+  {
+    kind: "tarmac",
+    ring: [
+      [-451.8, 80.5],
+      [-391.3, 83.3],
+      [-392.4, 99.6],
+      [-451.8, 98],
+    ],
+  },
+  // The square of grass at the end of it.
+  {
+    kind: "grass",
+    ring: [
+      [-390.5, 83],
+      [-367, 84],
+      [-368, 102],
+      [-391.6, 100.5],
+    ],
+  },
+  // The Community School: the wide place behind its gate, where bins and deliveries go.
+  {
+    kind: "tarmac",
+    ring: [
+      [-499, 102.6],
+      [-449.9, 104.7],
+      [-447.7, 116.7],
+      [-460, 120.8],
+      [-488, 112],
+      [-499, 107.8],
+    ],
+  },
+  // Between its road and the new classrooms.
+  {
+    kind: "tarmac",
+    ring: [
+      [-447.7, 114.5],
+      [-421, 126],
+      [-382, 133],
+      [-388, 142],
+      [-450, 122.5],
+    ],
+  },
+  // Between the long wings.
+  {
+    kind: "tarmac",
+    ring: [
+      [-471, 133],
+      [-400, 152],
+      [-404, 163],
+      [-426, 157],
+      [-428, 158.5],
+      [-431, 151],
+      [-466, 141],
+    ],
+  },
+  // The cars in the crook of the road.
+  {
+    kind: "parking",
+    ring: [
+      [-426, 157.5],
+      [-405.5, 163],
+      [-409, 186],
+      [-415, 184],
+      [-413.5, 177.5],
+      [-428, 172.5],
+      [-425, 165],
+    ],
+  },
+  // Round the foot of the old school.
+  {
+    kind: "tarmac",
+    ring: [
+      [-511.8, 174.9],
+      [-481.3, 183.1],
+      [-466, 177.1],
+      [-461.7, 173.8],
+      [-449.7, 178.2],
+      [-450.8, 192.4],
+      [-436.6, 193.4],
+      [-429, 197.8],
+      [-434.4, 206.5],
+      [-439, 196.2],
+      [-466, 189.6],
+      [-502, 182.5],
+      [-512.9, 179.3],
+    ],
+  },
+  // The hard court beside the running track.
+  {
+    kind: "yard",
+    ring: [
+      [-502, 182.5],
+      [-439, 196.2],
+      [-445.6, 214],
+      [-505, 201],
+    ],
+  },
+  // The ground west of it, still bare from the building of the new block.
+  {
+    kind: "heath",
+    ring: [
+      [-557, 160],
+      [-519.4, 169.5],
+      [-512.9, 179.3],
+      [-503, 183],
+      [-506, 201],
+      [-536.9, 196],
+      [-553, 193.4],
+    ],
+  },
+  // Bare ground by the bus stop.
+  {
+    kind: "heath",
+    ring: [
+      [-583, 163],
+      [-566, 161],
+      [-561, 176],
+      [-575, 181],
+    ],
+  },
+  // Where cars set down along the new block, and the paving behind.
+  {
+    kind: "tarmac",
+    ring: [
+      [-557.9, 114],
+      [-552.4, 116.8],
+      [-567.7, 137],
+      [-571, 134],
+    ],
+  },
+  // The paving in front of its door.
+  {
+    kind: "yard",
+    ring: [
+      [-550.5, 118.5],
+      [-541, 99],
+      [-545, 113],
+      [-557, 150],
+      [-568.5, 144],
+      [-566.5, 138],
+    ],
+  },
+  // Trees at the end of the primary school's grass.
+  {
+    kind: "wood",
+    ring: [
+      [-372, 99],
+      [-364, 77],
+      [-357, 77],
+      [-359, 92],
+      [-366, 110],
+      [-376, 112],
+    ],
+  },
+  // Roseabbey Park: the long lawn before the terrace, and parking along it.
+  {
+    kind: "grass",
+    ring: [
+      [-477, 22],
+      [-373, 22],
+      [-373, 37],
+      [-477, 35],
+    ],
+  },
+  // The parking.
+  {
+    kind: "tarmac",
+    ring: [
+      [-472, 36],
+      [-380, 38.6],
+      [-380, 42.5],
+      [-472, 40],
+    ],
+  },
+  // The house at the corner, and its gravel.
+  {
+    kind: "tarmac",
+    ring: [
+      [-492, -7],
+      [-479, -7],
+      [-478, 34],
+      [-498, 34],
+      [-501, 27],
+    ],
+  },
+  // What is left of the thicket beside it.
+  {
+    kind: "scrub",
+    ring: [
+      [-496, -6],
+      [-507, 24],
+      [-509, 34],
+      [-503, 33],
+      [-494, 4],
+    ],
+  },
+);
+// Kinsale GAA's new grounds: the site as it was given planning permission
+// (22/5388), the pitches, the car park with its way in, and the trees along
+// the stream. What stands on them is in world/gaaGrounds.ts.
+const gaaPlot = ([x, z], [rx, rz], u0, u1, v0, v1) =>
+  [
+    [u0, v0],
+    [u1, v0],
+    [u1, v1],
+    [u0, v1],
+  ].map(([u, v]) => [x + rx * u - rz * v, z + rz * u + rx * v]);
+const GAA_RUN = [0.9397, -0.342];
+EXTRA_AREAS.push(
+  {
+    kind: "grass",
+    ring: [
+      [-1396, -606],
+      [-1217, -660],
+      [-1091, -684],
+      [-976, -654],
+      [-945, -631],
+      [-917, -550],
+      [-964, -526],
+      [-1076, -475],
+      [-1111, -468],
+      [-1191, -427],
+      [-1294, -382],
+      [-1340, -471],
+      [-1369, -530],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [-1398, -606],
+      [-1330, -628],
+      [-1217, -663],
+      [-1150, -678],
+      [-1080, -690],
+      [-1150, -688],
+      [-1240, -665],
+      [-1330, -636],
+      [-1400, -613],
+    ],
+  },
+  {kind: "pitch", ring: gaaPlot([-1018.2, -565.3], GAA_RUN, -70, 70, -44, 44)},
+  {
+    kind: "pitch",
+    ring: gaaPlot([-1137, -534], [0.342, 0.9397], -70, 70, -44, 44),
+  },
+  {kind: "pitch", ring: gaaPlot([-1290, -556], GAA_RUN, -67, 67, -41, 41)},
+  {kind: "pitch", ring: gaaPlot([-1250, -465], GAA_RUN, -67, 67, -41, 41)},
+  {
+    kind: "pitch",
+    ring: gaaPlot([-1182.3, -625.3], [0.921, -0.39], -47, 47, -18, 18),
+  },
+  {kind: "yard", ring: gaaPlot([-1041.9, -621.6], GAA_RUN, -56, 27, -13, 13)},
+  {
+    kind: "playground",
+    ring: gaaPlot([-1041.9, -621.6], GAA_RUN, 30, 46, -6, 6),
+  },
+  {
+    kind: "parking",
+    ring: gaaPlot([-1041.9, -621.6], GAA_RUN, -50, 26, -35, -17),
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-1056, -684],
+      [-1046, -686],
+      [-1052, -655],
+      [-1060, -652],
+    ],
+  },
+);
+EXTRA_LINES_LATER.push({
+  kind: "fence",
+  pts: [
+    [-919, -549],
+    [-964, -527],
+    [-1076, -476],
+    [-1111, -469],
+    [-1191, -428],
+  ],
+});
+// The Friary: tarmac all round the front of the church, and where the cars go
+// beside it.
+EXTRA_AREAS.push({
+  kind: "tarmac",
+  ring: [
+    [-214, -280],
+    [-205, -272],
+    [-190, -272],
+    [-176, -278.5],
+    [-170, -277.6],
+    [-163, -273],
+    [-165, -266],
+    [-180, -261],
+    [-196, -254.5],
+    [-212, -252],
+  ],
+});
+// Compass Hill, off the satellite picture: two fields of stubble on the south
+// side, pasture over the rest, and the yard of the house in the middle.
+EXTRA_AREAS.push(
+  {
+    kind: "meadow",
+    ring: [
+      [-227, 592],
+      [-90, 574],
+      [-69, 655],
+      [-61, 673],
+      [28, 772],
+      [-76, 788],
+      [-69, 873],
+      [-139, 901],
+      [-145, 797],
+      [-161, 745],
+      [-278, 765],
+      [-267, 675],
+    ],
+  },
+  {
+    kind: "stubble",
+    ring: [
+      [-433, 866],
+      [-284, 776],
+      [-159, 747],
+      [-135, 899],
+      [-181, 921],
+      [-166, 964],
+      [-206, 993],
+      [-285, 985],
+      [-372, 996],
+      [-473, 1040],
+      [-476, 946],
+      [-433, 921],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [80, 659],
+      [93, 653],
+      [110, 651],
+      [121, 674],
+      [116, 685],
+      [90, 695],
+      [80, 674],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: Array.from({length: 14}, (_, k) => [
+      125 + Math.cos((k / 14) * Math.PI * 2) * 5,
+      674 + Math.sin((k / 14) * Math.PI * 2) * 5,
+    ]),
+  },
+  {
+    kind: "scrub",
+    ring: [
+      [87, 710],
+      [129, 696],
+      [131, 709],
+      [90, 720],
+    ],
+  },
+);
+for (const extra of EXTRA_AREAS) {
+  areas.add(extra.ring, {kind: AREA_KINDS.indexOf(extra.kind)});
+}
+
+// The streets, gathered first: a building's front is the wall facing one.
+const streets = [];
+for (const way of ways.values()) {
+  if (way.tags && STREETS.has(way.tags.highway)) {
+    streets.push({name: way.tags.name ?? "", pts: pointsOf(way)});
+  }
+}
+/** For each building, in order: the middle of its front wall, or 0. */
+const fronts = [];
+/** For each building, in order: the map's own number for it. */
+/**
+ * Outlines the map draws as one building that are really two of different
+ * heights: each part as a list of the outline's own corners, in order. The
+ * first part keeps the building's number; the rest take it times ten, plus
+ * one, two and so on, which is what tools/survey records them under. A
+ * corner may also be a spot part of the way from one corner to another, as
+ * both and how far, or a spot of its own, as metres east and south.
+ */
+const PAIR = [
+  [0, [0, 5, 0.5], [7, 6, 0.5], 7],
+  [[0, 5, 0.5], 5, 6, [7, 6, 0.5]],
+  [1, 2, 3, 4],
+];
+const SPLITS = {
+  // Cork Street, below the road: pairs of houses, each half its own colours,
+  // with one flat-roofed porch across the middle of both.
+  830300180: PAIR,
+  830300181: PAIR,
+  830300183: PAIR,
+  830300184: PAIR,
+  830300182: [
+    [0, [-63.05, -226.7], [5, 4, 0.5], 5],
+    [[-63.05, -226.7], [-60.1, -230.8], 4, [5, 4, 0.5]],
+    [1, 2, 3, [-60.1, -230.8]],
+  ],
+  // Kinsale Community School: the old school, and the long three-storey
+  // classroom block of 2018 along its west side.
+  // The Trident Hotel, round three sides of its car park: the wing on the
+  // water, the long wing behind, and the old stone warehouse.
+  109001505: [
+    [0, 1, 2, 3, 4, 5, 6, 15, 16, 17],
+    [6, 7, 14, 15],
+    [7, 8, 9, 10, 11, 12, 13, 14],
+  ],
+  // Actons Hotel: a row of houses joined into one, white and slate-hung by
+  // turns. From the north end.
+  879449592: [
+    [4, 5, 6, 7, 8, 9],
+    [9, 10, 19.53, 20, 0, 1, 2, 3, 4],
+    [10, 11, 12, 12.4, 19.118, 19.53],
+    [12.4, 12.75, 17.825, 18, 19, 19.118],
+    [12.75, 13, 14, 17.547, 17.825],
+    [14, 15, 16, 17, 17.547],
+  ],
+  // Dun Carrig, the new apartments behind the Trident: a stone gable at each
+  // end and white between them.
+  1582185330: [
+    [0, 1, 1.3, 3.7],
+    [1.3, 1.7, 3.3, 3.7],
+    [1.7, 2, 3, 3.3],
+  ],
+  // Two sheds end to end across the top of the yard south of the Mill Wheel.
+  752939382: [
+    [1, 2, 3, 3.62, 0],
+    [3.62, 4, 5, 0],
+  ],
+  // The stables at Ringrone, and the lower range built on to their end.
+  724878710: [
+    [0, 1, 1.56, 4, 5],
+    [1.56, 2, 3, 4],
+  ],
+  // The Community School's classrooms along its road: a long wing, and a
+  // short one behind it. The rest of the outline is where the cars go.
+  517451374: [
+    [
+      [-470.5, 133.5],
+      [-468.5, 123],
+      [-398.3, 145.5],
+      [-401, 153.5],
+    ],
+    [
+      [-464, 141.5],
+      [-462, 136],
+      [-429, 145.5],
+      [-431, 151.5],
+    ],
+  ],
+  517451371: [
+    // The old school, wing by wing, each under its own roof...
+    [20, 21, 22, 23, 24, 25, 26, 0],
+    // ...the three-storey block...
+    [26, 27, 28, 29, 30, 31, 32, 0],
+    // ...and the rest of the old school.
+    [0, 1, 2, 3, 17, 18, 19, 20],
+    [3, 4, 5, 6, 14, 15, 16, 17],
+    [6, 7, 8, 9, 10, 11, 12, 13, 14],
+  ],
+};
+/** Terraces drawn as one plain oblong, and how many houses are in each. Cut
+ *  across, they are numbered as the parts of a split are. */
+const ROWS = {
+  // The Terrace, above Summercove.
+  705393845: 7,
+  // Narrow roughcast houses, each a different pale shade.
+  877893422: 7,
+  // Stone-faced, one step up from the lane.
+  760489682: 5,
+};
+
+/** An oblong cut across its length into `n`. */
+function row(pts, n) {
+  const q = pts.slice(0, 4);
+  const long =
+    Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) >
+    Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]);
+  const [a, b, c, d] = long ? q : [q[1], q[2], q[3], q[0]];
+  const between = (p, r, f) => [
+    p[0] + (r[0] - p[0]) * f,
+    p[1] + (r[1] - p[1]) * f,
+  ];
+  return Array.from({length: n}, (_, k) => [
+    between(a, b, k / n),
+    between(a, b, (k + 1) / n),
+    between(d, c, (k + 1) / n),
+    between(d, c, k / n),
+  ]);
+}
+const buildingIds = [];
+
+/** Wings built on behind the houses of upper Cork Street, which the map has
+ *  as plain oblongs: how far along the back wall the middle of each is, how
+ *  wide and how deep it is, metres. Seen from the air. */
+const RETURNS = {
+  879449573: [0.5, 4, 6],
+  879449574: [0.3, 4.5, 8],
+  879449575: [0.5, 3.6, 6],
+  877912674: [0.3, 4, 6],
+  877912673: [0.65, 4.2, 7],
+  879449570: [0.3, 4, 6],
+  879449569: [0.6, 4, 7],
+  877912670: [0.35, 3.8, 5],
+  877912668: [0.6, 3.6, 5],
+  877912667: [0.4, 3.8, 6],
+};
+
+/** The wing itself: out from whichever wall is furthest from the street. */
+function returnOf(pts, [at, wide, deep]) {
+  const r = ring(pts);
+  const front = frontOf(pts, streets);
+  if (!front) {
+    return null;
+  }
+  let best = null;
+  r.forEach((a, k) => {
+    const b = r[(k + 1) % r.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const mx = (a[0] + b[0]) / 2 - front.mx;
+    const mz = (a[1] + b[1]) / 2 - front.mz;
+    if (len >= wide && (!best || Math.hypot(mx, mz) > best.far)) {
+      best = {a, b, len, mx, mz, far: Math.hypot(mx, mz)};
+    }
+  });
+  if (!best) {
+    return null;
+  }
+  const {a, b, len} = best;
+  const u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+  let v = [-u[1], u[0]];
+  if (v[0] * best.mx + v[1] * best.mz < 0) {
+    v = [-v[0], -v[1]];
+  }
+  const spot = (s, o) => [
+    a[0] + u[0] * s + v[0] * o,
+    a[1] + u[1] * s + v[1] * o,
+  ];
+  const mid = Math.min(len - wide / 2, Math.max(wide / 2, at * len));
+  return [
+    spot(mid - wide / 2, 0.02),
+    spot(mid + wide / 2, 0.02),
+    spot(mid + wide / 2, deep),
+    spot(mid - wide / 2, deep),
+  ];
+}
+
+function addBuilding(pts, t, id) {
+  const r = ring(pts);
+  if (r.length < 3 || !r.every(inside)) {
+    return;
+  }
+  const front = frontOf(pts, streets);
+  fronts.push(
+    front
+      ? [Math.round(front.mx * 10) / 10, Math.round(front.mz * 10) / 10]
+      : 0,
+  );
+  buildingIds.push(id);
+  let kind = t.building;
+  if (t.amenity === "place_of_worship") {
+    kind = "church";
+  }
+  if (t.ruins === "yes" || t.historic === "ruins") {
+    kind = "ruins";
+  }
+  kind = BUILDING_ALIAS[kind] ?? kind;
+  let k = BUILDING_KINDS.indexOf(kind);
+  if (k < 0) {
+    k = BUILDING_KINDS.indexOf("yes");
+  }
+  const levels = Math.min(12, Math.round(Number(t["building:levels"]) || 0));
+  buildings.add(r, {
+    kind: k,
+    levels,
+    name: nameIndex(t.name),
+    // The low bits of the map's own number for it: a seed for its colour that
+    // survives the buildings around it being redrawn.
+    id: id % 65521,
+  });
+}
+
+// Buildings the map has not got, read off photographs: corners in metres,
+// east and south of the middle of town.
+const EXTRA_BUILDINGS = [
+  // Kinsale Community School: the new black-roofed classrooms by the
+  // boundary with the primary school.
+  {
+    id: 9954001,
+    tags: {building: "school"},
+    ring: [
+      [-448.3, 104.6],
+      [-378, 109.2],
+      [-382.4, 132],
+      [-419.4, 128.2],
+      [-421.6, 125.5],
+      [-440, 118.9],
+      [-446.7, 114.6],
+    ],
+  },
+  // Roseabbey Park: the newer house at the corner.
+  {
+    id: 9954002,
+    tags: {building: "house"},
+    ring: [
+      [-489.6, 2.5],
+      [-481, 4.7],
+      [-489, 28.9],
+      [-498, 26.7],
+    ],
+  },
+  // Scilly: the white villa on the inside of the Lower Road's bend.
+  {
+    id: 31215501,
+    tags: {building: "house"},
+    ring: [
+      [315, 144],
+      [327, 157.5],
+      [314, 165.7],
+      [305, 153.3],
+    ],
+  },
+  // Actons Hotel: the single-storey range built out along the front of the
+  // row, flush with the house at its north end.
+  {
+    id: 8794495929,
+    tags: {building: "hotel"},
+    ring: [
+      [110, 268.7],
+      [114.3, 266.2],
+      [131.9, 297.1],
+      [143.8, 317.9],
+      [136.7, 322],
+      [124.8, 301.2],
+      [127.6, 299.6],
+    ],
+  },
+  // Ballinacubby Estate: the blue house over its own car port.
+  {
+    id: 9951001,
+    tags: {building: "house"},
+    ring: [
+      [-313, 139],
+      [-302, 139],
+      [-302, 148.4],
+      [-313, 148.4],
+    ],
+  },
+  // Ballinacubby: a sage house of two gables side by side.
+  {
+    id: 9951002,
+    tags: {building: "house"},
+    ring: [
+      [-262, 250],
+      [-255.5, 250],
+      [-255.5, 264],
+      [-262, 264],
+    ],
+  },
+  // And its other gable, set back.
+  {
+    id: 9951003,
+    tags: {building: "house"},
+    ring: [
+      [-255.5, 252],
+      [-248, 252],
+      [-248, 268],
+      [-255.5, 268],
+    ],
+  },
+  // Kinsale AFC's clubhouse at Madden Park, over the road from Charles Fort.
+  {
+    id: 9952001,
+    tags: {building: "clubhouse"},
+    ring: [
+      [1810, 849],
+      [1831.6, 833],
+      [1840.5, 844.5],
+      [1819, 861],
+    ],
+  },
+  // Ringrone: the shed behind the stables.
+  {
+    id: 9953001,
+    tags: {building: "shed"},
+    ring: [
+      [-484, 1911.3],
+      [-474.4, 1904.5],
+      [-472.4, 1908],
+      [-482, 1915],
+    ],
+  },
+];
+for (const extra of EXTRA_BUILDINGS) {
+  addBuilding(extra.ring, extra.tags, extra.id);
+}
+
+/** Garden walls and hedges the open map has not got, seen in Street View. */
+const EXTRA_LINES = [
+  ...EXTRA_LINES_LATER,
+  // Ballinacubby: the back walls of the estate, and the gardens of Blind Gate.
+  {
+    kind: "wall",
+    pts: [
+      [-277.5, 164],
+      [-276, 188],
+      [-277, 222],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-277, 222],
+      [-258, 225],
+      [-249, 226],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-315, 164],
+      [-304, 164.5],
+      [-291, 166],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-290, 180],
+      [-290, 220],
+      [-296, 221],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-277, 180],
+      [-261, 178],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-277, 193],
+      [-259, 193],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-277, 207],
+      [-254, 207],
+    ],
+  },
+  // The slate walls and hedges of the newer houses.
+  {
+    kind: "wall",
+    pts: [
+      [-296, 233],
+      [-284, 234],
+      [-266, 236],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-296, 235],
+      [-284, 236],
+      [-267, 238],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-252, 238],
+      [-246, 243],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-268, 239],
+      [-267, 266],
+    ],
+  },
+];
+EXTRA_LINES.push(
+  // The clipped hedge on the land side of the Scilly Walk.
+  {
+    kind: "hedge",
+    pts: [
+      [564, 76.4],
+      [585, 68.6],
+      [608, 61],
+    ],
+  },
+  // Ringrone: tall hedges down both sides of the lane, with the gap for the
+  // stables' gate, and post-and-rail round the arena.
+  {
+    kind: "tree_row",
+    pts: [
+      [-488, 1934.5],
+      [-466, 1930],
+      [-446, 1925.5],
+      [-430, 1920],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-594, 1956],
+      [-545, 1950.5],
+      [-500, 1945],
+      [-470, 1940],
+      [-446, 1935.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-540, 1941.5],
+      [-507, 1937.5],
+    ],
+  },
+  {
+    kind: "fence",
+    pts: [
+      [-499, 1924],
+      [-484, 1907],
+      [-473, 1902],
+      [-460.4, 1899],
+      [-463, 1875.3],
+      [-501.8, 1887],
+    ],
+  },
+  {
+    kind: "fence",
+    pts: [
+      [-460.4, 1899],
+      [-458.5, 1912.6],
+      [-466, 1918],
+    ],
+  },
+  // Round Charles Fort: the clipped hedges of Haven Hill and the fort road.
+  {
+    kind: "hedge",
+    pts: [
+      [1667, 665],
+      [1688, 640],
+      [1712, 611],
+      [1744, 600],
+      [1783, 592],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [1669, 740],
+      [1720, 706],
+      [1752, 660],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [1810, 713],
+      [1840, 692],
+      [1848, 684],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [1856, 676],
+      [1889, 652],
+      [1930, 622],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [1833, 604],
+      [1846, 640],
+      [1856, 663],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [1833, 601],
+      [1867, 593],
+      [1888, 640],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [1862, 690],
+      [1880, 712],
+      [1905, 738],
+    ],
+  },
+  // The low stone walls of the fort road.
+  {
+    kind: "wall",
+    pts: [
+      [1586, 747],
+      [1592, 766],
+      [1602, 795],
+      [1609, 818],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [1561, 740],
+      [1580, 785],
+      [1590, 822],
+      [1603, 856],
+    ],
+  },
+  // Eltin's Wood: the stone walls at the corners, and the hedge-bank
+  // between it and The Orchards.
+  {
+    kind: "wall",
+    pts: [
+      [-664, 465.5],
+      [-636, 473],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-662, 477.5],
+      [-634, 484],
+    ],
+  },
+  {
+    kind: "tree_row",
+    pts: [
+      [-620, 425],
+      [-590, 436],
+      [-550, 443],
+      [-515, 451],
+    ],
+  },
+  {
+    kind: "tree_row",
+    pts: [
+      [-690, 556],
+      [-640, 567],
+      [-600, 577],
+      [-580, 580],
+    ],
+  },
+);
+// Robin Rise: the hedge round its garden, on top of the wall by the yard.
+EXTRA_LINES.push({
+  kind: "hedge",
+  pts: [
+    [-309, -2564.4],
+    [-296, -2564.2],
+    [-294.4, -2559.6],
+    [-294.2, -2549.4],
+    [-299, -2544],
+  ],
+});
+// Cork Street: between one long garden and the next, and along the footpath.
+EXTRA_LINES.push(
+  {
+    kind: "hedge",
+    pts: [
+      [-64, -205.5],
+      [-49, -195.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-57, -216],
+      [-37, -201.5],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-49.5, -225],
+      [-35, -214],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-42, -233.5],
+      [-30, -226],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-97, -176],
+      [-76, -156],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-86, -188],
+      [-62, -168],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-80, -195.5],
+      [-55, -178],
+    ],
+  },
+  {
+    kind: "fence",
+    pts: [
+      [-87.5, -209],
+      [-83, -214.5],
+    ],
+  },
+  {
+    kind: "fence",
+    pts: [
+      [-80, -218],
+      [-74, -225.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-65.5, -234.5],
+      [-59.5, -240.5],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-54, -246],
+      [-50, -250],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-36.5, -265.5],
+      [-32, -270.3],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-28, -275],
+      [-23, -281],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-18, -287],
+      [-13.5, -292],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-3, -280],
+      [19, -267],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-12, -272],
+      [10, -255],
+    ],
+  },
+);
+// Compass Hill: the hedges between its fields, and round the house.
+EXTRA_LINES.push(
+  {
+    kind: "hedge",
+    pts: [
+      [-227, 592],
+      [-90.5, 574],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-267, 675],
+      [-166, 665],
+      [-69, 655],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-166, 665],
+      [-161, 743],
+      [-145, 797],
+      [-139, 901],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-278, 765],
+      [-159, 743],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-145, 799],
+      [-76, 788],
+      [28, 772],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-76, 788],
+      [-69, 873],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-80, 592],
+      [-76, 653],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-61.5, 673],
+      [-3, 717],
+      [16, 723],
+      [50, 717],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [140, 608],
+      [156, 690],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [156, 690],
+      [131, 695],
+      [89, 708],
+    ],
+  },
+  {
+    kind: "fence",
+    pts: [
+      [-284, 776],
+      [-282, 856],
+      [-285, 985],
+    ],
+  },
+  {
+    kind: "fence",
+    pts: [
+      [59, 644],
+      [83, 710],
+    ],
+  },
+  {
+    kind: "fence",
+    pts: [
+      [73, 625],
+      [140, 608],
+    ],
+  },
+);
+for (const extra of EXTRA_LINES) {
+  lines.add(extra.pts, {kind: LINE_KINDS[extra.kind]});
+}
+
+for (const way of ways.values()) {
+  const t = way.tags;
+  if (!t) {
+    continue;
+  }
+  const pts = pointsOf(way);
+  const closed = isClosed(way);
+
+  if (t.historic && t.name && closed) {
+    landmarks.push({
+      name: t.name,
+      kind: t.historic,
+      ring: ring(pts).map(([x, z]) => [
+        Math.round(x * 10) / 10,
+        Math.round(z * 10) / 10,
+      ]),
+    });
+  }
+  if (t.building && closed) {
+    const parts = SPLITS[way.id];
+    if (parts) {
+      parts.forEach((corners, k) =>
+        addBuilding(
+          corners.map(i => {
+            if (Array.isArray(i)) {
+              const [p, q, t] = i;
+              return i.length === 2
+                ? i
+                : [0, 1].map(k => pts[p][k] + (pts[q][k] - pts[p][k]) * t);
+            }
+            // A corner with a fraction is that far along the wall to the
+            // next one: a cut where the outline has no corner of its own.
+            const a = pts[Math.floor(i)];
+            const b = pts[Math.floor(i) + 1] ?? a;
+            const f = i - Math.floor(i);
+            return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+          }),
+          t,
+          k === 0 ? way.id : way.id * 10 + k,
+        ),
+      );
+    } else if (ROWS[way.id]) {
+      row(pts, ROWS[way.id]).forEach((part, k) =>
+        addBuilding(part, t, k === 0 ? way.id : way.id * 10 + k),
+      );
+    } else {
+      addBuilding(pts, t, way.id);
+    }
+    const wing = RETURNS[way.id] && returnOf(pts, RETURNS[way.id]);
+    if (wing) {
+      // A shed, so that nobody lays a path to it: the door is the house's.
+      addBuilding(wing, {building: "shed"}, way.id * 10 + 9);
+    }
+    continue;
+  }
+  // St Multose's: this path is walled off from the street, not a way in.
+  if (way.id === 1352315372) {
+    pts.length = 2;
+  }
+  // Robin Rise: the tarmac stops where its paved court begins.
+  if (way.id === 752939377) {
+    pts.length = 3;
+  }
+  if (t.highway in ROAD_KINDS && !REPLACED.has(way.id)) {
+    if (t.tunnel === "yes" || t.area === "yes") {
+      continue;
+    }
+    for (const run of clipLine(pts)) {
+      roads.add(run, {
+        // A car's width between a wall and a bank, whatever the map calls it.
+        kind:
+          way.id === SCILLY_WALK ? ROAD_KINDS.service : ROAD_KINDS[t.highway],
+        flags: t.bridge && t.bridge !== "no" ? 1 : 0,
+        name: nameIndex(t.name),
+      });
+    }
+    continue;
+  }
+  if (t.natural === "coastline") {
+    for (const run of clipLine(pts)) {
+      lines.add(run, {kind: LINE_KINDS.coast});
+    }
+  }
+  const lineKind =
+    LINE_KINDS[t.barrier] ??
+    LINE_KINDS[t.waterway] ??
+    (t.natural === "tree_row" ? LINE_KINDS.tree_row : undefined);
+  if (lineKind !== undefined) {
+    for (const run of clipLine(pts)) {
+      lines.add(run, {kind: lineKind});
+    }
+    continue;
+  }
+  if (
+    t.man_made === "pier" ||
+    t.man_made === "breakwater" ||
+    t.man_made === "groyne" ||
+    t.man_made === "quay" ||
+    t.leisure === "slipway"
+  ) {
+    if (closed && t.leisure !== "slipway") {
+      const r = ring(pts);
+      if (r.every(inside)) {
+        piers.add(r, {closed: 1});
+      }
+    } else {
+      for (const run of clipLine(pts)) {
+        piers.add(run, {closed: t.leisure === "slipway" ? 2 : 0});
+      }
+    }
+    continue;
+  }
+  if (closed && !REPLACED.has(way.id)) {
+    const k = areaKind(t);
+    if (k >= 0) {
+      areas.add(ring(pts).map(clamp), {kind: k});
+    }
+  }
+}
+
+for (const rel of relations) {
+  const t = rel.tags ?? {};
+  for (const m of rel.members) {
+    if (m.type !== "way" || m.role !== "outer") {
+      continue;
+    }
+    const way = ways.get(m.ref);
+    if (!way || !isClosed(way)) {
+      continue;
+    }
+    if (t.building) {
+      addBuilding(pointsOf(way), t, rel.id);
+    } else {
+      const k = areaKind(t);
+      if (k >= 0) {
+        areas.add(ring(pointsOf(way)).map(clamp), {kind: k});
+      }
+    }
+  }
+}
+
+/** Single trees the open map has not got, seen in Street View. */
+const EXTRA_TREES = [
+  // The young trees between the two schools, and those by the car park.
+  [-492.5, 96.0],
+  [-484.8, 96.4],
+  [-477.7, 96.4],
+  [-469.6, 96.6],
+  [-461.7, 97.1],
+  [-454.5, 97.3],
+  [-448.2, 97.9],
+  [-441.5, 98.4],
+  [-433.6, 98.8],
+  [-425.3, 98.8],
+  [-417.8, 100.4],
+  [-409.6, 100.6],
+  [-402.0, 100.9],
+  [-395.2, 101.3],
+  [-388.4, 101.3],
+  [-380.7, 101.7],
+  [-571.5, 180],
+  [-572.1, 188],
+  [-572.6, 196],
+  [-573.2, 204],
+  [-573.7, 212],
+  [-574.3, 220],
+  // Compass Hill: one in the stubble, and round the house.
+  [-282, 856],
+  [-1, 716],
+  [24, 717],
+  [38, 715],
+  [61, 634],
+  [61, 644],
+  [65, 617],
+  // Along the verge of Winter's Hill, under the convent wall.
+  [-91, 347],
+  [-82, 344],
+  [-73, 341],
+  [-64, 338],
+  // The one on the lawn by the steps, and those behind the house.
+  [-11.5, -213.1],
+  [-31.7, -211.2],
+  [-35.8, -215.7],
+  // The clump in the gardens below Cork Street.
+  [-46, -212],
+  [-42, -208],
+  [-48, -206],
+  [-40, -214],
+  // The gardens across from the Trident.
+  [262, 497],
+  [255, 509],
+  [267, 503],
+  [248, 516],
+  [275, 490],
+  // Round the green in Eltin's Wood, and at the ends of its roads.
+  [-548, 529],
+  [-540, 530],
+  [-531, 531],
+  [-522, 531],
+  [-513, 534],
+  [-551, 541],
+  [-554, 556],
+  [-693, 503],
+  [-690, 517],
+  [-684, 528],
+  [-681, 429],
+  [-478, 472],
+  [-470, 471],
+  [-459, 474],
+  [-634, 440],
+  [-611, 441],
+  [-495, 475],
+  [-565, 551],
+  // The Court's green.
+  [-526, 632],
+  [-533, 648],
+  [-540, 640],
+  [-584, 612],
+  [-594, 612],
+  // The Orchards' green.
+  [-416, 405],
+  [-425, 420],
+  [-394, 384],
+  [-384, 381],
+];
+// Single trees, and the places with names worth a label one day.
+const trees = EXTRA_TREES.flat().map(v => Math.round(v * Q));
+const places = [];
+const street = [];
+for (const n of taggedNodes) {
+  const p = [toX(n.lon), toZ(n.lat)];
+  if (!inside(p)) {
+    continue;
+  }
+  const t = n.tags;
+  // Things standing in or painted on the street. A crossing only counts if
+  // the map says it is marked on the road: most of them are a dropped kerb.
+  const marked =
+    t.highway === "crossing" &&
+    (["marked", "zebra", "traffic_signals"].includes(t.crossing) ||
+      (t["crossing:markings"] && t["crossing:markings"] !== "no"));
+  const furniture = marked
+    ? t.crossing === "traffic_signals" || t["crossing:signals"] === "yes"
+      ? "signals"
+      : "zebra"
+    : {
+        stop: "stop",
+        give_way: "yield",
+        bus_stop: "bus",
+        street_lamp: "lamp",
+        mini_roundabout: "roundabout",
+      }[t.highway];
+  if (furniture) {
+    street.push({
+      kind: furniture,
+      x: Math.round(p[0] * 10) / 10,
+      z: Math.round(p[1] * 10) / 10,
+    });
+  }
+  if (t.natural === "tree") {
+    trees.push(Math.round(p[0] * Q), Math.round(p[1] * Q));
+  } else if (t.name) {
+    const kind =
+      t.amenity ?? t.tourism ?? t.historic ?? t.place ?? t.man_made ?? t.shop;
+    if (kind) {
+      places.push({
+        name: t.name,
+        kind,
+        x: Math.round(p[0]),
+        z: Math.round(p[1]),
+      });
+    }
+  }
+}
+
+// ---- writing ----------------------------------------------------------------
+
+const sea = seaMask();
+let wet = 0;
+for (let i = 0; i < sea.length; i++) {
+  wet += sea[i];
+}
+const townPixel =
+  Math.round((0 - Z0) / MASK) * MW + Math.round((-150 - X0) / MASK);
+if (sea[townPixel]) {
+  throw new Error("the town is under water: the coastline has a gap in it");
+}
+
+const ground = heights(sea);
+const far = farHeights();
+
+const sections = {};
+const chunks = [];
+let offset = 0;
+function put(name, typed) {
+  const bytes = Buffer.from(typed.buffer, typed.byteOffset, typed.byteLength);
+  // Each array starts on a multiple of 4 so the game can view it in place.
+  const pad = (4 - (bytes.length % 4)) % 4;
+  sections[name] = {
+    offset,
+    length: typed.length,
+    type: typed.constructor.name,
+  };
+  chunks.push(bytes, Buffer.alloc(pad));
+  offset += bytes.length + pad;
+}
+
+/** Heights in centimetres: 16 bits reach ±327 m, and the hills here top out
+ *  around 150. */
+const cm = h => Int16Array.from(h, v => Math.round(v * 100));
+put("ground", cm(ground));
+put("far", cm(far));
+function putShapes(name, shapes) {
+  put(`${name}.counts`, Uint16Array.from(shapes.counts));
+  put(`${name}.coords`, Int16Array.from(shapes.coords));
+  shapes.metaNames.forEach((m, i) => {
+    put(`${name}.${m}`, Uint16Array.from(shapes.meta[i]));
+  });
+}
+putShapes("buildings", buildings);
+putShapes("roads", roads);
+putShapes("lines", lines);
+putShapes("areas", areas);
+putShapes("piers", piers);
+put("trees", Int16Array.from(trees));
+
+// What was seen of each building from the street (tools/survey/*.json), by
+// the building's place in the list. Only what the game uses travels.
+const survey = {};
+const surveyDir = new URL("./survey/", import.meta.url);
+let surveyed = 0;
+if (existsSync(surveyDir)) {
+  const seen = new Map();
+  for (const name of readdirSync(surveyDir).sort()) {
+    if (!name.endsWith(".json")) {
+      continue;
+    }
+    let records;
+    try {
+      records = JSON.parse(readFileSync(new URL(name, surveyDir), "utf8"));
+    } catch {
+      // Half-written by whoever is filling it in: next time.
+      console.warn(`survey     ${name} does not parse yet, left out`);
+      continue;
+    }
+    for (const r of records) {
+      if (r && r.seen) {
+        seen.set(r.id, r);
+      }
+    }
+  }
+  buildingIds.forEach((id, index) => {
+    const r = seen.get(id);
+    if (r) {
+      const rest = {...r};
+      delete rest.id;
+      delete rest.seen;
+      delete rest.notes;
+      survey[index] = rest;
+      surveyed++;
+    }
+  });
+}
+
+const header = {
+  origin: {lat: 51.7058, lon: -8.5225},
+  ground: {x0: X0, z0: Z0, cell: CELL, width: GW, height: GH},
+  far: {
+    x0: -FAR_HALF,
+    z0: -FAR_HALF,
+    cell: FAR_CELL,
+    width: FAR_N,
+    height: FAR_N,
+  },
+  quantum: 1 / Q,
+  names,
+  landmarks,
+  ponds,
+  places,
+  fronts,
+  survey,
+  street,
+  sections,
+};
+let json = Buffer.from(JSON.stringify(header), "utf8");
+json = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, 32)]);
+const len = Buffer.alloc(4);
+len.writeUInt32LE(json.length);
+const file = Buffer.concat([len, json, ...chunks]);
+writeFileSync(OUT, file);
+
+let top = 0;
+for (const v of ground) {
+  top = Math.max(top, v);
+}
+console.log(
+  [
+    `ground     ${GW} x ${GH} posts at ${CELL} m, highest ${top.toFixed(0)} m`,
+    `sea        ${((100 * wet) / sea.length).toFixed(0)}% of the detailed area`,
+    `buildings  ${buildings.length}`,
+    `roads      ${roads.length}`,
+    `lines      ${lines.length} (hedges, walls, streams)`,
+    `areas      ${areas.length}`,
+    `piers      ${piers.length}`,
+    `trees      ${trees.length / 2}`,
+    `landmarks  ${landmarks.map(l => l.name).join(", ")}`,
+    `places     ${places.length}`,
+    `street     ${street.length} crossings, signs and lamps`,
+    `surveyed   ${surveyed} buildings seen from the street`,
+    `=> ${OUT.split("/").slice(-3).join("/")}  ${(file.length / 1e6).toFixed(2)} MB`,
+  ].join("\n"),
+);

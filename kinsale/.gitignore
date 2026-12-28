@@ -1,0 +1,5 @@
+node_modules
+dist
+.DS_Store
+# Raw downloads and the list of photo URLs used as reference. Local only.
+.cache
