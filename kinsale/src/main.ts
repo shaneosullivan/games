@@ -27,6 +27,21 @@ import {buildFriaryChurch} from "./world/friaryChurch";
 import {buildFriaryCourt, courtFloor, digCourt} from "./world/friaryCourt";
 import {buildFrontGardens} from "./world/frontGardens";
 import {buildGreyhound} from "./world/greyhound";
+import {buildBowlingGreen, levelGreen} from "./world/bowlingGreen";
+import {buildDesmondCastle} from "./world/desmondCastle";
+import {
+  buildCommercialHall,
+  buildConvent,
+  buildMethodist,
+  buildMunicipalHall,
+  buildTemperance,
+} from "./world/townHalls";
+import {
+  buildBlueHaven,
+  buildLongQuayHouse,
+  buildPerryville,
+} from "./world/townHotels";
+import {buildChairmansLane} from "./world/chairmansLane";
 import {buildMilkMarket} from "./world/milkMarket";
 import {buildCourthouse} from "./world/courthouse";
 import {buildGaaGrounds, levelGaa} from "./world/gaaGrounds";
@@ -113,6 +128,7 @@ async function start(): Promise<void> {
   const roadHeights = gradeRoads(map, shore.hold, shore.onBank);
   shore.finish();
   dryUnder(map, roadHeights);
+  levelGreen(map, roadHeights);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const stacks = surfaces(renderer, quality.surface);
   townMaterial(stacks);
@@ -136,6 +152,11 @@ async function start(): Promise<void> {
   const touristOffice = buildTouristOffice(streets);
   const greyhound = buildGreyhound(streets);
   const milkMarket = buildMilkMarket(streets);
+  const chairmansLane = buildChairmansLane(streets);
+  const temperance = buildTemperance(streets);
+  const commercialHall = buildCommercialHall(streets);
+  const perryville = buildPerryville(streets);
+  const blueHaven = buildBlueHaven(streets);
   const lettered = [
     ...buildings.signs,
     ...hopper.signs,
@@ -143,6 +164,11 @@ async function start(): Promise<void> {
     ...touristOffice.signs,
     ...greyhound.signs,
     ...milkMarket.signs,
+    ...chairmansLane.signs,
+    ...temperance.signs,
+    ...commercialHall.signs,
+    ...perryville.signs,
+    ...blueHaven.signs,
   ];
   scene.add(
     terrain.group,
@@ -172,6 +198,17 @@ async function start(): Promise<void> {
     touristOffice.group,
     greyhound.group,
     milkMarket.group,
+    chairmansLane.group,
+    temperance.group,
+    commercialHall.group,
+    perryville.group,
+    blueHaven.group,
+    buildDesmondCastle(streets),
+    buildMethodist(streets),
+    buildMunicipalHall(streets),
+    buildBowlingGreen(streets),
+    buildConvent(streets),
+    buildLongQuayHouse(streets),
     buildRobinRise(streets),
     buildPonds(map),
     harbour.group,

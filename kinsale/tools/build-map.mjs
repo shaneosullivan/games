@@ -3236,6 +3236,11 @@ for (const way of ways.values()) {
   if (way.id === 752939377) {
     pts.length = 3;
   }
+  // Chairman's Lane: the map draws it along the cottages' doorsteps, where it
+  // should be down the middle between them and the wall across from them.
+  if (way.id === 34290144) {
+    pts.splice(2, 1, [-104, -130.6], [-95.1, -125.1], [-82.4, -117.1]);
+  }
   if (t.highway in ROAD_KINDS && !REPLACED.has(way.id)) {
     if (t.tunnel === "yes" || t.area === "yes") {
       continue;

@@ -1,17 +1,16 @@
 import * as THREE from "three";
 import {GREYHOUND, MILK_MARKET} from "../config";
-import {MeshBuilder, Paint, rng, vary} from "../render/builder";
+import {MeshBuilder, Paint} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import type {SignSpot} from "./buildings";
-import {Face, Frame, arched, bar, glaze} from "./frame";
+import {Face, arched, bar, glaze} from "./frame";
+import {Draw, banner, houseKit} from "./houseKit";
 import {
-  Sash,
   battenLights,
   hipped,
   panelled,
   quoins,
-  sash,
   slab,
   wallBetween,
 } from "./openings";
@@ -24,11 +23,9 @@ import {
   lampPost,
   planter,
   pot,
-  trail,
   underfoot,
 } from "./outside";
 import {wallAlong} from "./planting";
-import {placard} from "./signs";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
@@ -41,7 +38,6 @@ import {drum} from "./trimmings";
 // Every front is measured in metres from its left end, as seen from outside.
 
 type Spot = readonly [number, number];
-type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
 /** A butterfly of broken tile, as made and sold here. */
 const butterfly =
@@ -94,191 +90,18 @@ const stoneMad: Draw = (ctx, w, h) => {
   ctx.fillText("MAD", w / 2, h * 0.76);
 };
 
-const banner =
-  (ground: string, ink: string, lines: ReadonlyArray<string>): Draw =>
-  (ctx, w, h) => {
-    ctx.fillStyle = ground;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = ink;
-    ctx.textAlign = "center";
-    const step = h / (lines.length + 0.6);
-    lines.forEach((line, k) => {
-      ctx.font = `bold ${step * 0.72}px Georgia, serif`;
-      const wide = ctx.measureText(line).width;
-      ctx.font = `bold ${step * 0.72 * Math.min(1, (w * 0.86) / wide)}px Georgia, serif`;
-      ctx.fillText(line, w / 2, step * (k + 1.02));
-    });
-  };
-
 export function buildMilkMarket(streets: Streets): {
   group: THREE.Group;
   signs: Array<SignSpot>;
 } {
   const M = MILK_MARKET;
   const C = M.colours;
-  const b = new MeshBuilder();
-  b.bare(0.25);
-  const random = rng(1874);
   const lie = underfoot(streets);
-  const group = new THREE.Group();
-  const signs: Array<SignSpot> = [];
-  const low = -2.2;
-
-  const slate = new Paint(0x54575a, LAYER.slate);
-  const roof = (): THREE.Color => vary(slate, random, 0.07);
-  const white = new THREE.Color(0xf3f2ed);
-  const black = new THREE.Color(0x1b1c1f);
-  const stone = new Paint(0x9c978c, LAYER.concrete);
-  const render = (c: number): Paint => new Paint(c, LAYER.render);
-  const flat = (c: number): THREE.Color => new THREE.Color(c);
+  const kit = houseKit(lie, 1874);
+  const {b, random, group, signs, low, slate, roof, white, black, stone} = kit;
+  const {render, flat, house, letter, lift, picture, hung} = kit;
+  const {windowBox, lights, skirt} = kit;
   const pink = flat(C.magenta);
-
-  /** A house: four walls and a pitched roof behind the front given. */
-  const house = (
-    left: Spot,
-    right: Spot,
-    deep: number,
-    eave: number,
-    rise: number,
-    wall: THREE.Color,
-    level = NaN,
-  ): {f: Frame; face: Face; wide: number} => {
-    const mid: Spot = [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2];
-    const hollow = !Number.isNaN(level);
-    const foot = hollow
-      ? level
-      : Math.max(lie(...left), lie(...mid), lie(...right)) + 0.05;
-    const {f, wide} = wallBetween(b, left, right, foot);
-    if (!hollow) {
-      f.pitched({
-        u0: 0,
-        u1: wide,
-        d0: 0,
-        d1: deep,
-        eave,
-        ridge: eave + rise,
-        along: "u",
-        wall,
-        roof,
-        over: 0.13,
-        trim: black,
-        deep: -low,
-      });
-    }
-    return {f, face: f.face("front", 0), wide};
-  };
-  const letter = (
-    face: Face,
-    text: string,
-    u: number,
-    y: number,
-    proud: number,
-    size: readonly [number, number],
-    color: THREE.Color,
-    board: THREE.Color,
-  ): void => {
-    const along = face.at(1, 0, 0).sub(face.at(0, 0, 0));
-    signs.push({
-      text,
-      color,
-      board,
-      position: face.at(u, y, proud),
-      along: {x: along.x, z: along.z},
-      facing: {x: face.out.x, z: face.out.z},
-      width: size[0],
-      height: size[1],
-    });
-  };
-  const lift = (face: Face, by: number): Face => ({
-    ...face,
-    at: (u, y, p) => face.at(u, y, p + by),
-  });
-  const picture = (
-    face: Face,
-    u: number,
-    y: number,
-    size: readonly [number, number],
-    draw: Draw,
-    proud = 0.05,
-  ): void => {
-    const px = Math.round((256 * size[0]) / size[1]);
-    group.add(
-      placard(face.at(u, y, proud), face.out, ...size, [px * 2, 512], draw, {
-        roughness: 0.5,
-        transparent: true,
-        alphaTest: 0.3,
-      }),
-    );
-  };
-  /** Hung square to the wall on a bracket, and read from both sides. */
-  const hung = (
-    face: Face,
-    u: number,
-    y: number,
-    out: number,
-    size: readonly [number, number],
-    draw: Draw,
-  ): void => {
-    const top = y + size[1] / 2 + 0.06;
-    pipe(
-      b,
-      face.at(u, top, 0),
-      face.at(u, top, out + size[0] / 2),
-      0.018,
-      black,
-    );
-    pipe(
-      b,
-      face.at(u, top + 0.35, 0),
-      face.at(u, top, out * 0.9),
-      0.012,
-      black,
-    );
-    const along = face.at(1, 0, 0).sub(face.at(0, 0, 0));
-    for (const s of [-1, 1]) {
-      const way = along.clone().multiplyScalar(s);
-      group.add(
-        placard(
-          face.at(u, y, out).addScaledVector(way, 0.02),
-          way,
-          ...size,
-          [Math.round((512 * size[0]) / size[1]), 512],
-          draw,
-          {roughness: 0.5, transparent: true, alphaTest: 0.3},
-        ),
-      );
-    }
-  };
-  const windowBox = (face: Face, u: number, y: number, long: number): void => {
-    const along = face.at(1, 0, 0).sub(face.at(0, 0, 0));
-    trail(b, face.at(u, y, 0.14), along, long, random);
-  };
-  /** A window of the usual kind: painted frame, painted surround, a sill. */
-  const lights = (
-    face: Face,
-    paint: THREE.Color,
-    rim: THREE.Color,
-    list: ReadonlyArray<readonly [number, number, number, number]>,
-    more: Partial<Sash> = {},
-  ): void => {
-    for (const [at, sill, wide, tall] of list) {
-      sash(b, face, {
-        at,
-        sill,
-        wide,
-        tall,
-        panes: [3, 4],
-        frame: paint,
-        rim: 0.07,
-        stone: rim,
-        ledge: true,
-        ...more,
-      });
-    }
-  };
-  /** A strip of another colour along the foot of a wall. */
-  const skirt = (face: Face, u0: number, u1: number, c: THREE.Color): void =>
-    slab(b, face, u0, low, u1, 0.32, 0.03, c);
 
   // ---- the bookshop: purple, on the bend ----------------------------------
   {
@@ -406,8 +229,14 @@ export function buildMilkMarket(streets: Streets): {
       Math.max(
         ...[M.corner, M.limeLeft, M.plumRight].map(p => lie(p[0], p[1])),
       ) + 0.05;
-    const lane = house(M.corner, M.limeLeft, 1, eave, 1, orange, foot);
-    const mall = house(M.plumRight, M.corner, 1, eave, 1, orange, foot);
+    const lane = house(M.corner, M.limeLeft, 1, eave, 1, orange, {
+      foot,
+      hollow: true,
+    });
+    const mall = house(M.plumRight, M.corner, 1, eave, 1, orange, {
+      foot,
+      hollow: true,
+    });
     bar(b, lane.face, 0.35, low, lane.wide, eave, 0, orange);
     bar(b, mall.face, 0, low, mall.wide - 0.35, eave, 0, orange);
     // The corner itself is rounded off between the two.

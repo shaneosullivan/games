@@ -589,6 +589,10 @@ export const STREETS = {
     "The Orchards",
     "Presentation Terrace",
   ] as ReadonlyArray<string>,
+  /** Lanes that are tarmac from one wall to the other: no pavement and no
+   *  yellow lines, and this much room left at each side. */
+  lanes: ["Chairman's Lane"] as ReadonlyArray<string>,
+  laneGap: 0.12,
   /** Longest stretch of a road taken as straight in height, metres. */
   step: 4,
   /** The squares the surface is worked out in, metres. The kerb is found
@@ -648,6 +652,121 @@ export const STAIR = {
   steel: 0x9aa2a6,
 };
 
+/** The south side of Chairman's Lane: world/chairmansLane.ts. Each house runs
+ *  from the end of the one below it. */
+export const CHAIRMANS_LANE = {
+  corner: [-74, -109.5] as const,
+  giantLeft: [-83.6, -115] as const,
+  giantRight: [-88.8, -118.2] as const,
+  thirdRight: [-96.3, -123] as const,
+  fourthRight: [-103.8, -127.7] as const,
+  mansionRight: [-108.9, -130.9] as const,
+  deep: 6,
+  colours: {
+    corner: 0x2a86cc,
+    cornerFoot: 0x1c3f8a,
+    giant: 0x8a62bd,
+    giantTrim: 0x9b79cd,
+    third: 0xe0633c,
+    mansion: 0x2b7fc6,
+    yellow: 0xf0bf2c,
+  },
+};
+
+/** Where the fronts of the big buildings in the town begin and end, left and
+ *  right for somebody looking at them, off the map: world/desmondCastle.ts,
+ *  world/townHalls.ts, world/townHotels.ts. */
+export const TOWN_LANDMARKS = {
+  castle: {left: [-150.31, -154.26], right: [-146.07, -158.94]},
+  methodist: {left: [-1.73, 20.19], right: [5.07, 11.03]},
+  temperance: {left: [-4.78, 30.37], right: [-19.88, 19.66]},
+  cronins: {left: [30.78, 5.84], right: [11.95, 31.46]},
+  /** It stands with its back to the Mall and its front a storey lower, on the
+   *  green; so its foot is given, not taken from the ground. */
+  municipal: {left: [74.64, 379.62], right: [66.42, 361.69], foot: 23.1},
+  convent: {left: [-85.77, 153.86], right: [-128.84, 116.64]},
+  perryville: {left: [105.95, 9.06], right: [131.36, 12.01]},
+  longQuay: {left: [92.1, 7.5], right: [105.93, 9.05]},
+  blueHaven: {left: [-48.33, -74.95], right: [-16.83, -49.18]},
+} as const;
+
+/** The Bowling Green, the level garden in front of the Municipal Hall:
+ *  world/bowlingGreen.ts. Its outline and its path are the map's; what is on
+ *  it was placed from the air. */
+export const BOWLING_GREEN = {
+  ring: [
+    [57, 340.6],
+    [90.6, 325],
+    [117.6, 382.7],
+    [109.4, 386.5],
+    [102.9, 372.6],
+    [77.5, 384.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** The car park at the end of it, on the same shelf. */
+  carPark: [
+    [77.5, 384.4],
+    [102.9, 372.6],
+    [109.4, 386.5],
+    [97.2, 392.2],
+    [84, 398.3],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Its height: a good five metres under the Mall, a whole floor of the
+   *  hall. */
+  floor: 23,
+  /** Level this far past its edge, so the ground's five-metre squares do not
+   *  cut its corners. */
+  shelf: 4,
+  /** How steeply the car park and the lane to it come up to it, and how low
+   *  the ground has to be to be the town at its foot and not theirs. */
+  ramp: 0.3,
+  town: 14,
+  /** Which way the path runs: down the hall's front, towards the car park. */
+  path: [0.294, 0.956] as const,
+  /** Along the side over the town, holding the garden up as well: how far
+   *  down it goes is `deep`. */
+  deep: 9,
+  walls: [
+    [
+      [90.3, 325.6],
+      [117.2, 382.6],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  limes: {
+    from: [88.4, 330.4] as const,
+    to: [102.1, 359.4] as const,
+    count: 9,
+    trunk: 4.1,
+  },
+  /** x, z, how long and how wide, all east of the path. */
+  beds: [
+    [85.2, 337.5, 3, 1.9],
+    [87, 343.6, 2.6, 1.8],
+    [88.8, 349.4, 3.2, 2],
+    [90.7, 355.6, 2.8, 2.1],
+    [92.9, 362, 3.4, 2.1],
+    [95.6, 369, 3, 2],
+    [81.5, 375.4, 5, 3.6],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** x, z, and which side of the path: -1 is the hall's. */
+  seats: [
+    [80.9, 348.6, -1],
+    [84.3, 359.7, -1],
+    [87.6, 370.4, -1],
+    [92.6, 374.2, 1],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  seatLong: 2.8,
+  /** The bank up to the Mall, and the end over Green Hill either side of the
+   *  steps. */
+  shrubs: [
+    {from: [58.5, 342.5], to: [66, 359], rows: 3},
+    {from: [73.5, 332.2], to: [57.5, 339.6], rows: 2},
+  ] as ReadonlyArray<{
+    from: readonly [number, number];
+    to: readonly [number, number];
+    rows: number;
+  }>,
+} as const;
+
 /** The walls along Compass Hill and Winter's Hill: see world/roadWalls.ts.
  *  Walked in Street View, October 2025, from the top of Winter's Hill south
  *  and right round the hill to the Mall. Metres. */
@@ -677,6 +796,23 @@ export const ROAD_WALLS = {
     {color: number; layer: number; thick: number; coping: number | null}
   >,
   list: [
+    // ---- Chairman's Lane, holding up the gardens across from the cottages --
+    {
+      from: [-108, -133],
+      to: [-86, -119.5],
+      side: "left",
+      face: "rubble",
+      tall: 2.8,
+      ivy: 0.6,
+    },
+    {
+      from: [-86, -119.5],
+      to: [-79, -115],
+      side: "left",
+      face: "rubble",
+      tall: 0.6,
+      hedge: 1.6,
+    },
     // ---- Compass Hill, down the west side ----------------------------------
     {
       from: [-179, 438],
@@ -3346,9 +3482,9 @@ export const MILK_MARKET = {
     raspberry: 0xd23a68,
     navy: 0x1f2a4d,
     plum: 0xa4437f,
-    lilac: 0xa79bbd,
-    butter: 0xf0c94f,
-    cobalt: 0x2f55a4,
+    lilac: 0x2f3458,
+    butter: 0xf0b030,
+    cobalt: 0x3f4b46,
     teal: 0x1f97b4,
     red: 0xb8262f,
     pale: 0xa9b8cc,

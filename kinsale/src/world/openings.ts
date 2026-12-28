@@ -552,3 +552,29 @@ export function battenLights(
     slab(b, face, u0, y - thick / 2, u1, y + thick / 2, proud + 0.004, color);
   }
 }
+
+/** A round plate standing off a wall: a round window, a clock, a boss. */
+export function disc(
+  b: MeshBuilder,
+  face: Face,
+  u: number,
+  y: number,
+  r: number,
+  proud: number,
+  color: THREE.Color,
+): void {
+  const n = 28;
+  const on = (k: number, p: number): THREE.Vector3 => {
+    const a = (2 * Math.PI * k) / n;
+    return face.at(u + Math.cos(a) * r, y + Math.sin(a) * r, p);
+  };
+  const middle = face.at(u, y, proud);
+  const root = face.at(u, y, 0);
+  for (let k = 0; k < n; k++) {
+    b.tri(on(k, proud), on(k + 1, proud), middle, face.out, color);
+    const out = on(k + 0.5, 0)
+      .sub(root)
+      .normalize();
+    b.quad(on(k, 0), on(k + 1, 0), on(k + 1, proud), on(k, proud), out, color);
+  }
+}

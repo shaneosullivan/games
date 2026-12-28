@@ -7,6 +7,7 @@ import {LAYER} from "../render/surfaces";
 import {churchyardTrees, inChurchyard} from "./multose";
 import {robinBushes} from "./robinRise";
 import {limeHeads} from "./friaryChurch";
+import {greenBushes, inGreen} from "./bowlingGreen";
 import {inCourt} from "./friaryCourt";
 import {gardenBushes, inLane} from "./frontGardens";
 import {buildHedgerows} from "./hedgerows";
@@ -189,6 +190,7 @@ export function buildGreenery(
       indoors(x, z) ||
       inLane(x, z) ||
       inCourt(x, z, 3.5) ||
+      inGreen(x, z, 1) ||
       inChurchyard(x, z)
     ) {
       return;
@@ -465,7 +467,11 @@ export function buildGreenery(
   hedging.push(...drawRoadWalls(map, streets, walled, b));
   const roadside = buildHedgerows(map, streets, b, walled);
   hedging.push(...gardenBushes(streets));
-  hedging.push(...limeHeads(streets), ...robinBushes(streets));
+  hedging.push(
+    ...limeHeads(streets),
+    ...greenBushes(streets),
+    ...robinBushes(streets),
+  );
   hedging.push(...churchyardTrees(streets));
   for (const [x, z] of GREEN.copper) {
     hedging.push({

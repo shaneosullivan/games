@@ -214,17 +214,18 @@ export function bench(
   p: V,
   turn: number,
   wood: THREE.Color,
+  long = 1.8,
 ): void {
   const {c, s, at} = placing(p, turn);
   for (let k = 0; k < 4; k++) {
     const q = at(0, 0.44, -0.16 + k * 0.12);
-    b.box(q.x, q.y, q.z, c, s, 1.8, 0.09, 0.035, wood);
+    b.box(q.x, q.y, q.z, c, s, long, 0.09, 0.035, wood);
   }
   for (const y of [0.6, 0.73, 0.86]) {
     const q = at(0, y, -0.25);
-    b.box(q.x, q.y, q.z, c, s, 1.8, 0.035, 0.09, wood);
+    b.box(q.x, q.y, q.z, c, s, long, 0.035, 0.09, wood);
   }
-  for (const a of [-0.78, 0.78]) {
+  for (const a of [0.12 - long / 2, long / 2 - 0.12]) {
     pipe(b, at(a, 0, 0.22), at(a, 0.44, 0.2), 0.025, IRON);
     pipe(b, at(a, 0, -0.26), at(a, 0.95, -0.27), 0.025, IRON);
     pipe(b, at(a, 0.42, -0.24), at(a, 0.42, 0.24), 0.025, IRON);

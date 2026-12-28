@@ -130,6 +130,9 @@ export function buildStreets(
           3;
       });
     }
+    const called = roads.meta.name[i];
+    const name = called === NO_NAME ? "" : map.names[called];
+    const lane = STREETS.lanes.includes(name);
     const width = STREETS.pavement[Math.min(2, kind)];
     // How wide the road is at each point, and its pavement.
     const full = ROADS.widths[kind] / 2;
@@ -143,7 +146,9 @@ export function buildStreets(
         full,
         Math.max(
           Math.min(full, STREETS.narrowest),
-          d - STREETS.offWall - (kind <= 2 ? 0.4 : 0),
+          lane
+            ? d - STREETS.laneGap
+            : d - STREETS.offWall - (kind <= 2 ? 0.4 : 0),
         ),
       ),
     );
@@ -151,6 +156,9 @@ export function buildStreets(
       (h, k) => (half[Math.max(0, k - 1)] + h * 2 + (half[k + 1] ?? h)) / 4,
     );
     const paving = line.map((p, k) => {
+      if (lane) {
+        return 0;
+      }
       const to = off[k] - half[k];
       const w =
         to > width &&
@@ -163,10 +171,9 @@ export function buildStreets(
           : width;
       return THREE.MathUtils.smoothstep(p.pave, 0.3, 0.6) * w;
     });
-    const called = roads.meta.name[i];
-    const name = called === NO_NAME ? "" : map.names[called];
     // Yellow lines belong to the old streets, not to the housing estates.
-    const yellow = kind <= 2 && name !== "" && !STREETS.unlined.includes(name);
+    const yellow =
+      kind <= 2 && name !== "" && !lane && !STREETS.unlined.includes(name);
     for (let k = 0; k + 1 < line.length; k++) {
       const a = line[k];
       const b = line[k + 1];

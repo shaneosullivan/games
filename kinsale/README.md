@@ -158,6 +158,13 @@ src/
   world/milkMarket.ts the painted houses round it, their brick, chairs, flowers
   world/openings.ts  windows, doors, arches, hipped roofs for all of those
   world/outside.ts   what stands in the street: tables, planters, kegs, lamps
+  world/houseKit.ts  the parts those and the next few share: a house, its letters
+  world/chairmansLane.ts Chairman's Lane, with the Giant's Cottage
+  world/desmondCastle.ts Desmond Castle on Cork Street
+  world/townHalls.ts Methodist church, Temperance, Commercial and Municipal Halls,
+                     and the convent
+  world/townHotels.ts Perryville House, Long Quay House, the Blue Haven
+  world/bowlingGreen.ts the level garden in front of the Municipal Hall
   world/frame.ts     walls, roofs and windows for buildings built by hand
   world/frontGardens.ts gardens of Cork Street and Barrack Street, and the lane
   world/planting.ts  garden walls, railings and clipped bushes for all of those
