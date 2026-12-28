@@ -309,7 +309,8 @@ choose their features; what was chosen is kept on the device.
   nothing of its own.
 - **One build, two homes.** At `/games/kinsale/` it has the Chofter mark, back
   to the other games; at the root of a domain it has not. `core/home.ts` goes by
-  the address, so nothing is built differently.
+  the address, so nothing is built differently. Its own icon, the fort in
+  `public/`, is only for the second: the gallery's build puts Chofter's instead.
 - **They jump low walls** (`HOP`), steered or by themselves. `world/lowWalls.ts`
   finds those in the meshes as they are sent off to be drawn, so a new wall or
   fence needs nothing said about it. A builder with none in it can say
