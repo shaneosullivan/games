@@ -1225,7 +1225,9 @@ export class Game {
     // Water goes everywhere. And the camera backs away from a big dog, so that
     // a tool looks as wide on any size of one.
     const reach =
-      TOOL.sizes[this.size] * dog.grown * (tool === "shower" ? 1.4 : 1);
+      TOOL.sizes[this.size] *
+      dog.grown *
+      (TOOL.wash[tool as keyof typeof TOOL.wash] ?? 1);
     groom.reach(
       dog.live,
       this.loose ?? hit,
