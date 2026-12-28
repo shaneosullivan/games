@@ -170,7 +170,7 @@ export function buildJamesFort(b: MeshBuilder, map: MapData): void {
       [],
     )) {
       b.tri(pts[face[0]], pts[face[1]], pts[face[2]], UP, grass);
-      decks.tri(pts[face[0]], pts[face[1]], pts[face[2]]);
+      decks.tri(pts[face[0]], pts[face[1]], pts[face[2]], true);
     }
   }
   /** A length of wall between two spots inside, broken along the top. */

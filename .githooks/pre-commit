@@ -14,4 +14,4 @@ if [ ! -d kinsale/node_modules/esbuild ]; then
 fi
 
 node kinsale/tools/bake.mjs || exit 1
-git add kinsale/src/assets/kinsale-town.bin
+git add kinsale/src/assets/kinsale-town.bin kinsale/src/assets/kinsale-town.made

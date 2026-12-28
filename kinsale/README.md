@@ -36,6 +36,11 @@ node kinsale/tools/build-map.mjs   # writes src/assets/kinsale-map.bin, ~1.4 MB
 node kinsale/tools/bake.mjs        # writes src/assets/kinsale-town.bin, the one loaded
 ```
 
+The last one is run by the commit hook and the build, but only when the code that
+shapes the town has changed (`kinsale-town.made` says what it was made from), and
+it leaves the file alone if it comes out the same: it is 1.5 MB more in git each
+time it does not.
+
 `build-map.mjs` decides what is **where**: it traces the coast to 2 m, writes
 the ground so that it crosses sea level exactly on that line, and packs every
 outline as plain points in metres. The game decides how things **look**, when it
@@ -168,8 +173,17 @@ src/
   person/look.ts     everything about them that can be chosen, and keeping it
   person/figure.ts   their shadow
   person/rush.ts     the wind in a dive, and what flies up from the ground
+  core/route.ts      finds the way somewhere on foot, for a double tap
+  play/drops.ts      anything thrown up that comes down: water, mist, fluff
+  play/spray.ts      wake, spray, cannonballs, and being wet
+  play/skid.ts       what flies up when they stop from full speed
+  play/gulls.ts      the seagulls
+  play/burst.ts      holes in the clouds
+  play/race.ts       a lap of the school's track, against the clock
+  core/sound.ts      every sound, made as it is wanted; none is recorded
   ui/hud.ts          place buttons, up and down, the map credit
   ui/dressing.ts     the settings button, and the panel for choosing their looks
+  ui/race.ts         the race button, the countdown and the clock
   bake.ts            what is worked out before publishing; not in the game
   world/town.ts      reads and writes the file the game loads
   world/pack.ts      lists of numbers, written small
@@ -195,11 +209,14 @@ src/
   world/scillyWalk.ts the low wall and railings along the Scilly Walk
   world/scilly.ts    Scilly's houses and bars, its dock and boathouse
   world/spaniard.ts  The Spaniard, with the painting on its gable
+  world/emmetPlace.ts Emmet Place: Moloney's, FatFace, the bank, the lane
   world/manFriday.ts Man Friday, in its hollow below the road
   world/dockBar.ts   The Dock bar, the marina's gables, April Cottage
   world/jamesFort.ts the star of banks, and the stone fort inside it
   world/dockBeach.ts the Dock beach: its sand, bank, and the rock either side
   world/havenHill.ts 1, 2 and 3 Haven Hill, and their clipped hedges
+  world/stems.ts     tree trunks, posts and bushes, for going round
+  world/lowWalls.ts  garden walls, fences and hedges, for jumping over
   world/ringrone.ts  the double gate into the stables at Ringrone
   world/creekHead.ts the slip at the top of the creek, and the signs beside
                      the road down to it
@@ -280,6 +297,36 @@ choose their features; what was chosen is kept on the device.
 - **The camera swings round behind them as they go** (`FOLLOW.swing`). While the
   stick is held they keep to the way they set off, whatever the camera does: if
   the stick went by the view as it turned, they would circle for ever.
+- **A double tap goes there** (`ERRAND`). From the ground they sprint, by a way
+  found in `core/route.ts` a few milliseconds a frame; if there is none, or it
+  is absurdly far round, or it has not been found in `patience` seconds, they
+  fly there low and the camera draws back. From the air it is the old high arc.
+  The way goes round houses, trees and posts (`world/stems.ts`), and by a gate
+  if one is handy.
+- **They jump low walls** (`HOP`), steered or by themselves. `world/lowWalls.ts`
+  finds those in the meshes as they are sent off to be drawn, so a new wall or
+  fence needs nothing said about it. A builder with none in it can say
+  `low: false`.
+- **A sprint builds up** from `PERSON.sprint` to `PERSON.fastest`, with the
+  dive's wind round them at the top of it. Let go from there and they slide to
+  a stop on both feet, wide apart, and stand up tall out of it
+  (`SKID`), which `play/skid.ts` throws the ground up for.
+- **Anything laid over the ground goes in `decks`**, footpaths too, or people
+  sink into it.
+- **Going fast just over the water they skim it** (`SKIM`), and the down button
+  will not put them in it until they stop. **Any quick way into the water is a
+  cannonball** (`CANNON`), off a pier or out of a dive. `splash` in
+  `render/air.ts` is the last one: the water draws its rings, and the boats rock
+  as they arrive. **Near it the water is bent**, for a few seconds, by a round
+  piece cut fine enough (`HOLLOW_GLSL`), which the flat sea leaves a gap for:
+  a hollow that takes them down, then the spout that brings them up. `hollowAt`
+  is the same sum for the person, so change both together.
+- **Seagulls** (`GULLS`) stand about on whatever roofs and piers are near, and
+  are moved on when those are far behind. `gulls.scare()` sends them up.
+- **A cloud flown into bursts** (`BURST`). The clouds are only worked out by the
+  graphics card, so `paintCover` hands back a rough copy of their map to ask.
+- **The race** (`RACE`) starts from a button that is there when they stand on the
+  school's track. How far round they are only counts on the track itself.
 - To add a hairstyle, give it a name in `HAIR` and a line in `STYLES`. **Add to
   the end of a list**, as what is kept is its place in it.
 

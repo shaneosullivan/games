@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {BAND} from "./lit";
 import {LAYER, TILE} from "./surfaces";
+import {lowWalls} from "../world/lowWalls";
 import {solids} from "../world/solids";
 
 /** A colour that knows what it is the colour of, so that whatever is drawn
@@ -166,6 +167,8 @@ export interface TileOptions {
   receiveShadow?: boolean;
   /** Whether it may have roofs in it, for world/solids.ts. */
   roofs?: boolean;
+  /** Whether it may have low walls in it, for world/lowWalls.ts. */
+  low?: boolean;
 }
 
 /** The corners and triangles of one square of ground. */
@@ -282,6 +285,7 @@ export class MeshBuilder {
   private readonly castShadow: boolean;
   private readonly receiveShadow: boolean;
   private readonly roofs: boolean;
+  private readonly low: boolean;
 
   /** A `cell` of Infinity is for something small that is to be one shape. */
   constructor(options: TileOptions = {}) {
@@ -290,6 +294,7 @@ export class MeshBuilder {
     this.castShadow = castShadow;
     this.receiveShadow = receiveShadow;
     this.roofs = options.roofs ?? (castShadow && cell < Infinity);
+    this.low = options.low ?? (castShadow && cell < Infinity);
   }
 
   private foot = -1e6;
@@ -348,6 +353,9 @@ export class MeshBuilder {
     for (const square of squares) {
       if (square.index.used === 0) {
         continue;
+      }
+      if (this.low) {
+        lowWalls.find(square.pos.all, square.nor.all, square.index.all);
       }
       if (this.roofs) {
         solids.roofed(square.pos.all, square.nor.all, square.index.all);

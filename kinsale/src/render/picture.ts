@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import {CLOUDS, LIGHT, Quality, SKY} from "../config";
-import {COVER_GLSL, Pass, SKY_GLSL, air, fluff} from "./air";
+import {BURST, CLOUDS, LIGHT, Quality, SKY} from "../config";
+import {COVER_GLSL, Pass, SKY_GLSL, air, fluff, holes} from "./air";
 
 // Everything between the scene and the screen.
 //
@@ -89,6 +89,7 @@ export class Picture {
       ${SKY_GLSL}
       ${COVER_GLSL}
       ${GRAIN_GLSL}
+      uniform vec4 holes[${BURST.holes}];
       const float BASE = ${CLOUDS.base.toFixed(1)};
       const float DEEP = ${CLOUDS.depth.toFixed(1)};
       const float CURVE = ${CLOUDS.curve.toFixed(1)};
@@ -113,6 +114,13 @@ export class Picture {
         float need = 0.06 + 0.2 * (1.0 - smoothstep(0.0, 0.2, h)) + 0.86 * pow(h, 1.35);
         float shape = clamp((c - need) * ${CLOUDS.edge.toFixed(2)}, 0.0, 1.0) * smoothstep(0.0, 0.16, h);
         float d = shape - (1.0 - lumps.r) * 0.34;
+        // Where somebody has flown through it there is less, or none.
+        for (int i = 0; i < ${BURST.holes}; i++) {
+          if (holes[i].w > 0.0) {
+            float far = distance(q, holes[i].xyz) / holes[i].w;
+            d -= 1.4 * smoothstep(1.0, 0.6, far + (lumps.g - 0.5) * 0.7);
+          }
+        }
         if (d <= 0.0) return 0.0;
         if (fine) {
           // Torn to wisps, combed out along the way the wind blows, with only
@@ -246,7 +254,7 @@ export class Picture {
         }
         gl_FragColor = vec4(light, through);
       }`.replace("airLift", "(drift.x * 0.0006)"),
-      {...this.eye, ...sky, cover, drift, fluff: {value: fluff()}},
+      {...this.eye, ...sky, cover, drift, holes, fluff: {value: fluff()}},
     );
 
     // Where surfaces crowd together less of the sky can see in. Looks about

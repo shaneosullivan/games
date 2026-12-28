@@ -549,8 +549,9 @@ export function buildStreets(
   kerbs.finish = LAYER.concrete;
   const kerbColor = new THREE.Color(STREETS.kerbColor);
   const bankColor = new THREE.Color(STREETS.bankColor);
-  /** The upright faces still to be drawn, by which of the four kinds. */
-  const runs: Array<Array<Upright>> = [[], [], [], []];
+  const edgeColor = new THREE.Color(STREETS.edgeColor);
+  /** The upright faces still to be drawn, by which of the five kinds. */
+  const runs: Array<Array<Upright>> = [[], [], [], [], []];
   /** An upright face along a cut, looking whichever way `out` says. */
   const upright = (
     cut: Array<Corner>,
@@ -588,8 +589,22 @@ export function buildStreets(
     const c = {x: q.x, z: q.z, low: q.y + low, high: qTop};
     // Always the same way along for the way it looks, so they join up.
     const forward = nx * (q.z - p.z) - nz * (q.x - p.x) > 0;
+    // Along the back of a pavement the ground is mostly paved as well, and a
+    // step of bare earth there is a black crack across it.
+    const edging =
+      high === null &&
+      low > 0 &&
+      Math.max(a.high - a.low, c.high - c.low) < STREETS.edging;
     runs[
-      inward ? (color === kerbColor ? 0 : 1) : color === kerbColor ? 2 : 3
+      edging
+        ? 4
+        : inward
+          ? color === kerbColor
+            ? 0
+            : 1
+          : color === kerbColor
+            ? 2
+            : 3
     ].push(forward ? [a, c] : [c, a]);
   };
 
@@ -605,7 +620,11 @@ export function buildStreets(
           new THREE.Vector3(c.x, c.high, c.z),
           new THREE.Vector3(a.x, a.high, a.z),
           {x: (c.z - a.z) / long, y: 0, z: -(c.x - a.x) / long},
-          kind === 0 || kind === 2 ? kerbColor : bankColor,
+          kind === 4
+            ? edgeColor
+            : kind === 0 || kind === 2
+              ? kerbColor
+              : bankColor,
         );
       }
       run.length = 0;

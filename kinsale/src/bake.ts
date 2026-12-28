@@ -16,19 +16,19 @@ import {packTown, readTown} from "./world/town";
 // hundreds of megabytes, and are quicker made than fetched.
 
 /** From the map file to the one that the game loads. */
-export function bake(file: ArrayBuffer, made: string): Uint8Array {
+export function bake(file: ArrayBuffer): Uint8Array {
   const map = readMap(file, 0);
   const land = layLand(map);
   const rest = mapWithoutHeights(file);
   // Written and read back, so that the hedges are found on the ground as the
   // game will have it, to the centimetre.
   const none = new Uint8Array();
-  const first = packTown({map, land, hedges: none}, rest, made);
+  const first = packTown({map, land, hedges: none}, rest);
   const town = readTown(first.buffer as ArrayBuffer);
   const streets = buildStreets(town.map, town.land.roads, {} as Surfaces);
   const walled = roadWallRuns(town.map, streets);
   const hedges = hedgeSpots(town.map, streets, walled);
-  return packTown({...town, hedges}, rest, made);
+  return packTown({...town, hedges}, rest);
 }
 
 export {readTown};

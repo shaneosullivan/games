@@ -3,6 +3,7 @@ import {ROADS, STREET} from "../config";
 import {MeshBuilder, UP, sendPicture} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
 import {MapData, heightAt} from "./mapData";
+import {stems} from "./stems";
 import {Streets} from "./streets";
 
 // What stands in the street or is painted on it: zebra crossings with their
@@ -82,6 +83,7 @@ export function buildStreet(map: MapData, streets: Streets): THREE.Group {
     girth = 0.11,
   ): number => {
     const y = streets.top(x, z);
+    stems.add(x, z, girth / 2);
     metal.box(x, y - 0.3, z, 1, 0, girth, girth, height + 0.3, color);
     return y + height;
   };
@@ -161,6 +163,7 @@ export function buildStreet(map: MapData, streets: Streets): THREE.Group {
           if (thing.kind === "zebra") {
             // Black and white bands, and the amber globe on top.
             const base = streets.top(px, pz);
+            stems.add(px, pz, 0.08);
             for (let band = 0; band < 6; band++) {
               metal.box(
                 px,

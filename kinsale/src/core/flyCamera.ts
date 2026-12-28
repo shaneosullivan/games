@@ -1,7 +1,26 @@
 import * as THREE from "three";
-import {BUMP, DIVE, FLY, FOLLOW, LAUNCH, PERSON, TREMOR, VIEW} from "../config";
+import {
+  BUMP,
+  CANNON,
+  DIVE,
+  ERRAND,
+  FLY,
+  FOLLOW,
+  HOP,
+  LAUNCH,
+  PERSON,
+  SKID,
+  SKIM,
+  TREMOR,
+  VIEW,
+} from "../config";
 import type {Doing, Landing} from "../person/person";
+import {hollowAt} from "../render/air";
 import {Glider, Solids} from "../world/solids";
+import {InTheWay, lowWalls} from "../world/lowWalls";
+import {bushes, stems} from "../world/stems";
+import {findRoute} from "./route";
+import type {Spot} from "./route";
 import type {StickInput} from "../../../shared/touchControls";
 
 /** A flight to a place that was tapped. */
@@ -22,6 +41,37 @@ interface Swoop {
   lifted: number;
   /** It is already going fast when it starts: see `comeIn`. */
   falling: boolean;
+}
+
+/** Somewhere they were sent on foot, by a double tap from the ground: first
+ *  looking for the way, and then running it. */
+interface Errand {
+  to: THREE.Vector3;
+  search: Generator<void, Array<Spot> | null> | null;
+  way: Array<Spot>;
+  /** Seconds spent looking for it. */
+  waited: number;
+  /** The corner they are running to. */
+  next: number;
+  /** The nearest they have been to it, and seconds since they got nearer. */
+  best: number;
+  idle: number;
+  /** Caught on the corner of a wall, and being let past it. */
+  slips: boolean;
+  /** How many times it has been looked for again. */
+  again: number;
+}
+
+/** A low flight to somewhere that cannot be run to. */
+interface Skim {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  long: number;
+  /** The height of their eyes, all the way along. */
+  high: Float32Array;
+  gone: number;
+  speed: number;
+  most: number;
 }
 
 /** The same angle, as the shorter way round. */
@@ -73,7 +123,12 @@ export class FlyCamera {
     landed: Infinity,
     ready: false,
     launch: 0,
+    hop: 0,
     sprint: 0,
+    pace: 0,
+    skid: false,
+    skim: 0,
+    tuck: 0,
     tremor: {
       at: new THREE.Vector3(),
       lean: new THREE.Vector2(),
@@ -88,10 +143,14 @@ export class FlyCamera {
   /** Set while somebody is choosing what they look like. They turn round to
    *  be looked at, and nothing else is steered. */
   dressing = false;
+  /** Set to keep them on the spot, on their marks. */
+  hold = false;
 
   /** On their feet, or falling back on to them; and how fast they fall. */
   private standing = false;
   private falling = 0;
+  /** There was something under their feet the last time. */
+  private grounded = false;
   /** How long the down button has been held, seconds; whether that is long
    *  enough; how far over them the camera has come for it, 0 to 1; and
    *  seconds since they hit the water, if they did. */
@@ -99,6 +158,8 @@ export class FlyCamera {
   private diving = false;
   private overhead = 0;
   private wet = Infinity;
+  /** Where that was, and how big a splash. */
+  private readonly struck = {x: 0, z: 0, power: 1};
   /** Seconds since they were down on one knee with the button held, and
    *  since they went up from it, or Infinity once that is over. */
   private knelt = Infinity;
@@ -139,6 +200,25 @@ export class FlyCamera {
   /** The press that ended a flight, until it is let go. */
   private stopping: number | null = null;
   private swoop: Swoop | null = null;
+  private errand: Errand | null = null;
+  private skimming: Skim | null = null;
+  /** Going over a wall: how fast up, and how quickly that goes. */
+  private hop: {up: number; pull: number} | null = null;
+  /** Sliding to a stop: which way, how fast still, how quickly that goes, and
+   *  for how long it has. */
+  private slide: {
+    x: number;
+    z: number;
+    fast: number;
+    brake: number;
+    since: number;
+    still: number;
+  } | null = null;
+  /** How much further back the camera is while they go somewhere by
+   *  themselves: 1 is as far again. */
+  private drawn = 0;
+  /** How far it has dropped to look up at them, 0 to 1. */
+  private lowered = 0;
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -199,6 +279,7 @@ export class FlyCamera {
   ): void {
     this.velocity.set(0, 0, 0);
     this.swoop = null;
+    this.stopErrand();
     this.standing = false;
     const dx = atX - x;
     const dy = atY - y;
@@ -294,6 +375,31 @@ export class FlyCamera {
     ) {
       this.swoop = null;
     }
+    if (
+      (this.errand || this.skimming) &&
+      (dressing ||
+        this.hold ||
+        this.lift !== 0 ||
+        Math.hypot(this.stick.x, this.stick.y) > 0.2)
+    ) {
+      this.stopErrand();
+    }
+    const drawn = this.skimming
+      ? ERRAND.skim.back
+      : this.errand?.way.length
+        ? ERRAND.back
+        : 1;
+    this.drawn +=
+      (drawn - 1 - this.drawn) * (1 - Math.exp(-ERRAND.skim.ease * dt));
+    if (this.stepSkim(dt)) {
+      this.standing = false;
+      this.diving = false;
+      this.sinking = 0;
+      this.knelt = this.launched = Infinity;
+      this.letGo();
+      this.place(dt);
+      return;
+    }
     if (this.stepSwoop(dt)) {
       this.standing = false;
       this.diving = false;
@@ -306,11 +412,12 @@ export class FlyCamera {
     }
     this.roll *= Math.exp(-4 * dt);
     const keys = this.held;
-    const lift = dressing
-      ? 0
-      : this.lift +
-        (keys.has("e") || keys.has(" ") ? 1 : 0) -
-        (keys.has("q") ? 1 : 0);
+    const lift =
+      dressing || this.hold
+        ? 0
+        : this.lift +
+          (keys.has("e") || keys.has(" ") ? 1 : 0) -
+          (keys.has("q") ? 1 : 0);
     const {doing} = this;
     this.knelt =
       lift < 0 && this.standing && doing.way === "foot" ? 0 : this.knelt + dt;
@@ -331,11 +438,15 @@ export class FlyCamera {
     }
     doing.ready = this.standing && this.knelt < LAUNCH.waits;
     this.sinking = lift < 0 && !this.standing ? this.sinking + dt : 0;
+    if (!this.standing || dressing) {
+      this.hop = null;
+    }
     this.shake(dt);
+    const course = this.stepErrand(dt);
     const flatOut =
       this.standing &&
       doing.way === "foot" &&
-      this.footing.track(this.position.x, this.position.z);
+      (course !== null || this.footing.track(this.position.x, this.position.z));
     doing.sprint +=
       ((flatOut ? 1 : 0) - doing.sprint) *
       (1 - Math.exp(-PERSON.sprintUp * dt));
@@ -344,12 +455,27 @@ export class FlyCamera {
       (this.diving ||
         this.position.y - FLY.eyeHeight - this.floor() > DIVE.from);
     // Down on one knee, they stay there until it is over.
-    const stuck = this.standing && (doing.landed < DIVE.stuck || doing.ready);
+    const stuck =
+      this.hold ||
+      (this.standing && (doing.landed < DIVE.stuck || doing.ready));
+    const really = this.velocity.x ** 2 + this.velocity.z ** 2;
+    doing.pace = THREE.MathUtils.clamp(
+      doing.pace +
+        (flatOut && !stuck && really > (PERSON.run * 0.8) ** 2
+          ? dt / PERSON.builds
+          : (-dt * PERSON.loses) / PERSON.builds),
+      0,
+      1,
+    );
     const speed = !this.standing
-      ? this.speed()
+      ? Math.max(this.speed(), SKIM.speed * doing.skim)
       : this.doing.way === "swim"
         ? PERSON.swim
-        : THREE.MathUtils.lerp(PERSON.run, PERSON.sprint, doing.sprint);
+        : THREE.MathUtils.lerp(
+            PERSON.run,
+            THREE.MathUtils.lerp(PERSON.sprint, PERSON.fastest, doing.pace),
+            doing.sprint,
+          );
     // The stick's y is positive downward: pulling it back is backwards.
     const fwd = dressing || stuck ? 0 : -this.stick.y;
     const side = dressing || stuck ? 0 : this.stick.x;
@@ -361,8 +487,16 @@ export class FlyCamera {
       this.standing ? 0 : lift * FLY.climb * (speed / FLY.speed),
       (-cos * fwd - sin * side) * speed,
     );
+    if (course && !stuck) {
+      want.set(course.x * speed, 0, course.y * speed);
+    }
     const down = this.velocity.y;
-    this.velocity.lerp(want, 1 - Math.exp(-FLY.response * dt));
+    this.velocity.lerp(
+      want,
+      1 - Math.exp(-(course ? ERRAND.response : FLY.response) * dt),
+    );
+    this.leap();
+    this.stepSlide(!course && Math.hypot(fwd, side) < 0.15, lift, dt);
     if (this.diving) {
       this.velocity.y = Math.max(
         -DIVE.most,
@@ -394,9 +528,158 @@ export class FlyCamera {
     if (this.standing) {
       by.y = 0;
     }
-    this.glider.move(this.position, by, this.radius(), true, dt);
+    // On a way that has been worked out they are not also shown the way round
+    // each wall, which may be the other way.
+    this.glider.move(
+      this.position,
+      by,
+      this.radius(),
+      !course && !this.slide,
+      dt,
+    );
 
     this.place(dt);
+  }
+
+  /** How far off the next thing to jump is, the way they are going, and the
+   *  height of its top; or null. It feels its way along the ground, as that
+   *  may go up or down before they get there. */
+  private inFront(
+    x: number,
+    z: number,
+    reach: number,
+  ): {far: number; top: number} | null {
+    const {position, found} = this;
+    const feet = position.y - FLY.eyeHeight;
+    const {x: ax, z: az} = position;
+    // Mostly there is nothing at all, and that is soon seen.
+    if (!lowWalls.crossed(ax, az, ax + x * reach, az + z * reach, -99, found)) {
+      return null;
+    }
+    const steps = Math.ceil(reach / 0.6);
+    const step = reach / steps;
+    let y = this.under(ax, az, position.y);
+    for (let k = 0; k < steps; k++) {
+      const px = ax + x * step * k;
+      const pz = az + z * step * k;
+      const qx = px + x * step;
+      const qz = pz + z * step;
+      if (lowWalls.crossed(px, pz, qx, qz, y + HOP.least, found)) {
+        const far = step * (k + found.share);
+        // The front of a house is no wall to be jumped: it stops them.
+        const wall = this.solids.topNear(ax + x * far, az + z * far, 0.4);
+        if (wall > found.top + 0.3 && wall > feet + HOP.most) {
+          return null;
+        }
+        return {far, top: found.top};
+      }
+      y = this.under(qx, qz, y + FLY.eyeHeight);
+    }
+    return null;
+  }
+  private readonly found: InTheWay = {share: 0, top: 0};
+
+  /** Their feet are never lower than the top of a wall they are crossing.
+   *  Round a corner, or in the thick of a garden, there may have been no time
+   *  to see it coming. */
+  private clearOf(floor: number): void {
+    const {position, from, found} = this;
+    const {x, z} = position;
+    const was = this.under(from.x, from.z, from.y) + FLY.eyeHeight;
+    const most = Math.max(floor, was) - FLY.eyeHeight + HOP.least;
+    if (
+      (x !== from.x || z !== from.z) &&
+      lowWalls.crossed(from.x, from.z, x, z, most, found) &&
+      position.y - FLY.eyeHeight < found.top
+    ) {
+      position.y = found.top + FLY.eyeHeight + 0.05;
+      this.hop = {up: Math.max(1, this.hop?.up ?? 0), pull: HOP.gravity};
+    }
+  }
+
+  /** Takes them up off the ground in time for a wall in front of them, so that
+   *  they are at the top of their jump as they go over it. */
+  private leap(): void {
+    const {velocity, position, hop} = this;
+    const pace = Math.hypot(velocity.x, velocity.z);
+    if (
+      !this.standing ||
+      this.slide ||
+      pace < 0.5 ||
+      (!hop && (!this.grounded || this.doing.way !== "foot"))
+    ) {
+      return;
+    }
+    let reach = Math.min(HOP.furthest, Math.max(0.6, pace * HOP.sees));
+    const corner = this.errand?.way[this.errand.next];
+    if (corner) {
+      // What is straight on from where they are about to turn is not in the
+      // way.
+      const {x, z} = corner;
+      const far = Math.hypot(x - position.x, z - position.z);
+      reach = Math.min(reach, Math.max(0.6, far));
+    }
+    const wall = this.inFront(velocity.x / pace, velocity.z / pace, reach);
+    if (!wall) {
+      return;
+    }
+    const need = wall.top + HOP.clear - (position.y - FLY.eyeHeight);
+    const t = Math.max(HOP.soonest, wall.far / pace);
+    if (hop) {
+      // Another one, before they are down from the last.
+      if (hop.up * t - (hop.pull * t * t) / 2 < need - 0.1 && need > 0) {
+        this.hop = {up: (2 * need) / t, pull: (2 * need) / (t * t)};
+      }
+      return;
+    }
+    if (need > 0 && t <= Math.sqrt((2 * need) / HOP.gravity)) {
+      this.hop = {up: (2 * need) / t, pull: (2 * need) / (t * t)};
+    }
+  }
+
+  /** Digs their heels in if they have just been let go of at full speed, and
+   *  slides them to a stop. */
+  private stepSlide(loose: boolean, lift: number, dt: number): void {
+    const {velocity, doing} = this;
+    const foot = this.standing && doing.way === "foot" && this.grounded;
+    if (!this.slide && loose && foot && !this.hold) {
+      // By how they were really going: not if a wall has stopped them.
+      const {x, z} = doing.velocity;
+      const fast = Math.hypot(x, z);
+      if (fast > SKID.from) {
+        this.dig(x / fast, z / fast, fast, SKID.brake);
+      }
+    }
+    const s = this.slide;
+    if (s) {
+      s.since += dt;
+      s.fast = Math.max(0, s.fast - s.brake * dt);
+      if (s.fast === 0) {
+        s.still += dt;
+      }
+      if (
+        !foot ||
+        this.hold ||
+        this.dressing ||
+        lift !== 0 ||
+        s.still > SKID.rest ||
+        (!loose && s.since > SKID.least)
+      ) {
+        this.slide = null;
+      } else {
+        if (s.fast > 0 && this.inFront(s.x, s.z, 0.4 + s.fast * dt)) {
+          // Up against a wall.
+          s.fast = 0;
+        }
+        velocity.set(s.x * s.fast, 0, s.z * s.fast);
+        doing.pace = 0;
+      }
+    }
+    doing.skid = this.slide !== null;
+  }
+
+  private dig(x: number, z: number, fast: number, brake: number): void {
+    this.slide = {x, z, fast, brake, since: 0, still: 0};
   }
 
   private letGo(): void {
@@ -446,25 +729,69 @@ export class FlyCamera {
   private place(dt: number): void {
     const {position, doing} = this;
     const floor = this.floor() + FLY.eyeHeight;
-    if (this.standing) {
-      this.falling += PERSON.gravity * dt;
+    const water = floor - FLY.eyeHeight <= PERSON.floats + 0.12;
+    const along = Math.hypot(this.velocity.x, this.velocity.z);
+    const {hop} = this;
+    if (hop && this.standing) {
+      this.grounded = false;
+      position.y += hop.up * dt - (hop.pull * dt * dt) / 2;
+      hop.up -= hop.pull * dt;
+      // As they come down it is a fall like any other.
+      this.falling = Math.max(0, -hop.up);
+      if (hop.up < 0) {
+        hop.pull = Math.max(HOP.gravity, hop.pull * 0.9);
+        if (position.y <= floor) {
+          this.hop = null;
+        }
+      }
+    } else if (this.standing) {
       const drop = position.y - floor;
+      if (this.grounded && drop > CANNON.from && water && along > CANNON.run) {
+        this.falling = -CANNON.hop;
+      }
+      this.falling += PERSON.gravity * dt;
       if (drop > PERSON.hug) {
         position.y = Math.max(floor, position.y - this.falling * dt);
+        this.grounded = false;
       } else {
         position.y = floor;
       }
     }
+    if (this.standing && !water) {
+      this.clearOf(floor);
+    }
+    const over = water && !this.standing && !this.diving && !this.swoop;
+    if (over && along > SKIM.slow && position.y < SKIM.low) {
+      position.y = Math.max(
+        position.y,
+        Math.min(SKIM.low, this.from.y + SKIM.rise * dt),
+      );
+    }
+    doing.skim +=
+      ((over
+        ? THREE.MathUtils.smoothstep(-position.y, -SKIM.high, -SKIM.low - 0.3) *
+          THREE.MathUtils.smoothstep(along, SKIM.slow, SKIM.quick)
+        : 0) -
+        doing.skim) *
+      (1 - Math.exp(-SKIM.ease * dt));
     position.y = THREE.MathUtils.clamp(position.y, floor, FLY.ceiling);
     doing.landed += dt;
     this.wet += dt;
-    if (position.y <= floor && !this.swoop && this.lift <= 0) {
+    if (
+      position.y <= floor &&
+      !this.swoop &&
+      !this.skimming &&
+      this.lift <= 0
+    ) {
       if (!this.standing) {
         this.touchDown(floor);
+      } else if (water && !this.grounded && this.falling > CANNON.least) {
+        this.plunge(this.falling);
       }
       this.standing = true;
     }
     if (position.y <= floor) {
+      this.grounded = true;
       this.falling = 0;
     }
     this.was.copy(position);
@@ -476,9 +803,9 @@ export class FlyCamera {
     doing.feet.y -= FLY.eyeHeight * size;
     // Falling any distance looks like flying: only right by it is it a floor.
     doing.way =
-      !this.standing || position.y > floor + 1
+      !this.standing || (position.y > floor + 1 && !hop)
         ? "air"
-        : floor - FLY.eyeHeight <= PERSON.floats + 0.12
+        : water
           ? "swim"
           : "foot";
     if (dt > 0) {
@@ -489,19 +816,31 @@ export class FlyCamera {
     const fast = this.diving ? -this.velocity.y : 0;
     doing.dive +=
       ((this.diving ? 1 : 0) - doing.dive) * (1 - Math.exp(-5 * dt));
+    doing.hop += ((this.hop ? 1 : 0) - doing.hop) * (1 - Math.exp(-20 * dt));
     doing.launch +=
       ((this.launched < Infinity ? 1 : 0) - doing.launch) *
       (1 - Math.exp(-(this.launched < Infinity ? 14 : 3) * dt));
     if (this.diving && doing.way === "air") {
       // Time to get their feet under them, or not yet.
       const left = (position.y - floor) / Math.max(1, fast);
-      const wet = floor - FLY.eyeHeight <= PERSON.floats + 0.12;
-      doing.landed = left < DIVE.ready && !wet ? -left : Infinity;
+      doing.landed = left < DIVE.ready && !water ? -left : Infinity;
     } else if (doing.landed < 0) {
       doing.landed = Infinity;
     }
-    if (this.wet < DIVE.under) {
-      doing.feet.y -= DIVE.plunge * Math.sin((Math.PI * this.wet) / DIVE.under);
+    const falls = this.diving
+      ? (position.y - floor) / Math.max(1, fast) < CANNON.ready
+      : this.standing && !this.grounded && this.falling > 2 - CANNON.hop;
+    doing.tuck +=
+      ((this.wet < DIVE.under * 0.6 || (water && falls) ? 1 : 0) - doing.tuck) *
+      (1 - Math.exp(-14 * dt));
+    if (this.wet < CANNON.hollow.lasts) {
+      // At the bottom of the hollow they made, and then up on the spout; or
+      // less so, if they have swum away from it.
+      const dx = position.x - this.struck.x;
+      const dz = position.z - this.struck.z;
+      doing.feet.y +=
+        hollowAt(this.wet, this.struck.power) *
+        Math.exp(-(dx * dx + dz * dz) / 2);
     }
     if (this.dressing) {
       doing.yaw = this.yaw + Math.PI + this.spin;
@@ -571,19 +910,52 @@ export class FlyCamera {
     const y = floor - FLY.eyeHeight;
     const wet = y <= PERSON.floats + 0.12;
     if (wet) {
-      this.wet = 0;
-    } else {
-      this.doing.landed = 0;
+      this.plunge(fast);
+      return;
     }
+    this.doing.landed = 0;
     this.onBang(
       {
-        at: new THREE.Vector3(x, wet ? 0 : y, z),
-        on: wet ? "water" : this.footing.underfoot(x, z, y),
+        at: new THREE.Vector3(x, y, z),
+        on: this.footing.underfoot(x, z, y),
         power:
           0.7 + 0.6 * THREE.MathUtils.smoothstep(fast, DIVE.gentle, DIVE.hard),
       },
       false,
     );
+  }
+
+  /** Into the water in a ball. */
+  private plunge(fast: number): void {
+    this.wet = 0;
+    this.velocity.set(0, 0, 0);
+    const {x, z} = this.position;
+    const [least, most] = CANNON.power;
+    const power = THREE.MathUtils.lerp(
+      least,
+      most,
+      THREE.MathUtils.smoothstep(fast, CANNON.least, CANNON.fastest),
+    );
+    Object.assign(this.struck, {x, z, power});
+    this.onBang({at: new THREE.Vector3(x, 0, z), on: "water", power}, false);
+  }
+
+  /** Puts them on their feet somewhere, facing the way the camera does. */
+  standAt(x: number, z: number, yaw: number): void {
+    this.swoop = null;
+    this.stopErrand();
+    this.diving = false;
+    this.velocity.set(0, 0, 0);
+    this.hop = null;
+    this.letGo();
+    this.yaw = this.doing.yaw = yaw;
+    this.pitch = -0.1;
+    const y = this.under(x, z, this.groundAt(x, z) + FLY.eyeHeight + 1);
+    this.position.set(x, y + FLY.eyeHeight, z);
+    this.was.copy(this.position);
+    this.eased = this.position.y;
+    this.falling = 0;
+    this.standing = this.grounded = true;
   }
 
   /** Puts the camera behind them, or as far behind as there is room for. */
@@ -599,9 +971,12 @@ export class FlyCamera {
       (1 - Math.exp(-(this.diving ? DIVE.over : DIVE.back) * dt));
     const over = this.overhead * this.overhead * (3 - 2 * this.overhead);
     const up = this.doing.launch;
+    this.lowered +=
+      ((this.slide ? 1 : 0) - this.lowered) *
+      (1 - Math.exp(-SKID.camera.ease * dt));
     const pitch = mix(
       mix(
-        this.pitch + LAUNCH.pitch * up,
+        this.pitch + LAUNCH.pitch * up + SKID.camera.pitch * this.lowered,
         Math.min(this.pitch, DIVE.pitch),
         over,
       ),
@@ -611,14 +986,26 @@ export class FlyCamera {
     const back =
       mix(FOLLOW.back, tall ? dress.backTall : dress.back, k) *
       size *
+      (1 + this.drawn) *
+      mix(1, SKID.camera.off, this.lowered) *
       mix(1, DIVE.off, over) *
-      mix(1, LAUNCH.off, up);
+      mix(1, LAUNCH.off, up) *
+      mix(
+        1,
+        CANNON.off,
+        THREE.MathUtils.smoothstep(this.wet, 0, 0.25) *
+          (1 - THREE.MathUtils.smoothstep(this.wet, 1, CANNON.seen)),
+      );
     const hurry = THREE.MathUtils.smoothstep(
       -this.velocity.y,
       DIVE.gentle,
       DIVE.most,
     );
-    camera.fov = VIEW.fov + DIVE.wider * over * hurry + LAUNCH.wider * up;
+    camera.fov =
+      VIEW.fov +
+      DIVE.wider * over * hurry +
+      LAUNCH.wider * up +
+      PERSON.paceWider * this.doing.pace;
     // Nothing is jolted by a kerb, but a long way is not made up slowly.
     const behind = position.y - this.eased;
     this.eased =
@@ -638,10 +1025,18 @@ export class FlyCamera {
     // Back from them a little at a time, until there is something there.
     const steps = 16;
     let room = 0;
+    at.set(position.x, y, position.z);
+    let before = lowest();
     for (let n = 1; n <= steps; n++) {
       const far = (back * n) / steps;
       at.set(position.x + dx * far, y + dy * far, position.z + dz * far);
-      at.y = Math.max(at.y, lowest());
+      const low = lowest();
+      // Up over the edge of a pier it would see the pier, and not them.
+      if (low > at.y && low - before > FOLLOW.ledge) {
+        break;
+      }
+      before = low;
+      at.y = Math.max(at.y, low);
       if (!solids.free(at, FOLLOW.clear)) {
         break;
       }
@@ -691,10 +1086,11 @@ export class FlyCamera {
       }
       return;
     }
-    if (this.swoop) {
+    if (this.swoop || this.skimming) {
       // A press during a flight means stop here. It is not also the first
       // half of a double tap, or a quick second one would set off again.
       this.swoop = null;
+      this.stopErrand();
       this.velocity.set(0, 0, 0);
       this.lastTap = null;
       this.stopping = e.pointerId;
@@ -827,9 +1223,12 @@ export class FlyCamera {
       Math.hypot(e.clientX - last.x, e.clientY - last.y) < FLY.doubleTapPixels
     ) {
       this.lastTap = null;
-      this.flyToScreen(e.clientX, e.clientY);
+      this.goToScreen(e.clientX, e.clientY);
     } else {
       this.lastTap = {x: e.clientX, y: e.clientY, t: e.timeStamp};
+      // Running somewhere, a drag looks round and only a tap says stop. Two
+      // send them somewhere else.
+      this.stopErrand();
     }
   };
 
@@ -847,7 +1246,12 @@ export class FlyCamera {
 
   /** The top of whatever is at a spot: a roof, the ground or the sea. */
   private surfaceAt(x: number, z: number): number {
-    return Math.max(0, this.groundAt(x, z), this.solids.topNear(x, z, 0.01));
+    return Math.max(
+      0,
+      this.groundAt(x, z),
+      this.footing.deck(x, z, Infinity),
+      this.solids.topNear(x, z, 0.01),
+    );
   }
 
   /** How far off the ground or a roof is that way, or null for the sky. */
@@ -856,24 +1260,380 @@ export class FlyCamera {
     // or the sea. Longer steps further out, where a miss matters less.
     const eye = this.camera.position;
     const at = eye.clone();
-    for (let far = 2; far < 9000; far += Math.max(1.5, far * 0.02)) {
+    const hit = (far: number): boolean => {
       at.copy(eye).addScaledVector(ray, far);
-      if (at.y <= this.surfaceAt(at.x, at.z)) {
-        return far;
+      return at.y <= this.surfaceAt(at.x, at.z);
+    };
+    let clear = 0;
+    for (let far = 2; far < 9000; far += Math.max(1.5, far * 0.02)) {
+      if (hit(far)) {
+        // Somewhere in the last step: to within a hand of where.
+        let past = far;
+        while (past - clear > 0.1) {
+          const half = (past + clear) / 2;
+          if (hit(half)) {
+            past = half;
+          } else {
+            clear = half;
+          }
+        }
+        return past;
       }
+      clear = far;
     }
     return null;
   }
 
-  /** Fly to whatever ground is under a spot on the glass. */
-  private flyToScreen(clientX: number, clientY: number): void {
+  /** Go to whatever ground is under a spot on the glass: running, if they are
+   *  on their feet, and flying if they are flying. */
+  private goToScreen(clientX: number, clientY: number): void {
     const ray = this.rayAt(clientX, clientY);
     const far = this.groundAlong(ray);
     if (far === null) {
       return;
     }
     const at = this.camera.position.clone().addScaledVector(ray, far);
-    this.flyTo(at);
+    if (this.standing) {
+      this.runTo(at);
+    } else {
+      this.flyTo(at);
+    }
+  }
+
+  private stopErrand(): void {
+    this.errand = null;
+    this.skimming = null;
+  }
+
+  /** Where somebody could stand, or null: for the way to be felt out with. */
+  private readonly walk = (x: number, z: number, from: number): Spot | null => {
+    if (stems.near(x, z, ERRAND.stem)) {
+      return null;
+    }
+    const eyes = from + FLY.eyeHeight;
+    const y = this.under(x, z, eyes);
+    if (y < -0.3) {
+      return null;
+    }
+    const {probe, solids} = this;
+    probe.set(x, y + FLY.eyeHeight, z);
+    // Up on a high wall or a pier they are kept further off things.
+    const clear = Math.max(ERRAND.clear, this.radius(probe) + 0.02);
+    if (solids.free(probe, clear)) {
+      return {x, y, z};
+    }
+    // Over a little from the wall, if there is room there.
+    if (
+      !solids.clear(probe, clear, this.nudge) ||
+      Math.abs(probe.y - y - FLY.eyeHeight) > 0.01 ||
+      Math.hypot(probe.x - x, probe.z - z) > ERRAND.aside
+    ) {
+      return null;
+    }
+    const over = this.under(probe.x, probe.z, eyes);
+    return over < -0.3 || stems.near(probe.x, probe.z, ERRAND.stem)
+      ? null
+      : {x: probe.x, y: over, z: probe.z};
+  };
+  private readonly nudge = {x: 0, z: 0, solid: null};
+  private readonly probe = new THREE.Vector3();
+  private readonly open = (a: Spot, b: Spot): number => {
+    // Not quite halfway. Two that were moved over from the same wall have it
+    // exactly halfway, and right on the line of one is not touching it.
+    const k = 0.42;
+    this.probe.set(
+      a.x + (b.x - a.x) * k,
+      a.y + (b.y - a.y) * k + FLY.eyeHeight,
+      a.z + (b.z - a.z) * k,
+    );
+    if (
+      !this.solids.free(this.probe, ERRAND.between) ||
+      stems.near(this.probe.x, this.probe.z, ERRAND.stem / 2)
+    ) {
+      return Infinity;
+    }
+    const over = Math.max(a.y, b.y) + HOP.least;
+    return lowWalls.crossed(a.x, a.z, b.x, b.z, over, this.found)
+      ? HOP.toll
+      : 0;
+  };
+  private readonly rough = (x: number, z: number, y: number): number =>
+    (this.footing.underfoot(x, z, y) === "grass" ? ERRAND.grass : 1) *
+    (bushes.near(x, z, 0) ? ERRAND.bush : 1);
+
+  /** Sprint to a place, by land; or if there is no way there by land, go low
+   *  over whatever is between. */
+  runTo(target: THREE.Vector3): void {
+    this.swoop = null;
+    this.stopErrand();
+    if (this.dressing || this.hold) {
+      return;
+    }
+    const {position} = this;
+    const roof = this.solids.topNear(target.x, target.z, 0.01);
+    const to = target.clone();
+    // A tap on a wall is for the foot of it, on the side it was seen from.
+    // One on a roof is for the roof.
+    const wall = roof > target.y + 1;
+    if (wall || roof === -Infinity) {
+      const end = this.footOf(target);
+      if (end) {
+        to.set(end.x, end.y, end.z);
+        if (this.doing.way === "foot") {
+          const feet = position.y - FLY.eyeHeight;
+          this.errand = {
+            to,
+            search: findRoute(
+              {x: position.x, y: feet, z: position.z},
+              end,
+              this.walk,
+              this.rough,
+              this.open,
+            ),
+            way: [],
+            waited: 0,
+            next: 1,
+            best: Infinity,
+            idle: 0,
+            slips: false,
+            again: 0,
+          };
+          return;
+        }
+      }
+    }
+    this.skimTo(to);
+  }
+
+  /** The nearest place to one that somebody could stand, or null. */
+  private footOf(target: THREE.Vector3): Spot | null {
+    const eye = this.camera.position;
+    const from = Math.max(
+      this.groundAt(target.x, target.z),
+      Math.min(target.y, this.footing.deck(target.x, target.z, target.y + 1)),
+    );
+    let best: Spot | null = null;
+    let least = Infinity;
+    for (let r = 0; r <= ERRAND.near && !best; r += 0.5) {
+      for (let k = 0; k < Math.max(1, r * 12); k++) {
+        const a = (k / Math.max(1, r * 12)) * Math.PI * 2;
+        const x = target.x + Math.cos(a) * r;
+        const z = target.z + Math.sin(a) * r;
+        const spot = this.walk(x, z, from);
+        const away = Math.hypot(x - eye.x, z - eye.z);
+        if (spot && away < least) {
+          least = away;
+          best = spot;
+        }
+      }
+    }
+    return best;
+  }
+
+  /** Which way to run now and how hard, or null if they are not. */
+  private stepErrand(dt: number): THREE.Vector2 | null {
+    const {errand, position} = this;
+    if (!errand) {
+      return null;
+    }
+    if (errand.search) {
+      const until =
+        performance.now() +
+        (errand.waited > 0.25 ? ERRAND.sliceLong : ERRAND.slice);
+      let step = errand.search.next();
+      while (!step.done && performance.now() < until) {
+        step = errand.search.next();
+      }
+      errand.waited += dt;
+      if (!step.done && errand.waited < ERRAND.patience) {
+        return null;
+      }
+      errand.search = null;
+      if (!step.done || !step.value) {
+        this.skimTo(errand.to);
+        return null;
+      }
+      errand.way = step.value;
+    }
+    const {way} = errand;
+    let goal = way[errand.next];
+    let far = Math.hypot(goal.x - position.x, goal.z - position.z);
+    const last = errand.next === way.length - 1;
+    if (far < (last ? 0.4 : ERRAND.turned)) {
+      if (last) {
+        this.errand = null;
+        return null;
+      }
+      goal = way[++errand.next];
+      far = Math.hypot(goal.x - position.x, goal.z - position.z);
+      errand.best = Infinity;
+      errand.slips = false;
+    }
+    errand.idle = far < errand.best - 0.2 ? 0 : errand.idle + dt;
+    errand.best = Math.min(errand.best, far + 0.2 * Math.sign(errand.idle));
+    if (last && far < ERRAND.close && errand.idle > 0.3) {
+      // Up against the wall of it, which is as near as they can get.
+      this.errand = null;
+      return null;
+    }
+    if (errand.idle > ERRAND.stuck) {
+      this.skimTo(errand.to);
+      return null;
+    }
+    const x = (goal.x - position.x) / far;
+    const z = (goal.z - position.z) / far;
+    if (errand.idle > ERRAND.snagged && !errand.slips) {
+      if (errand.again < ERRAND.looks) {
+        // Going fast they can swing wide, round the wrong side of something.
+        errand.again++;
+        errand.waited = errand.idle = 0;
+        errand.best = Infinity;
+        errand.next = 1;
+        errand.search = findRoute(
+          {x: position.x, y: position.y - FLY.eyeHeight, z: position.z},
+          errand.to,
+          this.walk,
+          this.rough,
+          this.open,
+        );
+        return null;
+      }
+      errand.slips = true;
+    }
+    if (errand.slips) {
+      // There is room for them all along the way: it was felt out. So it is
+      // only the corner of something, and they can be moved along past it.
+      const by = Math.min(far, ERRAND.slip * dt);
+      this.was.x += x * by;
+      this.was.z += z * by;
+      position.copy(this.was);
+    }
+    // Into a corner more slowly, the sharper it is; and gently to a stop.
+    let slow = 0;
+    const then = way[errand.next + 1];
+    if (then) {
+      const long = Math.hypot(then.x - goal.x, then.z - goal.z) || 1;
+      const same = ((then.x - goal.x) * x + (then.z - goal.z) * z) / long;
+      slow = THREE.MathUtils.clamp(1 - same, 0, 1);
+    } else {
+      slow = 1.4;
+    }
+    const pace = Math.hypot(this.velocity.x, this.velocity.z);
+    if (last && pace > SKID.from && far < pace ** 2 / (2 * SKID.brake)) {
+      // So as to come to a stop just there.
+      this.dig(x, z, pace, pace ** 2 / (2 * Math.max(1, far)));
+      this.errand = null;
+      return null;
+    }
+    // The quicker they are, the sooner they have to begin.
+    const from = ERRAND.slowFrom * Math.max(1, pace / PERSON.sprint);
+    if (last && pace > SKID.from) {
+      slow = 0;
+    }
+    const near = 1 - Math.min(1, far / from);
+    const hard = Math.max(0.15, 1 - (1 - ERRAND.slowTo) * slow * near);
+    if (this.fingers.size === 0) {
+      const off = angle(Math.atan2(-x, -z) - this.yaw);
+      this.yaw += off * (1 - Math.exp(-ERRAND.look * dt));
+    }
+    return this.course.set(x * hard, z * hard);
+  }
+  private readonly course = new THREE.Vector2();
+
+  /** Off to a place in a straight line, as low as can be. */
+  private skimTo(target: THREE.Vector3): void {
+    this.errand = null;
+    const S = ERRAND.skim;
+    const from = this.position.clone();
+    const long = Math.hypot(target.x - from.x, target.z - from.z);
+    const parts = Math.round(THREE.MathUtils.clamp(long / S.every, 4, S.parts));
+    const every = long / parts;
+    const least = new Float32Array(parts + 1);
+    for (let k = 0; k <= parts; k++) {
+      const x = from.x + ((target.x - from.x) * k) / parts;
+      const z = from.z + ((target.z - from.z) * k) / parts;
+      const ground = Math.max(
+        this.footing.ground(x, z),
+        this.footing.deck(x, z, Infinity),
+      );
+      least[k] = Math.max(
+        SKIM.low,
+        ground < 0.05 ? 0 : ground + S.land,
+        this.solids.topNear(x, z, 1.5 + every / 2) + S.roof,
+      );
+    }
+    // Up in good time for a roof, and down again after it.
+    const high = least.slice();
+    for (let k = 1; k <= parts; k++) {
+      high[k] = Math.max(high[k], high[k - 1] - S.slope * every);
+    }
+    for (let k = parts - 1; k >= 0; k--) {
+      high[k] = Math.max(high[k], high[k + 1] - S.slope * every);
+    }
+    this.skimming = {
+      from,
+      to: target.clone(),
+      long,
+      high,
+      gone: 0,
+      speed: 0,
+      most: Math.max(SKIM.speed, long / S.seconds),
+    };
+  }
+
+  /** One step of a low flight. False if there is none. */
+  private stepSkim(dt: number): boolean {
+    const s = this.skimming;
+    if (!s) {
+      return false;
+    }
+    const S = ERRAND.skim;
+    const {position, velocity} = this;
+    const parts = s.high.length - 1;
+    const high = (gone: number): number => {
+      const at = Math.min(parts, (gone / Math.max(s.long, 0.01)) * parts);
+      const k = Math.min(parts - 1, Math.floor(at));
+      return s.high[k] + (s.high[k + 1] - s.high[k]) * (at - k);
+    };
+    const left = s.long - s.gone;
+    const arrived = left < 0.05;
+    const x = (s.to.x - s.from.x) / Math.max(s.long, 0.01);
+    const z = (s.to.z - s.from.z) / Math.max(s.long, 0.01);
+    let want = high(s.gone);
+    if (arrived) {
+      // Down on to their feet, unless there is only water to stand on.
+      const under = this.under(position.x, position.z, position.y);
+      want = under <= PERSON.floats + 0.12 ? SKIM.low : under + FLY.eyeHeight;
+    }
+    // Beside a house they go straight up first, and on from over the eaves.
+    const short = Math.max(0, want - position.y);
+    const free = 1 - THREE.MathUtils.smoothstep(short, 0.3, 2);
+    const gather = s.most / S.gather;
+    s.speed = Math.min(
+      s.speed + gather * dt,
+      s.most,
+      Math.sqrt(2 * gather * Math.max(0, left)) + 0.3,
+    );
+    const go = Math.min(left, s.speed * free * dt);
+    s.speed = Math.min(s.speed, s.most * free + 1);
+    s.gone += go;
+    // Fast enough to keep up with the slope it is climbing.
+    const rise = Math.max(S.rise, s.speed * S.slope * 1.2) * dt;
+    const fall = arrived ? S.settle * dt : rise;
+    const next = arrived ? want : high(s.gone);
+    const up = THREE.MathUtils.clamp(next - position.y, -fall, rise);
+    position.set(s.from.x + x * s.gone, position.y + up, s.from.z + z * s.gone);
+    velocity.set((x * go) / dt, 0, (z * go) / dt);
+    if (!arrived) {
+      const off = angle(Math.atan2(-x, -z) - this.yaw);
+      const k = 1 - Math.exp(-ERRAND.look * dt);
+      this.yaw += off * k;
+      this.pitch += (S.pitch - this.pitch) * k;
+    } else if (Math.abs(position.y - want) < 0.02) {
+      this.skimming = null;
+      velocity.set(0, 0, 0);
+    }
+    return true;
   }
 
   /**
@@ -914,6 +1674,7 @@ export class FlyCamera {
 
   /** Swoop to a place: up and round in an arc, and down to look at it. */
   flyTo(target: THREE.Vector3): void {
+    this.stopErrand();
     const from = this.position.clone();
     const dx = target.x - from.x;
     const dz = target.z - from.z;

@@ -1089,3 +1089,36 @@ const LINK: ReadonlyArray<readonly [number, number]> = [
   [-0.018, 0.018],
   [-0.018, -0.018],
 ];
+
+/** Metres across each of the squares it is remembered in, big ones and then
+ *  small ones; and what is known of them, which is how far inland the middle
+ *  of each one is. */
+const SQUARES = [12, 3, 1].map(size => ({
+  size,
+  known: new Map<number, number>(),
+}));
+
+/** Whether a spot is out past the edge of the land. Asked many times a frame,
+ *  and thousands for a way across the town, and to find the nearest piece of
+ *  shore is to look at all of them: so that is only done close to it. */
+export function offShore(
+  shore: {inland(x: number, z: number): number},
+  x: number,
+  z: number,
+): boolean {
+  for (const {size, known} of SQUARES) {
+    const i = Math.floor(x / size);
+    const j = Math.floor(z / size);
+    const key = (i + 32768) * 65536 + j + 32768;
+    let middle = known.get(key);
+    if (middle === undefined) {
+      middle = shore.inland((i + 0.5) * size, (j + 0.5) * size);
+      known.set(key, middle);
+    }
+    // From its middle to its corner: further off than that is all one side.
+    if (Math.abs(middle) > size * 0.71) {
+      return middle < 0;
+    }
+  }
+  return shore.inland(x, z) < 0;
+}

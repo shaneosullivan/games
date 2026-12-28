@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import {CANNON} from "../config";
+import {SPLASH_GLSL, splash} from "./air";
 import {dress} from "./lit";
 
 // Smooth, shiny, made things: the boats. A shape is a row of rings,
@@ -155,7 +157,9 @@ export class Shell {
 /** `afloat` rides the water: up and down, and rolling a little. */
 export function shellMaterial(afloat: boolean): THREE.MeshStandardMaterial {
   return dress(new THREE.MeshStandardMaterial({side: THREE.DoubleSide}), {
+    uniforms: {splash},
     vertexPars: /* glsl */ `
+        ${afloat ? SPLASH_GLSL : ""}
         attribute vec3 shade;
         attribute vec3 stuff;
         varying vec3 vShade;
@@ -169,6 +173,10 @@ export function shellMaterial(afloat: boolean): THREE.MeshStandardMaterial {
           vec3 root = instanceMatrix[3].xyz;
           float roll = sin(airTime * 1.1 + root.x * 0.7) * 0.022 + sin(airTime * 0.73 + root.z) * 0.014;
           float pitch = sin(airTime * 0.9 + root.z * 0.6) * 0.012;
+          vec2 rock = rocked(root.xz);
+          roll += rock.y * ${CANNON.rock.roll.toFixed(2)} * sin(rock.x * 2.9);
+          pitch += rock.y * ${CANNON.rock.pitch.toFixed(2)} * sin(rock.x * 2.3 + 1.0);
+          transformed.y += rock.y * ${CANNON.rock.lift.toFixed(2)} * sin(rock.x * 2.6);
           transformed.z += -transformed.y * roll;
           transformed.y += position.z * roll + position.x * pitch + sin(airTime * 0.8 + root.x * 0.2 + root.z * 0.3) * 0.05;
         }`

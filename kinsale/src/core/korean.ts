@@ -48,4 +48,13 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Small: "작게",
   Medium: "보통",
   Tall: "크게",
+  "Race!": "달리기 시합!",
+  "Run again": "다시 달리기",
+  "On your marks…": "제자리에…",
+  "Get set…": "준비…",
+  "Go!": "출발!",
+  "Finished!": "도착!",
+  "New best time!": "최고 기록!",
+  Best: "최고 기록",
+  "Back on to the track!": "트랙으로 돌아가요!",
 };

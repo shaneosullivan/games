@@ -153,6 +153,7 @@ export function buildGaaGrounds(map: MapData): THREE.Group {
         at(hu, -hv, COAT),
         at(hu, hv, COAT),
         at(-hu, hv, COAT),
+        true,
       );
       for (let k = 0; k < stripes; k++) {
         const u0 = -hu + (2 * hu * k) / stripes;

@@ -3,7 +3,9 @@ import {ROADS, STAIR} from "../config";
 import {MeshBuilder, Paint, UP} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {decks} from "./decks";
 import {Grid, MapData, ROAD, heightAt} from "./mapData";
+import {isStonySteps} from "./stonySteps";
 import type {Streets} from "./streets";
 
 // Flights of steps. Half the streets of the town run along the hill, and
@@ -28,6 +30,9 @@ export function buildSteps(map: MapData, streets: Streets): THREE.Group {
       x: roads.coords[(s + k) * 2],
       z: roads.coords[(s + k) * 2 + 1],
     }));
+    if (isStonySteps(line[0].x, line[0].z)) {
+      continue;
+    }
     stair(b, map.ground, line, ROADS.widths[ROAD.steps] / 2, true, (x, z) => {
       const spot = streets.at(x, z);
       return spot !== null && spot.d < spot.pave;
@@ -125,14 +130,14 @@ export function stair(
     for (let c = start; c < Math.min(k, run.length - 1); c += 4) {
       const e = run[c];
       const f = run[Math.min(c + 4, k, run.length - 1)];
-      b.quad(
+      const top = [
         v(e, -half, y),
         v(f, -half, y),
         v(f, half, y),
         v(e, half, y),
-        UP,
-        tread,
-      );
+      ] as const;
+      b.quad(...top, UP, tread);
+      decks.quad(...top);
       for (const o of [-1, 1]) {
         const low = (s: Spot & {nx: number; nz: number}): number =>
           heightAt(ground, s.x + s.nx * half * o, s.z + s.nz * half * o) - 0.4;

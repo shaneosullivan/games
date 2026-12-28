@@ -1154,10 +1154,10 @@ export function buildBuildings(
   streets: Streets,
   quality: Quality,
 ): Buildings {
-  const b = new MeshBuilder({cell: 260});
+  const b = new MeshBuilder({cell: 260, low: false});
   /** The small parts, kept apart so they can be left out from far away. */
-  const fine = new MeshBuilder({cell: 80, roofs: false});
-  b.edges = new MeshBuilder({cell: 120, roofs: false});
+  const fine = new MeshBuilder({cell: 80, roofs: false, low: false});
+  b.edges = new MeshBuilder({cell: 120, roofs: false, low: false});
   if (quality.trimmed > 0) {
     fine.only = b.edges.only = (x, z) => townness(x, z) >= quality.trimmed;
   }

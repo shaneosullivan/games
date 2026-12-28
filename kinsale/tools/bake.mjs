@@ -16,13 +16,16 @@ import {
   writeFileSync,
 } from "node:fs";
 import {tmpdir} from "node:os";
-import {join, relative, resolve, sep} from "node:path";
+import {join, resolve} from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {build} from "esbuild";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const MAP = join(ROOT, "src/assets/kinsale-map.bin");
 const TOWN = join(ROOT, "src/assets/kinsale-town.bin");
+// What the town was made from. Not kept in the town itself, or git would store
+// a megabyte and a half again each time only this had changed.
+const MADE = join(ROOT, "src/assets/kinsale-town.made");
 
 /** The code that does it as one script, and every file that is in that. */
 async function script() {
@@ -31,6 +34,9 @@ async function script() {
     entryPoints: ["src/bake.ts"],
     bundle: true,
     write: false,
+    // So that a comment, or a number that only the rest of the game uses, does
+    // not count as a change: what is left is only what shapes the town.
+    minify: true,
     metafile: true,
     platform: "node",
     format: "esm",
@@ -44,29 +50,25 @@ async function script() {
   return {code: outputFiles[0].text, files: [...files, MAP]};
 }
 
-function fingerprint(files) {
+function fingerprint(code) {
   const hash = createHash("sha256");
-  for (const f of files) {
-    hash.update(relative(ROOT, f).split(sep).join("/"));
-    hash.update(readFileSync(f));
-  }
+  hash.update(code);
+  hash.update(readFileSync(MAP));
   return hash.digest("hex").slice(0, 16);
 }
 
 /** What the file there now was made from, or null. */
 function madeFrom() {
-  if (!existsSync(TOWN)) {
+  if (!existsSync(TOWN) || !existsSync(MADE)) {
     return null;
   }
-  // Near the front, in the notes: see `packTown`.
-  const start = readFileSync(TOWN).subarray(0, 4096).toString("latin1");
-  return /"made":"([0-9a-f]+)"/.exec(start)?.[1] ?? null;
+  return readFileSync(MADE, "utf8").trim();
 }
 
 /** Makes the file if it is out of date. Says what it depends on. */
 export async function bakeTown({force = false} = {}) {
   const {code, files} = await script();
-  const made = fingerprint(files);
+  const made = fingerprint(code);
   if (!force && madeFrom() === made) {
     return {files, wrote: false};
   }
@@ -81,10 +83,14 @@ export async function bakeTown({force = false} = {}) {
       map.byteOffset,
       map.byteOffset + map.length,
     );
-    const town = bake(buffer, made);
-    writeFileSync(TOWN, town);
+    const town = bake(buffer);
+    const same = existsSync(TOWN) && readFileSync(TOWN).equals(town);
+    if (!same) {
+      writeFileSync(TOWN, town);
+    }
+    writeFileSync(MADE, `${made}\n`);
     console.log(
-      `baked      kinsale-town.bin in ${((Date.now() - began) / 1000).toFixed(1)}s`,
+      `baked      kinsale-town.bin ${same ? "comes out the same" : "changed"}, in ${((Date.now() - began) / 1000).toFixed(1)}s`,
     );
   } finally {
     rmSync(dir, {recursive: true, force: true});

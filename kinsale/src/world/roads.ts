@@ -48,7 +48,10 @@ export function buildRoads(
       if (k > 0) {
         const prev = line[line.length - 1];
         const len = Math.hypot(x - prev.x, z - prev.z);
-        const pieces = Math.max(1, Math.ceil(len / ROADS.step));
+        const pieces = Math.max(
+          1,
+          Math.ceil(len / (graded || bridge ? ROADS.step : ROADS.pathStep)),
+        );
         for (let s = 1; s <= pieces; s++) {
           line.push({
             x: prev.x + ((x - prev.x) * s) / pieces,
@@ -112,6 +115,15 @@ export function buildRoads(
         left.push(new THREE.Vector3(lx, y, lz));
         right.push(new THREE.Vector3(rx, y, rz));
         centre.push(new THREE.Vector3(p.x, y, p.z));
+      } else if (!graded) {
+        // A footpath lies on the hill as it finds it, tipped to one side if
+        // the hill is. Made level across like a road, the low side of it was
+        // over a metre up in the air.
+        const on = (x: number, z: number): THREE.Vector3 =>
+          new THREE.Vector3(x, heightAt(ground, x, z) + lift, z);
+        left.push(on(lx, lz));
+        right.push(on(rx, rz));
+        centre.push(on(p.x, p.z));
       } else {
         // Level from kerb to kerb, at the height the ground beside it was
         // graded to. The ground was only moved at its own 10 m posts, so it
@@ -119,7 +131,7 @@ export function buildRoads(
         // goes over that rather than under it.
         const y =
           Math.max(
-            graded ? heightAt(smooth, p.x, p.z) : -Infinity,
+            heightAt(smooth, p.x, p.z),
             heightAt(ground, lx, lz),
             heightAt(ground, rx, rz),
             heightAt(ground, p.x, p.z),
@@ -129,7 +141,7 @@ export function buildRoads(
         centre.push(new THREE.Vector3(p.x, y, p.z));
       }
     }
-    if (!bridge) {
+    if (!bridge && graded) {
       // What is left is the odd step where the ground won. Run a hand along
       // the road to take those out; it only ever lifts, never buries.
       for (let again = 0; again < ROADS.easePasses; again++) {
@@ -159,6 +171,10 @@ export function buildRoads(
       }
       if (bridge) {
         decks.quad(left[k], left[k + 1], right[k + 1], right[k]);
+      } else {
+        // As it is drawn, or they are up to their ankles in it.
+        decks.quad(left[k], left[k + 1], centre[k + 1], centre[k]);
+        decks.quad(centre[k], centre[k + 1], right[k + 1], right[k]);
       }
       b.quad(left[k], left[k + 1], centre[k + 1], centre[k], up, color);
       b.quad(centre[k], centre[k + 1], right[k + 1], right[k], up, color);

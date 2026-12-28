@@ -311,6 +311,9 @@ export const SHARPNESS = {
 };
 
 export const GROUND = {
+  /** Which of the ground is hard is kept in this many squares each way, at
+   *  most: three metres each, and half a megabyte. A power of two. */
+  hardKept: 2048,
   /** Sea bed deeper than this everywhere is never seen through the water,
    *  metres. */
   unseenBelow: -5.5,
@@ -671,6 +674,8 @@ export const ROADS = {
    *  every 10 m, and a road that only touched it at the map's own points
    *  would cut through every rise in between. */
   step: 3.5,
+  /** The same for a footpath, which lies on the ground just as it is. */
+  pathStep: 1.2,
   /** Height of a bridge deck over the water at its middle, metres, and the
    *  least it clears the tide anywhere. */
   bridgeRise: 2.5,
@@ -926,6 +931,10 @@ export const STREETS = {
   longestKerb: 40,
   kerbColor: 0xb4b0a6,
   bankColor: 0x5d5a45,
+  /** Where the ground is higher than the pavement by less than this, metres,
+   *  there is an edging of stone between them, and not a bank of earth. */
+  edging: 0.7,
+  edgeColor: 0xc4beb2,
 };
 
 export const STREET = {
@@ -958,6 +967,201 @@ export const STAIR = {
   railIn: 0.1,
   postEvery: 1.76,
   steel: 0x9aa2a6,
+};
+
+/** Emmet Place, from the Stony Steps to the pier: world/emmetPlace.ts. Fronts
+ *  are given by their left and right ends, for somebody looking at them, and
+ *  are where the map has them. */
+export const EMMET = {
+  moloney: {
+    left: [-7.7, 62.7] as const,
+    right: [-11.1, 67.1] as const,
+    /** How far back it goes down the lane. */
+    deep: 7.26,
+    pierLeft: [7.2, 67.2] as const,
+    pierRight: [-5.2, 57.6] as const,
+    /** How much of the front on the pier road is the tall corner. */
+    tower: 5,
+    wall: 0xb4b9bf,
+    green: 0x1f9a57,
+  },
+  shed: {
+    left: [2.4, 61.7] as const,
+    right: [-4.3, 56.4] as const,
+    deep: 1.4,
+  },
+  fatFace: {
+    left: [-13.4, 70.4] as const,
+    right: [-24.8, 82.4] as const,
+    deep: 14,
+    /** How much of the front is the end of the taller house, on the corner
+     *  of Main Street, and from where to where the shopfront is. */
+    gable: 5.4,
+    shop: [1.35, 10] as const,
+    /** The middle of the electricity cabinet by the lane. */
+    cabinet: 0.4,
+    wall: 0xe4e4e2,
+  },
+  bank: {
+    left: [-34.9, 72.2] as const,
+    right: [-27.1, 63.2] as const,
+    deep: 16.8,
+    /** The part set back at the side, how far it sticks out; and how far the
+     *  floor is over the pavement. */
+    wing: 2.5,
+    up: 0.3,
+    slates: 0x3c4249,
+    blue: 0x1b3f7a,
+    flags: 0xc9c4b8,
+    /** Paving between its side and the pavement of Main Street: from and to
+     *  how far back, in pieces how long, and how wide at the most. */
+    apron: {start: -2.4, end: 16.8, every: 0.8, reach: 4.6},
+    /** The gate to its yard, the end of that, and the end of the fence. */
+    fence: [
+      [-27, 63],
+      [-25.4, 61.1],
+      [-23.2, 58.3],
+    ] as ReadonlyArray<readonly [number, number]>,
+  },
+  health: {
+    ranges: [
+      [[-22.4, 57.3], [-17.9, 51.2], 10.4, 2.75],
+      [[-19.7, 49.9], [-15.9, 44.8], 8.2, 2.95],
+    ] as ReadonlyArray<
+      readonly [
+        readonly [number, number],
+        readonly [number, number],
+        number,
+        number,
+      ]
+    >,
+    slots: [0.34, 0.68],
+    wall: 0x9cbdee,
+    band: 0x4462b4,
+  },
+  /** The brick lane beside the pharmacy, and the yard it opens into: down one
+   *  side of it and down the other, how many pieces it is laid in that way and
+   *  across, and how far it is over the ground. */
+  lane: {
+    left: [
+      [-12.1, 66.3],
+      [-11.1, 67.1],
+      [-5.4, 71.6],
+      [-2.9, 68.7],
+      [2.7, 72.9],
+      [7.5, 76.7],
+    ] as ReadonlyArray<readonly [number, number]>,
+    right: [
+      [-14.3, 69.5],
+      [-13.4, 70.4],
+      [-8.7, 74.8],
+      [-11.6, 78.2],
+      [-6.3, 83.2],
+      [1, 83.1],
+    ] as ReadonlyArray<readonly [number, number]>,
+    step: [24, 6] as const,
+    over: 0.05,
+    colour: 0x857468,
+  },
+};
+
+/** The Stony Steps, up from Main Street: world/stonySteps.ts. The ends are the
+ *  map's; everything else is metres along from the first of them, and to the
+ *  right of somebody going up. */
+export const STONY_STEPS = {
+  foot: [-38.8, 80.7] as const,
+  head: [-63.8, 111.7] as const,
+  /** The first step is flush with the fronts of the houses, and the last is
+   *  where the hill has come up to meet them. */
+  from: 0.75,
+  to: 25.8,
+  /** The walls of the houses on both sides, which are not square to it; and
+   *  over the yard behind the first, the wall below. */
+  left: [
+    [0, -0.72],
+    [6.5, -0.72],
+    [28, -0.92],
+  ] as const,
+  right: [
+    [0, 1.62],
+    [7, 1.66],
+    [17, 1.15],
+    [24, 0.72],
+    [28, 0.66],
+  ] as const,
+  landing: 1.1,
+  /** The painting is laid out for somebody looking up from here: across the
+   *  street, in the middle, and so far above the pavement. */
+  seen: {s: -6, o: 0.45, high: 1.9},
+  wall: {from: 6.4, to: 28, tall: 1.15, thick: 0.35, piece: 1.2},
+  stone: 0x8a8272,
+  /** What it says, from the top down: how many steps each word is over, the
+   *  colour of them, and of the letters, and of the rail beside them. */
+  bands: [
+    {steps: 4, color: 0x17405c, ink: 0xc9d3d6, rail: 0xc56a86, words: ["WELL"]},
+    {
+      steps: 4,
+      color: 0x1f9a86,
+      ink: 0x10262c,
+      rail: 0xe2574c,
+      words: ["BEHAVED"],
+    },
+    {
+      steps: 5,
+      color: 0xd5386e,
+      ink: 0xf3c3d2,
+      rail: 0xf0c530,
+      words: ["WOMEN"],
+      serif: true,
+    },
+    {
+      steps: 7,
+      color: 0xe8b62a,
+      ink: 0x23242a,
+      rail: 0x9ad0e6,
+      words: ["SELDOM", "MAKE"],
+    },
+    {
+      steps: 9,
+      color: 0x5d1d35,
+      ink: 0xe6dcd8,
+      rail: 0x3f86bd,
+      words: ["HISTORY"],
+      serif: true,
+    },
+  ] as ReadonlyArray<{
+    steps: number;
+    color: number;
+    ink: number;
+    rail: number;
+    words: ReadonlyArray<string>;
+    serif?: boolean;
+  }>,
+  lower: {
+    count: 17,
+    tread: 0.36,
+    sea: 0x14435f,
+    wave: 0x1d5c7d,
+    dark: 0x101a22,
+    board: 0x2a9c7c,
+    /** Which step down each is on, where it starts and how wide it is, as
+     *  shares of the width. */
+    words: [
+      ["PIRATE", 0, 0.05, 0.4],
+      ["ANNE", 0, 0.6, 0.32],
+      ["BONNY", 1, 0.58, 0.38],
+      ["BORN", 3, 0.06, 0.3],
+      ["IN", 4, 0.12, 0.14],
+      ["KINSALE", 5, 0.03, 0.46],
+      ["C.1700", 14, 0.05, 0.36],
+    ] as ReadonlyArray<readonly [string, number, number, number]>,
+  },
+  rail: {high: 0.95, blue: 0x3f86bd, first: 7},
+  /** On which step, and from where to where across it. */
+  hoops: [
+    [4, 0.03, 0.45],
+    [1, 0.53, 0.96],
+  ] as ReadonlyArray<readonly [number, number, number]>,
 };
 
 /** The south side of Chairman's Lane: world/chairmansLane.ts. Each house runs
@@ -4242,6 +4446,10 @@ export const GREEN = {
   crowns: [0x3d6b2c, 0x4a7a33, 0x355f2a, 0x56853a, 0x2f5a2b, 0x4f7d3a],
   conifer: 0x2c4f33,
   trunk: 0x5d4a37,
+  /** How far the trunk of a full-grown tree comes out at the foot of it, and
+   *  a bush of size 1, metres: for going round them. */
+  trunkThick: 0.5,
+  bushThick: 1.7,
 };
 
 /**
@@ -4812,6 +5020,15 @@ export const PERSON = {
   sprint: 13,
   sprintLean: 0.46,
   sprintUp: 2.4,
+  /** The longer they sprint the quicker they get, up to this, metres a second,
+   *  after so many seconds of it; and they lose it again this many times as
+   *  quickly. From this share of the way the wind streaks past them. */
+  fastest: 25,
+  builds: 6,
+  loses: 3,
+  windFrom: 0.6,
+  /** The view is this much wider at the very fastest, degrees. */
+  paceWider: 9,
   /** Faster than this they run rather than walk. */
   walk: 2.6,
   swim: 4.5,
@@ -4834,6 +5051,10 @@ export const PERSON = {
   /** How far they lean over to fly, and at what speed that is all the way. */
   prone: 1.25,
   proneAt: 16,
+  /** Flying, they lean into a turn: so many radians for each radian a second
+   *  they turn, and never more than this; how quickly it comes and goes; and
+   *  the speeds, metres a second, at which it starts and is all there. */
+  bank: {each: 0.35, most: 0.45, ease: 5, from: 2, full: 11},
   /** How tall each choice is, against the middle one. */
   heights: [0.86, 1, 1.12] as const,
   /** Their shadow: pixels each way, metres from the middle of them to its
@@ -4865,8 +5086,8 @@ export const DIVE = {
   ready: 0.22,
   kneel: 0.95,
   stuck: 0.7,
-  /** Into the water they go down this far, and are this long coming up. */
-  plunge: 1.5,
+  /** Into the water, they are this long coming up. How far they go down is
+   *  how deep a hollow they make: CANNON.hollow. */
   under: 0.9,
   /** The jolt the camera gets, metres. */
   jolt: 0.16,
@@ -4887,6 +5108,10 @@ export const DIVE = {
     stretch: 0.05,
     strength: 0.5,
     bright: 2.2,
+    /** Running, they are in a box this many times the size, close round them;
+     *  and each is so many times as long, for its speed. */
+    near: 0.42,
+    longer: 2.2,
   },
   puff: {
     clouds: 90,
@@ -4960,6 +5185,306 @@ export const TREMOR = {
   bang: 0.35,
 };
 
+/** Going over a wall that they run at, and back down on to the ground. */
+export const HOP = {
+  /** What counts as one: this much to this much over the ground, metres,
+   *  starting no higher up than this, and no shorter than this. Lower than
+   *  that is a kerb, which they step up. */
+  least: 0.35,
+  most: 3.6,
+  under: 1.2,
+  short: 0.3,
+  /** Their feet clear the top by this much. */
+  clear: 0.18,
+  /** How fast they come down, faster every second: brisker than falling off
+   *  something, so that it is over quickly. */
+  gravity: 24,
+  /** How far ahead they see one coming, in seconds and at most in metres; and
+   *  the least time they take to get up over it, seconds. */
+  sees: 0.6,
+  furthest: 10,
+  soonest: 0.1,
+  /** Finding a way somewhere, one seems this many metres further: they go by
+   *  the gate if it is handy, and over the wall if it is not. */
+  toll: 7,
+};
+
+/** Digging their heels in at the end of a long sprint: core/flyCamera.ts for
+ *  how they stop, person/person.ts for how they look, play/skid.ts for what
+ *  flies up. */
+export const SKID = {
+  /** Any slower than this, metres a second, and they only stop. */
+  from: 17,
+  /** How quickly they stop, metres a second every second: from the very
+   *  fastest it is about ten metres. */
+  brake: 27,
+  /** Stood like that for a moment once they have, seconds; and this soon the
+   *  stick will take them out of it. */
+  rest: 0.7,
+  least: 0.25,
+  /** How far they are turned side on to it, radians; and how quickly they get
+   *  down into it and up again. */
+  turn: 0.45,
+  into: 16,
+  out: 5,
+  /** The camera drops to look up at them, this much, radians, and comes in
+   *  to this share of the way; and how quickly. */
+  camera: {pitch: 0.17, off: 0.8, ease: 5},
+  /** Things thrown up each second at `full` speed, and puffs of dust with
+   *  them; how big they are, metres; and the share of that kicked up behind
+   *  somebody who is only running. */
+  bits: 620,
+  puffs: 110,
+  full: 18,
+  size: {
+    stones: [0.01, 0.03],
+    grass: [0.012, 0.03],
+    sand: [0.008, 0.026],
+    water: [0.006, 0.018],
+  } as const,
+  thick: 0.26,
+  behind: 0.07,
+  stones: [0x6f685c, 0xa79c89],
+  /** Darker than the beach it comes off, as damp sand from under the top is:
+   *  or it cannot be seen against it. */
+  sand: [0x8f7446, 0xb99a63],
+  sandCloud: 0xb79c6c,
+};
+/** Going to a place that was double-tapped from the ground: at a sprint if
+ *  there is a way by land, and otherwise flying low. The way is found in
+ *  core/route.ts and gone along in core/flyCamera.ts. */
+export const ERRAND = {
+  /** The way there is felt out in squares this big, metres. In a narrow lane
+   *  the middle of one may be too near a wall, so it is moved over by up to
+   *  `aside`. Two next to each other are never as far apart as this, or there
+   *  is a wall between them, and halfway from one to the other is looked at
+   *  too, for this much room; and a straight line may brush one by so much. */
+  cell: 1,
+  aside: 0.5,
+  widest: 1.63,
+  between: 0.35,
+  brush: 0.12,
+  /** The steepest they will run up or down, metres a metre. */
+  steepest: 0.9,
+  /** How far round is too far: this many times as far as it is straight there,
+   *  and so many metres more. The other side of the harbour can be reached by
+   *  land, by the bridge, but it is eight kilometres. */
+  detour: 2.6,
+  detourMore: 150,
+  /** Grass seems this much further than road, so that they keep to the
+   *  streets if there is one. */
+  grass: 1.5,
+  /** And a bush this much further than that, so that they only push through a
+   *  hedge if there is no way round. They go round every tree and post, by
+   *  this much, metres. */
+  bush: 6,
+  stem: 0.45,
+  /** How much it favours squares nearer to the place. At 1 it finds the very
+   *  shortest way and takes for ever; more is quicker and less exact. */
+  eager: 1.8,
+  /** Squares it will look at from each end before giving up; milliseconds of
+   *  each frame spent on it, and once it is seen to be a long one; and seconds
+   *  a child will wait for it, before they fly there after all. */
+  most: 120000,
+  slice: 7,
+  sliceLong: 13,
+  patience: 3,
+  /** How far along the way it looks for a straight line, in squares. */
+  sight: 45,
+  /** Clear of walls by this much, metres; it is what they are kept off by. */
+  clear: 0.62,
+  /** Tapping a wall is asking for the foot of it: so far off, at most. */
+  near: 7,
+  /** Within this of a corner they have turned it; they slow for a sharp one
+   *  from this far off, to this share of their speed. */
+  turned: 1.1,
+  /** Not getting any nearer, this close to the place is there. */
+  close: 1.8,
+  slowFrom: 5,
+  slowTo: 0.55,
+  /** Quicker to answer than to the stick, to stay on the line of it. */
+  response: 12,
+  /** The camera comes round behind them this quickly. */
+  look: 2.2,
+  /** The camera, while they run by themselves: how many times as far back. */
+  back: 1.45,
+  /** Held up by the corner of a wall for so long, seconds, they look for the
+   *  way again from there; and the third time are moved past it at this rate,
+   *  metres a second. */
+  snagged: 0.35,
+  looks: 2,
+  slip: 4,
+  /** If they have got nowhere for this long, seconds, they fly after all. */
+  stuck: 1.5,
+  /** Flying there low: metres their eyes are over land, over a roof, and
+   *  over water as in SKIM. It never takes much more than so many seconds. */
+  skim: {
+    land: 2.6,
+    roof: 3.2,
+    seconds: 9,
+    /** Seconds to get up to speed; the slope they climb and drop at, metres
+     *  a metre; and how fast they go straight up and down, metres a second. */
+    gather: 1.1,
+    slope: 0.6,
+    rise: 16,
+    settle: 7,
+    /** How often the way is looked at, metres, and at most how many times. */
+    every: 3,
+    parts: 900,
+    /** The camera: how many times as far back, how far it looks down, and how
+     *  quickly it gets there. */
+    back: 2.7,
+    pitch: -0.24,
+    ease: 1.6,
+  },
+};
+/** Flying low over the water: core/flyCamera.ts for how, play/spray.ts for the
+ *  wake and the spray. */
+export const SKIM = {
+  /** The height of their eyes, metres, at which one hand trails in it. The down
+   *  button brings them to this and no lower while they are going along, or a
+   *  child would be forever falling in; stopped, it lets them down into it. */
+  low: 1.5,
+  /** From this high it is not skimming at all. */
+  high: 5,
+  /** Slower than this it is not, and by this it is; and how fast it takes them,
+   *  metres a second. Nearly twice as fast as flying as low over the land. */
+  slow: 5,
+  quick: 11,
+  speed: 27,
+  /** How quickly it begins and ends, and how fast they are lifted to it. */
+  ease: 2.5,
+  rise: 4,
+  /** Drops thrown up each second, and puffs of mist. */
+  drops: 300,
+  mist: 40,
+  wake: {
+    /** A point of it is kept this often, metres, and this many of them. */
+    every: 1.3,
+    points: 72,
+    /** How long it lasts, seconds; how wide it starts, metres each side, and
+     *  how much wider it is every second, up to so many. */
+    lasts: 5,
+    wide: 0.16,
+    spread: 1.7,
+    widest: 5.5,
+  },
+};
+
+/** Into the water with their knees up: off a pier, or out of a dive. */
+export const CANNON = {
+  /** Running off an edge this far above the water, metres, at this speed or
+   *  more, they take a leap, this many metres a second up. */
+  from: 1.5,
+  run: 3,
+  hop: 5.5,
+  /** Out of a dive they tuck up this long before the water, seconds; and any
+   *  fall faster than this ends in a splash, metres a second. */
+  ready: 0.42,
+  least: 7,
+  /** The splash: how big from the slowest fall and from the fastest, and which
+   *  that is. */
+  power: [1.05, 1.9] as const,
+  fastest: 75,
+  drops: 380,
+  mist: 20,
+  /** The camera draws back to see it, to this many times as far off, and is
+   *  back where it was after so many seconds. */
+  off: 2.1,
+  seen: 2.4,
+  /** The ring that goes out: how fast, metres a second; how far apart its waves
+   *  are; how far it gets before it is a third of what it was; how steep; and
+   *  how long the froth lies in the middle, seconds. */
+  ring: {speed: 11, apart: 3.4, far: 38, steep: 0.42, froth: 5},
+  /** The hollow they make, which follows them down: how deep it is for the
+   *  least splash and how much more for each unit of a bigger one; how wide,
+   *  the same way; and how long it is open, seconds. It closes up into a
+   *  spout, so high for each unit, that is as long again coming and going.
+   *  Only the water this near is anything but flat, metres, and only for so
+   *  long. */
+  hollow: {
+    deep: [0.3, 1.25] as const,
+    wide: [0.7, 0.42] as const,
+    open: 0.85,
+    spout: 0.75,
+    lip: 0.42,
+    reach: 13,
+    lasts: 4.5,
+  },
+  /** What it does to a boat: how far it rolls, radians, tips end to end, and
+   *  goes up and down, metres; and how quickly it settles. */
+  rock: {roll: 0.24, pitch: 0.09, lift: 0.3, stops: 0.32},
+};
+
+/** Clouds that puff apart when they are flown into: play/burst.ts. */
+export const BURST = {
+  /** How many holes there can be at once; it is asked of every step of every
+   *  line of sight through a cloud. */
+  holes: 3,
+  /** How wide the hole gets, metres, how quickly, and how long before it has
+   *  filled in again: seconds open, and seconds closing. */
+  wide: 330,
+  quick: 1.5,
+  open: 14,
+  close: 12,
+  /** How thick a cloud must be to count as being in one, 0 to 1. */
+  thick: 0.22,
+  puffs: 30,
+};
+
+/** Wet through, from the harbour or from a cloud. */
+export const DRIP = {
+  /** Seconds until they are dry, drops a second at first, and how much darker
+   *  and shinier wet clothes are. */
+  dries: 8,
+  drops: 34,
+  dark: 0.7,
+  shine: 0.28,
+};
+
+/** Seagulls: play/gulls.ts. */
+export const GULLS = {
+  /** So many little crowds, of so many. */
+  groups: 6,
+  each: 5,
+  /** They turn up on a roof or a pier this far off, metres, and are moved on
+   *  to another once they are further than `lost`. */
+  near: 45,
+  far: 115,
+  lost: 230,
+  /** What sends them up: somebody passing this close, somebody landing, a
+   *  cannonball, or a starting gun. Metres. */
+  shy: 9,
+  landing: 28,
+  splash: 55,
+  gun: 90,
+  /** How many fly along with you, for how long, seconds, and the speed at which
+   *  they give up, metres a second. */
+  along: 7,
+  stay: [16, 34] as const,
+  fastest: 70,
+  /** Their own speed, metres a second, and beats a second. */
+  speed: 13,
+  beat: 2.9,
+  /** Across the wings, metres. A herring gull's is 1.4. */
+  span: 1.5,
+};
+
+/** Once round the school's running track, against the clock: play/race.ts. */
+export const RACE = {
+  /** Seconds from the button to "marks", from that to "set", and from that to
+   *  the gun: between these two, so that it cannot be guessed. */
+  marks: 0.7,
+  set: 1.5,
+  gun: [1, 1.9] as const,
+  /** Cutting a corner by more than this, metres, does not count; and this long
+   *  without getting any further, seconds, is giving up. */
+  skip: 9,
+  patience: 9,
+  /** How long the time is left up afterwards, seconds. */
+  shows: 9,
+};
+
 /** How the camera follows them. */
 export const FOLLOW = {
   /** Metres behind their eyes and above, which leaves the middle of the
@@ -4974,8 +5499,10 @@ export const FOLLOW = {
   hide: 1.1,
   /** Steps are taken by the person at once and by the camera at this rate. */
   smooth: 10,
-  /** Never lower than this above the ground. */
+  /** Never lower than this above the ground; nor the far side of a step up in
+   *  it as big as this. */
   floor: 0.4,
+  ledge: 1.2,
   /** Coming round behind them as they go: radians a second for each radian it
    *  is out by, and at the most; and how gently that starts and stops. All
    *  the way from in front of them takes about two seconds. A stick turned

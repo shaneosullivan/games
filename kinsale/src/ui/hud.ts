@@ -52,6 +52,11 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
   .k-hud .k-places button, .k-hud .k-toggle svg { transition: none !important; }
 }
+/* The switch all the games have, beside the settings. */
+.k-sound { position: absolute; width: 52px; height: 52px;
+  top: max(12px, env(safe-area-inset-top));
+  right: calc(max(12px, env(safe-area-inset-right)) + 64px);
+  -webkit-tap-highlight-color: transparent; }
 .k-hud button:active, .k-hud button.held { background: rgba(255,255,255,0.35); }
 .k-lift { position: absolute; right: max(18px, env(safe-area-inset-right));
   bottom: max(26px, env(safe-area-inset-bottom)); display: flex;

@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import {VIEW, WATER} from "../config";
-import {SKY_GLSL, air} from "../render/air";
+import {CANNON, VIEW, WATER} from "../config";
+import {HOLLOW_GLSL, SKY_GLSL, air, splash} from "../render/air";
 import {rng} from "../render/builder";
 import {Grid} from "./mapData";
 import {SHORE_GLSL} from "./shore";
@@ -68,8 +68,11 @@ export function buildWater(
   });
   const {sunDir, sunColor, zenith, horizon, skyPower, time} = air;
   const project = new THREE.Matrix4();
-  const material = new THREE.ShaderMaterial({
+  /** The sea; or the round piece of it that is let in where somebody has just
+   *  gone in, cut fine enough to bend. */
+  const surface = (bends: boolean): THREE.ShaderMaterialParameters => ({
     transparent: true,
+    defines: bends ? {BENDS: ""} : {},
     uniforms: {
       sunDir,
       sunColor,
@@ -79,6 +82,7 @@ export function buildWater(
       time,
       mirror: {value: target.texture},
       ripples: {value: ripples()},
+      splash,
       groundHeights: {value: heights},
       shoreEdge: {value: shoreEdge},
       project: {value: project},
@@ -89,10 +93,23 @@ export function buildWater(
       uniform mat4 project;
       varying vec4 inMirror;
       varying vec3 spot;
+      varying vec2 slope;
+      uniform vec4 splash;
+      ${HOLLOW_GLSL}
       void main() {
-        vec4 w = modelMatrix * vec4(position, 1.0);
+        slope = vec2(0.0);
+        #ifdef BENDS
+          vec4 w = vec4(position.x + splash.x, 0.0, position.z + splash.y, 1.0);
+          inMirror = project * w;
+          float r = length(position.xz);
+          w.y = hollowHeight(r);
+          float rise = (hollowHeight(r + 0.04) - hollowHeight(max(0.0, r - 0.04))) / 0.08;
+          slope = position.xz / max(r, 0.05) * clamp(rise, -2.5, 2.5);
+        #else
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          inMirror = project * w;
+        #endif
         spot = w.xyz;
-        inMirror = project * w;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
@@ -100,10 +117,12 @@ export function buildWater(
       uniform sampler2D mirror;
       uniform sampler2D ripples;
       uniform float time;
+      uniform vec4 splash;
       uniform vec3 deep;
       uniform vec3 shallow;
       varying vec4 inMirror;
       varying vec3 spot;
+      varying vec2 slope;
       ${SKY_GLSL}
       ${GROUND_GLSL(ground)}
       ${SHORE_GLSL(ground)}
@@ -111,6 +130,14 @@ export function buildWater(
         return texture2D(ripples, p / size + going * time).rg * 2.0 - 1.0;
       }
       void main() {
+        // Each leaves a gap that the other fills.
+        bool inside = splash.z < ${CANNON.hollow.lasts.toFixed(1)}
+          && distance(spot.xz, splash.xy) < ${(CANNON.hollow.reach * 0.98).toFixed(2)};
+        #ifdef BENDS
+          if (!inside) discard;
+        #else
+          if (inside) discard;
+        #endif
         vec3 toEye = cameraPosition - spot;
         float dist = length(toEye);
         toEye /= dist;
@@ -135,6 +162,25 @@ export function buildWater(
         float gust = 0.45 + 0.75 * smoothstep(-0.35, 0.5, lean(spot.xz, 460.0, vec2(0.0016, 0.001)).x);
         n *= ${WATER.roughness.toFixed(2)} * gust;
         n *= mix(0.35, 1.0, smoothstep(0.0, 1.6, depth));
+        // Rings going out from a splash, and the froth it leaves.
+        float foam = 0.0;
+        if (splash.z < 14.0) {
+          vec2 off = spot.xz - splash.xy;
+          float r = length(off);
+          float behind = splash.z * ${CANNON.ring.speed.toFixed(1)} - r;
+          float ring = splash.w * exp(-r / ${CANNON.ring.far.toFixed(1)}) * smoothstep(0.0, 1.5, behind) * exp(-max(behind, 0.0) * 0.07 - splash.z * 0.12);
+          float turn = behind * ${(6.2832 / CANNON.ring.apart).toFixed(3)};
+          // Its waves stay in sight from high up, where the rest have gone.
+          n += off / max(r, 0.5) * cos(turn) * ring * ${CANNON.ring.steep.toFixed(2)} * smoothstep(0.0, 2.0, r);
+          float lumpy = lean(spot.xz, 5.3, vec2(0.02, 0.013)).x * 0.5 + lean(spot.zx, 1.7, vec2(-0.03, 0.02)).y * 0.5;
+          // Smaller holes in it, and more of them as it breaks up.
+          float lace = lean(spot.xz, 0.83, vec2(0.02, -0.03)).x + lean(spot.zx, 0.37, vec2(-0.02, 0.03)).y;
+          lumpy += lace * (0.17 + 0.07 * splash.z);
+          float wide = splash.w * (1.6 + 2.4 * sqrt(splash.z));
+          foam = smoothstep(wide, wide * 0.5, r + lumpy * 1.8) * smoothstep(0.05, 0.75, lumpy + 0.5 - 0.12 * splash.z - splash.z * ${(1.5 / CANNON.ring.froth).toFixed(3)});
+          foam = max(foam, 0.6 * smoothstep(0.75, 1.0, sin(turn)) * smoothstep(0.35, 0.9, ring) * smoothstep(-0.3, 0.3, lumpy));
+        }
+        n -= slope;
         vec3 up = normalize(vec3(n.x, 1.0, n.y));
 
         float facing = max(dot(up, toEye), 0.0);
@@ -157,6 +203,9 @@ export function buildWater(
         vec3 h = normalize(toEye + sunDir);
         float tight = mix(1400.0, 260.0, smoothstep(0.0, 900.0, dist));
         float glint = pow(max(dot(up, h), 0.0), tight) * tight * 0.035;
+        // Smooth curved sides would each throw back a whole sun: broken water
+        // has hundreds of small ones instead, and froth has none.
+        glint *= (1.0 - 0.9 * smoothstep(0.02, 0.2, length(slope))) * (1.0 - min(foam * 1.5, 1.0));
         vec3 c = mix(body, back, shine) + sunColor * glint * 0.75;
         float alpha = max(murk, shine);
 
@@ -164,6 +213,7 @@ export function buildWater(
         float lap = sin(depth * 9.0 - time * 1.1 + lean(spot.xz, 17.0, vec2(0.004)).x * 5.0);
         float froth = max(smoothstep(0.5, 0.0, depth), wall < 0.6 ? 0.7 * smoothstep(-0.8, -0.1, wall) : 0.0) * smoothstep(0.25, 0.95, lap * 0.5 + 0.5 + lean(spot.xz, 3.1, vec2(0.02, 0.013)).y * 0.7);
         froth *= mapped ? 1.0 : 0.0;
+        froth = max(froth, foam * 1.5);
         c = mix(c, vec3(0.85, 0.9, 0.92) * (0.6 + sunDir.y), froth * 0.55);
         alpha = max(alpha, froth * 0.6);
         gl_FragColor = vec4(c, clamp(alpha + smoothstep(120.0, 700.0, dist), 0.0, 1.0));
@@ -172,8 +222,16 @@ export function buildWater(
   const span = VIEW.far * 1.6;
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(span, span).rotateX(-Math.PI / 2),
-    material,
+    new THREE.ShaderMaterial(surface(false)),
   );
+  // Along with the rest of it, so that they come and go together.
+  const bent = new THREE.Mesh(
+    roundPiece(CANNON.hollow.reach),
+    new THREE.ShaderMaterial(surface(true)),
+  );
+  bent.frustumCulled = false;
+  bent.renderOrder = 5;
+  mesh.add(bent);
   mesh.frustumCulled = false;
   mesh.renderOrder = 5;
 
@@ -238,6 +296,7 @@ export function buildWater(
   return {
     mesh,
     reflect(renderer, scene, camera) {
+      bent.visible = splash.value.z < CANNON.hollow.lasts;
       camera.updateMatrixWorld();
       since++;
       const jumped = camera.position.distanceTo(lastAt) > WATER.reflectJump;
@@ -310,6 +369,37 @@ export function buildWater(
       mesh.visible = true;
     },
   };
+}
+
+/** A disc in rings, closest together in the middle where it bends the most. */
+function roundPiece(reach: number): THREE.BufferGeometry {
+  const rings = 56;
+  const round = 72;
+  const at: Array<number> = [0, 0, 0];
+  const index: Array<number> = [];
+  for (let i = 1; i <= rings; i++) {
+    const r = reach * Math.pow(i / rings, 1.6);
+    for (let k = 0; k < round; k++) {
+      const a = (k / round) * Math.PI * 2;
+      at.push(Math.cos(a) * r, 0, Math.sin(a) * r);
+      const next = (k + 1) % round;
+      const here = 1 + (i - 1) * round;
+      if (i === 1) {
+        index.push(0, 1 + next, 1 + k);
+      } else {
+        const back = here - round;
+        index.push(back + k, back + next, here + k);
+        index.push(back + next, here + next, here + k);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute(
+    "position",
+    new THREE.BufferAttribute(new Float32Array(at), 3),
+  );
+  g.setIndex(index);
+  return g;
 }
 
 /**

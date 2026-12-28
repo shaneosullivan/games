@@ -1,0 +1,275 @@
+// What there is to hear. Nothing is recorded: each sound is a few notes and
+// some noise, put together as it is wanted. A browser allows none of it until
+// the glass has been touched, so there is nothing here to play with until then,
+// and asking for a sound before that does nothing.
+
+const KEPT = "kinsale.quiet";
+
+/** How loud it is altogether. */
+const LOUD = 0.5;
+
+export class Sound {
+  private context: AudioContext | null = null;
+  private out: GainNode | null = null;
+  private noise: AudioBuffer | null = null;
+  private rush: GainNode | null = null;
+  private quiet: boolean;
+  private lastCry = 0;
+
+  constructor() {
+    let kept: string | null = null;
+    try {
+      kept = localStorage.getItem(KEPT);
+    } catch {
+      // Not allowed to keep anything: with the sound on, as at first.
+    }
+    this.quiet = kept === "1";
+    const wake = (): void => this.wake();
+    window.addEventListener("pointerdown", wake, true);
+    window.addEventListener("pointerup", wake, true);
+    window.addEventListener("keydown", wake, true);
+    // Not a sound from a game that has been put away.
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        void this.context?.suspend();
+      } else {
+        void this.context?.resume();
+      }
+    });
+  }
+
+  get muted(): boolean {
+    return this.quiet;
+  }
+
+  mute(quiet: boolean): void {
+    this.quiet = quiet;
+    if (this.out) {
+      this.out.gain.value = quiet ? 0 : LOUD;
+    }
+    try {
+      localStorage.setItem(KEPT, quiet ? "1" : "0");
+    } catch {
+      // It lasts until the page is closed.
+    }
+  }
+
+  private wake(): void {
+    if (this.context) {
+      if (this.context.state !== "running" && !document.hidden) {
+        void this.context.resume();
+      }
+      return;
+    }
+    if (typeof AudioContext === "undefined") {
+      return;
+    }
+    const c = new AudioContext();
+    this.context = c;
+    this.out = c.createGain();
+    this.out.gain.value = this.quiet ? 0 : LOUD;
+    this.out.connect(c.destination);
+    this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let k = 0; k < data.length; k++) {
+      data[k] = Math.random() * 2 - 1;
+    }
+    // The rush of water going past, there all the time and turned up when it
+    // is wanted.
+    const {gain} = this.hiss(1800, 0.6, true);
+    gain.gain.value = 0;
+    this.rush = gain;
+  }
+
+  /** Noise with everything but one part of it taken out. */
+  private hiss(
+    pitch: number,
+    narrow: number,
+    loop: boolean,
+  ): {gain: GainNode; filter: BiquadFilterNode} {
+    const c = this.context!;
+    const source = c.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    const filter = c.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = pitch;
+    filter.Q.value = narrow;
+    const gain = c.createGain();
+    source.connect(filter).connect(gain).connect(this.out!);
+    source.start(0, Math.random());
+    if (!loop) {
+      source.stop(c.currentTime + 3);
+    }
+    return {gain, filter};
+  }
+
+  /** Whether there is any point. */
+  private get ready(): boolean {
+    return !this.quiet && this.context?.state === "running";
+  }
+
+  private fade(
+    gain: AudioParam,
+    level: number,
+    rise: number,
+    fall: number,
+    late = 0,
+  ): void {
+    const t = this.context!.currentTime + late;
+    gain.setValueAtTime(0.0001, t);
+    gain.exponentialRampToValueAtTime(level, t + rise);
+    gain.exponentialRampToValueAtTime(0.0001, t + rise + fall);
+  }
+
+  private note(
+    kind: OscillatorType,
+    pitches: ReadonlyArray<readonly [number, number]>,
+    level: number,
+    fall: number,
+    late = 0,
+  ): void {
+    const c = this.context!;
+    const t = c.currentTime + late;
+    const o = c.createOscillator();
+    o.type = kind;
+    pitches.forEach(([at, pitch], k) => {
+      if (k === 0) {
+        o.frequency.setValueAtTime(pitch, t);
+      } else {
+        o.frequency.exponentialRampToValueAtTime(pitch, t + at);
+      }
+    });
+    const gain = c.createGain();
+    this.fade(gain.gain, level, 0.015, fall, late);
+    o.connect(gain).connect(this.out!);
+    o.start(t);
+    o.stop(t + fall + 0.1);
+  }
+
+  /** The starting gun, and it coming back off the houses. */
+  gun(): void {
+    if (!this.ready) {
+      return;
+    }
+    const crack = this.hiss(1500, 0.3, false);
+    this.fade(crack.gain.gain, 2.2, 0.002, 0.22);
+    const echo = this.hiss(500, 0.5, false);
+    this.fade(echo.gain.gain, 0.5, 0.01, 0.9, 0.24);
+    this.note(
+      "sine",
+      [
+        [0, 160],
+        [0.2, 45],
+      ],
+      0.9,
+      0.25,
+    );
+  }
+
+  /** "Marks" and "set". */
+  tick(high: boolean): void {
+    if (this.ready) {
+      this.note("triangle", [[0, high ? 880 : 587]], 0.35, 0.22);
+    }
+  }
+
+  splash(power: number): void {
+    if (!this.ready) {
+      return;
+    }
+    const slap = this.hiss(700, 0.4, false);
+    slap.filter.frequency.exponentialRampToValueAtTime(
+      240,
+      this.context!.currentTime + 0.5,
+    );
+    this.fade(slap.gain.gain, 1.1 * power, 0.01, 0.6);
+    this.note(
+      "sine",
+      [
+        [0, 120],
+        [0.3, 38],
+      ],
+      0.8 * power,
+      0.35,
+    );
+    // And all of it coming down again.
+    const rain = this.hiss(3200, 0.5, false);
+    this.fade(rain.gain.gain, 0.3 * power, 0.5, 1.5, 0.15);
+  }
+
+  /** How loud the water is that they are skimming, from 0 to 1. */
+  skim(much: number): void {
+    if (this.rush && this.context) {
+      this.rush.gain.setTargetAtTime(
+        much * 0.35,
+        this.context.currentTime,
+        0.1,
+      );
+    }
+  }
+
+  /** A cloud, puffing apart. */
+  /** Heels dug in: a scrape that drops as they slow, or a slosh. */
+  skid(on: "stones" | "grass" | "sand" | "water"): void {
+    if (!this.ready) {
+      return;
+    }
+    const high = {stones: 2600, grass: 900, sand: 1300, water: 1000}[on];
+    const {gain, filter} = this.hiss(high, on === "stones" ? 1.6 : 0.6, false);
+    filter.frequency.exponentialRampToValueAtTime(
+      high * 0.35,
+      this.context!.currentTime + 0.9,
+    );
+    this.fade(gain.gain, 0.55, 0.03, 0.95);
+  }
+
+  puff(): void {
+    if (!this.ready) {
+      return;
+    }
+    const {gain, filter} = this.hiss(300, 0.7, false);
+    filter.frequency.exponentialRampToValueAtTime(
+      1400,
+      this.context!.currentTime + 0.9,
+    );
+    this.fade(gain.gain, 0.9, 0.08, 1.1);
+  }
+
+  /** A seagull, or a few: "kyow, kyow, kyow". */
+  cry(): void {
+    if (!this.ready || this.context!.currentTime < this.lastCry + 0.7) {
+      return;
+    }
+    this.lastCry = this.context!.currentTime;
+    const base = 900 + Math.random() * 350;
+    const calls = 2 + Math.floor(Math.random() * 3);
+    for (let k = 0; k < calls; k++) {
+      const late = k * 0.27 + Math.random() * 0.03;
+      const p = base * (1 - k * 0.03);
+      const bend = [
+        [0, p * 0.8],
+        [0.05, p * 1.35],
+        [0.22, p * 0.72],
+      ] as const;
+      this.note("sawtooth", bend, 0.05, 0.2, late);
+      this.note("triangle", bend, 0.12, 0.2, late);
+    }
+  }
+
+  /** Over the line, and a little more for doing it better than ever. */
+  home(best: boolean): void {
+    if (this.ready) {
+      const notes = best ? [523, 659, 784, 1047] : [523, 784];
+      notes.forEach((p, k) =>
+        this.note(
+          "triangle",
+          [[0, p]],
+          0.35,
+          k === notes.length - 1 ? 0.7 : 0.2,
+          k * 0.13,
+        ),
+      );
+    }
+  }
+}

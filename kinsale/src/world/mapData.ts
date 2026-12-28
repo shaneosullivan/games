@@ -353,27 +353,22 @@ export function readMap(
   };
 }
 
-/** Kinds of ground with no grass on them. */
-const BARE: ReadonlySet<AreaKind> = new Set<AreaKind>([
-  "beach",
-  "sand",
-  "rock",
-  "parking",
-  "farmyard",
-  "commercial",
-  "construction",
-  "playground",
-  "track",
-  "court",
-  "yard",
-  "tarmac",
-]);
+const SANDY: ReadonlySet<AreaKind> = new Set<AreaKind>(["beach", "sand"]);
 
-/** Whether a spot is on ground like that, road or no road. */
-export function bareAt(map: MapData, x: number, z: number): boolean {
+/** Whether it is a beach. */
+export function sandAt(map: MapData, x: number, z: number): boolean {
+  return within(map, SANDY, x, z);
+}
+
+function within(
+  map: MapData,
+  kinds: ReadonlySet<AreaKind>,
+  x: number,
+  z: number,
+): boolean {
   const {areas} = map;
   for (let i = 0; i < areas.count; i++) {
-    if (!BARE.has(AREA_KINDS[areas.meta.kind[i]])) {
+    if (!kinds.has(AREA_KINDS[areas.meta.kind[i]])) {
       continue;
     }
     const at = areas.starts[i] * 2;

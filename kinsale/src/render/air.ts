@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {CLOUDS, SKY, TREMOR} from "../config";
+import {BURST, CANNON, CLOUDS, SKY, TREMOR} from "../config";
 import {NOISE_GLSL} from "./noise";
 
 // The sky, the clouds and the air between here and there, as shader source
@@ -45,6 +45,67 @@ export const quake = {
   at: {value: new THREE.Vector4()},
   lean: {value: new THREE.Vector2()},
 };
+
+/** The last big splash: x and z, seconds since, and how big: play/spray.ts. */
+export const splash = {value: new THREE.Vector4(0, 0, 1e3, 0)};
+
+/** The holes somebody has made in the clouds: where, as the clouds are carried
+ *  along, and how wide, or nothing: play/burst.ts. */
+export const holes = {
+  value: Array.from({length: BURST.holes}, () => new THREE.Vector4()),
+};
+
+const {hollow} = CANNON;
+
+/** How high the water is in the very middle of a splash that big, so long
+ *  after it, metres: for whoever is in it. The same as in HOLLOW_GLSL. */
+export function hollowAt(age: number, power: number): number {
+  const wave = (from: number, long: number): number => {
+    const t = (age - from) / long;
+    return t > 0 && t < 1 ? Math.sin(Math.PI * t) : 0;
+  };
+  const {open, deep, spout} = hollow;
+  const down = deep[0] + deep[1] * power;
+  return (
+    -down * Math.pow(wave(0, open), 0.7) +
+    spout * power * wave(open * 0.82, open) -
+    0.3 * down * wave(open * 1.7, open)
+  );
+}
+
+/** The shape of the water round a splash: a hollow with a lip thrown up round
+ *  it, that shuts into a spout, dips again, and lies down. */
+export const HOLLOW_GLSL = /* glsl */ `
+float hollowWave(float from, float len) {
+  float t = (splash.z - from) / len;
+  return t > 0.0 && t < 1.0 ? sin(3.14159 * t) : 0.0;
+}
+float hollowHeight(float r) {
+  float open = ${hollow.open.toFixed(2)};
+  float down = ${hollow.deep[0].toFixed(2)} + ${hollow.deep[1].toFixed(2)} * splash.w;
+  float wide = ${hollow.wide[0].toFixed(2)} + ${hollow.wide[1].toFixed(2)} * splash.w;
+  float s = r / wide;
+  // Steep at the sides and round at the bottom.
+  float y = -down * pow(hollowWave(0.0, open), 0.7) / (1.0 + s * s * s * s);
+  y += ${hollow.spout.toFixed(2)} * splash.w * hollowWave(open * 0.82, open) * exp(-s * s * 3.0);
+  y -= 0.3 * down * hollowWave(open * 1.7, open) * exp(-s * s);
+  float lip = (r - wide * 1.45 - splash.z * 3.0) / (wide * 0.4 + splash.z * 0.55);
+  y += ${hollow.lip.toFixed(2)} * down * exp(-lip * lip) * exp(-splash.z * 1.7) * smoothstep(0.0, 0.14, splash.z);
+  return y * smoothstep(${hollow.reach.toFixed(1)}, ${(hollow.reach * 0.65).toFixed(1)}, r);
+}
+`;
+
+/** What that splash does to something afloat: how far its ring has gone past a
+ *  place, in seconds, and how much of it there is there. */
+export const SPLASH_GLSL = /* glsl */ `
+uniform vec4 splash;
+vec2 rocked(vec2 p) {
+  float r = distance(p, splash.xy);
+  float late = splash.z - r / ${CANNON.ring.speed.toFixed(1)};
+  float much = splash.w * exp(-r / ${CANNON.ring.far.toFixed(1)}) * exp(-max(late, 0.0) * ${CANNON.rock.stops.toFixed(2)}) * smoothstep(0.0, 0.5, late);
+  return vec2(late, splash.z < 20.0 ? much : 0.0);
+}
+`;
 
 /**
  * The ripples that go out over it. `quakeAt` is where, and how much; the
@@ -97,8 +158,15 @@ float cloudCover(vec2 p) {
 }
 `;
 
-/** Draws the map of where the clouds are: heaps, with clear sky between. */
-export function paintCover(renderer: THREE.WebGLRenderer): void {
+/** Dots across the rough copy of the clouds' map that is kept to hand. */
+const ROUGH = 256;
+
+/** Draws the map of where the clouds are: heaps, with clear sky between. What
+ *  comes back answers how much there is over a spot, from 0 to 1, for whoever
+ *  has to know without asking the graphics card. */
+export function paintCover(
+  renderer: THREE.WebGLRenderer,
+): (x: number, z: number) => number {
   const target = new THREE.WebGLRenderTarget(1024, 1024, {
     // Bytes would be steps, and the steps would show as terraces.
     type: THREE.HalfFloatType,
@@ -108,10 +176,7 @@ export function paintCover(renderer: THREE.WebGLRenderer): void {
     generateMipmaps: true,
     minFilter: THREE.LinearMipmapLinearFilter,
   });
-  fullscreen(
-    renderer,
-    target,
-    /* glsl */ `
+  const map = /* glsl */ `
     varying vec2 at;
     ${NOISE_GLSL}
     void main() {
@@ -125,9 +190,23 @@ export function paintCover(renderer: THREE.WebGLRenderer): void {
       float lumps = fbm(at, ivec2(13, 27), 6, 305);
       float v = heap * 0.42 + 0.14 + (field - 0.5) * 1.0 + (lumps - 0.5) * 1.05;
       gl_FragColor = vec4(vec3(smoothstep(${(0.62 - CLOUDS.amount).toFixed(3)}, ${(1.12 - CLOUDS.amount).toFixed(3)}, v)), 1.0);
-    }`,
-  );
+    }`;
+  fullscreen(renderer, target, map);
   air.cover.value = target.texture;
+
+  const small = new THREE.WebGLRenderTarget(ROUGH, ROUGH, {depthBuffer: false});
+  fullscreen(renderer, small, map);
+  const dots = new Uint8Array(ROUGH * ROUGH * 4);
+  renderer.readRenderTargetPixels(small, 0, 0, ROUGH, ROUGH, dots);
+  small.dispose();
+  return (x, z) => {
+    const dot = (metres: number, blown: number): number => {
+      const k = Math.floor(((metres + blown) / CLOUDS.tile) * ROUGH);
+      return ((k % ROUGH) + ROUGH) % ROUGH;
+    };
+    const {x: east, y: south} = air.drift.value;
+    return dots[(dot(z, south) * ROUGH + dot(x, east)) * 4] / 255;
+  };
 }
 
 /** A block of noise for the clouds' fluff: r is billows, g finer ones. */

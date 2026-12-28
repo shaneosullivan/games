@@ -14,6 +14,7 @@ import {gardenBushes, inLane} from "./frontGardens";
 import {buildHedgerows} from "./hedgerows";
 import {drawRoadWalls, roadWallRuns} from "./roadWalls";
 import type {Shore} from "./shore";
+import {bushes, stems} from "./stems";
 import {BUSH, CONIFER, Plant, buildTrees} from "./trees";
 import {AREA_KINDS, LINE, MapData, heightAt, inGround} from "./mapData";
 
@@ -536,10 +537,15 @@ export function buildGreenery(
   }
   group.add(b.tiles(townMaterial()));
 
-  const trees = buildTrees(
-    [...spots, ...hedging, ...roadside.bushes],
-    renderer,
-  );
+  const plants = [...spots, ...hedging, ...roadside.bushes];
+  for (const {x, z, size, shape} of plants) {
+    if (shape === BUSH) {
+      bushes.add(x, z, GREEN.bushThick * size);
+    } else {
+      stems.add(x, z, GREEN.trunkThick * size);
+    }
+  }
+  const trees = buildTrees(plants, renderer);
   group.add(trees.group);
   return {
     group,

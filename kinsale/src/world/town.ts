@@ -16,8 +16,6 @@ export interface Town {
 }
 
 interface Notes {
-  /** What it was made from: see tools/bake.mjs. */
-  made: string;
   ground: Omit<Grid, "h">;
   far: Omit<Grid, "h">;
   field: number;
@@ -27,15 +25,10 @@ const CM = 100;
 
 /** `rest` is the map file without its two grids of heights, which are in here
  *  as they ended up instead. */
-export function packTown(
-  town: Town,
-  rest: Uint8Array,
-  made: string,
-): Uint8Array {
+export function packTown(town: Town, rest: Uint8Array): Uint8Array {
   const {map, land, hedges} = town;
   const bare = ({h: _, ...g}: Grid): Omit<Grid, "h"> => g;
   const notes: Notes = {
-    made,
     ground: bare(map.ground),
     far: bare(map.far),
     field: land.field.y,

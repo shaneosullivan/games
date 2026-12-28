@@ -64,27 +64,28 @@ export class Rush {
     this.wind = crowd(streaks, {
       uniforms: {
         middle: {value: new THREE.Vector3()},
-        gone: {value: 0},
+        gone: {value: new THREE.Vector3()},
+        along: {value: new THREE.Vector3(0, 1, 0)},
         stretch: {value: 0},
         size: {value: 1},
         strength: {value: 0},
       },
       vertexShader: /* glsl */ `
         attribute vec4 chance;
-        uniform vec3 middle;
-        uniform float gone, stretch, size, strength;
+        uniform vec3 middle, gone, along;
+        uniform float stretch, size, strength;
         varying float vShow;
         varying vec2 vAt;
         void main() {
           // They hang in the air and it is the person who goes: so each stays
           // where it is, until it is left behind and turns up again ahead.
           vec3 box = vec3(${wide.toFixed(1)}, ${tall.toFixed(1)}, ${wide.toFixed(1)}) * size;
-          vec3 from = chance.xyz * box - vec3(middle.x, -gone, middle.z);
+          vec3 from = chance.xyz * box - gone;
           vec3 off = mod(from, box) - box * 0.5;
           vec3 at = middle + off;
           vec3 out3 = at - cameraPosition;
-          vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), out3) + vec3(1e-4, 0.0, 0.0));
-          float near = length(off.xz) / size;
+          vec3 side = normalize(cross(along, out3) + vec3(1e-4, 0.0, 0.0));
+          float near = length(off - along * dot(off, along)) / size;
           vShow = strength * (0.35 + 0.65 * chance.w)
             // None straight across them, and none that starts from nowhere.
             * smoothstep(0.7, 1.8, near)
@@ -94,7 +95,7 @@ export class Rush {
             * smoothstep(0.5, 0.35, abs(off.y) / box.y);
           vAt = position.xy;
           at += side * position.x * ${thin.toFixed(3)} * size * (0.5 + chance.w);
-          at.y += position.y * stretch * (0.6 + 0.8 * chance.w) * 0.5;
+          at += along * position.y * stretch * (0.6 + 0.8 * chance.w) * 0.5;
           gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
         }`,
       fragmentShader: /* glsl */ `
@@ -298,25 +299,38 @@ export class Rush {
     u.bitB.value.set(bits[1]).multiplyScalar(light);
   }
 
-  /** `middle` is the person; `falling` metres a second, and `share` how much
-   *  of a dive it is, from 0 to 1. */
+  /** `middle` is the person and `velocity` how they are going, metres a
+   *  second; `share` is how much wind there is, from 0 to 1, and `running`
+   *  whether it is along the ground. */
   update(
     middle: THREE.Vector3,
     size: number,
-    falling: number,
+    velocity: THREE.Vector3,
     share: number,
+    running: boolean,
     dt: number,
   ): void {
     const u = this.wind.material.uniforms;
     this.wind.visible = share > 0.02;
     u.middle.value.copy(middle);
-    u.size.value = size;
+    const {wide, tall, near, longer} = DIVE.wind;
+    const big = size * (running ? near : 1);
+    u.size.value = big;
+    const fast = velocity.length();
+    if (fast > 1) {
+      u.along.value.copy(velocity).divideScalar(fast);
+    }
     // Kept small, as a graphics card is not exact about big numbers.
-    const box = DIVE.wind.tall * size;
-    u.gone.value = (u.gone.value + falling * dt) % box;
+    const gone: THREE.Vector3 = u.gone.value;
+    gone.addScaledVector(velocity, dt);
+    gone.set(
+      gone.x % (wide * big),
+      gone.y % (tall * big),
+      gone.z % (wide * big),
+    );
     u.stretch.value = Math.min(
-      box * 0.4,
-      Math.abs(falling) * DIVE.wind.stretch,
+      (running ? wide : tall) * big * 0.4,
+      fast * DIVE.wind.stretch * (running ? longer : 1),
     );
     u.strength.value = share * DIVE.wind.strength;
 

@@ -82,6 +82,9 @@ export interface Terrain {
   /** The two pictures of the ground from above, for whatever grows on it. */
   colour: THREE.Texture;
   made: THREE.Texture;
+  /** Whether a spot is painted as something with no grass on it: paving,
+   *  tarmac, rock or sand. */
+  hard(x: number, z: number): boolean;
   /** Draws each square of ground no more finely than can be seen. */
   update(eye: THREE.Vector3): void;
 }
@@ -130,7 +133,9 @@ export function buildTerrain(
     return texture;
   };
   const colour = picture(paintGround(map, shore, quality.ground, false), true);
-  const made = picture(paintGround(map, shore, quality.made, true), false);
+  const madeOf = paintGround(map, shore, quality.made, true);
+  const hard = hardGround(madeOf, map.ground);
+  const made = picture(madeOf, false);
   const stacked = {
     surfaceColour: {value: stacks.colour},
     surfaceRelief: {value: stacks.relief},
@@ -291,7 +296,54 @@ export function buildTerrain(
   sendToCard([far.geometry]);
   far.receiveShadow = true;
   group.add(far);
-  return {group, colour, made, update};
+  return {group, colour, made, hard, update};
+}
+
+/**
+ * What was painted as hard, kept to be asked about once the picture itself has
+ * gone to the graphics card: one bit for each spot of it, as a list of whole
+ * pixels would be megabytes. The paving round the houses and along the quays
+ * is nowhere but in that picture.
+ */
+function hardGround(
+  picture: HTMLCanvasElement,
+  g: Grid,
+): (x: number, z: number) => boolean {
+  const size = Math.min(GROUND.hardKept, picture.width);
+  const bits = new Uint8Array((size * size) / 8);
+  // A strip at a time, for the same reason.
+  const deep = 128;
+  const strip = document.createElement("canvas");
+  strip.width = size;
+  strip.height = deep;
+  const ctx = strip.getContext("2d", {willReadFrequently: true});
+  if (!ctx) {
+    throw new Error("no 2D canvas to read the ground from");
+  }
+  for (let top = 0; top < size; top += deep) {
+    ctx.drawImage(picture, 0, -top, size, size);
+    const {data} = ctx.getImageData(0, 0, size, deep);
+    for (let k = 0; k < size * deep; k++) {
+      // As the shader has it: past half way it is that and not grass.
+      const p = k * 4;
+      if (Math.max(data[p], data[p + 1], data[p + 2]) > 127) {
+        const n = top * size + k;
+        bits[n >> 3] |= 1 << (n & 7);
+      }
+    }
+  }
+  strip.width = strip.height = 0;
+  const sx = size / ((g.width - 1) * g.cell);
+  const sz = size / ((g.height - 1) * g.cell);
+  return (x, z) => {
+    const i = Math.floor((x - g.x0) * sx);
+    const j = Math.floor((z - g.z0) * sz);
+    if (i < 0 || j < 0 || i >= size || j >= size) {
+      return false;
+    }
+    const n = j * size + i;
+    return (bits[n >> 3] & (1 << (n & 7))) !== 0;
+  };
 }
 
 /** One way of drawing a square of ground, and how far off it has to be for

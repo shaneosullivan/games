@@ -1124,6 +1124,8 @@ const REPLACED = new Set([
   1163073550, 759856430,
   // The meadow, thicket and farm tracks where the GAA grounds now are.
   231639484, 735127338, 735127337, 735127340,
+  // The lane by Moloney's, laid in brick from wall to wall: emmetPlace.ts.
+  880313062,
 ]);
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
@@ -3924,6 +3926,10 @@ for (const rel of relations) {
 
 /** Single trees the open map has not got, seen in Street View. */
 const EXTRA_TREES = [
+  // Limes on the pavement of Emmet Place.
+  [-15.6, 66.6],
+  [-10.1, 61],
+  [-22.4, 75.4],
   // Round The Dock bar and April Cottage.
   [541, 1033.6],
   [547.5, 1033.8],

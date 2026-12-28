@@ -2,11 +2,13 @@ import {audit} from "./audit";
 import * as THREE from "three";
 import {arrive} from "./arrival/arrival";
 import townUrl from "./assets/kinsale-town.bin";
+import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
 import {
   ARRIVAL,
   CLOUDS,
   FIRST_LOOK,
+  GULLS,
   PERSON,
   QUALITY,
   Quality,
@@ -17,6 +19,7 @@ import {
 } from "./config";
 import {isTablet, levelToTry, tooMuch, trying} from "./core/careful";
 import {FlyCamera} from "./core/flyCamera";
+import {Sound} from "./core/sound";
 import {air, paintCover, quake} from "./render/air";
 import {buildFor, forgetSpares, sendNumbers} from "./render/builder";
 import {townMaterial} from "./render/lit";
@@ -24,12 +27,20 @@ import {keepLook, keptLook} from "./person/look";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
 import {Person} from "./person/person";
+import {Burst} from "./play/burst";
+import {Drops} from "./play/drops";
+import {Gulls} from "./play/gulls";
+import {Race} from "./play/race";
+import {Skid} from "./play/skid";
+import type {Loose} from "./play/skid";
+import {Spray} from "./play/spray";
 import {Picture} from "./render/picture";
 import {Sharpness} from "./render/sharpness";
 import {Sun} from "./render/sun";
 import {surfaces} from "./render/surfaces";
 import {buildDressing} from "./ui/dressing";
 import {buildHud} from "./ui/hud";
+import {buildRace} from "./ui/race";
 import {buildBuildings} from "./world/buildings";
 import {buildFarmGate} from "./world/farmGate";
 import {buildFriaryChurch} from "./world/friaryChurch";
@@ -62,9 +73,9 @@ import {buildHopper} from "./world/hopper";
 import {buildTouristOffice} from "./world/touristOffice";
 import {buildHarbour} from "./world/harbour";
 import {buildLandmarks} from "./world/landmarks";
-import {bareAt, heightAt} from "./world/mapData";
+import {heightAt, sandAt} from "./world/mapData";
 import {buildParking} from "./world/parking";
-import {standShore, thinEdge} from "./world/shore";
+import {offShore, standShore, thinEdge} from "./world/shore";
 import {potsWith} from "./world/trimmings";
 import {buildRoads} from "./world/roads";
 import {buildScilly} from "./world/scilly";
@@ -72,6 +83,7 @@ import {buildCreekHead} from "./world/creekHead";
 import {buildDockBar} from "./world/dockBar";
 import {buildDockBeach} from "./world/dockBeach";
 import {buildHavenHill} from "./world/havenHill";
+import {buildEmmetPlace} from "./world/emmetPlace";
 import {buildManFriday} from "./world/manFriday";
 import {buildRingrone} from "./world/ringrone";
 import {buildSpaniard} from "./world/spaniard";
@@ -88,6 +100,9 @@ import {buildSigns, letterAt} from "./world/signs";
 import {decks} from "./world/decks";
 import {solids} from "./world/solids";
 import {buildSteps} from "./world/steps";
+import {buildStonySteps} from "./world/stonySteps";
+import {lowWalls} from "./world/lowWalls";
+import {stems} from "./world/stems";
 import {buildStreet} from "./world/street";
 import {buildSky, skyLight} from "./world/sky";
 import {buildStreets} from "./world/streets";
@@ -179,12 +194,13 @@ async function start(): Promise<void> {
   const {map, land, hedges} = readTown(packed);
   const {roads: roadHeights, field} = land;
   const shore = standShore(map.ground, land.pieces);
+  lowWalls.ground = (x, z) => heightAt(map.ground, x, z);
   thinEdge(shore.edge, quality.edge);
   await arrival.step(DONE.painted);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const stacks = surfaces(renderer, quality.surface);
   townMaterial(stacks);
-  paintCover(renderer);
+  const cloudOver = paintCover(renderer);
   const sun = new Sun(scene, quality.shadow);
   const sky = buildSky(camera);
   scene.add(sky);
@@ -229,6 +245,7 @@ async function start(): Promise<void> {
   const scilly = buildScilly(streets);
   const spaniard = buildSpaniard(streets);
   const manFriday = buildManFriday(streets);
+  const emmetPlace = buildEmmetPlace(streets);
   const creekHead = buildCreekHead(streets);
   const dockBar = buildDockBar(streets);
   const dockBeach = buildDockBeach(streets);
@@ -250,6 +267,7 @@ async function start(): Promise<void> {
     ...scilly.signs,
     ...spaniard.signs,
     ...manFriday.signs,
+    ...emmetPlace.signs,
     ...dockBar.signs,
     ...whiteHouseYard.signs,
     ...temperance.signs,
@@ -273,6 +291,8 @@ async function start(): Promise<void> {
     shore.build(),
     buildScillyWalk(map, streets, shore),
     buildSteps(map, streets),
+    // Letters on a step are small, and there is only this one of them.
+    buildStonySteps(map, streets, Math.max(0.5, quality.lettering)),
     buildGlenHouse(map, streets),
     buildFrontGardens(streets),
     buildFarmGate(map, streets),
@@ -290,6 +310,7 @@ async function start(): Promise<void> {
     scilly.group,
     spaniard.group,
     manFriday.group,
+    emmetPlace.group,
     creekHead,
     dockBar.group,
     dockBeach,
@@ -343,6 +364,20 @@ async function start(): Promise<void> {
     side: "left",
     onlyInside: true,
   });
+  const underfoot = (x: number, z: number, floor: number): "dust" | "grass" => {
+    // A footpath lies right on the grass, so it has to be asked for first.
+    const laid = decks.madeOf(x, z, floor);
+    if (laid) {
+      return laid === "grass" ? "grass" : "dust";
+    }
+    const street = streets.at(x, z);
+    // On a roof, or a street, or anywhere that is not painted green.
+    return floor > heightAt(map.ground, x, z) + 0.6 ||
+      (street && street.d < street.pave) ||
+      terrain.hard(x, z)
+      ? "dust"
+      : "grass";
+  };
   fly = new FlyCamera(
     camera,
     stick,
@@ -353,16 +388,10 @@ async function start(): Promise<void> {
         const y = courtFloor(x, z, streets.top(x, z));
         // The ground's heights carry on past the edge of a quay, and there
         // is nothing there to stand on.
-        return shore.inland(x, z) < 0 ? Math.min(y, PERSON.floats) : y;
+        return offShore(shore, x, z) ? Math.min(y, PERSON.floats) : y;
       },
       deck: (x, z, most) => decks.top(x, z, most),
-      underfoot: (x, z, floor) =>
-        // On a pier or a roof, or a street, or anywhere that is not a green one.
-        floor > heightAt(map.ground, x, z) + 0.6 ||
-        (streets.at(x, z)?.d ?? 1) < (streets.at(x, z)?.pave ?? 0) ||
-        bareAt(map, x, z)
-          ? "dust"
-          : "grass",
+      underfoot,
       track: onTrack,
     },
     renderer.domElement,
@@ -376,12 +405,75 @@ async function start(): Promise<void> {
   const figure = new Figure(person);
   const rush = new Rush();
   scene.add(rush.group);
+  const drops = new Drops();
+  /** What there is to kick up at a spot, for somebody standing there. */
+  const loose = (x: number, z: number, floor: number): Loose => {
+    const onLand = floor < heightAt(map.ground, x, z) + 0.6;
+    if (onLand && floor < 0.12) {
+      return "water";
+    }
+    if (onLand && sandAt(map, x, z)) {
+      return "sand";
+    }
+    return underfoot(x, z, floor) === "grass" ? "grass" : "stones";
+  };
+  const skid = new Skid(drops, loose);
+  const spray = new Spray(drops, out => person.wetPart(out));
+  const burst = new Burst(cloudOver, drops);
+  const gulls = new Gulls((x, z) => {
+    const ground = heightAt(map.ground, x, z);
+    const roof = solids.topNear(x, z, 0.01);
+    const y = Math.max(roof, decks.top(x, z, Math.max(ground, 0) + 6));
+    // Out of anybody's reach; or on a pier, which is over the water.
+    return y > Math.max(ground, 0) + (roof === y ? 2.5 : 0.3) ? y : null;
+  });
+  scene.add(drops.mesh, spray.group, gulls.mesh);
+  // Nor are these drawn again in the water, which is full of them already.
+  for (const thing of [drops.mesh, spray.group]) {
+    thing.traverse(o => o.layers.set(UNREFLECTED));
+  }
 
   const picture = new Picture(renderer, quality);
   const flyer = fly;
-  flyer.onBang = (bang, leaving) => rush.burst(bang, leaving);
+  const sound = new Sound();
+  gulls.onCry = () => sound.cry();
+  flyer.onBang = (bang, leaving) => {
+    rush.burst(bang, leaving);
+    if (bang.on === "water") {
+      spray.cannonball(bang.at, bang.power);
+      sound.splash(bang.power);
+      gulls.scare(bang.at, GULLS.splash);
+    }
+  };
+  const race = new Race();
+  const board = buildRace(app, race.news, () => {
+    const {x, z, yaw} = Race.line;
+    flyer.standAt(x, z, yaw);
+    race.start();
+  });
+  race.onStage = stage => {
+    flyer.hold = race.held;
+    board.stage(stage);
+    if (stage === "marks" || stage === "set") {
+      sound.tick(stage === "set");
+    } else if (stage === "run") {
+      sound.gun();
+      gulls.scare(flyer.position, GULLS.gun);
+    } else if (stage === "done") {
+      sound.home(race.news.record);
+    }
+  };
+  app.appendChild(
+    new SoundButton({
+      muted: sound.muted,
+      onToggle: quiet => sound.mute(quiet),
+      className: "ui-interactive k-sound",
+    }).root,
+  );
   buildDressing(app, keptLook(), {
     open: on => {
+      race.stop();
+      board.hide(on);
       flyer.dress(on);
       stick.enabled = !on;
       stick.setVisible(!on);
@@ -409,15 +501,45 @@ async function start(): Promise<void> {
   window.addEventListener("resize", resize);
   resize();
 
+  let aloft = true;
+  let skidding = false;
+  const play = (dt: number): void => {
+    const {doing, position} = flyer;
+    race.update(position, doing.way === "foot", dt);
+    board.tick();
+    spray.update(doing, position, dt);
+    sound.skim(doing.skim);
+    if (burst.update(position, doing, dt)) {
+      spray.wet = 1;
+      sound.puff();
+    }
+    person.soak(spray.wet);
+    const up = doing.way === "air";
+    gulls.update(doing, position, aloft && !up, dt);
+    aloft = up;
+    skid.update(doing, dt);
+    if (doing.skid && !skidding) {
+      sound.skid(loose(doing.feet.x, doing.feet.z, doing.feet.y));
+    }
+    skidding = doing.skid;
+    drops.update(dt);
+  };
+
   const draw = (dt: number): void => {
     flyer.update(dt);
     person.update(flyer.doing, dt);
+    play(dt);
     person.group.visible = !flyer.tooClose;
+    const windy =
+      flyer.doing.way === "foot"
+        ? THREE.MathUtils.smoothstep(flyer.doing.pace, PERSON.windFrom, 1)
+        : 0;
     rush.update(
       flyer.position,
       flyer.doing.size,
-      -flyer.doing.velocity.y,
-      Math.max(flyer.doing.dive, flyer.doing.launch),
+      flyer.doing.velocity,
+      Math.max(flyer.doing.dive, flyer.doing.launch, windy),
+      windy > 0,
       dt,
     );
     const {tremor} = flyer.doing;
@@ -498,11 +620,18 @@ async function start(): Promise<void> {
         camera,
         fly,
         person,
+        race,
+        gulls,
+        spray,
+        burst,
+        cloudOver,
         draw,
         map,
         renderer,
         buildings,
         audit: () => audit(map, buildings, streets, greenery),
+        lowWalls,
+        stems,
         greenery,
         harbour,
         streets,
