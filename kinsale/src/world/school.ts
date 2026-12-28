@@ -4,6 +4,7 @@ import {MeshBuilder, Paint, UP} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {Buildings} from "./buildings";
+import {decks} from "./decks";
 import {MapData, heightAt} from "./mapData";
 
 // The grounds of the two schools: the running track round its pitch, the
@@ -19,6 +20,43 @@ const POST = 0.12;
 /** How high the field was levelled to. */
 export interface FieldLevel {
   y: number;
+}
+
+/** How far outside the track somewhere is, the sprint straight's run-up
+ *  included; less than nothing on it. */
+function offTrack(x: number, z: number): number {
+  const [ux, uz] = FIELD.along;
+  const u = (x - FIELD.x) * ux + (z - FIELD.z) * uz;
+  const v = (z - FIELD.z) * ux - (x - FIELD.x) * uz;
+  const past = Math.max(0, Math.abs(u) - FIELD.straight);
+  const oval = Math.hypot(past, v) - FIELD.outer;
+  const inner = FIELD.outer - FIELD.lanes * FIELD.laneWidth;
+  const end = -FIELD.straight - FIELD.outer - FIELD.chute / 2;
+  const beyond = Math.max(end - u, u + FIELD.straight, 0);
+  const beside = Math.max(inner - v, v - FIELD.outer, 0);
+  return Math.min(oval, Math.hypot(beyond, beside) || -0.1);
+}
+
+/** Grading the roads round it cuts into its edge, by a metre and more on the
+ *  low side, and leaves the track standing on nothing: so once that is done it
+ *  is banked up again, as steeply as it takes to be clear of the roads. */
+export function bankField(
+  map: MapData,
+  {y}: FieldLevel,
+  beside: Uint8Array,
+): void {
+  const g = map.ground;
+  const [from, to] = FIELD.bank;
+  for (let j = 0; j < g.height; j++) {
+    for (let i = 0; i < g.width; i++) {
+      const n = j * g.width + i;
+      const d = offTrack(g.x0 + i * g.cell, g.z0 + j * g.cell);
+      if (d < to && !(beside[n] && d > from)) {
+        const keep = THREE.MathUtils.smoothstep(d, from, to);
+        g.h[n] = y + (g.h[n] - y) * keep;
+      }
+    }
+  }
 }
 
 /** The field was dug level into a sloping site. Done before anything is laid
@@ -53,6 +91,45 @@ export function levelField(map: MapData): FieldLevel {
     g.h[n] = y + (g.h[n] - y) * keep;
   }
   return {y};
+}
+
+/** The outline of all that is laid at the field, for the ground under it to
+ *  be painted as bare: the oval, and the run-up to the sprint. */
+export function trackShape(): Array<Array<[number, number]>> {
+  const [ux, uz] = FIELD.along;
+  const at = (u: number, v: number): [number, number] => [
+    FIELD.x + ux * u - uz * v,
+    FIELD.z + uz * u + ux * v,
+  ];
+  const {straight, outer, chute, lanes, laneWidth} = FIELD;
+  // Out from under the edge a little, or blades by it would lean in over it.
+  const r = outer + 0.25;
+  const oval = Array.from({length: 48}, (_, k) => {
+    const a = ((k + 0.5) / 48) * Math.PI * 2;
+    const c = Math.cos(a);
+    return at(Math.sign(c) * straight + c * r, Math.sin(a) * r);
+  });
+  const inner = outer - lanes * laneWidth - 0.25;
+  const end = -straight - outer - chute / 2 - 0.25;
+  return [
+    oval,
+    [at(end, inner), at(-straight, inner), at(-straight, r), at(end, r)],
+  ];
+}
+
+/** Whether somewhere is on the lanes of the track, or the end of the sprint
+ *  straight that runs on past the bend. */
+export function onTrack(x: number, z: number): boolean {
+  const [ux, uz] = FIELD.along;
+  const u = (x - FIELD.x) * ux + (z - FIELD.z) * uz;
+  const v = (z - FIELD.z) * ux - (x - FIELD.x) * uz;
+  const inner = FIELD.outer - FIELD.lanes * FIELD.laneWidth;
+  if (u < -FIELD.straight && v > inner && v < FIELD.outer) {
+    return u > -FIELD.straight - FIELD.outer - FIELD.chute / 2;
+  }
+  const past = Math.max(0, Math.abs(u) - FIELD.straight);
+  const r = Math.sqrt(past * past + v * v);
+  return r > inner && r < FIELD.outer;
 }
 
 export function buildSports(map: MapData, level: FieldLevel): THREE.Group {
@@ -127,19 +204,27 @@ export function buildSports(map: MapData, level: FieldLevel): THREE.Group {
   // ---- the track ----------------------------------------------------------
   const red = new Paint(FIELD.red, LAYER.concrete);
   const inner = FIELD.outer - FIELD.lanes * FIELD.laneWidth;
-  slab(oval(FIELD.outer), COAT, red);
+  // To be stood on as it is, and not as the ground under it is.
+  const mat = (pts: Array<[number, number]>): void => {
+    slab(pts, COAT, red);
+    const flat = pts.map(p => new THREE.Vector2(...p));
+    for (const f of THREE.ShapeUtils.triangulateShape(flat, [])) {
+      decks.tri(
+        at(...pts[f[0]], COAT),
+        at(...pts[f[1]], COAT),
+        at(...pts[f[2]], COAT),
+      );
+    }
+  };
+  mat(oval(FIELD.outer));
   // The sprint straight, along the south side, running on to the west.
   const end = -FIELD.straight - FIELD.outer - FIELD.chute / 2;
-  slab(
-    [
-      [end, inner],
-      [-FIELD.straight, inner],
-      [-FIELD.straight, FIELD.outer],
-      [end, FIELD.outer],
-    ],
-    COAT,
-    red,
-  );
+  mat([
+    [end, inner],
+    [-FIELD.straight, inner],
+    [-FIELD.straight, FIELD.outer],
+    [end, FIELD.outer],
+  ]);
   // The end toward the hall is bare tarmac, for jumping and throwing.
   slab(
     [

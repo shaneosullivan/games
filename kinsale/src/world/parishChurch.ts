@@ -3,6 +3,7 @@ import {PARISH} from "../config";
 import {MeshBuilder, Paint, UP} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {decks} from "./decks";
 import {Face, Frame, arched, bar, glaze} from "./frame";
 import {railing, wallAlong} from "./planting";
 import {pipe} from "./steps";
@@ -502,6 +503,12 @@ export function buildParishChurch(streets: Streets): THREE.Group {
   const C = P.court;
   const flags = new Paint(C.flags, LAYER.flags);
   f.box(0, (C.wall + 0.7) / 2, -3, C.half * 2, 0.7 - C.wall, 3.06, flags);
+  decks.quad(
+    f.at(-C.half, C.wall, 0.06),
+    f.at(C.half, C.wall, 0.06),
+    f.at(C.half, 0.7, 0.06),
+    f.at(-C.half, 0.7, 0.06),
+  );
   const line = (u0: number, u1: number): Array<[number, number]> =>
     [u0, u1].map(u => {
       const p = f.at(u, C.wall, 0);

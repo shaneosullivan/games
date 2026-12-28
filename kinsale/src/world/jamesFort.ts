@@ -4,6 +4,7 @@ import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {LAYER} from "../render/surfaces";
 import {inRing, inset} from "./buildings";
 import {levelPlots} from "./gaaGrounds";
+import {decks} from "./decks";
 import {MapData, heightAt} from "./mapData";
 import {Hole, P, ruinShell, stoneBlock, thickWall} from "./masonry";
 import {bunch} from "./outside";
@@ -169,6 +170,7 @@ export function buildJamesFort(b: MeshBuilder, map: MapData): void {
       [],
     )) {
       b.tri(pts[face[0]], pts[face[1]], pts[face[2]], UP, grass);
+      decks.tri(pts[face[0]], pts[face[1]], pts[face[2]]);
     }
   }
   /** A length of wall between two spots inside, broken along the top. */
@@ -230,6 +232,13 @@ export function buildJamesFort(b: MeshBuilder, map: MapData): void {
       up + 0.2,
       vary(stone, random, 0.05),
     );
+    const tread = (s: number, t: number): THREE.Vector3 =>
+      new THREE.Vector3(
+        m.x - J.run[1] * s * (wide / 2) - J.run[0] * t * 0.2,
+        floor + up,
+        m.z + J.run[0] * s * (wide / 2) - J.run[1] * t * 0.2,
+      );
+    decks.quad(tread(-1, -1), tread(1, -1), tread(1, 1), tread(-1, 1));
   }
 
   // ---- the towers and the house -------------------------------------------

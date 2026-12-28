@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import {COVER_GLSL, air, figure} from "./air";
+import {COVER_GLSL, QUAKE_GLSL, air, figure, quake} from "./air";
 import {LAYER, Surfaces} from "./surfaces";
-import {CLOUDS, LIGHT, PERSON} from "../config";
+import {CLOUDS, LIGHT, PERSON, TREMOR} from "../config";
 
 // How everything is lit, and the material the town is made of.
 //
@@ -73,6 +73,23 @@ const ONE_SUN = /* glsl */ `
     chunk.slice(0, a) + ONE_SUN + chunk.slice(b);
 }
 
+/** The ground trembling: only what is level, and at the height of it, so that
+ *  neither the walls nor the person do. */
+const RIPPLE = /* glsl */ `
+if (quakeAt.w > 0.0) {
+  vec2 off = vWorld.xz - quakeAt.xz;
+  if (dot(off, off) < ${(TREMOR.far * TREMOR.far).toFixed(1)}) {
+    vec3 up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+    float lies = smoothstep(0.6, 0.8, dot(normal, up))
+      * smoothstep(0.45, 0.25, abs(quakeOver(vWorld)));
+    vec2 wave = quakeWave(off) * lies;
+    vec2 away = off / max(length(off), 0.01);
+    normal = normalize(normal - (viewMatrix * vec4(away.x, 0.0, away.y, 0.0)).xyz * wave.y * ${TREMOR.steep.toFixed(2)});
+    diffuseColor.rgb *= 1.0 + wave.x * ${TREMOR.shade.toFixed(2)};
+  }
+}
+`;
+
 export interface Dressing {
   uniforms?: Record<string, THREE.IUniform>;
   vertexPars?: string;
@@ -109,6 +126,8 @@ export function dress<M extends THREE.MeshStandardMaterial>(
       figureMap: figure.map,
       figureFrom: figure.from,
       figureDark: figure.dark,
+      quakeAt: quake.at,
+      quakeLean: quake.lean,
       ...d.uniforms,
     });
     shader.vertexShader = shader.vertexShader
@@ -117,6 +136,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
         `#include <common>
         varying vec3 vWorld;
         uniform float airTime;
+        ${QUAKE_GLSL}
         ${d.vertexPars ?? ""}`,
       )
       .replace(
@@ -141,6 +161,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
       uniform mat4 figureFrom;
       uniform float figureDark;
       ${COVER_GLSL}
+      ${QUAKE_GLSL}
       ${d.fragmentPars ?? ""}`,
     );
     const after = (chunk: string, code: string | undefined): void => {
@@ -150,7 +171,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
     };
     after("color_fragment", d.colour);
     after("roughnessmap_fragment", d.rough);
-    after("normal_fragment_maps", d.bend);
+    after("normal_fragment_maps", `${d.bend ?? ""}\n${RIPPLE}`);
     after("emissivemap_fragment", d.glow);
     after("lights_physical_fragment", d.finish);
     after(

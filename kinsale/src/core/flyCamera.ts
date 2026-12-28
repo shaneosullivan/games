@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BUMP, DIVE, FLY, FOLLOW, LAUNCH, PERSON, VIEW} from "../config";
+import {BUMP, DIVE, FLY, FOLLOW, LAUNCH, PERSON, TREMOR, VIEW} from "../config";
 import type {Doing, Landing} from "../person/person";
 import {Glider, Solids} from "../world/solids";
 import type {StickInput} from "../../../shared/touchControls";
@@ -36,6 +36,8 @@ export interface Footing {
   deck(x: number, z: number, most: number): number;
   /** What would fly up if somebody came down hard there. */
   underfoot(x: number, z: number, floor: number): "dust" | "grass";
+  /** Whether it is somewhere made for running on. */
+  track(x: number, z: number): boolean;
 }
 
 /**
@@ -71,6 +73,13 @@ export class FlyCamera {
     landed: Infinity,
     ready: false,
     launch: 0,
+    sprint: 0,
+    tremor: {
+      at: new THREE.Vector3(),
+      lean: new THREE.Vector2(),
+      on: "dust",
+      power: 0,
+    },
   };
   /** Told when they come down out of a dive, or go up off one knee. */
   onBang: (bang: Landing, leaving: boolean) => void = () => {};
@@ -94,6 +103,8 @@ export class FlyCamera {
    *  since they went up from it, or Infinity once that is over. */
   private knelt = Infinity;
   private launched = Infinity;
+  /** How long they have been down there, seconds. */
+  private waited = 0;
   /** How far towards being looked at they are, 0 to 1, and which way they
    *  have been spun round to be. */
   private dressed = 0;
@@ -221,12 +232,16 @@ export class FlyCamera {
   /** The height of whatever they would stand on where they are, or of the
    *  bottom of their feet if they were afloat. */
   private floor(): number {
-    const {x, z} = this.position;
     // Falling fast, by where they were: or they would be past a roof, and in
     // the room under it, before it had been seen to be there.
     const y = this.diving
       ? Math.max(this.position.y, this.from.y)
       : this.position.y;
+    return this.under(this.position.x, this.position.z, y);
+  }
+
+  /** The same for anywhere, with their eyes at a height of `y`. */
+  private under(x: number, z: number, y: number): number {
     const feet = y - FLY.eyeHeight;
     let floor = Math.max(PERSON.floats, this.footing.ground(x, z));
     const most = feet + (feet < -0.3 ? PERSON.climbOut : PERSON.step);
@@ -316,6 +331,14 @@ export class FlyCamera {
     }
     doing.ready = this.standing && this.knelt < LAUNCH.waits;
     this.sinking = lift < 0 && !this.standing ? this.sinking + dt : 0;
+    this.shake(dt);
+    const flatOut =
+      this.standing &&
+      doing.way === "foot" &&
+      this.footing.track(this.position.x, this.position.z);
+    doing.sprint +=
+      ((flatOut ? 1 : 0) - doing.sprint) *
+      (1 - Math.exp(-PERSON.sprintUp * dt));
     this.diving =
       this.sinking > DIVE.held &&
       (this.diving ||
@@ -326,7 +349,7 @@ export class FlyCamera {
       ? this.speed()
       : this.doing.way === "swim"
         ? PERSON.swim
-        : PERSON.run;
+        : THREE.MathUtils.lerp(PERSON.run, PERSON.sprint, doing.sprint);
     // The stick's y is positive downward: pulling it back is backwards.
     const fwd = dressing || stuck ? 0 : -this.stick.y;
     const side = dressing || stuck ? 0 : this.stick.x;
@@ -488,6 +511,37 @@ export class FlyCamera {
     this.follow(dt, size);
   }
 
+  /** The ground feels it, if they stay down on one knee. */
+  private shake(dt: number): void {
+    const {tremor} = this.doing;
+    if (this.knelt > 0) {
+      this.waited = 0;
+      tremor.power *= Math.exp(-TREMOR.stops * dt);
+      if (tremor.power < 0.01) {
+        tremor.power = 0;
+      }
+      return;
+    }
+    if (this.waited === 0) {
+      const {x, y, z} = this.position;
+      const feet = y - FLY.eyeHeight;
+      tremor.at.set(x, feet, z);
+      tremor.on = this.footing.underfoot(x, z, feet);
+      // Beside a wall or the edge of a quay that is not the lie of the land.
+      const lean = (dx: number, dz: number): number => {
+        const up =
+          this.under(x + dx, z + dz, y) - this.under(x - dx, z - dz, y);
+        return Math.abs(up) < 0.8 ? up : 0;
+      };
+      tremor.lean.set(lean(0.5, 0), lean(0, 0.5));
+    }
+    this.waited += dt;
+    tremor.power = Math.max(
+      tremor.power,
+      THREE.MathUtils.smoothstep(this.waited, TREMOR.from, TREMOR.full),
+    );
+  }
+
   /** Up off one knee, and gone. */
   private launch(): void {
     this.launched = 0;
@@ -497,7 +551,7 @@ export class FlyCamera {
       {
         at: new THREE.Vector3(x, feet, z),
         on: this.footing.underfoot(x, z, feet),
-        power: LAUNCH.power,
+        power: LAUNCH.power * (1 + TREMOR.bang * this.doing.tremor.power),
       },
       true,
     );

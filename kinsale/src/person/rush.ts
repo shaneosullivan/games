@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import {DIVE} from "../config";
+import {DIVE, TREMOR} from "../config";
 import {rng} from "../render/builder";
-import type {Landing} from "./person";
+import type {Landing, Tremor} from "./person";
 
 // What the air and the ground do when somebody comes down out of the sky: the
 // wind that streaks past them on the way, and what flies up where they land.
@@ -55,6 +55,7 @@ export class Rush {
   readonly group = new THREE.Group();
   private readonly wind;
   private readonly puff;
+  private readonly loose;
   private readonly at = new THREE.Vector3();
   private age = Infinity;
 
@@ -192,7 +193,71 @@ export class Rush {
           gl_FragColor = vec4(vColor.rgb, a);
         }`,
     });
-    this.group.add(this.wind, this.puff);
+    this.loose = crowd(TREMOR.bits, {
+      uniforms: {
+        middle: {value: new THREE.Vector3()},
+        lean: {value: new THREE.Vector2()},
+        time: {value: 0},
+        power: {value: 0},
+        blades: {value: 0},
+        bitA: {value: new THREE.Color()},
+        bitB: {value: new THREE.Color()},
+      },
+      vertexShader: /* glsl */ `
+        attribute vec4 chance;
+        attribute vec4 luck;
+        uniform vec3 middle, bitA, bitB;
+        uniform vec2 lean;
+        uniform float time, power, blades;
+        varying vec4 vColor;
+        varying vec2 vAt;
+        varying float vOdd;
+        varying vec2 vTop;
+        // Where one comes down, a little way from where it went up.
+        vec2 lands(float n) {
+          return fract(sin(vec2(n * 12.99 + luck.x * 78.2, n * 39.35 + luck.y * 11.1)) * 437.58) - 0.5;
+        }
+        void main() {
+          // The nearest go first, and the rest as it spreads.
+          float r = 0.45 + ${(TREMOR.far * 0.6).toFixed(2)} * chance.y * chance.y;
+          float late = 0.1 + 0.55 * chance.y + 0.2 * luck.z;
+          float goes = smoothstep(late, late + 0.3, power);
+          float beat = time * mix(${TREMOR.slow.toFixed(2)}, ${TREMOR.quick.toFixed(2)}, sqrt(chance.z)) + chance.w;
+          float n = floor(beat);
+          float f = beat - n;
+          float high = 9.8 / (2.0 * pow(mix(${TREMOR.slow.toFixed(2)}, ${TREMOR.quick.toFixed(2)}, sqrt(chance.z)), 2.0));
+          float around = chance.x * 6.2832;
+          vec2 off = vec2(cos(around), sin(around)) * r
+            + mix(lands(n), lands(n + 1.0), f) * 0.3 * goes;
+          float up = high * f * (1.0 - f) * goes;
+          float size = mix(0.015 + 0.03 * luck.z * luck.z, 0.014, blades) * smoothstep(late - 0.1, late, power);
+          vec3 at = middle + vec3(off.x, dot(off, lean) + up + size * 0.7, off.y);
+          float spin = luck.x * 6.28 + (n + f * goes) * (luck.y - 0.5) * 9.0;
+          vec2 p = position.xy * size * vec2(1.0, mix(0.6 + 0.4 * luck.w, 4.5 + 3.0 * luck.w, blades));
+          vAt = position.xy;
+          vOdd = luck.x * 6.28;
+          vTop = vec2(sin(spin), cos(spin));
+          vColor = vec4(mix(bitA, bitB, luck.w), 1.0);
+          vec4 v = viewMatrix * vec4(at, 1.0);
+          v.xy += vec2(p.x * cos(spin) - p.y * sin(spin), p.x * sin(spin) + p.y * cos(spin));
+          gl_Position = projectionMatrix * v;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float blades;
+        varying vec4 vColor;
+        varying vec2 vAt;
+        varying float vOdd;
+        varying vec2 vTop;
+        void main() {
+          // A pebble is not quite round, and is darker underneath.
+          float a = atan(vAt.y, vAt.x);
+          float edge = 0.82 + 0.1 * sin(a * 3.0 + vOdd) + 0.08 * sin(a * 5.0 - vOdd);
+          if (blades < 0.5 && length(vAt) > edge) discard;
+          float lit = mix(0.75 + 0.4 * dot(vAt, vTop), 1.0, blades);
+          gl_FragColor = vec4(vColor.rgb * lit, 1.0);
+        }`,
+    });
+    this.group.add(this.wind, this.puff, this.loose);
   }
 
   /** What flies up where they come down; or where they go up from, which
@@ -211,6 +276,26 @@ export class Rush {
     u.cloud.value.set(look.cloud).multiplyScalar(light);
     u.bitA.value.set(look.bits[0]).multiplyScalar(light);
     u.bitB.value.set(look.bits[1]).multiplyScalar(light);
+  }
+
+  /** What is loose on the ground jumps about on it. */
+  stir({at, lean, on, power}: Tremor, dt: number): void {
+    const u = this.loose.material.uniforms;
+    this.loose.visible = power > 0;
+    if (power === 0) {
+      u.time.value = 0;
+      return;
+    }
+    // Among so many, on a dark road, full light would look like popcorn.
+    const light = DIVE.puff.light * TREMOR.dim;
+    const bits = on === "grass" ? DIVE.puff.grass.bits : TREMOR.grit;
+    u.middle.value.copy(at);
+    u.lean.value.copy(lean);
+    u.time.value += dt;
+    u.power.value = power;
+    u.blades.value = on === "grass" ? 1 : 0;
+    u.bitA.value.set(bits[0]).multiplyScalar(light);
+    u.bitB.value.set(bits[1]).multiplyScalar(light);
   }
 
   /** `middle` is the person; `falling` metres a second, and `share` how much

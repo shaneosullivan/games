@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {GREEN} from "../config";
+import {GREEN, TREMOR} from "../config";
 import {rng} from "../render/builder";
 import {dress} from "../render/lit";
 import {MapData} from "./mapData";
@@ -116,6 +116,15 @@ export function buildGrass(
           p.y *= tall;
           float sway = sin(airTime * 1.9 + at.x * 0.6 + at.y * 0.35) + 0.5 * sin(airTime * 3.7 + at.x * 1.7);
           p.x += sway * 0.028 * transformed.y * transformed.y * grows;
+          if (quakeAt.w > 0.0) {
+            // Thrown about by the ground, and up on the back of each ripple.
+            vec2 off = at - quakeAt.xz;
+            vec2 wave = quakeWave(off);
+            vec2 shiver = vec2(sin(airTime * 47.0 + a * 9.0), cos(airTime * 41.0 + a * 7.0));
+            p.xz += (off / max(length(off), 0.01) * wave.x + shiver * 0.6 * length(wave))
+              * ${TREMOR.grass.toFixed(3)} * transformed.y * grows;
+            p.y *= 1.0 + 0.35 * wave.x;
+          }
           transformed = vec3(at.x, y - 0.015, at.y) + p;
           vTip = position.y;
           vGrass = c * (0.8 + 0.35 * fract(spot.w * 7.0));

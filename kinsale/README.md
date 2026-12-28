@@ -269,9 +269,14 @@ choose their features; what was chosen is kept on the device.
   that moves and wants a shadow needs the same.
 - **Up high they are drawn bigger and further off**, which looks the same,
   because nothing close to the camera can be drawn from there: `FOLLOW.grow`.
+- **Whatever is laid over the ground has to be put in `decks`** (`world/decks.ts`)
+  if it stands clear of it, or people sink into it, as they did into the running
+  track. On that they sprint: `onTrack` in `world/school.ts`, `PERSON.sprint`.
 - **Down, held from high up, is a dive** (`DIVE`): faster and faster, seen from
   above, on to one knee with a puff of whatever is there. **Down on the ground is
-  one knee, and up from that a launch** (`LAUNCH`).
+  one knee, and up from that a launch** (`LAUNCH`). Held there, **the ground
+  trembles** (`TREMOR`): every lit material ripples near `quake`, in
+  `render/air.ts`, and grit or grass jumps about on it.
 - **The camera swings round behind them as they go** (`FOLLOW.swing`). While the
   stick is held they keep to the way they set off, whatever the camera does: if
   the stick went by the view as it turned, they would circle for ever.

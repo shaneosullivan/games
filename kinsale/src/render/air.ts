@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {CLOUDS, SKY} from "../config";
+import {CLOUDS, SKY, TREMOR} from "../config";
 import {NOISE_GLSL} from "./noise";
 
 // The sky, the clouds and the air between here and there, as shader source
@@ -39,6 +39,35 @@ export const figure = {
   from: {value: new THREE.Matrix4()},
   dark: {value: 0},
 };
+
+/** Where the ground is shaking, and by how much: `Tremor` in person.ts. */
+export const quake = {
+  at: {value: new THREE.Vector4()},
+  lean: {value: new THREE.Vector2()},
+};
+
+/**
+ * The ripples that go out over it. `quakeAt` is where, and how much; the
+ * answer is how high the ground is at a place, and how it slopes away from the
+ * middle, both between -1 and 1. The land's own shape is a metre or two to a
+ * square and cannot be bent this finely, so it is lit as if it were.
+ */
+export const QUAKE_GLSL = /* glsl */ `
+uniform vec4 quakeAt;
+uniform vec2 quakeLean;
+vec2 quakeWave(vec2 off) {
+  float r = length(off);
+  float reach = mix(${TREMOR.near.toFixed(2)}, ${TREMOR.far.toFixed(2)}, quakeAt.w);
+  float much = quakeAt.w * smoothstep(reach, reach * 0.25, r) * smoothstep(0.1, 0.5, r);
+  float a = 6.2832 * (r - fract(airTime * ${(TREMOR.speed / TREMOR.apart).toFixed(3)}) * ${TREMOR.apart.toFixed(3)}) / ${TREMOR.apart.toFixed(3)};
+  return much * vec2(sin(a), cos(a));
+}
+// How far above or below the shaking ground somewhere is.
+float quakeOver(vec3 p) {
+  vec3 off = p - quakeAt.xyz;
+  return off.y - dot(off.xz, quakeLean);
+}
+`;
 
 export const SKY_GLSL = /* glsl */ `
 uniform vec3 sunDir;

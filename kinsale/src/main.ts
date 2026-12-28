@@ -17,7 +17,7 @@ import {
 } from "./config";
 import {isTablet, levelToTry, tooMuch, trying} from "./core/careful";
 import {FlyCamera} from "./core/flyCamera";
-import {air, paintCover} from "./render/air";
+import {air, paintCover, quake} from "./render/air";
 import {buildFor, forgetSpares, sendNumbers} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {keepLook, keptLook} from "./person/look";
@@ -83,7 +83,7 @@ import {buildParishChurch} from "./world/parishChurch";
 import {buildPonds} from "./world/ponds";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
-import {buildSchoolRoofs, buildSports} from "./world/school";
+import {buildSchoolRoofs, buildSports, onTrack} from "./world/school";
 import {buildSigns, letterAt} from "./world/signs";
 import {decks} from "./world/decks";
 import {solids} from "./world/solids";
@@ -363,6 +363,7 @@ async function start(): Promise<void> {
         bareAt(map, x, z)
           ? "dust"
           : "grass",
+      track: onTrack,
     },
     renderer.domElement,
   );
@@ -419,6 +420,10 @@ async function start(): Promise<void> {
       Math.max(flyer.doing.dive, flyer.doing.launch),
       dt,
     );
+    const {tremor} = flyer.doing;
+    rush.stir(tremor, dt);
+    quake.at.value.set(...tremor.at.toArray(), tremor.power);
+    quake.lean.value.copy(tremor.lean);
     air.time.value += dt;
     air.drift.value.x -= CLOUDS.wind[0] * dt;
     air.drift.value.y -= CLOUDS.wind[1] * dt;

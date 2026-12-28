@@ -25,6 +25,19 @@ export interface Doing {
    *  they have, from 0 to 1. */
   ready: boolean;
   launch: number;
+  /** How much of a sprint they are running at, from 0 to 1. */
+  sprint: number;
+  /** What that is doing to the ground, the longer they wait. */
+  tremor: Tremor;
+}
+
+/** Where the ground is shaking, how much it goes up for each metre east and
+ *  south, what is loose on it, and how much it shakes, from 0 to 1. */
+export interface Tremor {
+  at: THREE.Vector3;
+  lean: THREE.Vector2;
+  on: "dust" | "grass";
+  power: number;
 }
 
 /** The end of a dive: where, on what, and how hard, from 0 to 1 and a bit. */
@@ -243,7 +256,7 @@ export class Person {
     if (kneeling) {
       this.landing(w, down ? doing.landed : 1);
     } else if (way === "foot") {
-      this.onFoot(w, dt);
+      this.onFoot(w, doing.sprint, dt);
     } else if (way === "swim") {
       this.swimming(w, dt);
     } else {
@@ -282,7 +295,7 @@ export class Person {
     this.group.rotation.y = this.yaw + Math.PI;
   }
 
-  private onFoot(w: Pose, dt: number): void {
+  private onFoot(w: Pose, sprint: number, dt: number): void {
     const {speed} = this;
     const going = Math.min(1, speed / 0.6);
     const run = THREE.MathUtils.smoothstep(speed, PERSON.walk, 5);
@@ -315,8 +328,44 @@ export class Person {
     w.headY =
       rest * 0.4 * Math.sin(this.time * 0.6) * Math.sin(this.time * 0.23);
     w.spine = 0.015 * breath * rest;
+    // Not while they are only getting going, or for somebody up on the wall.
+    const flat = sprint * THREE.MathUtils.smoothstep(speed, 4, PERSON.sprint);
+    if (flat > 0) {
+      this.sprinting(w, flat);
+    }
     w.rise =
       run * going * 0.05 * Math.abs(Math.sin(this.stride)) - 0.003 * breath;
+  }
+
+  /** Flat out, as sprinters go: bent forward from the ankles, the knees driven
+   *  up to the waist and the heels flicked up behind, and stiff arms bent
+   *  square and pumped from the hip to the chin. */
+  private sprinting(w: Pose, much: number): void {
+    const to = (joint: Joint, angle: number): void => {
+      w[joint] = lerp(w[joint], angle, much);
+    };
+    for (const [s, thigh, knee, foot, armX, armZ, elbow] of [
+      [1, "thighL", "kneeL", "footL", "armLx", "armLz", "elbowL"],
+      [-1, "thighR", "kneeR", "footR", "armRx", "armRz", "elbowR"],
+    ] as const) {
+      const a = this.stride + (s > 0 ? 0 : Math.PI);
+      const forward = Math.sin(a);
+      const through = Math.max(0, Math.cos(a));
+      to(thigh, forward > 0 ? -1.62 * forward - 0.3 : -0.95 * forward - 0.3);
+      // Folded tight as it comes through, still bent at the top of the drive,
+      // and straight as it pushes off.
+      to(knee, 0.1 + 1.95 * through + 1.1 * Math.max(0, forward));
+      to(foot, 0.55 * Math.max(0, -forward) - 0.15 * Math.max(0, forward));
+      to(armX, forward > 0 ? 1.15 * forward : 1.55 * forward);
+      to(armZ, s * 0.13);
+      // Opens a little behind them, and closes in front.
+      to(elbow, -1.65 + 0.35 * forward);
+    }
+    to("lean", PERSON.sprintLean);
+    to("twist", Math.sin(this.stride) * 0.3);
+    // Eyes on the line, whatever the rest of them is doing.
+    to("headX", -0.36);
+    to("spine", 0.08);
   }
 
   private flying(w: Pose, up: number, dt: number): void {

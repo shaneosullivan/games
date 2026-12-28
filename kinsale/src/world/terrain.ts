@@ -8,6 +8,7 @@ import {LAYER, Surfaces} from "../render/surfaces";
 import {townness} from "./buildings";
 import {SHORE_GLSL, Shore} from "./shore";
 import {ROADSIDE_GLSL} from "./streets";
+import {trackShape} from "./school";
 import {penCorners} from "./tennisClub";
 import {AREA_KINDS, AreaKind, Grid, LINE, MapData} from "./mapData";
 
@@ -769,6 +770,7 @@ function paintGround(
   if (made) {
     ctx.fillStyle = "#30ff00";
     penCorners().forEach(fill);
+    trackShape().forEach(fill);
   }
 
   if (made) {

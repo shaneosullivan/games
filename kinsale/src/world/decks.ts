@@ -1,7 +1,9 @@
 import type * as THREE from "three";
 
-// What can be walked on out over the water: the bridge, the piers, the slips
-// and the pontoons. The ground under those is the harbour bed.
+// What is walked on that is not the ground: the bridge, the piers, the slips
+// and the pontoons, over the harbour bed; and whatever is laid over the land
+// and stands clear of it, like the running track and the terraces of James
+// Fort. Leave one out and people sink into it.
 
 /** Metres across each of the squares they are filed in. */
 const BIN = 16;

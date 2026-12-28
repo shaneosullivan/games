@@ -3,6 +3,7 @@ import {GAA} from "../config";
 import {MeshBuilder, Paint, UP} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {decks} from "./decks";
 import {Frame, casement} from "./frame";
 import {MapData, heightAt} from "./mapData";
 import {along, railing} from "./planting";
@@ -147,6 +148,12 @@ export function buildGaaGrounds(map: MapData): THREE.Group {
     /** Mown up and down, which is why it is striped. */
     const turf = (color: number, stripes: number): void => {
       const [hu, hv] = p.half;
+      decks.quad(
+        at(-hu, -hv, COAT),
+        at(hu, -hv, COAT),
+        at(hu, hv, COAT),
+        at(-hu, hv, COAT),
+      );
       for (let k = 0; k < stripes; k++) {
         const u0 = -hu + (2 * hu * k) / stripes;
         const u1 = u0 + (2 * hu) / stripes;

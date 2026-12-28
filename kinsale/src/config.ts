@@ -4263,6 +4263,10 @@ export const FIELD = {
   chute: 14,
   /** Level ground this far out from the track, easing back over as much. */
   apron: 10,
+  /** Banked up again once the roads are in: level this far out, and down to
+   *  whatever is there by this far. The ground is known every few metres, so
+   *  any less would let the edge of the track hang over the bank. */
+  bank: [3, 9] as const,
   turf: 0x2c6b45,
   red: 0x8a3a34,
   grey: 0x85868a,
@@ -4803,6 +4807,11 @@ export const PERSON = {
    *  runs, as the town is half a kilometre across; but not so quick that
    *  their legs are a blur. */
   run: 8,
+  /** On a running track they go flat out: how fast, how far they lean into it,
+   *  and how quickly they get up to it and ease off again. A lap is 20 s. */
+  sprint: 13,
+  sprintLean: 0.46,
+  sprintUp: 2.4,
   /** Faster than this they run rather than walk. */
   walk: 2.6,
   swim: 4.5,
@@ -4913,6 +4922,42 @@ export const LAUNCH = {
   off: 1.75,
   wider: 14,
   power: 1.9,
+};
+
+/** What the ground does while down is held on one knee: it ripples, and what is
+ *  loose on it begins to jump. */
+export const TREMOR = {
+  /** It begins after this long on the knee, seconds, so that a quick launch is
+   *  without it, and is all it will be after this long; and it is gone in
+   *  about a third of a second once they are, or have thought better of it. */
+  from: 0.7,
+  full: 3.5,
+  stops: 6,
+  /** How far from them it reaches, metres, at first and in the end. */
+  near: 1.6,
+  far: 5.5,
+  /** The ripples: how far apart, metres; how quickly they go out, metres a
+   *  second; how steep the ground looks on the side of one; and how much
+   *  lighter and darker it goes, which is all that shows of them in the
+   *  shade. Slight: this is a road, and not a pond. */
+  apart: 0.62,
+  speed: 2.3,
+  steep: 0.15,
+  shade: 0.07,
+  /** How far blades of grass are thrown about by it, metres. */
+  grass: 0.05,
+  /** What jumps: how many, and how many times a second the slowest and the
+   *  quickest come down. How high follows from that, as it does for anything
+   *  that is thrown: gravity / (8 x times x times), so 70 cm and 11 cm. */
+  bits: 260,
+  slow: 1.32,
+  quick: 3.4,
+  /** And how light it is, against what flies up in a landing. */
+  dim: 0.6,
+  /** Chips of the road itself. */
+  grit: [0x6f6f70, 0x9c9a97] as const,
+  /** How much bigger the bang is if they waited for all of it. */
+  bang: 0.35,
 };
 
 /** How the camera follows them. */

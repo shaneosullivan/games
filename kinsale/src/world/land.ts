@@ -6,7 +6,7 @@ import {dryUnder, gradeRoads, levelDisc, levelUnder} from "./grading";
 import {levelJamesFort} from "./jamesFort";
 import {levelManFriday} from "./manFriday";
 import {Grid, MapData} from "./mapData";
-import {FieldLevel, levelField} from "./school";
+import {FieldLevel, bankField, levelField} from "./school";
 import {levelTennisClub} from "./tennisClub";
 import {ShorePiece, shapeShore} from "./shore";
 
@@ -41,6 +41,7 @@ export function layLand(map: MapData): Land {
   shore.finish();
   dryUnder(map, roads);
   levelGreen(map, roads);
+  bankField(map, field, besideRoads(map));
   return {roads, pieces: shore.pieces, field};
 }
 
