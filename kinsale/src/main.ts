@@ -26,6 +26,9 @@ import {buildFarmGate} from "./world/farmGate";
 import {buildFriaryChurch} from "./world/friaryChurch";
 import {buildFriaryCourt, courtFloor, digCourt} from "./world/friaryCourt";
 import {buildFrontGardens} from "./world/frontGardens";
+import {buildGreyhound} from "./world/greyhound";
+import {buildMilkMarket} from "./world/milkMarket";
+import {buildCourthouse} from "./world/courthouse";
 import {buildGaaGrounds, levelGaa} from "./world/gaaGrounds";
 import {buildGlenHouse} from "./world/glenHouse";
 import {buildGrass} from "./world/grass";
@@ -131,11 +134,15 @@ async function start(): Promise<void> {
   const hopper = buildHopper(streets);
   const harbourOffice = buildHarbourOffice(streets);
   const touristOffice = buildTouristOffice(streets);
+  const greyhound = buildGreyhound(streets);
+  const milkMarket = buildMilkMarket(streets);
   const lettered = [
     ...buildings.signs,
     ...hopper.signs,
     ...harbourOffice.signs,
     ...touristOffice.signs,
+    ...greyhound.signs,
+    ...milkMarket.signs,
   ];
   scene.add(
     terrain.group,
@@ -159,9 +166,12 @@ async function start(): Promise<void> {
     buildFriaryChurch(streets),
     buildParishChurch(streets),
     buildMultose(streets),
+    buildCourthouse(streets),
     hopper.group,
     harbourOffice.group,
     touristOffice.group,
+    greyhound.group,
+    milkMarket.group,
     buildRobinRise(streets),
     buildPonds(map),
     harbour.group,

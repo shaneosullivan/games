@@ -3237,3 +3237,193 @@ export const PLACES: ReadonlyArray<{
   {name: "The Dock", from: [520, 45, 1290], at: [654, 2, 1129]},
   {name: "The Bridge", from: [-560, 60, 1130], at: [-254, 6, 1367]},
 ];
+
+/** The Old Courthouse on Market Square: world/courthouse.ts. Its plan is the
+ *  map's; heights are off Street View against the width of the front. */
+export const COURTHOUSE = {
+  middle: [-120.77, -57.3] as const,
+  into: [-0.788, 0.616] as const,
+  /** Half the width of its front, and its depth. */
+  half: 8.13,
+  deep: 13,
+  /** The arches: where they spring from, and half their width. */
+  spring: 2.55,
+  arch: 1.12,
+  brickTop: 4.35,
+  eave: 8.15,
+  ridge: 11.6,
+  brick: 0xa4553d,
+  slate: 0x5b6675,
+  /** Where along the front, how big, and where its windows are from there. */
+  gables: [
+    [-5.45, 0.95, [0]],
+    [0, 1.12, [-0.75, 0.75]],
+    [5.45, 0.95, [0]],
+  ] as ReadonlyArray<readonly [number, number, ReadonlyArray<number>]>,
+  /** Half of a gable's outline: how far out, how high. */
+  curve: [
+    [2.5, 0],
+    [2.32, 0.1],
+    [2.1, 0.38],
+    [1.95, 0.8],
+    [1.78, 1.22],
+    [1.5, 1.52],
+    [1.22, 1.62],
+    [1.2, 1.85],
+    [1.13, 2.2],
+    [0.95, 2.55],
+    [0.68, 2.8],
+    [0.36, 2.94],
+    [0, 3],
+  ] as ReadonlyArray<readonly [number, number]>,
+  lantern: [-1.2, 7] as const,
+} as const;
+
+/** The Greyhound and its Market Bar: world/greyhound.ts. The corners are the
+ *  map's; the rest is off Street View and photographs, a door as the ruler. */
+export const GREYHOUND = {
+  /** Its east end on Milk Market Street, the corner of the square, and the
+   *  far end of the front on the square. */
+  east: [-95.95, -74.55] as const,
+  corner: [-108.81, -67.66] as const,
+  south: [-103.99, -58.75] as const,
+  /** Along the lane: where the tall house stops, and the low one. */
+  tall: 5.47,
+  low: 9.6,
+  deep: 10.1,
+  tallEave: 10.7,
+  lowEave: 4.75,
+  /** The Market Bar: how far back from the square, the height of its eaves,
+   *  and where along it pink turns to olive. */
+  marketDeep: 5,
+  marketEave: 8.2,
+  split: 5.45,
+  green: 0x1d3f3e,
+  pink: 0xd9626c,
+  olive: 0x756c4d,
+  red: 0xb3202c,
+} as const;
+
+/** The painted houses about the Greyhound: world/milkMarket.ts. Where their
+ *  fronts begin and end is the map's; colours are off photographs taken since
+ *  the raspberry went on, about 2023. */
+export const MILK_MARKET = {
+  // The left and right end of each front, seen from outside.
+  bookLeft: [-90.7, -84.4] as const,
+  bookRight: [-85.5, -89.1] as const,
+  aquaRight: [-81.2, -95.6] as const,
+  corner: [-84.3, -82.9] as const,
+  plumRight: [-82.2, -86.9] as const,
+  plumLeft: [-79.1, -93.1] as const,
+  backCorner: [-75.1, -83.4] as const,
+  mall: [
+    [-79.1, -93.1],
+    [-76.3, -98],
+    [-74.5, -101.8],
+    [-72.7, -106],
+  ] as ReadonlyArray<readonly [number, number]>,
+  limeLeft: [-82.6, -79.5] as const,
+  limeRight: [-79.2, -73.3] as const,
+  iceRight: [-77, -69.2] as const,
+  streetLeft: [-73.9, -63.1] as const,
+  streetRight: [-66.2, -67.3] as const,
+  stoneLeft: [-82.8, -62.2] as const,
+  tealLeft: [-86, -68.3] as const,
+  tealRight: [-90.74, -77.3] as const,
+  tealDeep: 5.2,
+  paleRight: [-101.33, -54.02] as const,
+  skyLeft: [-123.53, -70.22] as const,
+  skyRight: [-116.34, -73.56] as const,
+  colours: {
+    purple: 0x7a5cb8,
+    aqua: 0x9cc9c3,
+    orange: 0xf06a1c,
+    gold: 0xeda71f,
+    lime: 0xb4cc22,
+    magenta: 0xc9327c,
+    yellow: 0xf4cb1f,
+    leaf: 0x6fb52f,
+    raspberry: 0xd23a68,
+    navy: 0x1f2a4d,
+    plum: 0xa4437f,
+    lilac: 0xa79bbd,
+    butter: 0xf0c94f,
+    cobalt: 0x2f55a4,
+    teal: 0x1f97b4,
+    red: 0xb8262f,
+    pale: 0xa9b8cc,
+    sky: 0x86c5d3,
+    royal: 0x1f57c2,
+  },
+  /** In front of Marian Terrace, one garden at a time. */
+  walls: [
+    [[-97.6, -83.2], [-101.6, -81.4], 0x2b2d33],
+    [[-102.6, -80.9], [-106.4, -79.2], 0xc2433f],
+    [[-107.4, -78.8], [-111, -77.2], 0x7a4f3c],
+    [[-112, -76.7], [-115.4, -75.2], 0xe8dcae],
+  ] as ReadonlyArray<
+    readonly [readonly [number, number], readonly [number, number], number]
+  >,
+  tables: [
+    [-81.6, -68.2],
+    [-82.7, -70.4],
+    [-83.8, -72.6],
+    [-84.9, -74.8],
+    [-86, -77],
+    [-83.6, -67.6],
+  ] as ReadonlyArray<readonly [number, number]>,
+  planters: [
+    [-81.6, -73.4],
+    [-88.6, -80.6],
+    [-82.9, -91.2],
+    [-79.2, -98],
+    [-113.5, -69.5],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** x, z, which way round, and colour. */
+  benches: [
+    [-86.8, -82.2, 2.68, 0xc22b2b],
+    [-110.5, -71.4, 2.7, 0xd8c587],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  lamp: [-90.6, -81.4] as const,
+  /** All that is paved wall to wall. It runs in under the houses. */
+  square: [
+    [-129, -66],
+    [-124, -71],
+    [-116.6, -74.2],
+    [-97, -83.6],
+    [-90.7, -85],
+    [-85.8, -89.4],
+    [-77.4, -103.6],
+    [-72.4, -106],
+    [-78.6, -93],
+    [-83.6, -82.8],
+    [-76.6, -69],
+    [-73.4, -62.8],
+    [-79, -58],
+    [-90, -55],
+    [-99, -50],
+    [-103, -51.5],
+    [-108, -56],
+    [-114, -62],
+  ] as ReadonlyArray<readonly [number, number]>,
+  lane: [
+    [-88.4, -83.4],
+    [-74.6, -59],
+  ] as const,
+  /** The grey flags: how far out they go each side of that line. */
+  laneFrom: -1.8,
+  laneTo: 6.6,
+  /** The size of a piece of it, the smallest at an edge, and how many each
+   *  way from the top of the lane. */
+  laid: 0.6,
+  finest: 0.1,
+  reach: 100,
+  /** How far it keeps off the road, which is the width of a kerb and a bit;
+   *  how far over the paving below; and how far about it looks for the top
+   *  of that. */
+  offRoad: 0.22,
+  proud: 0.03,
+  smooth: 0.8,
+  brick: 0x8f5b4c,
+  flags: 0x8f8f8c,
+} as const;

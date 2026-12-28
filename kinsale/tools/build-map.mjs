@@ -1351,6 +1351,25 @@ const EXTRA_AREAS = [
       [283, 508],
     ],
   },
+  // Market Square and the lanes off it: paved from wall to wall, and the road
+  // through it tarmac, with not a blade of grass.
+  {
+    kind: "yard",
+    ring: [
+      [-134, -70],
+      [-116.6, -74.2],
+      [-97, -83.6],
+      [-90.7, -85],
+      [-77.4, -104],
+      [-71, -106],
+      [-73, -62],
+      [-90, -50],
+      [-104, -44],
+      [-114, -46],
+      [-128, -40],
+      [-138, -52],
+    ],
+  },
   // Kinsale Community School's hard yard, between the old school and the
   // running track.
   {

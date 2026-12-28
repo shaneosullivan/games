@@ -153,6 +153,11 @@ src/
   world/gaaGrounds.ts the new GAA grounds, as they will be when finished
   world/schoolGrounds.ts fences, lights and walls round the two schools
   world/ponds.ts     still water up on the hills
+  world/courthouse.ts the Old Courthouse on Market Square, now the museum
+  world/greyhound.ts the Greyhound, and the Market Bar on the square behind it
+  world/milkMarket.ts the painted houses round it, their brick, chairs, flowers
+  world/openings.ts  windows, doors, arches, hipped roofs for all of those
+  world/outside.ts   what stands in the street: tables, planters, kegs, lamps
   world/frame.ts     walls, roofs and windows for buildings built by hand
   world/frontGardens.ts gardens of Cork Street and Barrack Street, and the lane
   world/planting.ts  garden walls, railings and clipped bushes for all of those
