@@ -14,6 +14,7 @@ import {
 } from "./config";
 import {FlyCamera} from "./core/flyCamera";
 import {air, paintCover} from "./render/air";
+import {sendToCard} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {Picture} from "./render/picture";
 import {Sharpness} from "./render/sharpness";
@@ -102,9 +103,14 @@ async function start(): Promise<void> {
   // A tablet may take the graphics card back while the game is put away. The
   // town is not kept in memory once it is on the card (see `onCard` in
   // render/builder.ts), so there is nothing to put back: build it again.
-  renderer.domElement.addEventListener("webglcontextrestored", () =>
-    location.reload(),
-  );
+  // Not if it goes at once, though, or a device that cannot hold the town
+  // would load it over and over.
+  const began = performance.now();
+  renderer.domElement.addEventListener("webglcontextrestored", () => {
+    if (performance.now() - began > 60000) {
+      location.reload();
+    }
+  });
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(VIEW.fov, 1, VIEW.near, VIEW.far);
@@ -155,7 +161,11 @@ async function start(): Promise<void> {
     quality,
   );
   const kerbs = streets.kerbs.tiles(townMaterial());
-  const buildings = buildBuildings(map, streets);
+  // The biggest things go to the graphics card as soon as they are made. All
+  // of the town in memory at once is more than a phone allows a page.
+  sendToCard(renderer, streets.group, kerbs);
+  const buildings = buildBuildings(map, streets, quality);
+  sendToCard(renderer, buildings.mesh, buildings.fine, buildings.edges);
   const roads = buildRoads(map, roadHeights, streets);
   const greenery = buildGreenery(map, streets, shore, renderer);
   const harbour = buildHarbour(map);

@@ -96,12 +96,18 @@ export const LIGHT = {
  *  geometry on top. A tablet must not have more than 4096: many an iPad gives
  *  back a blank canvas for anything over 4096 x 4096, and 8192 is 357 MB of
  *  picture besides. `made` is the second picture, of what the ground is made
- *  of, only looked at for where one thing stops and another starts. */
+ *  of, only looked at for where one thing stops and another starts.
+ *
+ *  A phone closes the page if it takes too much memory, and it was the
+ *  smallest things that took the most. `trimmed` is how far into town
+ *  (`townness`, 0 to 1) a building must be to have its smallest parts and the
+ *  edges of its windows; 0 is everywhere. */
 export const QUALITY = {
   high: {
     surface: 1024,
     ground: 8192,
     made: 4096,
+    trimmed: 0,
     pixelRatio: 2,
     samples: 4,
     shadow: 3072,
@@ -113,6 +119,7 @@ export const QUALITY = {
     surface: 512,
     ground: 4096,
     made: 2048,
+    trimmed: 0.02,
     pixelRatio: 1.25,
     samples: 2,
     shadow: 1536,
@@ -621,6 +628,10 @@ export const STREETS = {
   standard: [[3, -202, 16]] as ReadonlyArray<readonly [number, number, number]>,
   /** Height of a kerb. */
   kerb: 0.12,
+  /** A kerb is drawn in one piece for as far as it is straight to within
+   *  this, metres, and never longer than that. */
+  kerbSlack: 0.012,
+  longestKerb: 40,
   kerbColor: 0xb4b0a6,
   bankColor: 0x5d5a45,
 };

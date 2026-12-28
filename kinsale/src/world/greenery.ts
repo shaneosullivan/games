@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type {Streets} from "./streets";
 import {GREEN, WATER} from "../config";
-import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
+import {MeshBuilder, Paint, UP, rng, vary, sendToCard} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {churchyardTrees, inChurchyard} from "./multose";
@@ -531,6 +531,7 @@ export function buildGreenery(
     }
   }
   const boundaries = b.tiles(townMaterial(), {cell: 450});
+  sendToCard(renderer, boundaries);
   group.add(boundaries);
 
   const trees = buildTrees(

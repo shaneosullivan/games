@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {doorPaths} from "./paths";
-import {BUILD, ESTATE, PALETTE, TRIM} from "../config";
+import {BUILD, ESTATE, PALETTE, Quality, TRIM} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER, TILE, fit, tiled} from "./facades";
@@ -1119,11 +1119,18 @@ function pointIn(ring: Array<P>, x: number, z: number): boolean {
   return inside;
 }
 
-export function buildBuildings(map: MapData, streets: Streets): Buildings {
+export function buildBuildings(
+  map: MapData,
+  streets: Streets,
+  quality: Quality,
+): Buildings {
   const b = new MeshBuilder();
   /** The small parts, kept apart so they can be left out from far away. */
   const fine = new MeshBuilder();
   b.edges = new MeshBuilder();
+  if (quality.trimmed > 0) {
+    fine.only = b.edges.only = (x, z) => townness(x, z) >= quality.trimmed;
+  }
   const {buildings, ground} = map;
   const ways = new Map(doorPaths(map).map(p => [p.building, p]));
   const index: Buildings["index"] = [];

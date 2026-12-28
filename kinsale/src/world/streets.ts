@@ -390,6 +390,8 @@ export function buildStreets(
   kerbs.finish = LAYER.concrete;
   const kerbColor = new THREE.Color(STREETS.kerbColor);
   const bankColor = new THREE.Color(STREETS.bankColor);
+  /** The upright faces still to be drawn, by which of the four kinds. */
+  const runs: Array<Array<Upright>> = [[], [], [], []];
   /** An upright face along a cut, looking whichever way `out` says. */
   const upright = (
     cut: Array<Corner>,
@@ -429,14 +431,38 @@ export function buildStreets(
           : c.y + y,
         c.z,
       );
-    kerbs.quad(
-      v(p, low),
-      v(q, low),
-      v(q, high),
-      v(p, high),
-      {x: nx, y: 0, z: nz},
-      color,
-    );
+    const [p0, p1, q0, q1] = [v(p, low), v(p, high), v(q, low), v(q, high)];
+    // Most roads lie on the ground and not in it, and then the bank would be
+    // upside down and buried.
+    if (p1.y <= p0.y && q1.y <= q0.y) {
+      return;
+    }
+    const a = {x: p.x, z: p.z, low: p0.y, high: p1.y};
+    const c = {x: q.x, z: q.z, low: q0.y, high: q1.y};
+    // Always the same way along for the way it looks, so they join up.
+    const forward = nx * (q.z - p.z) - nz * (q.x - p.x) > 0;
+    runs[
+      inward ? (color === kerbColor ? 0 : 1) : color === kerbColor ? 2 : 3
+    ].push(forward ? [a, c] : [c, a]);
+  };
+
+  /** Draws and forgets them. A block at a time: for the whole map at once,
+   *  the list itself was most of a gigabyte. */
+  const drawRuns = (): void => {
+    runs.forEach((run, kind) => {
+      for (const [a, c] of joined(run)) {
+        const long = Math.hypot(c.x - a.x, c.z - a.z) || 1;
+        kerbs.quad(
+          new THREE.Vector3(a.x, a.low, a.z),
+          new THREE.Vector3(c.x, c.low, c.z),
+          new THREE.Vector3(c.x, c.high, c.z),
+          new THREE.Vector3(a.x, a.high, a.z),
+          {x: (c.z - a.z) / long, y: 0, z: -(c.x - a.x) / long},
+          kind === 0 || kind === 2 ? kerbColor : bankColor,
+        );
+      }
+      run.length = 0;
+    });
   };
 
   for (const block of blocks) {
@@ -507,6 +533,7 @@ export function buildStreets(
         }
       }
     }
+    drawRuns();
   }
 
   const group = new THREE.Group();
@@ -542,6 +569,89 @@ export function buildStreets(
     kerbs,
   };
   return streets;
+}
+
+interface Post {
+  x: number;
+  z: number;
+  low: number;
+  high: number;
+}
+type Upright = readonly [Post, Post];
+
+/**
+ * The same faces, with every run that is as good as straight made into one.
+ *
+ * They come a sliver to each triangle of the street, over a million of them
+ * and most under a metre long. That was more of the graphics card's memory
+ * than all the houses.
+ */
+function joined(run: ReadonlyArray<Upright>): Array<Upright> {
+  const key = (p: Post): number =>
+    Math.round(p.x * 50) * 2 ** 21 + Math.round(p.z * 50);
+  const from = new Map<number, number>();
+  const ends = new Set<number>();
+  run.forEach(([a, c], i) => {
+    from.set(key(a), i);
+    ends.add(key(c));
+  });
+  const used = new Uint8Array(run.length);
+  const out: Array<Upright> = [];
+  const follow = (first: number): void => {
+    let start = run[first][0];
+    let end = run[first][1];
+    used[first] = 1;
+    let passed: Array<Post> = [];
+    for (;;) {
+      const next = from.get(key(end));
+      if (next === undefined || used[next]) {
+        break;
+      }
+      used[next] = 1;
+      const to = run[next][1];
+      passed.push(end);
+      if (!straight(start, to, passed)) {
+        out.push([start, end]);
+        start = end;
+        passed = [];
+      }
+      end = to;
+    }
+    out.push([start, end]);
+  };
+  // From the ends of the runs first, and then whatever goes round in a ring.
+  run.forEach(([a], i) => {
+    if (!used[i] && !ends.has(key(a))) {
+      follow(i);
+    }
+  });
+  run.forEach((_, i) => {
+    if (!used[i]) {
+      follow(i);
+    }
+  });
+  return out;
+}
+
+/** Whether one face from `a` to `c` would do for all the posts between. */
+function straight(a: Post, c: Post, between: ReadonlyArray<Post>): boolean {
+  const dx = c.x - a.x;
+  const dz = c.z - a.z;
+  const long = Math.hypot(dx, dz);
+  if (long < 0.01 || long > STREETS.longestKerb) {
+    return false;
+  }
+  return between.every(p => {
+    const t = ((p.x - a.x) * dx + (p.z - a.z) * dz) / long / long;
+    const aside = ((p.x - a.x) * dz - (p.z - a.z) * dx) / long;
+    return (
+      t >= 0 &&
+      t <= 1 &&
+      Math.abs(aside) < STREETS.kerbSlack &&
+      Math.abs(a.low + (c.low - a.low) * t - p.low) < STREETS.kerbSlack &&
+      Math.abs(a.high + (c.high - a.high) * t - p.high) < STREETS.kerbSlack
+    );
+  });
 }
 
 /** Metres from a spot to the nearest wall of any building, or `Infinity` if

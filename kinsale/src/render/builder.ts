@@ -40,8 +40,13 @@ class Store<T extends Float32Array | Int8Array | Uint8Array | Uint32Array> {
     return at;
   }
 
+  /** What was gathered, cut to size. It is not kept here as well: that was
+   *  another half a gigabyte while the town was being built. */
   done(): T {
-    return this.data.slice(0, this.used) as T;
+    const all = this.data.slice(0, this.used) as T;
+    this.data = this.make(0);
+    this.used = 0;
+    return all;
   }
 }
 const floats = (): Store<Float32Array> =>
@@ -68,6 +73,42 @@ function onCard(
   return attribute;
 }
 
+/**
+ * Hands meshes to the graphics card now rather than when they are first seen,
+ * so that `onCard` can forget them before the next part of town is built.
+ * three only does that for things it draws, so they are drawn: onto one pixel.
+ * Do it before adding them to anything: they come back belonging to nothing.
+ */
+export function sendToCard(
+  renderer: THREE.WebGLRenderer,
+  ...groups: ReadonlyArray<THREE.Object3D>
+): void {
+  const scene = new THREE.Scene();
+  const plain = new THREE.MeshBasicMaterial();
+  scene.overrideMaterial = plain;
+  const culled: Array<THREE.Object3D> = [];
+  for (const group of groups) {
+    group.traverse(o => {
+      if (o.frustumCulled) {
+        o.frustumCulled = false;
+        culled.push(o);
+      }
+    });
+  }
+  scene.add(...groups);
+  const pixel = new THREE.WebGLRenderTarget(1, 1);
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(pixel);
+  renderer.render(scene, new THREE.PerspectiveCamera());
+  renderer.setRenderTarget(before);
+  for (const o of culled) {
+    o.frustumCulled = true;
+  }
+  scene.remove(...groups);
+  pixel.dispose();
+  plain.dispose();
+}
+
 export interface TileOptions {
   /** Width of a tile of ground, metres. */
   cell?: number;
@@ -86,6 +127,8 @@ export class MeshBuilder {
   /** Where narrow things standing on this go instead, if they are kept apart
    *  so as to be left out from far off. */
   edges: MeshBuilder | null = null;
+  /** If set, faces that start anywhere this says no to are left out. */
+  only: ((x: number, z: number) => boolean) | null = null;
   private readonly pos = floats();
   private readonly uv = floats();
   private readonly nor = new Store(new Int8Array(4096), n => new Int8Array(n));
@@ -241,6 +284,9 @@ export class MeshBuilder {
     uvb: readonly [number, number] = AUTO,
     uvc: readonly [number, number] = AUTO,
   ): void {
+    if (this.only && !this.only(a.x, a.z)) {
+      return;
+    }
     const layer = color instanceof Paint ? color.layer : this.finish;
     if (uva === AUTO && layer !== LAYER.plain) {
       [uva, uvb, uvc] = this.lay([a, b, c], n, layer);
@@ -270,6 +316,9 @@ export class MeshBuilder {
     uvb: readonly [number, number] = AUTO,
     uvc: readonly [number, number] = AUTO,
   ): void {
+    if (this.only && !this.only(a.x, a.z)) {
+      return;
+    }
     const v = this.pos.used / 3;
     this.corner(a, na, color, uva);
     this.corner(b, nb, color, uvb);
@@ -299,6 +348,9 @@ export class MeshBuilder {
     uvc: readonly [number, number] = AUTO,
     uvd: readonly [number, number] = AUTO,
   ): void {
+    if (this.only && !this.only(a.x, a.z)) {
+      return;
+    }
     const layer = color instanceof Paint ? color.layer : this.finish;
     if (uva === AUTO && layer !== LAYER.plain) {
       [uva, uvb, uvc, uvd] = this.lay([a, b, c, d], n, layer);
@@ -385,9 +437,9 @@ export class MeshBuilder {
     }
     const whole = this.attributes();
     const p = whole.getAttribute("position").array as Float32Array;
-    const index = this.index.data;
+    const index = this.index.done();
     const piles = new Map<number, Array<number>>();
-    for (let t = 0; t < this.index.used; t += 3) {
+    for (let t = 0; t < index.length; t += 3) {
       const a = index[t] * 3;
       const key = Math.floor(p[a] / cell) * 4096 + Math.floor(p[a + 2] / cell);
       const pile = piles.get(key);
