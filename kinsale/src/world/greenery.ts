@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type {Streets} from "./streets";
-import {GREEN, WATER} from "../config";
+import {DUGGAN, GREEN, WATER} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -13,7 +13,7 @@ import {inCourt} from "./friaryCourt";
 import {gardenBushes, inLane} from "./frontGardens";
 import {buildHedgerows} from "./hedgerows";
 import {drawRoadWalls, roadWallRuns} from "./roadWalls";
-import type {Shore} from "./shore";
+import {type Shore, offShore} from "./shore";
 import {bushes, stems} from "./stems";
 import {BUSH, CONIFER, Plant, buildTrees} from "./trees";
 import {AREA_KINDS, LINE, MapData, heightAt, inGround} from "./mapData";
@@ -537,7 +537,30 @@ export function buildGreenery(
   }
   group.add(b.tiles(townMaterial()));
 
-  const plants = [...spots, ...hedging, ...roadside.bushes];
+  // The ground's heights carry on out past the face of a quay, though nothing
+  // is drawn there: a tree put down by them alone stood over the water.
+  const overWater = ({x, y, z}: Plant): boolean =>
+    y < GREEN.shoreHigh &&
+    (
+      [
+        [0, 0],
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const
+    ).some(([dx, dz]) =>
+      offShore(shore, x + dx * GREEN.trunkRoom, z + dz * GREEN.trunkRoom),
+    );
+  // Where people step on to the Duggan Bridge.
+  const onFootpath = ({x, z}: Plant): boolean =>
+    DUGGAN.kept.some(([px, pz, r]) => (x - px) ** 2 + (z - pz) ** 2 < r * r);
+  // Not the bushes along the brink, which are put there to lean out over it.
+  const plants = [
+    ...spots.filter(p => !overWater(p)),
+    ...hedging.filter(p => (p.shape === BUSH ? !onFootpath(p) : !overWater(p))),
+    ...roadside.bushes,
+  ];
   for (const {x, z, size, shape} of plants) {
     if (shape === BUSH) {
       bushes.add(x, z, GREEN.bushThick * size);

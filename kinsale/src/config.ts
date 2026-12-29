@@ -728,6 +728,103 @@ export const ROADS = {
   gap: 6,
 };
 
+/** The Archdeacon Duggan Bridge, on the way to the Dock: world/dugganBridge.ts.
+ *  Read off pictures from overhead and from both ends. All in metres; how far
+ *  along is from the town end, and how far out is from the middle. */
+export const DUGGAN = {
+  name: "Archdeacon Duggan Bridge",
+  /** Its footpaths have no name on the map, and start in here. West, north,
+   *  east and south. */
+  within: [-380, 1230, -130, 1500] as const,
+  /** No bushes this near where its footpaths start: a spot, and how far. */
+  kept: [
+    [-359, 1239, 7],
+    [-142, 1488, 5],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  /** Between one set of corners and the next. */
+  step: 2,
+  /** How far it is higher in the middle than a straight line between its ends:
+   *  the real one looks level, and is not quite. */
+  rise: 0.7,
+  /** Half widths: to the kerb, to the back of the path, to the outer edge. */
+  road: 3.7,
+  path: 5.7,
+  edge: 6.05,
+  crown: 0.06,
+  kerb: 0.18,
+  /** The path over the road, and the lump the railing stands on over that. */
+  high: 0.14,
+  upstand: 0.17,
+  /** The slab, from the top of the road; and four beams under it, whose bottoms
+   *  curve from so deep over a pier to so shallow half way to the next. */
+  slab: 0.5,
+  beams: [5, 1.7],
+  beam: 0.55,
+  shallow: 1.15,
+  deep: 2.15,
+  /** How far along each pier is, and the wall it leaves each bank by. The first
+   *  few spans are short. */
+  piers: [28, 44.8, 65.6, 89.5, 118.9, 149, 179, 209, 240, 270.5, 300.6],
+  abutments: [12.8, 330.5],
+  /** A pier: across the bridge, and along it. */
+  pier: [10.2, 1.7] as const,
+  /** What it stands on: half its length and half its width, round at both ends,
+   *  its top, where the weed on it stops, and how deep it goes. */
+  foot: {long: 7.6, half: 1.9, top: 1.1, tide: 0.5, bottom: -15, sides: 24},
+  /** Lengths of what stops people at the sides. */
+  stops: 8,
+  railing: {bay: 2.1, post: 0.075, tall: 1, low: 0.12, every: 0.17, bar: 0.026},
+  /** In place of the bars, on the harbour side. Its letters are cut in the old
+   *  Irish hand, in which a T looks like a C. */
+  plaque: {
+    bay: 2,
+    wide: 1.05,
+    tall: 0.56,
+    lines: [
+      ["CORK COUNTY COUNCIL", 0.66],
+      ["ARCHDEACON T.F. DUGGAN BRIDGE", 0.8],
+      ["OPENED ON 24TH JANUARY 1977 BY", 0.64],
+      ["JAMES TULLY T.D.", 0.66],
+      ["MINISTER FOR LOCAL GOVERNMENT", 0.66],
+      ["ENGINEER CYRIL ROCHE B.E.", 0.56],
+      ["CONTRACTOR H.M.C. CONSTRUCTION CO.", 0.56],
+    ] as ReadonlyArray<readonly [string, number]>,
+  },
+  /** Which side, 1 being upstream, and from where to where. */
+  barriers: [
+    {side: 1, from: 4, to: 150},
+    {side: -1, from: 272, to: 326},
+  ],
+  lamps: {
+    tall: 8,
+    arm: 1.7,
+    upstream: [16, 47, 78, 109, 140, 171],
+    harbour: [207, 239, 271, 301, 327],
+  },
+  bollards: [
+    [-1, [2, 5.2, 8.4, 11.6]],
+    [1, [2, 5.2, 8.4]],
+  ] as ReadonlyArray<readonly [number, ReadonlyArray<number>]>,
+  /** Double yellow lines at the town end: how far out each is, and how far
+   *  along they go. */
+  yellow: {out: [3.2, 3.4], to: 62},
+  /** Between one joint in the path and the next. */
+  joint: 2.9,
+  colors: {
+    road: 0x66676a,
+    path: 0xb3a899,
+    kerb: 0xa79d90,
+    upstand: 0x7a7164,
+    beam: 0xb5ac9c,
+    pier: 0xb9b0a0,
+    wet: 0x5a5a47,
+    under: 0x8d867a,
+    rail: 0xd9d3bb,
+    steel: 0x9aa0a3,
+    yellow: 0xd9a93a,
+  },
+};
+
 /** Where the land meets the water: see world/shore.ts. */
 export const SHORE = {
   /** The shore is walked in steps this long, metres. */
@@ -839,6 +936,9 @@ export const SHORE = {
     [441.3, -94.9, 2.2],
     // Sandycove.
     [-89.8, 3184.2, 3.2],
+    // Each end of the Duggan Bridge.
+    [-358, 1253, 7.2],
+    [-146.5, 1492, 7.2],
   ] as ReadonlyArray<readonly [number, number, number]>,
   coping: 0xa39f94,
   setts: 0x8d877c,
@@ -4929,6 +5029,10 @@ export const GREEN = {
   crowns: [0x3d6b2c, 0x4a7a33, 0x355f2a, 0x56853a, 0x2f5a2b, 0x4f7d3a],
   conifer: 0x2c4f33,
   trunk: 0x5d4a37,
+  /** A tree wants this much land all round it, by the water; and the land is
+   *  never higher than this right at the edge. */
+  trunkRoom: 0.5,
+  shoreHigh: 14,
   /** How far the trunk of a full-grown tree comes out at the foot of it, and
    *  a bush of size 1, metres: for going round them. */
   trunkThick: 0.5,

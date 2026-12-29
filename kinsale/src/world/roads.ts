@@ -4,6 +4,7 @@ import {MeshBuilder, Paint} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {decks} from "./decks";
+import {isDuggan} from "./dugganBridge";
 import {Grid, MapData, ROAD, heightAt} from "./mapData";
 import {solids} from "./solids";
 import {Streets} from "./streets";
@@ -27,6 +28,9 @@ export function buildRoads(
   const up = {x: 0, y: 1, z: 0};
 
   for (let i = 0; i < roads.count; i++) {
+    if (isDuggan(map, i)) {
+      continue;
+    }
     const kind = roads.meta.kind[i];
     const bridge = (roads.meta.flags[i] & 1) === 1;
     const causeway = (roads.meta.flags[i] & 4) === 4;

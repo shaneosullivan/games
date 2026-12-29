@@ -18,6 +18,7 @@ import {
   VIEW,
   WATER,
 } from "./config";
+import {noBubble} from "./core/noBubble";
 import {isTablet, levelToTry, tooMuch, trying} from "./core/careful";
 import {FlyCamera} from "./core/flyCamera";
 import {ForceField} from "./world/forceField";
@@ -105,6 +106,7 @@ import {buildSchoolGrounds} from "./world/schoolGrounds";
 import {buildSchoolRoofs, buildSports, onTrack} from "./world/school";
 import {buildSigns, letterAt} from "./world/signs";
 import {decks} from "./world/decks";
+import {buildDugganBridge, clearDuggan} from "./world/dugganBridge";
 import {solids} from "./world/solids";
 import {buildSteps} from "./world/steps";
 import {buildStonySteps} from "./world/stonySteps";
@@ -131,6 +133,7 @@ async function start(): Promise<void> {
   // Holding a finger down is how the stick is used, and on Android that is
   // also how a menu is asked for, over the top of the controls.
   document.addEventListener("contextmenu", e => e.preventDefault());
+  noBubble();
 
   // What the device can be asked for.
   const tablet = isTablet();
@@ -216,6 +219,7 @@ async function start(): Promise<void> {
   await arrival.step(DONE.streets);
   const streets = buildStreets(map, roadHeights, stacks, quality.road);
   digCourt(map.ground, streets.mask);
+  clearDuggan(map, streets);
   sendNumbers(streets.mask);
   sendNumbers(shore.edge);
   await arrival.step(DONE.ground);
@@ -232,6 +236,7 @@ async function start(): Promise<void> {
   const buildings = buildBuildings(map, streets, quality);
   await arrival.step(DONE.trees);
   const roads = buildRoads(map, roadHeights, streets);
+  const duggan = buildDugganBridge(map, streets);
   const greenery = buildGreenery(
     map,
     streets,
@@ -295,6 +300,8 @@ async function start(): Promise<void> {
     buildSigns(lettered, anisotropy),
     buildLandmarks(map),
     roads,
+    duggan.group,
+    duggan.fine,
     greenery.group,
     buildStreet(map, streets),
     shore.build(),
@@ -594,6 +601,7 @@ async function start(): Promise<void> {
       [buildings.fine, TRIM.seenFrom],
       [buildings.edges, TRIM.edgesFrom],
       [kerbs, TRIM.kerbsFrom],
+      [duggan.fine, TRIM.seenFrom],
     ] as const) {
       for (const tile of group.children) {
         const {boundingSphere} = (tile as THREE.Mesh).geometry;

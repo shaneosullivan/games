@@ -5,8 +5,10 @@ import {dress, townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import type {SignSpot} from "./buildings";
 import {Frame, bar} from "./frame";
+import {decks} from "./decks";
 import {railing, wallAlong} from "./planting";
 import {placard} from "./signs";
+import {solids} from "./solids";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
@@ -121,6 +123,7 @@ export function buildHopper(streets: Streets): {
   hopper(b, net, f);
   crane(b, f);
   const signs = site(b, f, streets);
+  fence(f);
 
   const group = new THREE.Group();
   group.add(b.tiles(townMaterial()));
@@ -139,6 +142,136 @@ export function buildHopper(streets: Streets): {
   );
   group.add(veil, plaque(f));
   return {group, signs};
+}
+
+/** Something from `u0` to `u1` and `d0` to `d1`, as high as `top` over the
+ *  ground, that is not to be walked or flown through. */
+function block(
+  f: Frame,
+  [u0, u1]: readonly [number, number],
+  [d0, d1]: readonly [number, number],
+  top: number,
+  thick = Infinity,
+): void {
+  solids.add(
+    [f.at(u0, d0, 0), f.at(u1, d0, 0), f.at(u1, d1, 0), f.at(u0, d1, 0)],
+    f.foot + top,
+    thick,
+  );
+}
+
+/** The same for something round. */
+function post(p: V, r: number, top: number): void {
+  solids.add(
+    Array.from({length: 12}, (_, k) => {
+      const a = (k / 12) * Math.PI * 2;
+      return {x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r};
+    }),
+    top,
+  );
+}
+
+/** How high the inside of it is: the heap of grain, and round that the steel
+ *  of the funnel and the rim. */
+function heaped(u: number, d: number): number {
+  const H = HOPPER;
+  const [W, D] = H.half;
+  const reach = H.flare + 0.03;
+  const steel = Math.max(
+    (Math.abs(u) - W + 0.15) / reach,
+    (Math.abs(d) - D + 0.15) / reach,
+  );
+  if (steel > 0) {
+    return H.wall - 0.1 + (H.rim + 0.26 - H.wall) * Math.min(1, steel);
+  }
+  const low = H.bay + 0.35;
+  const funnel = Math.max(
+    (Math.abs(u) - 0.55) / (W - 0.7),
+    (Math.abs(d) - 0.55) / (D - 0.7),
+    0,
+  );
+  const full = (H.grain - low) / (H.wall - 0.1 - low);
+  const heap = Math.max(
+    Math.abs(u - 0.1) / (0.55 + (W - 0.7) * full),
+    Math.abs(d + 0.1) / (0.55 + (D - 0.7) * full),
+  );
+  return Math.max(
+    low + (H.wall - 0.1 - low) * funnel,
+    H.grain + 0.5 * Math.max(0, 1 - heap),
+  );
+}
+
+/** What of it can be bumped into, and stood on. The way through underneath is
+ *  left open, as it is for a lorry. */
+function fence(f: Frame): void {
+  const H = HOPPER;
+  const [W, D] = H.half;
+  const [w1, d1] = [W + H.flare, D + H.flare];
+  const mid = f.at(0, 0, 0);
+  solids.add(
+    [f.at(-w1, -d1, 0), f.at(w1, -d1, 0), f.at(w1, d1, 0), f.at(-w1, d1, 0)],
+    (x, z) => {
+      const [dx, dz] = [x - mid.x, z - mid.z];
+      return (
+        f.foot +
+        heaped(dx * f.right.x + dz * f.right.z, dx * f.back.x + dz * f.back.z)
+      );
+    },
+    H.grain - H.bay + 0.2,
+  );
+  for (const s of [-1, 1]) {
+    block(f, [s * W - 0.2, s * W + 0.2], [-D - 0.2, D + 0.2], H.wall);
+    block(
+      f,
+      [-W, W],
+      [s * D - 0.12, s * D + 0.12],
+      H.wall,
+      H.wall - H.bay + 0.2,
+    );
+  }
+  const S = H.screen;
+  const out = -w1 - 0.25 - S.lean;
+  block(
+    f,
+    [out, -w1 - 0.1],
+    [-S.half, S.half],
+    H.rim + 0.25 + S.tall,
+    S.tall + 0.35,
+  );
+  // The cabin, and the stair up to it.
+  const cu = -W - 0.75;
+  block(f, [cu - 0.65, cu + 0.65], [0.3, 2.2], 5.54, 2.5);
+  const flat = (d: number, y: number): [V, V] => [
+    f.at(cu - 0.45, d, y),
+    f.at(cu + 0.45, d, y),
+  ];
+  const [a, b] = flat(-2.85, 0);
+  const [c, e] = flat(-0.45, 3.05);
+  const [g, h] = flat(0.3, 3.05);
+  decks.quad(a, b, e, c);
+  decks.quad(c, e, h, g);
+
+  // The crane: its two crawlers, the engine between them, and the driver up
+  // his tower. It looks over the hopper, so its front is that way.
+  const C = CRANE;
+  const [cx, cd] = C.at;
+  block(f, [cx - 1.75, cx + 1.75], [cd - 2.35, cd + 2.35], 1.05);
+  const over = f
+    .at(0, 0, 0)
+    .sub(f.at(cx, cd, 0))
+    .setY(0)
+    .normalize();
+  over.applyAxisAngle(new THREE.Vector3(0, 1, 0), (-C.turn * Math.PI) / 180);
+  const spot = f.at(cx, cd, 0);
+  const t = new Frame(
+    new MeshBuilder(),
+    [spot.x, spot.z],
+    [over.x, over.z],
+    f.foot,
+  );
+  block(t, [-1.37, 1.37], [-3.55, -0.85], 3.35);
+  block(t, [-1.35, 1.35], [-0.85, 1.3], 1.6);
+  block(t, [0.45, 1.65], [0.15, 1.55], 8.48);
 }
 
 function hopper(b: MeshBuilder, net: MeshBuilder, f: Frame): void {
@@ -793,6 +926,8 @@ function site(b: MeshBuilder, f: Frame, streets: Streets): Array<SignSpot> {
     const red = new THREE.Color(reds[k]);
     const old = red.clone().multiplyScalar(0.72);
     const slab = new Paint(0x5b4a3a, LAYER.planks);
+    post(p, 1.12, y + 0.3);
+    post(p, 0.65, y + 2.01);
     b.box(p.x, y - 0.35, p.z, 1, 0, 1.7, 1.7, 0.37, slab);
     drum(b, p.x, y, p.z, 1.12, 1.12, 0.14, 20, old, old);
     drum(b, p.x, y + 0.14, p.z, 1.1, 0.72, 0.3, 20, red, null);
@@ -807,6 +942,9 @@ function site(b: MeshBuilder, f: Frame, streets: Streets): Array<SignSpot> {
     const y = lie(p.x, p.z);
     const hue = new THREE.Color(k < 2 ? 0xc93a2a : 0x2a55b5);
     const {x, z} = f.right;
+    const c = -0.6 + k * 1.15;
+    const r = -5.3 - (k % 2) * 0.3;
+    block(f, [c - 0.53, c + 0.53], [r - 0.2, r + 0.2], y + 0.77 - f.foot);
     b.box(p.x, y, p.z, x, z, 0.95, 0.4, 0.18, hue);
     b.box(p.x, y + 0.18, p.z, x, z, 1.05, 0.13, 0.34, hue);
     b.box(p.x, y + 0.64, p.z, x, z, 1.05, 0.13, 0.32, hue);
@@ -838,6 +976,7 @@ function site(b: MeshBuilder, f: Frame, streets: Streets): Array<SignSpot> {
     [295.2, 514.6],
   ]) {
     const y = lie(x, z);
+    post(new THREE.Vector3(x, y, z), 0.5, y + 0.75);
     drum(b, x, y, z, 0.42, 0.52, 0.75, 14, tub, new THREE.Color(0x3a2f26));
     drum(b, x, y + 0.7, z, 0.3, 0.62, 0.5, 9, leaf, null);
     drum(b, x, y + 1.2, z, 0.62, 0.12, 0.6, 9, leaf, leaf);

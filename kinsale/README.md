@@ -173,6 +173,7 @@ src/
   person/look.ts     everything about them that can be chosen, and keeping it
   person/figure.ts   their shadow
   person/rush.ts     the wind in a dive, and what flies up from the ground
+  core/noBubble.ts   stops the bubble an iPad puts round a finger tapping quickly
   core/route.ts      finds the way somewhere on foot, for a double tap
   play/drops.ts      anything thrown up that comes down: water, mist, fluff
   play/spray.ts      wake, spray, cannonballs, and being wet
@@ -206,6 +207,7 @@ src/
   world/yellowLines.ts  the yellow lines, laid along the true line of the kerb
   world/streets.ts   roads, kerbs and pavements as one surface
   world/roads.ts     paths, steps, bridges
+  world/dugganBridge.ts the Archdeacon Duggan Bridge, on the way to the Dock
   world/shore.ts     quay walls, promenade, rocks: where land meets water
   world/scillyWalk.ts the low wall and railings along the Scilly Walk
   world/scilly.ts    Scilly's houses and bars, its dock and boathouse

@@ -78,6 +78,8 @@ const CSS = `
 .k-row button.k-dab[aria-pressed="true"] { border-color: #fff;
   box-shadow: 0 0 0 4px #1f7ae0; }
 .k-dressing .k-hud, .k-dressing .k-cog { visibility: hidden; }
+/* The places say for themselves that they are to be seen, when they are out. */
+.k-dressing .k-hud .k-places button { visibility: hidden; pointer-events: none; }
 `;
 
 const css = (hex: number): string => `#${hex.toString(16).padStart(6, "0")}`;
