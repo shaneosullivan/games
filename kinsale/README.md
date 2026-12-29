@@ -393,6 +393,8 @@ anyone who walks up, and can be ridden with nothing on their backs.
   is worked out from its speed: `pose` in `horses/horse.ts`.
 - **Riding is still `flyCamera.ts` steering**, faster, with no flying: the up
   button jumps. The horse is put under whoever is on it, not the other way round.
+- **Got down from away from home it gallops back** (`HORSES.homeward`), by the way
+  `core/route.ts` finds. Once nobody can see it, it is there.
 - **The stables are gone into**, so their walls are thin solids and are kept out
   of `lowWalls`, or people indoors would jump at them. A door is pushed by whoever
   walks at it and swings on a spring: `SwingDoors` in `world/stables.ts`.

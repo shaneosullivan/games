@@ -2098,6 +2098,55 @@ export class FlyCamera {
     (this.footing.underfoot(x, z, y) === "grass" ? ERRAND.grass : 1) *
     (bushes.near(x, z, 0) ? ERRAND.bush : 1);
 
+  /** The nearest place to get out of the water, with nothing in the way. */
+  private ashore(from: Spot): Spot | null {
+    const {probe} = this;
+    for (let r = 2; r < 500; r += r < 40 ? 2 : 6) {
+      const ways = Math.min(64, 8 + r);
+      for (let k = 0; k < ways; k++) {
+        const a = (k / ways) * Math.PI * 2;
+        const x = from.x + Math.cos(a) * r;
+        const z = from.z + Math.sin(a) * r;
+        const spot = this.walk(x, z, this.footing.ground(x, z));
+        if (!spot || spot.y < 0 || spot.y > 2) {
+          continue;
+        }
+        let clear = true;
+        for (let far = 1.5; far < r && clear; far += 1.5) {
+          const k = far / r;
+          probe.set(
+            from.x + (spot.x - from.x) * k,
+            1,
+            from.z + (spot.z - from.z) * k,
+          );
+          clear = this.solids.free(probe, 0.6);
+        }
+        if (clear) {
+          return spot;
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Looks for a way by land from one place to somewhere near another, a bit
+   *  at a time: for whatever else runs about. */
+  *wayTo(
+    from: Spot,
+    x: number,
+    z: number,
+  ): Generator<void, Array<Spot> | null> {
+    if (from.y < -0.3) {
+      const shore = this.ashore(from);
+      return shore && [from, shore];
+    }
+    const to = this.walk(x, z, this.footing.ground(x, z));
+    if (!to) {
+      return null;
+    }
+    return yield* findRoute(from, to, this.walk, this.rough, this.open);
+  }
+
   /** Sprint to a place, by land; or if there is no way there by land, go low
    *  over whatever is between. */
   runTo(target: THREE.Vector3): void {

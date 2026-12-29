@@ -1361,7 +1361,26 @@ export const HORSES = {
   nose: {ahead: 1.05, room: 0.28},
   /** With somebody up, the camera is this much higher and further back. */
   camera: {up: 0.75, back: 1.3, ease: 4},
-  /** One that is got down from away from home wanders this far, metres. */
+  /** One that is got down from away from home looks round for so long, seconds,
+   *  and gallops back, so fast, metres a second, or swims. The way home is
+   *  looked for in so many milliseconds of each frame. If there is none, or it
+   *  takes longer than `patience`, seconds, it runs off out of sight instead,
+   *  this many metres: as near as can be to the way home, or so far to one side
+   *  of that, radians. From there it is soon home. */
+  homeward: {
+    waits: 1.6,
+    speed: 12,
+    swims: 4,
+    patience: 5,
+    leg: 360,
+    aside: [0, 0.6, -0.6, 1.2, -1.2, 2, -2, 3.1] as const,
+    slice: 6,
+    /** Seconds before it looks again, if there was no way at all. */
+    again: 12,
+    /** How far off its hooves are heard, metres. */
+    heard: 60,
+  },
+  /** Until it has found the way it wanders no further than this, metres. */
   strays: 7,
   /** Nothing is drawn of them, nor do they move, further off than this. */
   seenFrom: 320,

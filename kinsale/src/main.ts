@@ -491,12 +491,14 @@ async function start(): Promise<void> {
     fenced: (ax, az, bx, bz, y) =>
       lowWalls.crossed(ax, az, bx, bz, y + 0.4, found),
     grass: (x, z, y) => underfoot(x, z, y) === "grass",
+    fence: (ax, az, bx, bz, y) =>
+      lowWalls.crossed(ax, az, bx, bz, y + 0.4, found) ? found : null,
+    way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
   });
   scene.add(herd.group);
-  herd.onHoof = () => {
-    const {feet} = flyer.doing;
-    const hard = Math.min(1, 0.35 + herd.mount.speed * 0.05);
-    sound.hoof(loose(feet.x, feet.z, feet.y), hard);
+  herd.onHoof = (at, speed, loud) => {
+    const hard = Math.min(1, 0.35 + speed * 0.05) * loud;
+    sound.hoof(loose(at.x, at.z, at.y), hard);
   };
   const {doors} = stables;
   doors.onPush = () => sound.creak();

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {HORSES} from "../config";
+import {HOP, HORSES} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
 import type {Landing} from "../person/person";
 import {Going, Horse} from "./horse";
@@ -8,8 +8,8 @@ import type {Coat} from "./shape";
 // The horses at Ringrone. Each has a piece of ground that is its own, and
 // goes about on it: a mouthful of grass, a few steps, a look round. Walk up to
 // one and it stands and watches you come, and you can get up on it, with no
-// saddle, and go anywhere. Get down and it stays about where it was left, and
-// is back at home once you are out of sight of it.
+// saddle, and go anywhere. Get down and it gallops home by itself: over the
+// fences, and round everything else.
 
 type Spot = readonly [number, number];
 
@@ -23,6 +23,42 @@ export interface Underfoot {
   /** Whether a fence or a hedge is between two places. */
   fenced(ax: number, az: number, bx: number, bz: number, y: number): boolean;
   grass(x: number, z: number, y: number): boolean;
+  /** The first fence or hedge between two places: what share of the way there
+   *  it is, and the height of its top. */
+  fence(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    y: number,
+  ): {readonly share: number; readonly top: number} | null;
+  /** Looks for a way by land, a bit at a time. */
+  way(
+    from: Place,
+    x: number,
+    z: number,
+  ): Generator<void, ReadonlyArray<Place> | null>;
+}
+
+interface Place {
+  x: number;
+  z: number;
+  y: number;
+}
+
+/** On its way home by itself. */
+interface Homing {
+  /** Seconds before it does anything about it. */
+  wait: number;
+  search: Generator<void, ReadonlyArray<Place> | null> | null;
+  /** How many ways it has tried: all the way home, and then each of
+   *  HORSES.homeward.aside; and seconds spent on this one. */
+  tries: number;
+  spent: number;
+  way: ReadonlyArray<Place>;
+  next: number;
+  /** Going over something: how fast up, and how quickly that goes. */
+  hop: {up: number; pull: number} | null;
 }
 
 const inside = (ring: ReadonlyArray<Spot>, x: number, z: number): boolean => {
@@ -40,6 +76,16 @@ const inside = (ring: ReadonlyArray<Spot>, x: number, z: number): boolean => {
 const turnTo = (from: number, to: number): number =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+const setOff = (wait: number): Homing => ({
+  wait,
+  search: null,
+  tries: 0,
+  spent: 0,
+  way: [],
+  next: 0,
+  hop: null,
+});
+
 interface One {
   horse: Horse;
   /** Where its feet are, and the way it faces, as the camera's yaw is
@@ -51,6 +97,7 @@ interface One {
   home: Spot;
   /** Where it was got down from, if that is not on its own ground. */
   left: Spot | null;
+  homing: Homing | null;
   /** Where it is walking to, how fast, and seconds until it next makes up its
    *  mind. */
   to: Spot | null;
@@ -74,8 +121,11 @@ export class Herd {
   readonly group = new THREE.Group();
   private readonly all: ReadonlyArray<One>;
   private ridden: One | null = null;
-  /** Set each time a hoof of the one being ridden comes down. */
-  onHoof: () => void = () => {};
+  /** Told each time a hoof comes down of one that is ridden or galloping
+   *  home: where, how fast it is going, and how much of it is heard. */
+  onHoof: (at: THREE.Vector3, speed: number, loud: number) => void = () => {};
+  /** Where whoever hears them is. */
+  private readonly ear = new THREE.Vector3();
   readonly mount: Mount = {
     seat: new THREE.Vector3(),
     yaw: 0,
@@ -113,14 +163,21 @@ export class Herd {
         ground: HORSES.grounds[ground],
         home: at,
         left: null,
+        homing: null,
         to: null,
         pace: HORSES.walk,
         wait: Math.random() * 6,
         grazing: Math.random() < 0.6,
       };
       horse.onHoof = () => {
-        if (this.ridden === one) {
-          this.onHoof();
+        const loud =
+          this.ridden === one
+            ? 1
+            : one.homing
+              ? 1 - one.at.distanceTo(this.ear) / HORSES.homeward.heard
+              : 0;
+        if (loud > 0) {
+          this.onHoof(one.at, one.going.speed, loud);
         }
       };
       return one;
@@ -143,7 +200,7 @@ export class Herd {
     if (one && !fly.riding) {
       this.ridden = one;
       this.offered = null;
-      one.left = one.to = null;
+      one.left = one.to = one.homing = null;
       fly.mount(one.at.x, one.at.z, one.yaw);
     }
   }
@@ -152,7 +209,7 @@ export class Herd {
   scare(bang: Landing): void {
     for (const one of this.all) {
       const far = Math.hypot(one.at.x - bang.at.x, one.at.z - bang.at.z);
-      if (one !== this.ridden && far < HORSES.scared.within) {
+      if (one !== this.ridden && !one.homing && far < HORSES.scared.within) {
         one.grazing = false;
         one.pace = HORSES.scared.speed;
         one.to = this.somewhere(one, bang.at);
@@ -166,11 +223,13 @@ export class Herd {
       const one = this.ridden;
       const {x, z} = one.at;
       one.left = inside(one.ground, x, z) ? null : [x, z];
+      one.homing = one.left && setOff(HORSES.homeward.waits);
       one.wait = 5;
       one.grazing = false;
       this.ridden = null;
     }
     const {doing} = fly;
+    this.ear.copy(doing.feet);
     const afoot = doing.way === "foot" && !fly.riding;
     this.offered = null;
     let least = HORSES.reach;
@@ -184,18 +243,25 @@ export class Herd {
         continue;
       }
       if (!seen) {
-        if (one.left) {
-          const [x, z] = one.home;
-          one.at.set(x, this.town.floor(x, z, 1000), z);
-          one.left = one.to = null;
+        const [x, z] = one.home;
+        if (!one.left) {
+          continue;
         }
-        continue;
+        if (Math.hypot(x - camera.x, z - camera.z) > HORSES.seenFrom) {
+          // Nobody can see it at either end, so it is there already.
+          one.at.set(x, this.town.floor(x, z, 1000), z);
+          one.left = one.to = one.homing = null;
+          one.going.speed = 0;
+          continue;
+        }
       }
       const dx = doing.feet.x - one.at.x;
       const dz = doing.feet.z - one.at.z;
       const away = Math.hypot(dx, dz);
       const level = Math.abs(doing.feet.y - one.at.y) < 1.5;
-      this.roam(one, afoot && level ? away : Infinity, dx, dz, dt);
+      if (!one.homing || !this.goHome(one, one.homing, dx, dz, dt)) {
+        this.roam(one, afoot && level ? away : Infinity, dx, dz, dt);
+      }
       if (afoot && level) {
         if (away < least) {
           least = away;
@@ -268,6 +334,168 @@ export class Herd {
       at.z + HORSES.shade[1],
     );
     shadow.rotation.set(-going.slope, yaw + Math.PI, 0, "YXZ");
+  }
+
+  /** Back to where it lives, from wherever it was left. False while it has
+   *  nowhere to go yet. */
+  private goHome(
+    one: One,
+    homing: Homing,
+    dx: number,
+    dz: number,
+    dt: number,
+  ): boolean {
+    const {at, going, home, town} = {...one, town: this.town};
+    const H = HORSES.homeward;
+    const ease = (now: number, to: number, rate: number): number =>
+      now + (to - now) * (1 - Math.exp(-rate * dt));
+    homing.wait -= dt;
+    if (homing.way.length === 0) {
+      if (homing.wait > H.waits) {
+        // There was no way. It makes itself at home until it looks again.
+        return false;
+      }
+      this.lookForWay(one, homing, dt);
+      going.speed = ease(going.speed, 0, 3);
+      going.climb = ease(going.climb, 0, 8);
+      going.air = ease(going.air, 0, 8);
+      going.graze = ease(going.graze, 0, 3);
+      // A last look at whoever got down.
+      const seen = turnTo(one.yaw, Math.atan2(-dx, -dz));
+      going.look = ease(
+        going.look,
+        THREE.MathUtils.clamp(seen, -1.1, 1.1),
+        2.5,
+      );
+      return true;
+    }
+    const {way} = homing;
+    const goal = way[homing.next];
+    const last = homing.next === way.length - 1;
+    const far = Math.hypot(goal.x - at.x, goal.z - at.z);
+    const x = (goal.x - at.x) / (far || 1);
+    const z = (goal.z - at.z) / (far || 1);
+    const turn = far > 0.05 ? turnTo(one.yaw, Math.atan2(-x, -z)) : 0;
+    one.yaw += turn * (1 - Math.exp(-HORSES.turn * dt));
+    // Slower round a corner, and to a stop.
+    const most = last ? 1.4 + far * 1.1 : Infinity;
+    const wet = at.y < -0.3;
+    const fastest = wet ? H.swims : H.speed;
+    const want = Math.min(most, fastest * Math.max(0.3, Math.cos(turn)));
+    going.speed = ease(going.speed, want, 2.2);
+    const by = Math.min(far, going.speed * dt);
+    if (!wet) {
+      this.jump(one, homing, x, z, far);
+    }
+    at.x += x * by;
+    at.z += z * by;
+    if (far - by < (last ? 0.3 : 0.05)) {
+      homing.next++;
+      if (homing.next === way.length) {
+        const there = Math.hypot(home[0] - at.x, home[1] - at.z) < 3;
+        one.homing = there ? null : setOff(0);
+        if (there) {
+          one.left = one.to = null;
+          one.wait = 2;
+        }
+      }
+    }
+    const floor = town.floor(at.x, at.z, at.y);
+    const {hop} = homing;
+    if (hop) {
+      at.y += hop.up * dt - (hop.pull * dt * dt) / 2;
+      hop.up -= hop.pull * dt;
+      if (at.y <= floor && hop.up < 0) {
+        homing.hop = null;
+      }
+    }
+    if (!homing.hop) {
+      at.y = at.y > floor + 0.5 ? Math.max(floor, at.y - 9 * dt) : floor;
+    }
+    at.y = Math.max(at.y, floor);
+    going.climb = ease(going.climb, homing.hop?.up ?? 0, 14);
+    going.air = ease(going.air, homing.hop ? 1 : 0, 13);
+    going.swim = ease(going.swim, floor < -0.8 ? 1 : 0, 5);
+    going.graze = ease(going.graze, 0, 5);
+    going.look = ease(going.look, THREE.MathUtils.clamp(turn, -0.7, 0.7), 7);
+    return true;
+  }
+
+  /** Feels out a bit more of the way home, or of the first stretch of it. */
+  private lookForWay(one: One, homing: Homing, dt: number): void {
+    const {at, home} = one;
+    const H = HORSES.homeward;
+    if (!homing.search) {
+      const a =
+        Math.atan2(home[1] - at.z, home[0] - at.x) +
+        (H.aside[homing.tries - 1] ?? 0);
+      homing.spent = 0;
+      homing.search =
+        homing.tries === 0
+          ? this.town.way(at, home[0], home[1])
+          : this.town.way(
+              at,
+              at.x + Math.cos(a) * H.leg,
+              at.z + Math.sin(a) * H.leg,
+            );
+    }
+    const until = performance.now() + H.slice;
+    let step = homing.search.next();
+    while (!step.done && performance.now() < until) {
+      step = homing.search.next();
+    }
+    homing.spent += dt;
+    if (!step.done && homing.spent < H.patience) {
+      return;
+    }
+    homing.search = null;
+    if (step.done && step.value && step.value.length > 1) {
+      if (homing.wait > 0) {
+        // Found already, but it has not finished looking round.
+        const {value} = step;
+        homing.search = (function* () {
+          return value;
+        })();
+        return;
+      }
+      homing.way = step.value;
+      homing.next = 1;
+      one.grazing = false;
+    } else if (++homing.tries > H.aside.length) {
+      one.homing = setOff(H.again);
+      one.left = [at.x, at.z];
+    }
+  }
+
+  /** Up in time for a fence in front of it, to be at the top of its jump as it
+   *  goes over. */
+  private jump(
+    one: One,
+    homing: Homing,
+    x: number,
+    z: number,
+    far: number,
+  ): void {
+    const {at, going} = one;
+    const pace = Math.max(going.speed, 1);
+    const reach = Math.min(far + 0.3, pace * HOP.sees);
+    const bx = at.x + x * reach;
+    const bz = at.z + z * reach;
+    const lie = Math.max(
+      this.town.floor(at.x, at.z, at.y),
+      this.town.floor(bx, bz, at.y),
+    );
+    const wall = this.town.fence(at.x, at.z, bx, bz, lie);
+    if (!wall) {
+      return;
+    }
+    const need = wall.top + HOP.clear - at.y;
+    const t = Math.max(HOP.soonest, (wall.share * reach) / pace);
+    const {hop} = homing;
+    const enough = hop && hop.up * t - (hop.pull * t * t) / 2 >= need - 0.1;
+    if (need > 0 && !enough && t <= Math.sqrt((2 * need) / HOP.gravity)) {
+      homing.hop = {up: (2 * need) / t, pull: (2 * need) / (t * t)};
+    }
   }
 
   /** What one does when nobody is on it. */
