@@ -60,7 +60,7 @@ export interface Shore {
   /** Whether the land nearest to there stops at an edge, and does not slope
    *  into the water. */
   sheer(x: number, z: number): boolean;
-  build(): THREE.Group;
+  build(map: MapData): THREE.Group;
 }
 
 /** The ground being shaped to the shore. */
@@ -190,6 +190,18 @@ export function shapeShore(map: MapData): Shaping {
           SHORE.bankFoot + Math.max(0, d - ledges[k]) * SHORE.bankClimb;
         grid.h[k] = Math.min(grid.h[k], most);
       }
+      const n = back.piece[k];
+      if (
+        n >= 0 &&
+        back.d[k] > 0 &&
+        back.d[k] < SHORE.dockFlat + 14 &&
+        within(SHORE.dockWall, walls[n].ax, walls[n].az)
+      ) {
+        grid.h[k] = Math.min(
+          grid.h[k],
+          SHORE.quay + Math.max(0, back.d[k] - SHORE.dockFlat) * SHORE.climb[1],
+        );
+      }
     }
   };
   hold(g);
@@ -200,10 +212,18 @@ export function shapeShore(map: MapData): Shaping {
   /** The height the land gets to once it is clear of the shore. */
   const inland = (p: ShorePiece, x: number, z: number, d: number): number => {
     const back = Math.max(0, SHORE.run + 2 - d);
-    return Math.max(
+    const high = Math.max(
       SHORE.floor,
       heightAt(before, x - p.ox * back, z - p.oz * back),
     );
+    // The road to the Dock is level behind its wall, and the hill only starts
+    // on the other side of it.
+    return p.edge && within(SHORE.dockWall, p.ax, p.az)
+      ? Math.min(
+          high,
+          SHORE.quay + Math.max(0, d - SHORE.dockFlat) * SHORE.climb[1],
+        )
+      : high;
   };
   for (let k = 0; k < g.h.length; k++) {
     const n = near.piece[k];
@@ -296,23 +316,27 @@ export async function standShore(
         Math.min(p.az, p.bz) < z1 + KNOWN + CELL,
     );
     const fine = nearestPiece(near, g.x0, z0, CELL, width, rows, KNOWN, room);
-    /** Out over the water, as far as that is known. */
-    const wet = (k: number): boolean => fine.piece[k] >= 0 && fine.d[k] < 0;
     for (let k = (from - top) * width; k < (to - top) * width; k++) {
       const at = (top * width + k) * 2;
       const n = fine.piece[k];
       data[at + 1] = n >= 0 && near[n].edge ? 255 : 0;
       if (n >= 0) {
         data[at] = Math.round(((fine.d[k] + KNOWN) / (KNOWN * 2)) * 255);
+      }
+    }
+    // Out where nothing is known the picture is blank. Its last pixels over
+    // the water are carried on one further, or halfway from "far out" to
+    // "nowhere near" would read as a wall, and draw a line of foam along it.
+    const first = Math.max(from, 1) - top;
+    const last = Math.min(to, height - 1) - top;
+    for (let k = 0; k < rows * width; k++) {
+      if (fine.piece[k] < 0 || fine.d[k] >= 0) {
         continue;
       }
-      // Out where nothing is known the picture is blank. Its last pixels over
-      // the water are carried on one further, or halfway from "far out" to
-      // "nowhere near" would read as a wall, and draw a line of foam along it.
-      if (at >= width * 2 && at < width * (height - 1) * 2) {
-        for (const o of [-width, 0, width]) {
-          if (wet(k + o - 1) || wet(k + o) || wet(k + o + 1)) {
-            data[at] = 0;
+      for (let v = -width; v <= width; v += width) {
+        for (let o = k + v - 1; o <= k + v + 1; o++) {
+          if (o >= first * width && o < last * width && fine.piece[o] < 0) {
+            data[(top * width + o) * 2] = 0;
           }
         }
       }
@@ -430,7 +454,7 @@ export async function standShore(
           ),
       )
       .map(p => [p.ax, p.az, p.bx, p.bz, p.edge === "parapet" ? 3.5 : 9]),
-    build: () => buildWalls(pieces),
+    build: map => buildWalls(pieces, onToBridges(map)),
   };
 }
 
@@ -684,7 +708,13 @@ function shorePieces(map: MapData): Array<ShorePiece> {
           ? "rock"
           : null;
       }
+      if (within(SHORE.dockRocks, p.x, p.z)) {
+        return "rock";
+      }
       if (road && quayside && road.d < SHORE.roadNear) {
+        if (within(SHORE.dockWall, p.x, p.z)) {
+          return "parapet";
+        }
         if (SHORE.natural.includes(road.name)) {
           return house ? "quay" : null;
         }
@@ -709,6 +739,14 @@ function shorePieces(map: MapData): Array<ShorePiece> {
       const [spare, most] = banked[k]
         ? [SHORE.bankSpare, SHORE.bankPush]
         : [0.7, SHORE.pushMost];
+      // There is no room at all behind the one on the way to the Dock.
+      if (road && road.d < 12 && within(SHORE.dockWall, p.x, p.z)) {
+        return THREE.MathUtils.clamp(
+          road.half + SHORE.dockSpare - road.d,
+          -SHORE.dockIn,
+          most,
+        );
+      }
       return road ? Math.min(most, Math.max(0, road.half + spare - road.d)) : 0;
     });
     for (let again = 0; again < 3; again++) {
@@ -742,6 +780,15 @@ function shorePieces(map: MapData): Array<ShorePiece> {
     }
   }
   return all;
+}
+
+/** Whether a spot is in a box: x and z, then x and z. */
+export function within(
+  [x0, z0, x1, z1]: readonly [number, number, number, number],
+  x: number,
+  z: number,
+): boolean {
+  return x > x0 && x < x1 && z > z0 && z < z1;
 }
 
 /** Closes short gaps in a wall and drops stretches too short to be one. */
@@ -873,7 +920,67 @@ function housesNear(map: MapData): (x: number, z: number) => boolean {
   };
 }
 
-function buildWalls(pieces: ReadonlyArray<ShorePiece>): THREE.Group {
+/** Whether a bit of wall is where a road goes out on to a bridge, level with
+ *  it. A sea wall built all along the shore would be built across the road. */
+function onToBridges(map: MapData): (p: ShorePiece) => boolean {
+  const {roads, ground} = map;
+  const ways: Array<{
+    line: ReadonlyArray<number>;
+    half: number;
+    high: number;
+  }> = [];
+  for (let i = 0; i < roads.count; i++) {
+    const n = roads.counts[i];
+    if ((roads.meta.flags[i] & 1) === 0 || n < 2) {
+      continue;
+    }
+    const at = (k: number): [number, number] => {
+      const c = (roads.starts[i] + k) * 2;
+      return [roads.coords[c], roads.coords[c + 1]];
+    };
+    // From each end, as far as the water could be.
+    for (const [end, step] of [
+      [0, 1],
+      [n - 1, -1],
+    ]) {
+      let went = 0;
+      for (let k = end; k + step >= 0 && k + step < n; k += step) {
+        const [a, b] = [at(k), at(k + step)];
+        ways.push({
+          line: [...a, ...b],
+          half: ROADS.widths[roads.meta.kind[i]] / 2 + SHORE.bridgeSpare,
+          high: heightAt(ground, ...at(end)),
+        });
+        went += Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (went > SHORE.bridgeEnd) {
+          break;
+        }
+      }
+    }
+  }
+  return p => {
+    const x = (p.ax + p.bx) / 2;
+    const z = (p.az + p.bz) / 2;
+    return ways.some(({line: [ax, az, bx, bz], half, high}) => {
+      const dx = bx - ax;
+      const dz = bz - az;
+      const t = THREE.MathUtils.clamp(
+        ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1),
+        0,
+        1,
+      );
+      return (
+        Math.hypot(x - ax - dx * t, z - az - dz * t) < half &&
+        Math.abs(p.ta - high) < 1.2
+      );
+    });
+  };
+}
+
+function buildWalls(
+  pieces: ReadonlyArray<ShorePiece>,
+  bridged: (p: ShorePiece) => boolean,
+): THREE.Group {
   const b = new MeshBuilder();
   b.bare(0.8);
   const random = rng(1601);
@@ -948,6 +1055,11 @@ function buildWalls(pieces: ReadonlyArray<ShorePiece>): THREE.Group {
       out,
       weed,
     );
+    if (bridged(p)) {
+      b.quad(tide(0), tide(1), at(1, 0, -0.3), at(0, 0, -0.3), out, face);
+      post = null;
+      return;
+    }
     const lip = parapet ? (slated ? SHORE.slatedTall : SHORE.parapet) : 0.06;
     b.quad(tide(0), tide(1), at(1, 0, lip), at(0, 0, lip), out, face);
 

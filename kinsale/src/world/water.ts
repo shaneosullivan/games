@@ -62,6 +62,8 @@ export function buildWater(
   heights: THREE.DataTexture,
   shoreEdge: THREE.DataTexture,
   size: number,
+  /** How many times longer than usual each reflection is kept. */
+  kept: number,
 ): Sea {
   const target = new THREE.WebGLRenderTarget(size, size, {
     type: THREE.HalfFloatType,
@@ -296,7 +298,7 @@ export function buildWater(
   };
 
   let since = Infinity;
-  let rarely = 1;
+  let rarely = kept;
   const lastAt = new THREE.Vector3(1e9, 0, 0);
   const lastTurn = new THREE.Quaternion();
   const mirror = new THREE.PerspectiveCamera();
@@ -325,7 +327,7 @@ export function buildWater(
   return {
     mesh,
     ease(times) {
-      rarely = times;
+      rarely = kept * times;
     },
     reflect(renderer, scene, camera) {
       bent.visible = splash.value.z < CANNON.hollow.lasts;

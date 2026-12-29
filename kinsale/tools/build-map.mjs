@@ -1390,6 +1390,40 @@ const EXTRA_AREAS = [
       [-1151.6, 626.6],
     ],
   },
+  // Along the top of the field's wall, by the Friary.
+  {
+    kind: "scrub",
+    ring: [
+      [-268, -251],
+      [-240, -251.5],
+      [-210, -256],
+      [-210, -260.5],
+      [-240, -257],
+      [-268, -255],
+    ],
+  },
+  // Fern, bramble and thorn from the road to the Dock down to the rocks.
+  {
+    kind: "scrub",
+    ring: [
+      [138, 1339],
+      [217, 1326],
+      [273, 1315],
+      [315, 1308],
+      [355, 1284],
+      [397, 1266],
+      [418, 1236],
+      [414, 1246],
+      [398, 1262],
+      [381, 1278],
+      [353, 1299],
+      [320, 1321],
+      [294, 1335],
+      [262, 1350],
+      [190, 1376],
+      [140, 1395],
+    ],
+  },
   // Saint John's Hill: the bank between the road and the Outdoor Education
   // Centre, thick with ivy and bramble; the Centre's yard, in from the gate
   // by Burke's Lane; and the raised bed at the foot of the hill.

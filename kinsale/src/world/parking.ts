@@ -80,8 +80,12 @@ export function buildParking(map: MapData, streets: Streets): THREE.Group {
         ].every(([a, d]) => {
           const x = mx + ux * a * bay + vx * d * deep;
           const z = mz + uz * a * bay + vz * d * deep;
+          // Hardly any of them are: so that is asked first.
+          if (!inside(x, z) || roofs(x, z)) {
+            return false;
+          }
           const spot = streets.at(x, z);
-          return inside(x, z) && !roofs(x, z) && (!spot || spot.d > 0.3);
+          return !spot || spot.d > 0.3;
         });
         if (!fits) {
           continue;

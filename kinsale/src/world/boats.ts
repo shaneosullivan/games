@@ -395,25 +395,35 @@ export function boatMeshes(
   const scale = new THREE.Vector3();
   const at = new THREE.Vector3();
   const kinds = berths.map(b => (b.mast ? 0 : random() < 0.62 ? 1 : 2));
-  return [yacht(), cruiser(), trawler()].map((boat, kind) => {
+  return [yacht(), cruiser(), trawler()].flatMap((boat, kind) => {
     const mine = berths.filter((_, i) => kinds[i] === kind);
-    const mesh = new THREE.InstancedMesh(boat.geometry, material, mine.length);
-    mine.forEach(({x, z, heading, tied}, i) => {
+    const squares = new Map<string, Array<[THREE.Matrix4, THREE.Color]>>();
+    const size = HARBOUR.boatSquare;
+    mine.forEach(({x, z, heading, tied}) => {
       turn.setFromAxisAngle(UP as THREE.Vector3, heading);
       const s = 0.82 + random() * 0.5;
       const stern = tied ? -boat.ring[0][0] * s : 0;
       at.set(x + Math.cos(heading) * stern, 0, z - Math.sin(heading) * stern);
       solidify(boat, at.x, at.z, heading, s);
       matrix.compose(at, turn, scale.set(s, s, s));
-      mesh.setMatrixAt(i, matrix);
       const hulls = kind === 2 ? HARBOUR.workHulls : HARBOUR.hulls;
-      mesh.setColorAt(
-        i,
+      const key = `${Math.floor(x / size)},${Math.floor(z / size)}`;
+      const square = squares.get(key) ?? [];
+      squares.set(key, square);
+      square.push([
+        matrix.clone(),
         new THREE.Color(hulls[Math.floor(random() * hulls.length)]),
-      );
+      ]);
     });
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    return mesh;
+    return [...squares.values()].map(all => {
+      const mesh = new THREE.InstancedMesh(boat.geometry, material, all.length);
+      all.forEach(([m, color], i) => {
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, color);
+      });
+      mesh.computeBoundingSphere();
+      mesh.castShadow = mesh.receiveShadow = true;
+      return mesh;
+    });
   });
 }

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
-import {GREEN} from "../config";
+import {GREEN, Quality, UNREFLECTED} from "../config";
 import {rng, vary} from "../render/builder";
 import {dress} from "../render/lit";
 import {MELT_GLSL, MELT_VERTEX_GLSL, buildFarTrees} from "./farTrees";
@@ -18,7 +18,9 @@ import {MELT_GLSL, MELT_VERTEX_GLSL, buildFarTrees} from "./farTrees";
 // are also in the fine ones. The vertices of the two that are not wanted at
 // a tree's distance fold themselves away to nothing (see MELT_GLSL for where
 // one gives way to the next), and a whole square of
-// country that is all one or the other is only drawn the once.
+// country that is all one or the other is only drawn the once. Folded away or
+// not, a corner costs the same: so the squares are small where there is little
+// to spare, and those with nothing near enough are not there at all.
 //
 // Beyond that again, which from up in the air is nearly all of them, each is
 // only a picture of itself: see farTrees.ts.
@@ -248,6 +250,8 @@ class Growth {
   /** Brightness; how much of the tree's colour it takes; and how freely it
    *  blows about. */
   readonly leafy: Array<number> = [];
+  /** Corners are shared, so that each is only worked out the once. */
+  readonly index: Array<number> = [];
 
   put(
     p: THREE.Vector3,
@@ -257,11 +261,12 @@ class Growth {
     shade: number,
     green: number,
     sway: number,
-  ): void {
+  ): number {
     this.position.push(p.x, p.y, p.z);
     this.normal.push(n.x, n.y, n.z);
     this.uv.push(u, v);
     this.leafy.push(shade, green, sway);
+    return this.uv.length / 2 - 1;
   }
 
   geometry(): THREE.BufferGeometry {
@@ -276,6 +281,7 @@ class Growth {
     set("normal", this.normal, 3);
     set("uv", this.uv, 2);
     set("leafy", this.leafy, 3);
+    g.setIndex(this.index);
     return g;
   }
 }
@@ -296,7 +302,13 @@ const FINE = 0;
 const COARSE = 1;
 const PLAIN = 2;
 
-function grow(shape: Shape, level: number, seed: number): THREE.BufferGeometry {
+function grow(
+  shape: Shape,
+  level: number,
+  seed: number,
+  /** The share of its leaves that it has, each the bigger for it. */
+  leaves = 1,
+): THREE.BufferGeometry {
   const fine = level === FINE;
   const random = rng(seed);
   const g = new Growth();
@@ -342,9 +354,8 @@ function grow(shape: Shape, level: number, seed: number): THREE.BufferGeometry {
         b.clone().addScaledVector(n0, r1),
       ];
       const n = [n0, n1, n1, n0];
-      for (const i of [0, 2, 1, 0, 3, 2]) {
-        g.put(p[i], n[i], SOLID, 0, 1, 0, 0);
-      }
+      const k0 = p.map((q, i) => g.put(q, n[i], SOLID, 0, 1, 0, 0))[0];
+      g.index.push(k0, k0 + 2, k0 + 1, k0, k0 + 3, k0 + 2);
     }
   };
   if (shape.trunk > 0) {
@@ -388,15 +399,24 @@ function grow(shape: Shape, level: number, seed: number): THREE.BufferGeometry {
     // With few cards to fill it out, the heart does more of the work.
     const share =
       (shape.spray === 1 ? 0.55 : 0.68) * (level === PLAIN ? 1.18 : 1);
+    const corners = new Map<string, number>();
     for (let i = 0; i < at.count; i++) {
       n.fromBufferAttribute(at, i);
+      const key = `${n.x.toFixed(3)},${n.y.toFixed(3)},${n.z.toFixed(3)}`;
+      const known = corners.get(key);
+      if (known !== undefined) {
+        g.index.push(known);
+        continue;
+      }
       const bump = 1 + 0.16 * Math.sin(n.x * 5 + x) * Math.sin(n.y * 6 + z);
       p.set(
         x + n.x * r * share * bump,
         y + n.y * r * q * share * bump,
         z + n.z * r * share * bump,
       );
-      g.put(p, n, SOLID, 0, shadeAt(p, fine ? 0.5 : 0.7), 1, 0.3);
+      const made = g.put(p, n, SOLID, 0, shadeAt(p, fine ? 0.5 : 0.7), 1, 0.3);
+      corners.set(key, made);
+      g.index.push(made);
     }
     ball.dispose();
   }
@@ -410,7 +430,7 @@ function grow(shape: Shape, level: number, seed: number): THREE.BufferGeometry {
   const u = new THREE.Vector3();
   const w = new THREE.Vector3();
   for (const [x, y, z, r, q] of lumps) {
-    const count = Math.round((shape.cards[level] * r * r) / total);
+    const count = Math.round((shape.cards[level] * leaves * r * r) / total);
     for (let k = 0; k < count; k++) {
       // Spread evenly over the ball by the golden angle, then nudged.
       const h = 1 - (2 * (k + 0.5)) / count;
@@ -441,16 +461,17 @@ function grow(shape: Shape, level: number, seed: number): THREE.BufferGeometry {
         .cross(facing)
         .normalize();
       w.copy(facing).cross(u);
-      const size = (shape.leaf[level] * (0.75 + random() * 0.5)) / 2;
+      const size =
+        ((shape.leaf[level] / Math.sqrt(leaves)) * (0.75 + random() * 0.5)) / 2;
       const shade = shadeAt(p, 0.62 + 0.42 * (deep - 0.78) * 3.3);
-      const corner = (cu: number, cv: number): void => {
+      const corner = (cu: number, cv: number): number => {
         const o = p
           .clone()
           .addScaledVector(u, cu * size)
           .addScaledVector(w, cv * size)
           // A little cupped, so no spray is ever quite edge-on.
           .addScaledVector(facing, -0.18 * size * (cu * cu + cv * cv - 1));
-        g.put(
+        return g.put(
           o,
           round,
           (shape.spray + (cu + 1) / 2) / 2,
@@ -460,12 +481,11 @@ function grow(shape: Shape, level: number, seed: number): THREE.BufferGeometry {
           1,
         );
       };
-      corner(-1, -1);
+      const k0 = corner(-1, -1);
       corner(1, -1);
       corner(1, 1);
-      corner(-1, -1);
-      corner(1, 1);
       corner(-1, 1);
+      g.index.push(k0, k0 + 1, k0 + 2, k0, k0 + 2, k0 + 3);
     }
   }
   return g.geometry();
@@ -571,17 +591,24 @@ function leafMaterial(
 /** Squares the plants are sorted into, so that finding the near ones does
  *  not mean asking all of them. */
 const CELL = 40;
-/** Squares the far trees are drawn in, metres. */
+/** Squares the far trees are drawn in, metres, with `real` at 1. */
 const BLOCK = 500;
+/** And those the pictures of them are. */
+const FLAT = 500;
 
 export async function buildTrees(
   plants: ReadonlyArray<Plant>,
   renderer: THREE.WebGLRenderer,
+  quality: Quality,
 ): Promise<Trees> {
+  /** How far off they are real ones, as a share of what GREEN says. */
+  const real = quality.trees;
+  const near = GREEN.near * Math.max(real, GREEN.nearLeast);
+  const block = BLOCK * real;
   const group = new THREE.Group();
   const picture = leafPicture();
   const from = {value: new THREE.Vector3(1e9, 0, 0)};
-  const detailed = leafMaterial(picture, from, [0, GREEN.near]);
+  const detailed = leafMaterial(picture, from, [0, near]);
 
   const random = rng(99);
   const matrices = new Float32Array(plants.length * 16);
@@ -621,14 +648,16 @@ export async function buildTrees(
   });
 
   const squares: Array<{
-    far: THREE.InstancedMesh;
-    plain: THREE.InstancedMesh;
+    sphere: THREE.Sphere;
+    make(): [THREE.InstancedMesh, THREE.InstancedMesh];
+    /** What `make` made, while it is near enough to be wanted. */
+    made: [THREE.InstancedMesh, THREE.InstancedMesh] | null;
     plainFrom: number;
     flatFrom: number;
   }> = [];
   const close: Array<THREE.InstancedMesh> = [];
-  const farFrom = SHAPES.map((_, s) =>
-    s === BUSH ? GREEN.flatBush : GREEN.flatTree,
+  const farFrom = SHAPES.map(
+    (_, s) => (s === BUSH ? GREEN.flatBush : GREEN.flatTree) * real,
   );
   await breathe();
   const coarse = SHAPES.map((shape, s) => grow(shape, COARSE, 70 + s));
@@ -636,12 +665,12 @@ export async function buildTrees(
     await breathe();
     // One mesh to a square of country, so that those behind the camera are
     // not drawn.
-    const plainFrom = s === BUSH ? GREEN.plainBush : GREEN.plainTree;
+    const plainFrom = (s === BUSH ? GREEN.plainBush : GREEN.plainTree) * real;
     const flatFrom = farFrom[s];
     const looks = [
       {
         geometry: coarse[s],
-        material: leafMaterial(picture, from, [GREEN.near, plainFrom]),
+        material: leafMaterial(picture, from, [near, plainFrom]),
       },
       {
         geometry: grow(shape, PLAIN, 270 + s),
@@ -655,38 +684,48 @@ export async function buildTrees(
         return;
       }
       most++;
-      const key = `${Math.floor(p.x / BLOCK)},${Math.floor(p.z / BLOCK)}`;
+      const key = `${Math.floor(p.x / block)},${Math.floor(p.z / block)}`;
       const list = blocks.get(key) ?? [];
       list.push(i);
       blocks.set(key, list);
     });
     for (const mine of blocks.values()) {
       await breathe();
-      const [far, plain] = looks.map(
-        l => new THREE.InstancedMesh(l.geometry, l.material, mine.length),
-      );
-      mine.forEach((i, n) => {
-        far.instanceMatrix.array.set(
-          matrices.subarray(i * 16, i * 16 + 16),
-          n * 16,
-        );
-        color.fromArray(colors, i * 3);
-        far.setColorAt(n, color);
-      });
-      // The same trees in the same places: one list of them does for both.
-      plain.instanceMatrix = far.instanceMatrix;
-      plain.instanceColor = far.instanceColor;
-      far.computeBoundingSphere();
-      plain.computeBoundingSphere();
-      for (const mesh of [far, plain]) {
-        mesh.castShadow = mesh.receiveShadow = true;
-        mesh.matrixAutoUpdate = false;
-        group.add(mesh);
+      const box = new THREE.Box3();
+      for (const i of mine) {
+        box.expandByPoint(at.set(plants[i].x, plants[i].y, plants[i].z));
       }
-      squares.push({far, plain, plainFrom, flatFrom});
+      const sphere = box
+        .expandByScalar(GREEN.tallest)
+        .getBoundingSphere(new THREE.Sphere());
+      const make = (): [THREE.InstancedMesh, THREE.InstancedMesh] => {
+        const [far, plain] = looks.map(
+          l => new THREE.InstancedMesh(l.geometry, l.material, mine.length),
+        );
+        mine.forEach((i, n) => {
+          far.instanceMatrix.array.set(
+            matrices.subarray(i * 16, i * 16 + 16),
+            n * 16,
+          );
+          color.fromArray(colors, i * 3);
+          far.setColorAt(n, color);
+        });
+        // The same trees in the same places: one list of them does for both.
+        plain.instanceMatrix = far.instanceMatrix;
+        plain.instanceColor = far.instanceColor;
+        for (const mesh of [far, plain]) {
+          mesh.boundingSphere = sphere;
+          mesh.userData.box = box;
+          mesh.castShadow = mesh.receiveShadow = true;
+          mesh.matrixAutoUpdate = false;
+          mesh.layers.set(UNREFLECTED);
+        }
+        return [far, plain];
+      };
+      squares.push({sphere, make, made: null, plainFrom, flatFrom});
     }
     const fine = new THREE.InstancedMesh(
-      grow(shape, FINE, 170 + s),
+      grow(shape, FINE, 170 + s, quality.leaves),
       detailed,
       Math.max(1, Math.min(most, GREEN.nearMost)),
     );
@@ -695,7 +734,9 @@ export async function buildTrees(
       new Float32Array(fine.instanceMatrix.count * 3),
       3,
     );
-    fine.castShadow = fine.receiveShadow = true;
+    fine.receiveShadow = true;
+    // The coarse one is there as well, and its shadow is much the same.
+    fine.castShadow = real > 0.5;
     // Which trees are in it changes as you go, and all of them are near.
     fine.frustumCulled = false;
     group.add(fine);
@@ -714,7 +755,7 @@ export async function buildTrees(
   const nearest = Math.min(...farFrom);
   const whole = new Map<string, Array<number>>();
   plants.forEach((p, i) => {
-    const key = `${Math.floor(p.x / BLOCK)},${Math.floor(p.z / BLOCK)}`;
+    const key = `${Math.floor(p.x / FLAT)},${Math.floor(p.z / FLAT)}`;
     const list = whole.get(key) ?? [];
     list.push(i);
     whole.set(key, list);
@@ -722,6 +763,11 @@ export async function buildTrees(
   const flats: Array<{mesh: THREE.Mesh; sphere: THREE.Sphere}> = [];
   for (const mine of whole.values()) {
     await breathe();
+    // In no order, so that some of them can be left out all over.
+    for (let k = mine.length - 1; k > 0; k--) {
+      const other = Math.floor(random() * (k + 1));
+      [mine[k], mine[other]] = [mine[other], mine[k]];
+    }
     const spots = new Float32Array(mine.length * 4);
     const looks = new Uint8Array(mine.length * 4);
     const box = new THREE.Box3();
@@ -740,6 +786,7 @@ export async function buildTrees(
       .expandByScalar(GREEN.tallest)
       .getBoundingSphere(new THREE.Sphere());
     const mesh = pictures.mesh({spots, looks, sphere});
+    mesh.userData.box = box;
     group.add(mesh);
     flats.push({mesh, sphere});
   }
@@ -755,9 +802,26 @@ export async function buildTrees(
     // What is sorted out here has to do until the camera has moved this far.
     const spare = GREEN.nearStep;
     const begins = 1 - GREEN.melt;
-    for (const {far, plain, plainFrom, flatFrom} of squares) {
-      const {center, radius} = far.boundingSphere as THREE.Sphere;
-      const away = center.distanceTo(eye);
+    for (const square of squares) {
+      const {sphere, plainFrom, flatFrom} = square;
+      const {radius} = sphere;
+      const away = sphere.center.distanceTo(eye);
+      if (away - radius - spare >= flatFrom) {
+        // Not at once, or going to and fro over the line would keep making it.
+        if (square.made && away - radius > flatFrom * 1.4) {
+          group.remove(...square.made);
+          square.made.forEach(mesh => mesh.dispose());
+          square.made = null;
+        } else {
+          square.made?.forEach(mesh => (mesh.visible = false));
+        }
+        continue;
+      }
+      if (!square.made) {
+        square.made = square.make();
+        group.add(...square.made);
+      }
+      const [far, plain] = square.made;
       far.visible = away - radius - spare < plainFrom;
       plain.visible =
         away + radius + spare >= plainFrom * begins &&
@@ -767,12 +831,16 @@ export async function buildTrees(
       plain.castShadow = !far.visible;
     }
     for (const {mesh, sphere} of flats) {
-      mesh.visible =
-        sphere.center.distanceTo(eye) + sphere.radius + spare >=
-        nearest * begins;
+      const away = sphere.center.distanceTo(eye);
+      mesh.visible = away + sphere.radius + spare >= nearest * begins;
+      const all = mesh.geometry as THREE.InstancedBufferGeometry;
+      const far = away - sphere.radius > GREEN.thinWoods;
+      all.instanceCount = Math.ceil(
+        all.getAttribute("tree").count * (far ? quality.woods : 1),
+      );
     }
     const counts = close.map(() => 0);
-    const reach = Math.ceil((GREEN.near + spare) / CELL);
+    const reach = Math.ceil((near + spare) / CELL);
     const ci = Math.floor(eye.x / CELL);
     const cj = Math.floor(eye.z / CELL);
     for (let j = -reach; j <= reach; j++) {
@@ -780,7 +848,7 @@ export async function buildTrees(
         for (const k of cells.get(`${ci + i},${cj + j}`) ?? []) {
           const p = plants[k];
           const off = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
-          if (off >= GREEN.near + spare) {
+          if (off >= near + spare) {
             continue;
           }
           const mesh = close[p.shape];

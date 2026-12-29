@@ -167,6 +167,25 @@ export class Solids {
     };
   }
 
+  /** Shows every roof that has been marked, with nothing under it but house.
+   *  To be asked for before anyone asks how high one is: see `spread`. */
+  eachRoof(
+    show: (
+      x0: number,
+      z0: number,
+      every: number,
+      width: number,
+      cm: Int16Array,
+      none: number,
+    ) => void,
+  ): void {
+    for (const {solid, width, cm} of this.roofs.values()) {
+      if (solid.thick === Infinity) {
+        show(solid.x0, solid.z0, BUMP.roofCell, width, cm, NONE);
+      }
+    }
+  }
+
   /** Marks the roofs that a mesh has in it, before it is forgotten. */
   roofed(at: Float32Array, normals: Int8Array, index: Uint32Array): void {
     if (this.roofs.size === 0) {

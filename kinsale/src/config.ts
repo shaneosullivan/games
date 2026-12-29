@@ -209,7 +209,20 @@ export const LIGHT = {
  *  picture on the glass has its bars and frame in any case. `edge` is how many
  *  dots of the shore's picture are made into one. `hedge` is how many
  *  steps of a roadside bank are drawn as one: it is mostly bushes that show,
- *  and the bank behind them was a sixth of all the corners in the town. */
+ *  and the bank behind them was a sixth of all the corners in the town.
+ *
+ *  What makes a frame slow on a tablet is not the dots in it but the corners:
+ *  a sixteenth of the dots took as long. The light town had five million
+ *  triangles in view, and as many again for its shadows and reflection.
+ *  `trees` is how far off trees are drawn as real ones, as a share of the
+ *  distances in GREEN. `detail` is how soon the ground is drawn from fewer
+ *  posts, as a share of GROUND.farPerMetre: with a quarter of the dots it can
+ *  be a good deal sooner, and still move nothing by as much as one. `crumbs`
+ *  is the same for the small parts of buildings: how many metres off each one
+ *  is left out for every metre it is long. `leaves` is the share of the leaves
+ *  on the nearest trees, each the bigger for it; `woods` the share of the
+ *  furthest trees; and `slack` how much longer a shadow is made to do. `reflection` is the size of the
+ *  picture in the water, and `mirrors` how many times longer it is kept. */
 export const QUALITY = {
   high: {
     surface: 1024,
@@ -228,6 +241,14 @@ export const QUALITY = {
     flat: 0,
     edge: 1,
     grass: 90000,
+    trees: 1,
+    detail: 1,
+    crumbs: 2200,
+    leaves: 1,
+    woods: 1,
+    slack: 1,
+    reflection: 1024,
+    mirrors: 1,
   },
   tablet: {
     surface: 512,
@@ -246,6 +267,14 @@ export const QUALITY = {
     flat: 0,
     edge: 1,
     grass: 24000,
+    trees: 0.55,
+    detail: 0.35,
+    crumbs: 1000,
+    leaves: 0.7,
+    woods: 1,
+    slack: 1,
+    reflection: 768,
+    mirrors: 1,
   },
   light: {
     surface: 256,
@@ -259,11 +288,19 @@ export const QUALITY = {
     corners: 8,
     lettering: 0.35,
     hedge: 4,
-    road: 2.25,
+    road: 3,
     pots: 4,
     flat: 0.5,
     edge: 2,
-    grass: 12000,
+    grass: 8000,
+    trees: 0.4,
+    detail: 0.13,
+    crumbs: 480,
+    leaves: 0.45,
+    woods: 0.6,
+    slack: 1.6,
+    reflection: 512,
+    mirrors: 1.5,
   },
   least: {
     surface: 128,
@@ -277,14 +314,39 @@ export const QUALITY = {
     corners: 8,
     lettering: 0.25,
     hedge: 8,
-    road: 3,
+    road: 3.6,
     pots: 0,
     flat: 2,
     edge: 2,
     grass: 2000,
+    trees: 0.28,
+    detail: 0.08,
+    crumbs: 340,
+    leaves: 0.3,
+    woods: 0.4,
+    slack: 2.2,
+    reflection: 256,
+    mirrors: 2,
   },
 };
 export type Quality = (typeof QUALITY)["high"];
+
+/** Not drawing what is behind the houses: see render/unseen.ts. Metres. */
+export const UNSEEN = {
+  /** Only from lower than this over the ground: further up, nothing is. */
+  below: 30,
+  /** Cells that a roof is made of here: three of BUMP.roofCell. */
+  cell: 2.25,
+  /** The ground may be this much lower than the map has it, drawn from fewer
+   *  posts; and near the shore its heights carry on over the water, so what
+   *  counts is the lowest it comes for this far round. */
+  sunk: 0.6,
+  round: 16,
+  /** How far off anything is looked for that might hide something else, and
+   *  how many slivers the view is cut into: each is two or three dots wide. */
+  reach: 1400,
+  slivers: 320,
+};
 
 /** What is remembered about a device: see core/careful.ts. */
 export const CAREFUL = {
@@ -297,18 +359,19 @@ export const CAREFUL = {
 
 /** What is given up on a device that is slow even with the picture at its
  *  smallest, a step at a time: see render/ease.ts. The reflection goes first,
- *  as it is the scene drawn a second time and the ripples hide an old one; the
+ *  as it is the scene drawn a second time and the ripples hide an old one; and
+ *  with it some of what is far off, `detail` being how far off it begins; the
  *  shading in corners is a fixed price for every dot on the screen. */
 export const EASE = [
-  {reflect: 3, grass: 0.5, corners: true, clouds: 0.75, size: 1},
-  {reflect: 5, grass: 0.25, corners: false, clouds: 0.6, size: 1},
-  {reflect: 8, grass: 0, corners: false, clouds: 0.5, size: 0.75},
+  {reflect: 3, detail: 0.7, grass: 0.5, corners: true, clouds: 0.75, size: 1},
+  {reflect: 5, detail: 0.5, grass: 0.25, corners: false, clouds: 0.6, size: 1},
+  {reflect: 8, detail: 0.35, grass: 0, corners: false, clouds: 0.5, size: 0.75},
 ];
 
 /** How the building of the town is broken up, milliseconds: how long it goes
  *  on before the screen is drawn, and how long it waits for that in a page
  *  that is put away. Shorter is smoother to look at, and takes longer. */
-export const PACE = {slice: 90, noFrame: 200};
+export const PACE = {slice: 200, noFrame: 200};
 
 /** Drawing the picture smaller when frames come slowly: render/sharpness.ts.
  *  Times are milliseconds a frame for the first two, and then seconds. */
@@ -379,9 +442,6 @@ export const WATER = {
   /** The channel, and over the sand at the edge. */
   color: 0x0f3b45,
   shallow: 0x3f8f86,
-  /** The reflection's own resolution. The ripples break it up anyway, and
-   *  drawing the scene a second time is one of the dearest things here. */
-  reflection: 1024,
   /** It is drawn again every so many frames while the camera is moving, and
    *  while it is still. It is laid on the water by where the camera was when
    *  it was drawn, so an old one is a hair out of date and not out of place.
@@ -409,6 +469,8 @@ export const WATER = {
  * Those go on this layer, which the camera draws and the reflection does not.
  */
 export const UNREFLECTED = 1;
+/** And of what is in it, small parts are left out this much sooner. */
+export const REFLECTED = 0.4;
 
 /** Not going through buildings: world/solids.ts. */
 export const BUMP = {
@@ -755,9 +817,11 @@ export const ROADS = {
   lineWidth: 0.16,
   /** Where the roads have neither that nor a pavement, however many houses are
    *  along them: round Sandycove. West, north, east and south. */
-  rural: [[-760, 2780, 260, 3480]] as ReadonlyArray<
-    readonly [number, number, number, number]
-  >,
+  rural: [
+    [-760, 2780, 260, 3480],
+    // And up at the Friary, where there is a wall down each side.
+    [-296, -266, -196, -236],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
   /** And where they have the line but no pavement: the causeway. */
   bare: [[-1112, 685, -880, 872]] as ReadonlyArray<
     readonly [number, number, number, number]
@@ -996,6 +1060,22 @@ export const SHORE = {
   walled: ["Pier Road", "The Low Road"] as ReadonlyArray<string>,
   /** Roads by the water with only a bank below them. Seen in Street View. */
   natural: ["Scilly Walk", "Castlepark", "High Road"] as ReadonlyArray<string>,
+  /** But the road to the Dock is on a sea wall for the end nearest it, with the
+   *  water right up to that; and where it stops there is bramble from the road
+   *  down to the rocks. Seen in Street View, and from above. Each is x and z,
+   *  then x and z. */
+  dockWall: [430, 1000, 522, 1219] as const,
+  /** Metres from the edge of that road to the face of the wall, which is moved
+   *  in to it by no more than this. */
+  dockSpare: 0.9,
+  dockIn: 3,
+  /** Where a road goes out on to a bridge there is no wall: for this much
+   *  more than the road is wide, each side, and so far out from its end. */
+  bridgeSpare: 0.6,
+  bridgeEnd: 25,
+  /** How far in from it the ground is level. */
+  dockFlat: 10,
+  dockRocks: [-125, 1219, 440, 1480] as const,
   /** The cobbled walk by the marina, with its bollards and chains, runs
    *  through this rectangle: x and z, then x and z. */
   promenade: [110, 70, 345, 520] as const,
@@ -1038,9 +1118,10 @@ export const SHORE = {
   slate: 0x858076,
   slatedTall: 1,
   /** Where there is rough grass behind the wall and no paving. */
-  verges: [[-1125, 690, -868, 905]] as ReadonlyArray<
-    readonly [number, number, number, number]
-  >,
+  verges: [
+    [-1125, 690, -868, 905],
+    [430, 1040, 522, 1219],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
   /** Where the wall along a road is open for a slip: the middle of the gap,
    *  and metres each side of it. */
   openings: [
@@ -1065,6 +1146,9 @@ export const STREETS = {
     "Rectory Court",
     "The Orchards",
     "Presentation Terrace",
+    // Not an estate, but there are none up there either.
+    "Lower Catholic Walk",
+    "Carmel Avenue",
   ] as ReadonlyArray<string>,
   /** Lanes that are tarmac from one wall to the other: no pavement and no
    *  yellow lines, and this much room left at each side. */
@@ -3139,11 +3223,48 @@ export const ROAD_WALLS = {
       thick: 0.25,
       coping: 0xc9c7c0,
     },
+    cement: {
+      color: 0xb7b1a5,
+      layer: LAYER.render,
+      thick: 0.34,
+      coping: 0x8d8a82,
+    },
   } as Record<
-    "rubble" | "slate" | "sand" | "white",
+    "rubble" | "slate" | "sand" | "white" | "cement",
     {color: number; layer: number; thick: number; coping: number | null}
   >,
   list: [
+    // ---- Lower Catholic Walk, past the Friary ----
+    // One holding up the field, rendered, with a round top to it.
+    {
+      from: [-274, -246],
+      to: [-207.5, -251],
+      side: "left",
+      face: "cement",
+      tall: 1.15,
+    },
+    // And a lower one of stone opposite, that goes round into Carmel Avenue.
+    {
+      from: [-243.5, -246.5],
+      to: [-193, -254],
+      side: "right",
+      face: "rubble",
+      tall: 0.85,
+    },
+    {
+      from: [-181, -251],
+      to: [-158, -212],
+      side: "right",
+      face: "rubble",
+      tall: 0.85,
+    },
+    {
+      from: [-290, -245],
+      to: [-256, -246],
+      side: "right",
+      face: "rubble",
+      tall: 1.3,
+    },
     // ---- the Low Road, down from The Spaniard to the head of the creek ----
     // To the water: slate, right against the tarmac, ivy over the top of it.
     {
@@ -5701,10 +5822,24 @@ export const GREEN = {
   hedgeBushEvery: 1.9,
   /** And along the top of the rocks below the Scilly Walk. */
   brinkEvery: 1.1,
+  /** Dark conifers, close together, that are on no map: x, z, how many and how
+   *  far apart, east and south, and how big. Between the Friary and the field,
+   *  and behind the wall across the road from it. */
+  darkTrees: [
+    [-222.5, -288, 3, 4.4, 7, 4.1, 1],
+    [-240, -238.5, 8, 3.6, 2, 5, 0.62],
+  ] as ReadonlyArray<
+    readonly [number, number, number, number, number, number, number]
+  >,
   /** Trees this near the camera are drawn in full, metres; which ones those
    *  are is looked at again each time it has moved this far; and no more
    *  than this many of a kind. */
   near: 110,
+  /** However few of them are real ones, they are drawn in full to at least
+   *  this share of that. */
+  nearLeast: 0.6,
+  /** Of trees beyond this many metres only `woods` are drawn: see QUALITY. */
+  thinWoods: 900,
   /** And from this far off they are only a few cards and a lump: a bush is
    *  then a dozen pixels across, and a tree forty. */
   plainBush: 260,
@@ -5805,6 +5940,9 @@ export const HARBOUR = {
   berthGap: 0.35,
   /** Nobody gets over the side of a boat with their feet lower than this under
    *  its deck, metres; and a mast is this thick to them, from its middle. */
+  /** Boats are drawn in squares this wide, metres, so that those behind the
+   *  camera are not. */
+  boatSquare: 130,
   boatGuard: 1,
   mastThick: 0.12,
   /** The most room any boat takes up, metres. */
@@ -6717,6 +6855,8 @@ export const KART = {
   /** How soon it lies as the ground does; how far it follows ground that falls
    *  away; and how much of its speed can go into being thrown up. */
   settle: 16,
+  /** How far each way it goes by the lie of the ground, and not by a kerb. */
+  hill: 2.4,
   hugs: 0.07,
   leaps: 0.2,
   /** How much a tyre slides before it squeals and marks the road, and when it
@@ -6739,8 +6879,8 @@ export const KART = {
     over: 0.66,
     long: 0.9,
     wide: 0.6,
-    step: 0.25,
-    ledge: 0.4,
+    step: 0.32,
+    ledge: 0.45,
     shove: 0.7,
   },
   /** Places it had room, so far apart, metres, and how many are kept; and the

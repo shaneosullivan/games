@@ -187,6 +187,7 @@ src/
   core/careful.ts    remembers what was too much for it
   core/breathe.ts    lets the screen be drawn in the middle of long work
   render/ease.ts     gives things up, a step at a time, where it is still slow
+  render/unseen.ts   does not draw what is behind the houses and hills
   ui/trouble.ts      says so when the town cannot be shown
   core/noBubble.ts   stops the bubble an iPad puts round a finger tapping quickly
   core/route.ts      finds the way somewhere on foot, for a double tap
@@ -493,6 +494,14 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
 - The water's reflection is drawn every second frame, every tenth while the
   camera is still, and not at all where no sea can be seen (`WATER.reflectEvery`,
   `reflectStillEvery`). **A game with moving boats will want the second lower.**
+- What a tablet is slow at is triangles, not dots: a sixteenth of the dots took
+  it as long. So each `QUALITY` says how far off things are drawn from fewer of
+  them: trees, the ground (`detail`), small parts of buildings (`crumbs`, by
+  `thinOut()` in `render/builder.ts`), and what is in the water's reflection.
+- Down among the houses, whatever is wholly behind a roof or a hill is not drawn
+  (`render/unseen.ts`). It is given everything on the frames that a shadow is
+  drawn afresh, as what cannot be seen may still throw one.
+- Trees are only made when somebody comes near them, and thrown away after.
 - When frames still come slowly the picture is drawn at a smaller size, and put
   back once they do not (`SHARPNESS`, `render/sharpness.ts`). If the smallest is
   slow too, reflections, grass and the shade in corners go, a step at a time

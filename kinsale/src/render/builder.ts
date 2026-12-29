@@ -214,18 +214,21 @@ function shapesOf(squares: ReadonlyArray<Square>): Array<THREE.BufferGeometry> {
   const index = new Store<Uint16Array | Uint32Array>(
     corners <= MOST_CORNERS ? Uint16Array : Uint32Array,
   );
-  const parts: Array<{start: number; count: number; box: THREE.Box3}> = [];
+  const parts: Array<{
+    start: number;
+    count: number;
+    box: THREE.Box3;
+    upTo: Crumbs;
+  }> = [];
   let before = 0;
   for (const s of squares) {
     const count = s.index.used;
     const start = index.room(count);
-    for (let k = 0; k < count; k++) {
-      index.data[start + k] = s.index.data[k] + before;
-    }
+    const upTo = bigFirst(s, before, index.data, start);
     s.index.giveBack();
     before += s.corners;
     const box = new THREE.Box3().setFromArray(s.pos.all);
-    parts.push({start, count, box});
+    parts.push({start, count, box, upTo});
   }
   const from = <K extends "pos" | "uv" | "nor" | "col" | "aux">(
     name: K,
@@ -238,7 +241,7 @@ function shapesOf(squares: ReadonlyArray<Square>): Array<THREE.BufferGeometry> {
     aux: joinUp(Uint8Array, from("aux"), 4, true),
   };
   const triangles = onCard(index.all, 1, false, () => index.giveBack());
-  return parts.map(({start, count, box}) => {
+  return parts.map(({start, count, box, upTo}) => {
     const g = new THREE.BufferGeometry();
     for (const [name, attribute] of Object.entries(shared)) {
       g.setAttribute(name, attribute);
@@ -246,9 +249,76 @@ function shapesOf(squares: ReadonlyArray<Square>): Array<THREE.BufferGeometry> {
     g.setIndex(triangles);
     g.setDrawRange(start, count);
     g.boundingBox = box;
+    g.userData.upTo = upTo;
     g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     return g;
   });
+}
+
+/** Longest sides, metres, that count as small: nothing of a triangle all of
+ *  whose sides are shorter is to be seen from far enough off. */
+const SMALL = [1.6, 0.6] as const;
+/** How many numbers of the list there are without anything shorter than each
+ *  of those, and then in all. */
+type Crumbs = [number, number, number];
+
+/** Copies a square's list of triangles with the biggest ones first, so that
+ *  the small ones can be left off the end of it: see `thinOut`. */
+function bigFirst(
+  s: Square,
+  before: number,
+  to: Uint16Array | Uint32Array,
+  start: number,
+): Crumbs {
+  const {data, used} = s.index;
+  const pos = s.pos.data;
+  const kinds = new Uint8Array(used / 3);
+  const limits = SMALL.map(l => l * l);
+  const side = (a: number, b: number): number => {
+    const x = pos[a * 3] - pos[b * 3];
+    const y = pos[a * 3 + 1] - pos[b * 3 + 1];
+    const z = pos[a * 3 + 2] - pos[b * 3 + 2];
+    return x * x + y * y + z * z;
+  };
+  for (let t = 0; t < kinds.length; t++) {
+    const [a, b, c] = [data[t * 3], data[t * 3 + 1], data[t * 3 + 2]];
+    const long = Math.max(side(a, b), side(b, c), side(c, a));
+    kinds[t] = long >= limits[0] ? 0 : long >= limits[1] ? 1 : 2;
+  }
+  const upTo: Crumbs = [0, 0, 0];
+  let n = start;
+  for (let kind = 0; kind < 3; kind++) {
+    for (let t = 0; t < kinds.length; t++) {
+      if (kinds[t] === kind) {
+        to[n++] = data[t * 3] + before;
+        to[n++] = data[t * 3 + 1] + before;
+        to[n++] = data[t * 3 + 2] + before;
+      }
+    }
+    upTo[kind] = n - start;
+  }
+  return upTo;
+}
+
+/** Every square there is of something that throws a shadow. What does not is
+ *  the streets, whose small parts are holes if they are left out. */
+const tiled: Array<THREE.Mesh> = [];
+
+/** Leaves the small parts off whatever is far enough away: `metres` for each
+ *  metre that they are long. */
+export function thinOut(eye: THREE.Vector3, metres: number): void {
+  for (const mesh of tiled) {
+    const {boundingSphere, userData, drawRange} = mesh.geometry;
+    const upTo = userData.upTo as Crumbs;
+    const {center, radius} = boundingSphere as THREE.Sphere;
+    const at = mesh.matrixWorld.elements;
+    const x = center.x + at[12] - eye.x;
+    const y = center.y + at[13] - eye.y;
+    const z = center.z + at[14] - eye.z;
+    const away = Math.sqrt(x * x + y * y + z * z) - radius;
+    drawRange.count =
+      upTo[away > SMALL[0] * metres ? 0 : away > SMALL[1] * metres ? 1 : 2];
+  }
 }
 
 /** The most corners that can be told apart in two bytes. The last number of
@@ -717,6 +787,9 @@ export class MeshBuilder {
       mesh.receiveShadow = this.receiveShadow;
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
+      if (this.castShadow) {
+        tiled.push(mesh);
+      }
     }
     return group;
   }

@@ -87,7 +87,8 @@ export interface Terrain {
    *  tarmac, rock or sand. */
   hard(x: number, z: number): boolean;
   /** Draws each square of ground no more finely than can be seen. */
-  update(eye: THREE.Vector3): void;
+  /** `share` is how far off it goes to fewer posts, against the usual. */
+  update(eye: THREE.Vector3, share: number): void;
 }
 
 /** What each kind of ground is made of, as a colour on the second picture:
@@ -250,7 +251,9 @@ export async function buildTerrain(
   // Cut in squares, so that the ones out of sight are not drawn, nor the
   // ones at the bottom of the harbour ever. The hills shade each other, and
   // a cliff shades the beach under it.
-  const pieces = (await squares(map.ground)).map(looks =>
+  const pieces = (
+    await squares(map.ground, GROUND.farPerMetre * quality.detail)
+  ).map(looks =>
     looks.map(({geometry, from}) => {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.receiveShadow = mesh.castShadow = true;
@@ -261,14 +264,14 @@ export async function buildTerrain(
   );
   // The ways of drawing each share their lists, so one will do.
   sendToCard(pieces.map(looks => looks[0].mesh.geometry));
-  const update = (eye: THREE.Vector3): void => {
+  const update = (eye: THREE.Vector3, share: number): void => {
     for (const looks of pieces) {
       const box = looks[0].mesh.geometry.boundingBox as THREE.Box3;
       const away = box.distanceToPoint(eye);
       let best = 0;
       looks.forEach((l, i) => {
         l.mesh.visible = false;
-        if (away >= l.from) {
+        if (away >= l.from * share) {
           best = i;
         }
       });
@@ -377,7 +380,10 @@ function facing(g: Grid, i: number, j: number, out: THREE.Vector3): void {
  *
  *  Each has its own corners, and few enough of them to be counted in two
  *  bytes; and there are none for the bottom of the harbour. */
-async function squares(g: Grid): Promise<Array<Array<Look>>> {
+async function squares(
+  g: Grid,
+  farPerMetre: number,
+): Promise<Array<Array<Look>>> {
   const side = 64;
   const out: Array<Array<Look>> = [];
   const across = g.width - 1;
@@ -442,7 +448,7 @@ async function squares(g: Grid): Promise<Array<Array<Look>>> {
           geometry.boundingBox = box;
           geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
           start += list.length;
-          return {geometry, from: off * GROUND.farPerMetre};
+          return {geometry, from: off * farPerMetre};
         }),
       );
     }
@@ -636,11 +642,10 @@ async function paintGround(
         );
       }
       // The canvas is sRGB and so are the colours as written.
-      image.data[k * 4] = Math.round(
-        THREE.MathUtils.clamp(c.getHex(THREE.SRGBColorSpace) >> 16, 0, 255),
-      );
-      image.data[k * 4 + 1] = (c.getHex(THREE.SRGBColorSpace) >> 8) & 255;
-      image.data[k * 4 + 2] = c.getHex(THREE.SRGBColorSpace) & 255;
+      const hex = c.getHex(THREE.SRGBColorSpace);
+      image.data[k * 4] = hex >> 16;
+      image.data[k * 4 + 1] = (hex >> 8) & 255;
+      image.data[k * 4 + 2] = hex & 255;
       image.data[k * 4 + 3] = 255;
     }
   }

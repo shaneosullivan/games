@@ -276,6 +276,21 @@ export class Kart implements Driven {
     const sin = Math.sin(body.yaw);
     const cos = Math.cos(body.yaw);
     body.belly = Math.min(town.floor(body.x, body.z, body.y), body.y + 0.3);
+    const far = KART.hill;
+    const at = (a: number, b: number): number =>
+      THREE.MathUtils.clamp(
+        town.floor(
+          body.x - sin * a - cos * b,
+          body.z - cos * a + sin * b,
+          body.y,
+        ) - body.y,
+        -far,
+        far,
+      );
+    body.hill = [
+      (at(far, 0) - at(-far, 0)) / (2 * far),
+      (at(0, far) - at(0, -far)) / (2 * far),
+    ];
     for (const w of body.wheels) {
       const x = body.x - sin * w.a - cos * w.b;
       const z = body.z - cos * w.a + sin * w.b;

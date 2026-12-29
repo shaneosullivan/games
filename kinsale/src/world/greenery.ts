@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
 import type {Streets} from "./streets";
-import {DUGGAN, GREEN, WATER} from "../config";
+import {DUGGAN, GREEN, Quality, WATER} from "../config";
 import {atBlacks} from "./blacks";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
@@ -26,6 +26,8 @@ import {AREA_KINDS, LINE, MapData, heightAt, inGround} from "./mapData";
 export interface Greenery {
   group: THREE.Group;
   trees: number;
+  /** The trees themselves, in squares that come and go. */
+  planted: THREE.Group;
   /** Where each stands, for src/audit.ts. */
   spots: ReadonlyArray<{x: number; y: number; z: number}>;
   /** The hedges along the roads: metres of them, and where the gates are. */
@@ -111,6 +113,43 @@ function inRing(
   return inside;
 }
 
+/** The same, to be asked thousands of times of one shape: a wood may have
+ *  hundreds of sides, and only a few are level with any one spot. */
+function insideOf(
+  coords: Float32Array,
+  start: number,
+  n: number,
+  z0: number,
+  z1: number,
+): (x: number, z: number) => boolean {
+  const rows: Array<Array<number>> = Array.from({length: 48}, () => []);
+  const each = (z1 - z0) / rows.length || 1;
+  const row = (z: number): number =>
+    Math.min(rows.length - 1, Math.max(0, Math.floor((z - z0) / each)));
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const az = coords[(start + i) * 2 + 1];
+    const bz = coords[(start + j) * 2 + 1];
+    for (let r = row(Math.min(az, bz)); r <= row(Math.max(az, bz)); r++) {
+      rows[r].push(coords[(start + i) * 2], az, coords[(start + j) * 2], bz);
+    }
+  }
+  return (x, z) => {
+    const sides = rows[row(z)];
+    let inside = false;
+    for (let k = 0; k < sides.length; k += 4) {
+      const az = sides[k + 1];
+      const bz = sides[k + 3];
+      if (
+        az > z !== bz > z &&
+        x < sides[k] + ((z - az) / (bz - az)) * (sides[k + 2] - sides[k])
+      ) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  };
+}
+
 /** Whether a spot is inside any building. */
 function underRoof(map: MapData): (x: number, z: number) => boolean {
   const size = 40;
@@ -164,6 +203,7 @@ export async function buildGreenery(
   hedges: Uint8Array,
   renderer: THREE.WebGLRenderer,
   hedge: number,
+  quality: Quality,
 ): Promise<Greenery> {
   const group = new THREE.Group();
   const g = map.ground;
@@ -277,6 +317,7 @@ export async function buildGreenery(
     // A whole wood is one or the other; mixing them tree by tree looks like
     // nothing that grows.
     const conifer = kind === wood && random() < 0.12;
+    const inside = insideOf(areas.coords, start, n, minZ, maxZ);
     for (let t = 0; t < tries; t++) {
       if (t % 256 === 0) {
         await breathe();
@@ -286,7 +327,7 @@ export async function buildGreenery(
       const shrub = kind === scrub || (kind === garden && random() < 0.75);
       const x = minX + random() * (maxX - minX);
       const z = minZ + random() * (maxZ - minZ);
-      if (inRing(areas.coords, start, n, x, z) && !taken(x, z)) {
+      if (inside(x, z) && !taken(x, z)) {
         plant(
           x,
           z,
@@ -507,6 +548,21 @@ export async function buildGreenery(
       shape: Math.floor(random() * CONIFER),
     });
   }
+  for (const [x0, z0, wide, dx, deep, dz, size] of GREEN.darkTrees) {
+    for (let k = 0; k < wide * deep; k++) {
+      const x = x0 + (k % wide) * dx + (random() - 0.5) * 1.4;
+      const z = z0 + Math.floor(k / wide) * dz + (random() - 0.5) * 1.4;
+      if (!indoors(x, z)) {
+        hedging.push({
+          x,
+          y: heightAt(g, x, z) - 0.2,
+          z,
+          size: size * (0.85 + random() * 0.3),
+          shape: CONIFER,
+        });
+      }
+    }
+  }
   // Along the top of the rocks everything leans out over the edge, and hides
   // where the ground stops.
   for (const {x, z, ox, oz, long} of shore.brink) {
@@ -592,11 +648,12 @@ export async function buildGreenery(
       stems.add(x, z, GREEN.trunkThick * size, top, GREEN.perch * size);
     }
   }
-  const trees = await buildTrees(plants, renderer);
+  const trees = await buildTrees(plants, renderer, quality);
   group.add(trees.group);
   return {
     group,
     trees: spots.length,
+    planted: trees.group,
     spots,
     hedges: {long: roadside.long, gates: roadside.gates},
     update: trees.update,

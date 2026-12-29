@@ -20,7 +20,7 @@ export interface RoadWall {
   from: Pair;
   to: Pair;
   side: "left" | "right";
-  face: "rubble" | "slate" | "sand" | "white";
+  face: "rubble" | "slate" | "sand" | "white" | "cement";
   tall: number;
   /** Metres back from the edge of the road, if it is not right on it. */
   back?: number;

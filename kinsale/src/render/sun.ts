@@ -22,6 +22,8 @@ export class Sun {
   constructor(
     scene: THREE.Scene,
     private readonly size: number,
+    /** How many times SHADOW.slack is let go by. */
+    private readonly slack: number,
   ) {
     // The shadow picture's own axes, for moving it by whole pixels.
     this.right.crossVectors(new THREE.Vector3(0, 1, 0), this.toSun).normalize();
@@ -70,7 +72,7 @@ export class Sun {
     // frame has to wait for two. But not when the camera has jumped somewhere
     // else, or there would be shadows missing.
     let worst = -1;
-    let most: number = SHADOW.slack;
+    let most: number = SHADOW.slack * this.slack;
     this.lights.forEach((light, i) => {
       const reach =
         SHADOW.reach[i] * (i < 2 ? 2 ** grown : SHADOW.farGrows[grown]);

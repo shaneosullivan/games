@@ -44,6 +44,10 @@ const wheel = (a: number, b: number): Wheel => ({
 const clamp = (v: number, low: number, high: number): number =>
   Math.max(low, Math.min(high, v));
 
+/** The lesser of two slopes, and neither if they go opposite ways. */
+const gentler = (a: number, b = a): number =>
+  a * b <= 0 ? 0 : Math.abs(a) < Math.abs(b) ? a : b;
+
 export class KartBody {
   x = 0;
   y = 0;
@@ -68,6 +72,10 @@ export class KartBody {
   turnedBack = 0;
   /** Set from outside: how high the ground is under the middle of it. */
   belly = -Infinity;
+  /** And how the ground lies for a few metres round about, nose up and left
+   *  side up. With its front wheels up on a kerb it is tipped as if on a steep
+   *  hill, and is not on one: it would stop there, or roll back. */
+  hill: readonly [number, number] | null = null;
   /** All four are off the ground. */
   flying = false;
   /** How hard the engine is being asked to pull, from 0 to 1. */
@@ -308,8 +316,11 @@ export class KartBody {
     this.pushA = (sumA - air * u) / weight;
     this.pushB = (sumB - air * w) / weight;
     // And downhill.
-    const da = this.pushA - (this.flying ? 0 : g * this.slopeA);
-    const db = this.pushB - (this.flying ? 0 : g * this.slopeB);
+    const {hill} = this;
+    const da =
+      this.pushA - (this.flying ? 0 : g * gentler(this.slopeA, hill?.[0]));
+    const db =
+      this.pushB - (this.flying ? 0 : g * gentler(this.slopeB, hill?.[1]));
     this.vx += (-da * sin - db * cos) * dt;
     this.vz += (-da * cos + db * sin) * dt;
     this.spin += (twist / KART.twist) * dt;

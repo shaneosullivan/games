@@ -435,6 +435,10 @@ export async function buildStreets(
     return c;
   };
   const asked = nowhere();
+  /** Where each side of a square of this block was cut, and the pavement
+   *  there; -1 is not known yet. */
+  const cutAt = new Float64Array(spots.length * 3);
+  const cutPave = new Float64Array(spots.length * 3);
   /**
    * Where between two corners `f` is nothing, exactly: a kerb, or the back of
    * a pavement. It cannot be told from the two ends alone, as one of them is
@@ -451,6 +455,19 @@ export async function buildStreets(
     // From the same end whichever triangle asks, or there would be a crack.
     if (p.x > q.x || (p.x === q.x && p.z > q.z)) {
       return crossing(q, p, f, fq, fp);
+    }
+    // Two triangles meet at each side of a square, and the road and what is
+    // beside it are both cut at the same place: so it is asked four times.
+    const side =
+      f !== inPath && p.grid >= 0 && q.grid >= 0
+        ? p.grid * 3 +
+          (q.grid === p.grid + PER + 1 ? 1 : q.grid > p.grid ? 0 : 2)
+        : -1;
+    if (side >= 0 && cutAt[side] >= 0) {
+      const known = between(p, q, cutAt[side]);
+      known.pave = cutPave[side];
+      known.d = 0;
+      return known;
     }
     let [lo, hi, low, high] = [0, 1, fp, fq];
     let t = fp / (fp - fq);
@@ -479,6 +496,10 @@ export async function buildStreets(
     // Its height is left as it was, to lie in the same plane as its triangle.
     c.pave = pave ?? c.pave;
     c.d = f === inPath ? c.pave : 0;
+    if (side >= 0) {
+      cutAt[side] = t;
+      cutPave[side] = c.pave;
+    }
     return c;
   };
   /** The part of a shape where `f` is not above nothing; and, if there was a
@@ -661,6 +682,7 @@ export async function buildStreets(
     }
     await breathe();
     made.fill(-1);
+    cutAt.fill(-1);
     // Its corners belong to several triangles each, so it is not cut up.
     b.on(ground.x0 + bi * PER * s, ground.z0 + bj * PER * s);
     for (let j = 0; j <= PER; j++) {

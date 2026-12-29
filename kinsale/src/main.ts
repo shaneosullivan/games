@@ -16,9 +16,10 @@ import {
   QUALITY,
   Quality,
   TRIM,
+  REFLECTED,
   UNREFLECTED,
+  UNSEEN,
   VIEW,
-  WATER,
 } from "./config";
 import {noBubble} from "./core/noBubble";
 import {breathe} from "./core/breathe";
@@ -28,7 +29,7 @@ import {FlyCamera} from "./core/flyCamera";
 import {ForceField} from "./world/forceField";
 import {Sound} from "./core/sound";
 import {air, paintCover, quake} from "./render/air";
-import {buildFor, forgetSpares, sendNumbers} from "./render/builder";
+import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {keepGravity, keptGravity} from "./core/gravity";
 import {keepLook, keptLook} from "./person/look";
@@ -47,6 +48,7 @@ import {Ease} from "./render/ease";
 import {Picture} from "./render/picture";
 import {Sharpness} from "./render/sharpness";
 import {Sun} from "./render/sun";
+import {Blinds, Unseen} from "./render/unseen";
 import {surfaces} from "./render/surfaces";
 import {buildDressing} from "./ui/dressing";
 import {buildHud} from "./ui/hud";
@@ -92,7 +94,7 @@ import {buildHopper} from "./world/hopper";
 import {buildTouristOffice} from "./world/touristOffice";
 import {buildHarbour} from "./world/harbour";
 import {buildLandmarks} from "./world/landmarks";
-import {heightAt, sandAt} from "./world/mapData";
+import {Grid, heightAt, sandAt} from "./world/mapData";
 import {buildParking} from "./world/parking";
 import {offShore, standShore, thinEdge} from "./world/shore";
 import {potsWith} from "./world/trimmings";
@@ -209,6 +211,38 @@ async function start(): Promise<void> {
   }
 }
 
+/** What nobody can see through: the hills, and the houses. */
+function blindsOf(g: Grid): Blinds {
+  const blinds = new Blinds(
+    g.x0,
+    g.z0,
+    (g.width - 1) * g.cell,
+    (g.height - 1) * g.cell,
+    (x0, z0, x1, z1) => {
+      const post = (at: number, from: number, most: number): number =>
+        Math.min(most - 1, Math.max(0, Math.round((at - from) / g.cell)));
+      const by = UNSEEN.round;
+      let low = Infinity;
+      for (
+        let j = post(z0 - by, g.z0, g.height);
+        j <= post(z1 + by, g.z0, g.height);
+        j++
+      ) {
+        for (
+          let i = post(x0 - by, g.x0, g.width);
+          i <= post(x1 + by, g.x0, g.width);
+          i++
+        ) {
+          low = Math.min(low, g.h[j * g.width + i]);
+        }
+      }
+      return low - UNSEEN.sunk;
+    },
+  );
+  solids.eachRoof((...roof) => blinds.roof(...roof));
+  return blinds;
+}
+
 async function build(
   app: HTMLElement,
   arrival: Arrival,
@@ -294,7 +328,7 @@ async function build(
   const stacks = surfaces(renderer, quality.surface);
   townMaterial(stacks);
   const cloudOver = paintCover(renderer);
-  const sun = new Sun(scene, quality.shadow);
+  const sun = new Sun(scene, quality.shadow, quality.slack);
   const sky = buildSky(camera);
   scene.add(sky);
   scene.environment = skyLight(renderer, sky);
@@ -328,6 +362,7 @@ async function build(
     hedges,
     renderer,
     quality.hedge,
+    quality,
   );
   await arrival.step(DONE.places);
   const harbour = buildHarbour(map);
@@ -399,6 +434,7 @@ async function build(
     ...maddenPark.signs,
   ];
   await arrival.step(DONE.landmarks);
+  const placed: Array<THREE.Object3D> = [];
   for (const part of [
     terrain.group,
     streets.group,
@@ -413,7 +449,7 @@ async function build(
     duggan.fine,
     greenery.group,
     () => buildStreet(map, streets),
-    () => shore.build(),
+    () => shore.build(map),
     () => buildScillyWalk(map, streets, shore),
     () => buildSteps(map, streets),
     // Letters on a step are small, and there is only this one of them.
@@ -469,7 +505,9 @@ async function build(
     () => buildSchoolGrounds(map, buildings.index),
     () => buildGaaGrounds(map),
   ]) {
-    scene.add(typeof part === "function" ? part() : part);
+    const thing = typeof part === "function" ? part() : part;
+    scene.add(thing);
+    placed.push(thing);
     await breathe();
   }
   forgetSpares();
@@ -479,8 +517,45 @@ async function build(
     thing.traverse(o => o.layers.set(UNREFLECTED));
   }
   camera.layers.enable(UNREFLECTED);
+  // These never move. Three would otherwise ask each of their few thousand
+  // pieces where it is, for every picture of a frame.
+  for (const thing of [
+    terrain.group,
+    buildings.mesh,
+    buildings.fine,
+    buildings.edges,
+    streets.group,
+    greenery.group,
+  ]) {
+    thing.updateMatrixWorld();
+    thing.updateMatrixWorld = () => {};
+  }
+  const unseen = new Unseen(blindsOf(map.ground));
+  const parts = new Set<THREE.Mesh>();
+  for (const thing of [
+    terrain.group,
+    buildings.mesh,
+    streets.group,
+    roads,
+    kerbs,
+    ...placed,
+  ]) {
+    thing.updateMatrixWorld();
+    thing.traverse(o => {
+      if (o instanceof THREE.Mesh) {
+        parts.add(o);
+      }
+    });
+  }
+  const solidParts = [...parts];
   const heights = heightTexture(map.ground);
-  const water = buildWater(map.ground, heights, shore.edge, WATER.reflection);
+  const water = buildWater(
+    map.ground,
+    heights,
+    shore.edge,
+    quality.reflection,
+    quality.mirrors,
+  );
   const grass = buildGrass(
     map,
     quality.grass,
@@ -659,6 +734,9 @@ async function build(
       wet: (x, z, floor) =>
         loose(x, z, floor) === "water" ||
         floor < 0.05 ||
+        // The ground's heights carry on past the edge of a quay, with nothing
+        // there: unless it is a pier.
+        (offShore(shore, x, z) && decks.top(x, z, floor + 0.1) < floor - 0.2) ||
         map.ponds.some(
           ({level, ring}) => floor < level + 0.02 && inRing(ring, x, z),
         ),
@@ -731,6 +809,7 @@ async function build(
     },
   });
   let eased = 1;
+  let detail = 1;
   const fit = (share: number): void => {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const all = share * eased;
@@ -738,6 +817,7 @@ async function build(
   };
   const ease = new Ease(
     less => {
+      detail = less.detail;
       water.ease(less.reflect);
       grass.thin(less.grass);
       picture.ease(less.clouds, less.corners);
@@ -874,13 +954,22 @@ async function build(
           boundingSphere.distanceToPoint(camera.position) < reach;
       }
     }
-    terrain.update(camera.position);
+    terrain.update(camera.position, detail);
     greenery.update(camera.position);
     grass.update(camera.position, above);
     renderer.info.reset();
     figure.draw(renderer, flyer.doing.size, under);
+    // The ripples hide what is missing from it.
+    thinOut(camera.position, quality.crumbs * detail * REFLECTED);
     water.reflect(renderer, scene, camera);
+    thinOut(camera.position, quality.crumbs * detail);
+    // A shadow is drawn with what the camera could see, so when one is due it
+    // has to be shown everything.
+    if (!sun.lights.some(l => l.shadow.needsUpdate)) {
+      unseen.hide(camera, above, [solidParts, greenery.planted.children]);
+    }
     picture.draw(scene, camera);
+    unseen.restore();
   };
 
   // The first picture is the slow one, as everything has to reach the graphics
@@ -949,6 +1038,8 @@ async function build(
         sun,
         air,
         picture,
+        unseen,
+        solidParts,
         sharpness,
         ease,
         level,

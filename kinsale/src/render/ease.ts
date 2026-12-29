@@ -4,6 +4,8 @@ import {EASE} from "../config";
 export interface Eased {
   /** How many times as long to leave between one reflection and the next. */
   reflect: number;
+  /** How far off things are drawn from fewer pieces, as a share of usual. */
+  detail: number;
   /** Share of the grass that is drawn. */
   grass: number;
   /** Whether corners are shaded. */

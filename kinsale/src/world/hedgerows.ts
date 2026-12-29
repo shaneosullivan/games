@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
-import {ROADS, ROADSIDE, WALK} from "../config";
+import {ROADS, ROADSIDE, SHORE, WALK} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {LAYER} from "../render/surfaces";
 import {townness} from "./buildings";
@@ -15,6 +15,7 @@ import {
 } from "./mapData";
 import {doorPaths} from "./paths";
 import {WallRun, openRoad} from "./roadWalls";
+import {within} from "./shore";
 import type {Streets} from "./streets";
 import {BUSH, Plant} from "./trees";
 
@@ -249,6 +250,10 @@ export function hedgeSpots(
       return false;
     }
     if (R.open.some(([cx, cz, r]) => Math.hypot(cx - x, cz - z) < r)) {
+      return false;
+    }
+    // There is only the wall on that side of the road to the Dock.
+    if (ox < 0 && within(SHORE.dockWall, x, z)) {
       return false;
     }
     // Not on the shore, nor along the top of a sea wall.
