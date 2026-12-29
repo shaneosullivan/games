@@ -56,6 +56,9 @@ export interface Shore {
   /** Metres from the water's edge, less than nothing if out in it, or a long
    *  way if there is none near. */
   inland(x: number, z: number): number;
+  /** Whether the land nearest to there stops at an edge, and does not slope
+   *  into the water. */
+  sheer(x: number, z: number): boolean;
   build(): THREE.Group;
 }
 
@@ -319,6 +322,42 @@ export function standShore(g: Grid, pieces: Array<ShorePiece>): Shore {
   edge.unpackAlignment = 1;
   edge.needsUpdate = true;
 
+  const nearest = (x: number, z: number): {d: number; edge: Edge | null} => {
+    let best = Infinity;
+    let d = Infinity;
+    let lean = 0;
+    let edge: Edge | null = null;
+    for (const p of pieces) {
+      // They are short: from one end it is plain which are too far off.
+      const ex = x - p.ax;
+      const ez = z - p.az;
+      const reach = best + LONGEST;
+      if (ex * ex + ez * ez > reach * reach) {
+        continue;
+      }
+      const t = along(p, x, z);
+      const dx = x - (p.ax + (p.bx - p.ax) * t);
+      const dz = z - (p.az + (p.bz - p.az) * t);
+      const far = Math.sqrt(dx * dx + dz * dz);
+      if (far > best + 1e-3) {
+        continue;
+      }
+      // Two that share a corner are as near as each other off the end of
+      // it, and only one of them is right: see nearestPiece. The wrong one
+      // puts whole fields out at sea.
+      const side = -(dx * p.ox + dz * p.oz);
+      const square = Math.abs(side) / (far + 1e-6);
+      if (far > best - 1e-3 && square <= lean) {
+        continue;
+      }
+      best = Math.min(best, far);
+      lean = square;
+      d = side < 0 ? -far : far;
+      edge = p.edge;
+    }
+    return {d, edge};
+  };
+
   return {
     edge,
     brink: pieces
@@ -330,28 +369,8 @@ export function standShore(g: Grid, pieces: Array<ShorePiece>): Shore {
         oz: p.oz,
         long: Math.hypot(p.bx - p.ax, p.bz - p.az),
       })),
-    inland(x, z) {
-      let best = Infinity;
-      let d = Infinity;
-      for (const p of pieces) {
-        // They are short: from one end it is plain which are too far off.
-        const ex = x - p.ax;
-        const ez = z - p.az;
-        const reach = best + LONGEST;
-        if (ex * ex + ez * ez > reach * reach) {
-          continue;
-        }
-        const t = along(p, x, z);
-        const dx = x - (p.ax + (p.bx - p.ax) * t);
-        const dz = z - (p.az + (p.bz - p.az) * t);
-        const far = Math.sqrt(dx * dx + dz * dz);
-        if (far < best) {
-          best = far;
-          d = dx * p.ox + dz * p.oz > 0 ? -far : far;
-        }
-      }
-      return d;
-    },
+    inland: (x, z) => nearest(x, z).d,
+    sheer: (x, z) => nearest(x, z).edge !== null,
     hard: pieces
       .filter(walled)
       .map(p => [p.ax, p.az, p.bx, p.bz, p.edge === "parapet" ? 3.5 : 9]),
@@ -1098,27 +1117,52 @@ const SQUARES = [12, 3, 1].map(size => ({
   known: new Map<number, number>(),
 }));
 
-/** Whether a spot is out past the edge of the land. Asked many times a frame,
+/** How far out the land is cut away. A dot of the picture short of KNOWN, so
+ *  that it is never put under grass that is still drawn. */
+const GONE = KNOWN - CELL;
+
+/** Whether a spot is just out past the edge of the land, where the ground's
+ *  heights carry on and it is not drawn. Further out than GONE it is drawn
+ *  again, so there they are to be believed. Asked many times a frame,
  *  and thousands for a way across the town, and to find the nearest piece of
  *  shore is to look at all of them: so that is only done close to it. */
 export function offShore(
-  shore: {inland(x: number, z: number): number},
+  shore: Pick<Shore, "inland" | "sheer">,
   x: number,
   z: number,
 ): boolean {
   for (const {size, known} of SQUARES) {
-    const i = Math.floor(x / size);
-    const j = Math.floor(z / size);
-    const key = (i + 32768) * 65536 + j + 32768;
-    let middle = known.get(key);
-    if (middle === undefined) {
-      middle = shore.inland((i + 0.5) * size, (j + 0.5) * size);
-      known.set(key, middle);
-    }
+    const middle = remembered(known, size, x, z, shore.inland);
     // From its middle to its corner: further off than that is all one side.
-    if (Math.abs(middle) > size * 0.71) {
-      return middle < 0;
+    const across = size * 0.71;
+    if (Math.abs(middle) > across && Math.abs(middle + GONE) > across) {
+      return (
+        middle < 0 && middle > -GONE && remembered(EDGED, 1, x, z, shore.sheer)
+      );
     }
   }
-  return shore.inland(x, z) < 0;
+  const d = shore.inland(x, z);
+  return d < 0 && d > -GONE && shore.sheer(x, z);
+}
+
+/** Whether the shore by each small square has an edge to it. */
+const EDGED = new Map<number, boolean>();
+
+/** What is so in the middle of the square a spot is in, worked out once. */
+function remembered<T>(
+  known: Map<number, T>,
+  size: number,
+  x: number,
+  z: number,
+  ask: (x: number, z: number) => T,
+): T {
+  const i = Math.floor(x / size);
+  const j = Math.floor(z / size);
+  const key = (i + 32768) * 65536 + j + 32768;
+  let answer = known.get(key);
+  if (answer === undefined) {
+    answer = ask((i + 0.5) * size, (j + 0.5) * size);
+    known.set(key, answer);
+  }
+  return answer;
 }

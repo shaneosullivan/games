@@ -340,6 +340,43 @@ for (const id of [
 ]) {
   ways.delete(id);
 }
+// Madden Park: the club's own drive, up from the fort road and round to the
+// gates of its car park. The map has only the farm track that turns off it.
+{
+  const track = ways.get(703833556);
+  const lay = (id, spots, tags) => {
+    const made = spots.map((spot, k) => {
+      const name = `madden ${id} ${k}`;
+      nodes.set(name, spot);
+      return name;
+    });
+    ways.set(id, {type: "way", id, nodes: made, tags});
+  };
+  if (track) {
+    lay(
+      703833556,
+      [
+        [1872, 919.5],
+        [1862, 922.5],
+        [1851.5, 922],
+      ],
+      track.tags,
+    );
+    lay(
+      99520010,
+      [
+        [1791, 948.9],
+        [1806, 950.5],
+        [1825, 945.5],
+        [1840, 936.5],
+        [1849, 926.5],
+        [1853, 915],
+        [1853, 903],
+      ],
+      {highway: "service", surface: "asphalt"},
+    );
+  }
+}
 /** The bits of a road's flags: 2 is a tunnel. */
 const BRIDGE = 1;
 const CAUSEWAY = 4;
@@ -1126,6 +1163,9 @@ const REPLACED = new Set([
   231639484, 735127338, 735127337, 735127340,
   // The lane by Moloney's, laid in brick from wall to wall: emmetPlace.ts.
   880313062,
+  // Madden Park: a thicket all over the football club's car park, which is
+  // rough grass; and a car park that is a builder's yard.
+  703833559, 974316282,
 ]);
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
@@ -1988,37 +2028,183 @@ EXTRA_AREAS.push(
       [-499.6, 1934],
     ],
   },
-  // Madden Park, over the road from Charles Fort: the football club's car
-  // park and its way in, and the gravel compound at the corner.
+  // Rathbeg: the drives, round to the front of each house and back to its
+  // garage. The rest is in src/world/rathbeg.ts.
   {
-    kind: "parking",
+    kind: "tarmac",
     ring: [
-      [1822.6, 877],
-      [1840.6, 859],
-      [1860.7, 881],
-      [1858, 926],
-      [1850, 926],
-      [1840.6, 904],
+      [-581.8, -473.8],
+      [-577.9, -475.2],
+      [-580.7, -485.0],
+      [-580.1, -489.2],
+      [-577.1, -491.3],
+      [-566.7, -494.8],
+      [-564.0, -497.0],
+      [-566.9, -505.5],
+      [-586.1, -499.0],
+      [-589.3, -508.5],
+      [-591.9, -512.9],
+      [-595.5, -511.7],
+      [-587.6, -488.0],
     ],
   },
   {
-    kind: "parking",
+    kind: "tarmac",
     ring: [
-      [1808, 953],
-      [1846, 928],
-      [1851, 921],
-      [1858, 924],
-      [1851, 934],
+      [-607.1, -464.5],
+      [-603.1, -466.0],
+      [-606.1, -475.5],
+      [-605.6, -479.7],
+      [-602.7, -481.8],
+      [-592.4, -485.6],
+      [-589.8, -487.9],
+      [-592.9, -496.3],
+      [-611.9, -489.3],
+      [-615.4, -498.7],
+      [-618.2, -503.0],
+      [-621.7, -501.7],
+      [-613.1, -478.2],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-631.9, -455.4],
+      [-627.9, -456.9],
+      [-630.6, -465.6],
+      [-630.1, -469.8],
+      [-627.2, -471.9],
+      [-616.9, -475.7],
+      [-614.3, -478.0],
+      [-617.4, -486.4],
+      [-636.4, -479.4],
+      [-639.9, -488.8],
+      [-642.7, -493.1],
+      [-646.2, -491.8],
+      [-637.6, -468.3],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-655.8, -446.7],
+      [-651.9, -448.1],
+      [-654.6, -456.1],
+      [-654.2, -460.4],
+      [-651.3, -462.6],
+      [-641.1, -466.7],
+      [-638.6, -469.0],
+      [-641.9, -477.3],
+      [-660.8, -469.8],
+      [-664.5, -479.1],
+      [-667.3, -483.3],
+      [-670.9, -481.9],
+      [-661.6, -458.7],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-680.3, -437.7],
+      [-676.3, -439.2],
+      [-678.8, -446.7],
+      [-678.5, -451.0],
+      [-675.6, -453.2],
+      [-665.4, -457.3],
+      [-662.9, -459.6],
+      [-666.2, -467.9],
+      [-685.1, -460.4],
+      [-688.8, -469.7],
+      [-691.7, -473.9],
+      [-695.2, -472.5],
+      [-685.9, -449.3],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-706.8, -428.0],
+      [-702.9, -429.4],
+      [-704.8, -435.5],
+      [-704.4, -439.8],
+      [-701.5, -442.0],
+      [-691.3, -446.1],
+      [-688.8, -448.4],
+      [-692.1, -456.7],
+      [-711.0, -449.2],
+      [-714.7, -458.5],
+      [-717.5, -462.7],
+      [-721.1, -461.3],
+      [-711.8, -438.1],
+    ],
+  },
+  // Madden Park, over the road from Charles Fort: rough grass round the
+  // football club's car park, bramble on the bank below the pitch, the car
+  // park itself with no bays painted on it, and the gravel at the corner.
+  {
+    kind: "meadow",
+    ring: [
+      [1759, 924],
+      [1772, 911],
+      [1820, 868],
+      [1812, 851],
+      [1867, 810],
+      [1906, 857],
+      [1884, 875],
+      [1865, 898],
+      [1865, 909],
+      [1873, 922],
+      [1850, 940],
       [1818, 957],
+      [1787, 941],
+    ],
+  },
+  {
+    kind: "scrub",
+    ring: [
+      [1773, 911],
+      [1788, 900],
+      [1800, 906],
+      [1808, 914],
+      [1804, 923],
+      [1788, 930],
+      [1777, 922],
+    ],
+  },
+  {
+    kind: "scrub",
+    ring: [
+      [1888, 862],
+      [1893, 867],
+      [1872, 883],
+      [1868, 893],
+      [1863.5, 891],
+      [1868, 877],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [1811.5, 850],
+      [1833, 836.5],
+      [1843.3, 850.5],
+      [1850.6, 860.6],
+      [1860.7, 878.5],
+      [1860.1, 891],
+      [1855.9, 902.7],
+      [1848.5, 902.7],
+      [1841.2, 906.2],
+      [1819, 868],
     ],
   },
   {
     kind: "yard",
     ring: [
-      [1678, 858],
-      [1698, 836.5],
-      [1717, 855.5],
-      [1699.5, 882],
+      [1678.1, 854.6],
+      [1698.2, 837.7],
+      [1717.1, 860.9],
+      [1697.1, 882],
+      [1679.2, 872.5],
     ],
   },
   // The apartments' own car park, below The Terrace.
@@ -2994,10 +3180,10 @@ const EXTRA_BUILDINGS = [
     id: 9952001,
     tags: {building: "clubhouse"},
     ring: [
-      [1810, 849],
-      [1831.6, 833],
-      [1840.5, 844.5],
-      [1819, 861],
+      [1811.7, 852],
+      [1831.2, 835.9],
+      [1841.7, 848.6],
+      [1822.2, 864.7],
     ],
   },
   // The Dock: the marina's low stone range between its two gables.
@@ -3030,6 +3216,106 @@ for (const extra of EXTRA_BUILDINGS) {
 /** Garden walls and hedges the open map has not got, seen in Street View. */
 const EXTRA_LINES = [
   ...EXTRA_LINES_LATER,
+  // Ardcarrig: what stands along the fronts, with gaps for the drives.
+  {
+    kind: "hedge",
+    pts: [
+      [-629, -386],
+      [-621.5, -393],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-615, -399.5],
+      [-609.5, -404.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-604, -409.5],
+      [-598, -413.7],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-592, -418],
+      [-586, -421.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-625, -376],
+      [-617, -383.5],
+      [-610.8, -374.8],
+      [-601, -360.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-640, -360],
+      [-632, -368],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-584, -340],
+      [-581, -332],
+      [-586, -323],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-594.3, -351.2],
+      [-591.8, -341.5],
+      [-594.8, -332],
+      [-596.5, -326],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-578.6, -355.8],
+      [-556.8, -371.2],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-573.3, -347.7],
+      [-559.3, -357.7],
+      [-545.3, -367.7],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-663.7, -350.5],
+      [-653.7, -361.2],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [-671.5, -344],
+      [-665, -349],
+    ],
+  },
+  // Rathbeg: the thick hedge all along the other side of the road.
+  {
+    kind: "hedge",
+    pts: [
+      [-575, -468.4],
+      [-650, -441],
+      [-719, -415.6],
+    ],
+  },
   // Ballinacubby: the back walls of the estate, and the gardens of Blind Gate.
   {
     kind: "wall",

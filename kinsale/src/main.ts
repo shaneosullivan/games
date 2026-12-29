@@ -67,6 +67,7 @@ import {buildChairmansLane} from "./world/chairmansLane";
 import {buildMilkMarket} from "./world/milkMarket";
 import {buildCourthouse} from "./world/courthouse";
 import {buildGaaGrounds} from "./world/gaaGrounds";
+import {buildMaddenPark} from "./world/maddenPark";
 import {buildGlenHouse} from "./world/glenHouse";
 import {buildGrass} from "./world/grass";
 import {buildGreenery} from "./world/greenery";
@@ -95,6 +96,7 @@ import {buildScillyWalk} from "./world/scillyWalk";
 import {buildMultose} from "./world/multose";
 import {buildParishChurch} from "./world/parishChurch";
 import {buildPonds} from "./world/ponds";
+import {buildRathbeg} from "./world/rathbeg";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
 import {buildSchoolRoofs, buildSports, onTrack} from "./world/school";
@@ -253,6 +255,7 @@ async function start(): Promise<void> {
   const dockBeach = buildDockBeach(streets);
   const havenHill = buildHavenHill(streets);
   const tennisClub = buildTennisClub(streets);
+  const maddenPark = buildMaddenPark(streets);
   const whiteHouseYard = buildWhiteHouseYard(streets);
   const temperance = buildTemperance(streets);
   const commercialHall = buildCommercialHall(streets);
@@ -276,6 +279,7 @@ async function start(): Promise<void> {
     ...commercialHall.signs,
     ...perryville.signs,
     ...blueHaven.signs,
+    ...maddenPark.signs,
   ];
   await arrival.step(DONE.landmarks);
   scene.add(
@@ -324,6 +328,7 @@ async function start(): Promise<void> {
     commercialHall.group,
     perryville.group,
     blueHaven.group,
+    maddenPark.group,
     buildDesmondCastle(streets),
     buildMethodist(streets),
     buildMunicipalHall(streets),
@@ -331,6 +336,7 @@ async function start(): Promise<void> {
     buildConvent(streets),
     buildLongQuayHouse(streets),
     buildRobinRise(streets),
+    buildRathbeg(streets),
     buildPonds(map),
     harbour.group,
     parking,

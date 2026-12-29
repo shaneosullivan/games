@@ -1144,9 +1144,9 @@ export class FlyCamera {
   }
 
   private speed(): number {
-    const above =
-      this.position.y -
-      Math.max(0, this.groundAt(this.position.x, this.position.z));
+    const {x, y, z} = this.position;
+    // Never less than nothing, or down in a hole they could not climb out.
+    const above = Math.max(0, y - Math.max(0, this.groundAt(x, z)));
     return Math.min(FLY.maxSpeed, FLY.speed + above * FLY.speedPerMetre);
   }
 

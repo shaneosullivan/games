@@ -237,6 +237,8 @@ src/
   world/harbourOffice.ts  the harbour master's on the pier
   world/touristOffice.ts  the tourist office on Emmet Place
 
+  world/rathbeg.ts   the six houses in Rathbeg, and the corner of Ardcarrig
+  world/maddenPark.ts Kinsale AFC's ground and car park, over Charles Fort
   world/robinRise.ts Robin Rise at Knocknahilan, its sheds and its fence
   world/gaaGrounds.ts the new GAA grounds, as they will be when finished
   world/schoolGrounds.ts fences, lights and walls round the two schools

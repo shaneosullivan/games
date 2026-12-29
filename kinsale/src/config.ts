@@ -562,6 +562,8 @@ export const PATHS = {
     [-480, 5, -372, 24],
     // Man Friday, whose path is its own: world/manFriday.ts.
     [340, 75, 372, 108],
+    // Rathbeg, whose drives are all drawn.
+    [-728, -530, -563, -444],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
 };
 
@@ -880,6 +882,14 @@ export const STREETS = {
       away: [355, 85],
       wide: 1.6,
       brick: false,
+    },
+    // Along the front of the six houses, and nothing on the side of the hedge.
+    {
+      road: "Rathbeg",
+      box: [-732, -480, -566, -410],
+      away: [-640, -430],
+      wide: 2.2,
+      brick: true,
     },
   ] as ReadonlyArray<{
     road: string;
@@ -2654,6 +2664,185 @@ export const FRIARY = {
  * of the middle of town. `run` is the way a pitch's long side lies, and
  * `half` is half its length and half its width.
  */
+/** Rathbeg, off the Bandon Road: six houses to one design, in metres. See
+ *  world/rathbeg.ts, which has the measurements of the house itself. */
+export const RATHBEG = {
+  /** The front corners of each, left and right as seen from the road, from
+   *  the east end; and what colour its windows are, where not the usual. */
+  houses: [
+    {left: [-585.7, -498.1], right: [-567.6, -504.2]},
+    {left: [-611.5, -488.4], right: [-593.6, -495.0]},
+    {left: [-636.0, -478.5], right: [-618.1, -485.1]},
+    {left: [-660.3, -468.9], right: [-642.5, -476.0]},
+    {left: [-684.6, -459.5], right: [-666.9, -466.6]},
+    {left: [-710.5, -448.3], right: [-692.7, -455.4], frames: 0x3a3e42},
+  ] as ReadonlyArray<{
+    left: readonly [number, number];
+    right: readonly [number, number];
+    frames?: number;
+  }>,
+  garages: [
+    [
+      [-594.9, -512.5],
+      [-590.3, -514.0],
+    ],
+    [
+      [-620.1, -501.3],
+      [-615.5, -502.7],
+    ],
+    [
+      [-644.7, -491.5],
+      [-640.2, -493.0],
+    ],
+    [
+      [-669.2, -479.7],
+      [-664.7, -481.3],
+    ],
+    [
+      [-694.9, -466.2],
+      [-690.4, -468.0],
+    ],
+    [
+      [-721.8, -451.9],
+      [-717.7, -454.4],
+    ],
+  ] as ReadonlyArray<
+    readonly [readonly [number, number], readonly [number, number]]
+  >,
+  stone: 0xa39b8c,
+  brick: 0xb0593f,
+  slate: 0x6a6b6b,
+  clay: 0xb4623c,
+  cream: 0xe6dcc4,
+  timber: 0xa8682f,
+  fascia: 0x343a42,
+  steel: 0x99a2ab,
+  /** The road, and how far from its middle the front walls are: half of it,
+   *  and the footpath (STREETS.footpaths). */
+  road: [
+    [-571.8, -474.9],
+    [-726, -418.4],
+  ] as const,
+  wall: 4.9,
+  /** The front of each plot: from where to where along the house, the gap for
+   *  the drive, and how far apart the piers are. */
+  plot: {
+    from: -5.5,
+    to: 21.1,
+    gap: [-4.1, 0.1] as const,
+    piers: 5.25,
+  },
+  /** The house at the corner of Ardcarrig, seen from the road: the foot of its
+   *  gable, left and right, and of the part beside that. */
+  corner: {
+    gable: [
+      [-680, -350.7],
+      [-674.6, -354.7],
+    ] as const,
+    wing: [
+      [-686, -349.2],
+      [-681.5, -352.8],
+    ] as const,
+  },
+  /** The row of cypresses behind them all. */
+  cypress: {
+    line: [
+      [-722, -466],
+      [-650, -500.5],
+      [-574, -533],
+    ] as ReadonlyArray<readonly [number, number]>,
+    every: 1.7,
+    tall: 1.7,
+    color: 0x3f6030,
+  },
+};
+
+/** Kinsale AFC's ground over the road from Charles Fort, in metres: see
+ *  world/maddenPark.ts. From Street View and the air. */
+export const MADDEN = {
+  /** Each pitch: its middle, the way its long side runs, half its sizes to
+   *  the outside of the lines. */
+  pitches: [
+    {at: [1756.4, 852.9], run: [0.695, 0.719], half: [47.5, 28]},
+    {at: [1799.2, 795.2], run: [0.673, 0.74], half: [46.5, 30]},
+  ] as ReadonlyArray<{
+    at: readonly [number, number];
+    run: readonly [number, number];
+    half: readonly [number, number];
+  }>,
+  /** Half the width of a goal, its height, and how far back its net goes. */
+  goal: [3.66, 2.44, 1.8] as const,
+  line: 0.12,
+  /** The front of the clubhouse, that looks at the pitch, left end first;
+   *  how far back it goes; and its height at the front and at the back. */
+  club: {
+    left: [1811.7, 852] as const,
+    right: [1822.2, 864.7] as const,
+    deep: 25.2,
+    tall: [4.1, 3.5] as const,
+    metal: 0x747b80,
+    trim: 0x2b2e31,
+  },
+  /** The blue cabins by the top gate: the same, for their long side. */
+  cabins: {
+    left: [1793.7, 733.9] as const,
+    right: [1806.2, 749.2] as const,
+    deep: 6.6,
+    tall: 2.7,
+    blue: 0x2f55a4,
+  },
+  /** Shelters for the teams, their backs to the other pitch. */
+  dugouts: [
+    [1778, 822.7],
+    [1787.5, 832.6],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Lamp posts round the car park, and how tall. */
+  lamps: [
+    [1822.5, 876],
+    [1831.5, 891.5],
+    [1840, 906.8],
+    [1852.5, 862],
+    [1862.2, 879.5],
+    [1859.2, 899],
+  ] as ReadonlyArray<readonly [number, number]>,
+  lampTall: 5.2,
+  /** Dark rails with white balls along them, down one side of it. */
+  rail: [
+    [1819.6, 870.5],
+    [1830.2, 889],
+    [1840.6, 907],
+    [1848, 904.2],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Sleepers in a row down the middle, to park against. */
+  sleepers: [1838.5, 868, 1850, 889] as const,
+  gates: [
+    [1849, 903.4],
+    [1857.4, 903.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Wire on posts round the ends of the pitches. */
+  wire: [
+    [
+      [1769.5, 911.5],
+      [1814.5, 869.5],
+    ],
+    [
+      [1808.5, 855],
+      [1746, 789],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  /** Advertising boards along the top touchline. */
+  boards: [1801, 741, 1858, 803.7] as const,
+  /** Solar panels in the next field: a corner, the way each row runs, how
+   *  long it is, how many rows and how far between them. */
+  solar: {
+    at: [1873.8, 893.2] as const,
+    run: [0.742, -0.671] as const,
+    long: 29,
+    rows: 4,
+    gap: 2.6,
+  },
+};
+
 export const GAA = {
   middle: [-1155, -550] as const,
   reach: 330,
@@ -4303,6 +4492,9 @@ export const ROADSIDE = {
     [1825.7, 603.1],
     [1869.3, 589.5],
     [1838, 661.9],
+    // The football club's drive and the track off it: world/maddenPark.ts.
+    [1791, 948.9],
+    [1851.5, 922],
   ] as ReadonlyArray<readonly [number, number]>,
   /** And stretches of the others with nothing between them and the field:
    *  the middle of each, and metres round it. */
@@ -4317,6 +4509,9 @@ export const ROADSIDE = {
     // open grass the other.
     [440, -88, 24],
     [416, -80, 18],
+    // Past Charles Fort: a bank of grass, and room to park along it.
+    [1728, 912, 42],
+    [1790, 945, 42],
   ] as ReadonlyArray<readonly [number, number, number]>,
   offWall: 3.2,
   offDrive: 3,
