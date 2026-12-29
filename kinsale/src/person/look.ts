@@ -14,7 +14,9 @@ export const HAIR = [
   "None",
   "Mullet",
 ] as const;
-export const BODIES = ["Male", "Female"] as const;
+/** With "None" there is nobody to be seen, and nothing about them to work out:
+ *  only somewhere to look from. */
+export const BODIES = ["Male", "Female", "None"] as const;
 export const EXTRAS = ["None", "Glasses", "Freckles", "Beard"] as const;
 export const BOTTOMS = ["Trousers", "Shorts", "Skirt"] as const;
 export const HEIGHTS = ["Small", "Medium", "Tall"] as const;
@@ -103,10 +105,14 @@ export function keepLook(look: Look): void {
   }
 }
 
+export const bodiless = (look: Look): boolean => BODIES[look.body] === "None";
+
+/** Always somebody: a surprise with nobody in it is not much of one. */
 export function anyLook(): Look {
   const look = {...FIRST};
   for (const key of Object.keys(COUNTS) as Array<keyof Look>) {
     look[key] = Math.floor(Math.random() * COUNTS[key]);
   }
+  look.body = Math.floor(Math.random() * BODIES.indexOf("None"));
   return look;
 }

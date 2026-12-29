@@ -194,7 +194,7 @@ export class Spray {
   constructor(
     private readonly drops: Drops,
     /** Somewhere on them for a drip to come from, as it is from their feet. */
-    private readonly wetPart: (out: THREE.Vector3) => THREE.Vector3,
+    private readonly wetPart: (out: THREE.Vector3) => THREE.Vector3 | null,
   ) {
     this.group.add(this.wake.mesh);
   }
@@ -334,7 +334,9 @@ export class Spray {
     this.dripping += DRIP.drops * this.wet * this.wet * dt;
     for (; this.dripping >= 1; this.dripping--) {
       // Off their clothes, and not from inside them.
-      this.wetPart(this.at);
+      if (!this.wetPart(this.at)) {
+        continue;
+      }
       this.at.x += feet.x + some(-0.09, 0.09) * size;
       this.at.y += feet.y;
       this.at.z += feet.z + some(-0.09, 0.09) * size;

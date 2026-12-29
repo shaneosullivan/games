@@ -53,6 +53,7 @@ import {surfaces} from "./render/surfaces";
 import {buildDressing} from "./ui/dressing";
 import {buildHud} from "./ui/hud";
 import {MiniMap} from "./ui/miniMap";
+import {Readout, keepDev, keptDev} from "./ui/readout";
 import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
 import {Kart} from "./kart/kart";
@@ -791,7 +792,14 @@ async function build(
     }).root,
   );
   flyer.gravity = keptGravity();
-  buildDressing(app, keptLook(), flyer.gravity, {
+  flyer.bare = person.bare;
+  const readout = new Readout(hud);
+  readout.show(keptDev());
+  buildDressing(app, keptLook(), flyer.gravity, keptDev(), {
+    dev: dev => {
+      readout.show(dev);
+      keepDev(dev);
+    },
     weigh: on => {
       flyer.gravity = on;
       keepGravity(on);
@@ -805,6 +813,7 @@ async function build(
     },
     wear: look => {
       person.wear(look);
+      flyer.bare = person.bare;
       keepLook(look);
     },
   });
@@ -998,6 +1007,7 @@ async function build(
     last = now;
     draw(dt);
     sharpness.frame(now);
+    readout.frame(now, flyer.position);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

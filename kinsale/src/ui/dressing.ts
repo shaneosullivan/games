@@ -1,3 +1,4 @@
+import {DEV} from "../config";
 import {t} from "../core/words";
 import {
   BODIES,
@@ -11,7 +12,9 @@ import {
   Look,
   SKINS,
   anyLook,
+  bodiless,
 } from "../person/look";
+import type {Dev} from "./readout";
 
 // The settings button in the corner, and the panel it opens: whether there is
 // gravity, and what the person looks like. They turn round and stand beside it while it is open, so that
@@ -57,7 +60,12 @@ const CSS = `
 }
 .k-panel header, .k-panel footer { display: flex; align-items: center;
   gap: 10px; padding: 12px 16px; flex: none; }
-.k-panel h2 { margin: 0; flex: 1; font-size: 22px; }
+.k-panel h2 { margin: 0; flex: 1; font-size: 22px; padding: 12px 0;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent; }
+.k-panel.k-dev { background: #bfe3fb; }
+.k-panel.k-dev .k-row button:not(.k-dab)[aria-pressed="true"] {
+  background: #fff; }
 .k-panel .k-any, .k-panel .k-done { border: 0; border-radius: 999px;
   min-height: 48px; padding: 0 20px; }
 .k-panel .k-any { background: #dfe8f1; }
@@ -106,11 +114,14 @@ export function buildDressing(
   host: HTMLElement,
   first: Look,
   heavy: boolean,
+  firstDev: Dev,
   on: {
     open(open: boolean): void;
     wear(look: Look): void;
     /** Whether there is to be gravity. */
     weigh(heavy: boolean): void;
+    /** What is wanted of the settings for whoever is making the game. */
+    dev(dev: Dev): void;
   },
 ): void {
   const sheet = document.createElement("style");
@@ -158,6 +169,41 @@ export function buildDressing(
     choices.append(section);
     return row;
   };
+  let dev = {...firstDev};
+  const making = ask("Developer");
+  marks.push(() => {
+    making.parentElement!.hidden = !dev.on;
+    panel.classList.toggle("k-dev", dev.on);
+  });
+  for (const [name, key] of [
+    ["FPS", "fps"],
+    ["Latitude and longitude", "spot"],
+  ] as const) {
+    const b = button(t(name), "");
+    b.addEventListener("click", () => {
+      dev = {...dev, [key]: !dev[key]};
+      mark();
+      on.dev(dev);
+    });
+    marks.push(() => b.setAttribute("aria-pressed", String(dev[key])));
+    making.append(b);
+  }
+  let taps = 0;
+  let tapped = -Infinity;
+  title.addEventListener("click", e => {
+    taps = e.timeStamp - tapped < DEV.apart * 1000 ? taps + 1 : 1;
+    tapped = e.timeStamp;
+    if (taps < DEV.taps) {
+      return;
+    }
+    taps = 0;
+    // Put away, they are off too, or there would be no seeing how to stop them.
+    dev = {on: !dev.on, fps: false, spot: false};
+    mark();
+    choices.scrollTop = 0;
+    on.dev(dev);
+  });
+
   let weighs = heavy;
   const gravity = ask("Gravity");
   for (const [name, is] of [
@@ -175,6 +221,11 @@ export function buildDressing(
   }
   for (const [name, key, options] of CHOICES) {
     const row = ask(name);
+    if (key !== "body") {
+      // Nobody has no hair to choose.
+      const section = row.parentElement!;
+      marks.push(() => (section.hidden = bodiless(look)));
+    }
     options.forEach((option, n) => {
       const paint = typeof option === "number";
       const b = button(paint ? "" : t(option), paint ? "k-dab" : "");

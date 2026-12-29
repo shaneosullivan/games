@@ -40,8 +40,8 @@ export class Figure {
     size: number,
     under: THREE.Object3D | null = null,
   ): void {
-    const {group} = this.person;
-    if (!group.visible) {
+    const {group, bare} = this.person;
+    if (!group.visible || (bare && !under)) {
       figure.dark.value = 0;
       return;
     }

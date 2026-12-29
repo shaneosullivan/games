@@ -7632,3 +7632,15 @@ export const MILK_MARKET = {
   brick: 0x8f5b4c,
   flags: 0x8f8f8c,
 } as const;
+
+/** The hidden settings for whoever is making the game: ui/readout.ts. */
+export const DEV = {
+  /** So many taps on the word "Settings", each within so many seconds of the
+   *  last, open them; and the same again puts them away. */
+  taps: 5,
+  apart: 0.5,
+  /** Seconds between one reading and the next: long enough to read it. */
+  every: 0.5,
+  /** Figures after the point in where they are. Five is about a metre. */
+  places: 5,
+} as const;

@@ -195,6 +195,8 @@ export class FlyCamera {
   /** Set while somebody is choosing what they look like. They turn round to
    *  be looked at, and nothing else is steered. */
   dressing = false;
+  /** There is nobody to be seen, so the camera does not come round to look. */
+  bare = false;
   /** Set to keep them on the spot, on their marks. */
   hold = false;
   /** Set while they are on a horse. It is still their feet that `doing` tells
@@ -661,7 +663,7 @@ export class FlyCamera {
     const {dressing, from} = this;
     from.copy(this.was);
     this.dressed +=
-      ((dressing ? 1 : 0) - this.dressed) *
+      ((dressing && !this.bare ? 1 : 0) - this.dressed) *
       (1 - Math.exp(-FOLLOW.dressRate * dt));
     // A hand on the stick, or a drag, takes the camera back.
     if (

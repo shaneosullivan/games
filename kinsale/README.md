@@ -202,6 +202,8 @@ src/
   core/sound.ts      every sound, made as it is wanted; none is recorded
   ui/hud.ts          place buttons, up and down, the map credit
   ui/dressing.ts     the settings button, and the panel for choosing their looks
+  ui/readout.ts      frames a second and where you are, for whoever is making it:
+                     five quick taps on the word "Settings" bring out the switches
   ui/riding.ts       the button for getting on a horse or into the kart
   kart/physics.ts    how the go-kart goes: its tyres, weight, engine and brakes
   kart/kart.ts       what it runs into and over, what it looks like, driving it
@@ -313,6 +315,11 @@ once the up button has lifted them off, until the down button brings them back.
 The settings button at the top right turns them round to be looked at while you
 choose their features; what was chosen is kept on the device.
 
+- **There need not be anybody**: the settings have a body of "None", for only
+  looking round. `Person.bare` then makes, moves and draws nothing of them, and
+  they have no shadow and do not drip. Everything else goes by where they would
+  be (`Doing`), so anything new that asks after a part of them has to manage
+  without.
 - **They are made in code**, of a dozen solid pieces on joints, with no skeleton
   and no recorded movements: a way of moving is a pose worked out from the time,
   and they are always on their way to the latest one. To add one, write another

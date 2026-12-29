@@ -4,7 +4,7 @@ import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
 import {Curtain, HEAD_SCALE, clearOf, innerSide, rootOf} from "./hang";
 import {drawFace, hairOf, headBits, headShape} from "./head";
-import {BODIES, CLOTHES, HEIGHTS, Look, SKINS} from "./look";
+import {BODIES, CLOTHES, HEIGHTS, Look, SKINS, bodiless} from "./look";
 import {reach} from "./reach";
 import {paint} from "./shapes";
 import type {Mount} from "../horses/herd";
@@ -123,6 +123,9 @@ const MIDDLE = 0.95;
  */
 export class Person {
   readonly group = new THREE.Group();
+  /** There is nobody there to be seen, by choice: nothing of them is made,
+   *  moved or drawn. */
+  bare = false;
   private readonly cloth: THREE.MeshStandardMaterial;
   private readonly face: THREE.MeshStandardMaterial;
   private readonly canvas = document.createElement("canvas");
@@ -244,6 +247,19 @@ export class Person {
       p.remove(...p.children.filter(c => c instanceof THREE.Mesh));
     }
     this.head.remove(...this.tails.map(t => t.joint));
+    this.bare = bodiless(look);
+    if (this.bare) {
+      // Taken out of the town and not only hidden, or every joint of them
+      // would still be placed again for every picture.
+      this.group.remove(this.tilt);
+      this.curtain = null;
+      this.tails = [];
+      this.hair = [];
+      // Or they would come back half way off a horse.
+      this.astride = this.hatted = 0;
+      return;
+    }
+    this.group.add(this.tilt);
     this.topColour = CLOTHES[look.top];
     this.paintHat();
 
@@ -338,6 +354,11 @@ export class Person {
   }
 
   update(doing: Doing, dt: number, mount: Mount | null = null): void {
+    if (this.bare) {
+      // For the shadow of whatever they are on, which is drawn about this.
+      this.group.position.copy(doing.feet);
+      return;
+    }
     this.time += dt;
     const {velocity, way, size} = doing;
     const level = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
@@ -823,14 +844,21 @@ export class Person {
 
   /** How wet they are, from 0 to 1. */
   soak(wet: number): void {
+    if (this.bare) {
+      return;
+    }
     this.cloth.roughness = lerp(0.72, DRIP.shine, wet);
     this.cloth.color.setScalar(lerp(1, DRIP.dark, wet));
   }
 
   /** Somewhere on them that water would run off, however they are holding
    *  themselves: from the shoulders down, and never the head, nor an arm that
-   *  is held up over it. As it is from their feet. */
-  wetPart(out: THREE.Vector3): THREE.Vector3 {
+   *  is held up over it. As it is from their feet; or nothing, if there is
+   *  nobody there to be wet. */
+  wetPart(out: THREE.Vector3): THREE.Vector3 | null {
+    if (this.bare) {
+      return null;
+    }
     const n = Math.random() < 0.5 ? 0 : 1;
     const [from, to] = [
       [this.arms[n], this.elbows[n]],
