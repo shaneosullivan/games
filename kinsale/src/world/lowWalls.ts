@@ -27,6 +27,9 @@ class LowWalls {
   /** The height of the ground, as soon as that is known. Nothing is a low
    *  wall until then. */
   ground: ((x: number, z: number) => number) | null = null;
+  /** Places where nothing is one, however low it is: a building that is gone
+   *  into, whose walls are only walls. */
+  readonly indoors: Array<(x: number, z: number) => boolean> = [];
   /** The last thing put in each list, and for each thing in one: which wall
    *  it is, and what was put in before it. Counted from 1; 0 is the end. */
   private readonly lists = new Int32Array(LISTS);
@@ -78,12 +81,17 @@ class LowWalls {
       const y1 = at[index[t + 1] * 3 + 1];
       const y2 = at[index[t + 2] * 3 + 1];
       const top = Math.max(y0, y1, y2);
-      const lie = ground((at[a] + at[b]) / 2, (at[a + 2] + at[b + 2]) / 2);
+      const mx = (at[a] + at[b]) / 2;
+      const mz = (at[a + 2] + at[b + 2]) / 2;
+      const lie = ground(mx, mz);
       if (
         top < lie + HOP.least ||
         top > lie + HOP.most ||
         Math.min(y0, y1, y2) > lie + HOP.under
       ) {
+        continue;
+      }
+      if (this.indoors.some(is => is(mx, mz))) {
         continue;
       }
       this.add(at[a], at[a + 2], at[b], at[b + 2], top);

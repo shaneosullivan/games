@@ -1,0 +1,66 @@
+import {t} from "../core/words";
+
+// The button to get up on a horse, which is only there when they are beside
+// one, and to get down again. It looks like the one that starts the race, and
+// is just under where that would be.
+
+const CSS = `
+.k-ride { position: absolute; left: 0; right: 0; pointer-events: none;
+  top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  display: flex; justify-content: center;
+  font: 700 22px/1.15 system-ui, -apple-system, sans-serif; }
+.k-ride button { pointer-events: auto; font: inherit; color: #fff; border: 0;
+  border-radius: 999px; min-height: 60px; padding: 0 30px; background: #e2552f;
+  box-shadow: 0 6px 24px rgba(0,20,40,0.35); touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: k-ride 260ms cubic-bezier(0.34,1.7,0.5,1); }
+.k-ride button.up { font-size: 18px; min-height: 48px; padding: 0 22px;
+  background: rgba(20,40,60,0.55); }
+.k-ride button:active { background: #c2431f; }
+.k-ride [hidden] { display: none; }
+@media (max-width: 560px) {
+  .k-ride { top: calc(max(12px, env(safe-area-inset-top)) + 130px); }
+}
+@keyframes k-ride { from { transform: scale(0.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .k-ride button { animation: none; } }
+`;
+
+export function buildRiding(
+  host: HTMLElement,
+  press: () => void,
+): {show(what: "up" | "down" | null): void} {
+  const style = document.createElement("style");
+  style.textContent = CSS;
+  document.head.appendChild(style);
+  const root = document.createElement("div");
+  root.className = "k-ride";
+  const button = document.createElement("button");
+  button.className = "ui-interactive";
+  button.hidden = true;
+  button.addEventListener("pointerdown", e => {
+    e.stopPropagation();
+    press();
+  });
+  root.appendChild(button);
+  host.appendChild(root);
+  window.addEventListener("keydown", e => {
+    if (e.key.toLowerCase() === "f" && !e.repeat && !button.hidden) {
+      press();
+    }
+  });
+  let shown: "up" | "down" | null = null;
+  return {
+    /** Offers to get up or down, or neither. */
+    show(what) {
+      if (what === shown) {
+        return;
+      }
+      shown = what;
+      button.hidden = what === null;
+      if (what) {
+        button.textContent = what === "up" ? `🐴 ${t("Ride")}` : t("Get off");
+        button.classList.toggle("up", what === "down");
+      }
+    },
+  };
+}

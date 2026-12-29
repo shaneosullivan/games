@@ -4,6 +4,7 @@ import {arrive} from "./arrival/arrival";
 import townUrl from "./assets/kinsale-town.bin";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
+import {Herd} from "./horses/herd";
 import {
   ARRIVAL,
   BARRIER,
@@ -46,6 +47,7 @@ import {buildDressing} from "./ui/dressing";
 import {buildHud} from "./ui/hud";
 import {MiniMap} from "./ui/miniMap";
 import {buildRace} from "./ui/race";
+import {buildRiding} from "./ui/riding";
 import {buildBuildings} from "./world/buildings";
 import {buildFarmGate} from "./world/farmGate";
 import {buildFriaryChurch} from "./world/friaryChurch";
@@ -92,6 +94,8 @@ import {buildHavenHill} from "./world/havenHill";
 import {buildEmmetPlace} from "./world/emmetPlace";
 import {buildManFriday} from "./world/manFriday";
 import {buildRingrone} from "./world/ringrone";
+import {buildStables} from "./world/stables";
+import type {Pusher} from "./world/stables";
 import {buildSpaniard} from "./world/spaniard";
 import {buildWhiteHouseYard} from "./world/whiteHouseYard";
 import {buildTennisClub} from "./world/tennisClub";
@@ -263,6 +267,7 @@ async function start(): Promise<void> {
   const dockBeach = buildDockBeach(streets);
   const havenHill = buildHavenHill(streets);
   const tennisClub = buildTennisClub(streets);
+  const stables = buildStables(streets);
   const maddenPark = buildMaddenPark(streets);
   const whiteHouseYard = buildWhiteHouseYard(streets);
   const temperance = buildTemperance(streets);
@@ -332,6 +337,7 @@ async function start(): Promise<void> {
     dockBeach,
     havenHill,
     buildRingrone(streets),
+    stables.group,
     tennisClub,
     whiteHouseYard.group,
     temperance.group,
@@ -460,6 +466,62 @@ async function start(): Promise<void> {
   const picture = new Picture(renderer, quality);
   const flyer = fly;
   const sound = new Sound();
+  const under = (x: number, z: number, y: number): number =>
+    Math.max(
+      PERSON.floats,
+      streets.top(x, z),
+      decks.top(x, z, y + PERSON.step),
+    );
+  const probe = new THREE.Vector3();
+  const found = {share: 0, top: 0};
+  const herd = new Herd({
+    floor: under,
+    room: (x, z, y) => {
+      const floor = under(x, z, y);
+      probe.set(x, floor + 1, z);
+      return (
+        floor > -0.3 &&
+        Math.abs(floor - y) < 1 &&
+        solids.free(probe, 1) &&
+        !stems.near(x, z, 0.8)
+      );
+    },
+    fenced: (ax, az, bx, bz, y) =>
+      lowWalls.crossed(ax, az, bx, bz, y + 0.4, found),
+    grass: (x, z, y) => underfoot(x, z, y) === "grass",
+  });
+  scene.add(herd.group);
+  herd.onHoof = () => {
+    const {feet} = flyer.doing;
+    const hard = Math.min(1, 0.35 + herd.mount.speed * 0.05);
+    sound.hoof(loose(feet.x, feet.z, feet.y), hard);
+  };
+  const {doors} = stables;
+  doors.onPush = () => sound.creak();
+  doors.onShut = fast => sound.clap(fast * 0.4);
+  flyer.hidden = at => doors.hides(at);
+  const riding = buildRiding(app, () => {
+    if (flyer.riding) {
+      flyer.dismount();
+    } else {
+      herd.getUp(flyer);
+      sound.snort();
+    }
+  });
+  const yard = doors.about;
+  /** The doors, and whoever is leaning on them. */
+  const swing = (dt: number): void => {
+    const {feet, way} = flyer.doing;
+    const pushers: Array<Pusher> = [];
+    const far = yard.far + 4;
+    if (Math.hypot(feet.x - yard.x, feet.z - yard.z) < far && way === "foot") {
+      pushers.push({x: feet.x, z: feet.z, foot: feet.y, wide: 0.42});
+    }
+    for (const [x, z] of herd.bodies([yard.x, yard.z], far)) {
+      pushers.push({x, z, foot: under(x, z, 100), wide: 0.36});
+    }
+    doors.update(pushers, dt);
+  };
   gulls.onCry = () => sound.cry();
   const {x0, z0, width, height, cell} = map.ground;
   const barrier = new ForceField({
@@ -473,6 +535,7 @@ async function start(): Promise<void> {
   flyer.onEdge = at => barrier.strike(at, camera.position);
   flyer.onBang = (bang, leaving) => {
     rush.burst(bang, leaving);
+    herd.scare(bang);
     if (bang.on === "water") {
       spray.cannonball(bang.at, bang.power);
       sound.splash(bang.power);
@@ -539,7 +602,7 @@ async function start(): Promise<void> {
   let skidding = false;
   const play = (dt: number): void => {
     const {doing, position} = flyer;
-    race.update(position, doing.way === "foot", dt);
+    race.update(position, doing.way === "foot" && !flyer.riding, dt);
     board.tick();
     spray.update(doing, position, dt);
     beacon.update(flyer.goal(), dt);
@@ -564,9 +627,17 @@ async function start(): Promise<void> {
 
   const draw = (dt: number): void => {
     flyer.update(dt);
-    person.update(flyer.doing, dt);
+    herd.update(flyer, camera.position, dt);
+    swing(dt);
+    riding.show(
+      flyer.dressing ? null : flyer.riding ? "down" : herd.near ? "up" : null,
+    );
+    person.update(flyer.doing, dt, flyer.riding ? herd.mount : null);
     play(dt);
     person.group.visible = !flyer.tooClose;
+    if (herd.under) {
+      herd.under.visible = !flyer.tooClose;
+    }
     const windy =
       flyer.doing.way === "foot"
         ? THREE.MathUtils.smoothstep(flyer.doing.pace, PERSON.windFrom, 1)
@@ -614,7 +685,7 @@ async function start(): Promise<void> {
     greenery.update(camera.position);
     grass.update(camera.position, above);
     renderer.info.reset();
-    figure.draw(renderer, flyer.doing.size);
+    figure.draw(renderer, flyer.doing.size, herd.under);
     water.reflect(renderer, scene, camera);
     picture.draw(scene, camera);
   };
@@ -670,6 +741,8 @@ async function start(): Promise<void> {
         audit: () => audit(map, buildings, streets, greenery),
         lowWalls,
         barrier,
+        herd,
+        doors,
         stems,
         greenery,
         harbour,

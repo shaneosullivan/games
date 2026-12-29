@@ -209,7 +209,6 @@ interface Style {
   bayWindow: boolean;
   porch: boolean;
   brickFoot: boolean;
-  stable: boolean;
   rail: THREE.Color | null;
 }
 
@@ -267,7 +266,6 @@ function styleOf(
     bayWindow: false,
     porch: false,
     brickFoot: false,
-    stable: false,
     rail: null,
     chimneys: true,
     shell: false,
@@ -569,7 +567,6 @@ function applySurvey(s: Style, seen: Survey, random: () => number): void {
   s.bayWindow = seen.bayWindow === true;
   s.porch = seen.porch === true;
   s.brickFoot = seen.brickFoot === true;
-  s.stable = seen.stable === true;
   s.rail = hex(seen.rail);
 }
 
@@ -661,7 +658,6 @@ const STEP = new Paint(0x9b978c, LAYER.concrete);
 const IRON = new THREE.Color(0x1d1e20);
 const TROUGH = new Paint(0x3d3026, LAYER.boards);
 const CLAY = new THREE.Color(0x8f5038);
-const STABLE_DOOR = new THREE.Color(0x3f5a46);
 const BRICK_FOOT = new THREE.Color(0xb0664c);
 const BEAM = new THREE.Color(ESTATE.beamColor);
 const STACK_BRICK = new Paint(0x9a5a44, LAYER.brick);
@@ -1326,11 +1322,11 @@ export function buildBuildings(
       applySurvey(style, seen, random);
     }
 
-    if (style.roof !== "none" || seen?.byHand) {
+    if (!seen?.stable && (style.roof !== "none" || seen?.byHand)) {
       // A roof on posts can be gone under.
       solids.addBuilding(ring, kind === "roof" ? 1 : Infinity);
     }
-    if (seen?.byHand) {
+    if (seen?.byHand || seen?.stable) {
       index.push({
         name,
         x: box.cx,
@@ -1832,31 +1828,6 @@ export function buildBuildings(
               if (hole) {
                 doors.push([hole.a0, hole.a1]);
               }
-            }
-          } else if (style.stable) {
-            // The top half of the door hooked open, dark inside; the bottom
-            // half boards.
-            if (!facesStreet && alongRidge && room > 1.7) {
-              hole = windowIn(
-                f,
-                centre,
-                1.2,
-                y0 + 1.2,
-                0.95,
-                LAYER.hole,
-                style,
-                color,
-                false,
-              );
-              f.rect(
-                centre - 0.62,
-                centre + 0.62,
-                y0,
-                y0 + 1.2,
-                0.03,
-                STABLE_DOOR,
-                LAYER.boards,
-              );
             }
           } else if (streetDoor && style.ground === "blank") {
             hole = null;

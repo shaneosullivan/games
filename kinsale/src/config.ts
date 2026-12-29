@@ -1331,6 +1331,197 @@ export const SPANIARD = {
 /** The stables at Ringrone: world/ringrone.ts. The two ends of the gate, left
  *  and right from the lane; how far the worn ground runs out from it to the
  *  road, and in. */
+/** The horses at Ringrone: see src/horses. */
+export const HORSES = {
+  /** Where a rider sits: how high, and how far forward of the middle. */
+  seat: {high: 1.35, along: 0.12},
+  /** Metres a second: about their own business; and ridden, with the stick
+   *  pushed all the way, which is a gallop. */
+  walk: 1.25,
+  trot: 3.2,
+  ride: 15,
+  /** How often one that has stood long enough goes for a walk, not a graze. */
+  restless: 0.7,
+  /** How quickly one answers the stick; it is a lot to get moving. */
+  response: 2.6,
+  /** How quickly it comes round to where it is going; and by itself, radians
+   *  a second. */
+  turn: 5,
+  turns: 1.5,
+  /** The up button makes it jump, this high, metres. It goes over fences and
+   *  hedges without being asked. */
+  jump: 1.35,
+  /** Near enough to get up on; near enough for it to stop and look at who is
+   *  coming; and how near they can get to the middle line of it. */
+  reach: 2.6,
+  watches: 7,
+  wide: 0.62,
+  /** A ridden horse's nose is so far ahead of its rider, and needs so much
+   *  room. */
+  nose: {ahead: 1.05, room: 0.28},
+  /** With somebody up, the camera is this much higher and further back. */
+  camera: {up: 0.75, back: 1.3, ease: 4},
+  /** One that is got down from away from home wanders this far, metres. */
+  strays: 7,
+  /** Nothing is drawn of them, nor do they move, further off than this. */
+  seenFrom: 320,
+  scared: {within: 22, speed: 7.5},
+  /** Metres across half the shadow picture that a rider and horse share. */
+  shadowReach: 2.7,
+  /** Which way the shade under them lies, metres. */
+  shade: [-0.12, -0.2] as const,
+  /** The ground each keeps to, and the horses. */
+  grounds: {
+    arena: [
+      [-498, 1889],
+      [-465.5, 1879],
+      [-463, 1897],
+      [-474, 1900],
+      [-486, 1904],
+      [-497, 1917],
+    ],
+    paddock: [
+      [-469.5, 1905],
+      [-462.5, 1902],
+      [-461, 1911],
+      [-468.5, 1915.5],
+    ],
+    yard: [
+      [-494.5, 1925.5],
+      [-484.5, 1918.5],
+      [-476, 1911.5],
+      [-475.5, 1918.5],
+      [-488.5, 1922.5],
+      [-492.5, 1930],
+    ],
+    field: [
+      [-455, 1882],
+      [-425, 1880],
+      [-428, 1912],
+      [-452, 1914],
+    ],
+  } as Record<string, ReadonlyArray<readonly [number, number]>>,
+  herd: [
+    {
+      coat: {
+        body: 0x6b3419,
+        mane: 0x14100e,
+        legs: 0x17110f,
+        socks: [0, 0, 0.2, 0],
+        blaze: 0.018,
+      },
+      scale: 1.05,
+      ground: "arena",
+      at: [-480, 1893],
+      yaw: 0.6,
+    },
+    {
+      coat: {body: 0xa7a5a3, mane: 0xdad7d0, legs: 0x55524f, dapples: true},
+      scale: 1.03,
+      ground: "arena",
+      at: [-491, 1901],
+      yaw: 2.2,
+    },
+    {
+      coat: {
+        body: 0xc48a45,
+        mane: 0xf0e2c0,
+        socks: [0.22, 0.22, 0.3, 0.3],
+        blaze: 0.03,
+      },
+      scale: 0.97,
+      ground: "arena",
+      at: [-470, 1887],
+      yaw: -1.8,
+    },
+    {
+      coat: {
+        body: 0x9a4a20,
+        mane: 0xb26a34,
+        socks: [0, 0.3, 0.3, 0.34],
+        blaze: 0.042,
+      },
+      scale: 0.95,
+      ground: "paddock",
+      at: [-465.5, 1908],
+      yaw: 0.3,
+    },
+    {
+      coat: {body: 0x3a1d12, mane: 0xe9e4d8, patches: true, blaze: 0.05},
+      scale: 0.92,
+      ground: "yard",
+      at: [-480, 1917.5],
+      yaw: -2.4,
+    },
+    {
+      coat: {body: 0x1b1817, mane: 0x0e0d0d, blaze: 0.014},
+      scale: 1.08,
+      ground: "field",
+      at: [-442, 1896],
+      yaw: 1.2,
+    },
+    {
+      coat: {body: 0xb39a6b, mane: 0x2a211a, legs: 0x2f261f},
+      scale: 0.9,
+      ground: "field",
+      at: [-436, 1904],
+      yaw: -0.4,
+    },
+  ] as ReadonlyArray<{
+    coat: unknown;
+    scale: number;
+    ground: string;
+    at: readonly [number, number];
+    yaw: number;
+  }>,
+};
+
+/** The stables they belong to: see world/stables.ts. */
+export const STABLES = {
+  /** The two ends of the side with the doors, left and then right for somebody
+   *  looking at it; how deep; how high to the eaves; how many rooms; and the
+   *  height of the doorways. */
+  ranges: [
+    {
+      left: [-473.8, 1921.4],
+      right: [-486.9, 1925],
+      deep: 6.3,
+      eave: 2.8,
+      rooms: 4,
+      tall: 2.4,
+      roof: 0x5c655f,
+    },
+    {
+      left: [-464.2, 1920.8],
+      right: [-473.3, 1923.4],
+      deep: 4.4,
+      eave: 2.7,
+      rooms: 3,
+      tall: 2.35,
+      roof: 0x6d7272,
+    },
+  ] as const,
+  /** Wider than a real one: a horse and rider have to get in. */
+  door: 1.75,
+  /** How far out from the doors the ramps up to them reach. */
+  ramp: 1.1,
+  thick: 0.14,
+  pitch: 0.22,
+  over: 0.35,
+  wall: 0x6b5a48,
+  inside: 0x9a8263,
+  under: 0x7a664e,
+  post: 0x54442f,
+  floor: 0xb59a76,
+  paint: 0x5d8c6a,
+  iron: 0x26282a,
+  hay: [0xd9b95c, 0xc9a648, 0xe6cd7c, 0xb8963f],
+  stalks: 260,
+  /** The doors: how hard they are pulled shut and how soon they stop swinging
+   *  about, and how far they go, radians. */
+  swing: {spring: 13, drag: 1.5, most: 1.75},
+};
+
 export const RINGRONE = {
   gate: [
     [-499, 1934],
@@ -6305,6 +6496,7 @@ export const PLACES: ReadonlyArray<{
   {name: "James Fort", from: [930, 95, 1010], at: [700, 12, 810]},
   {name: "The Dock", from: [520, 45, 1290], at: [654, 2, 1129]},
   {name: "The Bridge", from: [-560, 60, 1130], at: [-254, 6, 1367]},
+  {name: "The Stables", from: [-497, 45, 1890], at: [-476, 35, 1921]},
   {name: "Sandycove", from: [-10, 48, 3270], at: [-70, 2, 3165]},
 ];
 

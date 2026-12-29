@@ -9,6 +9,7 @@ import {
   FOLLOW,
   HALT,
   HOP,
+  HORSES,
   LAUNCH,
   PERSON,
   SKID,
@@ -169,6 +170,17 @@ export class FlyCamera {
   dressing = false;
   /** Set to keep them on the spot, on their marks. */
   hold = false;
+  /** Set while they are on a horse. It is still their feet that `doing` tells
+   *  of, or they would be: the horse's are there instead. */
+  riding = false;
+  /** Whether the camera would be looking at the back of something there. */
+  hidden: (at: THREE.Vector3) => boolean = () => false;
+  /** How far up the camera has come for that; how far it still has to go to
+   *  catch up with somebody who has just got up or down; and whether up is
+   *  being pressed. */
+  private high = 0;
+  private readonly lag = new THREE.Vector3();
+  private springing = false;
 
   /** On their feet, or falling back on to them; and how fast they fall. */
   private standing = false;
@@ -315,6 +327,7 @@ export class FlyCamera {
     atY: number,
     atZ: number,
   ): void {
+    this.riding = false;
     this.velocity.set(0, 0, 0);
     this.swoop = null;
     this.stopErrand();
@@ -396,8 +409,82 @@ export class FlyCamera {
     return roof < y - BUMP.closest + 0.1 ? Math.max(floor, roof) : floor;
   }
 
+  /** Up on a horse that is stood there. */
+  mount(x: number, z: number, yaw: number): void {
+    const {position} = this;
+    this.stopErrand();
+    this.swoop = null;
+    this.slide = this.hop = null;
+    this.velocity.set(0, 0, 0);
+    this.moveTo(x, z);
+    this.doing.yaw = yaw;
+    this.standing = this.grounded = this.riding = true;
+    this.was.copy(position);
+  }
+
+  /** And down again, on whichever side there is room. */
+  dismount(): void {
+    if (!this.riding) {
+      return;
+    }
+    const {yaw} = this.doing;
+    const {x, y, z} = this.position;
+    this.riding = false;
+    this.stopErrand();
+    this.velocity.set(0, 0, 0);
+    for (const side of [-1, 1]) {
+      const px = x + Math.cos(yaw) * side;
+      const pz = z - Math.sin(yaw) * side;
+      const spot = this.walk(px, pz, y - FLY.eyeHeight);
+      if (spot && Math.abs(spot.y - (y - FLY.eyeHeight)) < 1) {
+        this.moveTo(spot.x, spot.z);
+        break;
+      }
+    }
+    this.was.copy(this.position);
+  }
+
+  /** Puts them there at once, with the camera to follow. */
+  private moveTo(x: number, z: number): void {
+    const {position} = this;
+    this.lag.set(position.x - x, 0, position.z - z);
+    position.x = x;
+    position.z = z;
+    position.y = this.under(x, z, position.y) + FLY.eyeHeight;
+  }
+
+  /** In the air, and not only stepping down off a kerb. */
+  get airborne(): boolean {
+    return this.hop !== null || (!this.grounded && this.falling > 3);
+  }
+
+  /** The horse's nose is a long way ahead of whoever is on it, and does not go
+   *  through walls either. */
+  private noseOut(): void {
+    const {position, probe, solids} = this;
+    const {ahead, room} = HORSES.nose;
+    const {yaw} = this.doing;
+    const x = position.x - Math.sin(yaw) * ahead;
+    const z = position.z - Math.cos(yaw) * ahead;
+    probe.set(x, position.y, z);
+    if (!solids.clear(probe, room, this.nudge)) {
+      return;
+    }
+    const dx = probe.x - x;
+    const dz = probe.z - z;
+    if (dx === 0 && dz === 0) {
+      return;
+    }
+    probe.set(position.x + dx, position.y, position.z + dz);
+    if (solids.free(probe, this.radius())) {
+      position.x = probe.x;
+      position.z = probe.z;
+    }
+  }
+
   /** Begin, or stop, being looked at. */
   dress(on: boolean): void {
+    this.dismount();
     this.dressing = on;
     this.spin = 0;
     this.lift = 0;
@@ -476,13 +563,22 @@ export class FlyCamera {
     }
     this.roll *= Math.exp(-4 * dt);
     const keys = this.held;
-    const lift =
+    const asked =
       dressing || this.hold
         ? 0
         : this.lift +
           (keys.has("e") || keys.has(" ") ? 1 : 0) -
           (keys.has("q") ? 1 : 0);
-    const {doing} = this;
+    const {doing, riding} = this;
+    // A horse does not fly. Up is for it to jump.
+    const lift = riding ? 0 : asked;
+    if (riding && asked > 0 && !this.springing && this.grounded && !this.hop) {
+      if (doing.way === "foot") {
+        const pull = HOP.gravity;
+        this.hop = {up: Math.sqrt(2 * pull * HORSES.jump), pull};
+      }
+    }
+    this.springing = asked > 0;
     this.knelt =
       lift < 0 && this.standing && doing.way === "foot" ? 0 : this.knelt + dt;
     this.sinceUp += dt;
@@ -543,7 +639,7 @@ export class FlyCamera {
       : this.doing.way === "swim"
         ? PERSON.swim
         : THREE.MathUtils.lerp(
-            PERSON.run,
+            riding ? HORSES.ride : PERSON.run,
             THREE.MathUtils.lerp(PERSON.sprint, PERSON.fastest, doing.pace),
             doing.sprint,
           );
@@ -564,7 +660,14 @@ export class FlyCamera {
     const down = this.velocity.y;
     this.velocity.lerp(
       want,
-      1 - Math.exp(-(course ? ERRAND.response : FLY.response) * dt),
+      1 -
+        Math.exp(
+          -(course
+            ? ERRAND.response
+            : riding
+              ? HORSES.response
+              : FLY.response) * dt,
+        ),
     );
     this.brake();
     this.leap();
@@ -591,7 +694,9 @@ export class FlyCamera {
     const by = this.position.clone().sub(this.was);
     this.position.copy(this.was);
     if (by.lengthSq() > 0) {
-      if (by.y > 0.01) {
+      if (riding) {
+        by.y = 0;
+      } else if (by.y > 0.01) {
         this.standing = false;
       }
       this.glider.move(this.position, by, this.radius(), false, 0);
@@ -609,6 +714,9 @@ export class FlyCamera {
       !course && !this.slide,
       dt,
     );
+    if (riding && !course) {
+      this.noseOut();
+    }
 
     this.place(dt);
   }
@@ -714,7 +822,7 @@ export class FlyCamera {
   private stepSlide(loose: boolean, lift: number, dt: number): void {
     const {velocity, doing} = this;
     const foot = this.standing && doing.way === "foot" && this.grounded;
-    if (!this.slide && loose && foot && !this.hold) {
+    if (!this.slide && loose && foot && !this.hold && !this.riding) {
       // By how they were really going: not if a wall has stopped them.
       const {x, z} = doing.velocity;
       const fast = Math.hypot(x, z);
@@ -1051,6 +1159,7 @@ export class FlyCamera {
 
   /** Puts them on their feet somewhere, facing the way the camera does. */
   standAt(x: number, z: number, yaw: number): void {
+    this.riding = false;
     this.swoop = null;
     this.stopErrand();
     this.diving = false;
@@ -1080,6 +1189,12 @@ export class FlyCamera {
       (1 - Math.exp(-(this.diving ? DIVE.over : DIVE.back) * dt));
     const over = this.overhead * this.overhead * (3 - 2 * this.overhead);
     const up = this.doing.launch;
+    const H = HORSES.camera;
+    this.lag.multiplyScalar(Math.exp(-7 * dt));
+    this.probe.set(position.x, position.y + FOLLOW.up + H.up, position.z);
+    // Not up into the roof of a stable.
+    const above = this.riding && solids.free(this.probe, FOLLOW.clear, false);
+    this.high += ((above ? 1 : 0) - this.high) * (1 - Math.exp(-H.ease * dt));
     const hedged = this.slide !== null && this.hedged(FOLLOW.back * size);
     const ease = 1 - Math.exp(-SKID.camera.ease * dt);
     this.lowered += ((this.slide && !hedged ? 1 : 0) - this.lowered) * ease;
@@ -1101,6 +1216,7 @@ export class FlyCamera {
       mix(FOLLOW.back, tall ? dress.backTall : dress.back, k) *
       size *
       (1 + this.drawn) *
+      mix(1, H.back, this.high) *
       mix(1, SKID.camera.off, this.lowered) *
       mix(1, DIVE.off, over) *
       mix(1, LAUNCH.off, up) *
@@ -1131,7 +1247,12 @@ export class FlyCamera {
     const dy = -Math.sin(pitch);
     const dz = Math.cos(this.yaw) * cos;
     // They are looked at in the middle and not over the top of their head.
-    const y = this.eased + (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size;
+    const y =
+      this.eased +
+      (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size +
+      H.up * this.high;
+    const ox = position.x + this.lag.x;
+    const oz = position.z + this.lag.z;
     const at = camera.position;
     const lowest = (): number =>
       Math.max(0, this.groundAt(at.x, at.z), this.footing.deck(at.x, at.z, y)) +
@@ -1139,11 +1260,11 @@ export class FlyCamera {
     // Back from them a little at a time, until there is something there.
     const steps = 16;
     let room = 0;
-    at.set(position.x, y, position.z);
+    at.set(ox, y, oz);
     let before = lowest();
     for (let n = 1; n <= steps; n++) {
       const far = (back * n) / steps;
-      at.set(position.x + dx * far, y + dy * far, position.z + dz * far);
+      at.set(ox + dx * far, y + dy * far, oz + dz * far);
       const low = lowest();
       // Up over the edge of a pier it would see the pier, and not them.
       if (low > at.y && low - before > FOLLOW.ledge) {
@@ -1151,7 +1272,7 @@ export class FlyCamera {
       }
       before = low;
       at.y = Math.max(at.y, low);
-      if (!solids.free(at, FOLLOW.clear, false)) {
+      if (!solids.free(at, FOLLOW.clear, false) || this.hidden(at)) {
         break;
       }
       room = n / steps;
@@ -1161,7 +1282,7 @@ export class FlyCamera {
         ? room
         : Math.min(room, this.reach + (FOLLOW.out * dt) / FOLLOW.back);
     const far = back * this.reach;
-    at.set(position.x + dx * far, y + dy * far, position.z + dz * far);
+    at.set(ox + dx * far, y + dy * far, oz + dz * far);
     at.y = Math.max(at.y, lowest());
     const since = Math.min(this.doing.landed, this.wet);
     if (since >= 0 && since < 0.6) {
@@ -1744,7 +1865,8 @@ export class FlyCamera {
       slow = 1.4;
     }
     const pace = Math.hypot(this.velocity.x, this.velocity.z);
-    if (last && pace > SKID.from && far < pace ** 2 / (2 * SKID.brake)) {
+    const skids = pace > SKID.from && !this.riding;
+    if (last && skids && far < pace ** 2 / (2 * SKID.brake)) {
       // So as to come to a stop just there.
       this.dig(x, z, pace, pace ** 2 / (2 * Math.max(1, far)));
       this.errand = null;
@@ -1752,7 +1874,7 @@ export class FlyCamera {
     }
     // The quicker they are, the sooner they have to begin.
     const from = ERRAND.slowFrom * Math.max(1, pace / PERSON.sprint);
-    if (last && pace > SKID.from) {
+    if (last && skids) {
       slow = 0;
     }
     const near = 1 - Math.min(1, far / from);
@@ -1768,6 +1890,11 @@ export class FlyCamera {
   /** Off to a place in a straight line, as low as can be. */
   private skimTo(target: THREE.Vector3): void {
     this.errand = null;
+    if (this.riding) {
+      // Not on a horse.
+      this.stopErrand();
+      return;
+    }
     const S = ERRAND.skim;
     const from = this.position.clone();
     const long = Math.hypot(target.x - from.x, target.z - from.z);
@@ -2023,6 +2150,7 @@ export class FlyCamera {
   /** Swoop to a place: up and round in an arc, and down to look at it; or as
    *  far as `stop`, if that is given, looking at the place from there. */
   flyTo(target: THREE.Vector3, stop?: THREE.Vector3): void {
+    this.riding = false;
     this.stopErrand();
     const from = this.position.clone();
     const dx = (stop ?? target).x - from.x;

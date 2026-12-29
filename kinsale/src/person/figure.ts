@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {PERSON} from "../config";
+import {HORSES, PERSON} from "../config";
 import {air, figure} from "../render/air";
 import type {Person} from "./person";
 
@@ -34,14 +34,25 @@ export class Figure {
     figure.map.value = this.target.texture;
   }
 
-  draw(renderer: THREE.WebGLRenderer, size: number): void {
+  /** `under` is the horse they are on, if they are on one. */
+  draw(
+    renderer: THREE.WebGLRenderer,
+    size: number,
+    under: THREE.Object3D | null = null,
+  ): void {
     const {group} = this.person;
     if (!group.visible) {
       figure.dark.value = 0;
       return;
     }
     figure.dark.value = PERSON.shadow.dark;
-    const reach = PERSON.shadow.reach * size;
+    const {alone} = this;
+    alone.children.length = 1;
+    if (under) {
+      alone.children.push(under);
+      under.updateMatrixWorld(true);
+    }
+    const reach = (under ? HORSES.shadowReach : PERSON.shadow.reach) * size;
     const {camera, middle} = this;
     group.updateMatrixWorld(true);
     middle.copy(group.position);

@@ -236,6 +236,59 @@ export class Sound {
     this.fade(gain.gain, 0.9, 0.08, 1.1);
   }
 
+  /** One hoof coming down. */
+  hoof(on: "stones" | "grass" | "sand" | "water", hard: number): void {
+    if (!this.ready) {
+      return;
+    }
+    const high = {stones: 1100, grass: 260, sand: 330, water: 900}[on];
+    const near = 0.9 + Math.random() * 0.2;
+    const {gain} = this.hiss(high * near, on === "stones" ? 3 : 1.2, false);
+    this.fade(gain.gain, 0.5 * hard, 0.003, on === "stones" ? 0.06 : 0.09);
+    this.note(
+      "sine",
+      [[0, (on === "stones" ? 210 : 95) * near]],
+      0.3 * hard,
+      0.07,
+    );
+  }
+
+  /** Air blown out through a horse's lips, when it is got up on. */
+  snort(): void {
+    if (!this.ready) {
+      return;
+    }
+    for (let k = 0; k < 9; k++) {
+      const {gain} = this.hiss(520 - k * 22, 0.8, false);
+      this.fade(gain.gain, 0.3 * (1 - k / 11), 0.012, 0.045, k * 0.052);
+    }
+  }
+
+  /** The hinge of a stable door; and the door swinging past its frame. */
+  creak(): void {
+    if (!this.ready) {
+      return;
+    }
+    const p = 190 + Math.random() * 60;
+    this.note(
+      "sawtooth",
+      [
+        [0, p],
+        [0.12, p * 1.5],
+        [0.34, p * 1.15],
+      ],
+      0.035,
+      0.36,
+    );
+  }
+
+  clap(hard: number): void {
+    if (this.ready) {
+      const {gain} = this.hiss(240, 0.9, false);
+      this.fade(gain.gain, 0.5 * Math.min(1, hard), 0.004, 0.12);
+    }
+  }
+
   /** A seagull, or a few: "kyow, kyow, kyow". */
   cry(): void {
     if (!this.ready || this.context!.currentTime < this.lastCry + 0.7) {

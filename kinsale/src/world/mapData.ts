@@ -101,8 +101,7 @@ export interface Survey {
   bayWindow?: boolean;
   porch?: boolean;
   brickFoot?: boolean;
-  /** For horses: half-doors along the sides away from the road, and no
-   *  windows. */
+  /** For horses: built with the rest of the yard, in world/stables.ts. */
   stable?: boolean;
   /** Built by hand in a file of its own, and only left room for here. */
   byHand?: boolean;

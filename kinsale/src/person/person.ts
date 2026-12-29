@@ -6,6 +6,7 @@ import {Curtain, HEAD_SCALE, clearOf, innerSide, rootOf} from "./hang";
 import {drawFace, hairOf, headBits, headShape} from "./head";
 import {BODIES, HEIGHTS, Look, SKINS} from "./look";
 import {paint} from "./shapes";
+import type {Mount} from "../horses/herd";
 
 /** What they are up to, for `update`. */
 export interface Doing {
@@ -150,6 +151,9 @@ export class Person {
   private blown = 0;
   private blowing = 0;
   private blink = 2;
+  /** How far up on a horse they are, 0 to 1, and where they sit on it. */
+  private astride = 0;
+  private readonly seat = new THREE.Vector3();
 
   constructor(look: Look) {
     const own = {NO_FIGURE: ""};
@@ -271,7 +275,7 @@ export class Person {
     }
   }
 
-  update(doing: Doing, dt: number): void {
+  update(doing: Doing, dt: number, mount: Mount | null = null): void {
     this.time += dt;
     const {velocity, way, size} = doing;
     const level = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
@@ -301,8 +305,11 @@ export class Person {
     this.slide +=
       ((doing.skid ? 1 : 0) - this.slide) *
       (1 - Math.exp(-(doing.skid ? SKID.into : SKID.out) * dt));
-    const kneeling = (down || doing.ready) && way !== "swim";
-    if (kneeling) {
+    const riding = mount !== null;
+    const kneeling = (down || doing.ready) && way !== "swim" && !riding;
+    if (mount) {
+      this.sitting(w, mount);
+    } else if (kneeling) {
       this.landing(w, down ? doing.landed : 1);
     } else if (way === "foot") {
       this.onFoot(w, doing.sprint, dt);
@@ -322,7 +329,7 @@ export class Person {
       this.launching(w, doing.launch);
       this.braking(w, doing.brake);
     }
-    if (!kneeling && doing.tuck > 0.01) {
+    if (!kneeling && !riding && doing.tuck > 0.01) {
       this.tucking(w, doing.tuck);
     }
     // Legs that are running are where they are: only a change from one thing
@@ -338,7 +345,7 @@ export class Person {
     for (const j of JOINTS) {
       this.pose[j] += (w[j] - this.pose[j]) * k;
     }
-    this.hold(way === "foot" || kneeling);
+    this.hold(!riding && (way === "foot" || kneeling));
     this.swing(dt, doing.dive);
 
     this.blink -= dt;
@@ -351,6 +358,30 @@ export class Person {
     this.group.scale.setScalar(size * this.height);
     // They are made facing south, and yaw is measured from north.
     this.group.rotation.y = this.yaw + Math.PI + SKID.turn * this.slide;
+    this.astride = THREE.MathUtils.clamp(
+      this.astride + (mount ? dt : -dt) / 0.38,
+      0,
+      1,
+    );
+    if (mount) {
+      this.seat.copy(mount.seat);
+      this.yaw = this.group.rotation.y = mount.yaw;
+      this.group.rotation.y += Math.PI;
+    }
+    if (this.astride > 0) {
+      // Swung up on to it, or down, over the top of its back.
+      const on = THREE.MathUtils.smoothstep(this.astride, 0, 1);
+      const {position} = this.group;
+      const tall = size * this.height;
+      spare.copy(this.seat);
+      spare.y -= (BONES.hip - 0.085) * tall;
+      position.lerp(spare, on);
+      position.y += 0.5 * Math.sin(Math.PI * on);
+      this.knees.forEach((knee, n) => {
+        // In against its sides.
+        knee.rotation.z = (n ? 1 : -1) * 0.62 * on;
+      });
+    }
   }
 
   private onFoot(w: Pose, sprint: number, dt: number): void {
@@ -393,6 +424,27 @@ export class Person {
     }
     w.rise =
       run * going * 0.05 * Math.abs(Math.sin(this.stride)) - 0.003 * breath;
+  }
+
+  /** On a horse with no saddle: legs down round its sides, hands in its mane,
+   *  low over its neck the faster it goes, and rolling with it. */
+  private sitting(w: Pose, mount: Mount): void {
+    const fast = THREE.MathUtils.smoothstep(mount.speed, 5, 14);
+    const going = THREE.MathUtils.smoothstep(mount.speed, 0.3, 4);
+    const tip = mount.tip;
+    w.thighL = w.thighR = -0.92 - 0.12 * fast;
+    w.kneeL = w.kneeR = 0.95 + 0.3 * fast;
+    w.footL = w.footR = 0.1;
+    w.legsZ = 0.72;
+    // Upright however the horse is tipped, and up out of a jump.
+    w.lean = 0.04 + 0.34 * fast + tip * 0.35;
+    w.spine = 0.05 * going + 0.12 * fast - tip * 0.3;
+    w.headX = -0.3 * fast;
+    w.armLx = w.armRx = -0.62 - 0.35 * fast;
+    w.armLz = 0.1;
+    w.armRz = -0.1;
+    w.elbowL = w.elbowR = -0.62 + 0.15 * fast;
+    w.rise = 0.02 * fast + 0.012 * Math.sin(this.time * 1.9);
   }
 
   /** Flat out, as sprinters go: bent forward from the ankles, the knees driven

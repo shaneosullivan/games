@@ -185,6 +185,10 @@ src/
   core/sound.ts      every sound, made as it is wanted; none is recorded
   ui/hud.ts          place buttons, up and down, the map credit
   ui/dressing.ts     the settings button, and the panel for choosing their looks
+  ui/riding.ts       the button for getting up on a horse, and down
+  horses/shape.ts    what a horse is made of, and its joints
+  horses/horse.ts    how one stands, walks, trots, gallops and jumps
+  horses/herd.ts     the horses at the stables: where they go, and riding them
   ui/race.ts         the race button, the countdown and the clock
   bake.ts            what is worked out before publishing; not in the game
   world/town.ts      reads and writes the file the game loads
@@ -222,6 +226,7 @@ src/
   world/lowWalls.ts  garden walls, fences and hedges, for jumping over
   world/forceField.ts  the edge of the map: a wall of light seen from close to
   world/ringrone.ts  the double gate into the stables at Ringrone
+  world/stables.ts   the stables: rooms with hay in, and doors that swing
   world/creekHead.ts the slip at the top of the creek, and the signs beside
                      the road down to it
   world/whiteHouseYard.ts the White House's back door, and the rusty shed by it
@@ -357,6 +362,20 @@ choose their features; what was chosen is kept on the device.
   school's track. How far round they are only counts on the track itself.
 - To add a hairstyle, give it a name in `HAIR` and a line in `STYLES`. **Add to
   the end of a list**, as what is kept is its place in it.
+
+## The horses
+
+There are seven at the stables, nearly two kilometres south of the town. They
+wander and graze in the ground each is given (`HORSES.grounds`), stop to watch
+anyone who walks up, and can be ridden with nothing on their backs.
+
+- **A horse is one skinned mesh**, made in code like the person, and how it moves
+  is worked out from its speed: `pose` in `horses/horse.ts`.
+- **Riding is still `flyCamera.ts` steering**, faster, with no flying: the up
+  button jumps. The horse is put under whoever is on it, not the other way round.
+- **The stables are gone into**, so their walls are thin solids and are kept out
+  of `lowWalls`, or people indoors would jump at them. A door is pushed by whoever
+  walks at it and swings on a spring: `SwingDoors` in `world/stables.ts`.
 
 ## What would make it better
 
