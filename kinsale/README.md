@@ -118,8 +118,15 @@ as the work gets done. When the town is ready it goes down through a cloud until
 there is only grey, and the camera comes out of it over the harbour mouth and
 swoops round to its first look at the town (`comeIn` in `core/flyCamera.ts`).
 
-The page stops dead for a second or two at a time while it builds, so the Earth is
-drawn by a worker, which carries on regardless. It is plain WebGL, not three.js,
+On a phone or a tablet it is only a picture of the Earth that grows, with a bar
+under it. Nothing there may stick out past the edge of the screen: Android then
+takes the page to be that much wider, and the town was drawn sixteen times too big.
+
+Whatever takes long to build stops every so often for the screen to be drawn:
+`await breathe()` between one house and the next (`core/breathe.ts`, `PACE`).
+**Put one in any new long loop**, or a cheap phone locks up in it.
+
+On a computer the Earth is drawn by a worker, which carries on regardless. It is plain WebGL, not three.js,
 to keep the worker small. `main.ts` calls `arrival.step()` before each piece of
 work with how far along the way it will be at the end of it; `ARRIVAL.done` in
 `src/config.ts` holds those shares, and wants looking at again if a piece gets
@@ -175,6 +182,11 @@ src/
   person/look.ts     everything about them that can be chosen, and keeping it
   person/figure.ts   their shadow
   person/rush.ts     the wind in a dive, and what flies up from the ground
+  core/device.ts     what it is running on, and so how much to begin with
+  core/careful.ts    remembers what was too much for it
+  core/breathe.ts    lets the screen be drawn in the middle of long work
+  render/ease.ts     gives things up, a step at a time, where it is still slow
+  ui/trouble.ts      says so when the town cannot be shown
   core/noBubble.ts   stops the bubble an iPad puts round a finger tapping quickly
   core/route.ts      finds the way somewhere on foot, for a double tap
   play/drops.ts      anything thrown up that comes down: water, mist, fluff
@@ -412,10 +424,12 @@ anyone who walks up, and can be ridden with nothing on their backs.
 - **Memory.** iOS closes a page that uses too much, without a word. So shapes
   go to the graphics card as they are made and are not kept in the page
   (`src/render/builder.ts`), and code run for every square of the map makes no
-  new objects. A phone or tablet is given the `tablet` town in `src/config.ts`,
-  an older iPad the `light` one, and any that fails part way gets the next one
-  down when it tries again, and begins there from then on
-  (`src/core/careful.ts`). The simulator does not
+  new objects. Which of the four towns in
+  `QUALITY` a device begins with goes by its graphics chip and its memory
+  (`src/core/device.ts`), or on an iPad by the shape of its screen: only the
+  Pros with an M4 or better begin with more than `light`. Any that fails part way gets the next one down when it
+  tries again, and begins there from then on (`src/core/careful.ts`). Add
+  `?quality=high`, `tablet`, `light` or `least` to the address to try one. The simulator does not
   enforce the limit: measure there, but try it on a real one. What would do
   away with it is keeping only the part of town near the camera.
 
@@ -443,7 +457,9 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   camera is still, and not at all where no sea can be seen (`WATER.reflectEvery`,
   `reflectStillEvery`). **A game with moving boats will want the second lower.**
 - When frames still come slowly the picture is drawn at a smaller size, and put
-  back once they do not (`SHARPNESS`, `render/sharpness.ts`).
+  back once they do not (`SHARPNESS`, `render/sharpness.ts`). If the smallest is
+  slow too, reflections, grass and the shade in corners go, a step at a time
+  (`EASE`, `render/ease.ts`), and the next visit begins with less.
 - The smallest parts of buildings, the edges of windows and the faces of kerbs
   each stop at their own distance (`TRIM`).
 - The ground uses fewer posts wherever that moves it by less than a third of a

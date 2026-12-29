@@ -6,6 +6,8 @@ import europeUrl from "../assets/globe-europe.webp";
 import munsterUrl from "../assets/globe-munster.webp";
 import worldUrl from "../assets/globe-world.webp";
 import {ARRIVAL} from "../config";
+import {ProgressBar} from "../../../shared/progressBar";
+import {drawn} from "../core/breathe";
 import {t} from "../core/words";
 import {Globe} from "./globe";
 import type {FromGlobe, ToGlobe} from "./globe.worker";
@@ -32,8 +34,13 @@ function nearer(): string {
   }).join(" ");
 }
 
+// The Earth grows to many times the width of a phone. Anything that sticks out
+// past the edge, seen or not, has Android take the page to be that wide: it
+// said it was four times as wide as it was, and the town was then drawn
+// sixteen times too big. So it is cut off here.
 const CSS = `
 .k-arrival { position: absolute; inset: 0; z-index: 50; background: #000;
+  overflow: hidden; contain: strict;
   transition: opacity ${ARRIVAL.fadeOut}s ease-in-out; }
 .k-arrival canvas { width: 100%; height: 100%; }
 .k-arrival p { position: absolute; left: 0; right: 0; margin: 0;
@@ -47,6 +54,16 @@ const CSS = `
   transform ${ARRIVAL.still.dive}s ease-in, opacity ${ARRIVAL.still.dive}s ease-in; }
 .k-arrival .earth img { position: absolute; max-width: none;
   transform: translate(-50%, -50%); }
+/* Drawn on the way in by the browser and not by the page, so that it comes up
+   even if the page is too busy to do anything. */
+.k-arrival .wait { bottom: max(70px, calc(env(safe-area-inset-bottom) + 50px));
+  padding: 0 24px; font-size: 17px; font-weight: 500; opacity: 0;
+  animation: k-wait 1s ${ARRIVAL.slowAfter}s forwards; }
+.k-arrival .wait.now { animation-delay: 0s; }
+@keyframes k-wait { to { opacity: 1; } }
+.k-arrival .sharedbar { position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: max(104px, calc(env(safe-area-inset-bottom) + 84px)); }
+.k-arrival.landing .sharedbar, .k-arrival.landing .wait { opacity: 0; animation: none; }
 @keyframes k-nearer { ${nearer()} }
 .k-arrival.landing p { opacity: 0; }
 .k-arrival.gone { opacity: 0; pointer-events: none; }
@@ -76,10 +93,15 @@ export interface Arrival {
 const pause = (ms = 0): Promise<void> =>
   new Promise(done => setTimeout(done, ms));
 
-/** `simply` is for a phone or a tablet. The Earth takes hundreds of megabytes
+/** `simply` is for a phone or a tablet, or a computer that is short of room. The Earth takes hundreds of megabytes
  *  to fly down to, just when the town needs them, so there it is only a
  *  picture that slowly comes nearer. */
-export function arrive(host: HTMLElement, simply: boolean): Arrival {
+export function arrive(
+  host: HTMLElement,
+  simply: boolean,
+  /** The last try was too much, and there will be less of it this time. */
+  fell: boolean,
+): Arrival {
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -105,7 +127,26 @@ export function arrive(host: HTMLElement, simply: boolean): Arrival {
     return image;
   });
   earth.append(...images);
-  root.append(earth, words);
+  const wait = document.createElement("p");
+  wait.className = "wait";
+  wait.classList.toggle("now", fell);
+  wait.textContent = fell
+    ? t("Making it a bit simpler for this device…")
+    : t("It's a whole town, so this can take a minute…");
+  root.append(earth, words, wait);
+  // Only where there is no flight down to Kinsale to go by.
+  const bar = simply ? new ProgressBar({width: 200}) : null;
+  let shown = 0;
+  let making = 0;
+  let filling = 0;
+  if (bar) {
+    root.append(bar.root);
+    // The steps are few and long, so it creeps on through each of them.
+    filling = window.setInterval(() => {
+      shown += (making - shown) * 0.04;
+      bar.set(shown);
+    }, 100);
+  }
   host.appendChild(root);
 
   const [r, g, b] = ARRIVAL.grey.map(v => Math.round(v * 255));
@@ -203,6 +244,7 @@ export function arrive(host: HTMLElement, simply: boolean): Arrival {
   }
   window.addEventListener("resize", resize);
   const headFor = (goal: number): void => {
+    making = Math.max(making, goal);
     if (!still) {
       tell({say: "headFor", goal});
       globe?.headFor(goal);
@@ -218,14 +260,17 @@ export function arrive(host: HTMLElement, simply: boolean): Arrival {
       }
     },
     async step(upTo) {
+      // For seeing where the time goes, in a browser's own tools.
+      performance.mark(`kinsale ${upTo}`);
       headFor(upTo);
       globe?.frame(performance.now());
       if (globe?.ready) {
         real();
       }
-      await pause();
+      await drawn();
     },
     async land() {
+      clearInterval(filling);
       root.classList.add("landing");
       if (simply) {
         goGrey();

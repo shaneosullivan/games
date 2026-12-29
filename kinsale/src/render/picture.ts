@@ -45,6 +45,9 @@ export class Picture {
   private readonly shrink: Pass;
   private readonly spread: Pass;
   private readonly develop: Pass;
+  /** What can be done without: see render/ease.ts. */
+  private cloudShare = 1;
+  private cornersToo = true;
   private readonly eye = {
     depthMap: {value: null as THREE.Texture | null},
     unproject: {value: new THREE.Matrix4()},
@@ -436,11 +439,27 @@ export class Picture {
     );
   }
 
+  /** Before the next `resize`. */
+  ease(clouds: number, corners: boolean): void {
+    this.cloudShare = clouds;
+    this.cornersToo = corners;
+  }
+
+  /** Has the graphics card get ready to draw all this, which for a phone is
+   *  many seconds' work. Asked for beforehand it does it by itself, and the
+   *  page goes on; asked for in the middle of drawing, everything waits. */
+  async prepare(scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+    this.renderer.setRenderTarget(this.scene);
+    const ready = this.renderer.compileAsync(scene, camera);
+    this.renderer.setRenderTarget(null);
+    await ready;
+  }
+
   resize(width: number, height: number): void {
     const half = (n: number, by: number): number =>
       Math.max(1, Math.round(n * by));
     this.scene.setSize(width, height);
-    const c = this.quality.clouds;
+    const c = this.quality.clouds * this.cloudShare;
     this.cloudMap.setSize(half(width, c), half(height, c));
     for (const t of this.corners) {
       t.setSize(half(width, 0.5), half(height, 0.5));
@@ -468,14 +487,22 @@ export class Picture {
     const s = this.shade.material.uniforms;
     s.pixel.value.set(1 / a.width, 1 / a.height);
     s.zoom.value = camera.projectionMatrix.elements[0] / 2;
-    this.shade.draw(r, a);
-    const m = this.smooth.material.uniforms;
-    m.from.value = a.texture;
-    m.along.value.set(1 / a.width, 0);
-    this.smooth.draw(r, b);
-    m.from.value = b.texture;
-    m.along.value.set(0, 1 / a.height);
-    this.smooth.draw(r, a);
+    if (this.cornersToo) {
+      this.shade.draw(r, a);
+      const m = this.smooth.material.uniforms;
+      m.from.value = a.texture;
+      m.along.value.set(1 / a.width, 0);
+      this.smooth.draw(r, b);
+      m.from.value = b.texture;
+      m.along.value.set(0, 1 / a.height);
+      this.smooth.draw(r, a);
+    } else {
+      // Every one of them open to the sky.
+      r.setRenderTarget(a);
+      r.setClearColor(0xff0000, 1);
+      r.clear();
+      r.setClearColor(0x000000, 1);
+    }
 
     let from: THREE.WebGLRenderTarget = this.scene;
     for (const to of this.glare) {

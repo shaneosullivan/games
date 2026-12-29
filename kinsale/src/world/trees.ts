@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {breathe} from "../core/breathe";
 import {GREEN} from "../config";
 import {rng, vary} from "../render/builder";
 import {dress} from "../render/lit";
@@ -573,10 +574,10 @@ const CELL = 40;
 /** Squares the far trees are drawn in, metres. */
 const BLOCK = 500;
 
-export function buildTrees(
+export async function buildTrees(
   plants: ReadonlyArray<Plant>,
   renderer: THREE.WebGLRenderer,
-): Trees {
+): Promise<Trees> {
   const group = new THREE.Group();
   const picture = leafPicture();
   const from = {value: new THREE.Vector3(1e9, 0, 0)};
@@ -629,8 +630,10 @@ export function buildTrees(
   const farFrom = SHAPES.map((_, s) =>
     s === BUSH ? GREEN.flatBush : GREEN.flatTree,
   );
+  await breathe();
   const coarse = SHAPES.map((shape, s) => grow(shape, COARSE, 70 + s));
-  SHAPES.forEach((shape, s) => {
+  for (const [s, shape] of SHAPES.entries()) {
+    await breathe();
     // One mesh to a square of country, so that those behind the camera are
     // not drawn.
     const plainFrom = s === BUSH ? GREEN.plainBush : GREEN.plainTree;
@@ -658,6 +661,7 @@ export function buildTrees(
       blocks.set(key, list);
     });
     for (const mine of blocks.values()) {
+      await breathe();
       const [far, plain] = looks.map(
         l => new THREE.InstancedMesh(l.geometry, l.material, mine.length),
       );
@@ -696,8 +700,9 @@ export function buildTrees(
     fine.frustumCulled = false;
     group.add(fine);
     close.push(fine);
-  });
+  }
 
+  await breathe();
   // The pictures: all the kinds in a square go in the one mesh.
   const pictures = buildFarTrees(
     renderer,
@@ -716,6 +721,7 @@ export function buildTrees(
   });
   const flats: Array<{mesh: THREE.Mesh; sphere: THREE.Sphere}> = [];
   for (const mine of whole.values()) {
+    await breathe();
     const spots = new Float32Array(mine.length * 4);
     const looks = new Uint8Array(mine.length * 4);
     const box = new THREE.Box3();

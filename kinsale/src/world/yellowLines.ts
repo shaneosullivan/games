@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {breathe} from "../core/breathe";
 import {STREETS} from "../config";
 import {MeshBuilder, UP} from "../render/builder";
 import {SURFACE_GLSL, dress} from "../render/lit";
@@ -209,10 +210,10 @@ function eased(run: ReadonlyArray<Dot>): Array<Dot> {
   return out;
 }
 
-export function buildYellowLines<S extends Asked>(
+export async function buildYellowLines<S extends Asked>(
   kerbside: Kerbside<S>,
   stacks: Surfaces,
-): THREE.Object3D {
+): Promise<THREE.Object3D> {
   const {inset, ribbon, proud, shortest, step} = STREETS.yellow;
   const {measure, spot, lie} = kerbside;
   const b = new MeshBuilder({cell: 360, castShadow: false});
@@ -220,6 +221,7 @@ export function buildYellowLines<S extends Asked>(
   const linesAt = (p: Dot): number =>
     measure(p.x, p.z, spot) ? spot.lines : 0;
   for (const run of follow(kerbside)) {
+    await breathe();
     const line = eased(run);
     const strength = line.map(linesAt);
     if (line.length * step < shortest) {

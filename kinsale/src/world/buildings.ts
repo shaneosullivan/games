@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {breathe} from "../core/breathe";
 import {doorPaths} from "./paths";
 import {BUILD, ESTATE, PALETTE, Quality, TRIM} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
@@ -1145,11 +1146,11 @@ function pointIn(ring: Array<P>, x: number, z: number): boolean {
   return inside;
 }
 
-export function buildBuildings(
+export async function buildBuildings(
   map: MapData,
   streets: Streets,
   quality: Quality,
-): Buildings {
+): Promise<Buildings> {
   const b = new MeshBuilder({cell: 260, low: false});
   /** The small parts, kept apart so they can be left out from far away. */
   const fine = new MeshBuilder({cell: 80, roofs: false, low: false});
@@ -1262,6 +1263,7 @@ export function buildBuildings(
     .map((_, i) => i)
     .sort((p, q) => square[p] - square[q] || p - q);
   for (const i of order) {
+    await breathe();
     const ring = rings[i];
     if (!ring) {
       continue;

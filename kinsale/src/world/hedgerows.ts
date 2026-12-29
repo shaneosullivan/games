@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {breathe} from "../core/breathe";
 import {ROADS, ROADSIDE, WALK} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {LAYER} from "../render/surfaces";
@@ -293,14 +294,14 @@ export function hedgeSpots(
   );
 }
 
-export function buildHedgerows(
+export async function buildHedgerows(
   map: MapData,
   streets: Streets,
   b: MeshBuilder,
   hedges: Uint8Array,
   /** How many steps of the bank to draw as one. */
   together: number,
-): Hedgerows {
+): Promise<Hedgerows> {
   const R = ROADSIDE;
   const g = map.ground;
   const random = rng(7247);
@@ -316,6 +317,7 @@ export function buildHedgerows(
 
   let first = 0;
   for (const {at, lane} of roadsides(map)) {
+    await breathe();
     // Gates are cut out of it, so its own copy.
     run(at, Array.from(hedges.subarray(first, first + at.length)), lane);
     first += at.length;

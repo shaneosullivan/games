@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {breathe} from "../core/breathe";
 import {ringDistance} from "./ring";
 import {ROADS, STREETS} from "../config";
 import {MeshBuilder, UP} from "../render/builder";
@@ -102,12 +103,12 @@ const nowhere = (): Spot => ({
   brown: 0,
 });
 
-export function buildStreets(
+export async function buildStreets(
   map: MapData,
   smooth: Grid,
   stacks: Surfaces,
   cell: number = STREETS.cell,
-): Streets {
+): Promise<Streets> {
   const {roads, ground} = map;
   const bins = new Map<number, Array<Piece>>();
   const key = (i: number, j: number): number => (i + 2048) * 8192 + j + 2048;
@@ -121,6 +122,7 @@ export function buildStreets(
     if ((roads.meta.flags[i] & 1) === 1 || kind >= ROADS.gradeBelowKind) {
       continue;
     }
+    await breathe();
     // The road's own points, with extra ones wherever two are far apart.
     const line: Array<{x: number; z: number; y: number; pave: number}> = [];
     const start = roads.starts[i];
@@ -649,6 +651,7 @@ export function buildStreets(
     if (bi < 0 || bj < 0) {
       continue;
     }
+    await breathe();
     made.fill(-1);
     // Its corners belong to several triangles each, so it is not cut up.
     b.on(ground.x0 + bi * PER * s, ground.z0 + bj * PER * s);
@@ -714,7 +717,9 @@ export function buildStreets(
   }
 
   const group = new THREE.Group();
+  await breathe();
   group.add(b.tiles(streetMaterial(stacks)));
+  await breathe();
 
   /** The height of a corner of the sheet, by its place in it. */
   const corners = new Map<number, number>();
@@ -742,7 +747,7 @@ export function buildStreets(
     return Number.isNaN(y) ? (at(x, z)?.y ?? heightAt(ground, x, z)) : y;
   };
   group.add(
-    buildYellowLines(
+    await buildYellowLines(
       {
         measure,
         spot: nowhere(),

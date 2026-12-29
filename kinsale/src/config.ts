@@ -61,6 +61,10 @@ export const ARRIVAL = {
   settled: 9,
   /** Seconds for the grey to clear, and for a picture to come up. */
   fadeOut: 1.1,
+  /** The longest to wait for the graphics card to get ready, seconds. */
+  prepare: 25,
+  /** Seconds before it says that this will take a while. */
+  slowAfter: 12,
   fadeIn: 0.6,
   /** The longest the town waits for the cloud, seconds, if a browser stops
    *  drawing it. */
@@ -182,9 +186,9 @@ export const LIGHT = {
   cornerDark: 1.15,
 };
 
-/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what an
- *  iPad or a phone is given; "light" is for an older iPad, or for one of
- *  those that ran out of memory with that; and "least" for when even that was
+/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what a
+ *  good phone or one of the newest iPad Pros is given; "light" is for cheaper
+ *  phones, every other iPad, and any that ran out of memory with that; and "least" for when even that was
  *  too much: see core/careful.ts.
  *
  *  `ground` is the width of the painted ground, pixels. 8192 over 5.3 km is
@@ -282,6 +286,30 @@ export const QUALITY = {
 };
 export type Quality = (typeof QUALITY)["high"];
 
+/** What is remembered about a device: see core/careful.ts. */
+export const CAREFUL = {
+  /** Days that it is remembered for that it was slow. */
+  slowFor: 14,
+  /** Seconds of building after which somebody who leaves has given up on it,
+   *  and it counts as too much. */
+  givenUp: 60,
+};
+
+/** What is given up on a device that is slow even with the picture at its
+ *  smallest, a step at a time: see render/ease.ts. The reflection goes first,
+ *  as it is the scene drawn a second time and the ripples hide an old one; the
+ *  shading in corners is a fixed price for every dot on the screen. */
+export const EASE = [
+  {reflect: 3, grass: 0.5, corners: true, clouds: 0.75, size: 1},
+  {reflect: 5, grass: 0.25, corners: false, clouds: 0.6, size: 1},
+  {reflect: 8, grass: 0, corners: false, clouds: 0.5, size: 0.75},
+];
+
+/** How the building of the town is broken up, milliseconds: how long it goes
+ *  on before the screen is drawn, and how long it waits for that in a page
+ *  that is put away. Shorter is smoother to look at, and takes longer. */
+export const PACE = {slice: 90, noFrame: 200};
+
 /** Drawing the picture smaller when frames come slowly: render/sharpness.ts.
  *  Times are milliseconds a frame for the first two, and then seconds. */
 export const SHARPNESS = {
@@ -293,6 +321,10 @@ export const SHARPNESS = {
   /** Quicker than this and it may go back up: 54 a second, near enough all
    *  that most screens will show. */
   quick: 18.5,
+  /** Slower than this with the picture at its smallest, and other things have
+   *  to go: 26 a second. Not as few as 30, which is all some will show when
+   *  they are saving their battery. */
+  poor: 38,
   /** Going all the way down must bring a frame to this share of what it was,
    *  or it was not worth it. */
   worthIt: 0.92,
@@ -822,6 +854,68 @@ export const DUGGAN = {
     rail: 0xd9d3bb,
     steel: 0x9aa0a3,
     yellow: 0xd9a93a,
+  },
+};
+
+/** The bridges over the River Stick, on the R600 north-east of the town
+ *  (world/roads.ts). Off the satellite picture and Street View: the road
+ *  crosses twice on a bank barely over the tide, level, with a steel crash
+ *  barrier each side and grass and scrub down to the mud. No hump, and nothing
+ *  of stone but one pillar. */
+export const STICK = {
+  /** The bridges built like that, by where they start: x and z, then x and z.
+   *  Eastern Bridge, the one up by Ringnanean Wood, and the footbridge beside
+   *  that. */
+  low: [
+    [1950, -1350, 1980, -1310],
+    [2315, -1815, 2355, -1755],
+    [2335, -1705, 2355, -1690],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** The old Eastern Bridge beside the new one, given up and grown over. */
+  old: [1795, -1325, 1815, -1305] as const,
+  /** The least the deck is over the tide, metres. */
+  clear: 2.4,
+  /** The slab and its edge, seen from the water. */
+  depth: 0.8,
+  /** A wall at each end, down into the mud. */
+  bed: -3,
+  /** The crash barrier: posts so far apart and so tall, and two rails, each
+   *  from and to a height over the road. */
+  barrier: {
+    every: 2,
+    post: 0.12,
+    tall: 1.1,
+    rails: [
+      [0.45, 0.76],
+      [0.98, 1.1],
+    ] as ReadonlyArray<readonly [number, number]>,
+    out: 0.35,
+  },
+  /** The footbridge's handrail: posts, and a top rail and a middle one. */
+  handrail: {every: 1.6, post: 0.07, tall: 1.1, mid: 0.55, bar: 0.06},
+  /** The old one's low rubble wall each side, and what is growing on it. */
+  parapet: {tall: 0.6, thick: 0.4},
+  /** The pillar of rough stone at the north end of Eastern Bridge, on the
+   *  side of the old one, with a round bronze plaque at each end of the face to the
+   *  road: middle, which way it runs, length, thickness, height over the road,
+   *  and the plaques' radius and height. */
+  pillar: {
+    at: [1964.6, -1342.8] as const,
+    along: [-0.378, 0.925] as const,
+    long: 4.2,
+    thick: 0.8,
+    tall: 1.6,
+    plaque: 0.42,
+    plaqueAt: 0.85,
+  },
+  /** Along the creek there is no quay wall: x and z, then x and z. */
+  shore: [1600, -2200, 2700, -1000] as const,
+  colors: {
+    concrete: 0xa4a29a,
+    steel: 0xa9b0b2,
+    rubble: 0x7b766b,
+    moss: 0x6f7a45,
+    bronze: 0x4a4334,
   },
 };
 

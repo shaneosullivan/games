@@ -1272,6 +1272,10 @@ const REPLACED = new Set([
   // Sandycove: the slip, which is built in src/world/sandycove.ts, and two
   // car parks, which are one bit of tarmac from the meadow to the wall.
   294687901, 294687902, 294687903,
+  // Tennis courts on the map with nothing but grass where they are drawn: one
+  // in the field below the farm north of town, one in a garden off the road
+  // east of it. Painted, they were bright blue squares in the green.
+  721957833, 518236459,
 ]);
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];

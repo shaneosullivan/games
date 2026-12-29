@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import {ROADS} from "../config";
+import {breathe} from "../core/breathe";
+import {ROADS, STICK} from "../config";
 import {MeshBuilder, Paint} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -16,11 +17,11 @@ import {Streets} from "./streets";
  *
  * `smooth` is the height each road was levelled to (world/grading.ts).
  */
-export function buildRoads(
+export async function buildRoads(
   map: MapData,
   smooth: Grid,
   streets: Streets,
-): THREE.Group {
+): Promise<THREE.Group> {
   const b = new MeshBuilder({cell: 450, castShadow: false});
   b.bare(0.4);
   const {roads, ground} = map;
@@ -31,14 +32,27 @@ export function buildRoads(
     if (isDuggan(map, i)) {
       continue;
     }
+    await breathe();
     const kind = roads.meta.kind[i];
     const bridge = (roads.meta.flags[i] & 1) === 1;
     const causeway = (roads.meta.flags[i] & 4) === 4;
+    const sx = roads.coords[roads.starts[i] * 2];
+    const sz = roads.coords[roads.starts[i] * 2 + 1];
+    const within = ([x0, z0, x1, z1]: readonly [
+      number,
+      number,
+      number,
+      number,
+    ]): boolean => sx > x0 && sx < x1 && sz > z0 && sz < z1;
+    const low = bridge ? STICK.low.findIndex(within) : -1;
+    const old = bridge && within(STICK.old);
     const half = ROADS.widths[kind] / 2;
-    const color = new Paint(
-      ROADS.colors[kind],
-      bridge ? LAYER.tarmac : kind === 7 ? LAYER.flags : LAYER.gravel,
-    );
+    const color = old
+      ? new Paint(STICK.colors.moss, LAYER.grass)
+      : new Paint(
+          ROADS.colors[kind],
+          bridge ? LAYER.tarmac : kind === 7 ? LAYER.flags : LAYER.gravel,
+        );
     const lift = ROADS.lift + (7 - kind) * ROADS.liftStep;
     const graded = kind < ROADS.gradeBelowKind;
 
@@ -82,6 +96,11 @@ export function buildRoads(
     );
     const deck = (d: number): number => {
       const t = d / run;
+      if (low >= 0 || old) {
+        // Straight from one bank to the other, as the road is either side.
+        const a = Math.max(y0, STICK.clear);
+        return a + (Math.max(y1, STICK.clear) - a) * t;
+      }
       if (causeway) {
         const {clear, taper} = ROADS.causeway;
         const on = Math.min(1, Math.min(d, run - d) / taper);
@@ -189,6 +208,13 @@ export function buildRoads(
     }
     if (causeway) {
       buildCauseway(b, left, right);
+    } else if (old) {
+      buildOldSides(b, left, right);
+    } else if (low >= 0) {
+      buildLowSides(b, left, right, kind >= ROADS.gradeBelowKind);
+      if (low === 0) {
+        buildPillar(b, centre[0].y);
+      }
     } else if (bridge) {
       buildBridgeSides(b, left, right, color);
     }
@@ -431,6 +457,270 @@ function buildBridgeSides(
         1.6,
         left[k].y - depth + 8,
         concrete,
+      );
+    }
+  }
+}
+
+/** A bridge low over the creek: its slab, a wall at each end down into the
+ *  mud, and a crash barrier along each side, or a handrail if it is only for
+ *  walking. */
+function buildLowSides(
+  b: MeshBuilder,
+  left: Array<THREE.Vector3>,
+  right: Array<THREE.Vector3>,
+  footbridge: boolean,
+): void {
+  const {depth, bed, barrier, handrail, colors} = STICK;
+  const concrete = new Paint(colors.concrete, LAYER.concrete);
+  const steel = new Paint(colors.steel, LAYER.plain);
+  slabUnder(b, left, right, depth, bed, concrete);
+  for (const [side, sign] of [
+    [left, 1],
+    [right, -1],
+  ] as Array<[Array<THREE.Vector3>, number]>) {
+    alongSide(side, sign, (p, q, n, len) => {
+      if (footbridge) {
+        const {every, post, tall, mid, bar} = handrail;
+        posts(b, p, q, n, len, every, post, tall, -post, steel);
+        for (const y of [mid, tall]) {
+          rail(b, p, q, n, -post / 2, y - bar, y, steel);
+        }
+        return;
+      }
+      const {every, post, tall, rails, out} = barrier;
+      // Set in from the edge, with the rails on the road side of the posts.
+      posts(b, p, q, n, len, every, post, tall, -out, steel);
+      for (const [y0, y1] of rails) {
+        rail(b, p, q, n, -out - post, y0, y1, steel);
+      }
+    });
+  }
+}
+
+/** The old Eastern Bridge: grass over the deck, and a low wall of rubble along
+ *  each side with weeds along the top. */
+function buildOldSides(
+  b: MeshBuilder,
+  left: Array<THREE.Vector3>,
+  right: Array<THREE.Vector3>,
+): void {
+  const {depth, bed, parapet, colors} = STICK;
+  const rubble = new Paint(colors.rubble, LAYER.stacked);
+  const moss = new Paint(colors.moss, LAYER.grass);
+  slabUnder(b, left, right, depth, bed, rubble);
+  for (const [side, sign] of [
+    [left, 1],
+    [right, -1],
+  ] as Array<[Array<THREE.Vector3>, number]>) {
+    alongSide(side, sign, (p, q, n) => {
+      const at = (v: THREE.Vector3, out: number, dy: number): THREE.Vector3 =>
+        new THREE.Vector3(v.x + n.x * out, v.y + dy, v.z + n.z * out);
+      const t = parapet.thick;
+      const h = parapet.tall;
+      b.quad(
+        at(p, -t, 0),
+        at(q, -t, 0),
+        at(q, -t, h),
+        at(p, -t, h),
+        {x: -n.x, y: 0, z: -n.z},
+        rubble,
+      );
+      b.quad(
+        at(p, 0, -depth),
+        at(q, 0, -depth),
+        at(q, 0, h),
+        at(p, 0, h),
+        n,
+        rubble,
+      );
+      b.quad(
+        at(p, -t, h),
+        at(q, -t, h),
+        at(q, 0, h),
+        at(p, 0, h),
+        {x: 0, y: 1, z: 0},
+        moss,
+      );
+    });
+  }
+}
+
+/** Calls `piece` for each stretch of one side of a deck, with the way out from
+ *  the deck at it. */
+function alongSide(
+  side: ReadonlyArray<THREE.Vector3>,
+  sign: number,
+  piece: (
+    p: THREE.Vector3,
+    q: THREE.Vector3,
+    n: {x: number; y: number; z: number},
+    len: number,
+  ) => void,
+): void {
+  for (let k = 0; k + 1 < side.length; k++) {
+    const p = side[k];
+    const q = side[k + 1];
+    const len = Math.hypot(q.x - p.x, q.z - p.z);
+    if (len < 0.01) {
+      continue;
+    }
+    piece(
+      p,
+      q,
+      {x: (-(q.z - p.z) / len) * sign, y: 0, z: ((q.x - p.x) / len) * sign},
+      len,
+    );
+  }
+}
+
+/** A low bridge's edges, underside, and the wall each end stands on. */
+function slabUnder(
+  b: MeshBuilder,
+  left: ReadonlyArray<THREE.Vector3>,
+  right: ReadonlyArray<THREE.Vector3>,
+  depth: number,
+  bed: number,
+  color: THREE.Color,
+): void {
+  const down = (v: THREE.Vector3, to: number): THREE.Vector3 =>
+    new THREE.Vector3(v.x, to, v.z);
+  for (const [side, sign] of [
+    [left, 1],
+    [right, -1],
+  ] as Array<[ReadonlyArray<THREE.Vector3>, number]>) {
+    alongSide(side, sign, (p, q, n) => {
+      b.quad(down(p, p.y - depth), down(q, q.y - depth), q, p, n, color);
+    });
+  }
+  for (let k = 0; k + 1 < left.length; k++) {
+    b.quad(
+      down(left[k], left[k].y - depth),
+      down(left[k + 1], left[k + 1].y - depth),
+      down(right[k + 1], right[k + 1].y - depth),
+      down(right[k], right[k].y - depth),
+      {x: 0, y: -1, z: 0},
+      color,
+    );
+  }
+  // Each end: a wall across, facing out over the water.
+  const last = left.length - 1;
+  for (const [l, r, toward] of [
+    [left[0], right[0], left[1]],
+    [left[last], right[last], left[last - 1]],
+  ] as const) {
+    const dx = l.x - toward.x;
+    const dz = l.z - toward.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const n = {x: -dx / len, y: 0, z: -dz / len};
+    b.quad(
+      down(l, bed),
+      down(r, bed),
+      down(r, r.y - depth),
+      down(l, l.y - depth),
+      n,
+      color,
+    );
+  }
+}
+
+/** Posts along a stretch, set `out` from its edge (less than nothing is in
+ *  over the deck). */
+function posts(
+  b: MeshBuilder,
+  p: THREE.Vector3,
+  q: THREE.Vector3,
+  n: {x: number; z: number},
+  len: number,
+  every: number,
+  size: number,
+  tall: number,
+  out: number,
+  color: THREE.Color,
+): void {
+  const count = Math.max(1, Math.round(len / every));
+  for (let s = 0; s < count; s++) {
+    const t = (s + 0.5) / count;
+    b.box(
+      p.x + (q.x - p.x) * t + n.x * out,
+      p.y + (q.y - p.y) * t - 0.05,
+      p.z + (q.z - p.z) * t + n.z * out,
+      (q.x - p.x) / len,
+      (q.z - p.z) / len,
+      size,
+      size,
+      tall + 0.05,
+      color,
+    );
+  }
+}
+
+/** A rail along a stretch, from one height to another over the deck, seen
+ *  from both sides. */
+function rail(
+  b: MeshBuilder,
+  p: THREE.Vector3,
+  q: THREE.Vector3,
+  n: {x: number; z: number},
+  out: number,
+  y0: number,
+  y1: number,
+  color: THREE.Color,
+): void {
+  const at = (v: THREE.Vector3, y: number): THREE.Vector3 =>
+    new THREE.Vector3(v.x + n.x * out, v.y + y, v.z + n.z * out);
+  const face = {x: n.x, y: 0, z: n.z};
+  const back = {x: -n.x, y: 0, z: -n.z};
+  b.quad(at(p, y0), at(q, y0), at(q, y1), at(p, y1), face, color);
+  b.quad(at(q, y0), at(p, y0), at(p, y1), at(q, y1), back, color);
+}
+
+/** The pillar of rubble at the end of Eastern Bridge, with its two plaques on
+ *  the side to the road. `road` is the height of the road beside it. */
+function buildPillar(b: MeshBuilder, road: number): void {
+  const {at, along, long, thick, tall, plaque, plaqueAt} = STICK.pillar;
+  const rubble = new Paint(STICK.colors.rubble, LAYER.stacked);
+  const bronze = new Paint(STICK.colors.bronze, LAYER.plain);
+  b.box(
+    at[0],
+    road - 1,
+    at[1],
+    along[0],
+    along[1],
+    long,
+    thick,
+    tall + 1,
+    rubble,
+  );
+  // The face to the road, which is to the east of it.
+  const n = {x: along[1], y: 0, z: -along[0]};
+  const corner = (l: number, w: number): {x: number; z: number} => ({
+    x: at[0] + along[0] * (long / 2) * l + n.x * (thick / 2) * w,
+    z: at[1] + along[1] * (long / 2) * l + n.z * (thick / 2) * w,
+  });
+  solids.add(
+    [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)],
+    road + tall,
+    tall + 1,
+  );
+  const face = thick / 2 + 0.02;
+  for (const end of [-1, 1]) {
+    const cx = at[0] + along[0] * end * long * 0.27 + n.x * face;
+    const cz = at[1] + along[1] * end * long * 0.27 + n.z * face;
+    const cy = road + plaqueAt;
+    const ring = (a: number): THREE.Vector3 =>
+      new THREE.Vector3(
+        cx + along[0] * Math.cos(a) * plaque,
+        cy + Math.sin(a) * plaque,
+        cz + along[1] * Math.cos(a) * plaque,
+      );
+    for (let s = 0; s < 16; s++) {
+      b.tri(
+        new THREE.Vector3(cx, cy, cz),
+        ring((s / 16) * Math.PI * 2),
+        ring(((s + 1) / 16) * Math.PI * 2),
+        n,
+        bronze,
       );
     }
   }

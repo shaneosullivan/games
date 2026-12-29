@@ -1,6 +1,6 @@
 import {audit} from "./audit";
 import * as THREE from "three";
-import {arrive} from "./arrival/arrival";
+import {type Arrival, arrive} from "./arrival/arrival";
 import townUrl from "./assets/kinsale-town.bin";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
@@ -20,7 +20,9 @@ import {
   WATER,
 } from "./config";
 import {noBubble} from "./core/noBubble";
-import {isTablet, levelToTry, tooMuch, trying} from "./core/careful";
+import {breathe} from "./core/breathe";
+import {levelToTry, tooMuch, tooSlow, trying} from "./core/careful";
+import {LEVELS, askedFor, firstLevel, lookAtDevice} from "./core/device";
 import {FlyCamera} from "./core/flyCamera";
 import {ForceField} from "./world/forceField";
 import {Sound} from "./core/sound";
@@ -40,6 +42,7 @@ import {Skid} from "./play/skid";
 import type {Loose} from "./play/skid";
 import {Beacon} from "./play/beacon";
 import {Spray} from "./play/spray";
+import {Ease} from "./render/ease";
 import {Picture} from "./render/picture";
 import {Sharpness} from "./render/sharpness";
 import {Sun} from "./render/sun";
@@ -49,6 +52,7 @@ import {buildHud} from "./ui/hud";
 import {MiniMap} from "./ui/miniMap";
 import {buildRace} from "./ui/race";
 import {buildRiding} from "./ui/riding";
+import {sayTrouble} from "./ui/trouble";
 import {buildBuildings} from "./world/buildings";
 import {buildFarmGate} from "./world/farmGate";
 import {buildFriaryChurch} from "./world/friaryChurch";
@@ -142,21 +146,73 @@ async function start(): Promise<void> {
   noBubble();
 
   // What the device can be asked for.
-  const tablet = isTablet();
-  const level = tablet ? levelToTry() : 0;
-  const quality: Quality = tablet
-    ? [QUALITY.tablet, QUALITY.light, QUALITY.least][level]
-    : QUALITY.high;
-  const standing = tablet ? trying(level) : () => {};
+  const device = lookAtDevice();
+  if (!device) {
+    sayTrouble("cannot");
+    return;
+  }
+  const asked = askedFor();
+  const tried = levelToTry(firstLevel(device));
+  const level = asked ?? tried.level;
+  const quality: Quality = QUALITY[LEVELS[level]];
 
-  const arrival = arrive(app, tablet);
+  const arrival = arrive(app, device.touch || level > 0, tried.fell);
   const DONE = ARRIVAL.done;
-  const packed = await fetchTown(townUrl, bytes =>
-    arrival.headFor(DONE.fetched * Math.min(1, bytes / ARRIVAL.bytes)),
-  );
+  let packed: ArrayBuffer;
+  try {
+    packed = await fetchTown(townUrl, bytes =>
+      arrival.headFor(DONE.fetched * Math.min(1, bytes / ARRIVAL.bytes)),
+    );
+  } catch (e) {
+    console.error(e);
+    sayTrouble("download");
+    return;
+  }
 
   await arrival.open();
+  // From here on it may be more than the device can hold. If it was asked for
+  // by name, though, that says nothing about what it should be given.
+  const standing = asked === null ? trying(level) : () => {};
+  /** It is more than the device can hold: again with less, if there is any
+   *  less, or say so. */
+  let given = false;
+  const giveWay = (): void => {
+    given = true;
+    if (asked === null && tooMuch(level)) {
+      location.reload();
+    } else {
+      sayTrouble("stopped");
+    }
+  };
+  try {
+    await build(app, arrival, packed, quality, level, standing, giveWay);
+  } catch (e) {
+    if (given) {
+      // Already seen to: this is only what was going on at the time.
+      return;
+    }
+    console.error(e);
+    standing();
+    // Running out is one thing. Anything else is a mistake of ours, and no
+    // reason to give this device less for ever after.
+    if (e instanceof RangeError && /alloc|memory|length/i.test(e.message)) {
+      giveWay();
+    } else {
+      sayTrouble("other");
+    }
+  }
+}
 
+async function build(
+  app: HTMLElement,
+  arrival: Arrival,
+  packed: ArrayBuffer,
+  quality: Quality,
+  level: number,
+  standing: () => void,
+  giveWay: () => void,
+): Promise<void> {
+  const DONE = ARRIVAL.done;
   // No smoothing of edges here: that is done in render/picture.ts, on the
   // picture before it is fitted to the screen.
   const renderer = new THREE.WebGLRenderer({
@@ -165,6 +221,8 @@ async function start(): Promise<void> {
   });
   app.appendChild(renderer.domElement);
   renderer.info.autoReset = false;
+  // Asking whether each of them was right means waiting for it.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   // A tablet may take the graphics card back while the game is put away. The
   // town is not kept in memory once it is on the card (see `onCard` in
   // render/builder.ts), so there is nothing to put back: build it again.
@@ -173,15 +231,23 @@ async function start(): Promise<void> {
   const began = performance.now();
   let steady = false;
   renderer.domElement.addEventListener("webglcontextlost", () => {
-    // Taken back while the town was still going up: it was too much. Once
-    // more, with less, if there is any less.
-    if (tablet && !steady && tooMuch(level)) {
-      location.reload();
+    if (!steady) {
+      // Taken back while the town was still going up.
+      giveWay();
+      return;
     }
+    // Otherwise it mostly comes back by itself.
+    setTimeout(() => {
+      if (renderer.getContext().isContextLost()) {
+        sayTrouble("stopped");
+      }
+    }, 4000);
   });
   renderer.domElement.addEventListener("webglcontextrestored", () => {
     if (performance.now() - began > 60000) {
       location.reload();
+    } else if (steady) {
+      sayTrouble("stopped");
     }
   });
 
@@ -207,9 +273,9 @@ async function start(): Promise<void> {
   buildFor(renderer);
   letterAt(quality.lettering);
   potsWith(quality.pots);
-  const {map, land, hedges} = readTown(packed);
+  const {map, land, hedges} = await readTown(packed);
   const {roads: roadHeights, field} = land;
-  const shore = standShore(map.ground, land.pieces);
+  const shore = await standShore(map.ground, land.pieces);
   lowWalls.ground = (x, z) => heightAt(map.ground, x, z);
   thinEdge(shore.edge, quality.edge);
   await arrival.step(DONE.painted);
@@ -223,13 +289,13 @@ async function start(): Promise<void> {
   scene.environment = skyLight(renderer, sky);
 
   await arrival.step(DONE.streets);
-  const streets = buildStreets(map, roadHeights, stacks, quality.road);
+  const streets = await buildStreets(map, roadHeights, stacks, quality.road);
   digCourt(map.ground, streets.mask);
   clearDuggan(map, streets);
   sendNumbers(streets.mask);
   sendNumbers(shore.edge);
   await arrival.step(DONE.ground);
-  const terrain = buildTerrain(
+  const terrain = await buildTerrain(
     map,
     stacks,
     streets.mask,
@@ -239,11 +305,12 @@ async function start(): Promise<void> {
   );
   const kerbs = streets.kerbs.tiles(townMaterial());
   await arrival.step(DONE.buildings);
-  const buildings = buildBuildings(map, streets, quality);
+  const buildings = await buildBuildings(map, streets, quality);
   await arrival.step(DONE.trees);
-  const roads = buildRoads(map, roadHeights, streets);
+  const roads = await buildRoads(map, roadHeights, streets);
+  await breathe();
   const duggan = buildDugganBridge(map, streets);
-  const greenery = buildGreenery(
+  const greenery = await buildGreenery(
     map,
     streets,
     shore,
@@ -253,29 +320,53 @@ async function start(): Promise<void> {
   );
   await arrival.step(DONE.places);
   const harbour = buildHarbour(map);
+  await breathe();
   const parking = buildParking(map, streets);
+  await breathe();
   const hopper = buildHopper(streets);
+  await breathe();
   const harbourOffice = buildHarbourOffice(streets);
+  await breathe();
   const touristOffice = buildTouristOffice(streets);
+  await breathe();
   const greyhound = buildGreyhound(streets);
+  await breathe();
   const milkMarket = buildMilkMarket(streets);
+  await breathe();
   const chairmansLane = buildChairmansLane(streets);
+  await breathe();
   const scilly = buildScilly(streets);
+  await breathe();
   const spaniard = buildSpaniard(streets);
+  await breathe();
   const manFriday = buildManFriday(streets);
+  await breathe();
   const emmetPlace = buildEmmetPlace(streets);
+  await breathe();
   const creekHead = buildCreekHead(streets);
+  await breathe();
   const dockBar = buildDockBar(streets);
+  await breathe();
   const dockBeach = buildDockBeach(streets);
+  await breathe();
   const havenHill = buildHavenHill(streets);
+  await breathe();
   const tennisClub = buildTennisClub(streets);
+  await breathe();
   const stables = buildStables(streets);
+  await breathe();
   const maddenPark = buildMaddenPark(streets);
+  await breathe();
   const whiteHouseYard = buildWhiteHouseYard(streets);
+  await breathe();
   const temperance = buildTemperance(streets);
+  await breathe();
   const commercialHall = buildCommercialHall(streets);
+  await breathe();
   const perryville = buildPerryville(streets);
+  await breathe();
   const blueHaven = buildBlueHaven(streets);
+  await breathe();
   const lettered = [
     ...buildings.signs,
     ...hopper.signs,
@@ -297,33 +388,33 @@ async function start(): Promise<void> {
     ...maddenPark.signs,
   ];
   await arrival.step(DONE.landmarks);
-  scene.add(
+  for (const part of [
     terrain.group,
     streets.group,
     kerbs,
     buildings.mesh,
     buildings.fine,
     buildings.edges,
-    buildSigns(lettered, anisotropy),
-    buildLandmarks(map),
+    () => buildSigns(lettered, anisotropy),
+    () => buildLandmarks(map),
     roads,
     duggan.group,
     duggan.fine,
     greenery.group,
-    buildStreet(map, streets),
-    shore.build(),
-    buildScillyWalk(map, streets, shore),
-    buildSteps(map, streets),
+    () => buildStreet(map, streets),
+    () => shore.build(),
+    () => buildScillyWalk(map, streets, shore),
+    () => buildSteps(map, streets),
     // Letters on a step are small, and there is only this one of them.
-    buildStonySteps(map, streets, Math.max(0.5, quality.lettering)),
-    buildGlenHouse(map, streets),
-    buildFrontGardens(streets),
-    buildFarmGate(map, streets),
-    buildFriaryCourt(map, streets),
-    buildFriaryChurch(streets),
-    buildParishChurch(streets),
-    buildMultose(streets),
-    buildCourthouse(streets),
+    () => buildStonySteps(map, streets, Math.max(0.5, quality.lettering)),
+    () => buildGlenHouse(map, streets),
+    () => buildFrontGardens(streets),
+    () => buildFarmGate(map, streets),
+    () => buildFriaryCourt(map, streets),
+    () => buildFriaryChurch(streets),
+    () => buildParishChurch(streets),
+    () => buildMultose(streets),
+    () => buildCourthouse(streets),
     hopper.group,
     harbourOffice.group,
     touristOffice.group,
@@ -338,7 +429,7 @@ async function start(): Promise<void> {
     dockBar.group,
     dockBeach,
     havenHill,
-    buildRingrone(streets),
+    () => buildRingrone(streets),
     stables.group,
     tennisClub,
     whiteHouseYard.group,
@@ -347,23 +438,26 @@ async function start(): Promise<void> {
     perryville.group,
     blueHaven.group,
     maddenPark.group,
-    buildDesmondCastle(streets),
-    buildMethodist(streets),
-    buildMunicipalHall(streets),
-    buildBowlingGreen(streets),
-    buildConvent(streets),
-    buildLongQuayHouse(streets),
-    buildRobinRise(streets),
-    buildRathbeg(streets),
-    buildSandycove(streets),
-    buildPonds(map),
+    () => buildDesmondCastle(streets),
+    () => buildMethodist(streets),
+    () => buildMunicipalHall(streets),
+    () => buildBowlingGreen(streets),
+    () => buildConvent(streets),
+    () => buildLongQuayHouse(streets),
+    () => buildRobinRise(streets),
+    () => buildRathbeg(streets),
+    () => buildSandycove(streets),
+    () => buildPonds(map),
     harbour.group,
     parking,
-    buildSports(map, field),
-    buildSchoolRoofs(buildings.index),
-    buildSchoolGrounds(map, buildings.index),
-    buildGaaGrounds(map),
-  );
+    () => buildSports(map, field),
+    () => buildSchoolRoofs(buildings.index),
+    () => buildSchoolGrounds(map, buildings.index),
+    () => buildGaaGrounds(map),
+  ]) {
+    scene.add(typeof part === "function" ? part() : part);
+    await breathe();
+  }
   forgetSpares();
   await arrival.step(DONE.water);
   // Drawn, but not drawn again in the water: see UNREFLECTED.
@@ -587,19 +681,34 @@ async function start(): Promise<void> {
       keepLook(look);
     },
   });
+  let eased = 1;
   const fit = (share: number): void => {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    picture.resize(Math.round(size.x * share), Math.round(size.y * share));
+    const all = share * eased;
+    picture.resize(Math.round(size.x * all), Math.round(size.y * all));
   };
-  const sharpness = new Sharpness(fit);
+  const ease = new Ease(
+    less => {
+      water.ease(less.reflect);
+      grass.thin(less.grass);
+      picture.ease(less.clouds, less.corners);
+      eased = less.size;
+      fit(sharpness.share);
+    },
+    () => tooSlow(level),
+  );
+  const sharpness: Sharpness = new Sharpness(fit, () => ease.more());
 
   const resize = (): void => {
     renderer.setPixelRatio(
       Math.min(window.devicePixelRatio, quality.pixelRatio),
     );
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    // Not the window's own width, which on Android is of the whole page and
+    // of anything that sticks out of it.
+    const {clientWidth: wide, clientHeight: tall} = app;
+    renderer.setSize(wide, tall);
     fit(sharpness.share);
-    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.aspect = wide / Math.max(1, tall);
     camera.updateProjectionMatrix();
   };
   window.addEventListener("resize", resize);
@@ -704,6 +813,11 @@ async function start(): Promise<void> {
   // Asking for a dot of it back waits until the card is really done, or the
   // way through the cloud would stick while it caught up.
   await arrival.step(DONE.drawn);
+  // Not for ever: some never say that they are ready.
+  await Promise.race([
+    picture.prepare(scene, camera),
+    new Promise(done => setTimeout(done, ARRIVAL.prepare * 1000)),
+  ]);
   draw(0);
   if (!arrival.still) {
     flyer.comeIn(new THREE.Vector3(...firstAt), ARRIVAL.swoop);
@@ -759,6 +873,8 @@ async function start(): Promise<void> {
         air,
         picture,
         sharpness,
+        ease,
+        level,
         water,
         terrain,
       },

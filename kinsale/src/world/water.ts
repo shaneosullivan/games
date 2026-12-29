@@ -9,6 +9,8 @@ export interface Sea {
   mesh: THREE.Mesh;
   /** Draws the scene upside down into what the sea shows. Call it before the
    *  scene itself is drawn. */
+  /** Draw the reflection this many times less often. */
+  ease(times: number): void;
   reflect(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
@@ -288,6 +290,7 @@ export function buildWater(
   };
 
   let since = Infinity;
+  let rarely = 1;
   const lastAt = new THREE.Vector3(1e9, 0, 0);
   const lastTurn = new THREE.Quaternion();
   const mirror = new THREE.PerspectiveCamera();
@@ -315,6 +318,9 @@ export function buildWater(
   );
   return {
     mesh,
+    ease(times) {
+      rarely = times;
+    },
     reflect(renderer, scene, camera) {
       bent.visible = splash.value.z < CANNON.hollow.lasts;
       camera.updateMatrixWorld();
@@ -322,7 +328,8 @@ export function buildWater(
       const jumped = camera.position.distanceTo(lastAt) > WATER.reflectJump;
       const still =
         camera.position.equals(lastAt) && camera.quaternion.equals(lastTurn);
-      const every = still ? WATER.reflectStillEvery : WATER.reflectEvery;
+      const every =
+        rarely * (still ? WATER.reflectStillEvery : WATER.reflectEvery);
       if (!jumped && (!seen || since < every)) {
         return;
       }

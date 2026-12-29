@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {breathe} from "../core/breathe";
 import {waysIn} from "./paths";
 import {GROUND, PATHS, Quality, SCILLY, TENNIS_CLUB} from "../config";
 import {onCard, rng, sendPicture, sendToCard} from "../render/builder";
@@ -114,14 +115,14 @@ const AREA_MADE: Partial<Record<AreaKind, string>> = {
   school: "#204000",
 };
 
-export function buildTerrain(
+export async function buildTerrain(
   map: MapData,
   stacks: Surfaces,
   mask: THREE.DataTexture,
   shore: Shore,
   maxAnisotropy: number,
   quality: Quality,
-): Terrain {
+): Promise<Terrain> {
   const group = new THREE.Group();
   const picture = (canvas: HTMLCanvasElement, srgb: boolean): THREE.Texture => {
     const texture = new THREE.CanvasTexture(canvas);
@@ -132,8 +133,13 @@ export function buildTerrain(
     sendPicture(texture);
     return texture;
   };
-  const colour = picture(paintGround(map, shore, quality.ground, false), true);
-  const madeOf = paintGround(map, shore, quality.made, true);
+  const colour = picture(
+    await paintGround(map, shore, quality.ground, false),
+    true,
+  );
+  await breathe();
+  const madeOf = await paintGround(map, shore, quality.made, true);
+  await breathe();
   const hard = hardGround(madeOf, map.ground);
   const made = picture(madeOf, false);
   const stacked = {
@@ -244,7 +250,7 @@ export function buildTerrain(
   // Cut in squares, so that the ones out of sight are not drawn, nor the
   // ones at the bottom of the harbour ever. The hills shade each other, and
   // a cliff shades the beach under it.
-  const pieces = squares(map.ground).map(looks =>
+  const pieces = (await squares(map.ground)).map(looks =>
     looks.map(({geometry, from}) => {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.receiveShadow = mesh.castShadow = true;
@@ -371,7 +377,7 @@ function facing(g: Grid, i: number, j: number, out: THREE.Vector3): void {
  *
  *  Each has its own corners, and few enough of them to be counted in two
  *  bytes; and there are none for the bottom of the harbour. */
-function squares(g: Grid): Array<Array<Look>> {
+async function squares(g: Grid): Promise<Array<Array<Look>>> {
   const side = 64;
   const out: Array<Array<Look>> = [];
   const across = g.width - 1;
@@ -379,6 +385,7 @@ function squares(g: Grid): Array<Array<Look>> {
   const n = new THREE.Vector3();
   for (let j0 = 0; j0 < down; j0 += side) {
     for (let i0 = 0; i0 < across; i0 += side) {
+      await breathe();
       const i1 = Math.min(across, i0 + side);
       const j1 = Math.min(down, j0 + side);
       const wide = i1 - i0 + 1;
@@ -563,12 +570,12 @@ function sheet(g: Grid): THREE.BufferGeometry {
  * With `made`, the same shapes in the same places, but painted with what the
  * ground is made of and not what colour it is: see AREA_MADE.
  */
-function paintGround(
+async function paintGround(
   map: MapData,
   shore: Shore,
   size: number,
   made: boolean,
-): HTMLCanvasElement {
+): Promise<HTMLCanvasElement> {
   const g = map.ground;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -598,6 +605,7 @@ function paintGround(
   const deep = new THREE.Color(GROUND.seabedDeep);
   const c = new THREE.Color();
   for (let j = 0; j < g.height; j++) {
+    await breathe();
     for (let i = 0; i < g.width; i++) {
       const k = j * g.width + i;
       const h = g.h[k];
@@ -652,7 +660,7 @@ function paintGround(
 
   // ---- coat two: the fields ----------------------------------------------
   if (!made) {
-    paintFields(ctx, map, size);
+    await paintFields(ctx, map, size);
   }
 
   const fill = (ring: ReadonlyArray<readonly [number, number]>): void => {
@@ -685,6 +693,7 @@ function paintGround(
     ctx.closePath();
   };
   for (const [kind, colour, alpha] of AREA_PAINT) {
+    await breathe();
     const code = AREA_KINDS.indexOf(kind);
     ctx.fillStyle = made ? (AREA_MADE[kind] ?? "#000000") : colour;
     ctx.globalAlpha = made && kind in AREA_MADE ? 1 : alpha;
@@ -707,6 +716,7 @@ function paintGround(
   ctx.fillStyle = ctx.strokeStyle;
   ctx.lineJoin = "round";
   for (let i = 0; i < buildings.count; i++) {
+    await breathe();
     const start = buildings.starts[i];
     const town = townness(
       buildings.coords[start * 2],
@@ -867,11 +877,11 @@ function paintGround(
  * own. A patch that leaks out through a gap in the hedges grows too big to
  * be a field and is left the plain green it already was.
  */
-function paintFields(
+async function paintFields(
   ctx: CanvasRenderingContext2D,
   map: MapData,
   size: number,
-): void {
+): Promise<void> {
   const g = map.ground;
   /** Metres to a pixel of the working picture: fine enough that a hedge is a
    *  solid line, coarse enough to flood in a blink. */
@@ -918,6 +928,7 @@ function paintFields(
   stroke(map.roads, 3, () => true);
   stroke(map.lines, 3, i => map.lines.meta.kind[i] !== LINE.fence);
 
+  await breathe();
   const pixels = wctx.getImageData(0, 0, w, h).data;
   // 0 open, 1 a line or the sea, 2 already coloured or given up on.
   const state = new Uint8Array(w * h);
@@ -931,6 +942,7 @@ function paintFields(
       }
     }
   }
+  await breathe();
   // Housing and woods are not fields, whatever encloses them.
   const mask = document.createElement("canvas");
   mask.width = w;
@@ -999,6 +1011,7 @@ function paintFields(
     if (state[seed] !== 0) {
       continue;
     }
+    await breathe();
     patch.length = 0;
     stack.push(seed);
     state[seed] = 2;
