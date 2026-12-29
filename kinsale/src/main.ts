@@ -27,6 +27,7 @@ import {Sound} from "./core/sound";
 import {air, paintCover, quake} from "./render/air";
 import {buildFor, forgetSpares, sendNumbers} from "./render/builder";
 import {townMaterial} from "./render/lit";
+import {keepGravity, keptGravity} from "./core/gravity";
 import {keepLook, keptLook} from "./person/look";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
@@ -116,6 +117,7 @@ import {buildSteps} from "./world/steps";
 import {buildStonySteps} from "./world/stonySteps";
 import {lowWalls} from "./world/lowWalls";
 import {stems} from "./world/stems";
+import {leafGap} from "./world/trees";
 import {buildStreet} from "./world/street";
 import {buildSky, skyLight} from "./world/sky";
 import {buildStreets} from "./world/streets";
@@ -191,7 +193,7 @@ async function start(): Promise<void> {
   let fly: FlyCamera | null = null;
   const hud = buildHud(
     app,
-    place => fly?.lookFrom(...place.from, ...place.at),
+    place => fly?.visit(place.from, place.at),
     lift => {
       if (fly) {
         fly.lift = lift;
@@ -567,7 +569,12 @@ async function start(): Promise<void> {
       className: "ui-interactive k-sound",
     }).root,
   );
-  buildDressing(app, keptLook(), {
+  flyer.gravity = keptGravity();
+  buildDressing(app, keptLook(), flyer.gravity, {
+    weigh: on => {
+      flyer.gravity = on;
+      keepGravity(on);
+    },
     open: on => {
       race.stop();
       board.hide(on);
@@ -635,6 +642,7 @@ async function start(): Promise<void> {
     person.update(flyer.doing, dt, flyer.riding ? herd.mount : null);
     play(dt);
     person.group.visible = !flyer.tooClose;
+    leafGap.value += (flyer.gap - leafGap.value) * (1 - Math.exp(-6 * dt));
     if (herd.under) {
       herd.under.visible = !flyer.tooClose;
     }

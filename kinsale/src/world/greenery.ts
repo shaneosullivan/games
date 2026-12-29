@@ -15,7 +15,7 @@ import {buildHedgerows} from "./hedgerows";
 import {drawRoadWalls, roadWallRuns} from "./roadWalls";
 import {type Shore, offShore} from "./shore";
 import {bushes, stems} from "./stems";
-import {BUSH, CONIFER, Plant, buildTrees} from "./trees";
+import {BUSH, CONIFER, Plant, buildTrees, crownTop} from "./trees";
 import {AREA_KINDS, LINE, MapData, heightAt, inGround} from "./mapData";
 
 // Everything that grows, and the field boundaries: hedges, stone walls,
@@ -561,11 +561,12 @@ export function buildGreenery(
     ...hedging.filter(p => (p.shape === BUSH ? !onFootpath(p) : !overWater(p))),
     ...roadside.bushes,
   ];
-  for (const {x, z, size, shape} of plants) {
+  for (const {x, y, z, size, shape} of plants) {
     if (shape === BUSH) {
       bushes.add(x, z, GREEN.bushThick * size);
     } else {
-      stems.add(x, z, GREEN.trunkThick * size);
+      const top = y + crownTop(shape) * size;
+      stems.add(x, z, GREEN.trunkThick * size, top, GREEN.perch * size);
     }
   }
   const trees = buildTrees(plants, renderer);

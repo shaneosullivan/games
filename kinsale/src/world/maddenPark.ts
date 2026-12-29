@@ -8,6 +8,7 @@ import {Frame, bar, casement, glaze} from "./frame";
 import {houseKit} from "./houseKit";
 import {slab, wallBetween} from "./openings";
 import {along} from "./planting";
+import {stems} from "./stems";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
@@ -318,6 +319,7 @@ function carPark({b, white, black}: Kit, lie: Lie): void {
   const M = MADDEN;
   for (const [x, z] of M.lamps) {
     const y = lie(x, z);
+    stems.add(x, z, 0.06, y + M.lampTall + 0.25);
     pipe(
       b,
       new THREE.Vector3(x, y - 0.3, z),

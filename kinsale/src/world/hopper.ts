@@ -9,6 +9,7 @@ import {decks} from "./decks";
 import {railing, wallAlong} from "./planting";
 import {placard} from "./signs";
 import {solids} from "./solids";
+import {stems} from "./stems";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
@@ -957,6 +958,7 @@ function site(b: MeshBuilder, f: Frame, streets: Streets): Array<SignSpot> {
   const steel = new THREE.Color(0x9da3a4);
   const lamp = f.at(5.4, -5.4, 0);
   lamp.y = lie(lamp.x, lamp.z);
+  stems.add(lamp.x, lamp.z, 0.1, lamp.y + 9);
   drum(b, lamp.x, lamp.y, lamp.z, 0.11, 0.06, 9, 10, steel);
   for (const s of [-1, 1]) {
     const a = lamp.clone().setY(lamp.y + 8.95);

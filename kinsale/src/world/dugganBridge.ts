@@ -577,7 +577,7 @@ export function buildDugganBridge(
     for (const d of spots) {
       const p = at(d, side * (path - 0.12), high - 0.03);
       const n = outward(d, -side);
-      stems.add(p.x, p.z, 0.1);
+      stems.add(p.x, p.z, 0.1, p.y + L.tall);
       drum(b, p.x, p.y, p.z, 0.1, 0.1, 1, 8, steel);
       drum(b, p.x, p.y + 1, p.z, 0.075, 0.05, L.tall - 1, 8, steel, null);
       const top = p.clone().setY(p.y + L.tall - 0.03);

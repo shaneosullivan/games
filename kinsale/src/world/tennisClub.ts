@@ -12,6 +12,7 @@ import {glaze} from "./frame";
 import type {MapData} from "./mapData";
 import {clipped} from "./planting";
 import {ringDistance} from "./ring";
+import {stems} from "./stems";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
@@ -150,6 +151,7 @@ export function buildTennisClub(streets: Streets): THREE.Group {
     const way = look.clone().sub(foot).setY(0).normalize();
     drum(b, foot.x, foot.y - 0.4, foot.z, 0.13, 0.08, tall + 0.4, 8, pole);
     const top = foot.clone().setY(foot.y + tall);
+    stems.add(foot.x, foot.z, 0.13, top.y);
     b.box(top.x, top.y - 0.05, top.z, -way.z, way.x, 1.5, 0.08, 0.08, steel);
     for (let k = 0; k < lamps; k++) {
       const o = (k / (lamps - 1) - 0.5) * 1.4;

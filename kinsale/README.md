@@ -166,6 +166,8 @@ src/
   main.ts            puts the scene together and runs it
   arrival/           the Earth from space, and the way down, while it loads
   core/flyCamera.ts  steers the person, and keeps the camera behind them
+  core/climber.ts    climbing, for when there is gravity
+  core/gravity.ts    remembers whether there is
   person/person.ts   the person: their joints, and how they walk, swim and fly
   person/body.ts     their clothes and limbs
   person/head.ts     their head, the face drawn on it, and the hair
@@ -362,6 +364,22 @@ choose their features; what was chosen is kept on the device.
   school's track. How far round they are only counts on the track itself.
 - To add a hairstyle, give it a name in `HAIR` and a line in `STYLES`. **Add to
   the end of a list**, as what is kept is its place in it.
+
+## Gravity
+
+A choice in the settings, off to begin with (`gravity` in `core/flyCamera.ts`,
+`CLIMB` in `config.ts`). With it nobody flies. The up button jumps, they fall off
+what they walk off, and let go of the stick on a steep roof they slide down it.
+
+- **Pushed straight up against something they climb it**: anything in `solids`,
+  garden walls too high to jump, and whatever `stems` knows the top of. A new
+  lamp post or mast can be climbed once it is added there with its height.
+  At a slant they still slide along a wall, as they do when flying.
+- **Down lets them slide, and up while pulling away jumps off.**
+- **The place buttons put them on the ground** near the place, and a double tap
+  that cannot be run to does nothing.
+- **Leaves near the camera are not drawn** while they climb (`leafGap`), or there
+  would be nothing else to see up a tree.
 
 ## The horses
 

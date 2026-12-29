@@ -5228,6 +5228,8 @@ export const GREEN = {
    *  a bush of size 1, metres: for going round them. */
   trunkThick: 0.5,
   bushThick: 1.7,
+  /** How far from the middle of its top a climber can stand, for its size. */
+  perch: 1,
 };
 
 /**
@@ -5796,6 +5798,88 @@ export const SHADOW = {
 
 /** The person you are, in front of the camera: src/person. Metres, seconds and
  *  radians. */
+/** With gravity, which is a choice in the settings: nobody flies, and they
+ *  climb instead. See core/climber.ts. */
+export const CLIMB = {
+  /** How high the up button makes them jump, metres. */
+  jump: 1.4,
+  /** Garden walls up to this much over their feet they go over at a run, as
+   *  they do without it; and any higher they climb. */
+  hop: 1.5,
+  /** They take hold of a post that stands this much over their feet, this
+   *  near, metres, and no further than this off the way they are going. */
+  least: 1.3,
+  reach: 0.6,
+  aim: 0.32,
+  /** And of a wall once they have pushed at it for so many seconds, as near
+   *  to straight on as this: 1 is dead straight. Less, and they slide along. */
+  waits: 0.12,
+  square: 0.72,
+  /** How far in front they feel for one, metres. */
+  feel: 0.22,
+  /** Metres a second up and along; and down it, with the button held. */
+  up: 3.4,
+  side: 2,
+  slides: 9,
+  slideFaster: 12,
+  /** How far off the bark or the paint their middle is, metres; and the most
+   *  of a trunk's thickness there is where they hold it: it is only as thick
+   *  as `trunkThick` at the ground. */
+  off: 0.3,
+  thickest: 0.22,
+  settles: 12,
+  /** Over the top once their feet are this far below it: how far in they go,
+   *  the first there is room for; how much higher that may be; and how long
+   *  it takes, seconds. */
+  hands: 1.1,
+  over: [0.45, 0.7, 1, 1.4] as const,
+  above: 1.4,
+  hauls: 0.45,
+  /** A bridge no more than this over their feet they are pulled up on to, and
+   *  this far in over the edge of it at the most. */
+  deck: 4.2,
+  inward: 1.3,
+  /** As deep as this, something is only a ledge on the way up, metres. */
+  ledge: 1.7,
+  /** The camera is this many times as far back from a tree or a post. */
+  back: 1.6,
+  /** And there are no leaves between it and this far beyond them, metres. */
+  gap: 0.6,
+  /** How near a wall they are drawn, metres from it to their middle. */
+  close: 0.34,
+  /** Pushing up while steering away they jump off it, this fast, metres a
+   *  second: out, and up. */
+  leap: {out: 6, up: 5.5},
+  /** The most they fall at, metres a second; and any fall faster than this
+   *  has them down on one knee. */
+  falls: 42,
+  hard: 13,
+  /** In the air they are only steered this quickly. */
+  drift: 1.4,
+  /** A roof steeper than this is slid down, unless they are going up it,
+   *  which is slow, metres a second. It is felt for this far either side.
+   *  They are let stand on one for so long, seconds. */
+  slip: {
+    from: 0.3,
+    most: 2.4,
+    feel: 0.8,
+    after: 0.2,
+    up: 3.4,
+    faster: 13,
+    rubs: 0.35,
+    stops: 14,
+    steer: 6,
+  },
+  /** Sent to a place, they are put down on the ground this far from it,
+   *  metres: the nearest and the furthest there is a look. */
+  stand: [14, 160] as const,
+  /** And how far round from the side it is looked at from, radians, in the
+   *  order they are tried. */
+  turns: [
+    0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3.1,
+  ] as const,
+};
+
 export const PERSON = {
   /** Metres a second with the stick pushed all the way. Quicker than anyone
    *  runs, as the town is half a kilometre across; but not so quick that

@@ -3,6 +3,7 @@ import {
   BARRIER,
   BUMP,
   CANNON,
+  CLIMB,
   DIVE,
   ERRAND,
   FLY,
@@ -23,6 +24,7 @@ import {Bounds, toEdge} from "../world/forceField";
 import {Glider, Solids} from "../world/solids";
 import {InTheWay, lowWalls} from "../world/lowWalls";
 import {bushes, stems} from "../world/stems";
+import {Climber} from "./climber";
 import {findRoute} from "./route";
 import type {Spot} from "./route";
 import type {StickInput} from "../../../shared/touchControls";
@@ -118,6 +120,10 @@ export interface Footing {
  * down. With a mouse, a drag with Shift held slides over the ground instead of
  * turning. Flying is faster the higher it is, so that a hop along the quay
  * and a sweep out to the forts are both a few seconds on the stick.
+ *
+ * All that is without gravity. With it nobody flies: the up button jumps,
+ * they fall off what they walk off and slide down steep roofs, and whatever
+ * they push straight up against they climb.
  */
 export class FlyCamera {
   readonly position = new THREE.Vector3();
@@ -144,6 +150,9 @@ export class FlyCamera {
     skim: 0,
     tuck: 0,
     brake: 0,
+    climbed: 0,
+    slip: 0,
+    falls: false,
     tremor: {
       at: new THREE.Vector3(),
       lean: new THREE.Vector2(),
@@ -181,6 +190,20 @@ export class FlyCamera {
   private high = 0;
   private readonly lag = new THREE.Vector3();
   private springing = false;
+  /** Whether they are held down by it: see CLIMB in config.ts. */
+  gravity = false;
+  private readonly climber: Climber;
+  /** Seconds they have been pushing at the wall in front of them; and how far
+   *  they are drawn nearer to one than their eyes are kept, metres. */
+  private against = 0;
+  private readonly cling = new THREE.Vector2();
+  /** Sliding down a roof, how fast each way, metres a second; and how long
+   *  they have stood on one. */
+  private slip: THREE.Vector2 | null = null;
+  private stood = 0;
+  /** Up on top of a post or a tree, where there is not much room: they stay
+   *  put until the stick is let go of and pushed again. */
+  private perched = false;
 
   /** On their feet, or falling back on to them; and how fast they fall. */
   private standing = false;
@@ -281,6 +304,10 @@ export class FlyCamera {
     surface: HTMLElement,
   ) {
     this.glider = new Glider(solids);
+    this.climber = new Climber(solids, this.glider, {
+      under: (x, z, y) => this.under(x, z, y),
+      deck: (x, z, most) => footing.deck(x, z, most),
+    });
     surface.addEventListener("pointerdown", this.onDown);
     window.addEventListener("pointermove", this.onMove);
     window.addEventListener("pointerup", this.onUp);
@@ -332,6 +359,8 @@ export class FlyCamera {
     this.swoop = null;
     this.stopErrand();
     this.standing = false;
+    this.climber.letGo();
+    this.slip = null;
     const dx = atX - x;
     const dy = atY - y;
     const dz = atZ - z;
@@ -406,6 +435,9 @@ export class FlyCamera {
     // A roof is one if they are over it, and a wall if they are not. The ball
     // that keeps them out of walls would hold them just clear of it.
     const roof = this.solids.topNear(x, z, 0.01);
+    if (this.gravity) {
+      floor = Math.max(floor, stems.topAt(x, z, feet + PERSON.step));
+    }
     return roof < y - BUMP.closest + 0.1 ? Math.max(floor, roof) : floor;
   }
 
@@ -415,6 +447,8 @@ export class FlyCamera {
     this.stopErrand();
     this.swoop = null;
     this.slide = this.hop = null;
+    this.slip = null;
+    this.climber.letGo();
     this.velocity.set(0, 0, 0);
     this.moveTo(x, z);
     this.doing.yaw = yaw;
@@ -538,7 +572,9 @@ export class FlyCamera {
       ? ERRAND.skim.back
       : this.errand?.way.length
         ? ERRAND.back
-        : 1;
+        : this.aloft()
+          ? CLIMB.back
+          : 1;
     this.drawn +=
       (drawn - 1 - this.drawn) * (1 - Math.exp(-ERRAND.skim.ease * dt));
     const left = this.stepHalt(dt);
@@ -569,16 +605,31 @@ export class FlyCamera {
         : this.lift +
           (keys.has("e") || keys.has(" ") ? 1 : 0) -
           (keys.has("q") ? 1 : 0);
-    const {doing, riding} = this;
-    // A horse does not fly. Up is for it to jump.
-    const lift = riding ? 0 : asked;
-    if (riding && asked > 0 && !this.springing && this.grounded && !this.hop) {
+    const {doing, riding, gravity} = this;
+    if (gravity && !dressing && !this.standing) {
+      // Let go of in the air, they fall.
+      this.standing = true;
+      this.grounded = this.diving = false;
+      this.falling = Math.max(0, -this.velocity.y);
+    }
+    // A horse does not fly, and nor does anyone if there is gravity. Up is
+    // to jump.
+    const lift = riding || gravity ? 0 : asked;
+    const springs = asked > 0 && !this.springing;
+    this.springing = asked > 0;
+    if (!gravity || riding) {
+      this.climber.letGo();
+    } else if (this.stepClimb(asked, springs, dt)) {
+      return;
+    }
+    if ((riding || gravity) && springs && this.grounded && !this.hop) {
       if (doing.way === "foot") {
         const pull = HOP.gravity;
-        this.hop = {up: Math.sqrt(2 * pull * HORSES.jump), pull};
+        const high = riding ? HORSES.jump : CLIMB.jump;
+        this.hop = {up: Math.sqrt(2 * pull * high), pull};
+        this.slip = null;
       }
     }
-    this.springing = asked > 0;
     this.knelt =
       lift < 0 && this.standing && doing.way === "foot" ? 0 : this.knelt + dt;
     this.sinceUp += dt;
@@ -643,9 +694,11 @@ export class FlyCamera {
             THREE.MathUtils.lerp(PERSON.sprint, PERSON.fastest, doing.pace),
             doing.sprint,
           );
+    this.perched &&= Math.hypot(this.stick.x, this.stick.y) > 0.15;
+    const still = dressing || stuck || this.perched;
     // The stick's y is positive downward: pulling it back is backwards.
-    const fwd = dressing || stuck ? 0 : -this.stick.y;
-    const side = dressing || stuck ? 0 : this.stick.x;
+    const fwd = still ? 0 : -this.stick.y;
+    const side = still ? 0 : this.stick.x;
     this.swing(fwd, side, dt);
     const sin = Math.sin(this.yaw - this.swung);
     const cos = Math.cos(this.yaw - this.swung);
@@ -666,12 +719,19 @@ export class FlyCamera {
             ? ERRAND.response
             : riding
               ? HORSES.response
-              : FLY.response) * dt,
+              : gravity && !this.grounded
+                ? CLIMB.drift
+                : FLY.response) * dt,
         ),
     );
     this.brake();
     this.leap();
     this.stepSlide(!course && Math.hypot(fwd, side) < 0.15, lift, dt);
+    if (gravity && !riding && !course) {
+      this.stepSlip(want.x / speed, want.z / speed, dt);
+    } else {
+      this.slip = null;
+    }
     if (this.diving) {
       this.velocity.y = Math.max(
         -DIVE.most,
@@ -694,7 +754,7 @@ export class FlyCamera {
     const by = this.position.clone().sub(this.was);
     this.position.copy(this.was);
     if (by.lengthSq() > 0) {
-      if (riding) {
+      if (riding || gravity) {
         by.y = 0;
       } else if (by.y > 0.01) {
         this.standing = false;
@@ -804,6 +864,9 @@ export class FlyCamera {
       return;
     }
     const need = wall.top + HOP.clear - (position.y - FLY.eyeHeight);
+    if (this.climbs(need - HOP.clear)) {
+      return;
+    }
     const t = Math.max(HOP.soonest, wall.far / pace);
     if (hop) {
       // Another one, before they are down from the last.
@@ -814,6 +877,168 @@ export class FlyCamera {
     }
     if (need > 0 && t <= Math.sqrt((2 * need) / HOP.gravity)) {
       this.hop = {up: (2 * need) / t, pull: (2 * need) / (t * t)};
+    }
+  }
+
+  /** Whether a garden wall that much higher than their feet is one to climb,
+   *  and not to jump. Running somewhere by themselves they jump them all. */
+  private climbs(high: number): boolean {
+    return this.gravity && !this.riding && !this.errand && high > CLIMB.hop;
+  }
+
+  /** Climbing, or taking hold of something to climb. False if they are not. */
+  private stepClimb(asked: number, springs: boolean, dt: number): boolean {
+    const {climber, position, doing, dressing} = this;
+    if (dressing || this.hold || this.errand) {
+      climber.letGo();
+      return false;
+    }
+    const fwd = -this.stick.y;
+    const side = this.stick.x;
+    if (climber.out) {
+      this.swing(fwd, side, dt);
+    }
+    // Before the first of it, by the view as it was: see `swing`.
+    const turned = this.yaw - (climber.out ? this.swung : 0);
+    const sin = Math.sin(turned);
+    const cos = Math.cos(turned);
+    const wx = -sin * fwd + cos * side;
+    const wz = -cos * fwd - sin * side;
+    const push = Math.hypot(wx, wz);
+    if (!climber.out && !this.takeHold(wx, wz, push, dt)) {
+      return false;
+    }
+    const {out} = climber;
+    if (out && springs && wx * out.x + wz * out.z > 0.4) {
+      // Off it backwards.
+      const {leap} = CLIMB;
+      this.velocity.set(out.x * leap.out, 0, out.z * leap.out);
+      this.hop = {up: leap.up, pull: HOP.gravity};
+      climber.letGo();
+      return false;
+    }
+    position.copy(this.was);
+    const {stem} = climber;
+    const on = climber.step(position, wx, wz, asked, this.radius(), dt);
+    this.perched = !on && stem !== null && asked >= 0;
+    this.hop = this.slide = this.slip = null;
+    this.falling = 0;
+    this.grounded = false;
+    this.velocity.set(0, 0, 0);
+    doing.climbed = climber.gone;
+    doing.skid = false;
+    doing.sprint = doing.pace = 0;
+    this.place(dt);
+    return true;
+  }
+
+  /** How near the camera there are to be no leaves, or they would hide
+   *  whoever is climbing in among them. */
+  get gap(): number {
+    return this.climber.out
+      ? this.camera.position.distanceTo(this.position) + CLIMB.gap
+      : 0;
+  }
+
+  /** On a post or in a tree, or stood on top of one. */
+  private aloft(): boolean {
+    const {x, y, z} = this.position;
+    const feet = y - FLY.eyeHeight;
+    return (
+      this.gravity &&
+      (this.climber.stem !== null ||
+        stems.topAt(x, z, feet + 0.05) > feet - 0.05)
+    );
+  }
+
+  private takeHold(wx: number, wz: number, push: number, dt: number): boolean {
+    const {climber, position} = this;
+    if (push < 0.4) {
+      this.against = 0;
+      return false;
+    }
+    const dx = wx / push;
+    const dz = wz / push;
+    if (climber.grabStem(position, dx, dz)) {
+      return true;
+    }
+    const low = this.inFront(dx, dz, CLIMB.reach);
+    if (low && this.climbs(low.top - position.y + FLY.eyeHeight)) {
+      climber.grabLow(dx, dz, low.top);
+      return true;
+    }
+    if (!climber.grabWall(position, dx, dz, this.radius())) {
+      this.against = 0;
+      return false;
+    }
+    this.against += dt;
+    if (this.against < CLIMB.waits) {
+      climber.letGo();
+      return false;
+    }
+    this.against = 0;
+    return true;
+  }
+
+  /** Down a roof, if it is steep and they are not going up it. `wx` and `wz`
+   *  are the way they are steered. */
+  private stepSlip(wx: number, wz: number, dt: number): void {
+    const {position, velocity, doing} = this;
+    const S = CLIMB.slip;
+    const {x, y, z} = position;
+    const feet = y - FLY.eyeHeight;
+    const roof = (dx: number, dz: number): number =>
+      this.solids.topNear(x + dx, z + dz, 0.01);
+    let gx = 0;
+    let gz = 0;
+    const here = this.grounded ? roof(0, 0) : -Infinity;
+    if (Math.abs(here - feet) < 0.3) {
+      // How it rises each way: or by one side of them, at the edge of it.
+      const rise = (dx: number, dz: number): number => {
+        const ends = [roof(dx, dz) - here, here - roof(-dx, -dz)].filter(
+          h => Math.abs(h) < S.most * S.feel,
+        );
+        return ends.reduce((a, b) => a + b, 0) / (ends.length || 1) / S.feel;
+      };
+      gx = rise(S.feel, 0);
+      gz = rise(0, S.feel);
+    }
+    const steep = Math.hypot(gx, gz);
+    const push = Math.hypot(wx, wz);
+    if (steep > S.from) {
+      const up = (wx * gx + wz * gz) / steep;
+      this.stood += dt;
+      if (push > 0.15 && up > -0.3 * push) {
+        // Up it, or along it, on hands and feet.
+        this.slip = null;
+        const fast = Math.hypot(velocity.x, velocity.z);
+        velocity.multiplyScalar(Math.min(1, S.up / Math.max(fast, 0.01)));
+      } else if (this.slip || this.stood > S.after || push > 0.15) {
+        this.slip ??= new THREE.Vector2(velocity.x, velocity.z);
+        const pull = (S.faster * steep) / (1 + steep * steep);
+        this.slip.x -= (gx / steep) * pull * dt;
+        this.slip.y -= (gz / steep) * pull * dt;
+        this.slip.x += wx * S.steer * dt;
+        this.slip.y += wz * S.steer * dt;
+        this.slip.multiplyScalar(Math.exp(-S.rubs * dt));
+      }
+    } else {
+      this.stood = 0;
+      if (this.slip && this.grounded) {
+        // Off the end of it, on the flat.
+        const fast = this.slip.length();
+        const left = fast - S.stops * dt;
+        if (left < 1 || push > 0.15) {
+          this.slip = null;
+        } else {
+          this.slip.multiplyScalar(left / fast);
+        }
+      }
+    }
+    if (this.slip) {
+      this.slide = null;
+      doing.skid = false;
+      velocity.set(this.slip.x, 0, this.slip.y);
     }
   }
 
@@ -911,7 +1136,9 @@ export class FlyCamera {
       this.pushed += moved * (1 - Math.exp(-pushEase * dt));
     }
     const {velocity, yaw} = this.doing;
-    const moving = velocity.x * velocity.x + velocity.z * velocity.z > 0.09;
+    const moving =
+      this.climber.out !== null ||
+      velocity.x * velocity.x + velocity.z * velocity.z > 0.09;
     // Whoever is dragging the view has it where they want it.
     let off = moving && this.fingers.size === 0 ? angle(yaw - this.yaw) : 0;
     // Straight back is as far one way as the other: keep to the first.
@@ -932,8 +1159,11 @@ export class FlyCamera {
     const floor = this.floor() + FLY.eyeHeight;
     const water = floor - FLY.eyeHeight <= PERSON.floats + 0.12;
     const along = Math.hypot(this.velocity.x, this.velocity.z);
-    const {hop} = this;
-    if (hop && this.standing) {
+    const {hop, climber} = this;
+    const climbing = climber.out !== null;
+    if (climbing) {
+      // Where it has them.
+    } else if (hop && this.standing) {
       this.grounded = false;
       position.y += hop.up * dt - (hop.pull * dt * dt) / 2;
       hop.up -= hop.pull * dt;
@@ -950,15 +1180,18 @@ export class FlyCamera {
       if (this.grounded && drop > CANNON.from && water && along > CANNON.run) {
         this.falling = -CANNON.hop;
       }
-      this.falling += PERSON.gravity * dt;
-      if (drop > PERSON.hug) {
+      this.falling = Math.min(
+        this.gravity ? CLIMB.falls : Infinity,
+        this.falling + PERSON.gravity * dt,
+      );
+      if (drop > PERSON.hug * (this.slip ? 2 : 1)) {
         position.y = Math.max(floor, position.y - this.falling * dt);
         this.grounded = false;
       } else {
         position.y = floor;
       }
     }
-    if (this.standing && !water) {
+    if (this.standing && !water && !climbing) {
       this.clearOf(floor);
     }
     const over = water && !this.standing && !this.diving && !this.swoop;
@@ -975,23 +1208,28 @@ export class FlyCamera {
         : 0) -
         doing.skim) *
       (1 - Math.exp(-SKIM.ease * dt));
-    position.y = THREE.MathUtils.clamp(position.y, floor, FLY.ceiling);
+    if (!climbing) {
+      position.y = THREE.MathUtils.clamp(position.y, floor, FLY.ceiling);
+    }
     doing.landed += dt;
     this.wet += dt;
     if (
       position.y <= floor &&
       !this.swoop &&
       !this.skimming &&
-      this.lift <= 0
+      !climbing &&
+      (this.lift <= 0 || this.gravity)
     ) {
       if (!this.standing) {
         this.touchDown(floor);
       } else if (water && !this.grounded && this.falling > CANNON.least) {
         this.plunge(this.falling);
+      } else if (this.gravity && !this.riding && this.falling > CLIMB.hard) {
+        this.thud(this.falling, floor - FLY.eyeHeight);
       }
       this.standing = true;
     }
-    if (position.y <= floor) {
+    if (position.y <= floor && !climbing) {
       this.grounded = true;
       this.falling = 0;
     }
@@ -1003,8 +1241,16 @@ export class FlyCamera {
     // What is drawn bigger is drawn bigger from the eyes down.
     doing.feet.y -= FLY.eyeHeight * size;
     // Falling any distance looks like flying: only right by it is it a floor.
-    doing.way =
-      !this.standing || (position.y > floor + 1 && !hop)
+    const {out} = climber;
+    const near = climber.nearer * Math.max(0, this.radius() - CLIMB.close);
+    const ease = 1 - Math.exp(-CLIMB.settles * dt);
+    this.cling.x += (-(out?.x ?? 0) * near - this.cling.x) * ease;
+    this.cling.y += (-(out?.z ?? 0) * near - this.cling.y) * ease;
+    doing.feet.x += this.cling.x;
+    doing.feet.z += this.cling.y;
+    doing.way = climbing
+      ? "climb"
+      : !this.standing || (position.y > floor + 1 && !hop)
         ? "air"
         : water
           ? "swim"
@@ -1013,6 +1259,8 @@ export class FlyCamera {
       // As they really went, or legs would run on the spot against a wall.
       doing.velocity.copy(position).sub(this.from).divideScalar(dt);
     }
+    doing.falls = this.gravity && doing.way === "air";
+    doing.slip += ((this.slip ? 1 : 0) - doing.slip) * (1 - Math.exp(-9 * dt));
     const {velocity} = doing;
     const fast = this.diving ? -this.velocity.y : 0;
     doing.dive +=
@@ -1045,6 +1293,8 @@ export class FlyCamera {
     }
     if (this.dressing) {
       doing.yaw = this.yaw + Math.PI + this.spin;
+    } else if (out) {
+      doing.yaw = Math.atan2(out.x, out.z);
     } else if (this.errand?.search && !this.slide) {
       // The way there may take a moment to find. They turn to look at the
       // place at once, or it would seem that nobody had heard.
@@ -1142,6 +1392,22 @@ export class FlyCamera {
     );
   }
 
+  /** A long way down on to their feet. */
+  private thud(fast: number, y: number): void {
+    const {x, z} = this.position;
+    this.velocity.set(0, 0, 0);
+    this.slip = null;
+    this.doing.landed = 0;
+    this.onBang(
+      {
+        at: new THREE.Vector3(x, y, z),
+        on: this.footing.underfoot(x, z, y),
+        power: 0.3 + 0.5 * THREE.MathUtils.smoothstep(fast, 13, CLIMB.falls),
+      },
+      false,
+    );
+  }
+
   /** Into the water in a ball. */
   private plunge(fast: number): void {
     this.wet = 0;
@@ -1157,23 +1423,78 @@ export class FlyCamera {
     this.onBang({at: new THREE.Vector3(x, 0, z), on: "water", power}, false);
   }
 
-  /** Puts them on their feet somewhere, facing the way the camera does. */
-  standAt(x: number, z: number, yaw: number): void {
+  /** Puts them on their feet somewhere, facing the way the camera does: on
+   *  the ground, or up on whatever is no higher than `most`. */
+  standAt(x: number, z: number, yaw: number, most = -Infinity): void {
     this.riding = false;
     this.swoop = null;
     this.stopErrand();
     this.diving = false;
+    this.climber.letGo();
+    this.slip = null;
     this.velocity.set(0, 0, 0);
     this.hop = null;
     this.letGo();
     this.yaw = this.doing.yaw = yaw;
     this.pitch = -0.1;
-    const y = this.under(x, z, this.groundAt(x, z) + FLY.eyeHeight + 1);
+    const from = Math.max(this.groundAt(x, z) + 1, most);
+    const y = this.under(x, z, from + FLY.eyeHeight);
     this.position.set(x, y + FLY.eyeHeight, z);
     this.was.copy(this.position);
     this.eased = this.position.y;
     this.falling = 0;
     this.standing = this.grounded = true;
+  }
+
+  /** To look at a place from somewhere: from the air, or from the ground on
+   *  that side of it if they cannot fly. */
+  visit(
+    from: readonly [number, number, number],
+    at: readonly [number, number, number],
+  ): void {
+    const spot = this.gravity ? this.footNear(from, at) : null;
+    if (spot) {
+      this.standAt(
+        spot.x,
+        spot.z,
+        Math.atan2(spot.x - at[0], spot.z - at[2]),
+        spot.y,
+      );
+      return;
+    }
+    this.lookFrom(...from, ...at);
+  }
+
+  /** The nearest dry ground to a place, or bridge, on one side of it, with nothing right
+   *  in front of whoever stands there or right behind them. */
+  private footNear(
+    from: readonly [number, number, number],
+    at: readonly [number, number, number],
+  ): Spot | null {
+    const {probe} = this;
+    const facing = Math.atan2(from[2] - at[2], from[0] - at[0]);
+    const [near, far] = CLIMB.stand;
+    for (let r = near; r <= far; r += 2) {
+      for (const turn of CLIMB.turns) {
+        const cos = Math.cos(facing + turn);
+        const sin = Math.sin(facing + turn);
+        const x = at[0] + cos * r;
+        const z = at[2] + sin * r;
+        const deck = this.footing.deck(x, z, at[1] + 12);
+        const spot = this.walk(x, z, Math.max(this.footing.ground(x, z), deck));
+        if (!spot || spot.y < 0.5) {
+          continue;
+        }
+        const open = [-8, -4, 0, 4].every(d => {
+          probe.set(x + cos * d, spot.y + FLY.eyeHeight, z + sin * d);
+          return this.solids.free(probe, BUMP.closest);
+        });
+        if (open) {
+          return spot;
+        }
+      }
+    }
+    return null;
   }
 
   /** Puts the camera behind them, or as far behind as there is room for. */
@@ -1890,8 +2211,8 @@ export class FlyCamera {
   /** Off to a place in a straight line, as low as can be. */
   private skimTo(target: THREE.Vector3): void {
     this.errand = null;
-    if (this.riding) {
-      // Not on a horse.
+    if (this.riding || this.gravity) {
+      // Not on a horse, nor for anyone if they cannot fly.
       this.stopErrand();
       return;
     }

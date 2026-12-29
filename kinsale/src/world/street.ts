@@ -83,7 +83,7 @@ export function buildStreet(map: MapData, streets: Streets): THREE.Group {
     girth = 0.11,
   ): number => {
     const y = streets.top(x, z);
-    stems.add(x, z, girth / 2);
+    stems.add(x, z, girth / 2, y + height);
     metal.box(x, y - 0.3, z, 1, 0, girth, girth, height + 0.3, color);
     return y + height;
   };
@@ -163,7 +163,7 @@ export function buildStreet(map: MapData, streets: Streets): THREE.Group {
           if (thing.kind === "zebra") {
             // Black and white bands, and the amber globe on top.
             const base = streets.top(px, pz);
-            stems.add(px, pz, 0.08);
+            stems.add(px, pz, 0.08, base + 2.4);
             for (let band = 0; band < 6; band++) {
               metal.box(
                 px,

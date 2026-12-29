@@ -6,6 +6,7 @@ import {LAYER} from "../render/surfaces";
 import type {Buildings} from "./buildings";
 import {MapData, heightAt} from "./mapData";
 import {along, wallAlong} from "./planting";
+import {stems} from "./stems";
 import {pipe} from "./steps";
 
 // What stands on the ground round the two schools: the mesh fences round
@@ -59,6 +60,7 @@ export function buildSchoolGrounds(
     const dx = (mx - x) / len;
     const dz = (mz - z) / len;
     const high = S.lights.tall;
+    stems.add(x, z, 0.09, y + high);
     pipe(
       b,
       new THREE.Vector3(x, y - 0.3, z),

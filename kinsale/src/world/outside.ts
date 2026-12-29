@@ -5,6 +5,7 @@ import {LAYER} from "../render/surfaces";
 import type {Face} from "./frame";
 import {slab} from "./openings";
 import {pipe} from "./steps";
+import {stems} from "./stems";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
 
@@ -351,6 +352,7 @@ export function hangingBasket(
 
 /** The lamp at the meeting of the lanes: four lanterns on one post. */
 export function lampPost(b: MeshBuilder, p: V, tall: number): void {
+  stems.add(p.x, p.z, 0.1, p.y + tall + 0.5);
   drum(b, p.x, p.y, p.z, 0.17, 0.13, 0.9, 12, IRON);
   drum(b, p.x, p.y + 0.9, p.z, 0.075, 0.055, tall - 0.9, 12, IRON);
   const glass = new THREE.Color(0xf4ecd2);

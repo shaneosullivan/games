@@ -13,8 +13,8 @@ import {
   anyLook,
 } from "../person/look";
 
-// The settings button in the corner, and the panel it opens: what the person
-// looks like. They turn round and stand beside it while it is open, so that
+// The settings button in the corner, and the panel it opens: whether there is
+// gravity, and what the person looks like. They turn round and stand beside it while it is open, so that
 // everything pressed is seen on them at once.
 
 const COG = `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
@@ -105,7 +105,13 @@ const CHOICES: ReadonlyArray<
 export function buildDressing(
   host: HTMLElement,
   first: Look,
-  on: {open(open: boolean): void; wear(look: Look): void},
+  heavy: boolean,
+  on: {
+    open(open: boolean): void;
+    wear(look: Look): void;
+    /** Whether there is to be gravity. */
+    weigh(heavy: boolean): void;
+  },
 ): void {
   const sheet = document.createElement("style");
   sheet.textContent = CSS;
@@ -130,10 +136,10 @@ export function buildDressing(
   const panel = document.createElement("div");
   panel.className = "k-panel shut ui-interactive";
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", t("Your person"));
+  panel.setAttribute("aria-label", t("Settings"));
   const header = document.createElement("header");
   const title = document.createElement("h2");
-  title.textContent = t("Your person");
+  title.textContent = t("Settings");
   const any = button(t("Surprise me"), "k-any");
   const done = button(t("Done"), "k-done");
   header.append(title, any, done);
@@ -141,12 +147,34 @@ export function buildDressing(
   const choices = document.createElement("div");
   choices.className = "k-choices";
   const marks: Array<() => void> = [];
-  for (const [name, key, options] of CHOICES) {
+  /** A heading with a row under it to put buttons in. */
+  const ask = (name: string): HTMLElement => {
     const section = document.createElement("section");
     const heading = document.createElement("h3");
     heading.textContent = t(name);
     const row = document.createElement("div");
     row.className = "k-row";
+    section.append(heading, row);
+    choices.append(section);
+    return row;
+  };
+  let weighs = heavy;
+  const gravity = ask("Gravity");
+  for (const [name, is] of [
+    ["Off: I can fly", false],
+    ["On: I can climb", true],
+  ] as const) {
+    const b = button(t(name), "");
+    b.addEventListener("click", () => {
+      weighs = is;
+      mark();
+      on.weigh(is);
+    });
+    marks.push(() => b.setAttribute("aria-pressed", String(weighs === is)));
+    gravity.append(b);
+  }
+  for (const [name, key, options] of CHOICES) {
+    const row = ask(name);
     options.forEach((option, n) => {
       const paint = typeof option === "number";
       const b = button(paint ? "" : t(option), paint ? "k-dab" : "");
@@ -161,8 +189,6 @@ export function buildDressing(
       marks.push(() => b.setAttribute("aria-pressed", String(look[key] === n)));
       row.append(b);
     });
-    section.append(heading, row);
-    choices.append(section);
   }
   panel.append(header, choices);
 

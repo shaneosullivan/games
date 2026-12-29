@@ -6,6 +6,7 @@ import {LAYER} from "../render/surfaces";
 import {Buildings} from "./buildings";
 import {decks} from "./decks";
 import {MapData, heightAt} from "./mapData";
+import {stems} from "./stems";
 
 // The grounds of the two schools: the running track round its pitch, the
 // basketball courts, and the one roof in the town like no other, Scoil Naomh
@@ -403,6 +404,8 @@ export function buildSports(map: MapData, level: FieldLevel): THREE.Group {
     for (const mu of [-hu + 6, hu - 6]) {
       const mv = s * (FIELD.outer + 1.6);
       post(mu, mv, FIELD.mast, 0.26, steel);
+      const foot = at(mu, mv, 0);
+      stems.add(foot.x, foot.z, 0.13, at(mu, mv, FIELD.mast).y);
       rail([mu - 1.6, mv], [mu + 1.6, mv], FIELD.mast, 0.12, steel);
       for (const lamp of [-1.2, -0.4, 0.4, 1.2]) {
         const p = at(mu + lamp, mv - s * 0.25, FIELD.mast - 0.35);

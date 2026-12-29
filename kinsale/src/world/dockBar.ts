@@ -9,6 +9,7 @@ import {Draw, houseKit} from "./houseKit";
 import {block, slab, wallBetween} from "./openings";
 import {barrel, bunch} from "./outside";
 import {placard} from "./signs";
+import {stems} from "./stems";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
@@ -389,6 +390,7 @@ function terrace(kit: Kit, lie: (x: number, z: number) => number): void {
   }
   const [px, pz] = T.lamp;
   const y0 = lie(px, pz);
+  stems.add(px, pz, 0.08, y0 + 3.5);
   drum(b, px, y0 - 0.2, pz, 0.09, 0.07, 0.6, 10, black);
   drum(b, px, y0 + 0.4, pz, 0.045, 0.04, 2.5, 10, black);
   drum(b, px, y0 + 2.9, pz, 0.12, 0.2, 0.42, 6, flat(0xe0dabf));

@@ -282,6 +282,14 @@ class Growth {
 /** A corner of the leaf picture that is solid leaf, for wood and hearts. */
 const SOLID = 9;
 
+/** How high up a tree of size 1 somebody can climb, metres: in among the
+ *  topmost leaves. */
+export function crownTop(shape: number): number {
+  return Math.max(
+    ...SHAPES[shape].lumps.map(([, y, , r, q]) => y + r * q * 0.8),
+  );
+}
+
 /** How finely a tree is drawn: an index into `cards` and `leaf`. */
 const FINE = 0;
 const COARSE = 1;
@@ -496,6 +504,10 @@ const glow = (green: string): string => /* glsl */ `
         }
         #endif`;
 
+/** No leaves are drawn this near the camera, metres: so that somebody up in a
+ *  tree can be seen there. */
+export const leafGap = {value: 0};
+
 function leafMaterial(
   picture: THREE.Texture,
   from: THREE.IUniform,
@@ -514,6 +526,7 @@ function leafMaterial(
     {
       uniforms: {
         nearFrom: from,
+        leafGap,
         shownFrom: {value: new THREE.Vector2(...shown)},
       },
       vertexPars: LEAF_VERTEX,
@@ -521,9 +534,13 @@ function leafMaterial(
       fragmentPars: /* glsl */ `
         varying vec3 vLeafy;
         varying vec2 vLeaf;
+        uniform float leafGap;
         ${MELT_GLSL}`,
       colour: /* glsl */ `
         melted();
+        if (vLeafy.y > 0.5 && distance(vWorld, cameraPosition) < leafGap) {
+          discard;
+        }
         {
           float isLeaf = step(vLeaf.x, 2.0);
           // Shrunk pictures lose their thin parts, and a far tree would go

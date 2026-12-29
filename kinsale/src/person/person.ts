@@ -13,7 +13,7 @@ export interface Doing {
   /** Where their feet are, and how much bigger than life to draw them. */
   feet: THREE.Vector3;
   size: number;
-  way: "foot" | "swim" | "air";
+  way: "foot" | "swim" | "air" | "climb";
   /** Metres a second, as they really went. */
   velocity: THREE.Vector3;
   /** The way they face, as the camera's yaw is measured. */
@@ -42,6 +42,12 @@ export interface Doing {
   /** How far their legs have swung out in front as they stop in the air: 1 is
    *  all the way, and less than nothing is on the way back. */
   brake: number;
+  /** Metres they have climbed, for their hands and feet to go by; how much
+   *  of a slide down a roof they are in, from 0 to 1; and whether they are
+   *  falling, where they might have flown. */
+  climbed: number;
+  slip: number;
+  falls: boolean;
   /** What that is doing to the ground, the longer they wait. */
   tremor: Tremor;
 }
@@ -319,6 +325,13 @@ export class Person {
       if (this.slide > 0.01) {
         this.skidding(w, this.slide);
       }
+      if (doing.slip > 0.01) {
+        this.slipping(w, doing.slip);
+      }
+    } else if (way === "climb") {
+      this.climbing(w, doing.climbed);
+    } else if (doing.falls) {
+      this.falling(w);
     } else if (way === "swim") {
       this.swimming(w, dt);
     } else {
@@ -581,6 +594,72 @@ export class Person {
   }
 
   /** In a ball, with their arms round their knees. */
+  /** Hand over hand, with a foot to push off each time. */
+  private climbing(w: Pose, gone: number): void {
+    const a = gone * 3.6;
+    for (const [s, thigh, knee, foot, armX, armZ, elbow] of [
+      [1, "thighL", "kneeL", "footL", "armLx", "armLz", "elbowL"],
+      [-1, "thighR", "kneeR", "footR", "armRx", "armRz", "elbowR"],
+    ] as const) {
+      const up = Math.sin(a) * s;
+      w[armX] = -2.35 - 0.4 * up;
+      w[armZ] = s * 0.16;
+      w[elbow] = -0.5 + 0.4 * up;
+      // The other leg to the arm.
+      w[thigh] = -0.95 + 0.5 * up;
+      w[knee] = 1.45 - 0.5 * up;
+      w[foot] = -0.2;
+    }
+    w.legsZ = 0.24;
+    w.roll = 0.05 * Math.sin(a);
+    w.headX = -0.3;
+    w.lean = 0.04;
+  }
+
+  /** Down a roof sitting, with both arms up. */
+  private slipping(w: Pose, much: number): void {
+    const to = (joint: Joint, angle: number): void => {
+      w[joint] = lerp(w[joint], angle, much);
+    };
+    const wobble = Math.sin(this.time * 7) * 0.12;
+    to("lean", -0.3);
+    to("spine", 0.1);
+    to("twist", 0);
+    to("rise", 0);
+    to("headX", 0.05);
+    to("headY", 0);
+    to("thighL", -1.2);
+    to("kneeL", 0.35);
+    to("footL", -0.1);
+    to("thighR", -1.1);
+    to("kneeR", 0.6);
+    to("footR", -0.1);
+    to("legsZ", 0.2);
+    to("armLx", -0.7 + wobble);
+    to("armLz", 1.9);
+    to("elbowL", -0.3);
+    to("armRx", -0.7 - wobble);
+    to("armRz", -1.9);
+    to("elbowR", -0.3);
+  }
+
+  /** Off something high, treading the air. */
+  private falling(w: Pose): void {
+    const a = this.time * 9;
+    w.lean = 0.12;
+    w.armLx = -0.5 + 0.35 * Math.sin(a);
+    w.armRx = -0.5 - 0.35 * Math.sin(a);
+    w.armLz = 2.1 + 0.25 * Math.cos(a);
+    w.armRz = -2.1 + 0.25 * Math.cos(a);
+    w.elbowL = w.elbowR = -0.35;
+    w.thighL = -0.6 + 0.45 * Math.sin(a);
+    w.thighR = -0.6 - 0.45 * Math.sin(a);
+    w.kneeL = 0.8 - 0.35 * Math.sin(a);
+    w.kneeR = 0.8 + 0.35 * Math.sin(a);
+    w.legsZ = 0.16;
+    w.headX = 0.2;
+  }
+
   private tucking(w: Pose, much: number): void {
     const to = (joint: Joint, angle: number): void => {
       w[joint] = lerp(w[joint], angle, much);
