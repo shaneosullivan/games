@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BURST, CANNON, CLOUDS, SKY, TREMOR} from "../config";
+import {BURST, CANNON, CLOUDS, SKY, SWIM, TREMOR} from "../config";
 import {NOISE_GLSL} from "./noise";
 
 // The sky, the clouds and the air between here and there, as shader source
@@ -44,6 +44,15 @@ export const figure = {
 export const quake = {
   at: {value: new THREE.Vector4()},
   lean: {value: new THREE.Vector2()},
+};
+
+/** The rings going out from a swimmer: x and z, seconds since, and how strong.
+ *  See SWIM, and play/spray.ts. */
+export const strokes = {
+  value: Array.from(
+    {length: SWIM.rings},
+    () => new THREE.Vector4(0, 0, 1e3, 0),
+  ),
 };
 
 /** The last big splash: x and z, seconds since, and how big: play/spray.ts. */

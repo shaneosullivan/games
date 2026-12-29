@@ -227,7 +227,7 @@ export const NO_NAME = 0xffff;
 interface Section {
   offset: number;
   length: number;
-  type: "Int16Array" | "Uint16Array";
+  type: "Int16Array" | "Uint16Array" | "Int32Array";
 }
 
 interface Header {
@@ -264,9 +264,10 @@ export function mapWithoutHeights(buffer: ArrayBuffer): Uint8Array {
       continue;
     }
     sections[name] = {...s, offset};
-    const size = Math.ceil((s.length * 2) / 4) * 4;
+    const long = s.length * (s.type === "Int32Array" ? 4 : 2);
+    const size = Math.ceil(long / 4) * 4;
     const bytes = new Uint8Array(size);
-    bytes.set(new Uint8Array(buffer, base + s.offset, s.length * 2));
+    bytes.set(new Uint8Array(buffer, base + s.offset, long));
     kept.push(bytes);
     offset += size;
   }
@@ -295,10 +296,13 @@ export function readMap(
 ): MapData {
   const [header, base] = readHeader(buffer, from);
 
-  const view = (name: string): Int16Array | Uint16Array => {
+  const view = (name: string): Int16Array | Uint16Array | Int32Array => {
     const s = header.sections[name];
     if (!s) {
       throw new Error(`the map has no "${name}"`);
+    }
+    if (s.type === "Int32Array") {
+      return new Int32Array(buffer, base + s.offset, s.length);
     }
     return s.type === "Int16Array"
       ? new Int16Array(buffer, base + s.offset, s.length)

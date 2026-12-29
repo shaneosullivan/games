@@ -389,6 +389,63 @@ const isClosed = way =>
   way.nodes.length > 3 && way.nodes[0] === way.nodes[way.nodes.length - 1];
 const inside = ([x, z]) => x >= X0 && x <= X1 && z >= Z0 && z <= Z1;
 
+/** Where the sea wall at Sandycove really is. The map has its coast out at the
+ *  edge of the rocks; but it is the wall that the ground stops at, and the
+ *  beach, the slip and the rocks below it are laid by src/world/sandycove.ts.
+ *  Each is a coast, which of its points go, and what is there instead: off the
+ *  satellite picture and Street View. */
+const COAST_MOVED = [
+  {
+    // Up past the cottage to the end of the slip.
+    way: 345739529,
+    from: 32,
+    to: 36,
+    pts: [
+      [-94, 3248],
+      [-96.5, 3243],
+      [-100, 3236],
+      [-103.5, 3226],
+      [-105, 3216],
+      [-103, 3207],
+    ],
+  },
+  {
+    // Along the slip, by the road, and round the house on the water's side.
+    way: 345737353,
+    from: 0,
+    to: 12,
+    pts: [
+      [-103, 3207],
+      [-98.5, 3197],
+      [-92.5, 3186.5],
+      [-87, 3182],
+      [-79, 3177.6],
+      [-56, 3168],
+      [-28, 3163.2],
+      [-2, 3160.2],
+      [31, 3150.3],
+      [43.5, 3144.2],
+      [49.5, 3152.5],
+      [67.5, 3141],
+      [62.5, 3133],
+      [70.5, 3126.6],
+      [100.5, 3101],
+      [107, 3104],
+    ],
+  },
+];
+for (const {way, from, to, pts} of COAST_MOVED) {
+  const ids = pts.map(([x, z]) => {
+    const id = `${x},${z}`;
+    nodes.set(id, [x, z]);
+    return id;
+  });
+  ways.get(way).nodes.splice(from, to - from, ...ids);
+}
+
+// The path to Sandycove Cottage begins where the tarmac ends, not across it.
+ways.get(294684365).nodes.shift();
+
 // ---- land or sea ------------------------------------------------------------
 
 /** 1 where there is water. Drawn by walling the picture off along every
@@ -704,12 +761,57 @@ const KNOWN_LEVELS = [
       [252, 495, 4.3],
     ],
   },
+  {
+    // The road along the water at Sandycove, with the hill behind it.
+    name: "Sandycove",
+    flat: 8,
+    face: 0.5,
+    line: [
+      [-141, 3222.4, 3.9],
+      [-122.6, 3219.2, 3.4],
+      [-107.5, 3198.6, 3.1],
+      [-88, 3179, 3.1],
+      [-55.7, 3163.7, 3.7],
+      [-28, 3158.8, 4.2],
+      [-3, 3155.8, 4.6],
+      [29.7, 3145.9, 5],
+      [49, 3136.5, 5.2],
+      [67, 3122.4, 5.6],
+      [97, 3097, 6.6],
+      [107.7, 3088, 7.4],
+      [128, 3070, 9],
+      [137.8, 3057, 10.4],
+      [142.3, 3044.5, 11.6],
+    ],
+  },
+  {
+    // The cottage beyond the slip, and the lane up to it.
+    name: "Sandycove Cottage",
+    flat: 8,
+    face: 0.45,
+    line: [
+      [-106, 3228, 3.5],
+      [-110, 3242, 4.2],
+      [-112, 3264, 5],
+    ],
+  },
+  {
+    // The wet meadow at the back of the car park, up the floor of the valley.
+    name: "Sandycove meadow",
+    flat: 10,
+    face: 0.4,
+    line: [
+      [-122, 3190, 3.2],
+      [-180, 3187, 5],
+      [-260, 3182, 9],
+    ],
+  },
 ];
 /** Metres up for each metre back that the hill may climb behind them. */
 const ROCK_FACE = 1.3;
 
 function level(h) {
-  for (const {flat, line} of KNOWN_LEVELS) {
+  for (const {flat, line, face = ROCK_FACE} of KNOWN_LEVELS) {
     for (let j = 0; j < GH; j++) {
       for (let i = 0; i < GW; i++) {
         const x = X0 + i * CELL;
@@ -732,7 +834,7 @@ function level(h) {
         }
         const k = j * GW + i;
         const out = near - flat;
-        h[k] = out <= 0 ? y : Math.min(h[k], y + out * ROCK_FACE);
+        h[k] = out <= 0 ? y : Math.min(h[k], y + out * face);
       }
     }
   }
@@ -903,7 +1005,8 @@ function farHeights() {
 
 // ---- outlines ---------------------------------------------------------------
 
-/** Tenths of a metre, which a 16-bit number holds across the whole model. */
+/** Tenths of a metre. A 16-bit number stops at 3.2 km of them, which is short
+ *  of Sandycove: past it they come round again at the other end of the map. */
 const Q = 10;
 
 class Shapes {
@@ -1166,10 +1269,77 @@ const REPLACED = new Set([
   // Madden Park: a thicket all over the football club's car park, which is
   // rough grass; and a car park that is a builder's yard.
   703833559, 974316282,
+  // Sandycove: the slip, which is built in src/world/sandycove.ts, and two
+  // car parks, which are one bit of tarmac from the meadow to the wall.
+  294687901, 294687902, 294687903,
 ]);
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
 const EXTRA_AREAS = [
+  // Sandycove: where people leave their cars, by the slip.
+  {
+    kind: "tarmac",
+    ring: [
+      [-92, 3183],
+      [-98.8, 3196.5],
+      [-103.3, 3207],
+      [-105.3, 3216],
+      [-104.2, 3224],
+      [-110, 3229],
+      [-122, 3226],
+      [-134, 3222],
+      [-121, 3200],
+      [-112, 3187],
+      [-101, 3179.5],
+    ],
+  },
+  // The trees between Seaglass and the next house, and up the bank over it.
+  {
+    kind: "wood",
+    ring: [
+      [-44, 3150],
+      [-22, 3146],
+      [-17, 3130],
+      [-32, 3112],
+      [-62, 3114],
+      [-74, 3130],
+      [-66, 3143],
+      [-52, 3140],
+    ],
+  },
+  // The bank between the terrace and the house over it, and round that.
+  {
+    kind: "scrub",
+    ring: [
+      [28, 3118],
+      [44, 3110],
+      [64, 3097],
+      [82, 3084],
+      [78, 3078],
+      [73, 3083],
+      [52, 3098],
+      [42, 3092],
+      [48, 3072],
+      [36, 3072],
+      [26, 3096],
+    ],
+  },
+  // The shingle on the end of the island that looks across at the slip.
+  {
+    kind: "beach",
+    ring: [
+      [48, 3280],
+      [66, 3262],
+      [87, 3244],
+      [92, 3247],
+      [86, 3254],
+      [78, 3259],
+      [73, 3267],
+      [65, 3273],
+      [59, 3283],
+      [53, 3287],
+    ],
+  },
   // The green between Castlepark Village and the sand.
   {
     kind: "grass",
@@ -4122,6 +4292,9 @@ for (const way of ways.values()) {
     t.man_made === "quay" ||
     t.leisure === "slipway"
   ) {
+    if (REPLACED.has(way.id)) {
+      continue;
+    }
     if (closed && t.leisure !== "slipway") {
       const r = ring(pts);
       if (r.every(inside)) {
@@ -4441,7 +4614,7 @@ put("ground", cm(ground));
 put("far", cm(far));
 function putShapes(name, shapes) {
   put(`${name}.counts`, Uint16Array.from(shapes.counts));
-  put(`${name}.coords`, Int16Array.from(shapes.coords));
+  put(`${name}.coords`, Int32Array.from(shapes.coords));
   shapes.metaNames.forEach((m, i) => {
     put(`${name}.${m}`, Uint16Array.from(shapes.meta[i]));
   });
@@ -4451,7 +4624,7 @@ putShapes("roads", roads);
 putShapes("lines", lines);
 putShapes("areas", areas);
 putShapes("piers", piers);
-put("trees", Int16Array.from(trees));
+put("trees", Int32Array.from(trees));
 
 // What was seen of each building from the street (tools/survey/*.json), by
 // the building's place in the list. Only what the game uses travels.

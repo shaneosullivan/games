@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BOTTOMS, CLOTHES, Look, SKINS} from "./look";
+import {BODIES, BOTTOMS, CLOTHES, Look, SKINS} from "./look";
 import {Colour, ball, join, paint, tube} from "./shapes";
 
 // Everything below the neck, a piece for each part that moves. Each is made
@@ -12,6 +12,8 @@ export const BONES = {
   /** Half the way between the tops of the legs, and between the arms. */
   hips: 0.072,
   shoulders: 0.158,
+  /** How much further out the arms are on a man. */
+  broader: 0.017,
   /** From the hips up to the arms, and to the middle of the head. */
   chest: 0.325,
   head: 0.62,
@@ -48,6 +50,11 @@ export function bodyOf(look: Look): Body {
   const sole = paint(pale(shoe) ? 0x9aa0ab : 0xf4f4f2);
   const sock = paint(0xf4f4f2);
   const kind = BOTTOMS[look.bottoms];
+  const male = BODIES[look.body] === "Male";
+  // Broad at the shoulder and straight down from there, or in at the waist.
+  const [neck, slope, shoulder, ribs, waist, belt, hem] = male
+    ? [0.054, 0.12, 0.17, 0.168, 0.15, 0.147, 0.152]
+    : [0.046, 0.112, 0.152, 0.152, 0.125, 0.146, 0.163];
 
   const jacket: Colour = (t, round) => {
     if (t < 0.075) {
@@ -65,13 +72,13 @@ export function bodyOf(look: Look): Body {
       [
         {y: 0.455, z: -0.004, rx: 0.052, rz: 0.052},
         {y: 0.415, z: -0.004, rx: 0.068, rz: 0.066},
-        {y: 0.385, z: -0.004, rx: 0.112, rz: 0.082},
-        {y: 0.335, z: 0, rx: 0.152, rz: 0.1},
-        {y: 0.24, z: 0.006, rx: 0.152, rz: 0.108},
-        {y: 0.12, z: 0.002, rx: 0.125, rz: 0.097},
-        {y: 0.02, z: 0, rx: 0.146, rz: 0.11},
-        {y: -0.07, z: 0, rx: 0.163, rz: 0.125},
-        {y: -0.085, z: 0, rx: 0.155, rz: 0.117},
+        {y: 0.385, z: -0.004, rx: slope, rz: 0.082},
+        {y: 0.335, z: 0, rx: shoulder, rz: 0.1},
+        {y: 0.24, z: 0.006, rx: ribs, rz: 0.108},
+        {y: 0.12, z: 0.002, rx: waist, rz: 0.097},
+        {y: 0.02, z: 0, rx: belt, rz: 0.11},
+        {y: -0.07, z: 0, rx: hem, rz: 0.125},
+        {y: -0.085, z: 0, rx: hem - 0.008, rz: 0.117},
       ],
       jacket,
       // Fine enough that the edges of the band are lines and not steps.
@@ -82,7 +89,7 @@ export function bodyOf(look: Look): Body {
     tube(
       [
         {y: 0.53, z: 0.004, rx: 0.05, rz: 0.05},
-        {y: 0.47, z: 0, rx: 0.046, rz: 0.046},
+        {y: 0.47, z: 0, rx: neck, rz: neck},
         {y: 0.4, z: -0.004, rx: 0.05, rz: 0.05},
       ],
       skin,

@@ -16,6 +16,32 @@ export interface Harbour {
   boats: number;
 }
 
+/** The berths with room for a boat of any size in them. Where two pontoons
+ *  meet, one from each side of the corner would lie across the other, or over
+ *  the boards that people walk on. */
+function roomy(berths: ReadonlyArray<Berth>): Array<Berth> {
+  const {long, beam} = HARBOUR.largest;
+  const taken: Array<readonly [number, number]> = [];
+  return berths.filter(({x, z, heading, tied}) => {
+    const [ax, az] = [Math.cos(heading), -Math.sin(heading)];
+    const line: Array<readonly [number, number]> = [];
+    for (let d = 1; d <= long; d += 1.5) {
+      const u = tied ? d : d - long / 2;
+      line.push([x + ax * u, z + az * u]);
+    }
+    const free = line.every(
+      ([px, pz]) =>
+        [-0.5, 0, 0.5].every(
+          s => decks.top(px - az * s * beam, pz + ax * s * beam, 3) < 0,
+        ) && !taken.some(([ox, oz]) => Math.hypot(ox - px, oz - pz) < beam),
+    );
+    if (free) {
+      taken.push(...line);
+    }
+    return free;
+  });
+}
+
 export function buildHarbour(map: MapData): Harbour {
   const group = new THREE.Group();
   const b = new MeshBuilder();
@@ -137,7 +163,7 @@ export function buildHarbour(map: MapData): Harbour {
         pontoon ? deck : stone,
       );
       if (pontoon) {
-        // Boats nose-in along both sides.
+        // Boats stern-in along both sides.
         for (let d = HARBOUR.berth / 2; d < len; d += HARBOUR.berth) {
           for (const side of [-1, 1]) {
             if (random() < 0.2) {
@@ -147,12 +173,14 @@ export function buildHarbour(map: MapData): Harbour {
             const x = p.x + dx * d - dz * off * side;
             const z = p.y + dz * d + dx * off * side;
             if (heightAt(g, x, z) < -1.5) {
-              berths.push([
-                x,
-                z,
-                Math.atan2(dz * side, -dx * side) + Math.PI / 2,
-                random() < 0.78 ? 1 : 0,
-              ]);
+              const near = half + HARBOUR.berthGap;
+              berths.push({
+                x: p.x + dx * d - dz * near * side,
+                z: p.y + dz * d + dx * near * side,
+                heading: Math.atan2(dz * side, -dx * side) + Math.PI / 2,
+                mast: random() < 0.78,
+                tied: true,
+              });
             }
           }
         }
@@ -182,9 +210,15 @@ export function buildHarbour(map: MapData): Harbour {
       continue;
     }
     taken.push([x, z]);
-    berths.push([x, z, wind + (random() - 0.5) * 0.5, random() < 0.7 ? 1 : 0]);
+    berths.push({
+      x,
+      z,
+      heading: wind + (random() - 0.5) * 0.5,
+      mast: random() < 0.7,
+      tied: false,
+    });
   }
 
-  group.add(b.tiles(townMaterial()), ...boatMeshes(berths));
+  group.add(b.tiles(townMaterial()), ...boatMeshes(roomy(berths)));
   return {group, boats: berths.length};
 }

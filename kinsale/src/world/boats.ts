@@ -2,11 +2,54 @@ import * as THREE from "three";
 import {HARBOUR} from "../config";
 import {UP, rng} from "../render/builder";
 import {Shell, Stuff, shellMaterial} from "../render/shell";
+import {solids} from "./solids";
 
 // The boats: a sailing yacht, a motor cruiser and a small fishing boat.
 
-/** x, z, heading, and 1 if it has a mast. */
-export type Berth = [number, number, number, number];
+/** x, z, heading, and 1 if it has a mast. Of one tied to a pontoon, the spot is
+ *  where its stern comes to: how long it is, is decided here. */
+export interface Berth {
+  x: number;
+  z: number;
+  heading: number;
+  mast: boolean;
+  tied: boolean;
+}
+
+/** One kind of boat: how it looks, and what of it is solid, all of it at its
+ *  own size with the bow toward +x. */
+interface Boat {
+  geometry: THREE.BufferGeometry;
+  /** Round the edge of the deck, and how high that is so far along. */
+  ring: ReadonlyArray<[number, number]>;
+  deck(x: number): number;
+  /** A wheelhouse: from and to along the boat, half its width, its roof. */
+  house?: readonly [number, number, number, number];
+  /** Where the mast is, and its top. */
+  mast?: readonly [number, number];
+}
+
+/** The edge of a hull's deck: see `hull`. */
+function edge(
+  shape: {sheer(t: number): number; wide(t: number): number},
+  long: number,
+): Pick<Boat, "ring" | "deck"> {
+  const n = 10;
+  const at = (t: number): number =>
+    (t - 0.5 + 0.081 * t * t - 0.02 * (1 - t)) * long;
+  const half = Array.from({length: n + 1}, (_, k): [number, number] => [
+    at(k / n),
+    Math.max(0.03, shape.wide(k / n)),
+  ]);
+  return {
+    ring: [
+      ...half,
+      ...half.map(([x, z]): [number, number] => [x, -z]).reverse(),
+    ],
+    deck: x =>
+      shape.sheer(THREE.MathUtils.clamp(x / long / 1.06 + 0.5, 0, 1)) + 0.05,
+  };
+}
 
 const PAINT: Stuff = {color: 0xffffff, paint: 1, rough: 0.22};
 const DECK: Stuff = {color: 0xd6d0c0, rough: 0.7};
@@ -168,7 +211,7 @@ function rail(
   }
 }
 
-function yacht(): THREE.BufferGeometry {
+function yacht(): Boat {
   const s = new Shell();
   const long = 9.6;
   const shape = hull(s, long, 3.1, 1.02, 0.68, {color: 0x1c2c4a, rough: 0.3});
@@ -233,10 +276,10 @@ function yacht(): THREE.BufferGeometry {
       rough: 0.5,
     });
   }
-  return s.geometry();
+  return {geometry: s.geometry(), ...edge(shape, long), mast: [mast, high]};
 }
 
-function cruiser(): THREE.BufferGeometry {
+function cruiser(): Boat {
   const s = new Shell();
   const long = 8.4;
   const shape = hull(s, long, 3.0, 1.15, 0.9, {color: 0x20262c, rough: 0.3});
@@ -248,13 +291,17 @@ function cruiser(): THREE.BufferGeometry {
   s.bar([-0.9, 2.6, 0], [-1.2, 3.7, 0], 0.03, 0.02, 5, ALLOY);
   s.box(-0.5, 2.75, 0, 0.5, 0.14, 0.5, WHITE);
   rail(s, shape, long, 0.45, 0.97);
-  return s.geometry();
+  return {
+    geometry: s.geometry(),
+    ...edge(shape, long),
+    house: [-1.5, 0.7, 1.05, 2.61],
+  };
 }
 
-function trawler(): THREE.BufferGeometry {
+function trawler(): Boat {
   const s = new Shell();
   const long = 9.0;
-  hull(s, long, 3.5, 1.45, 0.84, {color: 0xe8e2d2, rough: 0.45});
+  const shape = hull(s, long, 3.5, 1.45, 0.84, {color: 0xe8e2d2, rough: 0.45});
   // The wheelhouse forward of the middle, upright, windows all round.
   cabin(s, 0.1, 2.3, 1.3, 2.05, 0.98, 0.84, 0.12, [0.52, 0.86]);
   s.bar([0.3, 3.4, 0], [0.3, 6.1, 0], 0.07, 0.05, 6, {
@@ -292,7 +339,50 @@ function trawler(): THREE.BufferGeometry {
       s.bar([x, 0.7, z * 1.72], [x, 0.7, z * 1.94], 0.32, 0.32, 9, RUBBER);
     }
   }
-  return s.geometry();
+  return {
+    geometry: s.geometry(),
+    ...edge(shape, long),
+    house: [0.1, 2.3, 0.96, 3.41],
+    mast: [0.3, 6.1],
+  };
+}
+
+/** Makes a boat something to bump into, and to stand on. */
+function solidify(boat: Boat, x: number, z: number, turn: number, s: number) {
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  const out = ([a, c]: readonly [number, number]): {x: number; z: number} => ({
+    x: x + (a * cos + c * sin) * s,
+    z: z + (c * cos - a * sin) * s,
+  });
+  const guard = HARBOUR.boatGuard;
+  solids.add(
+    boat.ring.map(out),
+    (px, pz) => boat.deck(((px - x) * cos - (pz - z) * sin) / s) * s,
+    Infinity,
+    {guard},
+  );
+  if (boat.house) {
+    const [from, to, half, top] = boat.house;
+    const corners: Array<[number, number]> = [
+      [from, -half],
+      [to, -half],
+      [to, half],
+      [from, half],
+    ];
+    solids.add(corners.map(out), top * s, Infinity, {guard});
+  }
+  if (boat.mast) {
+    const [at, top] = boat.mast;
+    const r = HARBOUR.mastThick / s;
+    const corners: Array<[number, number]> = [
+      [at - r, 0],
+      [at, -r],
+      [at + r, 0],
+      [at, r],
+    ];
+    solids.add(corners.map(out), top * s, Infinity, {slim: true});
+  }
 }
 
 export function boatMeshes(
@@ -304,14 +394,16 @@ export function boatMeshes(
   const turn = new THREE.Quaternion();
   const scale = new THREE.Vector3();
   const at = new THREE.Vector3();
-  const kinds = berths.map(b => (b[3] === 1 ? 0 : random() < 0.62 ? 1 : 2));
-  return [yacht(), cruiser(), trawler()].map((geometry, kind) => {
+  const kinds = berths.map(b => (b.mast ? 0 : random() < 0.62 ? 1 : 2));
+  return [yacht(), cruiser(), trawler()].map((boat, kind) => {
     const mine = berths.filter((_, i) => kinds[i] === kind);
-    const mesh = new THREE.InstancedMesh(geometry, material, mine.length);
-    mine.forEach(([x, z, heading], i) => {
-      at.set(x, 0, z);
+    const mesh = new THREE.InstancedMesh(boat.geometry, material, mine.length);
+    mine.forEach(({x, z, heading, tied}, i) => {
       turn.setFromAxisAngle(UP as THREE.Vector3, heading);
       const s = 0.82 + random() * 0.5;
+      const stern = tied ? -boat.ring[0][0] * s : 0;
+      at.set(x + Math.cos(heading) * stern, 0, z - Math.sin(heading) * stern);
+      solidify(boat, at.x, at.z, heading, s);
       matrix.compose(at, turn, scale.set(s, s, s));
       mesh.setMatrixAt(i, matrix);
       const hulls = kind === 2 ? HARBOUR.workHulls : HARBOUR.hulls;

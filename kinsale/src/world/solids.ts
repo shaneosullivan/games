@@ -24,6 +24,13 @@ export interface Solid {
   top(x: number, z: number): number;
   /** Set for something open underneath: how thick it is. */
   thick: number;
+  /** Set for something with a floor on top that is not to be got on to from
+   *  the side, like a boat: as far as going into it goes it is this much
+   *  higher than it is to stand on. */
+  guard: number;
+  /** Set for a mast: people go round it, but the camera pays it no heed, or it
+   *  would jump in close to them each time one came between. */
+  slim: boolean;
 }
 
 /** Heights in centimetres on a grid, for a roof. */
@@ -99,6 +106,7 @@ export class Solids {
     ring: ReadonlyArray<P>,
     top: number | ((x: number, z: number) => number),
     thick = Infinity,
+    {guard = 0, slim = false} = {},
   ): Solid {
     const xs = ring.map(p => p.x);
     const zs = ring.map(p => p.z);
@@ -110,6 +118,8 @@ export class Solids {
       z1: Math.max(...zs),
       top: typeof top === "number" ? () => top : top,
       thick,
+      guard,
+      slim,
     };
     this.file(solid);
     return solid;
@@ -320,7 +330,7 @@ export class Solids {
     let nx = p.x - near.x;
     let nz = p.z - near.z;
     if (near.inside) {
-      const top = solid.top(p.x, p.z);
+      const top = solid.top(p.x, p.z) + solid.guard;
       const up = top + radius - p.y;
       const down = p.y + radius - (top - solid.thick);
       if (up <= 0 || down <= 0) {
@@ -344,7 +354,7 @@ export class Solids {
       if (near.away >= radius || near.away < 1e-6) {
         return false;
       }
-      const top = this.brink(solid, p.x, p.z);
+      const top = this.brink(solid, p.x, p.z) + solid.guard;
       if (top === -Infinity) {
         return false;
       }
@@ -394,15 +404,15 @@ export class Solids {
     return false;
   }
 
-  /** Whether a ball there would touch nothing. */
-  free(p: THREE.Vector3, radius: number): boolean {
+  /** Whether a ball there would touch nothing; or nothing but masts. */
+  free(p: THREE.Vector3, radius: number, slim = true): boolean {
     for (const s of this.around(
       p.x - radius,
       p.z - radius,
       p.x + radius,
       p.z + radius,
     )) {
-      if (this.touches(s, p, radius)) {
+      if ((slim || !s.slim) && this.touches(s, p, radius)) {
         return false;
       }
     }

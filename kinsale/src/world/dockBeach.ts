@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import {DOCK_BEACH} from "../config";
-import {MeshBuilder, Paint, rng, vary} from "../render/builder";
+import {MeshBuilder, Paint, rng} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {rock} from "./ledges";
 import type {MapData} from "./mapData";
 import {wallAlong} from "./planting";
 import type {Streets} from "./streets";
@@ -99,102 +100,9 @@ export function buildDockBeach(streets: Streets): THREE.Object3D {
   const b = new MeshBuilder();
   b.bare(0.7);
   const random = rng(1650);
-  const slate = new THREE.Color(B.slate);
-  const tan = new THREE.Color(B.tan);
-
-  /** Rock is under weed where the tide gets to it. */
-  const skin = (pale: number, y: number): THREE.Color => {
-    const c =
-      y < 0.35
-        ? new THREE.Color(B.weed)
-        : slate.clone().lerp(tan, Math.min(1, pale * (0.6 + random() * 0.7)));
-    return vary(new Paint(c, LAYER.rock), random, 0.1);
-  };
-
-  /** One bed of the rock: a long rib, sloping up one side and broken off
-   *  steep down the other, its top uneven and its ends tapered. */
-  const rib = (
-    x: number,
-    z: number,
-    y: number,
-    long: number,
-    wide: number,
-    tall: number,
-    pale: number,
-  ): void => {
-    const turn = (random() - 0.5) * 0.2;
-    const [sx, sz] = B.strike;
-    const dx = sx * Math.cos(turn) - sz * Math.sin(turn);
-    const dz = sx * Math.sin(turn) + sz * Math.cos(turn);
-    const n = Math.max(3, Math.round(long / 1.7));
-    const rows = Array.from({length: n + 1}, (_, k) => {
-      const t = k / n - 0.5;
-      const full = k === 0 || k === n ? 0.25 : 0.7 + random() * 0.45;
-      const w = wide * (k === 0 || k === n ? 0.6 : 0.85 + random() * 0.3);
-      const at = (across: number, up: number): THREE.Vector3 =>
-        new THREE.Vector3(
-          x + dx * t * long - dz * across,
-          y + up,
-          z + dz * t * long + dx * across,
-        );
-      return [
-        at(-w * 0.6, -0.7),
-        at(-w * 0.45, tall * full * 0.45),
-        at(w * 0.3, tall * full),
-        at(w * 0.5, -0.7),
-      ];
-    });
-    const color = skin(pale, y + tall * 0.6);
-    const e1 = new THREE.Vector3();
-    const e2 = new THREE.Vector3();
-    for (let k = 0; k < n; k++) {
-      for (let r = 0; r < 3; r++) {
-        const [p, q, s, t] = [
-          rows[k][r],
-          rows[k + 1][r],
-          rows[k + 1][r + 1],
-          rows[k][r + 1],
-        ];
-        const normal = e1
-          .subVectors(q, p)
-          .cross(e2.subVectors(t, p))
-          .normalize()
-          .clone();
-        const side = r === 0 ? -1 : r === 2 ? 1 : 0;
-        const facing = side
-          ? (-dz * normal.x + dx * normal.z) * side
-          : normal.y;
-        b.quad(p, q, s, t, facing < 0 ? normal.negate() : normal, color);
-      }
-    }
-  };
-
-  // ---- the ledges ---------------------------------------------------------
-  for (const {line, side, out, pale} of B.ledges) {
-    for (let k = 0; k + 1 < line.length; k++) {
-      const [ax, az] = line[k];
-      const [bx, bz] = line[k + 1];
-      const len = Math.hypot(bx - ax, bz - az);
-      const ox = (-(bz - az) / len) * side;
-      const oz = ((bx - ax) / len) * side;
-      const many = Math.round((len * out) / 5.5);
-      for (let c = 0; c < many; c++) {
-        const t = random();
-        const far = random();
-        const x = ax + (bx - ax) * t + ox * (far * out - 0.5);
-        const z = az + (bz - az) * t + oz * (far * out - 0.5);
-        const y = B.ledgeTall * (1 - far) ** 1.3 - 0.35;
-        rib(
-          x,
-          z,
-          y,
-          3.5 + random() * 6,
-          1.2 + random() * 1.8,
-          0.35 + random() * 0.55,
-          pale,
-        );
-      }
-    }
+  const {rib, ledge} = rock(b, random, B);
+  for (const l of B.ledges) {
+    ledge(l, B.ledgeTall);
   }
 
   // ---- what pokes through the sand ----------------------------------------

@@ -1,6 +1,14 @@
 import * as THREE from "three";
 import {ball, join, paint, shell, tube} from "./shapes";
-import {EXTRAS, EYE_COLOURS, HAIR, HAIR_COLOURS, Look, SKINS} from "./look";
+import {
+  BODIES,
+  EXTRAS,
+  EYE_COLOURS,
+  HAIR,
+  HAIR_COLOURS,
+  Look,
+  SKINS,
+} from "./look";
 
 // The head: big for the body, as in a cartoon, with the face drawn on it as a
 // picture, and hair that is another skin over the same head, thick where
@@ -75,6 +83,7 @@ export function drawFace(canvas: HTMLCanvasElement, look: Look): void {
   const hair = new THREE.Color(HAIR_COLOURS[look.hairColour]);
   const brow = `#${hair.multiplyScalar(hairless ? 0.8 : 0.6).getHexString()}`;
   const extra = EXTRAS[look.extra];
+  const male = BODIES[look.body] === "Male";
   c.fillStyle = css(SKINS[look.skin]);
   c.fillRect(0, 0, PIXELS * 2, PIXELS);
   for (const shut of [0, 1]) {
@@ -116,7 +125,7 @@ export function drawFace(canvas: HTMLCanvasElement, look: Look): void {
     for (const s of [-1, 1]) {
       c.save();
       c.translate(s * 60, -10);
-      c.scale(s * 1.16, 1.2);
+      c.scale(s * (male ? 1.08 : 1.16), male ? 1.04 : 1.2);
       if (shut) {
         c.strokeStyle = "#2a1a14";
         c.lineWidth = 6;
@@ -171,18 +180,21 @@ export function drawFace(canvas: HTMLCanvasElement, look: Look): void {
         c.fill();
         c.restore();
         c.strokeStyle = "#1d1211";
-        c.lineWidth = 6.5;
+        c.lineWidth = male ? 4.5 : 6.5;
         c.beginPath();
         c.moveTo(-23, -4);
         c.bezierCurveTo(-20, 23, 14, 34, 29, 7);
-        c.lineTo(35, 13);
+        if (!male) {
+          // Lashes.
+          c.lineTo(35, 13);
+        }
         c.stroke();
       }
       c.strokeStyle = brow;
-      c.lineWidth = 7.5;
+      c.lineWidth = male ? 11 : 7.5;
       c.beginPath();
-      c.moveTo(-20, 39);
-      c.quadraticCurveTo(6, 52, 30, 38);
+      c.moveTo(-20, male ? 38 : 39);
+      c.quadraticCurveTo(6, male ? 47 : 52, 30, male ? 37 : 38);
       c.stroke();
       c.restore();
     }
@@ -255,6 +267,9 @@ interface Style {
   hangs?: number;
   /** A parting to one side, with the fringe swept over from it. */
   swept?: number;
+  /** How thick it is where it is cropped close, at the temples and all round
+   *  the ears. */
+  cropped?: number;
 }
 
 const NEAT: Line = [
@@ -281,6 +296,18 @@ const OPEN: Line = [
   [Math.PI, -1.5],
 ];
 
+/** Short round the ears, and all the way down at the back. */
+const MULLET: Line = [
+  [0, 0.52],
+  [0.7, 0.5],
+  [1.05, 0.38],
+  [1.35, 0.22],
+  [1.6, 0.26],
+  [1.95, 0.1],
+  [2.4, -0.7],
+  [Math.PI, -1.1],
+];
+
 const STYLES: Readonly<Record<(typeof HAIR)[number], Style | null>> = {
   Short: {line: NEAT, thick: 0.02},
   Swept: {line: NEAT, thick: 0.036, swept: 0.05},
@@ -294,6 +321,7 @@ const STYLES: Readonly<Record<(typeof HAIR)[number], Style | null>> = {
     thick: 0.026,
   },
   None: null,
+  Mullet: {line: MULLET, thick: 0.03, swept: 0.03, cropped: 0.005},
 };
 
 function cap(style: Style, colour: THREE.Color): THREE.BufferGeometry {
@@ -319,6 +347,12 @@ function cap(style: Style, colour: THREE.Color): THREE.BufferGeometry {
       if (style.swept) {
         const top = smoothstep(up, 0.35, 1.0);
         thick += style.swept * front * top * (0.75 + 0.5 * Math.sin(side));
+      }
+      if (style.cropped) {
+        const beside =
+          smoothstep(round, 0.6, 0.95) * (1 - smoothstep(round, 2.05, 2.4));
+        const low = 1 - smoothstep(up, 0.55, 0.85);
+        thick = lerp(thick, style.cropped, beside * low);
       }
       // Combed: long shallow grooves, from the crown down.
       const comb = Math.abs(Math.sin(side * 7 + up * 1.6 + 0.6));
@@ -350,6 +384,8 @@ export interface Tail {
 
 export function hairOf(look: Look): {
   cap: THREE.BufferGeometry | null;
+  /** The same, where it hangs past the chin and has to give. */
+  curtain: THREE.BufferGeometry | null;
   tails: Array<Tail>;
 } {
   const name = HAIR[look.hair];
@@ -358,7 +394,8 @@ export function hairOf(look: Look): {
   const tie = paint(0xf4f4f2);
   const parts: Array<THREE.BufferGeometry> = [];
   const tails: Array<Tail> = [];
-  if (style) {
+  const curtain = style?.hangs ? cap(style, colour) : null;
+  if (style && !curtain) {
     parts.push(cap(style, colour));
   }
   if (style && name === "Curly") {
@@ -404,6 +441,40 @@ export function hairOf(look: Look): {
       ]),
     });
   }
+  if (name === "Mullet") {
+    // One broad fall down the back of the neck, and the ends of it cut into
+    // locks: the middle ones longest, and each flicked out.
+    const locks = [
+      tube(
+        [
+          {y: 0.13, z: 0.03, rx: 0.06, rz: 0.012},
+          {y: 0.06, z: 0.002, rx: 0.092, rz: 0.034},
+          {y: -0.05, z: 0.004, rx: 0.1, rz: 0.044},
+          {y: -0.13, z: 0.002, rx: 0.1, rz: 0.038},
+          {y: -0.175, z: -0.008, rx: 0.088, rz: 0.018},
+        ],
+        colour,
+      ),
+      ...[-1, -0.66, -0.33, 0, 0.33, 0.66, 1].map((s, k) => {
+        const x = s * 0.078;
+        const long = 0.25 - 0.045 * s * s + (k % 2) * 0.02;
+        return tube(
+          [
+            {x: x * 0.9, y: -0.03, z: -0.01, rx: 0.014, rz: 0.012},
+            {x, y: -0.09, z: -0.016, rx: 0.029, rz: 0.03},
+            {x: x * 1.05, y: -long * 0.75, z: -0.014, rx: 0.026, rz: 0.024},
+            {x: x * 1.2, y: -long, z: -0.045, rx: 0.004, rz: 0.004},
+          ],
+          colour,
+        );
+      }),
+    ];
+    tails.push({
+      at: new THREE.Vector3(0, -0.09, -0.135),
+      lean: 0,
+      shape: join(locks),
+    });
+  }
   if (name === "Bunches") {
     for (const s of [-1, 1]) {
       tails.push({
@@ -431,7 +502,7 @@ export function hairOf(look: Look): {
   if (EXTRAS[look.extra] === "Glasses") {
     parts.push(glasses());
   }
-  return {cap: parts.length ? join(parts) : null, tails};
+  return {cap: parts.length ? join(parts) : null, curtain, tails};
 }
 
 function beard(colour: THREE.Color): THREE.BufferGeometry {

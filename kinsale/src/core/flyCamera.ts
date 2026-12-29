@@ -7,6 +7,7 @@ import {
   ERRAND,
   FLY,
   FOLLOW,
+  HALT,
   HOP,
   LAUNCH,
   PERSON,
@@ -141,6 +142,7 @@ export class FlyCamera {
     skid: false,
     skim: 0,
     tuck: 0,
+    brake: 0,
     tremor: {
       at: new THREE.Vector3(),
       lean: new THREE.Vector2(),
@@ -186,6 +188,11 @@ export class FlyCamera {
    *  since they went up from it, or Infinity once that is over. */
   private knelt = Infinity;
   private launched = Infinity;
+  /** That was asked for by pressing up twice. */
+  private twice = false;
+  /** Whether up is being pressed, and how long since it last began to be. */
+  private rising = false;
+  private sinceUp = Infinity;
   /** How long they have been down there, seconds. */
   private waited = 0;
   /** How far towards being looked at they are, 0 to 1, and which way they
@@ -219,11 +226,18 @@ export class FlyCamera {
   /** The touch that is down, if it might yet be a tap; and the last tap. */
   private pressed: {id: number; x: number; y: number} | null = null;
   private lastTap: {x: number; y: number; t: number} | null = null;
-  /** The press that ended a flight, until it is let go. */
-  private stopping: number | null = null;
   private swoop: Swoop | null = null;
   private errand: Errand | null = null;
   private skimming: Skim | null = null;
+  /** What `goal` last said. */
+  private bound: THREE.Vector3 | null = null;
+  /** Seconds since they were told to stop in the middle of a flight, while
+   *  they are doing so; where they have been told to go instead, if they
+   *  have; how hard it is pulling at them; and how fast their legs swing. */
+  private halting: number | null = null;
+  private instead: THREE.Vector3 | null = null;
+  private pull = 0;
+  private legsGo = 0;
   /** Going over a wall: how fast up, and how quickly that goes. */
   private hop: {up: number; pull: number} | null = null;
   /** Sliding to a stop: which way, how fast still, how quickly that goes, and
@@ -440,7 +454,8 @@ export class FlyCamera {
         : 1;
     this.drawn +=
       (drawn - 1 - this.drawn) * (1 - Math.exp(-ERRAND.skim.ease * dt));
-    if (this.stepSkim(dt)) {
+    const left = this.stepHalt(dt);
+    if (this.stepSkim(dt, left)) {
       this.standing = false;
       this.diving = false;
       this.sinking = 0;
@@ -449,7 +464,7 @@ export class FlyCamera {
       this.place(dt);
       return;
     }
-    if (this.stepSwoop(dt)) {
+    if (this.stepSwoop(dt, left)) {
       this.standing = false;
       this.diving = false;
       this.sinking = 0;
@@ -470,18 +485,25 @@ export class FlyCamera {
     const {doing} = this;
     this.knelt =
       lift < 0 && this.standing && doing.way === "foot" ? 0 : this.knelt + dt;
+    this.sinceUp += dt;
     if (lift > 0) {
-      if (this.standing && this.knelt < LAUNCH.within) {
-        this.launch();
+      if (!this.rising) {
+        if (this.sinceUp < LAUNCH.twice) {
+          this.launch(true);
+        } else if (this.standing && this.knelt < LAUNCH.within) {
+          this.launch();
+        }
+        this.sinceUp = 0;
       }
       this.standing = false;
       doing.landed = this.knelt = Infinity;
     }
+    this.rising = lift > 0;
     this.launched += dt;
     if (
       this.launched > LAUNCH.lasts ||
       lift < 0 ||
-      (lift === 0 && this.launched > LAUNCH.tap)
+      (lift === 0 && !this.twice && this.launched > LAUNCH.tap)
     ) {
       this.launched = Infinity;
     }
@@ -958,15 +980,26 @@ export class FlyCamera {
   }
 
   /** Up off one knee, and gone. */
-  private launch(): void {
+  private launch(twice = false): void {
     this.launched = 0;
+    this.twice = twice;
     const {x, y, z} = this.position;
-    const feet = y - FLY.eyeHeight;
+    let feet = y - FLY.eyeHeight;
+    // The first press has them off the ground already.
+    if (twice) {
+      const ground = this.floor();
+      if (feet - ground > LAUNCH.near) {
+        return;
+      }
+      feet = ground;
+    }
     this.onBang(
       {
         at: new THREE.Vector3(x, feet, z),
         on: this.footing.underfoot(x, z, feet),
-        power: LAUNCH.power * (1 + TREMOR.bang * this.doing.tremor.power),
+        power:
+          LAUNCH.power *
+          (1 + TREMOR.bang * (twice ? 1 : this.doing.tremor.power)),
       },
       true,
     );
@@ -1118,7 +1151,7 @@ export class FlyCamera {
       }
       before = low;
       at.y = Math.max(at.y, low);
-      if (!solids.free(at, FOLLOW.clear)) {
+      if (!solids.free(at, FOLLOW.clear, false)) {
         break;
       }
       room = n / steps;
@@ -1160,6 +1193,50 @@ export class FlyCamera {
       .normalize();
   }
 
+  /** How much of its speed a flight still has, if it has been told to stop. */
+  private stepHalt(dt: number): number {
+    const {halting, instead, doing} = this;
+    let left = 1;
+    this.pull = 0;
+    if (halting !== null) {
+      const low = this.skimming !== null;
+      const flying = low || this.swoop !== null;
+      const over =
+        halting >= HALT.seconds + (instead === null ? 0 : HALT.settle);
+      if (!flying || over) {
+        // Nowhere now but where they are, or off to the other place.
+        this.halting = this.instead = null;
+        if (flying) {
+          this.swoop = null;
+          this.stopErrand();
+          this.velocity.set(0, 0, 0);
+        }
+        if (instead) {
+          if (low || this.standing) {
+            this.runTo(instead);
+          } else {
+            this.flyTo(instead);
+          }
+        }
+      } else {
+        const {velocity} = doing;
+        const fast = Math.sqrt(
+          velocity.x * velocity.x + velocity.z * velocity.z,
+        );
+        const part = Math.max(0, 1 - halting / HALT.seconds);
+        left = part * part;
+        this.halting = halting + dt;
+        this.pull = Math.min(1, fast / Math.max(left, 0.05) / HALT.full) * part;
+      }
+    }
+    this.legsGo +=
+      (HALT.swing * HALT.swing * (this.pull - doing.brake) -
+        2 * HALT.held * HALT.swing * this.legsGo) *
+      dt;
+    doing.brake += this.legsGo * dt;
+    return left;
+  }
+
   private onDown = (e: PointerEvent): void => {
     if (this.dressing) {
       if (this.fingers.size === 0) {
@@ -1168,20 +1245,13 @@ export class FlyCamera {
       return;
     }
     if (this.swoop || this.skimming) {
-      // A press during a flight means stop here. It is not also the first
-      // half of a double tap, or a quick second one would set off again.
-      this.swoop = null;
-      this.stopErrand();
-      this.velocity.set(0, 0, 0);
-      this.lastTap = null;
-      this.stopping = e.pointerId;
+      // A press during a flight means stop. Two of them mean stop, and then go
+      // there instead.
+      this.halting ??= 0;
     }
     const sticks = this.stick.inZone(e.clientX, e.clientY);
     // A mouse has no thumb on the stick: it can double-click anywhere.
-    if (
-      this.stopping !== e.pointerId &&
-      (!sticks || e.pointerType === "mouse")
-    ) {
+    if (!sticks || e.pointerType === "mouse") {
       this.pressed = {id: e.pointerId, x: e.clientX, y: e.clientY};
     }
     if (sticks || this.fingers.size >= 2) {
@@ -1285,9 +1355,6 @@ export class FlyCamera {
       // Whichever is left goes back to turning the head.
       this.pinch = null;
     }
-    if (e.pointerId === this.stopping) {
-      this.stopping = null;
-    }
     const tap = this.pressed;
     this.pressed = null;
     if (
@@ -1309,7 +1376,9 @@ export class FlyCamera {
       this.lastTap = {x: e.clientX, y: e.clientY, t: e.timeStamp};
       // Running somewhere, a drag looks round and only a tap says stop. Two
       // send them somewhere else.
-      this.stopErrand();
+      if (this.halting === null) {
+        this.stopErrand();
+      }
     }
   };
 
@@ -1375,7 +1444,9 @@ export class FlyCamera {
     if (this.beyond(at, eye, ray) || far === null) {
       return;
     }
-    if (this.standing) {
+    if (this.halting !== null) {
+      this.instead = at;
+    } else if (this.standing) {
       this.runTo(at);
     } else {
       this.flyTo(at);
@@ -1420,7 +1491,33 @@ export class FlyCamera {
     return true;
   }
 
+  /** Where a double tap is taking them, until they are there: or null. */
+  goal(): THREE.Vector3 | null {
+    const {bounds, swoop} = this;
+    let at =
+      this.halting !== null
+        ? this.instead
+        : (this.errand?.to ?? this.skimming?.to ?? null);
+    // Coming in from the sky at the beginning is nobody's doing.
+    if (!at && this.halting === null && swoop && !swoop.falling) {
+      const {target, to} = swoop;
+      at = target;
+      if (
+        target.x < bounds.x0 ||
+        target.x > bounds.x1 ||
+        target.z < bounds.z0 ||
+        target.z > bounds.z1
+      ) {
+        at = to.clone().setY(this.surfaceAt(to.x, to.z));
+      }
+    }
+    // Sliding to a stop on it is not there yet.
+    this.bound = at ?? (this.slide ? this.bound : null);
+    return this.bound;
+  }
+
   private stopErrand(): void {
+    this.bound = null;
     this.errand = null;
     this.skimming = null;
   }
@@ -1805,7 +1902,7 @@ export class FlyCamera {
   }
 
   /** One step of a low flight. False if there is none. */
-  private stepSkim(dt: number): boolean {
+  private stepSkim(dt: number, slow: number): boolean {
     const s = this.skimming;
     if (!s) {
       return false;
@@ -1847,7 +1944,7 @@ export class FlyCamera {
       s.most,
       Math.sqrt(2 * gather * Math.max(0, until) + end * end),
     );
-    const go = Math.min(left, s.speed * free * dt);
+    const go = Math.min(left, s.speed * free * slow * dt);
     s.speed = Math.min(s.speed, s.most * free + 1);
     s.gone += go;
     // Fast enough to keep up with the slope it is climbing.
@@ -1862,7 +1959,7 @@ export class FlyCamera {
       const on = this.under(position.x, position.z, position.y);
       if (position.y - on - FLY.eyeHeight < S.landing.over) {
         position.y = on + FLY.eyeHeight;
-        const fast = Math.max(1, s.speed);
+        const fast = Math.max(1, s.speed * slow);
         const room = Math.max(0.5, s.long - s.gone);
         this.skimming = null;
         this.dig(x, z, fast, fast ** 2 / (2 * room));
@@ -2044,7 +2141,7 @@ export class FlyCamera {
   }
 
   /** One step of a flight in progress. False once it is over. */
-  private stepSwoop(dt: number): boolean {
+  private stepSwoop(dt: number, slow: number): boolean {
     const s = this.swoop;
     if (!s) {
       return false;
@@ -2053,7 +2150,7 @@ export class FlyCamera {
       // Beside a house it goes straight up first, and on from over the eaves.
       s.lifted = Math.min(1, s.lifted + dt / BUMP.liftSeconds);
     } else {
-      s.t = Math.min(1, s.t + dt / s.seconds);
+      s.t = Math.min(1, s.t + (dt * slow) / s.seconds);
     }
     this.along(s, s.t, this.position);
     const part = s.t * (s.over.length - 1);

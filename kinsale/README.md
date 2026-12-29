@@ -2,8 +2,8 @@
 
 The town of Kinsale, Co. Cork, and its harbour, in 3D: the painted streets, the
 quays and marinas, Scilly and Summercove, Charles Fort, James Fort and its
-blockhouse, the Dock beach and the bridge over the Bandon. About 5 km square in
-full detail, with the hills beyond it out to the horizon.
+blockhouse, the Dock beach, the bridge over the Bandon, and Sandycove with its
+island and slip. About 5 km across and 6 km down in full detail, with the hills beyond it out to the horizon.
 
 This is the first step of a Kinsale game — the place itself. For now you fly
 round it: the stick moves, a drag anywhere off it turns your head (or, with Shift
@@ -32,7 +32,7 @@ Three scripts turn that into the one file the game loads:
 
 ```bash
 node kinsale/tools/fetch.mjs       # downloads into kinsale/.cache (gitignored)
-node kinsale/tools/build-map.mjs   # writes src/assets/kinsale-map.bin, ~1.4 MB
+node kinsale/tools/build-map.mjs   # writes src/assets/kinsale-map.bin, ~1.8 MB
 node kinsale/tools/bake.mjs        # writes src/assets/kinsale-town.bin, the one loaded
 ```
 
@@ -176,6 +176,7 @@ src/
   core/route.ts      finds the way somewhere on foot, for a double tap
   play/drops.ts      anything thrown up that comes down: water, mist, fluff
   play/spray.ts      wake, spray, cannonballs, and being wet
+  play/beacon.ts     the red light over where they are going
   play/skid.ts       what flies up when they stop from full speed
   play/gulls.ts      the seagulls
   play/burst.ts      holes in the clouds
@@ -238,6 +239,8 @@ src/
   world/touristOffice.ts  the tourist office on Emmet Place
 
   world/rathbeg.ts   the six houses in Rathbeg, and the corner of Ardcarrig
+  world/sandycove.ts the slip, beach, rocks and four modern houses at Sandycove
+  world/ledges.ts    the ribs of slate along the shore, there and at the Dock
   world/maddenPark.ts Kinsale AFC's ground and car park, over Charles Fort
   world/robinRise.ts Robin Rise at Knocknahilan, its sheds and its fence
   world/gaaGrounds.ts the new GAA grounds, as they will be when finished
@@ -296,7 +299,8 @@ choose their features; what was chosen is kept on the device.
   above, on to one knee with a puff of whatever is there. **Down on the ground is
   one knee, and up from that a launch** (`LAUNCH`). Held there, **the ground
   trembles** (`TREMOR`): every lit material ripples near `quake`, in
-  `render/air.ts`, and grit or grass jumps about on it.
+  `render/air.ts`, and grit or grass jumps about on it. **Up,
+  tapped twice, is the same launch** without the wait.
 - **The camera swings round behind them as they go** (`FOLLOW.swing`). While the
   stick is held they keep to the way they set off, whatever the camera does: if
   the stick went by the view as it turned, they would circle for ever.
@@ -306,6 +310,16 @@ choose their features; what was chosen is kept on the device.
   fly there low and the camera draws back. From the air it is the old high arc.
   The way goes round houses, trees and posts (`world/stems.ts`), and by a gate
   if one is handy.
+- **A tap while they are flying somewhere stops them** (`HALT`): legs swung out in
+  front, chest back, then upright. A second tap in that time is a new place to go,
+  and they set off for it once they have stopped.
+- **A red light stands over where a double tap is taking them** until they are
+  there (`BEACON`, `play/beacon.ts`). `FlyCamera.goal()` says where that is.
+- **Boats are solid**, and can be stood on: `solidify` in `world/boats.ts`.
+- **Hair that hangs is kept out of their back** by `person/hang.ts`, which goes
+  by the rings of the torso in `person/body.ts`: change one, change the other.
+- **Swimming sends out rings** (`SWIM`), one to a stroke, weaker than the wake of
+  somebody skimming.
 - **Nobody leaves the map** (`BARRIER`). Everything that moves them ends in
   `FlyCamera.place()`, which keeps them inside, so a new way of moving needs
   nothing of its own.

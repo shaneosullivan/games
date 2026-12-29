@@ -7,10 +7,10 @@
 export const ORIGIN = {lat: 51.7058, lon: -8.5225};
 
 // The part modelled in full: the town, Scilly, Summercove and Charles Fort to
-// the east, Castlepark with James Fort and the Dock beach to the south, the
-// bridge over the Bandon to the west, and the Mill Wheel at Abbeylands to the
-// north.
-export const CORE_BBOX = {s: 51.678, w: -8.555, n: 51.7345, e: -8.478};
+// the east, Castlepark with James Fort and the Dock beach to the south and
+// Sandycove with its island beyond them, the bridge over the Bandon to the
+// west, and the Mill Wheel at Abbeylands to the north.
+export const CORE_BBOX = {s: 51.672, w: -8.555, n: 51.7345, e: -8.478};
 
 // The ground only, coarsely, as far as you can see from a hill in the middle.
 export const OUTER_BBOX = {s: 51.62, w: -8.66, n: 51.79, e: -8.385};

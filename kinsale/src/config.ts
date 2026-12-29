@@ -719,6 +719,11 @@ export const ROADS = {
   /** White line down the middle of the two biggest kinds: width, and the
    *  length of a dash and of a gap. */
   lineWidth: 0.16,
+  /** Where the roads have neither that nor a pavement, however many houses are
+   *  along them: round Sandycove. West, north, east and south. */
+  rural: [[-760, 2780, 260, 3480]] as ReadonlyArray<
+    readonly [number, number, number, number]
+  >,
   dash: 3,
   gap: 6,
 };
@@ -830,9 +835,11 @@ export const SHORE = {
   slatedTall: 1,
   /** Where the wall along a road is open for a slip: the middle of the gap,
    *  and metres each side of it. */
-  openings: [[441.3, -94.9, 2.2]] as ReadonlyArray<
-    readonly [number, number, number]
-  >,
+  openings: [
+    [441.3, -94.9, 2.2],
+    // Sandycove.
+    [-89.8, 3184.2, 3.2],
+  ] as ReadonlyArray<readonly [number, number, number]>,
   coping: 0xa39f94,
   setts: 0x8d877c,
   iron: 0x1b1c1e,
@@ -1482,6 +1489,270 @@ export const HAVEN_HILL = {
     {at: [1891.4, 576.2], stone: true},
     {at: [1898.4, 574.2], stone: true},
   ] as ReadonlyArray<{at: readonly [number, number]; stone: boolean}>,
+};
+
+/** Sandycove: the slip, the beach and the rocks below the road, and four of its
+ *  houses. See world/sandycove.ts. The coast on the map there is the sea wall:
+ *  COAST_MOVED in tools/build-map.mjs. */
+export const SANDYCOVE = {
+  /** The slip goes down along the wall from the road. This is the line of the
+   *  wall, from the top; how wide it is, how thick the low wall on the other
+   *  side of it is and how high, and where it ends, metres over the tide. */
+  slip: {
+    wall: [
+      [-91.2, 3184.8],
+      [-92.9, 3186.4],
+      [-98.8, 3196.8],
+      [-103.3, 3206.9],
+      [-105.3, 3216],
+    ] as ReadonlyArray<readonly [number, number]>,
+    wide: 4.4,
+    kerb: 0.65,
+    tall: 0.75,
+    bottom: -0.7,
+    color: 0x7f7b72,
+  },
+  /** Below the walls, from their foot out to under the water: the two sides of
+   *  each in step, how high it is at the wall, and at the far side; how steep
+   *  it is at first, where 1 is an even slope; and how rough. */
+  shores: [
+    {
+      name: "sand",
+      inner: [
+        [-72, 3174.9],
+        [-79.5, 3178],
+        [-87, 3182.4],
+        [-93, 3187],
+        [-99, 3197],
+        [-103.4, 3207],
+        [-105.4, 3216],
+        [-104, 3226],
+        [-100.4, 3236],
+        [-97, 3243],
+        [-92, 3250],
+      ],
+      outer: [
+        [-64, 3190],
+        [-66, 3195],
+        [-68, 3200],
+        [-69, 3205],
+        [-70, 3210],
+        [-71, 3216],
+        [-72, 3222],
+        [-74, 3230],
+        [-76, 3238],
+        [-79, 3246],
+        [-83, 3252],
+      ],
+      top: 1.5,
+      bottom: -0.75,
+      steep: 1.5,
+      rough: 0.06,
+    },
+    {
+      name: "rock",
+      inner: [
+        [-74, 3175.6],
+        [-56, 3168.2],
+        [-28, 3163.4],
+        [-2, 3160.4],
+        [31, 3150.5],
+        [43.3, 3144.4],
+        [49.4, 3152.8],
+        [67.8, 3141.2],
+        [70.7, 3126.9],
+        [100.7, 3101.3],
+      ],
+      outer: [
+        [-66, 3190],
+        [-52, 3181],
+        [-26, 3176],
+        [0, 3175],
+        [33, 3164],
+        [45, 3162],
+        [56, 3164],
+        [76, 3150],
+        [84, 3140],
+        [113, 3115],
+      ],
+      top: 1.9,
+      bottom: -1.1,
+      steep: 1.15,
+      rough: 0.42,
+    },
+  ] as ReadonlyArray<{
+    name: "sand" | "rock";
+    inner: ReadonlyArray<readonly [number, number]>;
+    outer: ReadonlyArray<readonly [number, number]>;
+    top: number;
+    bottom: number;
+    steep: number;
+    rough: number;
+  }>,
+  /** How finely those are cut up, metres. */
+  cut: 2.2,
+  sand: 0xc3b28d,
+  shingle: 0x8f897d,
+  slate: 0x5d5a57,
+  tan: 0xb7a88d,
+  weed: 0x3a3b26,
+  /** They run nearly along the length of the island. */
+  strike: [0.88, -0.47] as const,
+  ledgeTall: 1.7,
+  /** Rocks off the walls, off the point past the cottage, and round the island:
+   *  pale all along the side of it that takes the sea. A rib to every so many
+   *  square metres: thin on the island, which is a long way round and is mostly
+   *  seen from over here. */
+  ledges: [
+    {
+      line: [
+        [-70, 3174],
+        [-56, 3168.2],
+        [-28, 3163.4],
+        [-2, 3160.4],
+        [31, 3150.5],
+        [43.3, 3144.4],
+      ],
+      side: 1,
+      out: 13,
+      pale: 0.35,
+      every: 9,
+    },
+    {
+      line: [
+        [67.8, 3141.2],
+        [70.7, 3126.9],
+        [100.7, 3101.3],
+        [128.7, 3100.7],
+        [147.6, 3080.3],
+      ],
+      side: 1,
+      out: 14,
+      pale: 0.55,
+      every: 8,
+    },
+    {
+      line: [
+        [-109, 3330.8],
+        [-108.7, 3319.1],
+        [-96.7, 3299],
+        [-77.1, 3291.1],
+        [-61.9, 3285.3],
+        [-69, 3271],
+        [-89.6, 3262.2],
+        [-94, 3248],
+      ],
+      side: 1,
+      out: 16,
+      pale: 0.6,
+      every: 8,
+    },
+    {
+      line: [
+        [26, 3382],
+        [39, 3435],
+        [63, 3456],
+        [87, 3467],
+        [99, 3455],
+        [136, 3440],
+        [183, 3425],
+        [205, 3408],
+        [227, 3385],
+        [271, 3369],
+        [298, 3348],
+        [336, 3339],
+        [357, 3327],
+        [409, 3297],
+        [444, 3293],
+        [514, 3275],
+        [560, 3238],
+        [567, 3215],
+        [524, 3196],
+      ],
+      side: 1,
+      out: 15,
+      pale: 0.85,
+      every: 13,
+    },
+    {
+      line: [
+        [455, 3192],
+        [483, 3156],
+        [455, 3145],
+        [421, 3124],
+        [379, 3107],
+        [352, 3107],
+        [119, 3238],
+        [87, 3246],
+        [50, 3280],
+      ],
+      side: 1,
+      out: 9,
+      pale: 0.4,
+      every: 13,
+    },
+  ] as ReadonlyArray<{
+    line: ReadonlyArray<readonly [number, number]>;
+    side: number;
+    out: number;
+    pale: number;
+    every: number;
+  }>,
+  /** The stub of a stone bollard at each of these keeps cars off the grass. */
+  bollards: {
+    from: [-113.5, 3186.5],
+    to: [-124.5, 3203.5],
+    many: 8,
+    color: 0xb9b09c,
+  } as const,
+  lifebuoy: [-101.5, 3181] as const,
+  /** Fronts that look out to sea: the two ends, left and right of somebody
+   *  looking at the house from the water; and for Seaglass, how far its floor
+   *  is over the road. */
+  seaglass: {
+    left: [-59.6, 3156.6],
+    right: [-49.8, 3153.1],
+    road: [-55.4, 3164.5],
+    up: 2.95,
+  } as const,
+  modern: [
+    // Over the terrace: long white slabs with glass between them.
+    {
+      left: [51.7, 3095.7],
+      right: [71.8, 3081.3],
+      floors: [
+        {u: [1.5, 23], d: [0.5, 14], tall: 3, out: 2.6},
+        {u: [0, 17.5], d: [2.8, 13], tall: 3, out: 2.2},
+      ],
+    },
+    // The end of the terrace.
+    {
+      left: [94.6, 3092.7],
+      right: [100.1, 3085.9],
+      floors: [
+        {u: [0, 8.7], d: [0.4, 6], tall: 2.6, out: 0.3},
+        {u: [-0.6, 8.2], d: [0, 6], tall: 2.7, out: 1.5},
+      ],
+    },
+    // Up behind Seaglass, in three steps.
+    {
+      left: [-105.6, 3094.4],
+      right: [-79.6, 3089.5],
+      floors: [
+        {u: [0, 25], d: [0, 12], tall: 3, out: 0.5},
+        {u: [5, 23], d: [1.8, 15], tall: 3, out: 1.8},
+      ],
+    },
+  ] as ReadonlyArray<{
+    left: readonly [number, number];
+    right: readonly [number, number];
+    floors: ReadonlyArray<{
+      u: readonly [number, number];
+      d: readonly [number, number];
+      tall: number;
+      out: number;
+    }>;
+  }>,
 };
 
 /** The Dock beach, under Castlepark, and the rocks either side of it: see
@@ -4512,6 +4783,23 @@ export const ROADSIDE = {
     // Past Charles Fort: a bank of grass, and room to park along it.
     [1728, 912, 42],
     [1790, 945, 42],
+    // Sandycove: the sea wall from the cottage to the end of the terrace, and
+    // the car park, which is one with the road.
+    [-120, 3206, 24],
+    [-98, 3190, 16],
+    [-100, 3225, 14],
+    [-75, 3174, 8],
+    [-60, 3167, 8],
+    [-69, 3171, 9],
+    [-46, 3165, 7],
+    [-32, 3161, 7],
+    [-18, 3160, 8],
+    [-2, 3155, 11],
+    [18, 3152, 10],
+    [38, 3143, 14],
+    [66, 3124, 18],
+    [92, 3101, 16],
+    [108, 3090, 8],
   ] as ReadonlyArray<readonly [number, number, number]>,
   offWall: 3.2,
   offDrive: 3,
@@ -4694,6 +4982,14 @@ export const HARBOUR = {
   pontoonWidth: 2.4,
   pontoonColor: 0xa89b84,
   slipWidth: 6,
+  /** Water between a boat's stern and the pontoon it is tied to, metres. */
+  berthGap: 0.35,
+  /** Nobody gets over the side of a boat with their feet lower than this under
+   *  its deck, metres; and a mast is this thick to them, from its middle. */
+  boatGuard: 1,
+  mastThick: 0.12,
+  /** The most room any boat takes up, metres. */
+  largest: {long: 12.6, beam: 3.6},
   /** Metres of pontoon to one berth on each side. */
   berth: 8.5,
   /** Boats swinging on moorings: how many, how far apart at least, and the
@@ -5334,6 +5630,11 @@ export const LAUNCH = {
   /** How long it lasts with the button held, and for only a tap of it. */
   lasts: 2.4,
   tap: 0.55,
+  /** Up pressed twice, the second within this long of the first, seconds, does
+   *  it with no kneeling, from the ground or the air, and lasts as if held.
+   *  Nearer the ground than this, metres, the ground feels it too. */
+  twice: 0.4,
+  near: 6,
   /** The camera goes up with them, tilted down so as to see what they have
    *  left on the ground: how far it tilts, how far it is left below them,
    *  metres, how much further off it is, and how much wider, degrees. */
@@ -5586,6 +5887,24 @@ export const ERRAND = {
     ease: 1.6,
   },
 };
+/** Stopping in the air, when they are flying somewhere by themselves and a tap
+ *  says not to. */
+export const HALT = {
+  /** How long it takes, seconds. They lose their speed faster at first, and go
+   *  a third as far as they would have in that time. */
+  seconds: 0.95,
+  /** And if they have been told of somewhere else to go, they hang there this
+   *  long before they set off. */
+  settle: 0.3,
+  /** Their legs swing out in front like a weight on a string: how quickly, and
+   *  how little it is held back. Under 1 they come back past the middle, and
+   *  the less it is the more they do. */
+  swing: 7.5,
+  held: 0.26,
+  /** Going this fast, metres a second, they swing as far as they ever do. */
+  full: 16,
+};
+
 /** Flying low over the water: core/flyCamera.ts for how, play/spray.ts for the
  *  wake and the spray. */
 export const SKIM = {
@@ -5617,6 +5936,44 @@ export const SKIM = {
     spread: 1.7,
     widest: 5.5,
   },
+};
+
+/** The red light over where a double tap is taking them: play/beacon.ts. */
+export const BEACON = {
+  /** Brighter than any paint, as light is. */
+  red: [1.5, 0.05, 0.04] as const,
+  /** Half its width, metres, and at least this share of how far off it is; and
+   *  the same of the spot on the ground. */
+  beam: 0.3,
+  beamFar: 0.0062,
+  spot: 0.9,
+  spotFar: 0.022,
+  /** How far up the light goes, and how far off the ground the spot is. */
+  tall: 700,
+  lift: 0.06,
+  /** Seconds to come up, and to go out. */
+  fade: 0.25,
+};
+
+/** Swimming stirs the water too, but far less than skimming it does. */
+export const SWIM = {
+  /** The froth behind them, as a share of what skimming leaves; it opens out
+   *  this much slower, as a share again; and slower than this, metres a second,
+   *  there is none. */
+  wake: 0.4,
+  spread: 0.4,
+  from: 1.5,
+  /** A ring goes out from them this often, seconds: treading water, and at a
+   *  full stroke. How strong it is, then and then. */
+  every: [1.3, 0.42] as const,
+  power: [0.3, 0.75] as const,
+  /** How many there are at once, how long each lasts, how fast it goes out,
+   *  metres a second, how far apart its waves are, metres, and how steep. */
+  rings: 7,
+  lasts: 2.9,
+  speed: 1.25,
+  apart: 0.62,
+  steep: 0.5,
 };
 
 /** Into the water with their knees up: off a pier, or out of a dive. */
@@ -5790,6 +6147,9 @@ export const PLACES: ReadonlyArray<{
 }> = [
   {name: "Town", from: [330, 110, 330], at: [-150, 10, -40]},
   {name: "Scilly", from: [200, 60, 330], at: [450, 10, 120]},
+  {name: "St Multose", from: [-205, 34, 62], at: [-229, 13, -4]},
+  {name: "The Friary", from: [-150, 58, -205], at: [-192, 38, -272]},
+  {name: "St John's", from: [-232, 44, -76], at: [-217, 24, -152]},
   {name: "High Road", from: [560, 85, 260], at: [660, 38, -40]},
   {name: "The Pier", from: [400, 45, 470], at: [240, 6, 440]},
   {name: "The Schools", from: [-400, 75, 370], at: [-490, 25, 200]},
@@ -5799,6 +6159,7 @@ export const PLACES: ReadonlyArray<{
   {name: "James Fort", from: [930, 95, 1010], at: [700, 12, 810]},
   {name: "The Dock", from: [520, 45, 1290], at: [654, 2, 1129]},
   {name: "The Bridge", from: [-560, 60, 1130], at: [-254, 6, 1367]},
+  {name: "Sandycove", from: [-10, 48, 3270], at: [-70, 2, 3165]},
 ];
 
 /** The Old Courthouse on Market Square: world/courthouse.ts. Its plan is the

@@ -1,5 +1,6 @@
 import {t} from "../core/words";
 import {
+  BODIES,
   BOTTOMS,
   CLOTHES,
   EXTRAS,
@@ -86,6 +87,7 @@ const css = (hex: number): string => `#${hex.toString(16).padStart(6, "0")}`;
 const CHOICES: ReadonlyArray<
   readonly [string, keyof Look, ReadonlyArray<number> | ReadonlyArray<string>]
 > = [
+  ["Body", "body", BODIES],
   ["Skin", "skin", SKINS],
   ["Hair", "hair", HAIR],
   ["Hair colour", "hairColour", HAIR_COLOURS],

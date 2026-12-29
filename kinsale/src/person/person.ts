@@ -2,8 +2,9 @@ import * as THREE from "three";
 import {DIVE, DRIP, PERSON, SKID} from "../config";
 import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
+import {Curtain, HEAD_SCALE, clearOf, innerSide, rootOf} from "./hang";
 import {drawFace, hairOf, headBits, headShape} from "./head";
-import {HEIGHTS, Look, SKINS} from "./look";
+import {BODIES, HEIGHTS, Look, SKINS} from "./look";
 import {paint} from "./shapes";
 
 /** What they are up to, for `update`. */
@@ -37,6 +38,9 @@ export interface Doing {
    *  a ball, each from 0 to 1. */
   skim: number;
   tuck: number;
+  /** How far their legs have swung out in front as they stop in the air: 1 is
+   *  all the way, and less than nothing is on the way back. */
+  brake: number;
   /** What that is doing to the ground, the longer they wait. */
   tremor: Tremor;
 }
@@ -122,7 +126,13 @@ export class Person {
   private readonly thighs: Array<THREE.Group> = [];
   private readonly knees: Array<THREE.Group> = [];
   private readonly feet: Array<THREE.Group> = [];
-  private tails: Array<{joint: THREE.Group; lean: number}> = [];
+  private tails: Array<{
+    joint: THREE.Group;
+    lean: number;
+    at: THREE.Vector3;
+    inner: ReturnType<typeof innerSide>;
+  }> = [];
+  private curtain: Curtain | null = null;
 
   private readonly pose = still();
   private readonly want = still();
@@ -171,7 +181,7 @@ export class Person {
     this.chest.add(this.head);
     this.head.position.y = BONES.head;
     // A little bigger than it was made, which is what makes a cartoon of them.
-    this.head.scale.setScalar(1.08);
+    this.head.scale.setScalar(HEAD_SCALE);
     for (const s of [1, -1]) {
       const joint = (on: THREE.Group, x: number, y: number): THREE.Group => {
         const g = new THREE.Group();
@@ -223,6 +233,10 @@ export class Person {
       on.add(mesh);
     };
     const body: Body = bodyOf(look);
+    const broader = BODIES[look.body] === "Male" ? BONES.broader : 0;
+    this.arms.forEach((arm, n) => {
+      arm.position.x = (n ? -1 : 1) * (BONES.shoulders + broader);
+    });
     put(this.hips, body.pelvis);
     put(this.chest, body.torso);
     for (const n of [0, 1]) {
@@ -240,12 +254,16 @@ export class Person {
     if (hair.cap) {
       put(this.head, hair.cap);
     }
+    this.curtain = hair.curtain && new Curtain(hair.curtain);
+    if (hair.curtain) {
+      put(this.head, hair.curtain);
+    }
     this.tails = hair.tails.map(({at, lean, shape}) => {
       const joint = new THREE.Group();
       joint.position.copy(at);
       this.head.add(joint);
       put(joint, shape);
-      return {joint, lean};
+      return {joint, lean, at, inner: innerSide(shape)};
     });
     this.height = PERSON.heights[look.height] ?? 1;
     if (!HEIGHTS[look.height]) {
@@ -302,6 +320,7 @@ export class Person {
       this.skimming(w, doing.skim);
       this.diving(w, doing.dive);
       this.launching(w, doing.launch);
+      this.braking(w, doing.brake);
     }
     if (!kneeling && doing.tuck > 0.01) {
       this.tucking(w, doing.tuck);
@@ -312,7 +331,7 @@ export class Person {
       ? 26
       : doing.tuck > 0.3
         ? 17
-        : doing.launch > 0.5 || doing.skid
+        : doing.launch > 0.5 || doing.skid || Math.abs(doing.brake) > 0.02
           ? 18
           : PERSON.settle * (1 + this.speed * 0.35);
     const k = 1 - Math.exp(-settle * dt);
@@ -584,6 +603,33 @@ export class Person {
     to("footR", 0.9);
   }
 
+  /** Stopping in the air: their feet go on ahead of them, and they sit back
+   *  against it with their arms flung out. */
+  private braking(w: Pose, much: number): void {
+    if (Math.abs(much) < 0.005) {
+      return;
+    }
+    const to = (joint: Joint, angle: number): void => {
+      w[joint] = lerp(w[joint], angle, much);
+    };
+    to("lean", -0.62);
+    to("spine", 0.42);
+    to("headX", 0.12);
+    to("thighL", -0.98);
+    to("kneeL", 0.32);
+    to("footL", -0.25);
+    to("thighR", -0.72);
+    to("kneeR", 0.5);
+    to("footR", -0.2);
+    to("legsZ", 0.16);
+    to("armLx", -0.75);
+    to("armLz", 1.0);
+    to("elbowL", -0.3);
+    to("armRx", -0.6);
+    to("armRz", -1.1);
+    to("elbowR", -0.4);
+  }
+
   /** Down on one knee with a fist on the ground, the other arm flung out
    *  behind; and then the head comes up. */
   private landing(w: Pose, since: number): void {
@@ -711,10 +757,18 @@ export class Person {
       Math.sin(this.stride * 2) * Math.min(0.35, this.speed * 0.05);
     this.blowing += ((hang + bounce - this.blown) * 60 - this.blowing * 7) * dt;
     this.blown += this.blowing * dt;
-    for (const {joint, lean} of this.tails) {
+    const tip = this.pose.headX;
+    this.curtain?.tip(tip);
+    for (const {joint, lean, at, inner} of this.tails) {
+      rootOf(at, tip, joint.position);
       // Down is down, whichever way up the head is.
       const over = this.pose.lean + this.pose.headX;
-      joint.rotation.x = this.blown - over * 0.6;
+      joint.rotation.x = clearOf(
+        inner,
+        joint.position,
+        tip,
+        this.blown - over * 0.6,
+      );
       joint.rotation.z = lean * (0.1 + this.blown * 0.35);
     }
   }

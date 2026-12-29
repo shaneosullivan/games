@@ -189,7 +189,11 @@ export function buildRoads(
       buildBridgeSides(b, left, right, color);
     }
 
-    if (kind <= 1 && run > 12) {
+    const lined = !ROADS.rural.some(
+      ([x0, z0, x1, z1]) =>
+        line[0].x > x0 && line[0].x < x1 && line[0].z > z0 && line[0].z < z1,
+    );
+    if (kind <= 1 && run > 12 && lined) {
       const period = ROADS.dash + ROADS.gap;
       for (let k = 0; k + 1 < line.length; k++) {
         if (line[k].d % period > ROADS.dash) {

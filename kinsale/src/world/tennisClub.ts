@@ -3,6 +3,7 @@ import {TENNIS_CLUB} from "../config";
 import {Paint, UP, sendPicture} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {decks} from "./decks";
 import {levelPlots} from "./gaaGrounds";
 import {banner, houseKit} from "./houseKit";
 import {battenLights, block, hipped, slab, wallBetween} from "./openings";
@@ -217,6 +218,13 @@ export function buildTennisClub(streets: Streets): THREE.Group {
         color,
       );
     sheet([-hu, hu], [-hv, hv], 0, pen.small ? blue : red);
+    // Laid clear of the grass, so it is this that is stood on and not that.
+    decks.quad(
+      at(-hu, -hv, 0.015),
+      at(hu, -hv, 0.015),
+      at(hu, hv, 0.015),
+      at(-hu, hv, 0.015),
+    );
     // The edge of the slab, down to wherever the ground is.
     const corners: ReadonlyArray<Spot> = [
       [-hu, -hv],

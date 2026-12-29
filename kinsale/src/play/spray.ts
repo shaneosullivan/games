@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import {CANNON, DRIP, SKIM} from "../config";
+import {CANNON, DRIP, PERSON, SKIM, SWIM} from "../config";
 import type {Doing} from "../person/person";
-import {splash} from "../render/air";
+import {splash, strokes} from "../render/air";
 import type {Drops} from "./drops";
 
 // What the harbour does when somebody plays in it: the wake and the spray of
@@ -28,6 +28,8 @@ class Wake {
     az: number;
     born: number;
     much: number;
+    /** How fast it opens out, metres a second. */
+    open: number;
   }> = [];
   private readonly at: THREE.BufferAttribute;
   private readonly how: THREE.BufferAttribute;
@@ -106,6 +108,7 @@ class Wake {
   update(doing: Doing, x: number, z: number, dt: number): void {
     const {points} = this;
     const {every, points: most, lasts, wide, spread, widest} = SKIM.wake;
+    const swims = doing.way === "swim";
     this.time += dt;
     while (points.length && this.time - points[0].born > lasts) {
       points.shift();
@@ -113,14 +116,15 @@ class Wake {
     const {velocity, skim} = doing;
     const fast = Math.hypot(velocity.x, velocity.z);
     const last = points[points.length - 1];
-    const on = skim > 0.15 && fast > 1;
+    const on = swims ? fast > SWIM.from : skim > 0.15 && fast > 1;
     const now = {
       x,
       z,
       ax: fast > 1 ? -velocity.z / fast : 0,
       az: fast > 1 ? velocity.x / fast : 0,
       born: this.time,
-      much: skim,
+      much: swims ? SWIM.wake : skim,
+      open: spread * (swims ? SWIM.spread : 1),
     };
     const gap = last ? Math.hypot(x - last.x, z - last.z) : Infinity;
     if (on && gap > every) {
@@ -155,7 +159,7 @@ class Wake {
     let n = 0;
     all.forEach((p, k) => {
       const age = this.time - p.born;
-      const half = Math.min(widest, wide + spread * age);
+      const half = Math.min(widest, wide + p.open * age);
       for (const side of [-1, 1]) {
         this.at.setXYZ(
           n,
@@ -180,6 +184,9 @@ export class Spray {
   private owed = 0;
   private misty = 0;
   private dripping = 0;
+  /** Seconds until the next ring goes out from a swimmer, and which it is. */
+  private stroke = 0;
+  private ring = 0;
   /** How wet they are, from 0 to 1. */
   wet = 0;
   private readonly at = new THREE.Vector3();
@@ -241,14 +248,34 @@ export class Spray {
 
   update(doing: Doing, eyes: THREE.Vector3, dt: number): void {
     splash.value.z += dt;
+    for (const s of strokes.value) {
+      s.z += dt;
+    }
     this.wake.update(doing, eyes.x, eyes.z, dt);
     this.skim(doing, eyes, dt);
     if (doing.way === "swim") {
       this.wet = 1;
+      this.paddle(doing, eyes, dt);
     } else {
       this.wet = Math.max(0, this.wet - dt / DRIP.dries);
       this.drip(doing, dt);
     }
+  }
+
+  /** Rings, one to a stroke. */
+  private paddle(doing: Doing, eyes: THREE.Vector3, dt: number): void {
+    const fast = Math.hypot(doing.velocity.x, doing.velocity.z);
+    const hard = THREE.MathUtils.smoothstep(fast, 0.2, PERSON.swim);
+    const [idle, full] = SWIM.every;
+    this.stroke -= dt / THREE.MathUtils.lerp(idle, full, hard);
+    if (this.stroke > 0 || dt === 0) {
+      return;
+    }
+    this.stroke = 1;
+    this.ring = (this.ring + 1) % SWIM.rings;
+    const [weak, strong] = SWIM.power;
+    const power = THREE.MathUtils.lerp(weak, strong, hard);
+    strokes.value[this.ring].set(eyes.x, eyes.z, 0, power);
   }
 
   private skim(doing: Doing, eyes: THREE.Vector3, dt: number): void {

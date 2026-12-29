@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import {CANNON, VIEW, WATER} from "../config";
-import {HOLLOW_GLSL, SKY_GLSL, air, splash} from "../render/air";
+import {CANNON, SWIM, VIEW, WATER} from "../config";
+import {HOLLOW_GLSL, SKY_GLSL, air, splash, strokes} from "../render/air";
 import {rng} from "../render/builder";
 import {Grid} from "./mapData";
 import {SHORE_GLSL} from "./shore";
@@ -83,6 +83,7 @@ export function buildWater(
       mirror: {value: target.texture},
       ripples: {value: ripples()},
       splash,
+      strokes,
       groundHeights: {value: heights},
       shoreEdge: {value: shoreEdge},
       project: {value: project},
@@ -118,6 +119,7 @@ export function buildWater(
       uniform sampler2D ripples;
       uniform float time;
       uniform vec4 splash;
+      uniform vec4 strokes[${SWIM.rings}];
       uniform vec3 deep;
       uniform vec3 shallow;
       varying vec4 inMirror;
@@ -179,6 +181,24 @@ export function buildWater(
           float wide = splash.w * (1.6 + 2.4 * sqrt(splash.z));
           foam = smoothstep(wide, wide * 0.5, r + lumpy * 1.8) * smoothstep(0.05, 0.75, lumpy + 0.5 - 0.12 * splash.z - splash.z * ${(1.5 / CANNON.ring.froth).toFixed(3)});
           foam = max(foam, 0.6 * smoothstep(0.75, 1.0, sin(turn)) * smoothstep(0.35, 0.9, ring) * smoothstep(-0.3, 0.3, lumpy));
+        }
+        // And the small ones from somebody swimming, which are lost in the rest
+        // from any way off.
+        if (dist < 60.0) {
+          for (int i = 0; i < ${SWIM.rings}; i++) {
+            vec4 s = strokes[i];
+            float left = 1.0 - s.z / ${SWIM.lasts.toFixed(2)};
+            vec2 off = spot.xz - s.xy;
+            float r = length(off);
+            if (left > 0.0 && r < ${(SWIM.lasts * SWIM.speed + 1.5).toFixed(2)}) {
+              float past = s.z * ${SWIM.speed.toFixed(2)} + 0.3 - r;
+              float ring = s.w * left * exp(-past * past * 2.6) / (0.7 + r * 0.35);
+              float turn = past * ${(6.2832 / SWIM.apart).toFixed(3)};
+              n += off / max(r, 0.2) * cos(turn) * ring * ${SWIM.steep.toFixed(2)};
+              // White only here and there along the top of one.
+              foam = max(foam, 0.16 * ring * smoothstep(0.5, 1.0, sin(turn)) * smoothstep(-0.1, 0.5, lean(spot.xz, 1.3, vec2(0.02, -0.03)).x));
+            }
+          }
         }
         n -= slope;
         vec3 up = normalize(vec3(n.x, 1.0, n.y));

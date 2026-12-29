@@ -1,6 +1,7 @@
 // What the person in the game looks like: everything there is to choose, and
 // the keeping of what was chosen.
 
+/** A new one goes on the end: what was chosen is kept as a place in the list. */
 export const HAIR = [
   "Short",
   "Swept",
@@ -11,7 +12,9 @@ export const HAIR = [
   "Bun",
   "Bunches",
   "None",
+  "Mullet",
 ] as const;
+export const BODIES = ["Male", "Female"] as const;
 export const EXTRAS = ["None", "Glasses", "Freckles", "Beard"] as const;
 export const BOTTOMS = ["Trousers", "Shorts", "Skirt"] as const;
 export const HEIGHTS = ["Small", "Medium", "Tall"] as const;
@@ -26,11 +29,12 @@ export const HAIR_COLOURS = [
 export const EYE_COLOURS = [0x5b3517, 0x2b7fd4, 0x2f9e5b, 0x8a6a1e, 0x7b4fc4];
 export const CLOTHES = [
   0xe8433f, 0xf5862b, 0xf6c632, 0x35b04a, 0x1fb5b0, 0x2b74e0, 0x7d4ad6,
-  0xee5fa7, 0xf4f4f2, 0x2a2d36,
+  0xee5fa7, 0xf4f4f2, 0x2a2d36, 0x7a4a28,
 ];
 
 /** Each is a place in the list of the same sort of thing above. */
 export interface Look {
+  body: number;
   skin: number;
   hair: number;
   hairColour: number;
@@ -44,6 +48,7 @@ export interface Look {
 }
 
 const COUNTS: Readonly<Record<keyof Look, number>> = {
+  body: BODIES.length,
   skin: SKINS.length,
   hair: HAIR.length,
   hairColour: HAIR_COLOURS.length,
@@ -57,6 +62,8 @@ const COUNTS: Readonly<Record<keyof Look, number>> = {
 };
 
 const FIRST: Readonly<Look> = {
+  // How everybody was before there was a choice.
+  body: 1,
   skin: 1,
   hair: 1,
   hairColour: 2,

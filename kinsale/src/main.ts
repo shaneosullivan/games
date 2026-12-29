@@ -35,6 +35,7 @@ import {Gulls} from "./play/gulls";
 import {Race} from "./play/race";
 import {Skid} from "./play/skid";
 import type {Loose} from "./play/skid";
+import {Beacon} from "./play/beacon";
 import {Spray} from "./play/spray";
 import {Picture} from "./render/picture";
 import {Sharpness} from "./render/sharpness";
@@ -97,6 +98,7 @@ import {buildMultose} from "./world/multose";
 import {buildParishChurch} from "./world/parishChurch";
 import {buildPonds} from "./world/ponds";
 import {buildRathbeg} from "./world/rathbeg";
+import {buildSandycove} from "./world/sandycove";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
 import {buildSchoolRoofs, buildSports, onTrack} from "./world/school";
@@ -337,6 +339,7 @@ async function start(): Promise<void> {
     buildLongQuayHouse(streets),
     buildRobinRise(streets),
     buildRathbeg(streets),
+    buildSandycove(streets),
     buildPonds(map),
     harbour.group,
     parking,
@@ -379,8 +382,11 @@ async function start(): Promise<void> {
       return laid === "grass" ? "grass" : "dust";
     }
     const street = streets.at(x, z);
-    // On a roof, or a street, or anywhere that is not painted green.
-    return floor > heightAt(map.ground, x, z) + 0.6 ||
+    const ground = heightAt(map.ground, x, z);
+    // On a roof, or a street, or anywhere that is not painted green; or down
+    // in the Friary's court, where the green is of the hill dug out for it.
+    return floor > ground + 0.6 ||
+      courtFloor(x, z, ground) !== ground ||
       (street && street.d < street.pave) ||
       terrain.hard(x, z)
       ? "dust"
@@ -427,6 +433,7 @@ async function start(): Promise<void> {
   };
   const skid = new Skid(drops, loose);
   const spray = new Spray(drops, out => person.wetPart(out));
+  const beacon = new Beacon();
   const burst = new Burst(cloudOver, drops);
   const gulls = new Gulls((x, z) => {
     const ground = heightAt(map.ground, x, z);
@@ -435,9 +442,9 @@ async function start(): Promise<void> {
     // Out of anybody's reach; or on a pier, which is over the water.
     return y > Math.max(ground, 0) + (roof === y ? 2.5 : 0.3) ? y : null;
   });
-  scene.add(drops.mesh, spray.group, gulls.mesh);
+  scene.add(drops.mesh, spray.group, gulls.mesh, beacon.group);
   // Nor are these drawn again in the water, which is full of them already.
-  for (const thing of [drops.mesh, spray.group]) {
+  for (const thing of [drops.mesh, spray.group, beacon.group]) {
     thing.traverse(o => o.layers.set(UNREFLECTED));
   }
 
@@ -526,6 +533,7 @@ async function start(): Promise<void> {
     race.update(position, doing.way === "foot", dt);
     board.tick();
     spray.update(doing, position, dt);
+    beacon.update(flyer.goal(), dt);
     sound.skim(doing.skim);
     if (burst.update(position, doing, dt)) {
       spray.wet = 1;

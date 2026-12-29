@@ -202,8 +202,12 @@ export function buildStreets(
       only.find(
         ({box}) => x > box[0] && x < box[2] && z > box[1] && z < box[3],
       );
+    const rural = (x: number, z: number): boolean =>
+      ROADS.rural.some(
+        ([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1,
+      );
     const paving = line.map((p, k) => {
-      if (lane) {
+      if (lane || rural(p.x, p.z)) {
         return 0;
       }
       const path = footpath(p.x, p.z);
