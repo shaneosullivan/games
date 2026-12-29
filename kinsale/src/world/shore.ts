@@ -422,6 +422,13 @@ export async function standShore(
     sheer: (x, z) => nearest(x, z).edge !== null,
     hard: pieces
       .filter(walled)
+      .filter(
+        p =>
+          !SHORE.verges.some(
+            ([x0, z0, x1, z1]) =>
+              p.ax > x0 && p.ax < x1 && p.az > z0 && p.az < z1,
+          ),
+      )
       .map(p => [p.ax, p.az, p.bx, p.bz, p.edge === "parapet" ? 3.5 : 9]),
     build: () => buildWalls(pieces),
   };

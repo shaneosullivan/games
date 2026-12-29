@@ -205,7 +205,7 @@ export async function buildStreets(
         ({box}) => x > box[0] && x < box[2] && z > box[1] && z < box[3],
       );
     const rural = (x: number, z: number): boolean =>
-      ROADS.rural.some(
+      [...ROADS.rural, ...ROADS.bare].some(
         ([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1,
       );
     const paving = line.map((p, k) => {
@@ -229,8 +229,7 @@ export async function buildStreets(
       return THREE.MathUtils.smoothstep(p.pave, 0.3, 0.6) * w;
     });
     // Yellow lines belong to the old streets, not to the housing estates.
-    const yellow =
-      kind <= 2 && name !== "" && !lane && !STREETS.unlined.includes(name);
+    const yellow = kind <= 2 && name !== "" && !STREETS.unlined.includes(name);
     for (let k = 0; k + 1 < line.length; k++) {
       const a = line[k];
       const b = line[k + 1];
@@ -262,7 +261,16 @@ export async function buildStreets(
         paved: kind === 3 ? 1 : 0,
         track: kind === 5 ? 1 : 0,
         // Yellow lines belong to the old streets, not to housing estates.
-        lines: yellow && mid > 0.6 ? 1 : 0,
+        lines:
+          yellow &&
+          (lane
+            ? STREETS.laneLines.some(
+                ([x, z, r]) =>
+                  Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < r,
+              )
+            : mid > 0.6)
+            ? 1
+            : 0,
         far: (Math.max(half[k], half[k + 1]) + STREETS.reach) ** 2 + 1e-6,
       };
       const r = full + STREETS.reach;

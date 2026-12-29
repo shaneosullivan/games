@@ -32,7 +32,7 @@ const AREA_PAINT: Array<[AreaKind, string, number]> = [
   ["farmyard", "#9a927c", 0.75],
   ["construction", "#a39679", 0.8],
   ["cemetery", "#7f9a62", 0.85],
-  ["wetland", "#7c8a5c", 0.8],
+  ["wetland", "#857a57", 0.85],
   ["scrub", "#4d7036", 0.92],
   ["wood", "#456f36", 0.9],
   ["rock", "#8a8473", 0.9],

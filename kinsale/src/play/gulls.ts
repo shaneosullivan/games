@@ -16,9 +16,97 @@ const BLACK = 0x24272b;
 const YELLOW = 0xe3b13a;
 const PINK = 0xcf9a8c;
 
-/** Points of a gull with its wings out, facing -z and a metre across, and where
+/** What sort of bird it is. */
+export interface Look {
+  body: number;
+  /** The arm of the wing and the hand of it. */
+  wing: number;
+  tip: number;
+  beak: number;
+  leg: number;
+  /** The body: rings along it from the tail to the crown of the head. For each,
+   *  z and radius of it flying, its height, then z and height of it stood, and
+   *  how far over it is leant, which a neck that goes straight up needs. */
+  rings: ReadonlyArray<
+    readonly [number, number, number, number, number, number?]
+  >;
+  /** Where the beak begins, z and height, flying and stood; and its length. */
+  face: readonly [number, number, number, number];
+  beakLong: number;
+  /** From the middle of it down to the soles of its feet, stood. */
+  tall: number;
+}
+
+/** Stood, it is tipped up, with the head over the feet. */
+export const GULL: Look = {
+  body: WHITE,
+  wing: GREY,
+  tip: BLACK,
+  beak: YELLOW,
+  leg: PINK,
+  rings: [
+    [0.2, 0.02, 0.0, 0.17, -0.02],
+    [0.13, 0.045, 0.0, 0.11, 0.0],
+    [0.02, 0.072, -0.005, 0.02, 0.025],
+    [-0.08, 0.07, -0.004, -0.06, 0.055],
+    [-0.15, 0.047, 0.008, -0.095, 0.115],
+    [-0.19, 0.044, 0.016, -0.115, 0.16],
+    [-0.225, 0.034, 0.014, -0.145, 0.165],
+    [-0.24, 0.012, 0.008, -0.16, 0.16],
+  ],
+  face: [-0.23, 0.012, -0.152, 0.163],
+  beakLong: 0.075,
+  tall: 0.165,
+};
+
+/** A heron's shape, which is an egret's: a long neck held up in a crook, long
+ *  legs, and in the air the neck drawn in. */
+const heron = (
+  body: number,
+  wing: number,
+  tip: number,
+  beak: number,
+  leg: number,
+): Look => ({
+  body,
+  wing,
+  tip,
+  beak,
+  leg,
+  rings: [
+    [0.24, 0.015, -0.01, 0.17, -0.07],
+    [0.15, 0.045, -0.005, 0.1, -0.03],
+    [0.02, 0.062, -0.005, 0.01, 0.02],
+    [-0.08, 0.055, -0.004, -0.06, 0.07, 0.5],
+    [-0.13, 0.032, -0.01, -0.09, 0.12, 1.1],
+    [-0.16, 0.022, 0.0, -0.075, 0.18, 1.5],
+    [-0.17, 0.019, 0.02, -0.07, 0.24, 1.5],
+    [-0.19, 0.022, 0.026, -0.09, 0.285, 0.7],
+    [-0.215, 0.024, 0.025, -0.118, 0.295],
+    [-0.24, 0.008, 0.02, -0.145, 0.288],
+  ],
+  face: [-0.232, 0.024, -0.137, 0.292],
+  beakLong: 0.1,
+  tall: 0.34,
+});
+
+export const EGRET = heron(0xf7f7f3, 0xf4f4f0, 0xf0f0ec, 0x26272a, 0x26272a);
+export const HERON = heron(0xc3c8cc, 0x8f989f, 0x3b4046, 0xcf9a45, 0x7a6f52);
+/** The brown waders that feed along the mud in a flock. */
+export const GODWIT: Look = {
+  ...GULL,
+  body: 0x9d8a70,
+  wing: 0x6f5f4c,
+  tip: 0x3b332b,
+  beak: 0x4a3c34,
+  leg: 0x3a3632,
+  beakLong: 0.17,
+  tall: 0.27,
+};
+
+/** Points of a bird with its wings out, facing -z and a metre across, and where
  *  the same points are when it is stood with them folded. */
-function shape(): THREE.BufferGeometry {
+function shape(look: Look): THREE.BufferGeometry {
   const flying: Array<number> = [];
   const stood: Array<number> = [];
   const wing: Array<number> = [];
@@ -41,27 +129,16 @@ function shape(): THREE.BufferGeometry {
     }
   };
 
-  // The body: rings along it from the tail to the crown of the head. Stood, it
-  // is tipped up, with the head over the feet.
-  const rings: Array<[number, number, number, number, number]> = [
-    // z and radius of it flying, its height, and z and height of it stood
-    [0.2, 0.02, 0.0, 0.17, -0.02],
-    [0.13, 0.045, 0.0, 0.11, 0.0],
-    [0.02, 0.072, -0.005, 0.02, 0.025],
-    [-0.08, 0.07, -0.004, -0.06, 0.055],
-    [-0.15, 0.047, 0.008, -0.095, 0.115],
-    [-0.19, 0.044, 0.016, -0.115, 0.16],
-    [-0.225, 0.034, 0.014, -0.145, 0.165],
-    [-0.24, 0.012, 0.008, -0.16, 0.16],
-  ];
+  const {rings} = look;
   const round = 8;
   const on = (ring: (typeof rings)[number], k: number, up: boolean): P => {
     const a = (k / round) * Math.PI * 2;
-    const [zf, r, yf, zs, ys] = ring;
+    const [zf, r, yf, zs, ys, lean = 0] = ring;
+    const high = Math.sin(a) * r * 0.92;
     return [
       Math.cos(a) * r,
-      (up ? ys : yf) + Math.sin(a) * r * 0.92,
-      up ? zs : zf,
+      up ? ys + high * Math.cos(lean) : yf + high,
+      up ? zs + high * Math.sin(lean) : zf,
     ];
   };
   for (let i = 0; i + 1 < rings.length; i++) {
@@ -75,8 +152,8 @@ function shape(): THREE.BufferGeometry {
       ];
       const f = quad(false);
       const s = quad(true);
-      tri([f[0], f[2], f[1]], [s[0], s[2], s[1]], [0, 0, 0], WHITE);
-      tri([f[0], f[3], f[2]], [s[0], s[3], s[2]], [0, 0, 0], WHITE);
+      tri([f[0], f[2], f[1]], [s[0], s[2], s[1]], [0, 0, 0], look.body);
+      tri([f[0], f[3], f[2]], [s[0], s[3], s[2]], [0, 0, 0], look.body);
     }
   }
   // Beak and eyes.
@@ -84,28 +161,36 @@ function shape(): THREE.BufferGeometry {
     [
       [-0.013, y, z],
       [0.013, y, z],
-      [0, y - 0.012, z - 0.075],
+      [0, y - 0.012, z - look.beakLong],
     ],
     [
       [0.013, y, z],
       [0, y - 0.022, z + 0.005],
-      [0, y - 0.012, z - 0.075],
+      [0, y - 0.012, z - look.beakLong],
     ],
     [
       [0, y - 0.022, z + 0.005],
       [-0.013, y, z],
-      [0, y - 0.012, z - 0.075],
+      [0, y - 0.012, z - look.beakLong],
     ],
   ];
-  const [up, down] = [beak(-0.23, 0.012), beak(-0.152, 0.163)];
-  up.forEach((f, k) => tri(f, down[k], [0, 0, 0], YELLOW));
+  const [zf, yf, zs, ys] = look.face;
+  const [up, down] = [beak(zf, yf), beak(zs, ys)];
+  up.forEach((f, k) => tri(f, down[k], [0, 0, 0], look.beak));
   for (const s of [-1, 1]) {
+    // On the side of the head, which is the last ring but one.
+    const out = rings[rings.length - 2][1] / 0.034;
     const eye = (z: number, y: number): [P, P, P] => [
-      [s * 0.037, y + 0.007, z],
-      [s * 0.036, y - 0.005, z - 0.008],
-      [s * 0.04, y - 0.005, z + 0.008],
+      [s * 0.037 * out, y + 0.007, z],
+      [s * 0.036 * out, y - 0.005, z - 0.008],
+      [s * 0.04 * out, y - 0.005, z + 0.008],
     ];
-    tri(eye(-0.207, 0.026), eye(-0.128, 0.176), [0, 0, 0], BLACK);
+    tri(
+      eye(zf + 0.023, yf + 0.014),
+      eye(zs + 0.024, ys + 0.013),
+      [0, 0, 0],
+      BLACK,
+    );
     // The tail, a fan.
     tri(
       [
@@ -119,7 +204,7 @@ function shape(): THREE.BufferGeometry {
         [0, -0.03, 0.24],
       ],
       [0, 0, 0],
-      WHITE,
+      look.body,
     );
     // Legs: tucked away to nothing in the air.
     const leg: P = [s * 0.025, -0.03, 0.02];
@@ -128,20 +213,20 @@ function shape(): THREE.BufferGeometry {
       [
         [s * 0.02, -0.04, 0.012],
         [s * 0.034, -0.04, 0.012],
-        [s * 0.027, -0.165, 0.0],
+        [s * 0.027, -look.tall, 0.0],
       ],
       [0, 0, 0],
-      PINK,
+      look.leg,
     );
     tri(
       [leg, leg, leg],
       [
-        [s * 0.027, -0.155, 0.01],
-        [s * 0.05, -0.165, -0.045],
-        [s * 0.005, -0.165, -0.045],
+        [s * 0.027, 0.01 - look.tall, 0.01],
+        [s * 0.05, -look.tall, -0.045],
+        [s * 0.005, -look.tall, -0.045],
       ],
       [0, 0, 0],
-      PINK,
+      look.leg,
     );
     // A wing: x out from the body, front edge, back edge, along its bones;
     // and stood, folded back along the side.
@@ -156,7 +241,7 @@ function shape(): THREE.BufferGeometry {
     for (let i = 0; i + 1 < spans.length; i++) {
       const [x0, f0, b0, sf0, sb0] = spans[i];
       const [x1, f1, b1, sf1, sb1] = spans[i + 1];
-      const paint = i >= 3 ? BLACK : GREY;
+      const paint = i >= 3 ? look.tip : look.wing;
       const side = (p: P): P => [p[0] * s, p[1], p[2]];
       const lift = 0.02;
       const quad: Array<[P, P, number]> = [
@@ -190,8 +275,10 @@ function shape(): THREE.BufferGeometry {
   return g;
 }
 
-/** Feet to middle of a gull a metre across, stood. */
-const TALL = 0.165;
+/** How they go about: GULLS, or the like for some other bird. */
+export type Ways = Omit<typeof GULLS, "stay"> & {
+  stay: readonly [number, number];
+};
 
 type State = "stood" | "up" | "along" | "round" | "down";
 
@@ -231,9 +318,13 @@ export class Gulls {
 
   /** `perch` is the height of something to stand on well clear of the ground,
    *  or null if there is nothing. */
-  constructor(private readonly perch: (x: number, z: number) => number | null) {
-    const count = GULLS.groups * GULLS.each;
-    const g = shape();
+  constructor(
+    private readonly perch: (x: number, z: number) => number | null,
+    private readonly ways: Ways = GULLS,
+    private readonly kind: Look = GULL,
+  ) {
+    const count = this.ways.groups * this.ways.each;
+    const g = shape(this.kind);
     // How far folded, how far through a beat, and how hard.
     this.how = new THREE.InstancedBufferAttribute(
       new Float32Array(count * 3),
@@ -265,9 +356,9 @@ export class Gulls {
     this.mesh = new THREE.InstancedMesh(g, material, count);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
-    for (let c = 0; c < GULLS.groups; c++) {
+    for (let c = 0; c < this.ways.groups; c++) {
       this.crowds.push(
-        Array.from({length: GULLS.each}, () => ({
+        Array.from({length: this.ways.each}, () => ({
           state: "stood" as State,
           at: new THREE.Vector3(1e5, 0, 0),
           go: new THREE.Vector3(),
@@ -278,7 +369,7 @@ export class Gulls {
           left: 0,
           perch: new THREE.Vector3(1e5, 0, 0),
           slot: new THREE.Vector3(),
-          size: GULLS.span * some(0.88, 1.1),
+          size: this.ways.span * some(0.88, 1.1),
           odd: Math.random(),
         })),
       );
@@ -365,7 +456,7 @@ export class Gulls {
   ): void {
     this.time += dt;
     this.move(eyes);
-    this.scare(eyes, touched ? GULLS.landing : GULLS.shy);
+    this.scare(eyes, touched ? this.ways.landing : this.ways.shy);
     const flying = doing.way === "air" && doing.dive < 0.3;
     const pace = doing.velocity.length();
     this.along = 0;
@@ -379,7 +470,14 @@ export class Gulls {
     let n = 0;
     for (const crowd of this.crowds) {
       for (const g of crowd) {
-        this.step(g, crowd, doing, eyes, flying && pace < GULLS.fastest, dt);
+        this.step(
+          g,
+          crowd,
+          doing,
+          eyes,
+          flying && pace < this.ways.fastest,
+          dt,
+        );
         this.put(n++, g, doing);
       }
     }
@@ -395,18 +493,18 @@ export class Gulls {
     const first = crowd[0];
     if (
       crowd.some(g => g.state !== "stood") ||
-      first.at.distanceToSquared(eyes) < GULLS.lost * GULLS.lost
+      first.at.distanceToSquared(eyes) < this.ways.lost * this.ways.lost
     ) {
       return;
     }
-    const spot = this.look(eyes.x, eyes.z, GULLS.near, GULLS.far);
-    if (!spot || spot.distanceTo(eyes) > GULLS.lost * 0.9) {
+    const spot = this.look(eyes.x, eyes.z, this.ways.near, this.ways.far);
+    if (!spot || spot.distanceTo(eyes) > this.ways.lost * 0.9) {
       return;
     }
     for (const g of crowd) {
       this.stand(g, spot);
       g.at.copy(g.perch);
-      g.at.y += TALL * g.size;
+      g.at.y += this.kind.tall * g.size;
       g.go.set(0, 0, 0);
       g.fold = 1;
       // All much the same way, which is into the wind.
@@ -467,25 +565,25 @@ export class Gulls {
         Math.min(eyes.y + 7 + 6 * g.odd, 160),
         eyes.z + Math.sin(a) * r,
       );
-      want.sub(g.at).clampLength(0, GULLS.speed);
+      want.sub(g.at).clampLength(0, this.ways.speed);
       if (g.left < 0) {
         this.home(g, crowd, eyes);
       }
     } else {
       want.subVectors(g.perch, g.at);
-      want.y += TALL * g.size;
+      want.y += this.kind.tall * g.size;
       const far = want.length();
       if (far < 0.35) {
         g.state = "stood";
         g.at.copy(g.perch);
-        g.at.y += TALL * g.size;
+        g.at.y += this.kind.tall * g.size;
         g.go.set(0, 0, 0);
         return;
       }
       // Down on to it from above, and slower as they come to it.
       const flat = Math.hypot(want.x, want.z);
       want.y += Math.min(6, flat * 0.3);
-      want.setLength(Math.min(GULLS.speed, 1.6 + far * 0.9));
+      want.setLength(Math.min(this.ways.speed, 1.6 + far * 0.9));
       quick = 3.5;
     }
     g.go.lerp(want, 1 - Math.exp(-quick * dt));
@@ -505,17 +603,17 @@ export class Gulls {
           ? 0.6
           : 0.08;
     g.effort += (work - g.effort) * (1 - Math.exp(-4 * dt));
-    g.beat += dt * Math.PI * 2 * GULLS.beat * (0.55 + 0.6 * g.effort);
+    g.beat += dt * Math.PI * 2 * this.ways.beat * (0.55 + 0.6 * g.effort);
     if (g.beat > 628) {
       g.beat -= Math.PI * 200;
     }
   }
 
   private choose(g: Gull, eyes: THREE.Vector3, company: boolean): void {
-    if (company && this.along < GULLS.along) {
+    if (company && this.along < this.ways.along) {
       this.along++;
       g.state = "along";
-      g.left = some(...GULLS.stay);
+      g.left = some(...this.ways.stay);
       const side = this.along % 2 ? 1 : -1;
       g.slot.set(side * some(1.4, 3.4), some(-0.4, 1.3), some(0.6, 4.8));
       return;
@@ -530,10 +628,11 @@ export class Gulls {
       o =>
         o !== g &&
         (o.state === "down" || o.state === "stood") &&
-        o.perch.distanceTo(eyes) < GULLS.lost,
+        o.perch.distanceTo(eyes) < this.ways.lost,
     );
     const spot =
-      there?.perch ?? this.look(eyes.x, eyes.z, GULLS.landing + 6, GULLS.far);
+      there?.perch ??
+      this.look(eyes.x, eyes.z, this.ways.landing + 6, this.ways.far);
     if (!spot) {
       g.left = 1.5;
       return;

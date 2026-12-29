@@ -58,6 +58,9 @@ import {buildFarmGate} from "./world/farmGate";
 import {buildFriaryChurch} from "./world/friaryChurch";
 import {buildFriaryCourt, courtFloor, digCourt} from "./world/friaryCourt";
 import {buildFrontGardens} from "./world/frontGardens";
+import {buildBackGardens} from "./world/backGardens";
+import {buildBlacks} from "./world/blacks";
+import {MarshBirds, buildMarsh} from "./world/marsh";
 import {buildGreyhound} from "./world/greyhound";
 import {buildBowlingGreen} from "./world/bowlingGreen";
 import {buildMunicipalHall} from "./world/municipalHall";
@@ -430,6 +433,9 @@ async function build(
     dockBeach,
     havenHill,
     () => buildRingrone(streets),
+    () => buildBackGardens(map, streets),
+    () => buildBlacks(streets),
+    () => buildMarsh(map, streets, Math.sqrt(quality.grass / 90000)),
     stables.group,
     tennisClub,
     whiteHouseYard.group,
@@ -553,7 +559,8 @@ async function build(
     // Out of anybody's reach; or on a pier, which is over the water.
     return y > Math.max(ground, 0) + (roof === y ? 2.5 : 0.3) ? y : null;
   });
-  scene.add(drops.mesh, spray.group, gulls.mesh, beacon.group);
+  const waders = new MarshBirds(map);
+  scene.add(drops.mesh, spray.group, gulls.mesh, beacon.group, waders.group);
   // Nor are these drawn again in the water, which is full of them already.
   for (const thing of [drops.mesh, spray.group, beacon.group]) {
     thing.traverse(o => o.layers.set(UNREFLECTED));
@@ -636,6 +643,7 @@ async function build(
       spray.cannonball(bang.at, bang.power);
       sound.splash(bang.power);
       gulls.scare(bang.at, GULLS.splash);
+      waders.scare(bang.at, GULLS.splash);
     }
   };
   const race = new Race();
@@ -652,6 +660,7 @@ async function build(
     } else if (stage === "run") {
       sound.gun();
       gulls.scare(flyer.position, GULLS.gun);
+      waders.scare(flyer.position, GULLS.gun);
     } else if (stage === "done") {
       sound.home(race.news.record);
     }
@@ -731,6 +740,7 @@ async function build(
     person.soak(spray.wet);
     const up = doing.way === "air";
     gulls.update(doing, position, aloft && !up, dt);
+    waders.update(doing, position, aloft && !up, dt);
     aloft = up;
     skid.update(doing, dt);
     if (doing.skid && !skidding) {

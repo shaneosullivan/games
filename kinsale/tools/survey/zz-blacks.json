@@ -1,0 +1,44 @@
+[
+  {
+    "id": 554360951,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Blacks Distillery: built in src/world/blacks.ts."
+  },
+  {
+    "id": 5543609511,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Its glass lounge."
+  },
+  {
+    "id": 5543609512,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Its Lagoon Bar."
+  },
+  {
+    "id": 554360955,
+    "seen": true,
+    "storeys": 1,
+    "height": 5,
+    "wall": "#2b2e32",
+    "finish": "metal",
+    "roof": "gable",
+    "roofColour": "#4a4e53",
+    "roofFinish": "metal",
+    "pitch": 0.35,
+    "ground": "blank",
+    "chimneys": false,
+    "notes": "Blacks Distillery's store: dark metal all over."
+  }
+]

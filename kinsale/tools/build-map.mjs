@@ -710,6 +710,17 @@ const BED_DEPTH = 14;
  */
 const KNOWN_LEVELS = [
   {
+    // The distillery stands on made ground a metre over the road, level from
+    // its terrace to the back of its car park.
+    name: "Blacks Distillery",
+    flat: 27,
+    face: 0.5,
+    line: [
+      [-1134.0, 616.5, 3.4],
+      [-1097.2, 647.3, 3.4],
+    ],
+  },
+  {
     name: "Pier Road",
     flat: 12,
     line: [
@@ -1262,6 +1273,9 @@ const landmarks = [];
  *  What is there instead is in EXTRA_AREAS. */
 const REPLACED = new Set([
   1163073550, 759856430,
+  // Blacks Distillery's car park, drawn over its own flower beds: the bays
+  // are painted in src/world/blacks.ts.
+  1388728320,
   // The meadow, thicket and farm tracks where the GAA grounds now are.
   231639484, 735127338, 735127337, 735127340,
   // The lane by Moloney's, laid in brick from wall to wall: emmetPlace.ts.
@@ -1280,6 +1294,173 @@ const REPLACED = new Set([
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
 const EXTRA_AREAS = [
+  // Blacks Distillery: its yard, the way round the back of it and the car
+  // park; then the rough corner past the last bays.
+  {
+    kind: "tarmac",
+    ring: [
+      [-1140.9, 613.8],
+      [-1127.8, 598.2],
+      [-1116.7, 607.5],
+      [-1108.1, 597.1],
+      [-1073.9, 625.7],
+      [-1088.4, 643.0],
+      [-1084.3, 649.0],
+      [-1083.5, 657.5],
+      [-1089.7, 667.9],
+      [-1103.8, 684.8],
+      [-1109.6, 680.0],
+      [-1098.0, 666.2],
+      [-1094.0, 659.1],
+      [-1094.0, 651.3],
+      [-1095.4, 645.2],
+      [-1126.1, 619.5],
+      [-1129.4, 623.5],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [-1073.9, 625.7],
+      [-1068.6, 630.2],
+      [-1081.1, 645.2],
+      [-1086.4, 640.7],
+    ],
+  },
+  // And under everything there that is paved in concrete, by
+  // src/world/blacks.ts: grass would come up through it.
+  {
+    kind: "tarmac",
+    ring: [
+      [-1181.9, 645.6],
+      [-1167.8, 652.4],
+      [-1140.3, 667.8],
+      [-1120.1, 680.7],
+      [-1113.4, 685.3],
+      [-1108.6, 679.6],
+      [-1109.4, 673.7],
+      [-1116.9, 673.3],
+      [-1120.2, 671.1],
+      [-1123.1, 674.5],
+      [-1138.1, 665.1],
+      [-1165.6, 649.8],
+      [-1179.4, 642.7],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-1113.8, 676.5],
+      [-1108.8, 680.6],
+      [-1088.6, 656.5],
+      [-1097.4, 649.1],
+      [-1108.6, 662.5],
+      [-1104.0, 666.4],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-1129.8, 623.9],
+      [-1098.4, 650.3],
+      [-1094.4, 645.5],
+      [-1125.8, 619.2],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-1104.0, 683.4],
+      [-1101.3, 685.6],
+      [-1094.9, 677.9],
+      [-1097.5, 675.7],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-1155.8, 631.6],
+      [-1131.2, 652.1],
+      [-1132.3, 653.4],
+      [-1109.3, 672.7],
+      [-1104.0, 666.4],
+      [-1151.6, 626.6],
+    ],
+  },
+  // Saint John's Hill: the bank between the road and the Outdoor Education
+  // Centre, thick with ivy and bramble; the Centre's yard, in from the gate
+  // by Burke's Lane; and the raised bed at the foot of the hill.
+  {
+    kind: "scrub",
+    ring: [
+      [183, 467],
+      [171, 461.5],
+      [150, 450.5],
+      [132, 441],
+      [137, 447],
+      [144, 455],
+      [169, 493],
+      [171, 482],
+      [175, 475],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [122, 434],
+      [128, 437],
+      [136, 447],
+      [143, 455.5],
+      [168, 494.5],
+      [164.6, 495.7],
+      [140.3, 457.7],
+      [132.6, 462.5],
+      [124, 447],
+      [118.5, 438],
+    ],
+  },
+  {
+    kind: "scrub",
+    ring: [
+      [178.5, 454],
+      [172, 444.5],
+      [164, 449],
+      [168, 450.5],
+    ],
+  },
+  // And the rough ground the other side of the Centre, down from the lane.
+  {
+    kind: "scrub",
+    ring: [
+      [121, 441],
+      [131, 463],
+      [155, 501],
+      [140, 503],
+      [112, 480],
+      [104, 463],
+    ],
+  },
+  // Abbey Lane, north of the town: the tarmac all round the front and the end
+  // of the house with two roofs.
+  {
+    kind: "tarmac",
+    ring: [
+      [-726.7, -2541.2],
+      [-719, -2545.5],
+      [-700, -2551],
+      [-698, -2557],
+      [-694.5, -2556],
+      [-689.4, -2544],
+      [-698, -2541],
+      [-705, -2537.4],
+      [-711.4, -2533],
+      [-714.2, -2527.6],
+      [-717.9, -2527],
+      [-717.8, -2531.2],
+      [-720, -2534.9],
+      [-728, -2534.4],
+    ],
+  },
   // Sandycove: where people leave their cars, by the slip.
   {
     kind: "tarmac",
@@ -2615,6 +2796,77 @@ EXTRA_AREAS.push(
     ],
   },
 );
+// The path along the causeway by the marsh, and the place with the bench: what
+// is seen is laid by src/world/marsh.ts, and grass would come up through it.
+EXTRA_AREAS.push(
+  {
+    kind: "tarmac",
+    ring: [
+      [-1087.0, 704.9],
+      [-1078.6, 711.6],
+      [-1070.2, 718.5],
+      [-1062.5, 726.0],
+      [-1054.4, 732.7],
+      [-1046.1, 739.5],
+      [-1037.8, 746.3],
+      [-1029.5, 753.1],
+      [-1021.1, 759.9],
+      [-1012.8, 766.6],
+      [-1004.6, 773.4],
+      [-996.2, 780.0],
+      [-987.7, 786.6],
+      [-979.3, 793.2],
+      [-970.8, 799.8],
+      [-962.4, 806.4],
+      [-953.9, 813.0],
+      [-945.5, 819.7],
+      [-937.0, 826.3],
+      [-928.6, 833.0],
+      [-920.2, 839.6],
+      [-911.8, 846.3],
+      [-903.4, 852.9],
+      [-895.0, 859.6],
+      [-886.5, 866.3],
+      [-884.8, 864.1],
+      [-893.2, 857.4],
+      [-901.6, 850.7],
+      [-910.1, 844.1],
+      [-918.5, 837.4],
+      [-926.9, 830.8],
+      [-935.3, 824.1],
+      [-943.7, 817.5],
+      [-952.2, 810.8],
+      [-960.6, 804.2],
+      [-969.1, 797.6],
+      [-977.5, 791.0],
+      [-986.0, 784.4],
+      [-994.4, 777.8],
+      [-1002.8, 771.2],
+      [-1011.1, 764.5],
+      [-1019.4, 757.7],
+      [-1027.7, 750.9],
+      [-1036.0, 744.1],
+      [-1044.3, 737.3],
+      [-1052.6, 730.5],
+      [-1060.7, 724.0],
+      [-1068.4, 716.5],
+      [-1076.9, 709.4],
+      [-1085.3, 702.7],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-1007.0, 768.2],
+      [-1002.3, 762.4],
+      [-994.7, 768.6],
+      [-986.9, 774.7],
+      [-991.5, 780.5],
+      [-999.3, 774.4],
+    ],
+  },
+);
+
 // The worn ground in front of the farm gate at the top of Compass Hill.
 EXTRA_AREAS.push({
   kind: "yard",
@@ -3053,6 +3305,57 @@ const PAIR = [
   [1, 2, 3, 4],
 ];
 const SPLITS = {
+  // Blacks Distillery: the long shed, stopping where its canopy starts, the
+  // glass lounge on the river side and the Lagoon Bar.
+  554360951: [
+    [
+      [-1151.3, 626.8],
+      [-1108.3, 662.8],
+      [-1097.7, 650.3],
+      [-1140.8, 614.3],
+    ],
+    [
+      [-1154.9, 632.0],
+      [-1134.9, 648.7],
+      [-1130.9, 643.9],
+      [-1150.8, 627.2],
+    ],
+    [
+      [-1118.4, 662.5],
+      [-1112.0, 667.8],
+      [-1108.0, 663.0],
+      [-1114.4, 657.7],
+    ],
+  ],
+  // The house where Saint John's Hill leaves Lower O'Connell Street: two
+  // floors on the street, and behind them one floor on the hill, higher up.
+  879948481: [
+    [0, 1, [166.5, 445], [154.2, 426.8]],
+    [[154.2, 426.8], [166.5, 445], 2, 3, 4, 5, 6],
+  ],
+  // Abbey Lane, north of the town: two long slated ranges side by side, a
+  // lower one across between them that runs in under both their roofs, and a
+  // bay with eight sides at the corner nearest the lane.
+  753861588: [
+    [0, 1, 2, 15],
+    [12, 5, 6, 7],
+    [
+      [-714.7, -2554.7],
+      [-705.7, -2557.5],
+      [-702.4, -2547.2],
+      [-711.4, -2544.4],
+    ],
+    [
+      [-715.9, -2542.4],
+      [-716.3, -2540],
+      [-717.9, -2538.2],
+      [-720.2, -2538],
+      [-722, -2539.7],
+      [-722.3, -2542.1],
+      [-720.9, -2544.1],
+      [-718, -2544.6],
+    ],
+  ],
   // Cork Street, below the road: pairs of houses, each half its own colours,
   // with one flat-roofed porch across the middle of both.
   830300180: PAIR,
@@ -3264,6 +3567,17 @@ function addBuilding(pts, t, id) {
 // Buildings the map has not got, read off photographs: corners in metres,
 // east and south of the middle of town.
 const EXTRA_BUILDINGS = [
+  // Blacks Distillery: the store at the back of the yard.
+  {
+    id: 554360955,
+    tags: {building: "warehouse"},
+    ring: [
+      [-1131.9, 592.2],
+      [-1117.4, 604.4],
+      [-1105.8, 590.6],
+      [-1120.4, 578.4],
+    ],
+  },
   // Kinsale Community School: the new black-roofed classrooms by the
   // boundary with the primary school.
   {
@@ -3389,6 +3703,14 @@ for (const extra of EXTRA_BUILDINGS) {
 
 /** Garden walls and hedges the open map has not got, seen in Street View. */
 const EXTRA_LINES = [
+  // Blacks Distillery: the thick hedge down the side of its yard to the road.
+  {
+    kind: "hedge",
+    pts: [
+      [-1170.0, 626.8],
+      [-1123.8, 571.6],
+    ],
+  },
   ...EXTRA_LINES_LATER,
   // Ardcarrig: what stands along the fronts, with gaps for the drives.
   {
@@ -4389,6 +4711,10 @@ for (const rel of relations) {
 
 /** Single trees the open map has not got, seen in Street View. */
 const EXTRA_TREES = [
+  // The bank over the foot of Saint John's Hill.
+  [166, 469],
+  [159, 464],
+  [163.5, 479],
   // Limes on the pavement of Emmet Place.
   [-15.6, 66.6],
   [-10.1, 61],

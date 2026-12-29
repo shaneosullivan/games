@@ -235,6 +235,9 @@ src/
   world/dockBar.ts   The Dock bar, the marina's gables, April Cottage
   world/jamesFort.ts the star of banks, and the stone fort inside it
   world/dockBeach.ts the Dock beach: its sand, bank, and the rock either side
+  world/blacks.ts    Blacks Distillery: the shed, its terrace and car park
+  world/marsh.ts     the bird sanctuary beside it, and the causeway
+  world/backGardens.ts  fences, sheds and decks behind two of the estates
   world/havenHill.ts 1, 2 and 3 Haven Hill, and their clipped hedges
   world/stems.ts     tree trunks, posts and bushes, for going round
   world/lowWalls.ts  garden walls, fences and hedges, for jumping over
@@ -328,7 +331,8 @@ choose their features; what was chosen is kept on the device.
 - **A double tap goes there** (`ERRAND`). From the ground they sprint, by a way
   found in `core/route.ts` a few milliseconds a frame; if there is none, or it
   is absurdly far round, or it has not been found in `patience` seconds, they
-  fly there low and the camera draws back. From the air it is the old high arc.
+  fly there low and the camera draws back. From the air it is a high arc,
+  that ends right over the place (`swoopOver`).
   The way goes round houses, trees and posts (`world/stems.ts`), and by a gate
   if one is handy.
 - **A tap while they are flying somewhere stops them** (`HALT`): legs swung out in

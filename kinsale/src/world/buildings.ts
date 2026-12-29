@@ -976,10 +976,15 @@ interface Wing {
  * A wing's roof is run on as far as the middle of whatever it joins, which
  * is where two ridges meet. What is too small for a roof comes back in
  * `rest`, to be covered flat. Null if the outline is not square-cornered.
+ *
+ * In a `street` the biggest has its ridge along the road, however deep it is.
+ * Anywhere else it goes the long way, or one roof as deep as the whole house
+ * cuts up through all the others.
  */
 function wingsOf(
   ring: Array<P>,
   f: Box,
+  street: boolean,
 ): {wings: Array<Omit<Wing, "rise">>; rest: Array<Array<P>>} | null {
   const local = ring.map(p => {
     const x = p.x - f.cx;
@@ -1098,7 +1103,7 @@ function wingsOf(
     const clippedU = a0 > i0 || a1 < i1;
     const clippedV = b0 > j0 || b1 < j1;
     const alongU =
-      wings.length === 0 ||
+      (wings.length === 0 && (street || v1 - v0 < (u1 - u0) * 1.3)) ||
       (clippedU !== clippedV ? clippedU : u1 - u0 >= v1 - v0);
     wings.push({
       box: {
@@ -1519,12 +1524,19 @@ export async function buildBuildings(
     let rest: Array<Array<P>> = [];
     // A hip needs room to slope in from every side. Where there is none it
     // is built as wings too.
-    const hipBy = Math.min(box.hv * 0.75, BUILD.maxRise / style.pitch);
+    // One nearly as wide as it is long comes almost to a point: a little less,
+    // or there is no top left to speak of and it would be made flat.
+    const share = ring.length > 4 && box.hu < box.hv * 1.2 ? 0.68 : 0.75;
+    const hipBy = Math.min(box.hv * share, BUILD.maxRise / style.pitch);
     if (
       (style.roof === "gable" && frame.fill < BUILD.gableFill) ||
       (style.roof === "hip" && !inset(ring, hipBy, area))
     ) {
-      const found = wingsOf(ring, style.roof === "gable" ? frame : box);
+      const found = wingsOf(
+        ring,
+        style.roof === "gable" ? frame : box,
+        frame !== box,
+      );
       if (found) {
         style.roof = "gable";
         ({wings: runs, rest} = found);
@@ -2208,7 +2220,9 @@ export async function buildBuildings(
           {x: vx, y: 0, z: vz},
           UP,
           RIDGE,
-          seed < 0.3 ? CLAY : style.roofColor.clone().multiplyScalar(0.85),
+          seed < 0.3 && !style.metalRoof
+            ? CLAY
+            : style.roofColor.clone().multiplyScalar(0.85),
         );
       }
       // Where it runs in under a higher roof, the end is closed off.

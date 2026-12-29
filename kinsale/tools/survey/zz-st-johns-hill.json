@@ -1,0 +1,53 @@
+[
+  {
+    "id": 544887694,
+    "seen": true,
+    "storeys": 1,
+    "height": 2.8,
+    "wall": "#e4e1d6",
+    "finish": "render",
+    "upper": "casement",
+    "roof": "gable",
+    "pitch": 0.45,
+    "roofColour": "#4b4f55",
+    "ground": "house",
+    "door": "#2f4a63",
+    "chimneys": false,
+    "notes": "Outdoor Education Centre: one long low floor in its own yard."
+  },
+  {
+    "id": 879948481,
+    "seen": true,
+    "storeys": 2,
+    "height": 5.6,
+    "low": true,
+    "wall": "#e6dcc0",
+    "finish": "render",
+    "trim": "#f3f1ea",
+    "upper": "sash",
+    "roof": "gable",
+    "roofColour": "#50535a",
+    "ground": "house",
+    "door": "#22303f",
+    "chimneys": false,
+    "notes": "The street side of the house at the foot of the hill."
+  },
+  {
+    "id": 8799484811,
+    "seen": true,
+    "storeys": 1,
+    "height": 2.7,
+    "stands": 11.4,
+    "wall": "#e6dcc0",
+    "finish": "render",
+    "trim": "#1d1e20",
+    "upper": "sash",
+    "roof": "gable",
+    "roofColour": "#50535a",
+    "ground": "house",
+    "door": "#1d1e20",
+    "porch": true,
+    "chimneys": true,
+    "notes": "No 3, on Saint John's Hill: low, cream, black bargeboards, a porch."
+  }
+]

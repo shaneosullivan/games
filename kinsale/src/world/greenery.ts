@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {breathe} from "../core/breathe";
 import type {Streets} from "./streets";
 import {DUGGAN, GREEN, WATER} from "../config";
+import {atBlacks} from "./blacks";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -197,6 +198,7 @@ export async function buildGreenery(
       inCourt(x, z, 3.5) ||
       inGreen(x, z, 1) ||
       inTennisClub(x, z) ||
+      atBlacks(x, z) ||
       inChurchyard(x, z)
     ) {
       return;

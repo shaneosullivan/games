@@ -6,6 +6,7 @@ import {dryUnder, gradeRoads, levelDisc, levelUnder} from "./grading";
 import {levelJamesFort} from "./jamesFort";
 import {levelManFriday} from "./manFriday";
 import {Grid, MapData} from "./mapData";
+import {levelMarsh} from "./marsh";
 import {FieldLevel, bankField, levelField} from "./school";
 import {levelTennisClub} from "./tennisClub";
 import {ShorePiece, shapeShore} from "./shore";
@@ -40,6 +41,8 @@ export function layLand(map: MapData): Land {
   const roads = gradeRoads(map, shore.hold, shore.onBank);
   shore.finish();
   dryUnder(map, roads);
+  // After the roads, which would bank it all up to them.
+  levelMarsh(map);
   levelGreen(map, roads);
   bankField(map, field, besideRoads(map));
   return {roads, pieces: shore.pieces, field};
