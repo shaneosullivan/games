@@ -1,3 +1,4 @@
+import {RoadGraph} from "./core/roadGraph";
 import {audit} from "./audit";
 import * as THREE from "three";
 import {type Arrival, arrive} from "./arrival/arrival";
@@ -276,7 +277,7 @@ async function build(
   buildFor(renderer);
   letterAt(quality.lettering);
   potsWith(quality.pots);
-  const {map, land, hedges} = await readTown(packed);
+  const {map, land, hedges, cuts} = await readTown(packed);
   const {roads: roadHeights, field} = land;
   const shore = await standShore(map.ground, land.pieces);
   lowWalls.ground = (x, z) => heightAt(map.ground, x, z);
@@ -568,6 +569,7 @@ async function build(
 
   const picture = new Picture(renderer, quality);
   const flyer = fly;
+  flyer.roads = new RoadGraph(map.roads, cuts);
   const sound = new Sound();
   const under = (x: number, z: number, y: number): number =>
     Math.max(

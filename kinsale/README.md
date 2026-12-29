@@ -189,6 +189,7 @@ src/
   ui/trouble.ts      says so when the town cannot be shown
   core/noBubble.ts   stops the bubble an iPad puts round a finger tapping quickly
   core/route.ts      finds the way somewhere on foot, for a double tap
+  core/roadGraph.ts  every junction and the roads between, for going far
   play/drops.ts      anything thrown up that comes down: water, mist, fluff
   play/spray.ts      wake, spray, cannonballs, and being wet
   play/beacon.ts     the red light over where they are going
@@ -333,6 +334,12 @@ choose their features; what was chosen is kept on the device.
   is absurdly far round, or it has not been found in `patience` seconds, they
   fly there low and the camera draws back. From the air it is a high arc,
   that ends right over the place (`swoopOver`).
+  Going far, the roads to take come first, off a graph of every junction
+  (`core/roadGraph.ts`, a fraction of a millisecond), with short cuts over open
+  ground added to it in the bake (`world/shortCuts.ts`). Then the ground is felt
+  out 45 m at a time as they run, and a road that turns out to be shut is left
+  out and the way found again. If it is a long way round by road, the whole way
+  is felt out instead.
   The way goes round houses, trees and posts (`world/stems.ts`), and by a gate
   if one is handy.
 - **A tap while they are flying somewhere stops them** (`HALT`): legs swung out in

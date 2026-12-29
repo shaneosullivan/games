@@ -13,6 +13,7 @@ import {
   HORSES,
   LAUNCH,
   PERSON,
+  ROAD_GRAPH,
   SKID,
   SKIM,
   TREMOR,
@@ -25,7 +26,8 @@ import {Glider, Solids} from "../world/solids";
 import {InTheWay, lowWalls} from "../world/lowWalls";
 import {bushes, stems} from "../world/stems";
 import {Climber} from "./climber";
-import {findRoute} from "./route";
+import {findRoute, longRoute} from "./route";
+import type {RoadGraph} from "./roadGraph";
 import type {Spot} from "./route";
 import type {StickInput} from "../../../shared/touchControls";
 
@@ -55,7 +57,9 @@ interface Swoop {
  *  looking for the way, and then running it. */
 interface Errand {
   to: THREE.Vector3;
-  search: Generator<void, Array<Spot> | null> | null;
+  /** Hands over the way a stretch at a time, and then says whether it got
+   *  there: see `longRoute`. */
+  search: Generator<Array<Spot> | undefined, boolean> | null;
   way: Array<Spot>;
   /** Seconds spent looking for it. */
   waited: number;
@@ -269,6 +273,8 @@ export class FlyCamera {
   private lastTap: {x: number; y: number; t: number} | null = null;
   private swoop: Swoop | null = null;
   private errand: Errand | null = null;
+  /** For finding the way somewhere far off. */
+  roads: RoadGraph | null = null;
   private skimming: Skim | null = null;
   /** What `goal` last said. */
   private bound: THREE.Vector3 | null = null;
@@ -1332,7 +1338,7 @@ export class FlyCamera {
       doing.yaw = this.yaw + Math.PI + this.spin;
     } else if (out) {
       doing.yaw = Math.atan2(out.x, out.z);
-    } else if (this.errand?.search && !this.slide) {
+    } else if (this.errand?.search && !this.errand.way.length && !this.slide) {
       // The way there may take a moment to find. They turn to look at the
       // place at once, or it would seem that nobody had heard.
       const {to} = this.errand;
@@ -2163,7 +2169,12 @@ export class FlyCamera {
     // A tap on a wall is for the foot of it, on the side it was seen from.
     // One on a roof is for the roof.
     const wall = roof > target.y + 1;
-    if (wall || roof === -Infinity) {
+    // A bridge is solid under its road, and that is no roof: they are over it.
+    const floor = Math.max(
+      this.groundAt(target.x, target.z),
+      this.footing.deck(target.x, target.z, target.y + 1),
+    );
+    if (wall || roof < floor) {
       const end = this.footOf(target);
       if (end) {
         to.set(end.x, end.y, end.z);
@@ -2171,13 +2182,7 @@ export class FlyCamera {
           const feet = position.y - FLY.eyeHeight;
           this.errand = {
             to,
-            search: findRoute(
-              {x: position.x, y: feet, z: position.z},
-              end,
-              this.walk,
-              this.rough,
-              this.open,
-            ),
+            search: this.longWay({x: position.x, y: feet, z: position.z}, end),
             way: [],
             waited: 0,
             next: 1,
@@ -2218,38 +2223,78 @@ export class FlyCamera {
     return best;
   }
 
+  private longWay(
+    from: Spot,
+    to: Spot,
+  ): Generator<Array<Spot> | undefined, boolean> {
+    return longRoute(from, to, this.roads, this.walk, this.rough, this.open);
+  }
+
+  /** Spends a little of this frame looking for the way, if there is not much
+   *  of it known in front of them. Whether there is any to be going on with. */
+  private look(errand: Errand, dt: number): boolean {
+    const {way, next} = errand;
+    let known = 0;
+    let {x, z} = this.position;
+    for (let k = next; k < way.length; k++) {
+      known += Math.hypot(way[k].x - x, way[k].z - z);
+      ({x, z} = way[k]);
+    }
+    const idle = known < ERRAND.turned;
+    errand.waited = idle ? errand.waited + dt : 0;
+    const until =
+      performance.now() +
+      (errand.waited > 0.25 ? ERRAND.sliceLong : ERRAND.slice);
+    while (errand.search && known < ROAD_GRAPH.ahead) {
+      const step = errand.search.next();
+      if (step.done) {
+        errand.search = null;
+        if (!step.value) {
+          this.skimTo(errand.to);
+          return false;
+        }
+      } else if (step.value) {
+        const more = step.value;
+        for (let k = 1; k < more.length; k++) {
+          known += Math.hypot(
+            more[k].x - more[k - 1].x,
+            more[k].z - more[k - 1].z,
+          );
+        }
+        // Each begins where the last one ended.
+        errand.way.push(...(errand.way.length ? more.slice(1) : more));
+      }
+      if (performance.now() >= until) {
+        break;
+      }
+    }
+    if (errand.search && errand.waited > ERRAND.patience) {
+      this.skimTo(errand.to);
+      return false;
+    }
+    return errand.way.length > errand.next;
+  }
+
   /** Which way to run now and how hard, or null if they are not. */
   private stepErrand(dt: number): THREE.Vector2 | null {
     const {errand, position} = this;
     if (!errand) {
       return null;
     }
-    if (errand.search) {
-      const until =
-        performance.now() +
-        (errand.waited > 0.25 ? ERRAND.sliceLong : ERRAND.slice);
-      let step = errand.search.next();
-      while (!step.done && performance.now() < until) {
-        step = errand.search.next();
-      }
-      errand.waited += dt;
-      if (!step.done && errand.waited < ERRAND.patience) {
-        return null;
-      }
-      errand.search = null;
-      if (!step.done || !step.value) {
-        this.skimTo(errand.to);
-        return null;
-      }
-      errand.way = step.value;
+    if (errand.search && !this.look(errand, dt)) {
+      return null;
     }
     const {way} = errand;
     let goal = way[errand.next];
     let far = Math.hypot(goal.x - position.x, goal.z - position.z);
-    const last = errand.next === way.length - 1;
+    const last = errand.next === way.length - 1 && !errand.search;
     if (far < (last ? 0.4 : ERRAND.turned)) {
       if (last) {
         this.errand = null;
+        return null;
+      }
+      if (errand.next === way.length - 1) {
+        // The rest of it is not known yet.
         return null;
       }
       goal = way[++errand.next];
@@ -2277,12 +2322,10 @@ export class FlyCamera {
         errand.waited = errand.idle = 0;
         errand.best = Infinity;
         errand.next = 1;
-        errand.search = findRoute(
+        errand.way = [];
+        errand.search = this.longWay(
           {x: position.x, y: position.y - FLY.eyeHeight, z: position.z},
           errand.to,
-          this.walk,
-          this.rough,
-          this.open,
         );
         return null;
       }
@@ -2303,12 +2346,15 @@ export class FlyCamera {
       const long = Math.hypot(then.x - goal.x, then.z - goal.z) || 1;
       const same = ((then.x - goal.x) * x + (then.z - goal.z) * z) / long;
       slow = THREE.MathUtils.clamp(1 - same, 0, 1);
-    } else {
+    } else if (last) {
       slow = 1.4;
     }
     const pace = Math.hypot(this.velocity.x, this.velocity.z);
     const skids = pace > SKID.from && !this.riding;
-    if (last && skids && far < pace ** 2 / (2 * SKID.brake)) {
+    // Nobody can dig their heels in while they are in the air: off a kerb, or
+    // over a wall. They do it as soon as they are down.
+    const down = this.grounded && this.doing.way === "foot";
+    if (last && skids && down && far < pace ** 2 / (2 * SKID.brake)) {
       // So as to come to a stop just there.
       this.dig(x, z, pace, pace ** 2 / (2 * Math.max(1, far)));
       this.errand = null;

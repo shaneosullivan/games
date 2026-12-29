@@ -1,3 +1,4 @@
+import type {Cut} from "../core/roadGraph";
 import {Land, besideRoads} from "./land";
 import {breathe} from "../core/breathe";
 import {Grid, MapData, readMap} from "./mapData";
@@ -14,6 +15,8 @@ export interface Town {
   /** For each spot along each road where there might be a hedge, whether there
    *  is: see `hedgeSpots` in world/hedgerows.ts. */
   hedges: Uint8Array;
+  /** Ways over open ground, for going far on foot: world/shortCuts.ts. */
+  cuts: Array<Cut>;
 }
 
 interface Notes {
@@ -27,7 +30,7 @@ const CM = 100;
 /** `rest` is the map file without its two grids of heights, which are in here
  *  as they ended up instead. */
 export function packTown(town: Town, rest: Uint8Array): Uint8Array {
-  const {map, land, hedges} = town;
+  const {map, land, hedges, cuts} = town;
   const bare = ({h: _, ...g}: Grid): Omit<Grid, "h"> => g;
   const notes: Notes = {
     ground: bare(map.ground),
@@ -50,6 +53,7 @@ export function packTown(town: Town, rest: Uint8Array): Uint8Array {
       ["shore", packRows(land.pieces.map(pieceRow))],
       ["ways", packWays(map)],
       ["hedges", hedges],
+      ["cuts", packRows(cuts)],
     ]),
   );
 }
@@ -92,6 +96,7 @@ export async function readTown(buffer: ArrayBuffer): Promise<Town> {
       field: {y: notes.field},
     },
     hedges: part("hedges").slice(),
+    cuts: unpackRows(part("cuts")).map(([a, b]): Cut => [a, b]),
   };
 }
 

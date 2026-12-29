@@ -1,4 +1,6 @@
-import {ERRAND} from "../config";
+import {ERRAND, ROAD_GRAPH} from "../config";
+import {alongWay} from "./roadGraph";
+import type {RoadGraph} from "./roadGraph";
 
 // Finding the way somewhere on foot: round the houses, up the steps, along
 // the pier and over the bridge, and never through a wall or the water.
@@ -228,9 +230,10 @@ export function* findRoute(
   walk: Walk,
   rough: Rough,
   open: Open,
-): Generator<void, Array<Spot> | null> {
+  more: number = ERRAND.detourMore,
+): Generator<undefined, Array<Spot> | null> {
   const straight = Math.hypot(to.x - from.x, to.z - from.z);
-  const longest = straight * ERRAND.detour + ERRAND.detourMore;
+  const longest = straight * ERRAND.detour + more;
   // From both ends at once, until they meet. Round a harbour that is a small
   // part of the looking; and somewhere shut in, like a walled yard, is soon
   // seen to be from inside it.
@@ -256,6 +259,84 @@ export function* findRoute(
     }
   }
   return null;
+}
+
+/**
+ * The same, but it hands over the way a stretch at a time, so that they can be
+ * off along the first of it while the rest is looked for. Each `next()` is a
+ * stretch, or nothing yet; and it ends with whether it got all the way there.
+ *
+ * For somewhere far off the roads to take are found first, on the graph of
+ * them, which is a moment's work. That only says roughly where to go: the map
+ * has gates and walls missing, and nobody runs along the white line. So each
+ * stretch of it is felt out like any short trip.
+ */
+export function* longRoute(
+  from: Spot,
+  to: Spot,
+  graph: RoadGraph | null,
+  walk: Walk,
+  rough: Rough,
+  open: Open,
+): Generator<Array<Spot> | undefined, boolean> {
+  const G = ROAD_GRAPH;
+  const shut = new Set<number>();
+  let here = from;
+  for (let again = 0; graph && again < G.tries; again++) {
+    const straight = Math.hypot(to.x - here.x, to.z - here.z);
+    if (straight < G.from) {
+      break;
+    }
+    const roads = graph.between(here, to, shut);
+    if (!roads || roads.long > straight * G.detour + G.detourMore) {
+      break;
+    }
+    let d = 0;
+    let blocked = -1;
+    while (blocked < 0 && roads.long - d > G.leg + 15) {
+      const long = d === 0 ? G.first : G.leg;
+      let aim: Spot | null = null;
+      let at = d;
+      // Not just there if that is somebody's wall: a little further on, or a
+      // little short of it.
+      for (const by of [0, 4, -4, 8, -8, 13]) {
+        const p = alongWay(roads, d + long + by);
+        // A bridge may be well over the ground here; but an arch over the
+        // road, or a roof, is only looked for if there is nothing below.
+        aim = walk(p.x, p.z, here.y + 2) ?? walk(p.x, p.z, here.y + 12);
+        if (aim) {
+          at = d + long + by;
+          break;
+        }
+      }
+      const next = aim
+        ? yield* findRoute(
+            here,
+            aim,
+            walk,
+            rough,
+            open,
+            d === 0 ? undefined : G.legMore,
+          )
+        : null;
+      if (next) {
+        d = at;
+        here = next[next.length - 1];
+        yield next;
+      } else {
+        blocked = alongWay(roads, d + long).link;
+      }
+    }
+    if (blocked < 0) {
+      break;
+    }
+    shut.add(blocked);
+  }
+  const rest = yield* findRoute(here, to, walk, rough, open);
+  if (rest) {
+    yield rest;
+  }
+  return rest !== null;
 }
 
 /** Whether they could go straight from one spot to another. */

@@ -6684,6 +6684,66 @@ export const SKID = {
   sand: [0x8f7446, 0xb99a63],
   sandCloud: 0xb79c6c,
 };
+/** Going a long way by road: core/roadGraph.ts, and `longRoute` in
+ *  core/route.ts. */
+export const ROAD_GRAPH = {
+  /** Shorter trips than this, metres, are felt out whole, which takes hardly
+   *  any time and finds every short cut. */
+  from: 160,
+  /** The way by road may be this many times as far as it is straight there,
+   *  and so much more. If not, there may be a better way that is no road. */
+  detour: 1.35,
+  detourMore: 40,
+  /** How many times further than it is each kind of road seems, as ROAD: a
+   *  farm track, a path and a flight of steps are slower going. */
+  drag: [1, 1, 1, 1, 1.05, 1.15, 1.08, 1.15],
+  /** And a short cut, which is mostly grass. */
+  across: 1.2,
+  /** A long road can be left for one about this often, metres. */
+  every: 50,
+  /** The map is filed in squares this big. Roads are looked for within
+   *  `reach`, and those no more than `spare` further than the nearest are all
+   *  thought about, up to so many; getting to one seems this much further than
+   *  it is, for the walls that may be in the way. */
+  bin: 40,
+  reach: 120,
+  spare: 35,
+  entries: 10,
+  astray: 1.5,
+  /** The ground is felt out this far at a time, and by the time they set off
+   *  along a stretch the next is already known: at their fastest, `ahead` is
+   *  five seconds. The first is short, to be off at once. */
+  leg: 45,
+  first: 30,
+  ahead: 125,
+  /** A stretch may go so much further round than it is long. Any more and the
+   *  road is taken to be shut, and another looked for, so many times. */
+  legMore: 35,
+  tries: 4,
+};
+
+/** The ways over open ground that are added to the graph of the roads, in the
+ *  bake: world/shortCuts.ts. */
+export const SHORT_CUTS = {
+  /** They go from one road to another: a place to start in each square this
+   *  big, and no shorter or longer than this, metres. */
+  every: 40,
+  shortest: 30,
+  longest: 320,
+  /** One is only wanted if the way there is already is more than this many
+   *  times as far. */
+  round: 1.3,
+  /** The ground is looked at this often along one, and has to be so far above
+   *  the tide, and no steeper than this. */
+  step: 2,
+  dry: 0.4,
+  steepest: 0.7,
+  /** It may go through no more than this much of any house, metres, and of
+   *  all of them together, as a share of it: they are run round. */
+  house: 12,
+  houses: 0.15,
+};
+
 /** Going to a place that was double-tapped from the ground: at a sprint if
  *  there is a way by land, and otherwise flying low. The way is found in
  *  core/route.ts and gone along in core/flyCamera.ts. */

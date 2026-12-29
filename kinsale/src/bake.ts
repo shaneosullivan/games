@@ -3,6 +3,7 @@ import {hedgeSpots} from "./world/hedgerows";
 import {layLand} from "./world/land";
 import {mapWithoutHeights, readMap} from "./world/mapData";
 import {roadWallRuns} from "./world/roadWalls";
+import {findShortCuts} from "./world/shortCuts";
 import {buildStreets} from "./world/streets";
 import {packTown, readTown} from "./world/town";
 
@@ -23,12 +24,13 @@ export async function bake(file: ArrayBuffer): Promise<Uint8Array> {
   // Written and read back, so that the hedges are found on the ground as the
   // game will have it, to the centimetre.
   const none = new Uint8Array();
-  const first = packTown({map, land, hedges: none}, rest);
+  const first = packTown({map, land, hedges: none, cuts: []}, rest);
   const town = await readTown(first.buffer as ArrayBuffer);
   const streets = await buildStreets(town.map, town.land.roads, {} as Surfaces);
   const walled = roadWallRuns(town.map, streets);
   const hedges = hedgeSpots(town.map, streets, walled);
-  return packTown({...town, hedges}, rest);
+  const cuts = await findShortCuts(town.map);
+  return packTown({...town, hedges, cuts}, rest);
 }
 
 export {readTown};
