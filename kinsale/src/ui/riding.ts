@@ -1,8 +1,10 @@
 import {t} from "../core/words";
 
 // The button to get up on a horse, or into the go-kart, which is only there
-// when they are beside one, and to get off or out again. It looks like the one that starts the race, and
-// is just under where that would be.
+// when they are beside one, and to get off or out again. It looks like the one
+// that starts the race, and is just under where that would be. Getting off is
+// right up at the top, out of the way of where they are going: there are no
+// races to start from up there.
 
 const CSS = `
 .k-ride { position: absolute; left: 0; right: 0; pointer-events: none;
@@ -14,12 +16,18 @@ const CSS = `
   box-shadow: 0 6px 24px rgba(0,20,40,0.35); touch-action: none;
   -webkit-tap-highlight-color: transparent;
   animation: k-ride 260ms cubic-bezier(0.34,1.7,0.5,1); }
-.k-ride button.up { font-size: 18px; min-height: 48px; padding: 0 22px;
+.k-ride.up button { font-size: 18px; min-height: 48px; padding: 0 22px;
   background: rgba(20,40,60,0.55); }
 .k-ride button:active { background: #c2431f; }
+.k-ride.up { top: max(12px, env(safe-area-inset-top)); }
 .k-ride [hidden] { display: none; }
 @media (max-width: 560px) {
   .k-ride { top: calc(max(12px, env(safe-area-inset-top)) + 130px); }
+  /* No room between the buttons in the corners. This is under the ones on the
+     right, as the little map comes out under the ones on the left. */
+  .k-ride.up { top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+    right: max(12px, env(safe-area-inset-right));
+    justify-content: flex-end; }
 }
 @keyframes k-ride { from { transform: scale(0.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .k-ride button { animation: none; } }
@@ -68,7 +76,7 @@ export function buildRiding(
       button.hidden = what === null;
       if (what) {
         button.textContent = WORDS[what]();
-        button.classList.toggle("up", what === "down" || what === "out");
+        root.classList.toggle("up", what === "down" || what === "out");
       }
     },
   };

@@ -6904,7 +6904,7 @@ export const KART = {
   /** The camera while it is driven: how high their eyes are, how far back, how
    *  far down it looks, how soon it comes round, and how much wider it sees at
    *  full speed, degrees. */
-  camera: {eyes: 1.12, back: 0.86, pitch: -0.2, turn: 3.6, wider: 12},
+  camera: {eyes: 1.12, back: 1.72, pitch: -0.2, turn: 3.6, wider: 12},
   /** Seconds to put the helmet on. */
   helmet: 0.45,
 };
