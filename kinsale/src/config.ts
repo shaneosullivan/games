@@ -5856,6 +5856,18 @@ export const CLIMB = {
   hard: 13,
   /** In the air they are only steered this quickly. */
   drift: 1.4,
+  /** Up off one knee they go this high, metres, from hardly down on it to
+   *  `full` seconds of it; or this high for up pressed twice. How fast they can be
+   *  steered up there, metres a second; the launch is over once they are going
+   *  up no faster than `slows`; and how big the bang is when they land. */
+  hero: {
+    high: [20, 48] as const,
+    full: 1.5,
+    twice: 32,
+    across: 15,
+    slows: 9,
+    bang: 1.25,
+  },
   /** A roof steeper than this is slid down, unless they are going up it,
    *  which is slow, metres a second. It is felt for this far either side.
    *  They are let stand on one for so long, seconds. */
@@ -6525,6 +6537,9 @@ export const FOLLOW = {
   hide: 1.1,
   /** Steps are taken by the person at once and by the camera at this rate. */
   smooth: 10,
+  /** Falling or leaping they are never further than this from the middle of
+   *  the picture for it, metres. */
+  behind: 1.1,
   /** Never lower than this above the ground; nor the far side of a step up in
    *  it as big as this. */
   floor: 0.4,

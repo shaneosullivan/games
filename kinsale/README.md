@@ -375,6 +375,8 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   garden walls too high to jump, and whatever `stems` knows the top of. A new
   lamp post or mast can be climbed once it is added there with its height.
   At a slant they still slide along a wall, as they do when flying.
+- **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel and then up,
+  or up twice. The longer they kneel the higher it is, and it ends on one knee.
 - **Down lets them slide, and up while pulling away jumps off.**
 - **The place buttons put them on the ground** near the place, and a double tap
   that cannot be run to does nothing.

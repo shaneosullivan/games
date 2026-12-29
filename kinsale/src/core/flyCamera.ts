@@ -204,6 +204,10 @@ export class FlyCamera {
   /** Up on top of a post or a tree, where there is not much room: they stay
    *  put until the stick is let go of and pushed again. */
   private perched = false;
+  /** In the middle of a hero's leap: up off one knee, and down on to it. */
+  private hero = false;
+  /** Seconds they knelt for it. */
+  private charged = 0;
 
   /** On their feet, or falling back on to them; and how fast they fall. */
   private standing = false;
@@ -361,6 +365,7 @@ export class FlyCamera {
     this.standing = false;
     this.climber.letGo();
     this.slip = null;
+    this.hero = false;
     const dx = atX - x;
     const dy = atY - y;
     const dz = atZ - z;
@@ -630,9 +635,21 @@ export class FlyCamera {
         this.slip = null;
       }
     }
+    // Kneeling to go up from is for everyone but a horse.
+    const kneels = lift < 0 || (gravity && !riding && asked < 0);
     this.knelt =
-      lift < 0 && this.standing && doing.way === "foot" ? 0 : this.knelt + dt;
+      kneels && this.standing && this.grounded && doing.way === "foot"
+        ? 0
+        : this.knelt + dt;
+    if (this.knelt === 0) {
+      this.charged += dt;
+    } else if (this.knelt > LAUNCH.within) {
+      this.charged = 0;
+    }
     this.sinceUp += dt;
+    if (gravity && !riding && springs) {
+      this.spring();
+    }
     if (lift > 0) {
       if (!this.rising) {
         if (this.sinceUp < LAUNCH.twice) {
@@ -650,7 +667,8 @@ export class FlyCamera {
     if (
       this.launched > LAUNCH.lasts ||
       lift < 0 ||
-      (lift === 0 && !this.twice && this.launched > LAUNCH.tap)
+      (lift === 0 && !this.twice && this.launched > LAUNCH.tap) ||
+      (this.hero && (this.hop?.up ?? 0) < CLIMB.hero.slows)
     ) {
       this.launched = Infinity;
     }
@@ -675,7 +693,8 @@ export class FlyCamera {
     // Down on one knee, they stay there until it is over.
     const stuck =
       this.hold ||
-      (this.standing && (doing.landed < DIVE.stuck || doing.ready));
+      (this.standing &&
+        ((doing.landed >= 0 && doing.landed < DIVE.stuck) || doing.ready));
     const really = this.velocity.x ** 2 + this.velocity.z ** 2;
     doing.pace = THREE.MathUtils.clamp(
       doing.pace +
@@ -690,7 +709,7 @@ export class FlyCamera {
       : this.doing.way === "swim"
         ? PERSON.swim
         : THREE.MathUtils.lerp(
-            riding ? HORSES.ride : PERSON.run,
+            riding ? HORSES.ride : this.hero ? CLIMB.hero.across : PERSON.run,
             THREE.MathUtils.lerp(PERSON.sprint, PERSON.fastest, doing.pace),
             doing.sprint,
           );
@@ -738,7 +757,7 @@ export class FlyCamera {
         Math.min(this.velocity.y, down - DIVE.faster * dt),
       );
     }
-    if (this.launched < Infinity) {
+    if (this.launched < Infinity && !this.hero) {
       this.velocity.y = Math.max(
         this.velocity.y,
         LAUNCH.speed * Math.exp(-LAUNCH.fades * this.launched),
@@ -1165,7 +1184,18 @@ export class FlyCamera {
       // Where it has them.
     } else if (hop && this.standing) {
       this.grounded = false;
-      position.y += hop.up * dt - (hop.pull * dt * dt) / 2;
+      const by = hop.up * dt - (hop.pull * dt * dt) / 2;
+      if (this.hero && by > 0) {
+        // Not up through a ceiling.
+        const {y} = position;
+        const up = this.probe.set(0, by, 0);
+        this.glider.move(position, up, this.radius(), false, 0);
+        if (position.y - y < by * 0.5) {
+          hop.up = 0;
+        }
+      } else {
+        position.y += by;
+      }
       hop.up -= hop.pull * dt;
       // As they come down it is a fall like any other.
       this.falling = Math.max(0, -hop.up);
@@ -1229,6 +1259,9 @@ export class FlyCamera {
       }
       this.standing = true;
     }
+    if (climbing || (position.y <= floor && !this.hop)) {
+      this.hero = false;
+    }
     if (position.y <= floor && !climbing) {
       this.grounded = true;
       this.falling = 0;
@@ -1250,7 +1283,7 @@ export class FlyCamera {
     doing.feet.z += this.cling.y;
     doing.way = climbing
       ? "climb"
-      : !this.standing || (position.y > floor + 1 && !hop)
+      : !this.standing || (position.y > floor + 1 && (!hop || this.hero))
         ? "air"
         : water
           ? "swim"
@@ -1259,7 +1292,7 @@ export class FlyCamera {
       // As they really went, or legs would run on the spot against a wall.
       doing.velocity.copy(position).sub(this.from).divideScalar(dt);
     }
-    doing.falls = this.gravity && doing.way === "air";
+    doing.falls = this.gravity && doing.way === "air" && !this.hero;
     doing.slip += ((this.slip ? 1 : 0) - doing.slip) * (1 - Math.exp(-9 * dt));
     const {velocity} = doing;
     const fast = this.diving ? -this.velocity.y : 0;
@@ -1269,9 +1302,11 @@ export class FlyCamera {
     doing.launch +=
       ((this.launched < Infinity ? 1 : 0) - doing.launch) *
       (1 - Math.exp(-(this.launched < Infinity ? 14 : 3) * dt));
-    if (this.diving && doing.way === "air") {
+    const plunges = this.hero && this.falling > 0;
+    if ((this.diving || plunges) && doing.way === "air") {
       // Time to get their feet under them, or not yet.
-      const left = (position.y - floor) / Math.max(1, fast);
+      const down = this.diving ? fast : this.falling;
+      const left = (position.y - floor) / Math.max(1, down);
       doing.landed = left < DIVE.ready && !water ? -left : Infinity;
     } else if (doing.landed < 0) {
       doing.landed = Infinity;
@@ -1335,6 +1370,30 @@ export class FlyCamera {
       tremor.power,
       THREE.MathUtils.smoothstep(this.waited, TREMOR.from, TREMOR.full),
     );
+  }
+
+  /** Up is pressed, where there is gravity. Off one knee, or twice over, it is
+   *  a great leap; but only from the ground, or it would be flying. */
+  private spring(): void {
+    const {doing} = this;
+    const twice = this.sinceUp < LAUNCH.twice;
+    const kneeling = this.knelt < LAUNCH.within;
+    this.sinceUp = 0;
+    if (this.hero || !this.hop || !(twice || kneeling)) {
+      return;
+    }
+    const {high, full, twice: again} = CLIMB.hero;
+    const rise = kneeling
+      ? THREE.MathUtils.lerp(...high, Math.min(1, this.charged / full))
+      : again;
+    this.launch(!kneeling);
+    // For as long as it takes, and not for as long as it is held.
+    this.twice = true;
+    const pull = HOP.gravity;
+    this.hop = {up: Math.sqrt(2 * pull * rise), pull};
+    this.hero = true;
+    this.knelt = doing.landed = Infinity;
+    this.sinceUp = Infinity;
   }
 
   /** Up off one knee, and gone. */
@@ -1402,7 +1461,9 @@ export class FlyCamera {
       {
         at: new THREE.Vector3(x, y, z),
         on: this.footing.underfoot(x, z, y),
-        power: 0.3 + 0.5 * THREE.MathUtils.smoothstep(fast, 13, CLIMB.falls),
+        power: this.hero
+          ? CLIMB.hero.bang
+          : 0.3 + 0.5 * THREE.MathUtils.smoothstep(fast, 13, CLIMB.falls),
       },
       false,
     );
@@ -1432,6 +1493,7 @@ export class FlyCamera {
     this.diving = false;
     this.climber.letGo();
     this.slip = null;
+    this.hero = false;
     this.velocity.set(0, 0, 0);
     this.hop = null;
     this.letGo();
@@ -1559,10 +1621,18 @@ export class FlyCamera {
       PERSON.paceWider * this.doing.pace;
     // Nothing is jolted by a kerb, but a long way is not made up slowly.
     const behind = position.y - this.eased;
-    this.eased =
-      this.standing && Math.abs(behind) < 4
-        ? this.eased + behind * (1 - Math.exp(-FOLLOW.smooth * dt))
-        : position.y;
+    const aloft = this.gravity && !this.grounded && !this.climber.out;
+    if (aloft) {
+      // Up or down as fast as they go then, it is never left far behind.
+      const left = behind * Math.exp(-FOLLOW.smooth * dt);
+      this.eased =
+        position.y - THREE.MathUtils.clamp(left, -FOLLOW.behind, FOLLOW.behind);
+    } else {
+      this.eased =
+        this.standing && Math.abs(behind) < 4
+          ? this.eased + behind * (1 - Math.exp(-FOLLOW.smooth * dt))
+          : position.y;
+    }
     const cos = Math.cos(pitch);
     const dx = Math.sin(this.yaw) * cos;
     const dy = -Math.sin(pitch);
