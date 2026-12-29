@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {breathe} from "../core/breathe";
 import {ringDistance} from "./ring";
 import {ROADS, STREETS} from "../config";
 import {MeshBuilder, UP} from "../render/builder";
@@ -102,12 +103,12 @@ const nowhere = (): Spot => ({
   brown: 0,
 });
 
-export function buildStreets(
+export async function buildStreets(
   map: MapData,
   smooth: Grid,
   stacks: Surfaces,
   cell: number = STREETS.cell,
-): Streets {
+): Promise<Streets> {
   const {roads, ground} = map;
   const bins = new Map<number, Array<Piece>>();
   const key = (i: number, j: number): number => (i + 2048) * 8192 + j + 2048;
@@ -121,6 +122,7 @@ export function buildStreets(
     if ((roads.meta.flags[i] & 1) === 1 || kind >= ROADS.gradeBelowKind) {
       continue;
     }
+    await breathe();
     // The road's own points, with extra ones wherever two are far apart.
     const line: Array<{x: number; z: number; y: number; pave: number}> = [];
     const start = roads.starts[i];
@@ -203,7 +205,7 @@ export function buildStreets(
         ({box}) => x > box[0] && x < box[2] && z > box[1] && z < box[3],
       );
     const rural = (x: number, z: number): boolean =>
-      ROADS.rural.some(
+      [...ROADS.rural, ...ROADS.bare].some(
         ([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1,
       );
     const paving = line.map((p, k) => {
@@ -227,8 +229,7 @@ export function buildStreets(
       return THREE.MathUtils.smoothstep(p.pave, 0.3, 0.6) * w;
     });
     // Yellow lines belong to the old streets, not to the housing estates.
-    const yellow =
-      kind <= 2 && name !== "" && !lane && !STREETS.unlined.includes(name);
+    const yellow = kind <= 2 && name !== "" && !STREETS.unlined.includes(name);
     for (let k = 0; k + 1 < line.length; k++) {
       const a = line[k];
       const b = line[k + 1];
@@ -260,7 +261,16 @@ export function buildStreets(
         paved: kind === 3 ? 1 : 0,
         track: kind === 5 ? 1 : 0,
         // Yellow lines belong to the old streets, not to housing estates.
-        lines: yellow && mid > 0.6 ? 1 : 0,
+        lines:
+          yellow &&
+          (lane
+            ? STREETS.laneLines.some(
+                ([x, z, r]) =>
+                  Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < r,
+              )
+            : mid > 0.6)
+            ? 1
+            : 0,
         far: (Math.max(half[k], half[k + 1]) + STREETS.reach) ** 2 + 1e-6,
       };
       const r = full + STREETS.reach;
@@ -649,6 +659,7 @@ export function buildStreets(
     if (bi < 0 || bj < 0) {
       continue;
     }
+    await breathe();
     made.fill(-1);
     // Its corners belong to several triangles each, so it is not cut up.
     b.on(ground.x0 + bi * PER * s, ground.z0 + bj * PER * s);
@@ -714,7 +725,9 @@ export function buildStreets(
   }
 
   const group = new THREE.Group();
+  await breathe();
   group.add(b.tiles(streetMaterial(stacks)));
+  await breathe();
 
   /** The height of a corner of the sheet, by its place in it. */
   const corners = new Map<number, number>();
@@ -742,7 +755,7 @@ export function buildStreets(
     return Number.isNaN(y) ? (at(x, z)?.y ?? heightAt(ground, x, z)) : y;
   };
   group.add(
-    buildYellowLines(
+    await buildYellowLines(
       {
         measure,
         spot: nowhere(),

@@ -34,7 +34,11 @@ export class Sharpness {
   private rest = 0;
   private restFor: number = SHARPNESS.rest;
 
-  constructor(private readonly set: (share: number) => void) {}
+  constructor(
+    private readonly set: (share: number) => void,
+    /** Asked to give up something other than pixels. Whether it did. */
+    private readonly ease: () => boolean,
+  ) {}
 
   /** The share of full size that the picture is drawn at, each way. */
   get share(): number {
@@ -85,6 +89,10 @@ export class Sharpness {
           this.before ||= each;
           this.go(this.step + 1);
         }
+      } else if (each > SHARPNESS.poor && this.ease()) {
+        // Judged afresh, from how it is without whatever that was.
+        this.before = 0;
+        this.seconds = -SHARPNESS.settle;
       } else if (this.before && each > this.before * SHARPNESS.worthIt) {
         this.rest = this.restFor;
         this.restFor = Math.min(this.restFor * 2, SHARPNESS.mostRest);

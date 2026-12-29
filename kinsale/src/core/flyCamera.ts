@@ -34,6 +34,8 @@ interface Swoop {
   from: THREE.Vector3;
   to: THREE.Vector3;
   target: THREE.Vector3;
+  /** What they face as they arrive, which may be a little past it. */
+  look: THREE.Vector3;
   t: number;
   seconds: number;
   rise: number;
@@ -2575,6 +2577,7 @@ export class FlyCamera {
       from: this.position.clone(),
       to,
       target,
+      look: target,
       t: 0,
       seconds: from.seconds,
       rise: 0,
@@ -2587,8 +2590,8 @@ export class FlyCamera {
     };
   }
 
-  /** Swoop to a place: up and round in an arc, and down to look at it; or as
-   *  far as `stop`, if that is given, looking at the place from there. */
+  /** Swoop to a place: up and round in an arc, and down to right over it; or
+   *  as far as `stop`, if that is given, looking at the place from there. */
   flyTo(target: THREE.Vector3, stop?: THREE.Vector3): void {
     this.riding = false;
     this.stopErrand();
@@ -2596,25 +2599,24 @@ export class FlyCamera {
     const dx = (stop ?? target).x - from.x;
     const dz = (stop ?? target).z - from.z;
     const dist = Math.hypot(dx, dz) || 1;
-    const back = THREE.MathUtils.clamp(
-      dist * FLY.swoopStandOff,
-      FLY.swoopNearest,
-      FLY.swoopFurthest,
-    );
-    const to =
-      stop?.clone() ??
-      new THREE.Vector3(
-        target.x - (dx / dist) * back,
-        target.y + back * FLY.swoopLookDown,
-        target.z - (dz / dist) * back,
-      );
+    const over = FLY.eyeHeight + (stop ? 1 : FLY.swoopOver);
+    const to = (stop ?? target).clone();
     to.y = Math.max(
-      to.y,
-      this.surfaceAt(to.x, to.z) + FLY.eyeHeight + 1,
-      this.solids.topNear(to.x, to.z, 3) + BUMP.over + 1,
+      stop ? to.y : 0,
+      this.surfaceAt(to.x, to.z) + over,
+      this.solids.topNear(to.x, to.z, FLY.swoopRoom) + BUMP.over + 1,
     );
-    // Swing out to whichever side the camera is already turned towards.
-    const facing = Math.atan2(-dx, -dz);
+    // Swing out to whichever side the camera is already turned towards. For
+    // somewhere right under them, they stay facing as they are.
+    const facing = dist > FLY.swoopRoom ? Math.atan2(-dx, -dz) : this.yaw;
+    const look = target.clone();
+    if (!stop) {
+      // Over the place they cannot look at it without looking straight down,
+      // so it is at the ground a little way past it.
+      const past = (to.y - target.y) / FLY.swoopLookDown;
+      look.x -= Math.sin(facing) * past;
+      look.z -= Math.cos(facing) * past;
+    }
     const turn = Math.atan2(
       Math.sin(facing - this.yaw),
       Math.cos(facing - this.yaw),
@@ -2623,6 +2625,7 @@ export class FlyCamera {
       from,
       to,
       target: target.clone(),
+      look,
       t: 0,
       seconds: Math.min(
         FLY.swoopLongest,
@@ -2726,9 +2729,9 @@ export class FlyCamera {
     const over = s.over[i] + (s.over[i + 1] - s.over[i]) * (part - i);
     this.position.y += over * THREE.MathUtils.smoothstep(s.lifted, 0, 1);
     // The head turns to the place early, and stays on it all the way in.
-    const lx = s.target.x - this.position.x;
-    const ly = s.target.y - this.position.y;
-    const lz = s.target.z - this.position.z;
+    const lx = s.look.x - this.position.x;
+    const ly = s.look.y - this.position.y;
+    const lz = s.look.z - this.position.z;
     const wantYaw = Math.atan2(-lx, -lz);
     const wantPitch = Math.atan2(ly, Math.hypot(lx, lz));
     const look = Math.min(1, s.t * (s.falling ? 1.35 : 2.2));

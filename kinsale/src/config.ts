@@ -61,6 +61,10 @@ export const ARRIVAL = {
   settled: 9,
   /** Seconds for the grey to clear, and for a picture to come up. */
   fadeOut: 1.1,
+  /** The longest to wait for the graphics card to get ready, seconds. */
+  prepare: 25,
+  /** Seconds before it says that this will take a while. */
+  slowAfter: 12,
   fadeIn: 0.6,
   /** The longest the town waits for the cloud, seconds, if a browser stops
    *  drawing it. */
@@ -182,9 +186,9 @@ export const LIGHT = {
   cornerDark: 1.15,
 };
 
-/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what an
- *  iPad or a phone is given; "light" is for an older iPad, or for one of
- *  those that ran out of memory with that; and "least" for when even that was
+/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what a
+ *  good phone or one of the newest iPad Pros is given; "light" is for cheaper
+ *  phones, every other iPad, and any that ran out of memory with that; and "least" for when even that was
  *  too much: see core/careful.ts.
  *
  *  `ground` is the width of the painted ground, pixels. 8192 over 5.3 km is
@@ -282,6 +286,30 @@ export const QUALITY = {
 };
 export type Quality = (typeof QUALITY)["high"];
 
+/** What is remembered about a device: see core/careful.ts. */
+export const CAREFUL = {
+  /** Days that it is remembered for that it was slow. */
+  slowFor: 14,
+  /** Seconds of building after which somebody who leaves has given up on it,
+   *  and it counts as too much. */
+  givenUp: 60,
+};
+
+/** What is given up on a device that is slow even with the picture at its
+ *  smallest, a step at a time: see render/ease.ts. The reflection goes first,
+ *  as it is the scene drawn a second time and the ripples hide an old one; the
+ *  shading in corners is a fixed price for every dot on the screen. */
+export const EASE = [
+  {reflect: 3, grass: 0.5, corners: true, clouds: 0.75, size: 1},
+  {reflect: 5, grass: 0.25, corners: false, clouds: 0.6, size: 1},
+  {reflect: 8, grass: 0, corners: false, clouds: 0.5, size: 0.75},
+];
+
+/** How the building of the town is broken up, milliseconds: how long it goes
+ *  on before the screen is drawn, and how long it waits for that in a page
+ *  that is put away. Shorter is smoother to look at, and takes longer. */
+export const PACE = {slice: 90, noFrame: 200};
+
 /** Drawing the picture smaller when frames come slowly: render/sharpness.ts.
  *  Times are milliseconds a frame for the first two, and then seconds. */
 export const SHARPNESS = {
@@ -293,6 +321,10 @@ export const SHARPNESS = {
   /** Quicker than this and it may go back up: 54 a second, near enough all
    *  that most screens will show. */
   quick: 18.5,
+  /** Slower than this with the picture at its smallest, and other things have
+   *  to go: 26 a second. Not as few as 30, which is all some will show when
+   *  they are saving their battery. */
+  poor: 38,
   /** Going all the way down must bring a frame to this share of what it was,
    *  or it was not worth it. */
   worthIt: 0.92,
@@ -461,11 +493,11 @@ export const FLY = {
   swoopRise: 0.22,
   swoopRiseMost: 220,
   swoopSwing: 0.14,
-  /** ...and ends this share of the distance back from the place, between
-   *  these two, looking down on it at this slope. */
-  swoopStandOff: 0.28,
-  swoopNearest: 32,
-  swoopFurthest: 150,
+  /** ...and ends right over the place, with their feet this far above it,
+   *  metres, or above any roof within `swoopRoom` of it; looking on ahead and
+   *  down at this slope. */
+  swoopOver: 4,
+  swoopRoom: 3,
   swoopLookDown: 0.42,
   /** How far it leans into a turn: radians for each radian a second, and
    *  the most. */
@@ -564,6 +596,8 @@ export const PATHS = {
     [340, 75, 372, 108],
     // Rathbeg, whose drives are all drawn.
     [-728, -530, -563, -444],
+    // Blacks Distillery: world/blacks.ts.
+    [-1185, 570, -1060, 700],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
 };
 
@@ -724,6 +758,10 @@ export const ROADS = {
   rural: [[-760, 2780, 260, 3480]] as ReadonlyArray<
     readonly [number, number, number, number]
   >,
+  /** And where they have the line but no pavement: the causeway. */
+  bare: [[-1112, 685, -880, 872]] as ReadonlyArray<
+    readonly [number, number, number, number]
+  >,
   dash: 3,
   gap: 6,
 };
@@ -822,6 +860,68 @@ export const DUGGAN = {
     rail: 0xd9d3bb,
     steel: 0x9aa0a3,
     yellow: 0xd9a93a,
+  },
+};
+
+/** The bridges over the River Stick, on the R600 north-east of the town
+ *  (world/roads.ts). Off the satellite picture and Street View: the road
+ *  crosses twice on a bank barely over the tide, level, with a steel crash
+ *  barrier each side and grass and scrub down to the mud. No hump, and nothing
+ *  of stone but one pillar. */
+export const STICK = {
+  /** The bridges built like that, by where they start: x and z, then x and z.
+   *  Eastern Bridge, the one up by Ringnanean Wood, and the footbridge beside
+   *  that. */
+  low: [
+    [1950, -1350, 1980, -1310],
+    [2315, -1815, 2355, -1755],
+    [2335, -1705, 2355, -1690],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** The old Eastern Bridge beside the new one, given up and grown over. */
+  old: [1795, -1325, 1815, -1305] as const,
+  /** The least the deck is over the tide, metres. */
+  clear: 2.4,
+  /** The slab and its edge, seen from the water. */
+  depth: 0.8,
+  /** A wall at each end, down into the mud. */
+  bed: -3,
+  /** The crash barrier: posts so far apart and so tall, and two rails, each
+   *  from and to a height over the road. */
+  barrier: {
+    every: 2,
+    post: 0.12,
+    tall: 1.1,
+    rails: [
+      [0.45, 0.76],
+      [0.98, 1.1],
+    ] as ReadonlyArray<readonly [number, number]>,
+    out: 0.35,
+  },
+  /** The footbridge's handrail: posts, and a top rail and a middle one. */
+  handrail: {every: 1.6, post: 0.07, tall: 1.1, mid: 0.55, bar: 0.06},
+  /** The old one's low rubble wall each side, and what is growing on it. */
+  parapet: {tall: 0.6, thick: 0.4},
+  /** The pillar of rough stone at the north end of Eastern Bridge, on the
+   *  side of the old one, with a round bronze plaque at each end of the face to the
+   *  road: middle, which way it runs, length, thickness, height over the road,
+   *  and the plaques' radius and height. */
+  pillar: {
+    at: [1964.6, -1342.8] as const,
+    along: [-0.378, 0.925] as const,
+    long: 4.2,
+    thick: 0.8,
+    tall: 1.6,
+    plaque: 0.42,
+    plaqueAt: 0.85,
+  },
+  /** Along the creek there is no quay wall: x and z, then x and z. */
+  shore: [1600, -2200, 2700, -1000] as const,
+  colors: {
+    concrete: 0xa4a29a,
+    steel: 0xa9b0b2,
+    rubble: 0x7b766b,
+    moss: 0x6f7a45,
+    bronze: 0x4a4334,
   },
 };
 
@@ -925,11 +1025,17 @@ export const SHORE = {
   ] as ReadonlyArray<readonly [number, number, number, number]>,
   /** Round the head of the creek the wall is thin slates laid flat, and a
    *  bit taller: x and z, then x and z. */
-  slated: [[404, -102, 452, -40]] as ReadonlyArray<
-    readonly [number, number, number, number]
-  >,
+  slated: [
+    [404, -102, 452, -40],
+    // The causeway by the marsh.
+    [-1125, 690, -868, 905],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
   slate: 0x858076,
   slatedTall: 1,
+  /** Where there is rough grass behind the wall and no paving. */
+  verges: [[-1125, 690, -868, 905]] as ReadonlyArray<
+    readonly [number, number, number, number]
+  >,
   /** Where the wall along a road is open for a slip: the middle of the gap,
    *  and metres each side of it. */
   openings: [
@@ -957,7 +1063,13 @@ export const STREETS = {
   ] as ReadonlyArray<string>,
   /** Lanes that are tarmac from one wall to the other: no pavement and no
    *  yellow lines, and this much room left at each side. */
-  lanes: ["Chairman's Lane"] as ReadonlyArray<string>,
+  lanes: ["Chairman's Lane", "Saint John's Hill"] as ReadonlyArray<string>,
+  /** Where they have yellow lines after all: x, z and how far round. The foot
+   *  of Saint John's Hill, and the top of it by Burke's Lane. */
+  laneLines: [
+    [181, 458.5, 9],
+    [113, 424, 13],
+  ] as ReadonlyArray<readonly [number, number, number]>,
   laneGap: 0.12,
   /** Longest stretch of a road taken as straight in height, metres. */
   step: 4,
@@ -2656,6 +2768,345 @@ export const BOWLING_GREEN = {
   }>,
 } as const;
 
+/** The back gardens of Eltin's Wood and The Orchards: world/backGardens.ts.
+ *  Metres; and how many gardens out of one have each thing. */
+export const BACK_GARDENS = {
+  /** West, north, east and south of both; then the outlines of each. */
+  box: [-745, 270, -290, 740] as const,
+  estates: [
+    [
+      [-740, 545],
+      [-698, 400],
+      [-648, 416],
+      [-582, 438],
+      [-492, 455],
+      [-446, 463],
+      [-382, 468],
+      [-300, 475],
+      [-304, 534],
+      [-359, 624],
+      [-392, 670],
+      [-429, 712],
+      [-452, 733],
+      [-460, 711],
+      [-428, 662],
+      [-411, 611],
+    ],
+    [
+      [-648, 416],
+      [-641, 391],
+      [-632, 393],
+      [-617, 340],
+      [-538, 358],
+      [-512, 319],
+      [-452, 288],
+      [-408, 280],
+      [-333, 277],
+      [-336, 471],
+      [-382, 468],
+      [-446, 463],
+      [-492, 455],
+      [-582, 438],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  /** Houses this wide have one. Wider is a block of flats. */
+  narrowest: 3.5,
+  widest: 15,
+  /** How long they are, and how wide the way round the end house is. */
+  shortest: 2.6,
+  longest: 11,
+  passage: 1.6,
+  /** A fence stays this far behind the pavement. */
+  offRoad: 0.5,
+  /** One this near another is the same fence. */
+  same: 0.9,
+  panel: 1.83,
+  tall: 1.75,
+  post: 0xb3aea3,
+  boards: [0x8a4f35, 0x7d5a40, 0x9a7a55, 0x8b7b68, 0x6f5a48, 0x9b6a42],
+  decks: 0.35,
+  tables: 0.4,
+  sheds: 0.6,
+  shedColors: [0x8a5a3a, 0x7a4632, 0x6d7a5c, 0xd9dcd8, 0x8f7a5e, 0x5d6b70],
+  lines: 0.35,
+  airers: 0.2,
+  trampolines: 0.07,
+  washing: [0xf2f2ee, 0x5b7fb0, 0xc75b52, 0xe0c86a, 0x4a4d55, 0x8fb7a5],
+};
+
+/** The marsh beside Blacks Distillery, where the birds are, and the causeway
+ *  that takes the road along between it and the river: world/marsh.ts. The
+ *  outlines are off the map and the satellite picture, metres. */
+export const MARSH = {
+  /** West, north, east and south of all of it. */
+  box: [-1110, 330, -725, 925] as const,
+  /** The whole wet ground: the lagoon with its reeds, and Commoge Marsh at the
+   *  head of it. */
+  wet: [
+    [
+      [-841, 910],
+      [-866, 878],
+      [-886, 862],
+      [-960, 802],
+      [-1002, 769],
+      [-1055, 727],
+      [-1052, 692],
+      [-1044, 679],
+      [-998, 617],
+      [-1058, 561],
+      [-1008, 516],
+      [-1014, 502],
+      [-949, 476],
+      [-902, 443],
+      [-861, 401],
+      [-838, 412],
+      [-839, 446],
+      [-867, 491],
+      [-800, 527],
+      [-812, 548],
+      [-827, 573],
+      [-829, 603],
+      [-854, 644],
+      [-856, 682],
+      [-852, 706],
+      [-850, 716],
+      [-842, 744],
+      [-832, 777],
+      [-830, 786],
+      [-824, 819],
+      [-823, 888],
+    ],
+    [
+      [-867, 491],
+      [-839, 446],
+      [-838, 412],
+      [-861, 401],
+      [-902, 443],
+      [-949, 476],
+      [-1014, 502],
+      [-1008, 516],
+      [-1058, 561],
+      [-1093, 532],
+      [-1035, 471],
+      [-871, 344],
+      [-777, 362],
+      [-784, 421],
+      [-739, 418],
+      [-773, 488],
+      [-800, 527],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  /** The part of it that is open water. */
+  open: [
+    [-1035.7, 738.1],
+    [-1010.6, 758],
+    [-1003.7, 755.8],
+    [-989.6, 767],
+    [-990.2, 774.2],
+    [-957.4, 800.4],
+    [-890.8, 853.3],
+    [-880, 842],
+    [-873, 815],
+    [-874, 780],
+    [-869, 740],
+    [-867, 705],
+    [-875, 675],
+    [-869, 645],
+    [-847, 612],
+    [-847, 585],
+    [-839, 560],
+    [-851, 535],
+    [-872, 515],
+    [-900, 500],
+    [-930, 492],
+    [-955, 505],
+    [-962, 530],
+    [-955, 560],
+    [-965, 590],
+    [-985, 620],
+    [-1000, 655],
+    [-1018, 690],
+    [-1034, 715],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** What colour the water is, to look down into. */
+  water: 0x5f6a68,
+  murk: 4.5,
+  /** Mud that stands clear of the water: middle, and half its length each way.
+   *  The birds feed along the edges of it. */
+  mud: [
+    [-966, 612, 13, 26],
+    [-938, 520, 18, 12],
+    [-998, 700, 10, 20],
+    [-880, 610, 9, 16],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** An old straight bank down the length of the lagoon, a yard wide. */
+  bank: [
+    [-982, 764],
+    [-960, 694],
+    [-938, 622],
+    [-913, 545],
+    [-896, 503],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** How deep it is, how steeply it gets there, and how the wet ground rises
+   *  away from it to so high at most. Deep enough that the sea's shader does
+   *  not draw surf all over it: that starts at half a metre. */
+  deep: 0.95,
+  shelve: 0.17,
+  rise: 0.05,
+  high: 0.95,
+  /** The made ground of the causeway, from the middle of the road: kept as it
+   *  is this far out, and gone by so far. */
+  keep: [9.4, 12] as const,
+  /** The middle of the road, over the causeway and then up past the marsh. */
+  road: [
+    [-1094, 704],
+    [-1074, 720],
+    [-1066, 728],
+    [-1006, 777],
+    [-951, 820],
+    [-889, 869],
+    [-878, 878],
+  ] as ReadonlyArray<readonly [number, number]>,
+  quay: [
+    [-876, 874],
+    [-829, 814],
+    [-821, 800],
+    [-808, 761],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Out from the middle of the road: the wall, the path and the fence. */
+  wall: {out: 3.62, tall: 0.88, thick: 0.4, stone: 0x7c7973, coping: 0xa09e98},
+  path: {from: 3.84, to: 6.35, color: 0x55565a},
+  fence: {out: 7.7, tall: 1.2, every: 2.4, color: 0x2c5039},
+  /** Loose stone from the back of the verge down into the water. */
+  stones: {from: 8.8, to: 13, every: 0.34, color: 0x8d8c88},
+  /** Where the fence steps out round a bench: metres along from the start of
+   *  `road`, and how far out it goes. */
+  look: {from: 108, to: 128, out: 13.6},
+  /** The bird sanctuary's boards, metres along. */
+  boards: [104, 246],
+  /** A clump of reeds to so many square metres, how tall, and past how far it
+   *  is not drawn. */
+  reeds: {
+    area: 3.2,
+    tall: [0.8, 1.7] as const,
+    blades: 9,
+    seen: 420,
+    colors: [0x8f7146, 0x7b5f3c, 0xa08655, 0x6f6a3c],
+  },
+  /** The birds: how many little companies of how many, across the wings,
+   *  metres, and how near they let anybody. Everything else as GULLS. */
+  birds: {
+    /** They are only thought about while somebody is this near the middle. */
+    within: 520,
+    middle: [-940, 650] as const,
+    egret: {groups: 3, each: 2, span: 0.95, shy: 16, speed: 9, beat: 2.1},
+    heron: {groups: 2, each: 1, span: 1.75, shy: 22, speed: 9, beat: 1.5},
+    godwit: {groups: 4, each: 9, span: 0.72, shy: 14, speed: 14, beat: 5},
+  },
+};
+
+/** Blacks Distillery, on the river road west of town: see world/blacks.ts.
+ *  Measured off the view from the air, in metres along the shed from the end
+ *  away from town (`u`) and in from its river side (`d`). */
+export const BLACKS = {
+  /** The river end of the wall furthest from town, and the way in from it. */
+  corner: [-1149.3, 628.5] as const,
+  into: [0.642, -0.767] as const,
+  /** The floor, over the tide: a step over the level the plot was made up to. */
+  floor: 3.5,
+  /** The walls stop at `wall`, and the roof goes on over an open end. */
+  shed: {from: -2.6, wall: 53.5, to: 62.4, deep: 16.4, eave: 3.6, ridge: 5.9},
+  /** The last of the river side that is glass, before the open end. */
+  glass: 45.5,
+  lounge: {from: -2, to: 24, out: 6.3, tall: 2.8, back: 3.2},
+  bar: {from: 45.5, to: 53.8, out: 6.2, tall: 3},
+  /** The edge of the terrace, which steps out half way along. */
+  terrace: [
+    [-3, -0.2],
+    [-3, -6.9],
+    [29, -6.9],
+    [29, -8.7],
+    [59.4, -8.7],
+    [59.4, -6.2],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** The curved white walls either side of the way in. */
+  signWall: [
+    [49.5, -13.8],
+    [53.6, -13.4],
+    [58.2, -11.2],
+    [59.4, -8.7],
+  ] as ReadonlyArray<readonly [number, number]>,
+  farWall: [
+    [71.6, -3.5],
+    [72, -9],
+    [73.6, -13],
+    [76.4, -15.6],
+    [81, -17.2],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Rows of bays, by where each starts and ends along the shed, and how far
+   *  in from the river side they begin and end. */
+  bays: {
+    rows: [
+      [13.1, 17.9],
+      [23.3, 28],
+      [33.4, 38],
+      [39.6, 44],
+      [49.5, 55.1],
+    ] as ReadonlyArray<readonly [number, number]>,
+    from: 29.6,
+    to: 49.7,
+    wide: 2.5,
+  },
+  /** Zebra crossings: middle, and how long each way. The first of the two is
+   *  the way people walk. */
+  zebras: [
+    {at: [67, -3.6], size: [7, 1.6], walk: "u"},
+    {at: [56.6, 25.2], size: [1.6, 5.4], walk: "d"},
+    {at: [12.1, 24.6], size: [1.6, 5.4], walk: "d"},
+    {at: [30.7, 28.4], size: [5, 1.4], walk: "u"},
+    {at: [46.8, 28.4], size: [5, 1.4], walk: "u"},
+  ] as ReadonlyArray<{
+    at: readonly [number, number];
+    size: readonly [number, number];
+    walk: "u" | "d";
+  }>,
+  /** Tanks behind it: where, how fat, how tall, and whether steel or black. */
+  tanks: [
+    [18.4, 18.1, 1.1, 3.8, 1],
+    [20.9, 18.1, 1.1, 3.8, 1],
+    [24.5, 18.1, 1.1, 3.8, 1],
+    [27, 18.1, 1.1, 3.8, 1],
+    [32.4, 18, 0.95, 6.4, 0],
+    [35.4, 18.3, 1.5, 4.8, 1],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+  lamps: [
+    [64.4, 8],
+    [28.4, 22.6],
+    [28.4, 44],
+    [47, 28.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  tables: [
+    [27.5, -4.6],
+    [30.5, -3],
+    [33, -5.8],
+    [36, -3.4],
+    [39, -6],
+    [42, -3.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** The footpath by the road, and the green fence at the back of it. */
+  path: {from: -14, to: 62, wide: 2.4, fence: 1.15, fenced: 49.5},
+  /** Where nothing grows: along the shed from and to, and in from the river
+   *  side from and to. */
+  site: [-15, 80, -19, 52] as const,
+  /** The ribs of its walls, and of its roof, which are further apart. */
+  rib: {every: 0.34, roof: 1, wide: 0.12, proud: 0.035},
+  metal: 0x2a2c30,
+  roof: 0x3a3e44,
+  frame: 0x17181a,
+  concrete: 0xc4c0b5,
+  green: 0x1f4a38,
+};
+
 /** The walls along Compass Hill and Winter's Hill: see world/roadWalls.ts.
  *  Walked in Street View, October 2025, from the top of Winter's Hill south
  *  and right round the hill to the Mall. Metres. */
@@ -2731,6 +3182,51 @@ export const ROAD_WALLS = {
       side: "right",
       face: "white",
       tall: 1.7,
+    },
+    // ---- Saint John's Hill, up from Lower O'Connell Street ----
+    // On the left a low wall with a strip of grass, and a bank of ivy over it
+    // twice as high as a person.
+    {
+      from: [184, 460],
+      to: [160, 448.8],
+      side: "left",
+      face: "rubble",
+      tall: 0.9,
+    },
+    {
+      from: [183, 459.5],
+      to: [160, 448.8],
+      side: "left",
+      face: "rubble",
+      tall: 3.2,
+      back: 1.3,
+      cover: 5,
+    },
+    // Then thin grey stones, with the ivy hanging down over the top.
+    {
+      from: [160, 448.8],
+      to: [128.5, 432.2],
+      side: "left",
+      face: "slate",
+      tall: 2.1,
+      ivy: 0.85,
+    },
+    // On the right the raised bed where the two streets part, and higher up a
+    // wall to look over, down on the roofs of the street below.
+    {
+      from: [181, 458.6],
+      to: [167.5, 452.5],
+      side: "right",
+      face: "rubble",
+      tall: 0.75,
+    },
+    {
+      from: [147, 442],
+      to: [123, 429.4],
+      side: "right",
+      face: "rubble",
+      tall: 1.2,
+      ivy: 0.35,
     },
     // ---- Chairman's Lane, holding up the gardens across from the cottages --
     {
@@ -5076,6 +5572,8 @@ export const ROADSIDE = {
     // The football club's drive and the track off it: world/maddenPark.ts.
     [1791, 948.9],
     [1851.5, 922],
+    // Blacks Distillery: world/blacks.ts.
+    [-1101, 635],
   ] as ReadonlyArray<readonly [number, number]>,
   /** And stretches of the others with nothing between them and the field:
    *  the middle of each, and metres round it. */

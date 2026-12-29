@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import {ROADS, SHORE, STREETS} from "../config";
+import {breathe} from "../core/breathe";
+import {ROADS, SHORE, STICK, STREETS} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -78,6 +79,8 @@ const CELL = 1.5;
 const KNOWN = 15;
 /** Rows of that picture worked out at once. */
 const STRIP = 128;
+/** How many pieces of the shore are looked over together: see `nearest`. */
+const BUNCH = 24;
 /** No piece of the shore is this long, metres. */
 const LONGEST = 30;
 
@@ -269,7 +272,10 @@ export function shapeShore(map: MapData): Shaping {
 }
 
 /** The shore, once the ground has been shaped to it. */
-export function standShore(g: Grid, pieces: Array<ShorePiece>): Shore {
+export async function standShore(
+  g: Grid,
+  pieces: Array<ShorePiece>,
+): Promise<Shore> {
   const width = Math.ceil(((g.width - 1) * g.cell) / CELL) + 1;
   const height = Math.ceil(((g.height - 1) * g.cell) / CELL) + 1;
   const data = new Uint8Array(width * height * 2).fill(255);
@@ -277,6 +283,7 @@ export function standShore(g: Grid, pieces: Array<ShorePiece>): Shore {
   // which for all of it at once is a quarter of a gigabyte.
   const room = roomFor(width * (STRIP + 2));
   for (let from = 0; from < height; from += STRIP) {
+    await breathe();
     const to = Math.min(height, from + STRIP);
     // And a row more on each side, to see what its neighbours are.
     const top = Math.max(0, from - 1);
@@ -322,38 +329,80 @@ export function standShore(g: Grid, pieces: Array<ShorePiece>): Shore {
   edge.unpackAlignment = 1;
   edge.needsUpdate = true;
 
+  // Asked for tens of thousands of trees, and for every step anybody takes. So
+  // they are kept a few together, with a box round them, and most of the few
+  // are passed over without looking at one.
+  const bunches: Array<{
+    few: Array<ShorePiece>;
+    x0: number;
+    x1: number;
+    z0: number;
+    z1: number;
+  }> = [];
+  for (let k = 0; k < pieces.length; k += BUNCH) {
+    const few = pieces.slice(k, k + BUNCH);
+    const xs = few.flatMap(p => [p.ax, p.bx]);
+    const zs = few.flatMap(p => [p.az, p.bz]);
+    bunches.push({
+      few,
+      x0: Math.min(...xs),
+      x1: Math.max(...xs),
+      z0: Math.min(...zs),
+      z1: Math.max(...zs),
+    });
+  }
+  /** The one that was nearest last time, which is seldom far off now. */
+  let guess: ShorePiece | undefined = pieces[0];
+
   const nearest = (x: number, z: number): {d: number; edge: Edge | null} => {
+    // None further off than the guess can be the nearest.
+    let most = Infinity;
+    if (guess) {
+      const t = along(guess, x, z);
+      const dx = x - (guess.ax + (guess.bx - guess.ax) * t);
+      const dz = z - (guess.az + (guess.bz - guess.az) * t);
+      most = Math.sqrt(dx * dx + dz * dz) + 0.01;
+    }
     let best = Infinity;
     let d = Infinity;
     let lean = 0;
     let edge: Edge | null = null;
-    for (const p of pieces) {
-      // They are short: from one end it is plain which are too far off.
-      const ex = x - p.ax;
-      const ez = z - p.az;
-      const reach = best + LONGEST;
-      if (ex * ex + ez * ez > reach * reach) {
+    for (const {few, x0, x1, z0, z1} of bunches) {
+      const bx = Math.max(0, x0 - x, x - x1);
+      const bz = Math.max(0, z0 - z, z - z1);
+      const near = Math.min(most, best + 0.01);
+      if (bx * bx + bz * bz > near * near) {
         continue;
       }
-      const t = along(p, x, z);
-      const dx = x - (p.ax + (p.bx - p.ax) * t);
-      const dz = z - (p.az + (p.bz - p.az) * t);
-      const far = Math.sqrt(dx * dx + dz * dz);
-      if (far > best + 1e-3) {
-        continue;
+      for (const p of few) {
+        // They are short: from one end it is plain which are too far off.
+        const ex = x - p.ax;
+        const ez = z - p.az;
+        const reach = best + LONGEST;
+        if (ex * ex + ez * ez > reach * reach) {
+          continue;
+        }
+        const t = along(p, x, z);
+        const dx = x - (p.ax + (p.bx - p.ax) * t);
+        const dz = z - (p.az + (p.bz - p.az) * t);
+        const far = Math.sqrt(dx * dx + dz * dz);
+        if (far > best + 1e-3) {
+          continue;
+        }
+        // Two that share a corner are as near as each other off the end of
+        // it, and only one of them is right: see nearestPiece. The wrong one
+        // puts whole fields out at sea.
+        const side = -(dx * p.ox + dz * p.oz);
+        const square = Math.abs(side) / (far + 1e-6);
+        if (far > best - 1e-3 && square <= lean) {
+          continue;
+        }
+        best = Math.min(best, far);
+        lean = square;
+        d = side < 0 ? -far : far;
+        edge = p.edge;
+        guess = p;
       }
-      // Two that share a corner are as near as each other off the end of
-      // it, and only one of them is right: see nearestPiece. The wrong one
-      // puts whole fields out at sea.
-      const side = -(dx * p.ox + dz * p.oz);
-      const square = Math.abs(side) / (far + 1e-6);
-      if (far > best - 1e-3 && square <= lean) {
-        continue;
-      }
-      best = Math.min(best, far);
-      lean = square;
-      d = side < 0 ? -far : far;
-      edge = p.edge;
     }
     return {d, edge};
   };
@@ -373,6 +422,13 @@ export function standShore(g: Grid, pieces: Array<ShorePiece>): Shore {
     sheer: (x, z) => nearest(x, z).edge !== null,
     hard: pieces
       .filter(walled)
+      .filter(
+        p =>
+          !SHORE.verges.some(
+            ([x0, z0, x1, z1]) =>
+              p.ax > x0 && p.ax < x1 && p.az > z0 && p.az < z1,
+          ),
+      )
       .map(p => [p.ax, p.az, p.bx, p.bz, p.edge === "parapet" ? 3.5 : 9]),
     build: () => buildWalls(pieces),
   };
@@ -566,6 +622,8 @@ function shorePieces(map: MapData): Array<ShorePiece> {
   const {lines, ground} = map;
   const roads = roadsNear(map);
   const houses = housesNear(map);
+  // The River Stick is mud and scrub up to the road all the way along.
+  const creek = STICK.shore;
   const all: Array<ShorePiece> = [];
   for (const coast of coasts(lines)) {
     const pts: Array<{x: number; z: number}> = [];
@@ -610,7 +668,8 @@ function shorePieces(map: MapData): Array<ShorePiece> {
       if (
         SHORE.wooded.some(
           ([x0, z0, x1, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1,
-        )
+        ) ||
+        (p.x > creek[0] && p.x < creek[2] && p.z > creek[1] && p.z < creek[3])
       ) {
         return null;
       }

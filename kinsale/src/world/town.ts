@@ -1,4 +1,5 @@
 import {Land, besideRoads} from "./land";
+import {breathe} from "../core/breathe";
 import {Grid, MapData, readMap} from "./mapData";
 import {knowWays, packWays} from "./paths";
 import {pack, packRows, unpack, unpackRows, unwrap, wrap} from "./pack";
@@ -53,7 +54,7 @@ export function packTown(town: Town, rest: Uint8Array): Uint8Array {
   );
 }
 
-export function readTown(buffer: ArrayBuffer): Town {
+export async function readTown(buffer: ArrayBuffer): Promise<Town> {
   const parts = unwrap(buffer);
   const part = (name: string): Uint8Array => {
     const p = parts.get(name);
@@ -73,12 +74,16 @@ export function readTown(buffer: ArrayBuffer): Town {
   };
   const {width} = notes.ground;
   const ground = unpack(part("ground"), width);
+  await breathe();
   const roads = unpack(part("roads"), width).map((v, k) => v + ground[k]);
+  await breathe();
   const map = readMap(buffer, part("map").byteOffset, {
     ground: {...notes.ground, h: metres(ground)},
     far: {...notes.far, h: metres(unpack(part("far"), notes.far.width))},
   });
+  await breathe();
   knowWays(map, part("ways"));
+  await breathe();
   return {
     map,
     land: {

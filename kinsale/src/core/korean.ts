@@ -25,6 +25,23 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Down: "아래로",
   "All the Chofter games": "Chofter 게임 모두 보기",
   "Welcome to Kinsale…": "킨세일에 온 걸 환영해요…",
+  "It's a whole town, so this can take a minute…":
+    "마을 전체를 만들고 있어요. 조금 걸릴 수 있어요…",
+  "Making it a bit simpler for this device…":
+    "이 기기에 맞게 조금 더 간단하게 만들고 있어요…",
+  "Kinsale can't be shown here": "여기서는 킨세일을 볼 수 없어요",
+  "It needs a newer browser or a newer device. You could try another one.":
+    "더 새로운 브라우저나 기기가 필요해요. 다른 것으로 해 보세요.",
+  "Kinsale didn't arrive": "킨세일을 가져오지 못했어요",
+  "Check that you are on the internet, and try again.":
+    "인터넷에 연결되어 있는지 확인하고 다시 해 보세요.",
+  "Kinsale had to stop": "킨세일이 멈췄어요",
+  "It was too much for this device just now. Closing other apps can help.":
+    "지금 이 기기에는 너무 벅찼어요. 다른 앱을 닫으면 도움이 돼요.",
+  "Something went wrong": "문제가 생겼어요",
+  "Kinsale couldn't be opened this time.": "이번에는 킨세일을 열지 못했어요.",
+  "Try again": "다시 하기",
+  "Go back in": "다시 들어가기",
   Settings: "설정",
   "Your person": "내 캐릭터",
   "Surprise me": "아무거나",

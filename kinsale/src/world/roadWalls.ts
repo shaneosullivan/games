@@ -1,4 +1,5 @@
 import {FARM_GATE, GREEN, ROAD_WALLS, ROADSIDE} from "../config";
+import {breathe} from "../core/breathe";
 import {MeshBuilder, Paint, rng} from "../render/builder";
 import {LAYER} from "../render/surfaces";
 import {MapData, ROAD, heightAt} from "./mapData";
@@ -206,12 +207,12 @@ export function openRoad(pts: ReadonlyArray<Pair>): boolean {
 }
 
 /** Builds them, and hands back whatever is growing over them. */
-export function drawRoadWalls(
+export async function drawRoadWalls(
   map: MapData,
   streets: Streets,
   runs: ReadonlyArray<WallRun>,
   b: MeshBuilder,
-): Array<Plant> {
+): Promise<Array<Plant>> {
   const W = ROAD_WALLS;
   const random = rng(3391);
   const found: Array<Plant> = [];
@@ -223,6 +224,7 @@ export function drawRoadWalls(
     if (!wall) {
       continue;
     }
+    await breathe();
     const f = W.faces[wall.face];
     wallAlong(
       b,

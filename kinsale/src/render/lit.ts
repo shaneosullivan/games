@@ -339,6 +339,10 @@ export function townMaterial(stacks?: Surfaces): THREE.MeshStandardMaterial {
 const ROOM_GLSL = /* glsl */ `
 vec3 room(vec2 p, vec2 size, vec3 d, float seed, bool shop) {
   float s1 = h11(seed * 13.0 + 1.0), s2 = h11(seed * 29.0 + 2.0), s3 = h11(seed * 47.0 + 3.0);
+  // Nought is for a wall of glass, that has neither curtains nor blinds.
+  if (seed < 0.002) {
+    s2 = 0.235;
+  }
   vec3 light = shop ? vec3(1.0, 0.86, 0.66) * 1.1 : mix(vec3(0.5, 0.55, 0.62), vec3(0.9, 0.7, 0.48), s3 * s3) * 0.42;
   if (!shop) {
     // Curtains hang just inside, drawn back by more or less.

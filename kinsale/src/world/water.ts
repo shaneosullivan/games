@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {CANNON, SWIM, VIEW, WATER} from "../config";
+import {CANNON, MARSH, SWIM, VIEW, WATER} from "../config";
 import {HOLLOW_GLSL, SKY_GLSL, air, splash, strokes} from "../render/air";
 import {rng} from "../render/builder";
 import {Grid} from "./mapData";
@@ -9,6 +9,8 @@ export interface Sea {
   mesh: THREE.Mesh;
   /** Draws the scene upside down into what the sea shows. Call it before the
    *  scene itself is drawn. */
+  /** Draw the reflection this many times less often. */
+  ease(times: number): void;
   reflect(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
@@ -88,6 +90,7 @@ export function buildWater(
       shoreEdge: {value: shoreEdge},
       project: {value: project},
       deep: {value: new THREE.Color(WATER.color)},
+      brown: {value: new THREE.Color(MARSH.water)},
       shallow: {value: new THREE.Color(WATER.shallow)},
     },
     vertexShader: /* glsl */ `
@@ -122,6 +125,7 @@ export function buildWater(
       uniform vec4 strokes[${SWIM.rings}];
       uniform vec3 deep;
       uniform vec3 shallow;
+      uniform vec3 brown;
       varying vec4 inMirror;
       varying vec3 spot;
       varying vec2 slope;
@@ -214,9 +218,13 @@ export function buildWater(
         vec3 back = textureLod(mirror, clamp(uv + bend * vec2(1.0, 0.6), 0.002, 0.998), log2(1.0 + dist * 0.012)).rgb;
 
         // Looking down into it.
-        float murk = 1.0 - exp(-depth * ${WATER.murk.toFixed(2)});
         float light = 0.35 + 0.65 * max(0.0, sunDir.y);
-        vec3 body = mix(shallow, deep, smoothstep(0.0, 5.0, depth)) * skyPower * light * 1.9;
+        // The lagoon behind the causeway: brown over its mud, and no surf.
+        float still = step(${MARSH.box[0]}.0, spot.x) * step(${MARSH.box[1]}.0, spot.z)
+          * step(spot.x, ${MARSH.box[2]}.0)
+          * step(spot.z - ${MARSH.road[2][1]}.0, (spot.x - ${MARSH.road[2][0]}.0) * ${((MARSH.road[5][1] - MARSH.road[2][1]) / (MARSH.road[5][0] - MARSH.road[2][0])).toFixed(4)});
+        float murk = 1.0 - exp(-depth * mix(${WATER.murk.toFixed(2)}, ${MARSH.murk.toFixed(1)}, still));
+        vec3 body = mix(mix(shallow, deep, smoothstep(0.0, 5.0, depth)), brown, still) * skyPower * light * 1.9;
         // Green light through the thin tops of the waves.
         body += shallow * max(0.0, dot(up.xz, -sunDir.xz)) * 0.55;
 
@@ -232,7 +240,7 @@ export function buildWater(
         // Where it meets the land.
         float lap = sin(depth * 9.0 - time * 1.1 + lean(spot.xz, 17.0, vec2(0.004)).x * 5.0);
         float froth = max(smoothstep(0.5, 0.0, depth), wall < 0.6 ? 0.7 * smoothstep(-0.8, -0.1, wall) : 0.0) * smoothstep(0.25, 0.95, lap * 0.5 + 0.5 + lean(spot.xz, 3.1, vec2(0.02, 0.013)).y * 0.7);
-        froth *= mapped ? 1.0 : 0.0;
+        froth *= mapped ? 1.0 - still : 0.0;
         froth = max(froth, foam * 1.5);
         c = mix(c, vec3(0.85, 0.9, 0.92) * (0.6 + sunDir.y), froth * 0.55);
         alpha = max(alpha, froth * 0.6);
@@ -288,6 +296,7 @@ export function buildWater(
   };
 
   let since = Infinity;
+  let rarely = 1;
   const lastAt = new THREE.Vector3(1e9, 0, 0);
   const lastTurn = new THREE.Quaternion();
   const mirror = new THREE.PerspectiveCamera();
@@ -315,6 +324,9 @@ export function buildWater(
   );
   return {
     mesh,
+    ease(times) {
+      rarely = times;
+    },
     reflect(renderer, scene, camera) {
       bent.visible = splash.value.z < CANNON.hollow.lasts;
       camera.updateMatrixWorld();
@@ -322,7 +334,8 @@ export function buildWater(
       const jumped = camera.position.distanceTo(lastAt) > WATER.reflectJump;
       const still =
         camera.position.equals(lastAt) && camera.quaternion.equals(lastTurn);
-      const every = still ? WATER.reflectStillEvery : WATER.reflectEvery;
+      const every =
+        rarely * (still ? WATER.reflectStillEvery : WATER.reflectEvery);
       if (!jumped && (!seen || since < every)) {
         return;
       }

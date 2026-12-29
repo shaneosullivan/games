@@ -24,7 +24,12 @@ export function buildGrass(
   made: THREE.Texture,
   mask: THREE.DataTexture,
   shoreEdge: THREE.DataTexture,
-): {mesh: THREE.Mesh; update(eye: THREE.Vector3, above: number): void} {
+): {
+  mesh: THREE.Mesh;
+  /** Draw only this share of it. */
+  thin(share: number): void;
+  update(eye: THREE.Vector3, above: number): void;
+} {
   const g = map.ground;
   const random = rng(8080);
   const position: Array<number> = [];
@@ -140,9 +145,12 @@ export function buildGrass(
   mesh.receiveShadow = true;
   return {
     mesh,
+    thin(share) {
+      geometry.instanceCount = Math.round(count * share);
+    },
     update(eye, above) {
       middle.value.copy(eye);
-      mesh.visible = above < GREEN.grassReach;
+      mesh.visible = above < GREEN.grassReach && geometry.instanceCount > 0;
     },
   };
 }

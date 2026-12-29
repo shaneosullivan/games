@@ -83,7 +83,7 @@ export async function bakeTown({force = false} = {}) {
       map.byteOffset,
       map.byteOffset + map.length,
     );
-    const town = bake(buffer);
+    const town = await bake(buffer);
     const same = existsSync(TOWN) && readFileSync(TOWN).equals(town);
     if (!same) {
       writeFileSync(TOWN, town);

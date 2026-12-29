@@ -1,6 +1,8 @@
 import * as THREE from "three";
+import {breathe} from "../core/breathe";
 import type {Streets} from "./streets";
 import {DUGGAN, GREEN, WATER} from "../config";
+import {atBlacks} from "./blacks";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -155,14 +157,14 @@ function outOfTown(shapes: MapData["areas"], i: number): number {
   return Math.hypot(x, z);
 }
 
-export function buildGreenery(
+export async function buildGreenery(
   map: MapData,
   streets: Streets,
   shore: Shore,
   hedges: Uint8Array,
   renderer: THREE.WebGLRenderer,
   hedge: number,
-): Greenery {
+): Promise<Greenery> {
   const group = new THREE.Group();
   const g = map.ground;
   const taken = occupied(map);
@@ -196,6 +198,7 @@ export function buildGreenery(
       inCourt(x, z, 3.5) ||
       inGreen(x, z, 1) ||
       inTennisClub(x, z) ||
+      atBlacks(x, z) ||
       inChurchyard(x, z)
     ) {
       return;
@@ -211,6 +214,7 @@ export function buildGreenery(
   // Out of the old streets nearly every house has a tree or two behind it.
   const houses = map.buildings;
   for (let i = 0; i < houses.count; i++) {
+    await breathe();
     const start = houses.starts[i];
     const x = houses.coords[start * 2];
     const z = houses.coords[start * 2 + 1];
@@ -274,6 +278,9 @@ export function buildGreenery(
     // nothing that grows.
     const conifer = kind === wood && random() < 0.12;
     for (let t = 0; t < tries; t++) {
+      if (t % 256 === 0) {
+        await breathe();
+      }
       // A garden is mostly shrubs, with an apple tree or a birch here and
       // there.
       const shrub = kind === scrub || (kind === garden && random() < 0.75);
@@ -300,6 +307,7 @@ export function buildGreenery(
   const streamColor = new THREE.Color(WATER.color).multiplyScalar(1.15);
   const {lines} = map;
   for (let i = 0; i < lines.count; i++) {
+    await breathe();
     const kind = lines.meta.kind[i];
     const start = lines.starts[i];
     const n = lines.counts[i];
@@ -468,9 +476,10 @@ export function buildGreenery(
       }
     }
   }
+  await breathe();
   const walled = roadWallRuns(map, streets);
-  hedging.push(...drawRoadWalls(map, streets, walled, b));
-  const roadside = buildHedgerows(map, streets, b, hedges, hedge);
+  hedging.push(...(await drawRoadWalls(map, streets, walled, b)));
+  const roadside = await buildHedgerows(map, streets, b, hedges, hedge);
   hedging.push(...gardenBushes(streets));
   hedging.push(
     ...limeHeads(streets),
@@ -535,6 +544,7 @@ export function buildGreenery(
       }
     }
   }
+  await breathe();
   group.add(b.tiles(townMaterial()));
 
   // The ground's heights carry on out past the face of a quay, though nothing
@@ -556,11 +566,24 @@ export function buildGreenery(
   const onFootpath = ({x, z}: Plant): boolean =>
     DUGGAN.kept.some(([px, pz, r]) => (x - px) ** 2 + (z - pz) ** 2 < r * r);
   // Not the bushes along the brink, which are put there to lean out over it.
-  const plants = [
-    ...spots.filter(p => !overWater(p)),
-    ...hedging.filter(p => (p.shape === BUSH ? !onFootpath(p) : !overWater(p))),
-    ...roadside.bushes,
-  ];
+  const plants: Array<Plant> = [];
+  for (const p of spots) {
+    await breathe();
+    if (!overWater(p)) {
+      plants.push(p);
+    }
+  }
+  for (const p of hedging) {
+    await breathe();
+    if (p.shape === BUSH ? !onFootpath(p) : !overWater(p)) {
+      plants.push(p);
+    }
+  }
+  // One at a time: there are more than can be handed over all at once, and how
+  // many can be is fewer on some phones.
+  for (const p of roadside.bushes) {
+    plants.push(p);
+  }
   for (const {x, y, z, size, shape} of plants) {
     if (shape === BUSH) {
       bushes.add(x, z, GREEN.bushThick * size);
@@ -569,7 +592,7 @@ export function buildGreenery(
       stems.add(x, z, GREEN.trunkThick * size, top, GREEN.perch * size);
     }
   }
-  const trees = buildTrees(plants, renderer);
+  const trees = await buildTrees(plants, renderer);
   group.add(trees.group);
   return {
     group,
