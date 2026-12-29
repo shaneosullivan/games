@@ -115,6 +115,16 @@ export interface Mount {
   tip: number;
   /** Metres a second. */
   speed: number;
+  /** Set for the go-kart, which is sat in and not on: how it lies and where,
+   *  how far its steering wheel is turned, left being more than nothing, and
+   *  how far down each pedal is. */
+  kart?: {
+    frame: THREE.Quaternion;
+    at: THREE.Vector3;
+    steer: number;
+    gas: number;
+    brake: number;
+  };
 }
 
 export class Herd {
@@ -230,7 +240,7 @@ export class Herd {
     }
     const {doing} = fly;
     this.ear.copy(doing.feet);
-    const afoot = doing.way === "foot" && !fly.riding;
+    const afoot = doing.way === "foot" && !fly.riding && !fly.driven;
     this.offered = null;
     let least = HORSES.reach;
     for (const one of this.all) {
@@ -670,7 +680,7 @@ export class Herd {
 
 /** A soft dark patch, for under the ones that are not in the person's own
  *  shadow picture: see person/figure.ts. */
-function shadowPicture(): THREE.MeshBasicMaterial {
+export function shadowPicture(): THREE.MeshBasicMaterial {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const g = canvas.getContext("2d")!;

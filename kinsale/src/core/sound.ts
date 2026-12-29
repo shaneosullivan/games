@@ -236,6 +236,94 @@ export class Sound {
     this.fade(gain.gain, 0.9, 0.08, 1.1);
   }
 
+  private engine: {
+    low: OscillatorNode;
+    high: OscillatorNode;
+    filter: BiquadFilterNode;
+    loud: GainNode;
+    squeal: GainNode;
+    pitch: AudioParam;
+  } | null = null;
+
+  /** The go-kart, all the while somebody is in it: how fast its engine turns
+   *  and how hard it is pulling, and how much its tyres are sliding, each from
+   *  0 to 1. Nothing is no engine. */
+  kart(now: {revs: number; gas: number; squeal: number} | null): void {
+    const c = this.context;
+    if (!c || !this.out || (!now && !this.engine)) {
+      return;
+    }
+    if (!this.engine) {
+      // One cylinder, going off so many times a second: a rough note and the
+      // one an octave under it, with the top taken off by the silencer.
+      const filter = c.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.Q.value = 2.2;
+      const loud = c.createGain();
+      loud.gain.value = 0;
+      const voice = (kind: OscillatorType, level: number): OscillatorNode => {
+        const o = c.createOscillator();
+        o.type = kind;
+        const g = c.createGain();
+        g.gain.value = level;
+        o.connect(g).connect(filter);
+        o.start();
+        return o;
+      };
+      const high = voice("sawtooth", 0.5);
+      const low = voice("square", 0.32);
+      filter.connect(loud).connect(this.out);
+      const slide = this.hiss(1350, 7, true);
+      slide.gain.gain.value = 0;
+      this.engine = {
+        low,
+        high,
+        filter,
+        loud,
+        squeal: slide.gain,
+        pitch: slide.filter.frequency,
+      };
+    }
+    const {low, high, filter, loud, squeal, pitch} = this.engine;
+    const t = c.currentTime;
+    if (!now) {
+      loud.gain.setTargetAtTime(0, t, 0.12);
+      squeal.gain.setTargetAtTime(0, t, 0.05);
+      return;
+    }
+    // Ticking over it is never quite even.
+    const turns = 42 + 178 * now.revs + (1 - now.revs) * 3 * Math.random();
+    high.frequency.setTargetAtTime(turns, t, 0.05);
+    low.frequency.setTargetAtTime(turns / 2, t, 0.05);
+    filter.frequency.setTargetAtTime(
+      320 + 1500 * now.revs + 900 * now.gas,
+      t,
+      0.06,
+    );
+    loud.gain.setTargetAtTime(0.09 + 0.1 * now.gas + 0.05 * now.revs, t, 0.07);
+    squeal.gain.setTargetAtTime(now.squeal * 0.55, t, 0.05);
+    pitch.setTargetAtTime(1250 + 350 * now.squeal, t, 0.1);
+  }
+
+  /** The kart, running into something. */
+  bump(hard: number): void {
+    if (!this.ready) {
+      return;
+    }
+    const much = Math.min(1, hard / 9);
+    const {gain} = this.hiss(420, 0.8, false);
+    this.fade(gain.gain, 0.25 + 0.7 * much, 0.004, 0.16);
+    this.note(
+      "triangle",
+      [
+        [0, 130],
+        [0.15, 52],
+      ],
+      0.3 + 0.5 * much,
+      0.18,
+    );
+  }
+
   /** One hoof coming down. */
   hoof(on: "stones" | "grass" | "sand" | "water", hard: number): void {
     if (!this.ready) {

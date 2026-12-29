@@ -97,6 +97,11 @@ class Stems {
   /** Whether one is within so far of a spot. They are thinner than a square,
    *  so it can only be in this one or those round it. */
   near(x: number, z: number, clear: number): boolean {
+    return this.touching(x, z, clear) !== null;
+  }
+
+  /** The one that is. */
+  touching(x: number, z: number, clear: number): Stem | null {
     const i = Math.floor(x / BIN);
     const j = Math.floor(z / BIN);
     for (let di = -1; di <= 1; di++) {
@@ -106,12 +111,12 @@ class Stems {
           const dz = s.z - z;
           const far = s.thick + clear;
           if (dx * dx + dz * dz < far * far) {
-            return true;
+            return s;
           }
         }
       }
     }
-    return false;
+    return null;
   }
 }
 

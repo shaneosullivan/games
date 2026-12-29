@@ -76,11 +76,25 @@ const CSS = `
   bottom: max(26px, env(safe-area-inset-bottom)); display: flex;
   flex-direction: column; gap: 14px; }
 .k-lift button { width: 76px; height: 76px; padding: 0; font-size: 30px; }
+.k-hud.driving .k-lift, .k-hud:not(.driving) .k-brake { display: none; }
+/* As big as the stick's ring, being the other half of it. */
+.k-hud .k-brake { position: absolute; width: 136px; height: 136px; padding: 0;
+  border-radius: 50%; right: max(24px, env(safe-area-inset-right));
+  bottom: max(28px, env(safe-area-inset-bottom)); }
+.k-hud .k-brake svg { display: block; width: 64px; height: 64px; margin: auto; }
+.k-hud .k-brake.held { background: rgba(224,72,40,0.85);
+  transform: scale(0.94); }
 .k-credit { position: absolute; left: 50%; transform: translateX(-50%);
   bottom: max(6px, env(safe-area-inset-bottom));
   font: 400 11px/1.2 system-ui, sans-serif; color: rgba(255,255,255,0.8);
   text-shadow: 0 1px 2px rgba(0,0,0,0.6); white-space: nowrap; }
 `;
+
+/** The light on a dashboard for it: a wheel, with a shoe either side. */
+const HANDBRAKE = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor"
+  stroke-width="3.6" stroke-linecap="round" aria-hidden="true">
+  <circle cx="24" cy="24" r="13"/><path d="M24 17v8.5M24 31v.1"/>
+  <path d="M9.5 10a20 20 0 0 0 0 28M38.5 10a20 20 0 0 1 0 28"/></svg>`;
 
 export type Place = (typeof PLACES)[number];
 
@@ -105,6 +119,7 @@ export function buildHud(
   host: HTMLElement,
   goTo: (place: Place) => void,
   setLift: (lift: number) => void,
+  setBrake: (pulled: boolean) => void,
 ): HTMLElement {
   const style = document.createElement("style");
   style.textContent = CSS;
@@ -182,15 +197,37 @@ export function buildHud(
     });
     button.addEventListener("pointerup", release);
     button.addEventListener("pointercancel", release);
+    // Hidden with a thumb still on it, by getting into the kart, there is no
+    // other word that it has been let go of.
+    button.addEventListener("lostpointercapture", release);
     lift.appendChild(button);
   }
+
+  // Only there in the kart, in place of those two.
+  const brake = document.createElement("button");
+  brake.className = "k-brake ui-interactive";
+  brake.innerHTML = HANDBRAKE;
+  brake.setAttribute("aria-label", t("Handbrake"));
+  const letGo = (): void => {
+    brake.classList.remove("held");
+    setBrake(false);
+  };
+  brake.addEventListener("pointerdown", e => {
+    e.stopPropagation();
+    brake.setPointerCapture(e.pointerId);
+    brake.classList.add("held");
+    setBrake(true);
+  });
+  brake.addEventListener("pointerup", letGo);
+  brake.addEventListener("pointercancel", letGo);
+  brake.addEventListener("lostpointercapture", letGo);
 
   // The licence of the map data asks for this, in sight, wherever it is used.
   const credit = document.createElement("div");
   credit.className = "k-credit";
   credit.textContent = "Map data © OpenStreetMap contributors";
 
-  root.append(places, toggle, lift, credit);
+  root.append(places, toggle, lift, brake, credit);
   if (amongOthers()) {
     root.classList.add("k-among");
     root.append(homeLink());

@@ -1,7 +1,7 @@
 import {t} from "../core/words";
 
-// The button to get up on a horse, which is only there when they are beside
-// one, and to get down again. It looks like the one that starts the race, and
+// The button to get up on a horse, or into the go-kart, which is only there
+// when they are beside one, and to get off or out again. It looks like the one that starts the race, and
 // is just under where that would be.
 
 const CSS = `
@@ -25,10 +25,19 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .k-ride button { animation: none; } }
 `;
 
+type Offer = "up" | "down" | "in" | "out";
+
+const WORDS: Record<Offer, () => string> = {
+  up: () => `🐴 ${t("Ride")}`,
+  down: () => t("Get off"),
+  in: () => `🏎️ ${t("Get in")}`,
+  out: () => t("Get out"),
+};
+
 export function buildRiding(
   host: HTMLElement,
   press: () => void,
-): {show(what: "up" | "down" | null): void} {
+): {show(what: Offer | null): void} {
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -48,9 +57,9 @@ export function buildRiding(
       press();
     }
   });
-  let shown: "up" | "down" | null = null;
+  let shown: Offer | null = null;
   return {
-    /** Offers to get up or down, or neither. */
+    /** Offers to get up or down, in or out, or nothing. */
     show(what) {
       if (what === shown) {
         return;
@@ -58,8 +67,8 @@ export function buildRiding(
       shown = what;
       button.hidden = what === null;
       if (what) {
-        button.textContent = what === "up" ? `🐴 ${t("Ride")}` : t("Get off");
-        button.classList.toggle("up", what === "down");
+        button.textContent = WORDS[what]();
+        button.classList.toggle("up", what === "down" || what === "out");
       }
     },
   };

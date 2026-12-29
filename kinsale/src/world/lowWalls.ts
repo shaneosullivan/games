@@ -21,6 +21,9 @@ const LISTS = 1 << 18;
 export interface InTheWay {
   share: number;
   top: number;
+  /** Which way the wall runs. */
+  x?: number;
+  z?: number;
 }
 
 class LowWalls {
@@ -176,6 +179,8 @@ class LowWalls {
           if (share < out.share - 1e-6) {
             out.share = share;
             out.top = all[k + 4];
+            out.x = ex;
+            out.z = ez;
           } else if (share < out.share + 1e-6) {
             out.top = Math.max(out.top, all[k + 4]);
           }

@@ -668,10 +668,21 @@ function shorePieces(map: MapData): Array<ShorePiece> {
       if (
         SHORE.wooded.some(
           ([x0, z0, x1, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1,
-        ) ||
-        (p.x > creek[0] && p.x < creek[2] && p.z > creek[1] && p.z < creek[3])
+        )
       ) {
         return null;
+      }
+      if (
+        p.x > creek[0] &&
+        p.x < creek[2] &&
+        p.z > creek[1] &&
+        p.z < creek[3]
+      ) {
+        // Where the road runs along the water it is on a bank faced with
+        // rock; elsewhere the fields come down to the mud.
+        return road && road.d < STICK.rocky && road.half > STICK.rockyHalf
+          ? "rock"
+          : null;
       }
       if (road && quayside && road.d < SHORE.roadNear) {
         if (SHORE.natural.includes(road.name)) {

@@ -11,6 +11,7 @@ import {
   HALT,
   HOP,
   HORSES,
+  KART,
   LAUNCH,
   PERSON,
   ROAD_GRAPH,
@@ -112,6 +113,17 @@ export interface Footing {
   track(x: number, z: number): boolean;
 }
 
+/** Something with a wheel and pedals, that somebody is sat in. */
+export interface Driven {
+  readonly at: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
+  readonly yaw: number;
+  /** One frame: the steering, left being more than nothing, and the pedals,
+   *  from -1 to 1, and whether the handbrake is pulled. False once they are to
+   *  get out. */
+  go(turn: number, pedals: number, lever: boolean, dt: number): boolean;
+}
+
 /**
  * Looking round the town: a person you steer, and a camera that keeps behind
  * them. `position` is their eyes, whatever they are doing; where the camera
@@ -188,6 +200,12 @@ export class FlyCamera {
   /** Set while they are on a horse. It is still their feet that `doing` tells
    *  of, or they would be: the horse's are there instead. */
   riding = false;
+  /** Set while they are at the wheel of something. */
+  driven: Driven | null = null;
+  /** Its handbrake is being pulled. */
+  handbrake = false;
+  /** How much of the camera's way of going with it there is, 0 to 1. */
+  private driving = 0;
   /** Whether the camera would be looking at the back of something there. */
   hidden: (at: THREE.Vector3) => boolean = () => false;
   /** How far up the camera has come for that; how far it still has to go to
@@ -367,6 +385,7 @@ export class FlyCamera {
     atZ: number,
   ): void {
     this.riding = false;
+    this.driven = null;
     this.velocity.set(0, 0, 0);
     this.swoop = null;
     this.stopErrand();
@@ -469,10 +488,89 @@ export class FlyCamera {
     this.was.copy(position);
   }
 
-  /** And down again, on whichever side there is room. */
+  /** In behind the wheel of something. */
+  drive(what: Driven): void {
+    this.mount(what.at.x, what.at.z, what.yaw);
+    this.riding = false;
+    this.driven = what;
+  }
+
+  /** One frame of that. The stick is the steering wheel, across, and the
+   *  pedals, up and down; the round button where the two for up and down were
+   *  is the handbrake, and so is the space bar. */
+  private stepDrive(what: Driven, dt: number): void {
+    const {stick, held, position, doing, was} = this;
+    const pedals = -stick.y + (held.has("e") ? 1 : 0) - (held.has("q") ? 1 : 0);
+    const stays = what.go(
+      -stick.x,
+      this.hold ? 0 : THREE.MathUtils.clamp(pedals, -1, 1),
+      this.handbrake || held.has(" "),
+      dt,
+    );
+    const {at, velocity} = what;
+    position.set(at.x, at.y + KART.camera.eyes, at.z);
+    was.copy(position);
+    this.from.copy(position);
+    this.velocity.set(0, 0, 0);
+    this.standing = this.grounded = true;
+    this.diving = this.springing = this.rising = false;
+    this.falling = this.sinking = this.charged = 0;
+    this.knelt = this.launched = this.sinceUp = Infinity;
+    this.hop = this.slide = this.slip = null;
+    this.roll *= Math.exp(-4 * dt);
+    this.shake(dt);
+    this.letGo();
+    // The camera comes round behind it: between where it points and where it
+    // is really going, or a slide would be watched from the side.
+    if (this.fingers.size === 0) {
+      const fast = Math.hypot(velocity.x, velocity.z);
+      const slides =
+        fast > 3 ? angle(Math.atan2(-velocity.x, -velocity.z) - what.yaw) : 0;
+      const behind = what.yaw + (Math.abs(slides) < 1.6 ? slides * 0.45 : 0);
+      const {turn, pitch} = KART.camera;
+      this.yaw += angle(behind - this.yaw) * (1 - Math.exp(-turn * dt));
+      this.pitch += (pitch - this.pitch) * (1 - Math.exp(-1.6 * dt));
+    }
+    Object.assign(doing, {
+      size: this.size(),
+      way: "foot",
+      yaw: what.yaw,
+      landed: Infinity,
+      ready: false,
+      skid: false,
+      falls: false,
+    });
+    doing.feet.copy(at);
+    doing.velocity.copy(velocity);
+    const calm = Math.exp(-10 * dt);
+    for (const k of [
+      "dive",
+      "launch",
+      "hop",
+      "sprint",
+      "pace",
+      "skim",
+      "tuck",
+      "brake",
+      "slip",
+    ] as const) {
+      doing[k] *= calm;
+    }
+    this.follow(dt, doing.size);
+    if (!stays) {
+      this.dismount();
+    }
+  }
+
+  /** And down again, or out, on whichever side there is room. */
   dismount(): void {
-    if (!this.riding) {
+    if (!this.riding && !this.driven) {
       return;
+    }
+    const off = this.driven ? KART.wide + 0.3 : 1;
+    if (this.driven) {
+      this.driven = null;
+      this.position.y = this.doing.feet.y + FLY.eyeHeight;
     }
     const {yaw} = this.doing;
     const {x, y, z} = this.position;
@@ -480,8 +578,8 @@ export class FlyCamera {
     this.stopErrand();
     this.velocity.set(0, 0, 0);
     for (const side of [-1, 1]) {
-      const px = x + Math.cos(yaw) * side;
-      const pz = z - Math.sin(yaw) * side;
+      const px = x + Math.cos(yaw) * side * off;
+      const pz = z - Math.sin(yaw) * side * off;
       const spot = this.walk(px, pz, y - FLY.eyeHeight);
       if (spot && Math.abs(spot.y - (y - FLY.eyeHeight)) < 1) {
         this.moveTo(spot.x, spot.z);
@@ -608,6 +706,10 @@ export class FlyCamera {
       this.letGo();
       this.was.copy(this.position);
       this.place(dt);
+      return;
+    }
+    if (this.driven) {
+      this.stepDrive(this.driven, dt);
       return;
     }
     this.roll *= Math.exp(-4 * dt);
@@ -1496,6 +1598,7 @@ export class FlyCamera {
    *  the ground, or up on whatever is no higher than `most`. */
   standAt(x: number, z: number, yaw: number, most = -Infinity): void {
     this.riding = false;
+    this.driven = null;
     this.swoop = null;
     this.stopErrand();
     this.diving = false;
@@ -1581,6 +1684,13 @@ export class FlyCamera {
     const over = this.overhead * this.overhead * (3 - 2 * this.overhead);
     const up = this.doing.launch;
     const H = HORSES.camera;
+    const K = KART.camera;
+    this.driving +=
+      ((this.driven ? 1 : 0) - this.driving) * (1 - Math.exp(-3 * dt));
+    const rush = this.driven
+      ? Math.hypot(this.doing.velocity.x, this.doing.velocity.z) /
+        KART.engine.most
+      : 0;
     this.lag.multiplyScalar(Math.exp(-7 * dt));
     this.probe.set(position.x, position.y + FOLLOW.up + H.up, position.z);
     // Not up into the roof of a stable.
@@ -1608,6 +1718,7 @@ export class FlyCamera {
       size *
       (1 + this.drawn) *
       mix(1, H.back, this.high) *
+      mix(1, K.back, this.driving) *
       mix(1, SKID.camera.off, this.lowered) *
       mix(1, DIVE.off, over) *
       mix(1, LAUNCH.off, up) *
@@ -1626,7 +1737,8 @@ export class FlyCamera {
       VIEW.fov +
       DIVE.wider * over * hurry +
       LAUNCH.wider * up +
-      PERSON.paceWider * this.doing.pace;
+      PERSON.paceWider * this.doing.pace +
+      K.wider * rush * rush * this.driving;
     // Nothing is jolted by a kerb, but a long way is not made up slowly.
     const behind = position.y - this.eased;
     const aloft = this.gravity && !this.grounded && !this.climber.out;
@@ -1957,6 +2069,9 @@ export class FlyCamera {
   /** Go to whatever ground is under a spot on the glass: running, if they are
    *  on their feet, and flying if they are flying. */
   private goToScreen(clientX: number, clientY: number): void {
+    if (this.driven) {
+      return;
+    }
     const ray = this.rayAt(clientX, clientY);
     const far = this.groundAlong(ray);
     const eye = this.camera.position;
@@ -2640,6 +2755,7 @@ export class FlyCamera {
    *  as far as `stop`, if that is given, looking at the place from there. */
   flyTo(target: THREE.Vector3, stop?: THREE.Vector3): void {
     this.riding = false;
+    this.driven = null;
     this.stopErrand();
     const from = this.position.clone();
     const dx = (stop ?? target).x - from.x;

@@ -334,9 +334,12 @@ for (const [id, {at, drop = 1, spots}] of Object.entries(CREEK_HEAD)) {
 // Man Friday's path is laid with its gate (src/world/manFriday.ts).
 // So is the way in to the stables at Ringrone (src/world/ringrone.ts).
 // And the hedges and walls of Haven Hill (src/world/havenHill.ts).
+// The old road to the Eastern Bridge, given up, is a line of scrub along the
+// edge of the mud: drawn, it ran out over the water.
 for (const id of [
   665028323, 1500754246, 1500754247, 628293706, 724878709, 974621415, 974621416,
-  974621417, 974621418, 974621419, 974621420, 974621423, 974620724,
+  974621417, 974621418, 974621419, 974621420, 974621423, 974620724, 345559329,
+  345559330,
 ]) {
   ways.delete(id);
 }

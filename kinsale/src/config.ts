@@ -914,8 +914,13 @@ export const STICK = {
     plaque: 0.42,
     plaqueAt: 0.85,
   },
-  /** Along the creek there is no quay wall: x and z, then x and z. */
+  /** Along the creek there is no quay wall: x and z, then x and z. Where a
+   *  road's middle is this near the water its bank is faced with rock, and
+   *  the shore is moved out to make room for it if it has to be; but only a
+   *  road more than twice this wide, and not the old lanes, given up. */
   shore: [1600, -2200, 2700, -1000] as const,
+  rocky: 12,
+  rockyHalf: 2.5,
   colors: {
     concrete: 0xa4a29a,
     steel: 0xa9b0b2,
@@ -6640,6 +6645,128 @@ export const HOP = {
   /** Finding a way somewhere, one seems this many metres further: they go by
    *  the gate if it is handy, and over the wall if it is not. */
   toll: 7,
+};
+
+/** The go-kart: kart/physics.ts for how it goes, kart/kart.ts for the rest.
+ *  Newtons, kilograms and metres, and much as a real one that size is. The
+ *  sizes are the model's: models/kart.py. */
+export const KART = {
+  /** Where it is parked: in the car park across the road from Perryville, with
+   *  its nose to the way out. */
+  parked: {x: 83.4, z: 33.6, yaw: -2.17},
+  /** It and whoever is in it; how hard that is to turn, kg m²; how high up the
+   *  weight is, and how far forward of the middle of the wheels; and how much
+   *  of its lean the front tyres take. */
+  weight: 155,
+  twist: 34,
+  high: 0.26,
+  middle: -0.07,
+  leans: 0.42,
+  gravity: 9.81,
+  /** Half the way from one axle to the other, and across. */
+  axles: 0.525,
+  track: {front: 0.52, back: 0.545},
+  wheels: {front: 0.13, back: 0.14},
+  /** Times a second that the tyres are worked out. Any fewer and they shake:
+   *  they are very stiff, and there is not much of it. */
+  beats: 600,
+  /** How the grip of a tyre goes with how much it slides. It is most at about
+   *  a sixth of the speed it is going, and then less: `shape` is how much. The back ones are
+   *  wider, and hold on that much better. */
+  tyre: {stiff: 10.5, shape: 1.42, least: 1.6, leastAlong: 4, wider: 1.1},
+  /** What it is on: the grip, as a share of the weight; and what holds it
+   *  back, as a share of the weight, and for each metre a second. On grass it
+   *  gets to about a third of what it does on the road. */
+  ground: {
+    road: {grip: 1.3, drag: 0.02, thick: 2},
+    grass: {grip: 0.72, drag: 0.07, thick: 64},
+    sand: {grip: 0.55, drag: 0.13, thick: 50},
+  },
+  /** The engine: the most it pulls, its power in watts, how fast it can turn
+   *  the wheels, how much it holds back with a foot off, and what there is to
+   *  get spinning. 22 metres a second is 80 km/h. */
+  engine: {force: 900, power: 12500, most: 23, idle: 45, inertia: 13},
+  air: 0.42,
+  /** The most the brakes pull, and how much of that is at the front. */
+  brake: {force: 2000, front: 0.48},
+  /** The handbrake. How much the front brakes help if it is pulled going
+   *  straight; how firmly it is kept straight then; the fastest it can whirl
+   *  round in a bend, radians a second; and how much more it throws up, and how much bigger the bits are. */
+  lever: {front: 0.55, steady: 7, whirl: 2.8, throws: 4, clods: 1.6},
+  /** There is no reverse on a real one: they get out and push. This is that
+   *  fast. It waits so long after stopping. */
+  reverse: {speed: 3, force: 420, after: 0.3},
+  /** How quickly a foot goes down, a second. */
+  foot: 5,
+  /** The furthest the wheels turn, radians, and how much more than the tyres
+   *  can use at speed; and how quickly they go over and come back. The
+   *  steering wheel goes round further than they do. In a slide they swing
+   *  this much of the way to where it is really going, by themselves; and
+   *  steering into one helps by this much more than it ought to. */
+  steer: {
+    most: 0.52,
+    beyond: 0.08,
+    quick: 2,
+    back: 3.4,
+    trails: 0.75,
+    catches: 5,
+  },
+  /** How much of the speed it hits a wall at it bounces off with, and how much
+   *  it scrapes. */
+  walls: {bounce: 0.28, rub: 0.3},
+  /** How soon it lies as the ground does; how far it follows ground that falls
+   *  away; and how much of its speed can go into being thrown up. */
+  settle: 16,
+  hugs: 0.07,
+  leaps: 0.2,
+  /** How much a tyre slides before it squeals and marks the road, and when it
+   *  does it all it can. */
+  scrub: {from: 0.17, full: 0.5},
+  /** The lines that leaves: how many pieces there can be, each so long, metres;
+   *  for how many seconds; and how dark. */
+  marks: {most: 1400, step: 0.18, lasts: 90, dark: 0.62},
+  tyres: {front: 0.11, back: 0.165},
+  /** Puffs a second off a tyre that is sliding all it can. */
+  smoke: 26,
+  /** What it bumps into things with: balls so far along it, this big, their
+   *  middles this high; and its corners, for walls that are only a line, or
+   *  the water. A wall no higher than `step` it goes over, and the ground may
+   *  not be more than `ledge` over the slope that it is on. If it would take a shove
+   *  of more than `shove` to be out of something, it is put back instead. */
+  bumpers: {
+    balls: [0.42, 0, -0.32],
+    radius: 0.5,
+    over: 0.66,
+    long: 0.9,
+    wide: 0.6,
+    step: 0.25,
+    ledge: 0.4,
+    shove: 0.7,
+  },
+  /** Places it had room, so far apart, metres, and how many are kept; and the
+   *  seconds of trying forwards and back with it going nowhere before it is
+   *  put back at one, which is to be so far off. */
+  trail: {every: 1, off: 2.6, most: 40, on: 0.5, back: 1},
+  /** Where whoever drives it sits; how many times further the steering wheel
+   *  goes round than the road wheels do; and the middle of the steering wheel,
+   *  half its width, how far it leans back, radians, and where the pedals are:
+   *  metres from the middle of the kart, up, and back. */
+  seat: {high: 0.215, back: 0.2},
+  turns: 1.9,
+  hands: {high: 0.5, back: -0.13, wide: 0.15, leans: 0.756},
+  pedals: {high: 0.185, back: -0.4, apart: 0.145},
+  /** Near enough to get in, and how near they can walk to the middle line of
+   *  it; how far off it can be seen; and how much of a mirror its metal is. */
+  reach: 2.1,
+  wide: 0.85,
+  seenFrom: 260,
+  shine: 0.8,
+  /** The camera while it is driven: how high their eyes are, how far back, how
+   *  far down it looks, how soon it comes round, and how much wider it sees at
+   *  full speed, degrees. */
+  camera: {eyes: 1.12, back: 0.86, pitch: -0.2, turn: 3.6, wider: 12},
+  /** Seconds to put the helmet on. */
+  helmet: 0.45,
 };
 
 /** Digging their heels in at the end of a long sprint: core/flyCamera.ts for

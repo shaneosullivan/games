@@ -1,0 +1,616 @@
+import * as THREE from "three";
+import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
+import kartUrl from "../assets/kart.glb";
+import {KART} from "../config";
+import type {Driven, FlyCamera} from "../core/flyCamera";
+import {shadowPicture} from "../horses/herd";
+import type {Mount} from "../horses/herd";
+import type {Drops} from "../play/drops";
+import type {Loose} from "../play/skid";
+import {dress} from "../render/lit";
+import type {Bounds} from "../world/forceField";
+import {InTheWay, lowWalls} from "../world/lowWalls";
+import {Touch, solids} from "../world/solids";
+import {stems} from "../world/stems";
+import {Marks} from "./marks";
+import {KartBody} from "./physics";
+
+// The go-kart in the car park across from Perryville. Walk up to it and there
+// is a button to get in; then the stick is the steering wheel and the pedals.
+// It is left wherever it is got out of. How it goes is in physics.ts: this is
+// what it goes on and into, and what there is to see.
+//
+// It is stopped by whatever would stop one. Walls, hedges, trees and posts it
+// bounces off; and the water it will not go into at all, by a slip or off the
+// end of a quay.
+
+/** What it has to ask about the town. */
+export interface Tarmac {
+  /** The height of whatever a wheel would be on there, coming from `y`. */
+  floor(x: number, z: number, y: number): number;
+  kind(x: number, z: number, floor: number): Loose;
+  /** Whether that is water. */
+  wet(x: number, z: number, floor: number): boolean;
+}
+
+const SMOKE = new THREE.Color(0xd9d9d6);
+const SOIL = [0x4d6b2b, 0x5b4630].map(c => new THREE.Color(c));
+const SAND = [0xc9b183, 0xb59a6b].map(c => new THREE.Color(c));
+
+interface Spot {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+/** Where its middle and its wheels are. */
+const SPOTS = [
+  [0, 0],
+  [KART.axles, KART.track.front],
+  [KART.axles, -KART.track.front],
+  [-KART.axles, KART.track.back],
+  [-KART.axles, -KART.track.back],
+];
+
+export class Kart implements Driven {
+  readonly group = new THREE.Group();
+  readonly body = new KartBody();
+  readonly at = new THREE.Vector3();
+  readonly velocity = new THREE.Vector3();
+  /** To go on the head of whoever is driving: the shell, which is to be the
+   *  colour of their top, and the rest of it. */
+  helmet: THREE.Object3D | null = null;
+  readonly mount: Mount;
+  /** Told when it hits something, how hard, metres a second. */
+  onBump: (hard: number) => void = () => {};
+  private readonly model = new THREE.Group();
+  private readonly marks = new Marks();
+  private readonly shadow: THREE.Mesh;
+  private parts: {
+    left: THREE.Object3D;
+    right: THREE.Object3D;
+    wheelLeft: THREE.Object3D;
+    wheelRight: THREE.Object3D;
+    axle: THREE.Object3D;
+    steering: THREE.Object3D;
+    upright: THREE.Quaternion;
+  } | null = null;
+  private offered = false;
+  private leaving = false;
+  private asleep = false;
+  private driver = false;
+  private touching = false;
+  private puffs = 0;
+  /** The last place where nothing was wrong. */
+  private readonly good = {x: 0, z: 0, yaw: 0};
+  /** The last few places where it was touching nothing at all, and what it has
+   *  tried since it last got anywhere: seconds of forwards, and of back. */
+  private readonly trail: Array<Spot> = [];
+  private readonly tried = {x: 0, z: 0, on: 0, back: 0};
+  private readonly ball = new THREE.Vector3();
+  private readonly touch: Touch = {x: 0, z: 0, solid: null};
+  private readonly found: InTheWay = {share: 0, top: 0};
+  private readonly spare = new THREE.Vector3();
+  private readonly tilt = new THREE.Quaternion();
+
+  constructor(
+    private readonly town: Tarmac,
+    private readonly drops: Drops,
+    private readonly bounds: Bounds,
+  ) {
+    const {body} = this;
+    const {x, z, yaw} = KART.parked;
+    body.y = town.floor(x, z, 1000);
+    Object.assign(body, {x, z, yaw});
+    this.feel();
+    body.put(x, z, yaw);
+    this.shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 2.5).rotateX(-Math.PI / 2),
+      shadowPicture(),
+    );
+    this.shadow.renderOrder = 1;
+    this.group.add(this.model, this.shadow, this.marks.mesh);
+    this.mount = {
+      seat: new THREE.Vector3(),
+      yaw,
+      tip: 0,
+      speed: 0,
+      kart: {
+        frame: this.model.quaternion,
+        at: this.model.position,
+        steer: 0,
+        gas: 0,
+        brake: 0,
+      },
+    };
+    this.show();
+  }
+
+  /** Fetches what it looks like. Until then there is nothing there. */
+  async load(): Promise<void> {
+    const {scene} = await new GLTFLoader().loadAsync(kartUrl);
+    const known = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+    scene.traverse(o => {
+      if (!(o instanceof THREE.Mesh)) {
+        return;
+      }
+      o.receiveShadow = true;
+      const was = o.material as THREE.MeshStandardMaterial;
+      let made = known.get(was);
+      if (!made) {
+        made = was;
+        // There is no sky for metal to be a mirror of, and it would be black.
+        made.metalness *= KART.shine;
+        made.defines = {...made.defines, NO_FIGURE: ""};
+        dress(made);
+        known.set(was, made);
+      }
+      o.material = made;
+    });
+    const part = (name: string): THREE.Object3D => {
+      const o = scene.getObjectByName(name);
+      if (!o) {
+        throw new Error(`the kart has no "${name}"`);
+      }
+      return o;
+    };
+    const hat = new THREE.Group();
+    // It looks north as it was made, and the person looks south.
+    hat.rotation.y = Math.PI;
+    hat.add(part("helmet"), part("visor"));
+    this.helmet = hat;
+    const steering = part("steering");
+    this.parts = {
+      left: part("steer_L"),
+      right: part("steer_R"),
+      wheelLeft: part("wheel_FL"),
+      wheelRight: part("wheel_FR"),
+      axle: part("axle"),
+      steering,
+      upright: steering.quaternion.clone(),
+    };
+    this.model.add(part("kart"));
+    this.show();
+  }
+
+  /** Whether it is near enough to get into. */
+  get near(): boolean {
+    return this.offered;
+  }
+
+  /** For whoever draws the shadow of the two of them. */
+  get under(): THREE.Object3D | null {
+    return this.driver ? this.model : null;
+  }
+
+  /** How fast the engine is turning, from 0 to 1, and how much the tyres are
+   *  sliding, on something they would squeal on. */
+  get revs(): number {
+    const {drive, gas} = this.body;
+    return Math.min(1, Math.abs(drive) / KART.engine.most + 0.12 * gas);
+  }
+  get squeal(): number {
+    const {wheels} = this.body;
+    return Math.max(...wheels.map(w => (w.on === "road" ? w.scrub : 0)));
+  }
+
+  getIn(fly: FlyCamera): void {
+    if (this.offered) {
+      this.offered = this.leaving = this.asleep = false;
+      fly.drive(this);
+    }
+  }
+
+  /** Out again: as soon as it has stopped, which it does first. */
+  getOut(): void {
+    this.leaving = true;
+  }
+
+  get yaw(): number {
+    return this.body.yaw;
+  }
+
+  /** One frame of being driven. False once they are getting out. */
+  go(turn: number, pedals: number, lever: boolean, dt: number): boolean {
+    this.move(turn, pedals, this.leaving, dt, lever);
+    return !(this.leaving && Math.hypot(this.body.vx, this.body.vz) < 0.7);
+  }
+
+  update(fly: FlyCamera, camera: THREE.Vector3, dt: number): void {
+    this.driver = fly.driven === this;
+    const {body, at} = this;
+    if (!this.driver && !this.asleep) {
+      // Nobody in it: the brake is on, until it has stopped.
+      this.move(0, 0, true, dt);
+      this.asleep =
+        !body.flying && body.vx === 0 && body.vz === 0 && body.lock === 0;
+    }
+    this.offered = false;
+    const {doing} = fly;
+    const level = Math.abs(doing.feet.y - at.y) < 1.2;
+    if (
+      !this.driver &&
+      this.parts &&
+      doing.way === "foot" &&
+      level &&
+      !fly.riding
+    ) {
+      this.offered =
+        Math.hypot(doing.feet.x - at.x, doing.feet.z - at.z) < KART.reach;
+      this.keepOut(fly);
+    }
+    const seen =
+      Math.hypot(at.x - camera.x, at.z - camera.z) < KART.seenFrom &&
+      this.parts !== null;
+    this.model.visible = seen;
+    this.shadow.visible = seen && !this.driver && !body.flying;
+    this.marks.update(body, dt);
+    this.kick(dt);
+  }
+
+  private move(
+    turn: number,
+    pedals: number,
+    held: boolean,
+    dt: number,
+    lever = false,
+  ): void {
+    const {body} = this;
+    // Never so far at once that it could be through a wall.
+    const n = Math.max(1, Math.ceil(dt * 60 - 0.05));
+    for (let k = 0; k < n; k++) {
+      this.feel();
+      body.step(turn, pedals, held, dt / n, lever);
+      if (body.thump > 1.5) {
+        this.onBump(body.thump * 0.6);
+      }
+      this.stopAt();
+      this.unwedge(held ? 0 : pedals, dt / n);
+    }
+    this.show();
+  }
+
+  /** What is under each wheel. */
+  private feel(): void {
+    const {body, town} = this;
+    const sin = Math.sin(body.yaw);
+    const cos = Math.cos(body.yaw);
+    body.belly = Math.min(town.floor(body.x, body.z, body.y), body.y + 0.3);
+    for (const w of body.wheels) {
+      const x = body.x - sin * w.a - cos * w.b;
+      const z = body.z - cos * w.a + sin * w.b;
+      const high = town.floor(x, z, body.y);
+      // The bottom of a drop that it is only looking over, or up a wall that
+      // it is only touching, is not under the wheel yet.
+      w.high = THREE.MathUtils.clamp(high, body.y - 0.5, body.y + 0.3);
+      if (body.flying) {
+        w.high = high;
+      }
+      const kind = town.kind(x, z, high);
+      w.on = kind === "grass" ? "grass" : kind === "sand" ? "sand" : "road";
+    }
+  }
+
+  /** Out of whatever it has gone into, with a bump. */
+  private stopAt(): void {
+    const {body, ball, touch, town, good, bounds} = this;
+    const fx = -Math.sin(body.yaw);
+    const fz = -Math.cos(body.yaw);
+    const cameX = body.x;
+    const cameZ = body.z;
+    let hard = 0;
+    let hits = 0;
+    /** Moves it by `deep` along `n`, for something met at a spot. */
+    const hit = (
+      x: number,
+      z: number,
+      nx: number,
+      nz: number,
+      deep: number,
+    ): void => {
+      body.x += nx * deep;
+      body.z += nz * deep;
+      hits++;
+      hard = Math.max(hard, body.strike(x, z, nx, nz));
+    };
+
+    const {balls, radius, over} = KART.bumpers;
+    let stuck = false;
+    for (const a of balls) {
+      const x = body.x + fx * a;
+      const z = body.z + fz * a;
+      ball.set(x, body.y + over, z);
+      stuck = !solids.clear(ball, radius, touch) || stuck;
+      const dx = ball.x - x;
+      const dz = ball.z - z;
+      const deep = Math.sqrt(dx * dx + dz * dz);
+      if (deep > 1e-3) {
+        const [nx, nz] = [dx / deep, dz / deep];
+        hit(x - nx * radius, z - nz * radius, nx, nz, deep);
+      }
+      const post = stems.touching(x, z, radius);
+      if (post) {
+        const px = x - post.x;
+        const pz = z - post.z;
+        const far = Math.sqrt(px * px + pz * pz) || 1;
+        hit(
+          post.x,
+          post.z,
+          px / far,
+          pz / far,
+          Math.max(0, radius + post.thick - far),
+        );
+      }
+    }
+
+    // Garden walls and hedges, which are only lines; the edge of the water;
+    // and anything too steep to be a road. Asked at each corner.
+    const {found} = this;
+    const {long, wide, step} = KART.bumpers;
+    for (const [a, b] of [
+      [long, wide],
+      [long, -wide],
+      [-long, wide],
+      [-long, -wide],
+      [long, 0],
+      [-long, 0],
+    ]) {
+      const x = body.x + fx * a + fz * b;
+      const z = body.z + fz * a - fx * b;
+      const top = body.y + step;
+      if (
+        !body.flying &&
+        lowWalls.crossed(body.x, body.z, x, z, top, found) &&
+        found.x !== undefined &&
+        found.z !== undefined
+      ) {
+        const size = Math.sqrt(found.x * found.x + found.z * found.z) || 1;
+        let nx = -found.z / size;
+        let nz = found.x / size;
+        const wx = x - body.x;
+        const wz = z - body.z;
+        if (nx * wx + nz * wz > 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        const deep = -(nx * wx + nz * wz) * (1 - found.share);
+        hit(x, z, nx, nz, deep);
+        continue;
+      }
+      if (this.shut(x, z)) {
+        // Away from it is wherever most of what is round about is dry.
+        let nx = 0;
+        let nz = 0;
+        for (let k = 0; k < 12; k++) {
+          const way = (k / 12) * Math.PI * 2;
+          const cx = Math.cos(way);
+          const cz = Math.sin(way);
+          if (!this.shut(x + cx * 0.8, z + cz * 0.8)) {
+            nx += cx;
+            nz += cz;
+          }
+        }
+        let size = Math.sqrt(nx * nx + nz * nz);
+        if (size < 0.5) {
+          nx = body.x - x;
+          nz = body.z - z;
+          size = Math.sqrt(nx * nx + nz * nz) || 1;
+        }
+        nx /= size;
+        nz /= size;
+        let deep = 0.04;
+        while (deep < 0.8 && this.shut(x + nx * deep, z + nz * deep)) {
+          deep += 0.06;
+        }
+        hit(x, z, nx, nz, deep);
+      }
+    }
+    const inset = 1.5;
+    const cx = THREE.MathUtils.clamp(
+      body.x,
+      bounds.x0 + inset,
+      bounds.x1 - inset,
+    );
+    const cz = THREE.MathUtils.clamp(
+      body.z,
+      bounds.z0 + inset,
+      bounds.z1 - inset,
+    );
+    if (cx !== body.x || cz !== body.z) {
+      const dx = cx - body.x;
+      const dz = cz - body.z;
+      const deep = Math.sqrt(dx * dx + dz * dz);
+      hit(body.x, body.z, dx / deep, dz / deep, deep);
+    }
+
+    const {x, z, yaw} = body;
+    const floor = town.floor(x, z, body.y);
+    const shoved = Math.max(Math.abs(x - cameX), Math.abs(z - cameZ));
+    if (
+      stuck ||
+      shoved > KART.bumpers.shove ||
+      this.soaked() ||
+      floor > body.y + 1
+    ) {
+      // Nothing for it but back to where it was all right. As that was dry,
+      // and wherever it is next is dry or it is put back again, there is no way
+      // into the water at all, by speed or by luck.
+      Object.assign(body, good);
+      body.vx *= -0.2;
+      body.vz *= -0.2;
+      body.spin = 0;
+    } else {
+      Object.assign(good, {x, z, yaw});
+    }
+    this.touching = hits > 0;
+    if (hard > 0.8) {
+      this.onBump(hard);
+    }
+  }
+
+  /** Between a bank and the water there are corners that it can be driven into
+   *  and not out of. When neither forwards nor back has got it anywhere, it is
+   *  put where it last had room; and if that is no good, further back. */
+  private unwedge(pedals: number, dt: number): void {
+    const {body, trail, tried, good} = this;
+    const {every, most, on, back} = KART.trail;
+    const {x, z, yaw} = body;
+    const last = trail[trail.length - 1];
+    if (
+      !this.touching &&
+      !body.flying &&
+      (!last || Math.hypot(x - last.x, z - last.z) > every)
+    ) {
+      trail.push({x, z, yaw});
+      if (trail.length > most) {
+        trail.shift();
+      }
+    }
+    if (Math.hypot(x - tried.x, z - tried.z) > 0.6) {
+      Object.assign(tried, {x, z, on: 0, back: 0});
+    }
+    tried.on += pedals > 0.3 ? dt : 0;
+    tried.back += pedals < -0.3 ? dt : 0;
+    let spot: Spot | undefined;
+    if (tried.on > on && tried.back > back && this.touching) {
+      do {
+        spot = trail.pop();
+      } while (
+        spot &&
+        trail.length > 0 &&
+        Math.hypot(x - spot.x, z - spot.z) < KART.trail.off
+      );
+    }
+    if (spot) {
+      Object.assign(body, spot, {vx: 0, vz: 0, spin: 0, drive: 0});
+      Object.assign(good, spot);
+      Object.assign(tried, {x: spot.x, z: spot.z, on: 0, back: 0});
+      body.y = this.town.floor(spot.x, spot.z, body.y + 1);
+      this.feel();
+      body.put(spot.x, spot.z, spot.yaw);
+    }
+  }
+
+  /** Whether any of it is over the water. */
+  private soaked(): boolean {
+    const {body, town} = this;
+    const sin = Math.sin(body.yaw);
+    const cos = Math.cos(body.yaw);
+    return SPOTS.some(([a, b]) => {
+      const x = body.x - sin * a - cos * b;
+      const z = body.z - cos * a + sin * b;
+      return town.wet(x, z, town.floor(x, z, body.y));
+    });
+  }
+
+  /** Whether a wheel could not go there: into the water, or up a wall. */
+  private shut(x: number, z: number): boolean {
+    const {body, town} = this;
+    const floor = town.floor(x, z, body.y);
+    if (town.wet(x, z, floor)) {
+      return true;
+    }
+    // By how much higher than the slope it is on would have it.
+    const dx = x - body.x;
+    const dz = z - body.z;
+    const along = -dx * Math.sin(body.yaw) - dz * Math.cos(body.yaw);
+    const side = -dx * Math.cos(body.yaw) + dz * Math.sin(body.yaw);
+    const lie =
+      body.y + along * Math.tan(body.pitch) + side * Math.tan(body.roll);
+    return floor > lie + KART.bumpers.ledge;
+  }
+
+  private show(): void {
+    const {body, at, model, mount, parts, tilt} = this;
+    at.set(body.x, body.y, body.z);
+    this.velocity.set(body.vx, body.vy, body.vz);
+    model.position.copy(at);
+    model.rotation.set(body.pitch, body.yaw, -body.roll, "YXZ");
+    this.shadow.position.set(at.x, at.y + 0.03, at.z);
+    this.shadow.quaternion.copy(model.quaternion);
+    const {seat, turns} = KART;
+    mount.seat.set(0, seat.high, seat.back).applyQuaternion(model.quaternion);
+    mount.seat.add(at);
+    mount.yaw = body.yaw;
+    mount.speed = Math.abs(body.speed);
+    const {kart} = mount;
+    if (kart) {
+      kart.steer = body.lock * turns;
+      kart.gas = Math.max(0, body.gas);
+      kart.brake = body.braking;
+    }
+    if (parts) {
+      parts.left.rotation.y = body.locks[0];
+      parts.right.rotation.y = body.locks[1];
+      parts.wheelLeft.rotation.x = -body.turnedFront;
+      parts.wheelRight.rotation.x = -body.turnedFront;
+      parts.axle.rotation.x = -body.turnedBack;
+      tilt.setFromAxisAngle(this.spare.set(0, 1, 0), body.lock * turns);
+      parts.steering.quaternion.copy(parts.upright).multiply(tilt);
+    }
+  }
+
+  /** Smoke off the tyres, or whatever they are digging up. */
+  private kick(dt: number): void {
+    const {body, spare, drops} = this;
+    const sin = Math.sin(body.yaw);
+    const cos = Math.cos(body.yaw);
+    const fast = Math.sqrt(body.vx * body.vx + body.vz * body.vz);
+    const clod = body.lever ? KART.lever.clods : 1;
+    for (const w of body.wheels) {
+      const soft = w.on !== "road";
+      const much = soft
+        ? Math.max(w.scrub, Math.min(1, Math.max(0, fast - 1.5) / 8) * 0.5)
+        : Math.max(0, w.scrub - 0.25);
+      if (much <= 0 || w.load === 0) {
+        continue;
+      }
+      this.puffs +=
+        much * KART.smoke * (body.lever ? KART.lever.throws : 1) * dt;
+      for (; this.puffs >= 1; this.puffs--) {
+        spare.set(
+          body.x - sin * (w.a - 0.12) - cos * w.b,
+          w.high + 0.05,
+          body.z - cos * (w.a - 0.12) + sin * w.b,
+        );
+        const wide = (Math.random() - 0.5) * 1.6;
+        const bits = w.on === "sand" ? SAND : SOIL;
+        const flies = soft && Math.random() < 0.7;
+        drops.add({
+          at: spare,
+          x: body.vx * 0.25 + cos * wide,
+          y: flies
+            ? clod * (1 + Math.random() * 2.2)
+            : 0.4 + Math.random() * 0.7,
+          z: body.vz * 0.25 - sin * wide,
+          size: flies
+            ? clod * (0.014 + Math.random() * 0.024)
+            : 0.16 + much * 0.2,
+          lasts: flies ? 0.7 : 0.7 + Math.random() * 0.7,
+          color: soft ? bits[Math.random() < 0.6 ? 0 : 1] : SMOKE,
+          soft: !flies,
+          hard: flies,
+          thick: flies ? 1 : soft ? 0.12 : 0.3 * much + 0.08,
+          low: w.high - 0.05,
+        });
+      }
+    }
+  }
+
+  /** Nobody walks through it. */
+  private keepOut(fly: FlyCamera): void {
+    const {at, body} = this;
+    const fx = -Math.sin(body.yaw);
+    const fz = -Math.cos(body.yaw);
+    const dx = fly.position.x - at.x;
+    const dz = fly.position.z - at.z;
+    const along = THREE.MathUtils.clamp(dx * fx + dz * fz, -0.45, 0.45);
+    const ox = dx - fx * along;
+    const oz = dz - fz * along;
+    const off = Math.hypot(ox, oz);
+    if (off < KART.wide && off > 1e-4) {
+      fly.position.x += (ox / off) * (KART.wide - off);
+      fly.position.z += (oz / off) * (KART.wide - off);
+    }
+  }
+}

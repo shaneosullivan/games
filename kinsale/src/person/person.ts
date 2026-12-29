@@ -1,10 +1,11 @@
 import * as THREE from "three";
-import {DIVE, DRIP, PERSON, SKID} from "../config";
+import {DIVE, DRIP, KART, PERSON, SKID} from "../config";
 import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
 import {Curtain, HEAD_SCALE, clearOf, innerSide, rootOf} from "./hang";
 import {drawFace, hairOf, headBits, headShape} from "./head";
-import {BODIES, HEIGHTS, Look, SKINS} from "./look";
+import {BODIES, CLOTHES, HEIGHTS, Look, SKINS} from "./look";
+import {reach} from "./reach";
 import {paint} from "./shapes";
 import type {Mount} from "../horses/herd";
 
@@ -104,6 +105,9 @@ const still = (): Pose =>
   Object.fromEntries(JOINTS.map(j => [j, 0])) as unknown as Pose;
 
 const spare = new THREE.Vector3();
+const target = new THREE.Vector3();
+/** They are made facing the other way from whatever they sit in. */
+const HALF_TURN = new THREE.Quaternion(0, 1, 0, 0);
 
 /** What they lean over about, above their feet: the middle of them. */
 const MIDDLE = 0.95;
@@ -160,6 +164,14 @@ export class Person {
   /** How far up on a horse they are, 0 to 1, and where they sit on it. */
   private astride = 0;
   private readonly seat = new THREE.Vector3();
+  /** The helmet, on its way down on to their head from 0 to 1; what is under
+   *  it and would come through; and what colour it is. */
+  private hat: THREE.Object3D | null = null;
+  private hatted = 0;
+  private hair: Array<THREE.Object3D> = [];
+  private topColour = 0xffffff;
+  /** In the kart, or on the way out of it. */
+  private driving = false;
 
   constructor(look: Look) {
     const own = {NO_FIGURE: ""};
@@ -232,6 +244,8 @@ export class Person {
       p.remove(...p.children.filter(c => c instanceof THREE.Mesh));
     }
     this.head.remove(...this.tails.map(t => t.joint));
+    this.topColour = CLOTHES[look.top];
+    this.paintHat();
 
     const put = (
       on: THREE.Group,
@@ -261,6 +275,7 @@ export class Person {
     put(this.head, headShape(), this.face);
     put(this.head, headBits(paint(SKINS[look.skin])));
     const hair = hairOf(look);
+    const bald = this.head.children.length;
     if (hair.cap) {
       put(this.head, hair.cap);
     }
@@ -275,9 +290,50 @@ export class Person {
       put(joint, shape);
       return {joint, lean, at, inner: innerSide(shape)};
     });
+    this.hair = this.head.children.slice(bald);
     this.height = PERSON.heights[look.height] ?? 1;
     if (!HEIGHTS[look.height]) {
       this.height = 1;
+    }
+  }
+
+  /** Something to put on their head whenever they get into the kart. The part
+   *  of it called "shell" is made the colour of their top. */
+  giveHat(hat: THREE.Object3D): void {
+    this.hat = hat;
+    hat.visible = false;
+    this.head.add(hat);
+    this.paintHat();
+  }
+
+  private paintHat(): void {
+    this.hat?.traverse(o => {
+      if (o instanceof THREE.Mesh) {
+        const m = o.material as THREE.MeshStandardMaterial;
+        if (m.name === "shell") {
+          m.color.set(this.topColour);
+        }
+      }
+    });
+  }
+
+  /** On it goes, or off, with what is under it out of the way. */
+  private wearHat(on: boolean, dt: number): void {
+    const {hat} = this;
+    if (!hat) {
+      return;
+    }
+    this.hatted = THREE.MathUtils.clamp(
+      this.hatted + (on ? dt : -dt) / KART.helmet,
+      0,
+      1,
+    );
+    const k = THREE.MathUtils.smoothstep(this.hatted, 0, 1);
+    hat.visible = k > 0;
+    hat.position.set(0, (1 - k) * 0.42, 0);
+    hat.scale.setScalar(0.7 + 0.3 * k);
+    for (const o of this.hair) {
+      o.visible = k < 0.55;
     }
   }
 
@@ -314,6 +370,12 @@ export class Person {
     const riding = mount !== null;
     const kneeling = (down || doing.ready) && way !== "swim" && !riding;
     if (mount) {
+      this.driving = mount.kart !== undefined;
+    }
+    this.wearHat(mount?.kart !== undefined, dt);
+    if (mount?.kart) {
+      this.atTheWheel(w, mount.kart);
+    } else if (mount) {
       this.sitting(w, mount);
     } else if (kneeling) {
       this.landing(w, down ? doing.landed : 1);
@@ -370,7 +432,8 @@ export class Person {
     this.group.position.copy(doing.feet);
     this.group.scale.setScalar(size * this.height);
     // They are made facing south, and yaw is measured from north.
-    this.group.rotation.y = this.yaw + Math.PI + SKID.turn * this.slide;
+    // All three: the kart leaves them turned every way that it was lying.
+    this.group.rotation.set(0, this.yaw + Math.PI + SKID.turn * this.slide, 0);
     this.astride = THREE.MathUtils.clamp(
       this.astride + (mount ? dt : -dt) / 0.38,
       0,
@@ -386,6 +449,10 @@ export class Person {
       const on = THREE.MathUtils.smoothstep(this.astride, 0, 1);
       const {position} = this.group;
       const tall = size * this.height;
+      if (this.driving) {
+        this.sitIn(mount, on, tall);
+        return;
+      }
       spare.copy(this.seat);
       spare.y -= (BONES.hip - 0.085) * tall;
       position.lerp(spare, on);
@@ -437,6 +504,76 @@ export class Person {
     }
     w.rise =
       run * going * 0.05 * Math.abs(Math.sin(this.stride)) - 0.003 * breath;
+  }
+
+  /** Down in the seat of the kart, leaning back against it and into the bends.
+   *  Where their hands and feet go is worked out after: see `sitIn`. */
+  private atTheWheel(w: Pose, kart: NonNullable<Mount["kart"]>): void {
+    w.thighL = w.thighR = -1.9;
+    w.kneeL = w.kneeR = 0.9;
+    w.footL = -0.25 + 0.3 * kart.brake;
+    w.footR = -0.25 + 0.3 * kart.gas;
+    w.legsZ = 0.16;
+    w.spine = -0.3;
+    w.headX = 0.22;
+    // Looking where they are going to be.
+    w.headY = 0.35 * kart.steer;
+    w.armLx = w.armRx = -1.2;
+    w.armLz = 0.25;
+    w.armRz = -0.25;
+    w.elbowL = w.elbowR = -0.4;
+  }
+
+  /** Puts them in it, however it lies, with their hands on the steering wheel
+   *  as it goes round and a foot on each pedal. `on` is how far in they are,
+   *  0 to 1, if they are only getting in or out. */
+  private sitIn(mount: Mount | null, on: number, tall: number): void {
+    const {group} = this;
+    const {position, quaternion} = group;
+    const kart = mount?.kart;
+    if (kart) {
+      quaternion.copy(kart.frame).multiply(HALF_TURN);
+    }
+    spare.set(0, 1, 0).applyQuaternion(quaternion);
+    spare.multiplyScalar(-(BONES.hip - 0.02) * tall).add(this.seat);
+    position.lerp(spare, on);
+    position.y += 0.35 * Math.sin(Math.PI * on);
+    this.knees.forEach(knee => (knee.rotation.z = 0));
+    if (!kart || on < 0.6) {
+      return;
+    }
+    group.updateMatrixWorld(true);
+    const {hands, pedals} = KART;
+    const sin = Math.sin(hands.leans);
+    const cos = Math.cos(hands.leans);
+    for (const n of [0, 1]) {
+      const side = n ? 1 : -1;
+      // Round the rim with it, which leans back up the column.
+      const a = kart.steer;
+      const x = side * hands.wide * Math.cos(a);
+      const up = -side * hands.wide * Math.sin(a);
+      target
+        .set(x, hands.high + up * sin + 0.03, hands.back - up * cos + 0.035)
+        .applyQuaternion(kart.frame)
+        .add(kart.at);
+      reach(this.arms[n], this.elbows[n], target, {
+        upper: BONES.upperArm,
+        lower: 0.24,
+        knee: false,
+        pole: [side * -0.9, -1, -0.25],
+      });
+      const down = n ? kart.gas : kart.brake;
+      target
+        .set(side * pedals.apart, pedals.high, pedals.back - 0.03 * down)
+        .applyQuaternion(kart.frame)
+        .add(kart.at);
+      reach(this.thighs[n], this.knees[n], target, {
+        upper: BONES.thigh,
+        lower: BONES.shin,
+        knee: true,
+        pole: [side * -0.25, 0.6, 0.6],
+      });
+    }
   }
 
   /** On a horse with no saddle: legs down round its sides, hands in its mane,

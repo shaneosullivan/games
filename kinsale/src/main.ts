@@ -52,6 +52,8 @@ import {buildDressing} from "./ui/dressing";
 import {buildHud} from "./ui/hud";
 import {MiniMap} from "./ui/miniMap";
 import {buildRace} from "./ui/race";
+import {inRing} from "./world/buildings";
+import {Kart} from "./kart/kart";
 import {buildRiding} from "./ui/riding";
 import {sayTrouble} from "./ui/trouble";
 import {buildBuildings} from "./world/buildings";
@@ -267,6 +269,11 @@ async function build(
     lift => {
       if (fly) {
         fly.lift = lift;
+      }
+    },
+    pulled => {
+      if (fly) {
+        fly.handbrake = pulled;
       }
     },
   );
@@ -608,7 +615,11 @@ async function build(
   doors.onShut = fast => sound.clap(fast * 0.4);
   flyer.hidden = at => doors.hides(at);
   const riding = buildRiding(app, () => {
-    if (flyer.riding) {
+    if (flyer.driven) {
+      kart.getOut();
+    } else if (kart.near) {
+      kart.getIn(flyer);
+    } else if (flyer.riding) {
       flyer.dismount();
     } else {
       herd.getUp(flyer);
@@ -639,6 +650,31 @@ async function build(
   });
   scene.add(barrier.mesh);
   flyer.bounds = barrier.bounds;
+  const kart = new Kart(
+    {
+      // It steps up a kerb, and not on to a table.
+      floor: (x, z, y) =>
+        Math.max(PERSON.floats, streets.top(x, z), decks.top(x, z, y + 0.45)),
+      kind: loose,
+      wet: (x, z, floor) =>
+        loose(x, z, floor) === "water" ||
+        floor < 0.05 ||
+        map.ponds.some(
+          ({level, ring}) => floor < level + 0.02 && inRing(ring, x, z),
+        ),
+    },
+    drops,
+    barrier.bounds,
+  );
+  scene.add(kart.group);
+  kart.onBump = hard => sound.bump(hard);
+  // Nobody waits for it: it is there by the time they have walked over.
+  void kart
+    .load()
+    .then(() => kart.helmet && person.giveHat(kart.helmet))
+    .catch(() => {
+      // Then there is no kart, and everything else is as it was.
+    });
   flyer.onEdge = at => barrier.strike(at, camera.position);
   flyer.onBang = (bang, leaving) => {
     rush.burst(bang, leaving);
@@ -731,7 +767,11 @@ async function build(
   let skidding = false;
   const play = (dt: number): void => {
     const {doing, position} = flyer;
-    race.update(position, doing.way === "foot" && !flyer.riding, dt);
+    race.update(
+      position,
+      doing.way === "foot" && !flyer.riding && !flyer.driven,
+      dt,
+    );
     board.tick();
     spray.update(doing, position, dt);
     beacon.update(flyer.goal(), dt);
@@ -758,14 +798,36 @@ async function build(
   const draw = (dt: number): void => {
     flyer.update(dt);
     herd.update(flyer, camera.position, dt);
+    kart.update(flyer, camera.position, dt);
     swing(dt);
     riding.show(
-      flyer.dressing ? null : flyer.riding ? "down" : herd.near ? "up" : null,
+      flyer.dressing
+        ? null
+        : flyer.driven
+          ? "out"
+          : flyer.riding
+            ? "down"
+            : kart.near
+              ? "in"
+              : herd.near
+                ? "up"
+                : null,
     );
-    person.update(flyer.doing, dt, flyer.riding ? herd.mount : null);
+    person.update(
+      flyer.doing,
+      dt,
+      flyer.driven ? kart.mount : flyer.riding ? herd.mount : null,
+    );
+    hud.classList.toggle("driving", flyer.driven !== null);
+    sound.kart(
+      flyer.driven
+        ? {revs: kart.revs, gas: Math.abs(kart.body.gas), squeal: kart.squeal}
+        : null,
+    );
     play(dt);
     person.group.visible = !flyer.tooClose;
     leafGap.value += (flyer.gap - leafGap.value) * (1 - Math.exp(-6 * dt));
+    const under = herd.under ?? kart.under;
     if (herd.under) {
       herd.under.visible = !flyer.tooClose;
     }
@@ -816,7 +878,7 @@ async function build(
     greenery.update(camera.position);
     grass.update(camera.position, above);
     renderer.info.reset();
-    figure.draw(renderer, flyer.doing.size, herd.under);
+    figure.draw(renderer, flyer.doing.size, under);
     water.reflect(renderer, scene, camera);
     picture.draw(scene, camera);
   };
@@ -878,6 +940,7 @@ async function build(
         lowWalls,
         barrier,
         herd,
+        kart,
         doors,
         stems,
         greenery,

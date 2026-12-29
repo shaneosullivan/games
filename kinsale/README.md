@@ -181,6 +181,7 @@ src/
   person/shapes.ts   the tubes and balls all of that is made of
   person/look.ts     everything about them that can be chosen, and keeping it
   person/figure.ts   their shadow
+  person/reach.ts    putting a hand or a foot just where it is wanted
   person/rush.ts     the wind in a dive, and what flies up from the ground
   core/device.ts     what it is running on, and so how much to begin with
   core/careful.ts    remembers what was too much for it
@@ -200,7 +201,10 @@ src/
   core/sound.ts      every sound, made as it is wanted; none is recorded
   ui/hud.ts          place buttons, up and down, the map credit
   ui/dressing.ts     the settings button, and the panel for choosing their looks
-  ui/riding.ts       the button for getting up on a horse, and down
+  ui/riding.ts       the button for getting on a horse or into the kart
+  kart/physics.ts    how the go-kart goes: its tyres, weight, engine and brakes
+  kart/kart.ts       what it runs into and over, what it looks like, driving it
+  kart/marks.ts      the black lines it leaves on the road
   horses/shape.ts    what a horse is made of, and its joints
   horses/horse.ts    how one stands, walks, trots, gallops and jumps
   horses/herd.ts     the horses at the stables: where they go, and riding them
@@ -405,6 +409,26 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   that cannot be run to does nothing.
 - **Leaves near the camera are not drawn** while they climb (`leafGap`), or there
   would be nothing else to see up a tree.
+
+## The go-kart
+
+It is parked across the road from Perryville (`KART.parked`), and is one of the
+few things that is a model: `models/kart.py` makes `src/assets/kart.glb` with
+`npm --prefix kinsale run models`, which needs Blender. Change the Python and
+never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
+
+- **Nothing in `physics.ts` says "drift".** Each tyre is pushed by how fast it is
+  dragged over the ground, and has only so much grip for its weight, between
+  speeding up, slowing down and cornering. The handbrake stops the back wheels
+  dead, and the skid is what comes of that. The help there is for a child is
+  small and has a name: `steer.trails`, `steer.catches`, `lever.steady`.
+- **It cannot get into the water**, as it is put back if any of it is over some,
+  to where it was a moment before, which was dry. That holds only for as long as
+  it starts somewhere dry.
+- **It can be wedged**, on a steep bank mostly. When it has tried going forwards
+  and back and got nowhere it is put where it last had room (`KART.trail`).
+- To try it out without waiting, in a dev build: `kinsale.kart.move(turn, go,
+false, 1 / 60, handbrake)` is one frame.
 
 ## The horses
 
