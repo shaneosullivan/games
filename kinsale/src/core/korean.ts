@@ -16,6 +16,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "The Dock": "독 해변",
   "The Bridge": "다리",
   Sandycove: "샌디코브",
+  Map: "지도",
   Places: "장소",
   Up: "위로",
   Down: "아래로",

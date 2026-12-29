@@ -4,9 +4,12 @@
 // Safari then opens it again by itself. So a note is made before the town is
 // built and rubbed out once it is standing. If the note is still there next
 // time, the last try never finished, and this one is to ask for less: and
-// for less again, if that was too much as well.
+// for less again, if that was too much as well. What it came down to is kept
+// for good: that is where every visit after it begins.
 
 const TRYING = "kinsale.trying";
+/** When it was, from when that was only gone by for a week. Still read, for
+ *  whoever has one and no level. */
 const LIGHT = "kinsale.light";
 /** How far down it has gone: see QUALITY in config.ts. 0 is not at all. */
 const LEVEL = "kinsale.level";
@@ -29,10 +32,6 @@ function isOldIpad(): boolean {
   return ["768x1024", "810x1080"].includes(shape) && isTablet();
 }
 
-/** How long to go on asking for less, before seeing if it is still needed:
- *  the device may only have been busy. */
-const FOR = 7 * 24 * 3600 * 1000;
-
 /** localStorage throws where a browser has been told to keep nothing. */
 function note(change: (s: Storage) => void): void {
   try {
@@ -44,7 +43,6 @@ function note(change: (s: Storage) => void): void {
 
 function goDownFrom(s: Storage, level: number): void {
   s.setItem(LEVEL, String(Math.min(LAST, level + 1)));
-  s.setItem(LIGHT, String(Date.now()));
   s.removeItem(TRYING);
 }
 
@@ -56,9 +54,8 @@ export function levelToTry(): number {
     if (tried !== null) {
       goDownFrom(s, Number(tried) || 0);
     }
-    if (Date.now() - Number(s.getItem(LIGHT) ?? 0) < FOR) {
-      level = Math.max(level, Number(s.getItem(LEVEL) ?? 1) || 1);
-    }
+    const kept = s.getItem(LEVEL) ?? (s.getItem(LIGHT) === null ? 0 : 1);
+    level = Math.min(LAST, Math.max(level, Number(kept) || 0));
   });
   return level;
 }

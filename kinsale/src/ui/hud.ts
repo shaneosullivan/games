@@ -105,7 +105,7 @@ export function buildHud(
   host: HTMLElement,
   goTo: (place: Place) => void,
   setLift: (lift: number) => void,
-): void {
+): HTMLElement {
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -197,4 +197,5 @@ export function buildHud(
   }
   host.appendChild(root);
   show(false);
+  return root;
 }

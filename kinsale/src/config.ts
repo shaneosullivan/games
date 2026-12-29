@@ -5938,6 +5938,48 @@ export const SKIM = {
   },
 };
 
+/** The little map in the corner: ui/miniMap.ts. */
+export const MINI_MAP = {
+  /** Its height on the glass, pixels, and at most this share of the glass: any
+   *  more and it would be down on the stick on a phone held sideways. */
+  tall: 300,
+  share: 0.38,
+  sea: [96, 160, 196] as const,
+  low: [168, 198, 128] as const,
+  high: [206, 214, 158] as const,
+  /** The height that is all the colour of `high`, metres, and how strongly the
+   *  hills are shaded. */
+  hill: 90,
+  shade: 0.55,
+  areas: {
+    wood: "#7ea465",
+    scrub: "#95b275",
+    beach: "#efdfae",
+    sand: "#efdfae",
+    residential: "rgba(226,220,204,0.7)",
+    school: "rgba(226,220,204,0.7)",
+    commercial: "rgba(226,220,204,0.7)",
+  } as Readonly<Record<string, string>>,
+  pier: "#d9d2c0",
+  pond: "#60a0c4",
+  building: "#8a6f5f",
+  /** Metres wide, by kind of road, wider than they are or they would not show:
+   *  main, through, street, pedestrian and service. */
+  roads: [34, 26, 18, 14, 9] as const,
+  road: "#fffdf5",
+  /** The dot, pixels across half of it, and its tail: how long at a walk, for
+   *  each metre a second more, and at most. */
+  dot: 5,
+  red: "#e8131b",
+  tail: {least: 11, each: 0.22, most: 34},
+  /** How quickly the tail comes round behind it and dies away, per second. */
+  swings: 5,
+  /** Slower than this is standing still, metres a second, and further than
+   *  this in one frame is not going anywhere but being put there, metres. */
+  still: 0.4,
+  jump: 40,
+};
+
 /** The red light over where a double tap is taking them: play/beacon.ts. */
 export const BEACON = {
   /** Brighter than any paint, as light is. */

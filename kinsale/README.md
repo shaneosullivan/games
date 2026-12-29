@@ -315,6 +315,8 @@ choose their features; what was chosen is kept on the device.
   and they set off for it once they have stopped.
 - **A red light stands over where a double tap is taking them** until they are
   there (`BEACON`, `play/beacon.ts`). `FlyCamera.goal()` says where that is.
+- **The map in the corner** (`MINI_MAP`, `ui/miniMap.ts`) is drawn from the map
+  file the first time it is opened, and never again: only the dot is.
 - **Boats are solid**, and can be stood on: `solidify` in `world/boats.ts`.
 - **Hair that hangs is kept out of their back** by `person/hang.ts`, which goes
   by the rings of the torso in `person/body.ts`: change one, change the other.
@@ -371,7 +373,8 @@ choose their features; what was chosen is kept on the device.
   (`src/render/builder.ts`), and code run for every square of the map makes no
   new objects. A phone or tablet is given the `tablet` town in `src/config.ts`,
   an older iPad the `light` one, and any that fails part way gets the next one
-  down when it tries again (`src/core/careful.ts`). The simulator does not
+  down when it tries again, and begins there from then on
+  (`src/core/careful.ts`). The simulator does not
   enforce the limit: measure there, but try it on a real one. What would do
   away with it is keeping only the part of town near the camera.
 

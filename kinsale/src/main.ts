@@ -43,6 +43,7 @@ import {Sun} from "./render/sun";
 import {surfaces} from "./render/surfaces";
 import {buildDressing} from "./ui/dressing";
 import {buildHud} from "./ui/hud";
+import {MiniMap} from "./ui/miniMap";
 import {buildRace} from "./ui/race";
 import {buildBuildings} from "./world/buildings";
 import {buildFarmGate} from "./world/farmGate";
@@ -181,7 +182,7 @@ async function start(): Promise<void> {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   let fly: FlyCamera | null = null;
-  buildHud(
+  const hud = buildHud(
     app,
     place => fly?.lookFrom(...place.from, ...place.at),
     lift => {
@@ -434,6 +435,7 @@ async function start(): Promise<void> {
   const skid = new Skid(drops, loose);
   const spray = new Spray(drops, out => person.wetPart(out));
   const beacon = new Beacon();
+  const miniMap = new MiniMap(hud, map);
   const burst = new Burst(cloudOver, drops);
   const gulls = new Gulls((x, z) => {
     const ground = heightAt(map.ground, x, z);
@@ -534,6 +536,7 @@ async function start(): Promise<void> {
     board.tick();
     spray.update(doing, position, dt);
     beacon.update(flyer.goal(), dt);
+    miniMap.update(position, dt);
     sound.skim(doing.skim);
     if (burst.update(position, doing, dt)) {
       spray.wet = 1;
