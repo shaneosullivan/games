@@ -755,6 +755,93 @@ export const BRICK_LANE = {
   give: 0.15,
 };
 
+/** The top of Saint John's Hill, beside the Municipal Hall: world/layBy.ts. */
+export const LAY_BY = {
+  /** Down the middle of the road there. */
+  road: [
+    [59.9, 396.1],
+    [76.2, 405.9],
+    [96, 415.8],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** What is level with it, as far as the garden wall; how far under it, and how
+   *  near a post of the ground is to be to be moved. For the last two see
+   *  BRICK_LANE. */
+  ring: [
+    [62.5, 397.5],
+    [64, 391],
+    [73, 392.5],
+    [76.5, 396.8],
+    [81, 398.8],
+    [85.4, 402.8],
+    [89, 407.4],
+    [90, 411.5],
+    [76.2, 405],
+  ] as ReadonlyArray<readonly [number, number]>,
+  under: 0.3,
+  near: 2.5,
+  passes: 12,
+  give: 0.15,
+  /** What is laid over it: how far out from the middle of the road that goes,
+   *  so many metres along. It starts `edge` out and this far `below` the road,
+   *  in pieces this big, and comes down to the grass over the last of it. */
+  wide: [
+    [3, 4.7],
+    [12.3, 4.7],
+    [13.6, 6.9],
+    [20.2, 8],
+    [25.5, 6.7],
+    [30.6, 4.4],
+    [35.4, 4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  edge: 1.7,
+  below: 0.02,
+  piece: 0.8,
+  eases: 1.4,
+  color: 0x77736f,
+  /** The low one is far enough back for tyres to go in front of it. */
+  walls: [
+    {
+      face: "rubble",
+      tall: 1.8,
+      deep: 3,
+      ivy: true,
+      line: [
+        [75.4, 397.4],
+        [80.8, 399.3],
+        [85, 402.9],
+        [88.5, 407.3],
+        [92.7, 409.6],
+      ],
+    },
+    {
+      face: "capped",
+      tall: 0.85,
+      deep: 1.5,
+      ivy: false,
+      line: [
+        [64.6, 395.2],
+        [73, 400.2],
+      ],
+    },
+    {
+      face: "hedge",
+      tall: 1.15,
+      deep: 1.5,
+      ivy: false,
+      line: [
+        [65, 394.4],
+        [72.4, 398.8],
+      ],
+    },
+  ] as ReadonlyArray<{
+    face: "rubble" | "capped" | "hedge";
+    tall: number;
+    deep: number;
+    ivy: boolean;
+    line: ReadonlyArray<readonly [number, number]>;
+  }>,
+} as const;
+
 /** Ground that stands up through a road is let down until it is under it. */
 export const SETTLE = {
   /** Metres from one place it is looked for to the next. */
@@ -11174,6 +11261,8 @@ export const RACING = {
         [1242, -582],
         [600, -238],
       ],
+      // By the lay-by at the top of Saint John's Hill.
+      tight: [{from: [92, 414], to: [64.5, 399.5], side: "right"}],
       bales: [
         // Down the pier; and the R600 in from the crossroads over Ardbrack.
         [
@@ -11251,6 +11340,13 @@ export const RACING = {
     bales?: ReadonlyArray<
       readonly [readonly [number, number], readonly [number, number]]
     >;
+    /** Where there are tyres right along the edge of the road, and on
+     *  which side of it: from where to where. */
+    tight?: ReadonlyArray<{
+      from: readonly [number, number];
+      to: readonly [number, number];
+      side: "left" | "right";
+    }>;
   }>,
   /** The one that is picked in the go-kart unless they pick another. */
   usual: "compass-hill",
@@ -11313,6 +11409,9 @@ export const RACING = {
   outside: 0.75,
   near: 1.1,
   narrowest: 1.9,
+  /** Metres outside the edge of the road instead of `outside`, where a track is
+   *  `tight`, and how much is needed there for the row of tyres. */
+  tight: {outside: 0.1, near: 0.7},
   /** How fast it comes in to go round the end of a wall that comes out to the
    *  road, for each metre along. */
   round: 0.3,

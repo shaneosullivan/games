@@ -103,6 +103,7 @@ import {Portraits} from "./ui/portraits";
 import {sayTrouble} from "./ui/trouble";
 import {buildBuildings} from "./world/buildings";
 import {buildEasternRoad} from "./world/easternRoad";
+import {buildLayBy, clearLayBy} from "./world/layBy";
 import {buildModernHouses} from "./world/modernHouses";
 import {buildSteelUnits} from "./world/steelUnits";
 import {buildFillingStation} from "./world/fillingStation";
@@ -399,6 +400,8 @@ async function build(
   digCourt(map.ground, streets.mask);
   digCourt(map.ground, streets.mown);
   clearDuggan(map, streets);
+  clearLayBy(map.ground, streets.mask);
+  clearLayBy(map.ground, streets.mown);
   sendNumbers(streets.mask);
   sendNumbers(streets.mown);
   sendNumbers(shore.edge);
@@ -526,6 +529,7 @@ async function build(
     () => buildFrontGardens(streets),
     () => buildFarmGate(map, streets),
     () => buildEasternRoad(map, streets),
+    () => buildLayBy(map, streets),
     () => buildSteelUnits(map, streets),
     () => buildFillingStation(map, streets),
     () => buildNewRoad(streets),

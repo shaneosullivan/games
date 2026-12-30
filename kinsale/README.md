@@ -270,6 +270,7 @@ src/
   world/signs.ts     the names over the shops, lettered
   world/street.ts    zebra crossings, traffic lights, road signs, lamps
   world/landmarks.ts Charles Fort, James Fort, the blockhouse, the harbour light
+  world/layBy.ts     the top of Saint John's Hill: grass, lay-by and garden wall
   world/masonry.ts   thick stone walls with openings through them, for the ruins
   world/school.ts    the community school's track and pitch, the schools' roofs
   world/parking.ts   painted parking bays, empty

@@ -16,6 +16,7 @@ import {
   levelUnder,
 } from "./grading";
 import {levelJamesFort} from "./jamesFort";
+import {levelLayBy} from "./layBy";
 import {levelManFriday} from "./manFriday";
 import {Grid, MapData} from "./mapData";
 import {levelMarsh} from "./marsh";
@@ -67,6 +68,7 @@ export function layLand(map: MapData): Land {
   bankField(map, field, besideRoads(map));
   // After the pavements, which would lift the ground between it and the hill.
   levelBrickLane(map, roads);
+  levelLayBy(map, roads);
   hangGround(map, besideRoads(map), roads);
   return {roads, pieces: shore.pieces, field};
 }

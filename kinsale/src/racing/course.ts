@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {RACING} from "../config";
 import {dress} from "../render/lit";
+import {decks} from "../world/decks";
 import {solids} from "../world/solids";
 import type {Streets} from "../world/streets";
 import {EDGE, Track} from "./track";
@@ -366,6 +367,9 @@ export class Course {
       if (baled[k] && room[k] < track.room[1 - side][k]) {
         return "bale";
       }
+      if (track.tight[side][k]) {
+        return "tyres";
+      }
       // Whichever it is stays the same for a good stretch.
       const patch = Math.floor((k * track.step) / 46) % 5;
       if (edge[k] === EDGE.mouth) {
@@ -438,6 +442,14 @@ export class Course {
     }
   }
 
+  /** The top of the ground there, or of what is laid over it: but not of what
+   *  goes over the road. */
+  private lie(x: number, z: number, k: number): number {
+    const {track, streets} = this;
+    const road = streets.top(track.x[k], track.z[k]);
+    return Math.max(streets.top(x, z), decks.top(x, z, road + 0.45));
+  }
+
   /** Puts one out, if there is nothing in the way of it. `ux` and `uz` are
    *  which way its own right-hand side is, to somebody on the track. */
   private stand(
@@ -450,8 +462,7 @@ export class Course {
     k: number,
     hand: number,
   ): void {
-    const {streets} = this;
-    const y = streets.top(px, pz);
+    const y = this.lie(px, pz, k);
     if (
       solids.topNear(px, pz, 0.05) > y + 0.4 ||
       this.inTheWay(px, pz, k, hand > 0 ? 0 : 1)
@@ -463,8 +474,8 @@ export class Course {
     const slope =
       kind === "cone" || kind === "tyres"
         ? 0
-        : streets.top(px + ux * half, pz + uz * half) -
-          streets.top(px - ux * half, pz - uz * half);
+        : this.lie(px + ux * half, pz + uz * half, k) -
+          this.lie(px - ux * half, pz - uz * half, k);
     const along = new THREE.Vector3(ux, slope / (2 * half), uz).normalize();
     const out = new THREE.Vector3(-uz, 0, ux);
     const up = new THREE.Vector3().crossVectors(out, along);
