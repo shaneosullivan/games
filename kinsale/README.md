@@ -182,6 +182,7 @@ src/
   person/shapes.ts   the tubes and balls all of that is made of
   person/look.ts     everything about them that can be chosen, and keeping it
   person/figure.ts   their shadow
+  person/cape.ts     the cape: a sheet that hangs, flaps and streams out behind
   person/reach.ts    putting a hand or a foot just where it is wanted
   person/rush.ts     the wind in a dive, and what flies up from the ground
   core/device.ts     what it is running on, and so how much to begin with
