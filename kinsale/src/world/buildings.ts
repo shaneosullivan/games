@@ -4,6 +4,7 @@ import {doorPaths} from "./paths";
 import {BUILD, ESTATE, PALETTE, Quality, TRIM} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
+import {isRuined} from "./ruined";
 import {solids} from "./solids";
 import {LAYER, TILE, fit, tiled} from "./facades";
 import {
@@ -636,16 +637,6 @@ const NAMED: Record<string, (s: Style) => void> = {
     s.chimneys = false;
   },
   // Ruins in the real sense: a few walls.
-  "Ringrone Castle": s => {
-    stoneBuilt(s);
-    s.wall = 9;
-    s.roof = "none";
-  },
-  "Ringrone Church": s => {
-    stoneBuilt(s);
-    s.wall = 4;
-    s.roof = "none";
-  },
   "Ringcurran Church": s => {
     stoneBuilt(s);
     s.wall = 4;
@@ -1308,6 +1299,10 @@ export async function buildBuildings(
     ) {
       // The roofless buildings of the two forts are built with the forts,
       // out of thick masonry: see world/landmarks.ts.
+      continue;
+    }
+    if (isRuined(name)) {
+      // So are these: see world/ruined.ts.
       continue;
     }
     if (inRing(fort, box.cx, box.cz)) {

@@ -116,6 +116,7 @@ import {buildHavenHill} from "./world/havenHill";
 import {buildEmmetPlace} from "./world/emmetPlace";
 import {buildManFriday} from "./world/manFriday";
 import {buildRingrone} from "./world/ringrone";
+import {buildRuined} from "./world/ruined";
 import {buildStables} from "./world/stables";
 import type {Pusher} from "./world/stables";
 import {buildSpaniard} from "./world/spaniard";
@@ -490,6 +491,7 @@ async function build(
     dockBeach,
     havenHill,
     () => buildRingrone(streets),
+    () => buildRuined(streets),
     () => buildBackGardens(map, streets),
     () => buildBlacks(streets),
     () => buildMarsh(map, streets, Math.sqrt(quality.grass / 90000)),
