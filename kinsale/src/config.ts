@@ -1215,11 +1215,45 @@ export const STREETS = {
   /** In the old streets the paving runs right up to the houses: across a gap
    *  of up to this much more than a pavement. */
   paveToWall: 3,
+  /** Anywhere else, only across less than this: further back is a garden. */
+  paveToHouse: 1.2,
+  /** Streets with a path of a set width along each wall, and road for the rest
+   *  of it: see world/wallToWall.ts. The paths are on the left and the right,
+   *  going the way that the map's line does, and of brown brick. No path is
+   *  more than `share` of the street, or the half of the road more than `most`;
+   *  and a wall more than `far` off is not one of this street's. Read off
+   *  Street View and the picture from above. */
+  fromWalls: {
+    streets: [{road: "The Glen", paths: [1.9, 1.6]}] as ReadonlyArray<{
+      road: string;
+      paths: readonly [number, number];
+    }>,
+    share: 0.2,
+    most: 5.2,
+    far: 10,
+  },
   /** But not here, x, z and metres round: the foot of the steps from New
    *  Road, which has a building near it on the other side only. */
   standard: [[3, -202, 16]] as ReadonlyArray<readonly [number, number, number]>,
   /** Height of a kerb. */
   kerb: 0.12,
+  /** But down to this along the front of the car park across from Perryville,
+   *  on that side of the middle of the road, for the kart to get out over; and
+   *  how many metres it takes to come up again. */
+  dropped: {
+    kerb: 0.04,
+    ease: 3,
+    ring: [
+      40, -2.6, 58.3, 5.6, 74.6, 10.2, 82.1, 12.1, 89.7, 14, 107.5, 17.7, 118.6,
+      18.3, 126.7, 22, 126.7, 45, 40, 45,
+    ] as ReadonlyArray<number>,
+  },
+  /** The ground behind a pavement is brought up to it, or it is a ditch along
+   *  the front of every garden: to so much under it, all of the way out to
+   *  this many metres from the kerb, and then less and less. Ground further
+   *  below than `deep` is a real drop, and is left: a little less than that is
+   *  brought up some of the way. */
+  behind: {under: 0.02, level: 7, fade: 6, near: 1.4, deep: 2},
   /** How near a kerb has to be found to where it is, metres. */
   cutSlack: 0.01,
   /** The yellow lines: world/yellowLines.ts. Metres, all of it. */
@@ -5921,7 +5955,29 @@ export const FIELD = {
 };
 
 /** Car parks: width and depth of a bay, and the aisle between rows. */
-export const PARKING = {bay: 2.5, deep: 4.9, aisle: 6.2};
+export const PARKING = {
+  bay: 2.5,
+  deep: 4.9,
+  aisle: 6.2,
+  /** No bay is painted nearer than this to the middle of a lane through it. */
+  clear: 1.9,
+  /** How far one of those stands over the rest of it where it comes in, and
+   *  from how many metres off it begins to come down to that. */
+  proud: 0.015,
+  nears: 9,
+  /** The one across from Perryville, where the kart is: somewhere in it. It is
+   *  one level slope, from this far off the edge of the road down to the
+   *  harbour; nearer than that it comes up to meet the road, all the way by
+   *  `beside`, and stays only so much under it. Past its own edges it is eased
+   *  into what is there over `fade`. */
+  level: {
+    at: [83.4, 33.6] as const,
+    from: 14,
+    beside: 3,
+    under: 0.03,
+    fade: 6,
+  },
+};
 
 export const HARBOUR = {
   /** Working boats are painted, and not in white. */
@@ -6849,6 +6905,23 @@ export const KART = {
     trails: 0.75,
     catches: 5,
   },
+  /** The faster it goes, the gentler all of that is: from the one speed, metres
+   *  a second, until by the other it is as gentle as this. A thumb a little way
+   *  over then turns the wheels by only `little` as much as it would; they go
+   *  this much further than the tyres can use, and over this quickly; and
+   *  unless the handbrake is pulled or the stick is hard over, the tail is held
+   *  in by this much, a second, and the brakes let off by this share. Without
+   *  it the last bit of the stick's way, or a touch of brake in a bend, spun
+   *  it round. */
+  gentle: {
+    from: 5,
+    to: 19,
+    little: 0.4,
+    beyond: 0.05,
+    quick: 0.4,
+    steady: 5,
+    brakes: 0.7,
+  },
   /** How much of the speed it hits a wall at it bounces off with, and how much
    *  it scrapes. */
   walls: {bounce: 0.28, rub: 0.3},
@@ -7442,6 +7515,63 @@ export const PLACES: ReadonlyArray<{
   {name: "The Stables", from: [-497, 45, 1890], at: [-476, 35, 1921]},
   {name: "Sandycove", from: [-10, 48, 3270], at: [-70, 2, 3165]},
 ];
+
+/** The things there are to do, which have buttons of their own beside the
+ *  places: ui/hud.ts. */
+export const EXPERIENCES = [
+  {id: "kart", name: "Go-kart"},
+  {id: "horse", name: "Horse riding"},
+] as const;
+
+/** The moving pictures on those buttons: ui/previews.ts. */
+export const PREVIEW = {
+  fov: 30,
+  haze: "#d5e6f0",
+  sun: 3,
+  sky: 2.2,
+  /** The ground: metres across, and how much of it one picture covers. */
+  floor: 60,
+  tile: 6,
+  /** Seconds that a puff of dust lasts, and how much of the speed of the ground
+   *  it goes back at: all of it would be out of sight at once. */
+  lasts: [0.5, 1] as const,
+  trails: 0.24,
+  /** Seconds to come and to go. */
+  fades: [0.18, 0.12] as const,
+  /** Metres a second. Where the camera is, and what it looks at, with the way
+   *  they are going to the right; and where the dust comes from, back from the
+   *  middle and to each side, how many puffs a second, how big and what
+   *  colour. */
+  kart: {
+    speed: 11,
+    from: [2.5, 1.05, 3.9],
+    at: [-0.3, 0.3, 0],
+    dust: {from: [0.62, 0.5], each: 26, size: 0.62, colour: 0xe0d3b8},
+  },
+  /** And which of HORSES.herd it is. */
+  horse: {
+    speed: 12,
+    which: 3,
+    from: [2.6, 1.5, 5.3],
+    at: [-0.2, 0.92, 0],
+    dust: {from: [0.7, 0.2], each: 16, size: 0.8, colour: 0xcbb98f},
+  },
+} as const;
+
+/** Flying to one of those, and coming down beside it. */
+export const BESIDE = {
+  /** How far from the middle of it: near enough to get on, and not in it. */
+  kart: 1.45,
+  horse: 1.45,
+  /** Which sides are tried, radians round from square on to it. */
+  turns: [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2],
+  /** They face it a bit to one side, radians, and look this much down, or
+   *  they would stand right in front of what they came for. */
+  aside: 0.55,
+  down: 0.24,
+  /** Seconds a horse stands and waits for whoever is on the way. */
+  waits: 12,
+} as const;
 
 /** The Old Courthouse on Market Square: world/courthouse.ts. Its plan is the
  *  map's; heights are off Street View against the width of the front. */

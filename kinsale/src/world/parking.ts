@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {PARKING, STREET} from "../config";
 import {MeshBuilder, UP} from "../render/builder";
 import {townMaterial} from "../render/lit";
+import {lanesIn} from "./carParks";
 import {AREA_KINDS, MapData, heightAt} from "./mapData";
 import {Streets} from "./streets";
 
@@ -58,6 +59,16 @@ export function buildParking(map: MapData, streets: Streets): THREE.Group {
       }
       return is;
     };
+    const ring = areas.coords.subarray(start * 2, (start + n) * 2);
+    const xs = ring.filter((_, k) => k % 2 === 0);
+    const zs = ring.filter((_, k) => k % 2 === 1);
+    const onLane = lanesIn(
+      map,
+      Math.min(...xs),
+      Math.min(...zs),
+      Math.max(...xs),
+      Math.max(...zs),
+    );
     const vx = -uz;
     const vz = ux;
     const {bay, deep, aisle} = PARKING;
@@ -81,7 +92,7 @@ export function buildParking(map: MapData, streets: Streets): THREE.Group {
           const x = mx + ux * a * bay + vx * d * deep;
           const z = mz + uz * a * bay + vz * d * deep;
           // Hardly any of them are: so that is asked first.
-          if (!inside(x, z) || roofs(x, z)) {
+          if (!inside(x, z) || roofs(x, z) || onLane(x, z)) {
             return false;
           }
           const spot = streets.at(x, z);

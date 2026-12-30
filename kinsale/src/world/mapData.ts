@@ -1,6 +1,7 @@
 // The reading side of tools/build-map.mjs: the shape of the ground and every
 // outline on it, in metres, with +x east and +z SOUTH of the middle of town.
 import {ringDistance} from "./ring";
+import {centreStreets} from "./wallToWall";
 
 export interface Grid {
   x0: number;
@@ -336,7 +337,7 @@ export function readMap(
     };
   };
 
-  return {
+  const map: MapData = {
     // Heights travel as centimetres.
     ground: heights?.ground ?? {...header.ground, h: metres("ground", 0.01)},
     far: heights?.far ?? {...header.far, h: metres("far", 0.01)},
@@ -354,6 +355,8 @@ export function readMap(
     piers: shapes("piers", ["closed"]),
     trees: metres("trees", header.quantum),
   };
+  centreStreets(map);
+  return map;
 }
 
 const SANDY: ReadonlySet<AreaKind> = new Set<AreaKind>(["beach", "sand"]);

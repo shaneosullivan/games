@@ -7,6 +7,7 @@ import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
 import {Herd} from "./horses/herd";
 import {
+  BESIDE,
   ARRIVAL,
   BARRIER,
   CLOUDS,
@@ -51,7 +52,8 @@ import {Sun} from "./render/sun";
 import {Blinds, Unseen} from "./render/unseen";
 import {surfaces} from "./render/surfaces";
 import {buildDressing} from "./ui/dressing";
-import {buildHud} from "./ui/hud";
+import {Experience, buildHud} from "./ui/hud";
+import {Previews} from "./ui/previews";
 import {MiniMap} from "./ui/miniMap";
 import {Readout, keepDev, keptDev} from "./ui/readout";
 import {buildRace} from "./ui/race";
@@ -298,9 +300,12 @@ async function build(
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   let fly: FlyCamera | null = null;
+  /** Off to the go-kart or a horse. There is neither yet. */
+  let goTry: (what: Experience) => void = () => {};
   const hud = buildHud(
     app,
     place => fly?.visit(place.from, place.at),
+    what => goTry(what),
     lift => {
       if (fly) {
         fly.lift = lift;
@@ -747,10 +752,27 @@ async function build(
   );
   scene.add(kart.group);
   kart.onBump = hard => sound.bump(hard);
+  const previews = new Previews(renderer, hud);
+  goTry = what => {
+    // Wherever it was left, and not if they are on it already.
+    if (what === "kart" && !flyer.driven) {
+      flyer.flyBeside(kart, BESIDE.kart);
+    } else if (what === "horse" && !flyer.riding) {
+      const one = herd.call(flyer.position, BESIDE.waits);
+      flyer.flyBeside(one, BESIDE.horse);
+    }
+  };
   // Nobody waits for it: it is there by the time they have walked over.
   void kart
     .load()
-    .then(() => kart.helmet && person.giveHat(kart.helmet))
+    .then(() => {
+      if (kart.helmet) {
+        person.giveHat(kart.helmet);
+      }
+      if (kart.looks) {
+        previews.kart(kart.looks);
+      }
+    })
     .catch(() => {
       // Then there is no kart, and everything else is as it was.
     });
@@ -979,6 +1001,7 @@ async function build(
     }
     picture.draw(scene, camera);
     unseen.restore();
+    previews.draw(dt);
   };
 
   // The first picture is the slow one, as everything has to reach the graphics

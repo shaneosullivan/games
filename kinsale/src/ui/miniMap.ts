@@ -35,7 +35,7 @@ const CSS = `
     visibility 0s; }
 .k-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The names of the places come out over the same corner. */
-.k-map.shut, .k-places.open ~ .k-map { opacity: 0; visibility: hidden;
+.k-map.shut, .k-choosing .k-map { opacity: 0; visibility: hidden;
   transform: scale(0.2); transition: transform 200ms ease-in,
     opacity 160ms ease-in, visibility 0s 200ms; }
 /* A phone on its side: below the buttons it would be on the stick. */

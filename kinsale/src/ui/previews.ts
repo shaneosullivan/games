@@ -1,0 +1,416 @@
+import * as THREE from "three";
+import {EXPERIENCES, HORSES, KART, PREVIEW} from "../config";
+import {shadowPicture} from "../horses/herd";
+import {Horse} from "../horses/horse";
+import type {Coat} from "../horses/shape";
+import {Experience, HUD} from "./hud";
+
+// The moving pictures on the buttons for the go-kart and the horses: the real
+// ones, going along with the dust flying up behind.
+//
+// Each is a small scene of its own, drawn to one side and then laid on the
+// screen right where its button is, so the button itself has nothing on it but
+// its edge and its name. A second canvas for each would want all of the models
+// on the graphics card again. Nothing is drawn while they are put away.
+
+const {lerp, smoothstep} = THREE.MathUtils;
+
+function painted(
+  wide: number,
+  tall: number,
+  paint: (g: CanvasRenderingContext2D) => void,
+): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = wide;
+  canvas.height = tall;
+  paint(canvas.getContext("2d")!);
+  const made = new THREE.CanvasTexture(canvas);
+  made.colorSpace = THREE.SRGBColorSpace;
+  return made;
+}
+
+/** The sky, down to a line of hills, and how far down the picture that is. */
+const backdrop = (low: number): THREE.Texture =>
+  painted(256, 160, g => {
+    const sky = g.createLinearGradient(0, 0, 0, low * 160);
+    sky.addColorStop(0, "#6fa9dc");
+    sky.addColorStop(1, PREVIEW.haze);
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 256, 160);
+    for (const [y, high, colour] of [
+      [low * 160 - 13, 6, "#a3bf95"],
+      [low * 160 - 5, 4, "#86a96a"],
+    ] as const) {
+      g.fillStyle = colour;
+      g.beginPath();
+      g.moveTo(0, 160);
+      for (let x = 0; x <= 256; x += 4) {
+        g.lineTo(x, y + Math.sin(x * 0.033 + y) * high);
+      }
+      g.lineTo(256, 160);
+      g.fill();
+    }
+  });
+
+/** What is under them, `PREVIEW.tile` metres each way: a road, or a field. */
+const floor = (road: boolean): THREE.Texture => {
+  const made = painted(256, 256, g => {
+    g.fillStyle = road ? "#a2a3a4" : "#79a24c";
+    g.fillRect(0, 0, 256, 256);
+    for (let k = 0; k < 900; k++) {
+      const pale = Math.random() < 0.5;
+      g.fillStyle = pale ? "rgba(255,255,220,0.13)" : "rgba(10,30,0,0.13)";
+      const long = road ? 3 : 4 + Math.random() * 12;
+      g.fillRect(Math.random() * 256, Math.random() * 256, long, 3);
+    }
+    if (road) {
+      g.fillStyle = "#eceae0";
+      g.fillRect(20, 22, 110, 8);
+    }
+  });
+  made.wrapS = made.wrapT = THREE.RepeatWrapping;
+  made.repeat.set(PREVIEW.floor / PREVIEW.tile, PREVIEW.floor / PREVIEW.tile);
+  made.anisotropy = 4;
+  return made;
+};
+
+interface Puff {
+  sprite: THREE.Sprite;
+  age: number;
+  lasts: number;
+  up: number;
+  size: number;
+}
+
+/** One of them: whatever it is goes to the right, and stays where it is while
+ *  the ground goes by. */
+class Scene {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(PREVIEW.fov, 1, 0.1, 80);
+  readonly target = new THREE.WebGLRenderTarget(4, 4, {
+    type: THREE.HalfFloatType,
+    samples: 4,
+  });
+  private readonly ground: THREE.Texture;
+  private readonly puffs: Array<Puff> = [];
+  private next = 0;
+  private due = 0;
+  private time = 0;
+
+  constructor(
+    road: boolean,
+    private readonly speed: number,
+    private readonly dust: {
+      from: readonly [number, number];
+      each: number;
+      size: number;
+      colour: number;
+    },
+    look: {
+      from: readonly [number, number, number];
+      at: readonly [number, number, number];
+    },
+    shade: readonly [number, number],
+    thing: THREE.Object3D,
+    private readonly move: (dt: number, time: number) => void,
+  ) {
+    const {scene, camera} = this;
+    scene.fog = new THREE.Fog(PREVIEW.haze, 9, 26);
+    this.ground = floor(road);
+    const flat = new THREE.Mesh(
+      new THREE.PlaneGeometry(PREVIEW.floor, PREVIEW.floor).rotateX(
+        -Math.PI / 2,
+      ),
+      new THREE.MeshBasicMaterial({map: this.ground}),
+    );
+    const under = new THREE.Mesh(
+      new THREE.PlaneGeometry(...shade).rotateX(-Math.PI / 2),
+      shadowPicture(),
+    );
+    under.position.y = 0.01;
+    const sun = new THREE.DirectionalLight(0xfff2dc, PREVIEW.sun);
+    sun.position.set(2, 5, 4);
+    scene.add(
+      flat,
+      under,
+      thing,
+      sun,
+      new THREE.HemisphereLight(0xdcecff, 0x8a8a70, PREVIEW.sky),
+    );
+    camera.position.set(...look.from);
+    camera.lookAt(...look.at);
+    const [x, y, z] = look.from.map((v, k) => v - look.at[k]);
+    const half = Math.tan(THREE.MathUtils.degToRad(PREVIEW.fov / 2));
+    scene.background = backdrop(0.5 - y / Math.hypot(x, z) / half / 2);
+
+    const soft = painted(64, 64, g => {
+      const fade = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+      fade.addColorStop(0, "rgba(255,255,255,0.9)");
+      fade.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = fade;
+      g.fillRect(0, 0, 64, 64);
+    });
+    const many = Math.ceil(dust.each * PREVIEW.lasts[1]) + 1;
+    for (let k = 0; k < many; k++) {
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: soft,
+          color: dust.colour,
+          depthWrite: false,
+          opacity: 0,
+        }),
+      );
+      this.puffs.push({sprite, age: 1, lasts: 1, up: 0, size: 0});
+      scene.add(sprite);
+    }
+    // Under way already the first time it is seen.
+    for (let k = 0; k < 60; k++) {
+      this.step(1 / 30);
+    }
+  }
+
+  step(dt: number): void {
+    const {ground, puffs, dust, speed} = this;
+    this.time += dt;
+    this.move(dt, this.time);
+    ground.offset.x = (ground.offset.x + (speed * dt) / PREVIEW.tile) % 1;
+    for (this.due += dust.each * dt; this.due >= 1; this.due--) {
+      const puff = puffs[this.next];
+      this.next = (this.next + 1) % puffs.length;
+      const [back, wide] = dust.from;
+      puff.age = 0;
+      puff.lasts = lerp(...PREVIEW.lasts, Math.random());
+      puff.up = 0.25 + Math.random() * 0.5;
+      puff.size = dust.size * (0.7 + Math.random() * 0.6);
+      puff.sprite.position.set(
+        -back - Math.random() * 0.2,
+        0.06,
+        (Math.random() < 0.5 ? -1 : 1) * wide,
+      );
+      puff.sprite.material.rotation = Math.random() * 6;
+    }
+    for (const puff of puffs) {
+      const {sprite} = puff;
+      puff.age += dt;
+      const t = Math.min(1, puff.age / puff.lasts);
+      sprite.visible = t < 1;
+      sprite.position.x -= speed * PREVIEW.trails * dt;
+      sprite.position.y += puff.up * dt;
+      sprite.scale.setScalar(puff.size * (0.35 + 1.65 * Math.sqrt(t)));
+      sprite.material.opacity = 0.75 * smoothstep(t, 0, 0.08) * (1 - t);
+    }
+  }
+}
+
+/** The kart from the car park, driving; nothing that is done to it here is seen
+ *  out there. */
+function kartScene(kart: THREE.Object3D): Scene {
+  const model = kart.clone(true);
+  // Not from where it is parked.
+  model.position.set(0, 0, 0);
+  model.rotation.set(0, 0, 0);
+  const known = new Map<THREE.Material, THREE.Material>();
+  model.traverse(o => {
+    o.visible = true;
+    if (o instanceof THREE.Mesh) {
+      const was = o.material as THREE.MeshStandardMaterial;
+      let made = known.get(was) as THREE.MeshStandardMaterial | undefined;
+      if (!made) {
+        // A copy leaves behind the light and weather of the town, which are
+        // for where things really are.
+        made = was.clone();
+        made.defines = {STANDARD: ""};
+        made.metalness *= 0.5;
+        known.set(was, made);
+      }
+      o.material = made;
+    }
+  });
+  const holder = new THREE.Group();
+  holder.add(model);
+  const {speed} = PREVIEW.kart;
+  const part = (name: string): THREE.Object3D | undefined =>
+    model.getObjectByName(name);
+  const steers = [part("steer_L"), part("steer_R")];
+  const front = [part("wheel_FL"), part("wheel_FR")];
+  const axle = part("axle");
+  return new Scene(
+    true,
+    speed,
+    PREVIEW.kart.dust,
+    PREVIEW.kart,
+    [2.5, 1.9],
+    holder,
+    (dt, time) => {
+      // A little from side to side, as nobody drives dead straight.
+      const sway = Math.sin(time * 1.7);
+      holder.rotation.y = -Math.PI / 2 + 0.09 * sway;
+      holder.rotation.x = 0.012 * Math.sin(time * 9);
+      holder.position.set(0, 0.008 * Math.abs(Math.sin(time * 23)), 0);
+      holder.position.z = 0.12 * Math.sin(time * 1.7 - 1);
+      for (const s of steers) {
+        s?.rotation.set(0, 0.16 * Math.cos(time * 1.7), 0);
+      }
+      for (const w of front) {
+        w?.rotateX((-speed * dt) / KART.wheels.front);
+      }
+      axle?.rotateX((-speed * dt) / KART.wheels.back);
+    },
+  );
+}
+
+function horseScene(): Scene {
+  const {speed, which} = PREVIEW.horse;
+  const horse = new Horse(HORSES.herd[which].coat as Coat, 1);
+  horse.mesh.material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.58,
+  });
+  horse.mesh.rotation.y = Math.PI / 2;
+  const going = {
+    speed,
+    climb: 0,
+    air: 0,
+    swim: 0,
+    graze: 0,
+    look: 0,
+    slope: 0,
+  };
+  return new Scene(
+    false,
+    speed,
+    PREVIEW.horse.dust,
+    PREVIEW.horse,
+    [3, 1.3],
+    horse.mesh,
+    dt => horse.pose(going, dt),
+  );
+}
+
+export class Previews {
+  private readonly made = new Map<Experience, Scene>();
+  private readonly buttons = new Map<Experience, HTMLElement>();
+  private readonly lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private readonly sheet: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private shown = 0;
+  private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
+
+  constructor(
+    private readonly renderer: THREE.WebGLRenderer,
+    private readonly hud: HTMLElement,
+  ) {
+    for (const {id} of EXPERIENCES) {
+      const button = hud.querySelector<HTMLElement>(`[data-try="${id}"]`);
+      if (button) {
+        this.buttons.set(id, button);
+      }
+    }
+    this.sheet = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          picture: {value: null},
+          // Its middle and half its size, of the whole screen from -1 to 1;
+          // half its size and how round its corners are, in points.
+          place: {value: new THREE.Vector4()},
+          box: {value: new THREE.Vector3()},
+          shown: {value: 0},
+        },
+        vertexShader: /* glsl */ `
+          uniform vec4 place;
+          varying vec2 vAt;
+          void main() {
+            vAt = position.xy;
+            gl_Position = vec4(place.xy + position.xy * place.zw, 0.0, 1.0);
+          }`,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D picture;
+          uniform vec3 box;
+          uniform float shown;
+          varying vec2 vAt;
+          void main() {
+            vec2 q = abs(vAt * box.xy) - box.xy + box.z;
+            float off = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - box.z;
+            // Darker along the bottom, for the name to be read on.
+            float dark = 0.62 * smoothstep(0.0, -1.0, vAt.y);
+            vec3 c = texture2D(picture, vAt * 0.5 + 0.5).rgb;
+            gl_FragColor = vec4(c * (1.0 - dark),
+              shown * (1.0 - smoothstep(-0.7, 0.3, off)));
+            #include <colorspace_fragment>
+          }`,
+      }),
+    );
+    this.sheet.frustumCulled = false;
+    this.add("horse", horseScene());
+  }
+
+  /** Once it is known what the kart looks like. Its button comes with it. */
+  kart(model: THREE.Object3D): void {
+    this.add("kart", kartScene(model));
+  }
+
+  private add(id: Experience, scene: Scene): void {
+    const {renderer} = this;
+    this.made.set(id, scene);
+    // Now, or the first time they came out would stick. It matters to it what
+    // they will be drawn on.
+    renderer.setRenderTarget(scene.target);
+    void renderer.compileAsync(scene.scene, scene.camera);
+    renderer.setRenderTarget(null);
+    this.buttons.get(id)?.removeAttribute("hidden");
+  }
+
+  /** Over the top of the town, last of all. */
+  draw(dt: number): void {
+    const {renderer, hud, sheet} = this;
+    const open = hud.classList.contains(HUD.open);
+    this.shown = open
+      ? Math.min(1, this.shown + dt / PREVIEW.fades[0])
+      : Math.max(0, this.shown - dt / PREVIEW.fades[1]);
+    if (this.shown === 0) {
+      return;
+    }
+    const all = renderer.domElement.getBoundingClientRect();
+    for (const [id, {scene, camera, target}] of this.made) {
+      const button = this.buttons.get(id);
+      if (!button || button.offsetWidth === 0) {
+        continue;
+      }
+      if (open && !this.still.matches) {
+        this.made.get(id)?.step(dt);
+      }
+      const {offsetWidth, offsetHeight} = button;
+      const sharp = Math.min(2, window.devicePixelRatio);
+      target.setSize(offsetWidth * sharp, offsetHeight * sharp);
+      camera.aspect = offsetWidth / offsetHeight;
+      camera.updateProjectionMatrix();
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+
+      // Wherever it has sprung to by now, and however small it is yet.
+      const at = button.getBoundingClientRect();
+      const u = sheet.material.uniforms;
+      u.picture.value = target.texture;
+      u.shown.value = this.shown;
+      u.place.value.set(
+        ((at.left + at.width / 2 - all.left) / all.width) * 2 - 1,
+        1 - ((at.top + at.height / 2 - all.top) / all.height) * 2,
+        at.width / all.width,
+        at.height / all.height,
+      );
+      u.box.value.set(
+        at.width / 2,
+        at.height / 2,
+        (HUD.round * at.width) / offsetWidth,
+      );
+      const kept = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.render(sheet, this.lens);
+      renderer.autoClear = kept;
+    }
+  }
+}

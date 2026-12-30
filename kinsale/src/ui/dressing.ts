@@ -87,7 +87,8 @@ const CSS = `
   box-shadow: 0 0 0 4px #1f7ae0; }
 .k-dressing .k-hud, .k-dressing .k-cog { visibility: hidden; }
 /* The places say for themselves that they are to be seen, when they are out. */
-.k-dressing .k-hud .k-places button { visibility: hidden; pointer-events: none; }
+.k-dressing .k-hud .k-pop { visibility: hidden !important;
+  pointer-events: none !important; }
 `;
 
 const css = (hex: number): string => `#${hex.toString(16).padStart(6, "0")}`;
@@ -190,7 +191,9 @@ export function buildDressing(
   }
   let taps = 0;
   let tapped = -Infinity;
-  title.addEventListener("click", e => {
+  // Not a click: core/noBubble.ts takes those away from quick taps on anything
+  // but a button, and on an iPad or an iPhone the fifth would never come.
+  title.addEventListener("pointerdown", e => {
     taps = e.timeStamp - tapped < DEV.apart * 1000 ? taps + 1 : 1;
     tapped = e.timeStamp;
     if (taps < DEV.taps) {
@@ -238,7 +241,13 @@ export function buildDressing(
         change();
       });
       marks.push(() => b.setAttribute("aria-pressed", String(look[key] === n)));
-      row.append(b);
+      if (option === "Female") {
+        // Who everybody is to begin with comes first. In the list itself it is
+        // second for good, as what was chosen is kept by its place there.
+        row.prepend(b);
+      } else {
+        row.append(b);
+      }
     });
   }
   panel.append(header, choices);

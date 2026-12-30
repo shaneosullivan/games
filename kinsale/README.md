@@ -200,7 +200,8 @@ src/
   play/burst.ts      holes in the clouds
   play/race.ts       a lap of the school's track, against the clock
   core/sound.ts      every sound, made as it is wanted; none is recorded
-  ui/hud.ts          place buttons, up and down, the map credit
+  ui/hud.ts          things to do and places to go, up and down, the map credit
+  ui/previews.ts     the kart and the horse going along on their buttons
   ui/dressing.ts     the settings button, and the panel for choosing their looks
   ui/readout.ts      frames a second and where you are, for whoever is making it:
                      five quick taps on the word "Settings" bring out the switches
@@ -230,6 +231,9 @@ src/
   world/masonry.ts   thick stone walls with openings through them, for the ruins
   world/school.ts    the community school's track and pitch, the schools' roofs
   world/parking.ts   painted parking bays, empty
+  world/carParks.ts  car parks laid flat, and the lanes into them level with that
+  world/pavements.ts brings the ground behind a pavement up to it
+  world/wallToWall.ts  streets measured from their walls inwards: The Glen
   world/yellowLines.ts  the yellow lines, laid along the true line of the kerb
   world/streets.ts   roads, kerbs and pavements as one surface
   world/roads.ts     paths, steps, bridges
@@ -429,7 +433,8 @@ never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
   dragged over the ground, and has only so much grip for its weight, between
   speeding up, slowing down and cornering. The handbrake stops the back wheels
   dead, and the skid is what comes of that. The help there is for a child is
-  small and has a name: `steer.trails`, `steer.catches`, `lever.steady`.
+  small and has a name: `steer.trails`, `steer.catches`, `lever.steady`, and
+  `KART.gentle`, which makes the stick softer the faster it goes.
 - **It cannot get into the water**, as it is put back if any of it is over some,
   to where it was a moment before, which was dry. That holds only for as long as
   it starts somewhere dry.

@@ -173,6 +173,11 @@ export class Kart implements Driven {
     this.show();
   }
 
+  /** All that is to be seen of it, once that has been fetched. */
+  get looks(): THREE.Object3D | null {
+    return this.parts ? this.model : null;
+  }
+
   /** Whether it is near enough to get into. */
   get near(): boolean {
     return this.offered;

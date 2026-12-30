@@ -1,17 +1,21 @@
-import {PLACES} from "../config";
+import {EXPERIENCES, PLACES} from "../config";
 import chofterUrl from "../assets/chofter.png";
 import {amongOthers} from "../core/home";
 import {t} from "../core/words";
 import {tapAnyway} from "../../../shared/tapAnyway";
 
-// What is on the glass besides the town: places to jump to, two
+// What is on the glass besides the town: things to do and places to jump to, two
 // buttons for up and down, and the credit the map data asks for.
 //
-// The places would cover too much of the view, so they are put away behind
+// The first two would cover too much of the view, so they are put away behind
 // one button in the corner, and spring out of it when it is pressed.
 
 /** Milliseconds between one place setting off and the next. */
 const STAGGER = 28;
+
+/** For ui/previews.ts, which draws the pictures on the big buttons: the mark
+ *  that they are out, and how round their corners are. */
+export const HUD = {open: "k-choosing", round: 20} as const;
 
 /** A pin on a map. */
 const PIN = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
@@ -42,18 +46,57 @@ const CSS = `
   width: 52px; height: 52px; padding: 0; }
 .k-toggle svg { transition: transform 380ms cubic-bezier(0.34,1.7,0.5,1); }
 .k-toggle[aria-expanded="true"] svg { transform: scale(1.18) rotate(-14deg); }
+/* What there is to do on the left, and where there is to go on the right. */
 .k-places { position: absolute; left: 0; right: 0; display: flex;
-  flex-wrap: wrap; gap: 8px; justify-content: flex-start;
+  gap: 22px; align-items: flex-start; box-sizing: border-box;
   top: calc(max(12px, env(safe-area-inset-top)) + 62px);
   padding: 0 max(12px, env(safe-area-inset-right)) 0
     max(12px, env(safe-area-inset-left)); }
+.k-places h2 { margin: 0 0 10px; font: inherit; font-size: 15px;
+  text-shadow: 0 1px 4px rgba(0,20,40,0.75); }
+.k-doing { flex: none; width: 216px; }
+.k-tries { display: flex; flex-direction: column; gap: 12px; }
+.k-going { flex: 0 1 372px; min-width: 0; }
+/* A list to push up and down, about as tall as what is beside it. It stops in
+   the middle of a row and fades away, which is how anybody can tell that there
+   is more; the room under the last one is for it to come clear of that. */
+.k-spots { display: grid; gap: 8px; align-content: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  box-sizing: border-box; max-height: 324px; margin: -6px; padding: 6px 6px 40px;
+  overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 40px), transparent); }
+.k-spots::-webkit-scrollbar { display: none; }
+.k-choosing .k-spots { pointer-events: auto; }
+.k-hud .k-spots button { padding: 12px 8px; white-space: nowrap;
+  touch-action: pan-y; }
+/* The picture is behind it, on the canvas: see ui/previews.ts. */
+.k-hud .k-tries button { position: relative; height: 136px; padding: 0;
+  border-radius: ${HUD.round}px; background: none;
+  box-shadow: 0 6px 20px rgba(0,20,40,0.3); }
+.k-hud .k-tries button:active { background: rgba(255,255,255,0.25); }
+.k-hud .k-tries button[hidden] { display: none; }
+.k-tries span { position: absolute; left: 14px; bottom: 12px; font-size: 18px;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+@media (max-width: 560px) {
+  .k-places { gap: 12px; }
+  .k-doing { width: 136px; }
+  .k-hud .k-tries button { height: 108px; }
+  .k-tries span { left: 11px; bottom: 10px; font-size: 15px; }
+  .k-spots { gap: 7px; max-height: 300px; }
+  .k-hud .k-spots button { font-size: 13px; padding: 12px 2px; }
+}
+/* Getting on and off has the same bit of the screen, and waits its turn. */
+.k-choosing .k-ride, .k-choosing ~ .k-ride { visibility: hidden; }
 /* Shut, each sits shrunk to nothing on the pin; --dx and --dy are the way
    there from its own place. The curve runs past the end and comes back. */
-.k-places button { opacity: 0; visibility: hidden; pointer-events: none;
+.k-pop { opacity: 0; visibility: hidden; pointer-events: none;
   transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.1);
   transition: transform 200ms ease-in, opacity 160ms ease-in 40ms,
     visibility 0s 200ms; }
-.k-places.open button { opacity: 1; visibility: visible;
+.k-choosing .k-pop { opacity: 1; visibility: visible;
   pointer-events: auto; transform: none;
   transition: transform 480ms cubic-bezier(0.34,1.56,0.64,1) var(--wait, 0ms),
     opacity 140ms ease-out var(--wait, 0ms), visibility 0s; }
@@ -61,10 +104,18 @@ const CSS = `
 @media (max-height: 480px) {
   .k-places { top: max(12px, env(safe-area-inset-top));
     padding-left: calc(max(12px, env(safe-area-inset-left)) + 62px +
-      var(--home)); }
+      var(--home));
+    /* And the sound and the settings are at the other end. */
+    padding-right: calc(max(12px, env(safe-area-inset-right)) + 128px); }
+  .k-doing { width: 150px; }
+  .k-hud .k-tries button { height: 104px; }
+  .k-going { flex-basis: 460px; }
+  .k-spots { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    max-height: min(248px, calc(100vh - 60px)); }
+  .k-hud .k-spots button { font-size: 14px; padding: 11px 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .k-hud .k-places button, .k-hud .k-toggle svg { transition: none !important; }
+  .k-hud .k-pop, .k-hud .k-toggle svg { transition: none !important; }
 }
 /* The switch all the games have, beside the settings. */
 .k-sound { position: absolute; width: 52px; height: 52px;
@@ -97,6 +148,7 @@ const HANDBRAKE = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor"
   <path d="M9.5 10a20 20 0 0 0 0 28M38.5 10a20 20 0 0 1 0 28"/></svg>`;
 
 export type Place = (typeof PLACES)[number];
+export type Experience = (typeof EXPERIENCES)[number]["id"];
 
 /** The Chofter mark in the corner, and the way back to all of the games: the
  *  same picture in the same place as in the others. */
@@ -118,6 +170,7 @@ function homeLink(): HTMLAnchorElement {
 export function buildHud(
   host: HTMLElement,
   goTo: (place: Place) => void,
+  goTry: (what: Experience) => void,
   setLift: (lift: number) => void,
   setBrake: (pulled: boolean) => void,
 ): HTMLElement {
@@ -136,37 +189,80 @@ export function buildHud(
   toggle.setAttribute("aria-label", t("Places"));
   const show = (open: boolean): void => {
     // Measured each time: turning a phone round lays them out afresh.
+    if (open) {
+      spots.scrollTop = 0;
+    }
     const pin = toggle.getBoundingClientRect();
     const home = places.getBoundingClientRect();
-    [...places.children].forEach((child, i) => {
-      const {style, offsetLeft, offsetTop, offsetWidth, offsetHeight} =
-        child as HTMLElement;
+    const all = [...places.querySelectorAll<HTMLElement>(".k-pop")];
+    all.forEach((child, i) => {
+      const {style, offsetLeft, offsetTop, offsetWidth, offsetHeight} = child;
       const x = home.left + offsetLeft + offsetWidth / 2;
-      const y = home.top + offsetTop + offsetHeight / 2;
+      const up = spots.contains(child) ? spots.scrollTop : 0;
+      const y = home.top + offsetTop - up + offsetHeight / 2;
       style.setProperty("--dx", `${pin.left + pin.width / 2 - x}px`);
       style.setProperty("--dy", `${pin.top + pin.height / 2 - y}px`);
       style.setProperty("--wait", `${i * STAGGER}ms`);
     });
     // So that they set off from the pin, and not from where they last were.
     void places.offsetWidth;
-    places.classList.toggle("open", open);
+    root.classList.toggle(HUD.open, open);
     toggle.setAttribute("aria-expanded", String(open));
   };
   toggle.addEventListener("pointerdown", e => {
     e.stopPropagation();
-    show(!places.classList.contains("open"));
+    show(!root.classList.contains(HUD.open));
   });
-  for (const place of PLACES) {
+  /** A column with a heading, and what its buttons go in. */
+  const column = (name: string, className: string, list: string): Element => {
+    const side = document.createElement("div");
+    side.className = className;
+    const heading = document.createElement("h2");
+    heading.className = "k-pop";
+    heading.textContent = t(name);
+    const inner = document.createElement("div");
+    inner.className = list;
+    side.append(heading, inner);
+    places.appendChild(side);
+    return inner;
+  };
+  const choice = (
+    on: "pointerdown" | "click",
+    go: () => void,
+  ): HTMLButtonElement => {
     const button = document.createElement("button");
     // The stick leaves alone anything marked as a control of its own.
-    button.className = "ui-interactive";
-    button.textContent = t(place.name);
-    button.addEventListener("pointerdown", e => {
+    button.className = "k-pop ui-interactive";
+    button.addEventListener(on, e => {
       e.stopPropagation();
-      goTo(place);
+      go();
       show(false);
     });
-    places.appendChild(button);
+    return button;
+  };
+  const tries = column("Experiences", "k-doing", "k-tries");
+  for (const {id, name} of EXPERIENCES) {
+    const button = choice("pointerdown", () => goTry(id));
+    button.dataset.try = id;
+    // Until there is one, and a picture of it.
+    button.hidden = true;
+    const label = document.createElement("span");
+    label.textContent = t(name);
+    button.append(label);
+    tries.append(button);
+  }
+  const spots = column("Places", "k-going", "k-spots");
+  spots.classList.add("ui-interactive");
+  // Between them is still the list, and not the town behind it.
+  for (const kind of ["pointerdown", "wheel"]) {
+    spots.addEventListener(kind, e => e.stopPropagation(), {passive: true});
+  }
+  for (const place of PLACES) {
+    // Once the finger is up again: it may only be there to push the list.
+    const button = choice("click", () => goTo(place));
+    tapAnyway(button);
+    button.textContent = t(place.name);
+    spots.append(button);
   }
 
   const lift = document.createElement("div");

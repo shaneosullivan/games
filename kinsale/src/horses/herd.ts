@@ -204,6 +204,19 @@ export class Herd {
     return this.offered !== null;
   }
 
+  /** The nearest one that is free to be ridden, which then stands and waits for
+   *  so many seconds: somebody is on their way to it. */
+  call(from: THREE.Vector3, waits: number): {at: THREE.Vector3; yaw: number} {
+    const free = this.all.filter(o => o !== this.ridden && !o.homing);
+    const [one] = (free.length > 0 ? free : [...this.all]).sort(
+      (a, b) => a.at.distanceToSquared(from) - b.at.distanceToSquared(from),
+    );
+    one.to = null;
+    one.pace = HORSES.walk;
+    one.wait = waits;
+    return one;
+  }
+
   /** Up on the nearest one. */
   getUp(fly: FlyCamera): void {
     const one = this.offered;

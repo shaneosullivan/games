@@ -84,6 +84,8 @@ export class KartBody {
   /** The handbrake is pulled; and how nearly straight ahead they steer. */
   lever = false;
   private straight = 0;
+  /** 0 going slowly, up to 1 going fast: see KART.gentle. */
+  private gentle = 0;
   /** How hard they are steering against the way that it is turning. */
   private catching = 0;
   readonly wheels: ReadonlyArray<Wheel> = [
@@ -130,7 +132,10 @@ export class KartBody {
     // Pulled in a bend it is only the back wheels that lock, and the tail
     // comes round. Pulled going straight, the front brakes help.
     this.straight = lever ? clamp(1 - Math.abs(turn) * 3, 0, 1) : 0;
-    this.pedals(lever ? 0 : go, held, dt);
+    const {from, to, brakes} = KART.gentle;
+    this.gentle = lever ? 0 : clamp((this.speed - from) / (to - from), 0, 1);
+    const eased = 1 - this.gentle * brakes * Math.min(1, Math.abs(turn) * 1.5);
+    this.pedals(lever ? 0 : go < 0 ? go * eased : go, held, dt);
     this.catching = turn * this.spin < 0 ? Math.abs(turn) : 0;
     this.steer(turn, dt);
     const n = Math.max(1, Math.ceil(dt * KART.beats));
@@ -173,7 +178,12 @@ export class KartBody {
   }
 
   private steer(turn: number, dt: number): void {
-    const {most, quick, back, beyond, trails} = KART.steer;
+    const {most, back, trails} = KART.steer;
+    const {gentle} = this;
+    const mix = (slow: number, fast: number): number =>
+      slow + (fast - slow) * gentle;
+    const beyond = mix(KART.steer.beyond, KART.gentle.beyond);
+    const quick = mix(KART.steer.quick, KART.gentle.quick);
     const v2 = Math.max(0.1, this.vx * this.vx + this.vz * this.vz);
     // As much as the tyres could use at this speed, and a bit over: full lock
     // at the end of the straight would only plough on.
@@ -187,8 +197,20 @@ export class KartBody {
     const w = -this.vx * cos + this.vz * sin;
     const trail =
       u > 0 ? Math.atan2(w, u) * trails * clamp((u - 2) / 4, 0, 1) : 0;
-    const want = clamp(clamp(turn, -1, 1) * can + trail, -most, most);
-    const rate = Math.abs(want) < Math.abs(this.lock) ? back : quick;
+    const over = clamp(turn, -1, 1);
+    // Full over is still full over: it is the start of the way that is slower.
+    // Not to steer into a slide, which wants all there is and at once.
+    const saving = this.catching > 0;
+    const much = saving
+      ? over
+      : over * (1 - gentle * (1 - KART.gentle.little) * (1 - Math.abs(over)));
+    const want = clamp(much * can + trail, -most, most);
+    const rate =
+      Math.abs(want) < Math.abs(this.lock)
+        ? back
+        : saving
+          ? KART.steer.quick
+          : quick;
     this.lock += clamp(want - this.lock, -rate * dt, rate * dt);
     // Both front wheels go round the same middle.
     const tan = Math.tan(this.lock);
@@ -330,6 +352,21 @@ export class KartBody {
     if (!this.lever && this.catching > 0 && this.lock * this.spin < 0) {
       // Steering into a slide gets hold of it a bit sooner than it would.
       this.spin *= Math.exp(-KART.steer.catches * this.catching * dt);
+    }
+    if (this.gentle > 0) {
+      // No more of a turn than the tyres can carry it round, or it is a spin.
+      const round =
+        (KART.ground.road.grip * KART.gravity) / Math.max(1, this.speed);
+      const extra = this.spin - clamp(this.spin, -round, round);
+      this.spin -= extra * (1 - Math.exp(-KART.gentle.steady * 4 * dt));
+      // And the tail comes back in behind it.
+      const sin = Math.sin(this.yaw);
+      const cos = Math.cos(this.yaw);
+      const out = Math.atan2(
+        -this.vx * cos + this.vz * sin,
+        Math.max(1, this.speed),
+      );
+      this.spin += out * this.gentle * KART.gentle.steady * dt * 4;
     }
     if (this.lever) {
       const {steady, whirl} = KART.lever;

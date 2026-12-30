@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  BESIDE,
   BARRIER,
   BUMP,
   CANNON,
@@ -52,6 +53,8 @@ interface Swoop {
   lifted: number;
   /** It is already going fast when it starts: see `comeIn`. */
   falling: boolean;
+  /** It ends on their feet, facing this way, and not in the air. */
+  lands?: number;
 }
 
 /** Somewhere they were sent on foot, by a double tap from the ground: first
@@ -292,6 +295,8 @@ export class FlyCamera {
   private pressed: {id: number; x: number; y: number} | null = null;
   private lastTap: {x: number; y: number; t: number} | null = null;
   private swoop: Swoop | null = null;
+  /** Just down from one that was to end on their feet: the way to face. */
+  private arrived: number | null = null;
   private errand: Errand | null = null;
   /** For finding the way somewhere far off. */
   roads: RoadGraph | null = null;
@@ -707,7 +712,16 @@ export class FlyCamera {
       this.knelt = this.launched = Infinity;
       this.letGo();
       this.was.copy(this.position);
+      if (this.arrived !== null) {
+        this.standing = true;
+        this.grounded = false;
+        this.falling = 0;
+      }
       this.place(dt);
+      if (this.arrived !== null) {
+        this.doing.yaw = this.arrived;
+        this.arrived = null;
+      }
       return;
     }
     if (this.driven) {
@@ -1404,7 +1418,8 @@ export class FlyCamera {
       // As they really went, or legs would run on the spot against a wall.
       doing.velocity.copy(position).sub(this.from).divideScalar(dt);
     }
-    doing.falls = this.gravity && doing.way === "air" && !this.hero;
+    doing.falls =
+      this.gravity && doing.way === "air" && !this.hero && !this.swoop;
     doing.slip += ((this.slip ? 1 : 0) - doing.slip) * (1 - Math.exp(-9 * dt));
     const {velocity} = doing;
     const fast = this.diving ? -this.velocity.y : 0;
@@ -2810,6 +2825,67 @@ export class FlyCamera {
     this.velocity.set(0, 0, 0);
   }
 
+  /** Swoop to something and come down on their feet beside it, `off` metres
+   *  from the middle of it: on whichever side is nearest and has room. They
+   *  can do that even if there is gravity, as it is a long way to walk. */
+  flyBeside(what: {at: THREE.Vector3; yaw: number}, off: number): void {
+    const {position, probe} = this;
+    const {x, y, z} = what.at;
+    const facing = Math.atan2(position.x - x, position.z - z);
+    // Square on to it, on the side that they come from.
+    const side = Math.sin(facing - what.yaw) < 0 ? -1 : 1;
+    let spot: Spot | null = null;
+    for (const s of [side, -side]) {
+      for (const turn of BESIDE.turns) {
+        const a = what.yaw + (s * Math.PI) / 2 + turn;
+        const found = this.walk(
+          x + Math.sin(a) * off,
+          z + Math.cos(a) * off,
+          y,
+        );
+        const near = found && Math.hypot(found.x - x, found.z - z);
+        // Moved over from a wall it may be in it, or out of reach.
+        if (
+          found &&
+          near &&
+          Math.abs(near - off) < 0.35 &&
+          Math.abs(found.y - y) < 0.8 &&
+          !lowWalls.crossed(x, z, found.x, found.z, y + 0.5, this.found)
+        ) {
+          spot = found;
+          break;
+        }
+      }
+      if (spot) {
+        break;
+      }
+    }
+    if (!spot) {
+      this.flyTo(what.at);
+      return;
+    }
+    probe.set(spot.x, spot.y + FLY.eyeHeight, spot.z);
+    this.flyTo(what.at, probe.clone());
+    const s = this.swoop;
+    if (!s) {
+      return;
+    }
+    s.lands = Math.atan2(spot.x - x, spot.z - z);
+    // All the way down, and not to hover over it.
+    s.to.y = probe.y;
+    s.over = this.clearance(s);
+    const last = s.over.length - 1;
+    s.over.forEach((high, k) => {
+      s.over[k] = high * (1 - THREE.MathUtils.smoothstep(k / last, 0.75, 1));
+    });
+    const face = Math.atan2(x - spot.x, z - spot.z) + BESIDE.aside;
+    s.look.set(
+      spot.x + Math.sin(face) * 10,
+      probe.y - BESIDE.down * 10,
+      spot.z + Math.cos(face) * 10,
+    );
+  }
+
   /** Where a flight is after a share of its time, but for the roofs. */
   private along(s: Swoop, t: number, at: THREE.Vector3): void {
     // Slow away, quick through the middle, slow to arrive; or if it comes in
@@ -2915,6 +2991,10 @@ export class FlyCamera {
       (1 - Math.exp(-4 * dt));
     if (s.t >= 1) {
       this.swoop = null;
+      if (s.lands !== undefined) {
+        // The last hair's breadth is a step down.
+        this.arrived = s.lands;
+      }
     }
     return true;
   }

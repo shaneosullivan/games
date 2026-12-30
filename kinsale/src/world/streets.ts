@@ -1,13 +1,15 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
 import {ringDistance} from "./ring";
-import {ROADS, STREETS} from "../config";
+import {PARKING, ROADS, STREETS} from "../config";
 import {MeshBuilder, UP} from "../render/builder";
 import {SURFACE_GLSL, dress} from "../render/lit";
 import {LAYER, Surfaces, TILE} from "../render/surfaces";
 import {townness} from "./buildings";
+import {carParks} from "./carParks";
 import {AREA_KINDS, Grid, MapData, NO_NAME, heightAt} from "./mapData";
 import {buildYellowLines} from "./yellowLines";
+import {Front, betweenWalls} from "./wallToWall";
 
 // Every road you could drive on, with its kerbs and pavements, as one
 // surface.
@@ -46,9 +48,10 @@ interface Piece {
   /** Half its width, at each end. */
   ha: number;
   hb: number;
-  /** Width of its pavements where it begins and ends; none is 0. */
-  pa: number;
-  pb: number;
+  /** Width of its pavements where it begins and ends, on each side of it: the
+   *  one where that cross is less than nothing, and the other. None is 0. */
+  pa: readonly [number, number];
+  pb: readonly [number, number];
   /** Set in stone instead of tarmac; an unmade track. */
   paved: number;
   track: number;
@@ -59,6 +62,8 @@ interface Piece {
   brick: number;
   /** Yellow lines along its kerbs. */
   lines: number;
+  /** A lane coming into a car park, which it is to be level with. */
+  flush: boolean;
   /** Nothing further from its middle than this, squared, is near it. */
   far: number;
 }
@@ -92,6 +97,34 @@ export interface Streets {
 
 const HASH = 8;
 
+/** All that a dropped kerb could be in. */
+const DROPPED = {
+  x0:
+    Math.min(...STREETS.dropped.ring.filter((_, k) => k % 2 === 0)) -
+    STREETS.dropped.ease,
+  x1:
+    Math.max(...STREETS.dropped.ring.filter((_, k) => k % 2 === 0)) +
+    STREETS.dropped.ease,
+  z0:
+    Math.min(...STREETS.dropped.ring.filter((_, k) => k % 2 === 1)) -
+    STREETS.dropped.ease,
+  z1:
+    Math.max(...STREETS.dropped.ring.filter((_, k) => k % 2 === 1)) +
+    STREETS.dropped.ease,
+};
+
+/** The height of the kerb at a spot. */
+export function kerbAt(x: number, z: number): number {
+  const {ring, kerb, ease} = STREETS.dropped;
+  // Nearly everywhere is nowhere near it, and this is asked for every flag.
+  const {x0, x1, z0, z1} = DROPPED;
+  if (x < x0 || x > x1 || z < z0 || z > z1) {
+    return STREETS.kerb;
+  }
+  const up = THREE.MathUtils.smoothstep(ringDistance(ring, x, z), 0, ease);
+  return kerb + (STREETS.kerb - kerb) * up;
+}
+
 /** A spot with no road by it. */
 const nowhere = (): Spot => ({
   d: STREETS.reach,
@@ -115,7 +148,8 @@ export async function buildStreets(
   /** The squares of `bins` that a road with yellow lines goes near. */
   const lined = new Set<number>();
   const builtUp = builtUpness(map);
-  const wallNear = walls(map);
+  const {near: wallNear, along: wallAlong} = walls(map);
+  const parked = carParks(map);
 
   for (let i = 0; i < roads.count; i++) {
     const kind = roads.meta.kind[i];
@@ -172,16 +206,31 @@ export async function buildStreets(
       // Going under an arch: as wide as ever.
       return d < 0 ? Infinity : d;
     });
-    let half = off.map(d =>
-      Math.min(
-        full,
-        Math.max(
-          Math.min(full, STREETS.narrowest),
-          lane
-            ? d - STREETS.laneGap
-            : d - STREETS.offWall - (kind <= 2 ? 0.4 : 0),
-        ),
-      ),
+    /** Of the streets that are measured from their walls inwards. */
+    const inwards = STREETS.fromWalls.streets.some(s => s.road === name);
+    const fronts = line.map((p, k) => {
+      if (!inwards) {
+        return null;
+      }
+      const a = line[Math.max(0, k - 1)];
+      const b = line[Math.min(line.length - 1, k + 1)];
+      const long = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const ux = (b.x - a.x) / long;
+      const uz = (b.z - a.z) / long;
+      return betweenWalls(map, name, p.x, p.z, ux, uz);
+    });
+    let half = off.map((d, k) =>
+      inwards
+        ? fromWalls(fronts, k, full)
+        : Math.min(
+            full,
+            Math.max(
+              Math.min(full, STREETS.narrowest),
+              lane
+                ? d - STREETS.laneGap
+                : d - STREETS.offWall - (kind <= 2 ? 0.4 : 0),
+            ),
+          ),
     );
     half = half.map(
       (h, k) => (half[Math.max(0, k - 1)] + h * 2 + (half[k + 1] ?? h)) / 4,
@@ -208,26 +257,63 @@ export async function buildStreets(
       [...ROADS.rural, ...ROADS.bare].some(
         ([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1,
       );
-    const paving = line.map((p, k) => {
-      if (lane || rural(p.x, p.z)) {
-        return 0;
+    /** How far it is from the kerb to a wall on one side, looking square across
+     *  from here and from all the way to the next points: or 0, if there is
+     *  none that a pavement would go up to. */
+    const toWall = (k: number, side: number): number => {
+      const p = line[k];
+      const a = line[Math.max(0, k - 1)];
+      const b = line[Math.min(line.length - 1, k + 1)];
+      const long = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const ux = (b.x - a.x) / long;
+      const uz = (b.z - a.z) / long;
+      const {paveToWall, paveToHouse, reach} = STREETS;
+      const most = Math.min(
+        reach - 1.5,
+        width + (townness(p.x, p.z) > 0.35 ? paveToWall : paveToHouse),
+      );
+      let to = 0;
+      for (let s = -4; s <= 4; s++) {
+        const by = (s / 4) * STREETS.step;
+        const hit =
+          wallAlong(
+            p.x + ux * by,
+            p.z + uz * by,
+            -uz * side,
+            ux * side,
+            half[k] + most,
+          ) - half[k];
+        if (hit < most) {
+          to = Math.max(to, hit);
+        }
       }
-      const path = footpath(p.x, p.z);
-      if (path) {
-        return path.wide;
-      }
-      const to = off[k] - half[k];
-      const w =
-        to > width &&
-        to < width + STREETS.paveToWall &&
-        !STREETS.standard.some(
-          ([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r,
-        ) &&
-        townness(p.x, p.z) > 0.35
-          ? to + 0.1
-          : width;
-      return THREE.MathUtils.smoothstep(p.pave, 0.3, 0.6) * w;
-    });
+      return to;
+    };
+    /** The pavement on the one side and the other. A street is hardly ever the
+     *  same down both: going by the nearer wall left a ditch along the further. */
+    const paving = [-1, 1].map(side =>
+      line.map((p, k) => {
+        if (lane || rural(p.x, p.z)) {
+          return 0;
+        }
+        const path = footpath(p.x, p.z);
+        if (path) {
+          return path.wide;
+        }
+        const share = THREE.MathUtils.smoothstep(p.pave, 0.3, 0.6);
+        if (
+          share === 0 ||
+          STREETS.standard.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r)
+        ) {
+          return share * width;
+        }
+        // And in under the wall a little, or there would be a crack.
+        const to = toWall(k, side);
+        return (
+          share * (inwards && to > 0 ? to + 0.3 : Math.max(width, to + 0.3))
+        );
+      }),
+    );
     // Yellow lines belong to the old streets, not to the housing estates.
     const yellow = kind <= 2 && name !== "" && !STREETS.unlined.includes(name);
     for (let k = 0; k + 1 < line.length; k++) {
@@ -237,11 +323,16 @@ export async function buildStreets(
       if (kind >= 4 && wallNear((a.x + b.x) / 2, (a.z + b.z) / 2) < 0) {
         continue;
       }
+      // And in there it is only tarmac like the rest: see world/carParks.ts.
+      const parks = kind === 4 ? [parked(a.x, a.z), parked(b.x, b.z)] : [1];
+      if (Math.max(...parks) === 0) {
+        continue;
+      }
       const mid = townness((a.x + b.x) / 2, (a.z + b.z) / 2);
       const path =
         footpath(a.x, a.z) && footpath((a.x + b.x) / 2, (a.z + b.z) / 2);
       const piece: Piece = {
-        brick: path?.brick ? 1 : 0,
+        brick: path?.brick || inwards ? 1 : 0,
         side: path
           ? -Math.sign(
               (b.x - a.x) * (path.away[1] - a.z) -
@@ -256,8 +347,8 @@ export async function buildStreets(
         yb: b.y,
         ha: half[k],
         hb: half[k + 1],
-        pa: paving[k],
-        pb: paving[k + 1],
+        pa: [paving[0][k], paving[1][k]],
+        pb: [paving[0][k + 1], paving[1][k + 1]],
         paved: kind === 3 ? 1 : 0,
         track: kind === 5 ? 1 : 0,
         // Yellow lines belong to the old streets, not to housing estates.
@@ -271,9 +362,10 @@ export async function buildStreets(
             : mid > 0.6)
             ? 1
             : 0,
+        flush: Math.min(...parks) < 1,
         far: (Math.max(half[k], half[k + 1]) + STREETS.reach) ** 2 + 1e-6,
       };
-      const r = full + STREETS.reach;
+      const r = Math.max(full, half[k], half[k + 1]) + STREETS.reach;
       const i0 = Math.floor((Math.min(a.x, b.x) - r) / HASH);
       const i1 = Math.floor((Math.max(a.x, b.x) + r) / HASH);
       const j0 = Math.floor((Math.min(a.z, b.z) - r) / HASH);
@@ -311,7 +403,9 @@ export async function buildStreets(
     let track = 0;
     let lines = 0;
     let brown = 0;
+    let paths = 0;
     let sides = 0;
+    let flush = false;
     for (const p of bin) {
       const dx = p.bx - p.ax;
       const dz = p.bz - p.az;
@@ -335,7 +429,10 @@ export async function buildStreets(
       if (away > STREETS.reach) {
         continue;
       }
-      d = Math.min(d, away);
+      if (away < d) {
+        d = away;
+        flush = p.flush;
+      }
       // Where roads meet, each has its say in how high the surface is, and
       // the nearest has by far the most: so one runs into another without
       // a step.
@@ -343,11 +440,15 @@ export async function buildStreets(
       const w = 1 / (near * near * near * near);
       sum += w;
       y += w * (p.ya + (p.yb - p.ya) * t);
-      const bare =
-        p.side !== 0 && (dx * (z - p.az) - dz * (x - p.ax)) * p.side < 0;
+      const over = dx * (z - p.az) - dz * (x - p.ax);
+      const bare = p.side !== 0 && over * p.side < 0;
+      const hand = over < 0 ? 0 : 1;
       beside[sides++] = away;
-      beside[sides++] = bare ? 0 : p.pa + (p.pb - p.pa) * t;
-      brown += w * p.brick;
+      beside[sides++] = bare ? 0 : p.pa[hand] + (p.pb[hand] - p.pa[hand]) * t;
+      // One with no pavement has no say in what the other's is made of.
+      const path = Math.max(p.pa[0], p.pa[1], p.pb[0], p.pb[1]) > 0 ? w : 0;
+      paths += path;
+      brown += path * p.brick;
       paved += w * p.paved;
       track += w * p.track;
       lines += w * p.lines;
@@ -364,11 +465,15 @@ export async function buildStreets(
     }
     out.d = d;
     out.y = y / sum + ROADS.lift;
+    if (flush) {
+      const level = heightAt(ground, x, z) + PARKING.proud;
+      out.y = level + (out.y - level) * parked(x, z);
+    }
     out.pave = pave;
     out.paved = paved / sum;
     out.track = track / sum;
     out.lines = lines / sum;
-    out.brown = brown / sum;
+    out.brown = paths > 0 ? brown / paths : 0;
     return true;
   };
   const at = (x: number, z: number): Spot | null => {
@@ -542,6 +647,7 @@ export async function buildStreets(
   const inRoad = (c: Spot): number => c.d;
   const outOfRoad = (c: Spot): number => -c.d;
   const inPath = (c: Spot): number => c.d - c.pave;
+  const kerbOf = (c: Corner): number => kerbAt(c.x, c.z);
   const spot = {x: 0, y: 0, z: 0};
   const across: [number, number] = [0, 0];
   const lay = (c: Corner, pavement: boolean): number => {
@@ -558,7 +664,7 @@ export async function buildStreets(
     );
     b.wall(c.y + c.d, 0, c.lines, pavement ? 1 : 0);
     spot.x = c.x;
-    spot.y = c.y + (pavement ? STREETS.kerb : 0);
+    spot.y = c.y + (pavement ? kerbOf(c) : 0);
     spot.z = c.z;
     across[0] = c.d;
     across[1] = pavement ? c.pave : 0;
@@ -591,7 +697,9 @@ export async function buildStreets(
   const upright = (
     cut: Array<Corner>,
     low: number,
-    high: number | null,
+    /** Over the road; or the height of the kerb; or up to the ground, and from
+     *  the top of the kerb if there is one. */
+    high: 0 | "kerb" | "ground" | "ground behind",
     inward: boolean,
     color: THREE.Color,
   ): void => {
@@ -609,26 +717,34 @@ export async function buildStreets(
     const nz = (-(q.x - p.x) / len) * away;
     // With no height given, up to the ground, where a road is cut into a
     // hill: or there is a gap under the edge of the grass to see through.
+    const banked = high === "ground" || high === "ground behind";
+    const foot = (c: Corner): number =>
+      c.y + low + (high === "ground behind" ? kerbOf(c) : 0);
     const top = (c: Corner): number =>
-      high === null
+      banked
         ? Math.max(c.y, heightAt(map.ground, c.x, c.z) + 0.05)
-        : c.y + high;
+        : c.y + (high === "kerb" ? kerbOf(c) : 0);
+    const pLow = foot(p);
+    const qLow = foot(q);
     const pTop = top(p);
     const qTop = top(q);
     // Most roads lie on the ground and not in it, and then the bank would be
     // upside down and buried.
-    if (pTop <= p.y + low && qTop <= q.y + low) {
+    if (pTop <= pLow && qTop <= qLow) {
       return;
     }
-    const a = {x: p.x, z: p.z, low: p.y + low, high: pTop};
-    const c = {x: q.x, z: q.z, low: q.y + low, high: qTop};
+    // Level with it there is no gap to fill, and a lip would only trip them.
+    if (high === "ground" && Math.max(pTop - p.y, qTop - q.y) < 0.055) {
+      return;
+    }
+    const a = {x: p.x, z: p.z, low: pLow, high: pTop};
+    const c = {x: q.x, z: q.z, low: qLow, high: qTop};
     // Always the same way along for the way it looks, so they join up.
     const forward = nx * (q.z - p.z) - nz * (q.x - p.x) > 0;
     // Along the back of a pavement the ground is mostly paved as well, and a
     // step of bare earth there is a black crack across it.
     const edging =
-      high === null &&
-      low > 0 &&
+      high === "ground behind" &&
       Math.max(a.high - a.low, c.high - c.low) < STREETS.edging;
     runs[
       edging
@@ -733,12 +849,12 @@ export async function buildStreets(
           const paved = three.some(c => c.pave > 0.35);
           if (paved) {
             fan(path.kept, true);
-            upright(road.cut, -0.02, STREETS.kerb, true, kerbColor);
-            upright(path.cut, -1.2, STREETS.kerb, false, kerbColor);
-            upright(path.cut, STREETS.kerb - 0.02, null, true, bankColor);
+            upright(road.cut, -0.02, "kerb", true, kerbColor);
+            upright(path.cut, -1.2, "kerb", false, kerbColor);
+            upright(path.cut, -0.02, "ground behind", true, bankColor);
           } else {
             upright(road.cut, -1.2, 0, false, bankColor);
-            upright(road.cut, -0.02, null, true, bankColor);
+            upright(road.cut, -0.02, "ground", true, bankColor);
           }
         }
       }
@@ -812,7 +928,7 @@ export async function buildStreets(
       if (!spot || spot.d > spot.pave) {
         return g;
       }
-      return spot.y + (spot.d > 0 && spot.pave > 0.35 ? STREETS.kerb : 0);
+      return spot.y + (spot.d > 0 && spot.pave > 0.35 ? kerbAt(x, z) : 0);
     },
     mask,
     kerbs,
@@ -905,7 +1021,28 @@ function straight(a: Post, c: Post, between: ReadonlyArray<Post>): boolean {
 
 /** Metres from a spot to the nearest wall of any building, or `Infinity` if
  *  there is none close enough to matter to a road. Inside one, less than 0. */
-function walls(map: MapData): (x: number, z: number) => number {
+/** Half the width of a road measured from its walls, at one point of it: and
+ *  where it has none, by an alley, as wide as it is each side of that. */
+function fromWalls(
+  fronts: ReadonlyArray<Front | null>,
+  k: number,
+  full: number,
+): number {
+  for (let by = 0; by < fronts.length; by++) {
+    const near = [fronts[k - by], fronts[k + by]].filter(f => !!f);
+    if (near.length > 0) {
+      return near.reduce((sum, f) => sum + f.half, 0) / near.length;
+    }
+  }
+  return full;
+}
+
+function walls(map: MapData): {
+  near: (x: number, z: number) => number;
+  /** How far it is to the first one, going one way from a spot, if that is no
+   *  more than `most`. */
+  along: (x: number, z: number, dx: number, dz: number, most: number) => number;
+} {
   const size = 16;
   const {buildings} = map;
   const bins = new Map<string, Array<Float32Array>>();
@@ -942,7 +1079,7 @@ function walls(map: MapData): (x: number, z: number) => number {
       }
     }
   }
-  return (x, z) => {
+  const near = (x: number, z: number): number => {
     let best = Infinity;
     for (const c of bins.get(
       `${Math.floor(x / size)},${Math.floor(z / size)}`,
@@ -955,11 +1092,42 @@ function walls(map: MapData): (x: number, z: number) => number {
     }
     return best;
   };
+  const along = (
+    x: number,
+    z: number,
+    dx: number,
+    dz: number,
+    most: number,
+  ): number => {
+    let best = Infinity;
+    // Each is in every square next to one that it is in.
+    const all = bins.get(`${Math.floor(x / size)},${Math.floor(z / size)}`);
+    for (const c of all ?? []) {
+      for (let k = 0; k < c.length; k += 2) {
+        const q = (k + 2) % c.length;
+        const ex = c[q] - c[k];
+        const ez = c[q + 1] - c[k + 1];
+        const turn = dx * ez - dz * ex;
+        if (Math.abs(turn) < 1e-6) {
+          continue;
+        }
+        const ax = c[k] - x;
+        const az = c[k + 1] - z;
+        const far = (ax * ez - az * ex) / turn;
+        const on = (ax * dz - az * dx) / turn;
+        if (far > 0 && far < most && on >= 0 && on <= 1) {
+          best = Math.min(best, far);
+        }
+      }
+    }
+    return best;
+  };
+  return {near, along};
 }
 
 /** How built-up a street is at a spot, 0..1: it has pavements where there
  *  are houses, or an estate, on it. */
-function builtUpness(map: MapData): (x: number, z: number) => number {
+export function builtUpness(map: MapData): (x: number, z: number) => number {
   const cell = 20;
   const g = map.ground;
   const w = Math.ceil(((g.width - 1) * g.cell) / cell) + 1;
