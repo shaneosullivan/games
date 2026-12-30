@@ -208,7 +208,7 @@ src/
   ui/carSounds.ts    in a rally car: the engine and the co-driver, on or off
   ui/driving.ts      what is put away in the kart or a car, and what goes where
   ui/hud.ts          things to do and places to go, up and down, the map credit
-  ui/previews.ts     the kart and the horse going along on their buttons
+  ui/previews.ts     what there is to do, going along on its button
   ui/dressing.ts     the settings button, and the panel for choosing their looks
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
   ui/readout.ts      frames a second, where you are, which way you face and where

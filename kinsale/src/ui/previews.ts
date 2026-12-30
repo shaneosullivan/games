@@ -1,14 +1,15 @@
 import * as THREE from "three";
-import {EXPERIENCES, HORSES, KART, PREVIEW, RALLY} from "../config";
+import {BIKES, EXPERIENCES, HORSES, KART, PREVIEW, RALLY} from "../config";
 import {shadowPicture} from "../horses/herd";
 import {Horse} from "../horses/horse";
+import {partsOf} from "../kart/kart";
 import type {Coat} from "../horses/coat";
 import {Experience, HUD} from "./hud";
 import {Pint} from "../pub/pint";
 import {Levels, Stout} from "../pub/stout";
 
-// The moving pictures on the buttons for the go-kart, the horses and the rally
-// car: the real ones, going along with the dust flying up behind.
+// The moving pictures on the buttons for the go-kart, the horses, the rally car
+// and the bicycle: the real ones, going along with the dust flying up behind.
 //
 // Each is a small scene of its own, drawn to one side and then laid on the
 // screen right where its button is, so the button itself has nothing on it but
@@ -207,15 +208,9 @@ class Scene {
   }
 }
 
-/** The kart from the car park or one of the cars, driving; nothing that is done
- *  to it here is seen out there. */
-function drivingScene(
-  what: THREE.Object3D,
-  look: typeof PREVIEW.kart | typeof PREVIEW.rally,
-  kind: Ground,
-  wheels: {front: number; back: number},
-  shade: readonly [number, number],
-): Scene {
+/** A copy of something to be driven. Nothing that is done to it here is seen
+ *  out there. */
+function copyOf(what: THREE.Object3D): THREE.Object3D {
   const model = what.clone(true);
   // Not from where it is parked.
   model.position.set(0, 0, 0);
@@ -237,6 +232,18 @@ function drivingScene(
       o.material = made;
     }
   });
+  return model;
+}
+
+/** The kart from the car park or one of the cars, driving. */
+function drivingScene(
+  what: THREE.Object3D,
+  look: typeof PREVIEW.kart | typeof PREVIEW.rally,
+  kind: Ground,
+  wheels: {front: number; back: number},
+  shade: readonly [number, number],
+): Scene {
+  const model = copyOf(what);
   const holder = new THREE.Group();
   holder.add(model);
   const {speed} = look;
@@ -260,6 +267,42 @@ function drivingScene(
     }
     axle?.rotateX((-speed * dt) / wheels.back);
   });
+}
+
+/** One of the bicycles, going along with its pedals turning. */
+function cyclingScene(what: THREE.Object3D): Scene {
+  const look = PREVIEW.cycle;
+  const {speed} = look;
+  const {wheels, bike} = BIKES.spec;
+  const model = copyOf(what);
+  const {steering, upright, crank, pedals, wheelLeft, axle} = partsOf(model);
+  const holder = new THREE.Group();
+  holder.add(model);
+  const up = new THREE.Vector3(0, 1, 0);
+  const turned = new THREE.Quaternion();
+  const shade = [1.9, 0.7] as const;
+  return new Scene(
+    "road",
+    speed,
+    look.dust,
+    look,
+    shade,
+    holder,
+    (dt, time) => {
+      const bend = Math.cos(time * 1.7);
+      holder.rotation.y = -Math.PI / 2 + 0.07 * Math.sin(time * 1.7);
+      holder.position.z = 0.08 * Math.sin(time * 1.7 - 1);
+      // It leans the way it turns.
+      model.rotation.z = 0.07 * bend;
+      turned.setFromAxisAngle(up, 0.1 * bend);
+      steering.quaternion.copy(upright).multiply(turned);
+      wheelLeft.rotateX((-speed * dt) / wheels.front);
+      axle.rotateX((-speed * dt) / wheels.back);
+      const round = ((speed / wheels.back) * dt) / bike.gear;
+      crank?.rotateX(-round);
+      pedals.forEach(p => p.rotateX(round));
+    },
+  );
 }
 
 function horseScene(): Scene {
@@ -436,6 +479,11 @@ export class Previews {
     );
   }
 
+  /** And for the bicycle that is. */
+  cycle(model: THREE.Object3D): void {
+    this.add("cycle", cyclingScene(model));
+  }
+
   private add(id: Experience, scene: Card): void {
     const {renderer} = this;
     this.made.set(id, scene);
@@ -470,7 +518,16 @@ export class Previews {
       const sharp = Math.min(2, window.devicePixelRatio);
       target.setSize(offsetWidth * sharp, offsetHeight * sharp);
       camera.aspect = offsetWidth / offsetHeight;
-      camera.updateProjectionMatrix();
+      const {over, by} = PREVIEW.aside;
+      const aside = camera.aspect > over ? -by * offsetWidth : 0;
+      camera.setViewOffset(
+        offsetWidth,
+        offsetHeight,
+        aside,
+        0,
+        offsetWidth,
+        offsetHeight,
+      );
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);

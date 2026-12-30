@@ -15,6 +15,7 @@ import {
   ARRIVAL,
   BARRIER,
   BESIDE,
+  BIKES,
   BISCUIT,
   CLOUDS,
   DOGS,
@@ -1147,6 +1148,8 @@ async function build(
   setSpeeds();
   garage.all.forEach(one => (one.onBump = hard => sound.bump(hard)));
   const previews = new Previews(renderer, hud);
+  /** The bicycle that is on its button. */
+  const onButton = BIKES.all[PREVIEW.cycle.which];
   goTry = what => {
     // Wherever it is, and not if they are on it already.
     if (what === "kart" && !flyer.driven) {
@@ -1159,6 +1162,10 @@ async function build(
       const car = garage.all.find(k => k.car?.id === PREVIEW.rally.which)!;
       car.waitFor(BESIDE.waits);
       flyer.flyBeside(car, BESIDE.rally);
+    } else if (what === "cycle" && !flyer.driven) {
+      const bike = garage.all.find(k => k.bike === onButton)!;
+      bike.waitFor(BESIDE.waits);
+      flyer.flyBeside(bike, BESIDE.cycle);
     } else if (what === "pint" && !flyer.riding && !flyer.driven) {
       const {door, out} = samsBar;
       flyer.flyBeside(
@@ -1242,6 +1249,9 @@ async function build(
       .then(() => {
         if (one.looks && one.car?.id === PREVIEW.rally.which) {
           previews.rally(one.looks);
+        }
+        if (one.looks && one.bike === onButton) {
+          previews.cycle(one.looks);
         }
       })
       .catch(() => {});

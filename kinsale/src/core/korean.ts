@@ -55,6 +55,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Experiences: "체험",
   "Go-kart": "고카트",
   "Horse riding": "승마",
+  Cycling: "자전거",
   Rally: "랠리",
   Opens: "넓어짐",
   Bales: "건초 더미",

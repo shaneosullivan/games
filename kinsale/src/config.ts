@@ -12532,6 +12532,7 @@ export const EXPERIENCES = [
   {id: "kart", name: "Go-kart"},
   {id: "horse", name: "Horse riding"},
   {id: "rally", name: "Rally"},
+  {id: "cycle", name: "Cycling"},
   {id: "pint", name: "Pour a pint"},
 ] as const;
 
@@ -12565,6 +12566,10 @@ export const PREVIEW = {
   trails: 0.24,
   /** Seconds to come and to go. */
   fades: [0.18, 0.12] as const,
+  /** On a button this many times as wide as it is high, which is a phone held
+   *  sideways, it is this share of the width over to the right, or the name
+   *  would be right across it. */
+  aside: {over: 2.2, by: 0.24},
   /** Metres a second. Where the camera is, and what it looks at, with the way
    *  they are going to the right; and where the dust comes from, back from the
    *  middle and to each side, how many puffs a second, how big and what
@@ -12591,6 +12596,14 @@ export const PREVIEW = {
     at: [-0.5, 0.72, 0],
     dust: {from: [1.5, 0.8], each: 85, size: 2.3, colour: 0xf0dfbd},
   },
+  /** And which of BIKES.all. */
+  cycle: {
+    speed: 7,
+    which: 0,
+    from: [1.5, 0.95, 2.9],
+    at: [-0.12, 0.44, 0],
+    dust: {from: [0.55, 0.05], each: 9, size: 0.34, colour: 0xe0d3b8},
+  },
   /** Which pint, where the camera is, and seconds for it to settle and be a
    *  new one. */
   pint: {
@@ -12607,6 +12620,7 @@ export const BESIDE = {
   kart: 1.45,
   horse: 1.45,
   rally: 1.6,
+  cycle: 1.2,
   pint: 2,
   /** Which sides are tried, radians round from square on to it. */
   turns: [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2],

@@ -29,12 +29,21 @@ const PIN = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
 
 const CSS = `
 /* --home is the room that the way back to the other games takes up. */
-.k-hud { --home: 0px; position: absolute; inset: 0; pointer-events: none;
+/* --tall is as much of the screen as can be seen, and --each the most that one
+   of the things to do can have of it, with every one of them on it at once: what
+   is left under the heading, less the gaps between them and the edges. */
+.k-hud { --home: 0px; --tall: 100vh; --gap: 12px;
+  --over: calc(max(12px, env(safe-area-inset-top)) + 91px);
+  --each: calc((var(--tall) - var(--over) -
+    max(12px, env(safe-area-inset-bottom)) -
+    ${EXPERIENCES.length - 1} * var(--gap)) / ${EXPERIENCES.length});
+  position: absolute; inset: 0; pointer-events: none;
   font: 600 17px/1 system-ui, -apple-system, sans-serif; color: #fff; }
 .k-hud button { pointer-events: auto; font: inherit; color: inherit;
   border: 2px solid rgba(255,255,255,0.55); background: rgba(20,40,60,0.42);
   border-radius: 999px; padding: 12px 18px;
   -webkit-tap-highlight-color: transparent; touch-action: none; }
+@supports (height: 100dvh) { .k-hud { --tall: 100dvh; } }
 .k-hud.k-among { --home: 62px; }
 .k-home { position: absolute; display: grid; place-items: center;
   top: max(12px, env(safe-area-inset-top));
@@ -59,7 +68,7 @@ const CSS = `
 .k-places h2 { margin: 0 0 10px; font: inherit; font-size: 15px;
   text-shadow: 0 1px 4px rgba(0,20,40,0.75); }
 .k-doing { flex: none; width: 216px; }
-.k-tries { display: flex; flex-direction: column; gap: 12px; }
+.k-tries { display: flex; flex-direction: column; gap: var(--gap); }
 .k-going { flex: 0 1 372px; min-width: 0; }
 /* A list to push up and down, about as tall as what is beside it. It stops in
    the middle of a row and fades away, which is how anybody can tell that there
@@ -83,7 +92,8 @@ const CSS = `
 .k-hud .k-spots button { padding: 12px 8px; white-space: nowrap;
   touch-action: pan-y; }
 /* The picture is behind it, on the canvas: see ui/previews.ts. */
-.k-hud .k-tries button { position: relative; height: 136px; padding: 0;
+.k-hud .k-tries button { position: relative; height: min(136px, var(--each));
+  padding: 0;
   touch-action: pan-y;
   border-radius: ${HUD.round}px; background: none;
   box-shadow: 0 6px 20px rgba(0,20,40,0.3); }
@@ -94,7 +104,7 @@ const CSS = `
 @media (max-width: 560px) {
   .k-places { gap: 12px; }
   .k-doing { width: 136px; }
-  .k-hud .k-tries button { height: 108px; }
+  .k-hud .k-tries button { height: min(108px, var(--each)); }
   .k-tries span { left: 11px; bottom: 10px; font-size: 15px; }
   .k-hud .k-lucky { font-size: 14px; padding: 0 2px; }
   .k-spots { gap: 7px; max-height: 300px; }
@@ -114,18 +124,14 @@ const CSS = `
     opacity 140ms ease-out var(--wait, 0ms), visibility 0s; }
 /* Sideways there is no height to spare, but there is room beside the pin. */
 @media (max-height: 480px) {
+  .k-hud { --gap: 8px; --over: calc(max(12px, env(safe-area-inset-top)) + 29px); }
   .k-places { top: max(12px, env(safe-area-inset-top));
     padding-left: calc(max(12px, env(safe-area-inset-left)) + 62px +
       var(--home));
     /* And the thanks, the sound and the settings are at the other end. */
     padding-right: calc(max(12px, env(safe-area-inset-right)) + 192px); }
   .k-doing { width: 150px; }
-  .k-tries { gap: 8px; }
-  /* All of them, however short the screen is: what is left under the heading,
-     less the gaps between them and the edges. */
-  .k-hud .k-tries button { height: min(104px, calc((100vh - 49px -
-    max(12px, env(safe-area-inset-top)) - ${EXPERIENCES.length - 1} * 8px) /
-    ${EXPERIENCES.length})); }
+  .k-hud .k-tries button { height: min(104px, var(--each)); }
   .k-tries span { bottom: 9px; font-size: 16px; }
   .k-going { flex-basis: 460px; }
   .k-spots { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
