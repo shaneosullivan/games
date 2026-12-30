@@ -422,6 +422,11 @@ A choice in the settings, off to begin with (`gravity` in `core/flyCamera.ts`,
 `CLIMB` in `config.ts`). With it nobody flies. The up button jumps, they fall off
 what they walk off, and let go of the stick on a steep roof they slide down it.
 
+- **They slide down banks too** (`CLIMB.slip.ground`): a steep one by itself
+  when the stick is let go of, and one not so steep with down held. It has to be
+  a big slope either way. The streets and the small bumps are not, as the town
+  is on a hill and there would be no standing still. Down anywhere else is still
+  to kneel for the hero's jump.
 - **Pushed straight up against something they climb it**: anything in `solids`,
   garden walls too high to jump, and whatever `stems` knows the top of. A new
   lamp post or mast can be climbed once it is added there with its height.

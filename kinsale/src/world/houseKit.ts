@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {MeshBuilder, Paint, rng, vary} from "../render/builder";
 import {LAYER} from "../render/surfaces";
 import type {SignSpot} from "./buildings";
+import {chimneys} from "./chimneys";
 import {Face, Frame, glaze} from "./frame";
 import {Sash, sash, slab, wallBetween} from "./openings";
 import {trail} from "./outside";
@@ -268,6 +269,8 @@ export function houseKit(lie: (x: number, z: number) => number, seed: number) {
     clay: THREE.Color = flat(0xb5643c),
   ): void => {
     const [w, l, h] = size;
+    const middle = f.at(u, d, y);
+    chimneys.add(middle.x, middle.z, l, w, middle.y);
     f.box(u, d, y - 0.7, w, l, h + 0.7, skin);
     f.box(u, d, y + h, w + 0.14, l + 0.14, 0.12, skin);
     for (let k = 0; k < pots; k++) {

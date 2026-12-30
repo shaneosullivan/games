@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {chimneys} from "./chimneys";
 import {PALETTE, TRIM} from "../config";
 import {MeshBuilder, Paint} from "../render/builder";
 import {LAYER} from "../render/surfaces";
@@ -107,8 +108,6 @@ export const RIDGE: ReadonlyArray<readonly [number, number]> = [
 const POT = new THREE.Color(PALETTE.pot);
 const POT_DARK = new THREE.Color(0x1b1512);
 
-/** A chimney: the stack, the courses that step out at its head, a skim of
- *  mortar on top, and a pot for every hearth. */
 /** How many sides a chimney pot is given. They were a tenth of all the
  *  corners in the town. */
 let potSides = 8;
@@ -116,6 +115,11 @@ export function potsWith(sides: number): void {
   potSides = sides;
 }
 
+/** How far down into the ridge a chimney is stood, metres. */
+export const SUNK = 0.55;
+
+/** A chimney: the stack, the courses that step out at its head, a skim of
+ *  mortar on top, and a pot for every hearth. */
 export function chimney(
   b: MeshBuilder,
   x: number,
@@ -129,6 +133,7 @@ export function chimney(
   color: THREE.Color,
   random: () => number,
 ): void {
+  chimneys.add(x, z, length, width, y + SUNK);
   b.box(x, y, z, ux, uz, length, width, height, color);
   const band = color.clone().multiplyScalar(0.9);
   b.box(x, y + height - 0.26, z, ux, uz, length + 0.1, width + 0.1, 0.12, band);

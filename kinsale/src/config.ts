@@ -4881,6 +4881,22 @@ export const MULTOSE = {
     ] as ReadonlyArray<readonly [number, number]>,
     rowEvery: 2.7,
     along: 1.45,
+    /** The one with a name to read, and somebody has brought it flowers: where
+     *  it is, half its width and its height; how wide the name is on it and
+     *  how high up; and the flowers. It stands by itself at the front of the
+     *  newer ground, so that it can be found. */
+    named: {
+      name: "Marvin",
+      at: [-208, 19] as const,
+      wide: 0.46,
+      tall: 1.2,
+      stone: 0xb9b6ac,
+      letters: {wide: 0.78, tall: 0.3, up: 0.74},
+      room: 1.3,
+      flowers: [0xf2f0ea, 0xe8628f, 0xf0d24a, 0xd8264f],
+      paper: 0xe9d9b8,
+      ribbon: 0xc23a5e,
+    },
   },
 };
 
@@ -6841,6 +6857,33 @@ export const CLIMB = {
     rubs: 0.35,
     stops: 14,
     steer: 6,
+    /** But not off a chimney: which is anywhere this near to one, metres,
+     *  with their feet more than so much over the top of the roof. */
+    chimney: {round: 0.75, over: 0.12},
+    /** And the ground, which is felt for this far each way, metres, and which
+     *  they can run up as ever. Let go of on any as steep as `from` they
+     *  slide; with down held it need only be as steep as `held`, which is
+     *  still a proper bank, steeper than nearly every street. Either way it
+     *  has to go down `deep` in the next `long` metres: a bump or the last bit
+     *  of a slope is nothing to slide down. Once going they go on until it is
+     *  less than `keeps`. Let go of again they are slowed by `drags`, and on
+     *  the flat at the bottom by `stops`. */
+    ground: {
+      feel: 1.2,
+      from: 0.45,
+      held: 0.2,
+      deep: 1,
+      long: 5,
+      keeps: 0.1,
+      drags: 1.2,
+      stops: 5,
+    },
+    /** How high their hips are, sat down, metres, before they lean back:
+     *  which lifts them a little. */
+    seat: 0.05,
+    /** Going faster than this, metres a second, the camera comes round behind
+     *  them, this quickly, to see where they are going. */
+    follows: {over: 2, rate: 1.3},
   },
   /** Sent to a place, they are put down on the ground this far from it,
    *  metres: the nearest and the furthest there is a look. */

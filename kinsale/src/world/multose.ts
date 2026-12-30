@@ -5,7 +5,9 @@ import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {Face, Frame, arched, bar, glaze, outline} from "./frame";
 import {Hole, thickWall} from "./masonry";
+import {bunch} from "./outside";
 import {railing, wallAlong} from "./planting";
+import {placard} from "./signs";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {BUSH, Plant} from "./trees";
@@ -100,8 +102,10 @@ export function buildMultose(streets: Streets): THREE.Group {
   b.bare(0.6);
   church(b, streets);
   boundary(b, streets);
-  graves(b, streets);
-  return b.tiles(townMaterial());
+  const name = graves(b, streets);
+  const group = b.tiles(townMaterial());
+  group.add(name);
+  return group;
 }
 
 function church(b: MeshBuilder, streets: Streets): void {
@@ -986,8 +990,60 @@ function boundary(b: MeshBuilder, streets: Streets): void {
   }
 }
 
-/** Every tomb and headstone. */
-function graves(b: MeshBuilder, streets: Streets): void {
+/** A name cut into a stone: dark, with the light on the lower edge of it. */
+const carved =
+  (name: string) =>
+  (ctx: CanvasRenderingContext2D, w: number, h: number): void => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `bold ${h * 0.66}px Georgia, "Times New Roman", serif`;
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.fillText(name, w / 2 + 2, h / 2 + 3, w * 0.96);
+    ctx.fillStyle = "#26241f";
+    ctx.fillText(name, w / 2, h / 2, w * 0.96);
+  };
+
+/** A bunch of flowers in paper, leaning on a stone behind it. `tip` is where
+ *  the stalks are and `mouth` the middle of the flowers. */
+function bouquet(
+  b: MeshBuilder,
+  tip: THREE.Vector3,
+  mouth: THREE.Vector3,
+): void {
+  const {flowers, paper, ribbon} = MULTOSE.graves.named;
+  const way = mouth.clone().sub(tip).normalize();
+  const side = new THREE.Vector3(0, 0, 1).cross(way).normalize();
+  const over = way.clone().cross(side);
+  const wrap = new THREE.Color(paper);
+  const ring = (k: number, along: number, r: number): THREE.Vector3 => {
+    const a = (k / 10) * Math.PI * 2;
+    return tip
+      .clone()
+      .lerp(mouth, along)
+      .addScaledVector(side, Math.cos(a) * r)
+      .addScaledVector(over, Math.sin(a) * r);
+  };
+  for (let k = 0; k < 10; k++) {
+    const n = ring(k + 0.5, 0, 1).sub(tip);
+    const back = n.clone().negate();
+    const [p, q] = [ring(k, 0, 0.035), ring(k + 1, 0, 0.035)];
+    const [r, s] = [ring(k + 1, 0.9, 0.15), ring(k, 0.9, 0.15)];
+    b.quad(p, q, r, s, n, wrap);
+    b.quad(q, p, s, r, back, wrap);
+  }
+  // Tied round where they are held.
+  pipe(b, ring(0, 0.24, 0), ring(0, 0.34, 0), 0.078, new THREE.Color(ribbon));
+  const random = rng(77);
+  for (let k = 0; k < 8; k++) {
+    const at = ring(k * 1.43, 1, k === 7 ? 0 : 0.09);
+    const kinds = [flowers[k % flowers.length]];
+    bunch(b, at, [0.08, 0.08, 0.08], random, 0.85, kinds);
+  }
+}
+
+/** Every tomb and headstone; and the letters on the one that has a name. */
+function graves(b: MeshBuilder, streets: Streets): THREE.Mesh {
   const M = MULTOSE;
   const random = rng(1558);
   const lie = (x: number, z: number): number => streets.top(x, z);
@@ -1264,6 +1320,32 @@ function graves(b: MeshBuilder, streets: Streets): void {
     );
     placed.push([x, z, 1.5]);
   }
+  // It stands up straight, and is looked after.
+  const named = M.graves.named;
+  const [nx, nz] = named.at;
+  const ny = lie(nx, nz);
+  {
+    const {wide, tall} = named;
+    const stone = new Paint(named.stone, LAYER.concrete);
+    slab(nx, ny, nz, 0, 0, cut(0, wide, tall), 0.14, stone);
+    b.box(nx, ny - 0.2, nz, 0, 1, wide * 2 + 0.25, 0.36, 0.32, stone);
+    bouquet(
+      b,
+      new THREE.Vector3(nx + 0.66, lie(nx + 0.66, nz + 0.12) + 0.05, nz + 0.12),
+      new THREE.Vector3(nx + 0.24, ny + 0.36, nz - 0.02),
+    );
+    placed.push([nx, nz, named.room]);
+  }
+  const {letters} = named;
+  const name = placard(
+    new THREE.Vector3(nx + 0.076, ny + letters.up, nz),
+    {x: 1, z: 0},
+    letters.wide,
+    letters.tall,
+    [512, 196],
+    carved(named.name),
+    {roughness: 0.8, transparent: true, depthWrite: false},
+  );
   // Railings round a plinth with an urn on it, beyond the yew.
   {
     const [x, z] = M.graves.railed;
@@ -1401,4 +1483,5 @@ function graves(b: MeshBuilder, streets: Streets): void {
       placed.push([px, pz, 0.45]);
     }
   }
+  return name;
 }

@@ -21,6 +21,7 @@ import {
   GUTTER,
   RIDGE,
   aerial,
+  SUNK,
   chimney,
   dish,
   drum,
@@ -2266,13 +2267,13 @@ export async function buildBuildings(
           chimney(
             b,
             x,
-            top - 0.55,
+            top - SUNK,
             z,
             vx,
             vz,
             town > 0.3 ? 1.25 + seed * 0.6 : 0.85,
             0.55,
-            tall + 0.55,
+            tall + SUNK,
             seed < 0.14
               ? STACK_BRICK
               : seed < 0.75
