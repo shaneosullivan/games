@@ -547,8 +547,9 @@ export const FLY = {
   maxSpeed: 260,
   /** Metres a second straight up or down, scaled the same way. */
   climb: 9,
-  /** Radians a pixel of drag. */
+  /** Radians a pixel of drag; and the furthest down and up that they look. */
   look: 0.0042,
+  nod: [-1.45, 1.2] as const,
   /** Dragging with Shift held goes over the ground as if it were seen at no
    *  flatter a slant than this (the sine of it), or from low down one flick
    *  of the mouse would cross the harbour. */

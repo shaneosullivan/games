@@ -2368,39 +2368,53 @@ export class FlyCamera {
       x,
       z,
       yaw: this.yaw,
+      flies,
       y: flies ? y : this.doing.feet.y,
-      pitch: flies ? this.pitch : null,
+      pitch: this.pitch,
+      zoom: this.zoomed * (this.reads ? READS.near : 1),
+      unseen: this.bare,
     };
   }
 
-  /** To where a link says: in the air if it was made there, unless there is
-   *  gravity, and otherwise on their feet. */
-  goBack({x: wantX, y, z: wantZ, yaw, pitch}: Whereabouts): void {
+  /** To where a link says, to see just what was seen from there: in the air if
+   *  it was made there, unless there is gravity, and otherwise on their feet. */
+  goBack(to: Whereabouts): void {
     const {x0, z0, x1, z1} = this.within(BARRIER.short + 0.5);
-    const x = THREE.MathUtils.clamp(wantX, x0, x1);
-    const z = THREE.MathUtils.clamp(wantZ, z0, z1);
-    if (y !== null && pitch !== null && !this.gravity) {
+    const x = THREE.MathUtils.clamp(to.x, x0, x1);
+    const z = THREE.MathUtils.clamp(to.z, z0, z1);
+    const {y, yaw, flies} = to;
+    if (y !== null && flies && !this.gravity) {
       this.standAt(x, z, yaw);
       this.standing = this.grounded = false;
-      this.pitch = pitch;
       this.position.y = Math.max(y, this.surfaceAt(x, z) + FLY.eyeHeight);
       this.glider.settle(this.position, this.radius());
       this.was.copy(this.position);
       this.from.copy(this.position);
       this.eased = this.position.y;
-      return;
-    }
-    const high = pitch === null ? y : null;
-    const ground = this.groundAt(x, z);
-    if (high === null && !this.walk(x, z, ground)) {
-      // Only roughly where, and that is in a house or in the sea.
-      const spot = this.footNear([x, 0, z + 1], [x, ground, z]);
+    } else {
+      const high = flies ? null : y;
+      const ground = this.groundAt(x, z);
+      // Only roughly where, and that may be in a house or in the sea.
+      const spot =
+        high === null && !this.walk(x, z, ground)
+          ? this.footNear([x, 0, z + 1], [x, ground, z])
+          : null;
       if (spot) {
         this.putAt(spot, yaw);
-        return;
+      } else {
+        this.standAt(x, z, yaw, high === null ? undefined : high + 0.2);
       }
     }
-    this.standAt(x, z, yaw, high === null ? undefined : high + 0.2);
+    if (to.pitch !== null) {
+      this.pitch = THREE.MathUtils.clamp(to.pitch, ...FLY.nod);
+    }
+    if (to.zoom !== null) {
+      const [near, far] = FLY.zoom;
+      this.zoomed = THREE.MathUtils.clamp(to.zoom, near * READS.near, far);
+      this.zooming = this.zoomed;
+      this.reads = false;
+      this.drawn = 0;
+    }
   }
 
   /** Puts whatever they are driving or riding somewhere, with them still on
@@ -3005,8 +3019,7 @@ export class FlyCamera {
     this.yaw += (e.clientX - finger.x) * FLY.look;
     this.pitch = THREE.MathUtils.clamp(
       this.pitch + down * (e.clientY - finger.y) * FLY.look,
-      -1.45,
-      1.2,
+      ...FLY.nod,
     );
     finger.x = e.clientX;
     finger.y = e.clientY;
