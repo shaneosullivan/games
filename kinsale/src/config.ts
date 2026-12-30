@@ -1367,6 +1367,7 @@ export const STREETS = {
       wide: 2.1,
       brick: true,
       yellow: true,
+      snug: true,
     },
     // By the river to the bridge: on the side of the water, and nothing under
     // the rocks. The hill goes up from the edge of the road.
@@ -5221,8 +5222,7 @@ export const NEW_ROAD = {
      *  go: the road falls away along it. */
     floor: 0.14,
     deep: 6,
-    /** The red part is a little in front of the rest: right on the line, the
-     *  hill it is dug into came through it. */
+    /** The red part is this much in front of the rest. */
     proud: 0.18,
     /** How far along that wall each part of it ends: the white corner, plain
      *  grey, grey panels, and red to the end. And how high they are. */
