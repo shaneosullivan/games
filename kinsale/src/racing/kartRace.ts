@@ -249,15 +249,15 @@ export class KartRace {
     }
     this.lost = this.wrong > RACING.wrong;
     // Off it altogether, or held by something with a foot down: back on.
-    const room = track.roomAt(i, mark.on, mark.off > 0 ? 0 : 1);
+    const {far, hand} = track.spare(mark);
     const {off, tries} = RACING.rescue;
     const {turn} = RACING.glance;
     const near = RACING.glance.near + kart.spec.bumpers.wide;
-    if (room - Math.abs(mark.off) < near) {
+    if (far < near) {
       const way = Math.atan2(-track.dx[i], -track.dz[i]) - body.yaw;
       const round = Math.atan2(Math.sin(way), Math.cos(way));
       // Pointing back the way they came, they are turning round.
-      if (round * mark.off < 0 && Math.abs(round) < 1.7) {
+      if (round * hand < 0 && Math.abs(round) < 1.7) {
         body.yaw += round * (1 - Math.exp(-turn * dt));
       }
     }
@@ -267,8 +267,9 @@ export class KartRace {
     } else if (body.gas !== 0 || body.braking > 0) {
       this.stuck += dt;
     }
-    if (Math.abs(mark.off) > room + off || this.stuck > tries) {
-      this.putAt(me.gone, 0);
+    if (-far > off || this.stuck > tries) {
+      // The middle of what road there is.
+      this.putAt(me.gone, (track.room[0][i] - track.room[1][i]) / 2);
       this.wrong = 0;
     }
     if (me.gone >= track.long) {

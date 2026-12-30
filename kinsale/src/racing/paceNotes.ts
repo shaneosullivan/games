@@ -20,6 +20,8 @@ import type {Track} from "./track";
 export const PHRASES = {
   ...turns("left"),
   ...turns("right"),
+  "left-bales": "bales, go left",
+  "right-bales": "bales, go right",
   long: "long",
   "tightens-1": "tightens, one",
   "tightens-2": "tightens, two",
@@ -66,7 +68,7 @@ function turns<S extends Side>(side: S): Record<`${S}-${Kind}`, string> {
 
 export interface Corner {
   side: Side;
-  kind: Kind;
+  kind: Kind | "bales";
   /** Where it starts and ends, metres from the line. */
   from: number;
   to: number;
@@ -196,7 +198,34 @@ export function cornersOf(track: Track, streets: Streets): Array<Corner> {
     }
     out.push(corner);
   }
-  return out;
+  return withBales(track, out);
+}
+
+/** A row of bales is one thing to be told of, and which side to go of the first.
+ *  Any bend beside them that is hardly one is not worth the breath. */
+function withBales(track: Track, corners: Array<Corner>): Array<Corner> {
+  const rows: Array<Corner> = [];
+  for (const {s, side, first} of track.bales) {
+    if (first) {
+      rows.push({
+        side: side === 0 ? "right" : "left",
+        kind: "bales",
+        from: s - 6,
+        to: s + 6,
+        radius: N.bales,
+        angle: 0,
+        ...{long: false, then: null, crest: false},
+      });
+    } else {
+      rows[rows.length - 1].to = s + 6;
+    }
+  }
+  return [
+    ...rows,
+    ...corners.filter(
+      c => c.kind !== 6 || rows.every(r => c.to < r.from || c.from > r.to),
+    ),
+  ].sort((a, b) => a.from - b.from);
 }
 
 /** Where the road goes over the top of something, so that there is no seeing
