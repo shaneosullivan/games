@@ -256,6 +256,7 @@ src/
   world/stems.ts     tree trunks, posts and bushes, for going round
   world/lowWalls.ts  garden walls, fences and hedges, for jumping over
   world/forceField.ts  the edge of the map: a wall of light seen from close to
+  world/ruined.ts    what is left of Ringrone Castle and its church
   world/ringrone.ts  the double gate into the stables at Ringrone
   world/stables.ts   the stables: rooms with hay in, and doors that swing
   world/creekHead.ts the slip at the top of the creek, and the signs beside

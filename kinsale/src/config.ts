@@ -1794,6 +1794,187 @@ export const STABLES = {
   swing: {spring: 13, drag: 1.5, most: 1.75},
 };
 
+/** A way through a wall: which wall and how far along; how wide, and from how
+ *  high to how high; how much wider it is on the inside; and whether it is to
+ *  be walked in by. */
+interface RuinedHole {
+  side: number;
+  at: number;
+  wide: number;
+  from: number;
+  to: number;
+  splay?: number;
+  door?: boolean;
+}
+
+type Along = ReadonlyArray<readonly [number, number]>;
+interface RuinedPlan {
+  name: string;
+  middle: readonly [number, number];
+  along: readonly [number, number];
+  size: readonly [number, number];
+  floor: number;
+  thick: number;
+  seed: number;
+  tops: readonly [Along, Along, Along, Along];
+  holes: ReadonlyArray<RuinedHole>;
+  vaults: ReadonlyArray<{
+    from: number;
+    spring: number;
+    crown: number;
+    floor: number;
+  }>;
+  /** How many loose stones and how far out they rolled; and the big lumps:
+   *  where, and how long, wide and tall. */
+  fallen: {
+    stones: number;
+    reach: number;
+    lumps: ReadonlyArray<readonly [number, number, number, number, number]>;
+  };
+}
+
+/** The castle and the church above the stables: world/ruined.ts. */
+export const RUINED = {
+  /** How big the blocks are that they are made of, along and across, and up;
+   *  and how much of the edge has been worn off everything, 0 to 1. */
+  block: 0.45,
+  course: 0.4,
+  worn: 0.42,
+  /** How rough the faces of the walls are: less is more stones gone. */
+  lost: 0.8,
+  stone: 0x948d7e,
+  moss: 0x71803f,
+  ivy: 0x3f5f2a,
+  /** Each: which way its length runs; how high above the sea its floor was;
+   *  how high each wall still stands, at so far along it, the long side away
+   *  from the stables first and then on round; the ways through; and any vaults,
+   *  each from so far along to the far end. */
+  all: [
+    {
+      name: "Ringrone Castle",
+      middle: [-327, 1763.2],
+      along: [0.496, 0.868],
+      size: [10.8, 9],
+      floor: 25,
+      thick: 1.8,
+      seed: 41,
+      tops: [
+        [
+          [0, 4.2],
+          [2.6, 3.4],
+          [3.6, -1.2],
+          [5.4, -0.6],
+          [6.4, 3.6],
+          [8.2, 6.2],
+          [9.2, 10],
+          [10.8, 12],
+        ],
+        [
+          [0, 12],
+          [2, 12.8],
+          [4.5, 12.2],
+          [7, 14.6],
+          [9, 15.2],
+        ],
+        [
+          [0, 6.6],
+          [1.8, 5.2],
+          [3.4, 3.2],
+          [5, 5],
+          [6, 9.4],
+          [7.2, 13],
+          [8.4, 14.4],
+          [10.8, 15.2],
+        ],
+        [
+          [0, 4.2],
+          [2.4, 2],
+          [4.5, 1.6],
+          [6.6, 3.8],
+          [9, 6.6],
+        ],
+      ],
+      holes: [
+        {side: 3, at: 4.5, wide: 1.6, from: -9, to: 0.6, door: true},
+        {side: 0, at: 4.5, wide: 1.8, from: -9, to: 9, door: true},
+        {side: 1, at: 4.5, wide: 0.5, from: 2.2, to: 3.8, splay: 0.5},
+        {side: 1, at: 4.5, wide: 0.9, from: 6.6, to: 8.8, splay: 0.45},
+        {side: 1, at: 5.2, wide: 0.9, from: 12.6, to: 20, splay: 0.3},
+        {side: 2, at: 7.9, wide: 0.5, from: 2.4, to: 3.8, splay: 0.4},
+        {side: 2, at: 7.7, wide: 0.9, from: 6.8, to: 8.8, splay: 0.4},
+        {side: 0, at: 8.4, wide: 0.5, from: 1.8, to: 3.2, splay: 0.4},
+      ],
+      vaults: [
+        {from: 6.6, spring: 2.6, crown: 4.7, floor: 5.4},
+        {from: 8.3, spring: 9, crown: 10.8, floor: 11.5},
+      ],
+      fallen: {
+        stones: 190,
+        reach: 6.5,
+        lumps: [
+          [4.4, -3.4, 2.6, 1.6, 1.4],
+          [-2.6, 2.4, 1.9, 1.4, 1.2],
+          [3.6, 11.6, 2.2, 1.3, 1.1],
+          [4.6, 4.6, 1.7, 1.2, 1],
+          [-3.4, 7.6, 1.3, 1.1, 0.9],
+        ],
+      },
+    },
+    {
+      name: "Ringrone Church",
+      middle: [-266.5, 1805.1],
+      along: [0.967, -0.254],
+      size: [16.65, 8.1],
+      floor: 34.4,
+      thick: 0.9,
+      seed: 77,
+      tops: [
+        [
+          [0, 2.4],
+          [3, 1.4],
+          [6, 2.2],
+          [9.5, 0.2],
+          [12.5, 1.6],
+          [16.65, 3.4],
+        ],
+        [
+          [0, 3.4],
+          [4.05, 7.4],
+          [6.4, 4.6],
+          [8.1, 3.2],
+        ],
+        [
+          [0, 1.8],
+          [4, 2.6],
+          [7, 0.4],
+          [11, 2.2],
+          [16.65, 3.2],
+        ],
+        [
+          [0, 2.4],
+          [3, 3],
+          [5, 1.2],
+          [8.1, 1.8],
+        ],
+      ],
+      holes: [
+        {side: 1, at: 4.05, wide: 1.2, from: 1.5, to: 5, splay: 0.3},
+        {side: 0, at: 4.6, wide: 1.2, from: -9, to: 2, door: true},
+        {side: 2, at: 12.6, wide: 0.6, from: 1, to: 2.4, splay: 0.3},
+      ],
+      vaults: [],
+      fallen: {
+        stones: 130,
+        reach: 4,
+        lumps: [
+          [10, -1.8, 1.5, 1, 0.8],
+          [7.4, 9.6, 1.3, 0.9, 0.8],
+        ],
+      },
+    },
+  ] as ReadonlyArray<RuinedPlan>,
+};
+
 export const RINGRONE = {
   gate: [
     [-499, 1934],
