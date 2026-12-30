@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {PEEP, PEEP_PARS, peepUniforms} from "./peephole";
 import {COVER_GLSL, QUAKE_GLSL, air, figure, quake} from "./air";
 import {LAYER, Surfaces} from "./surfaces";
 import {CLOUDS, LIGHT, PERSON, TREMOR} from "../config";
@@ -91,6 +92,9 @@ if (quakeAt.w > 0.0) {
 `;
 
 export interface Dressing {
+  /** The ground, or laid on it: never to have a hole in it. See
+   *  render/peephole.ts. */
+  whole?: boolean;
   uniforms?: Record<string, THREE.IUniform>;
   vertexPars?: string;
   /** After the corner's position is known in its own space: `transformed`. */
@@ -117,6 +121,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
   d: Dressing = {},
 ): M {
   material.defines = {...material.defines, TOWN_AIR: ""};
+  material.userData.cut = !d.whole;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       sunDir: air.sunDir,
@@ -128,6 +133,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
       figureDark: figure.dark,
       quakeAt: quake.at,
       quakeLean: quake.lean,
+      ...peepUniforms,
       ...d.uniforms,
     });
     shader.vertexShader = shader.vertexShader
@@ -162,6 +168,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
       uniform float figureDark;
       ${COVER_GLSL}
       ${QUAKE_GLSL}
+      ${PEEP_PARS}
       ${d.fragmentPars ?? ""}`,
     );
     const after = (chunk: string, code: string | undefined): void => {
@@ -169,6 +176,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
         f = f.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`);
       }
     };
+    after("clipping_planes_fragment", PEEP);
     after("color_fragment", d.colour);
     after("roughnessmap_fragment", d.rough);
     after("normal_fragment_maps", `${d.bend ?? ""}\n${RIPPLE}`);
@@ -226,6 +234,25 @@ vec3 tilt(vec3 n, vec2 lean, vec2 uv, vec3 eye) {
 export const BAND = 64;
 
 let town: THREE.MeshStandardMaterial | null = null;
+let painted: THREE.MeshStandardMaterial | null = null;
+
+/** The same, for what is painted on a street. The street is drawn a little
+ *  nearer than it is, and the more so the flatter it is seen, which further
+ *  off than a few steps is more than the thickness of any paint: so the paint
+ *  is drawn nearer still. */
+export function townPaint(): THREE.MeshStandardMaterial {
+  if (!painted) {
+    const from = townMaterial();
+    painted = from.clone();
+    painted.onBeforeCompile = from.onBeforeCompile;
+    painted.customProgramCacheKey = from.customProgramCacheKey;
+    painted.userData.cut = false;
+    painted.polygonOffset = true;
+    painted.polygonOffsetFactor = -2;
+    painted.polygonOffsetUnits = -4;
+  }
+  return painted;
+}
 
 /**
  * The one material every built thing is drawn with: walls, roofs, windows,

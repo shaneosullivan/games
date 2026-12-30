@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {ROADS, STREET} from "../config";
 import {MeshBuilder, UP, sendPicture} from "../render/builder";
-import {dress, townMaterial} from "../render/lit";
+import {dress, townMaterial, townPaint} from "../render/lit";
 import {MapData, heightAt} from "./mapData";
 import {stems} from "./stems";
 import {Streets} from "./streets";
@@ -287,7 +287,7 @@ export function buildStreet(map: MapData, streets: Streets): THREE.Group {
     }
   }
 
-  const painted = paint.tiles(townMaterial());
+  const painted = paint.tiles(townPaint());
   const posts = metal.tiles(townMaterial());
   const signs = new THREE.Mesh(
     plates.geometry(),

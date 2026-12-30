@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import {DROP_WALLS, FARM_GATE, GREEN, ROAD_WALLS, ROADSIDE} from "../config";
 import {breathe} from "../core/breathe";
 import {MeshBuilder, Paint, rng} from "../render/builder";
@@ -40,6 +41,8 @@ export interface RoadWall {
   cover?: number;
   /** Iron railings on top, this tall. */
   rail?: number;
+  /** A door of boards, shut, and how big it is. */
+  door?: {at: Pair; wide: number; tall: number; color: number};
 }
 
 /** A stretch of wall with nothing breaking it, and which wall it is of. */
@@ -213,6 +216,75 @@ export function openRoad(pts: ReadonlyArray<Pair>): boolean {
   );
 }
 
+/** Stands a door in a wall, and gives back what is left of it to each side. */
+function hangDoor(
+  b: MeshBuilder,
+  wall: RoadWall,
+  line: Array<[number, number]>,
+  lie: (x: number, z: number) => number,
+): Array<Array<[number, number]>> {
+  const W = ROAD_WALLS;
+  const {door} = wall;
+  const along = door ? nearest(line, door.at) : null;
+  if (!door || !along || along.d > 1) {
+    return [line];
+  }
+  const f = W.faces[wall.face];
+  const {x, z, dx, dz} = spotAt(line, along.s);
+  const half = door.wide / 2 + W.jamb;
+  const edge = (way: number): [number, number] => [
+    x + dx * half * way,
+    z + dz * half * way,
+  ];
+  // The ends are square to the door, or it would not fill the hole.
+  const before: Array<[number, number]> = [];
+  const after: Array<[number, number]> = [];
+  for (const p of line) {
+    const s = nearest(line, p).s - along.s;
+    if (s < -half - 0.1) {
+      before.push(p);
+    } else if (s > half + 0.1) {
+      after.push(p);
+    }
+  }
+  const y = lie(x, z);
+  const frame = new Paint(W.frame, LAYER.plain);
+  // What it stands on, down to the garden.
+  wallAlong(
+    b,
+    [edge(-1), edge(1)],
+    () => y,
+    0.04,
+    f.thick,
+    new Paint(f.color, f.layer),
+    null,
+    DROP_WALLS.deep,
+  );
+  // Upright boards, one a little proud of the next and a little darker.
+  const count = Math.round(door.wide / W.board);
+  const wide = door.wide / count;
+  for (let k = 0; k < count; k++) {
+    const off = (k + 0.5) * wide - door.wide / 2;
+    const [px, pz] = [x + dx * off, z + dz * off];
+    const shade = new THREE.Color(door.color).multiplyScalar(k % 2 ? 0.86 : 1);
+    const thick = k % 2 ? 0.05 : 0.07;
+    const board = new Paint(shade.getHex(), LAYER.plain);
+    b.box(px, y + 0.04, pz, dx, dz, wide, thick, door.tall - 0.04, board);
+  }
+  for (const way of [-1, 1]) {
+    const out = (door.wide / 2 + W.jamb / 2) * way;
+    const [px, pz] = [x + dx * out, z + dz * out];
+    b.box(px, y, pz, dx, dz, W.jamb, f.thick + 0.04, door.tall, frame);
+  }
+  b.box(x, y + door.tall, z, dx, dz, half * 2, f.thick + 0.04, 0.08, frame);
+  const [[ax, az], [bx, bz]] = [edge(-1), edge(1)];
+  lowWalls.add(ax, az, bx, bz, y + door.tall + 0.08);
+  return [
+    [...before, edge(-1)],
+    [edge(1), ...after],
+  ];
+}
+
 /** Builds them, and hands back whatever is growing over them. */
 export async function drawRoadWalls(
   map: MapData,
@@ -237,10 +309,10 @@ export async function drawRoadWalls(
     }
     return y;
   };
-  for (const {wall, line} of runs) {
-    if (!wall) {
-      continue;
-    }
+  const parts = runs.flatMap(({wall, line}) =>
+    wall ? hangDoor(b, wall, line, lie).map(part => ({wall, line: part})) : [],
+  );
+  for (const {wall, line} of parts) {
     await breathe();
     const f = W.faces[wall.face];
     wallAlong(

@@ -1,0 +1,65 @@
+[
+  {
+    "id": 544887688,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View Oct 2025 and photographs from the air: business park off Farm Lane: white shed with blue edges. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 9953002,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View Oct 2025 and photographs from the air: business park off Farm Lane: white shed behind it. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 772563289,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View Oct 2025 and photographs from the air: business park off Farm Lane: store in the corner of the yard. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 544887675,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View Oct 2025 and photographs from the air: business park off Farm Lane: cream and brick. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 544887677,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View Oct 2025 and photographs from the air: business park off Farm Lane: cream shed. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 544887676,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View Oct 2025 and photographs from the air: business park off Farm Lane: Bandon Co-op. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 544887674,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View Oct 2025 and photographs from the air: business park off Farm Lane: cream shed and two grey spans. Built in src/world/steelUnits.ts."
+  }
+]

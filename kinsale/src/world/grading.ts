@@ -1,4 +1,4 @@
-import {ROADS, TERRACE} from "../config";
+import {EASTERN_ROAD, ROADS, STEEL_UNITS, TERRACE} from "../config";
 import {BUILDING_KINDS, Grid, MapData, heightAt} from "./mapData";
 import {doorPaths} from "./paths";
 import {ringDistance} from "./ring";
@@ -248,6 +248,57 @@ export function dryUnder(map: MapData, smooth: Grid): void {
         if (d < g.cell * 1.45 && g.h[k] < y) {
           g.h[k] = y;
         }
+      }
+    }
+  }
+}
+
+/** Lays a level place for the drive off the Eastern Road, and the gardens on
+ *  either side of it. Ten steps from it is the Lower Road, ten metres further
+ *  down, and the survey has only the one slope between them. */
+export function levelDrive(map: MapData, smooth: Grid): void {
+  const {drive, flat, ease} = EASTERN_ROAD;
+  for (const g of [map.ground, smooth]) {
+    for (let k = 0; k < g.h.length; k++) {
+      const x = g.x0 + (k % g.width) * g.cell;
+      const z = g.z0 + Math.floor(k / g.width) * g.cell;
+      let near = Infinity;
+      let y = 0;
+      for (let n = 0; n + 1 < drive.length; n++) {
+        const [ax, az, ay] = drive[n];
+        const [bx, bz, by] = drive[n + 1];
+        const dx = bx - ax;
+        const dz = bz - az;
+        const t = Math.min(
+          1,
+          Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)),
+        );
+        const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+        if (d < near) {
+          near = d;
+          y = ay + (by - ay) * t;
+        }
+      }
+      if (near < flat + ease) {
+        const keep = Math.max(0, near - flat) / ease;
+        g.h[k] = y + (g.h[k] - y) * keep;
+      }
+    }
+  }
+}
+
+/** Levels the yard at the end of the lane off Farm Lane: the two sheds stand on
+ *  one floor of concrete, and the survey has a hillside going through them. */
+export function levelYard(map: MapData, smooth: Grid): void {
+  const {ring, height, ease} = STEEL_UNITS.level;
+  const edge = ring.flat();
+  for (const g of [map.ground, smooth]) {
+    for (let k = 0; k < g.h.length; k++) {
+      const x = g.x0 + (k % g.width) * g.cell;
+      const z = g.z0 + Math.floor(k / g.width) * g.cell;
+      const off = ringDistance(edge, x, z);
+      if (off < ease) {
+        g.h[k] = height + ((g.h[k] - height) * off) / ease;
       }
     }
   }

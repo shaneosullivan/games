@@ -105,19 +105,25 @@ export function drawFace(canvas: HTMLCanvasElement, look: Look): void {
       c.globalAlpha = 1;
     }
     if (extra === "Freckles") {
-      c.fillStyle = shade(0.55, 0.05);
+      // The face is small on the screen, so darker
+      // and bigger than anybody's are. No two the same size, and not quite the
+      // same on both cheeks, or they look like a pattern.
+      c.fillStyle = shade(0.42, 0.07);
       for (const s of [-1, 1]) {
-        for (const [x, y] of [
-          [34, -44],
-          [48, -38],
-          [60, -48],
-          [44, -54],
-          [74, -42],
-          [58, -61],
-          [22, -36],
+        for (const [x, y, r] of [
+          [34, -45, 3.6],
+          [48, -39, 4.2],
+          [61, -49, 3.8],
+          [46, -56, 3.2],
+          [75, -43, 4],
+          [60, -63, 3.4],
+          [22, -37, 3.2],
+          [88, -52, 3.3],
+          [74, -58, 3.7],
+          [35, -60, 2.8],
         ]) {
           c.beginPath();
-          c.arc(s * x, y, 2.5, 0, 7);
+          c.arc(s * x + (s > 0 ? 2 : 0), y - (s > 0 ? r - 3.4 : 0), r, 0, 7);
           c.fill();
         }
       }

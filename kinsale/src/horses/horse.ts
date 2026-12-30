@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import {HORSES} from "../config";
-import {dress} from "../render/lit";
-import {Coat, JOINTS, LEFT, RIGHT, horseShape} from "./shape";
+import {Breed, Made, Move, breeds} from "./breeds";
+import {Coat, coated} from "./coat";
 
-// One horse, and how it moves. As with the person, nothing is recorded: how
-// each leg is held is a few sums on how far it has gone.
+// One horse, and how it moves. Each way of going was worked out beforehand, in
+// models/horse_gaits.py, from where its feet have to be. Here they are mixed:
+// as it goes faster a walk turns into a trot, and that into a canter and a
+// gallop. On top of that it looks about, swishes its tail and breathes.
 
-const {lerp, smoothstep} = THREE.MathUtils;
+const {clamp, lerp, smoothstep} = THREE.MathUtils;
 
 /** What it is doing, for `pose`. */
 export interface Going {
@@ -24,203 +26,226 @@ export interface Going {
   slope: number;
 }
 
-let coatOf: THREE.MeshStandardMaterial | null = null;
-let first: THREE.BufferGeometry | null = null;
-
-/** When in a stride each leg comes down, walking, trotting and galloping, and
- *  how much of the stride it then stays there. Front left, front right, back
- *  left, back right. */
-const BEAT = {
-  walk: [0.25, 0.75, 0, 0.5],
-  trot: [0.5, 1, 0, 0.5],
-  gallop: [0.42, 0.56, 0, 0.13],
-  stays: [0.62, 0.46, 0.3],
-} as const;
+/** Everything there is to have once the model has come. */
+interface Body {
+  made: Made;
+  bones: ReadonlyArray<THREE.Bone>;
+  /** How far each joint is turned, and then how far up it all is, and over. */
+  turns: Float32Array;
+  joint(name: string): THREE.Bone;
+}
 
 export class Horse {
-  readonly mesh: THREE.SkinnedMesh;
-  private readonly bones: ReadonlyArray<THREE.Bone>;
+  /** There is nothing in it until the model has come. */
+  readonly mesh = new THREE.Group();
+  private body: Body | null = null;
   private stride = Math.random();
   private time = Math.random() * 100;
   /** Set each time a hoof comes down. */
   onHoof: (() => void) | null = null;
+  /** How big it is, next to a riding horse. */
+  readonly size: number;
 
   constructor(
     coat: Coat,
-    readonly scale: number,
+    private readonly scale: number,
+    breed: Breed = "horse",
+    town = true,
   ) {
-    if (!coatOf) {
-      coatOf = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.58,
-      });
-      coatOf.defines = {NO_FIGURE: ""};
-      dress(coatOf);
-    }
-    const shape = horseShape(coat, first ?? undefined);
-    first ??= shape;
-    this.bones = JOINTS.map(() => new THREE.Bone());
-    JOINTS.forEach(({on, at}, k) => {
-      const from = on < 0 ? [0, 0, 0] : JOINTS[on].at;
-      this.bones[k].position.set(
-        at[0] - from[0],
-        at[1] - from[1],
-        at[2] - from[2],
-      );
+    // Before the model is here to say so.
+    this.size = scale * (breed === "horse" ? 1 : 0.7);
+    this.mesh.scale.setScalar(scale);
+    void breeds().then(
+      all => this.fill(all[breed], coated(coat, town)),
+      // Then there are none to be seen, and the rest is as it was.
+      () => {},
+    );
+  }
+
+  private fill(made: Made, material: THREE.Material): void {
+    const bones = made.joints.map(({at}) => {
+      const bone = new THREE.Bone();
+      bone.position.copy(at);
+      return bone;
+    });
+    made.joints.forEach(({on}, k) => {
       if (on >= 0) {
-        this.bones[on].add(this.bones[k]);
+        bones[on].add(bones[k]);
       }
     });
-    this.mesh = new THREE.SkinnedMesh(shape, coatOf);
-    this.mesh.add(this.bones[0]);
-    this.mesh.bind(new THREE.Skeleton([...this.bones]));
+    // The skeleton goes by where they are now.
+    bones[0].updateMatrixWorld(true);
+    const skin = new THREE.SkinnedMesh(made.shape, material);
+    skin.add(bones[0]);
+    skin.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
     // Worked out from every corner otherwise.
-    this.mesh.boundingSphere = shape.boundingSphere!.clone();
-    this.mesh.receiveShadow = true;
-    this.mesh.scale.setScalar(scale);
+    skin.boundingSphere = made.shape.boundingSphere!.clone();
+    skin.receiveShadow = true;
+    this.mesh.add(skin);
+    const named = new Map(made.joints.map(({name}, k) => [name, bones[k]]));
+    this.body = {
+      made,
+      bones,
+      turns: new Float32Array(bones.length + 2),
+      joint: name => named.get(name)!,
+    };
   }
 
   /** Where somebody sits on it, and how far it is tipped up, as it now is. */
   seat(out: THREE.Vector3): number {
-    const root = this.bones[0];
     this.mesh.updateMatrixWorld(true);
-    out.set(0, HORSES.seat.high - JOINTS[0].at[1], HORSES.seat.along);
-    root.localToWorld(out);
-    return root.rotation.x;
+    if (!this.body) {
+      this.mesh.localToWorld(out.set(0, 1.35, 0.12));
+      return 0;
+    }
+    const {made, bones} = this.body;
+    const [high, along] = made.seat;
+    const {at} = made.joints[0];
+    out.set(0, high - HORSES.sinks - at.y, along - at.z);
+    bones[0].localToWorld(out);
+    return bones[0].rotation.x;
+  }
+
+  /** Adds so much of a way of moving, so far through it. */
+  private add(move: Move, share: number, at: number, round: boolean): void {
+    if (share < 0.001) {
+      return;
+    }
+    const {turns} = this.body!;
+    const n = turns.length;
+    const k = Math.floor(at);
+    const t = at - k;
+    const last = move.frames - 1;
+    const a = (round ? k % move.frames : Math.min(k, last)) * n;
+    const b = (round ? (k + 1) % move.frames : Math.min(k + 1, last)) * n;
+    for (let i = 0; i < n; i++) {
+      turns[i] += share * lerp(move.turns[a + i], move.turns[b + i], t);
+    }
   }
 
   pose(going: Going, dt: number): void {
-    const {speed, air, swim, graze, look, climb, slope} = going;
-    const {bones} = this;
     this.time += dt;
-    const {time} = this;
-    const trot = smoothstep(speed, 1.9, 3);
-    const gallop = smoothstep(speed, 6, 8.5);
-    const mix = (walk: number, jog: number, run: number): number =>
-      lerp(lerp(walk, jog, trot), run, gallop);
-    // Longer and longer strides flat out, or its legs would be a blur.
-    const run = 4 + speed * 0.16 + Math.max(0, speed - HORSES.ride) * 0.2;
-    const long = mix(1.5, 1.2 + speed * 0.32, run) * this.scale;
-    const was = this.stride;
-    this.stride += (speed / long) * dt + swim * 0.9 * dt;
-    const moving = Math.max(smoothstep(speed, 0.05, 0.9), swim);
-    const stays = mix(...BEAT.stays);
-    const swing = mix(0.36, 0.46, 0.72) * moving;
-    const fold = mix(0.75, 1.15, 1.55) * moving;
-    const rock = Math.sin((this.stride + 0.1) * Math.PI * 2);
+    if (!this.body) {
+      return;
+    }
+    const {speed, air, swim, graze, look, climb, slope} = going;
+    const {bones, joint, made, turns} = this.body;
+    const {moves} = made;
+    const {time, scale} = this;
 
-    let hoof = false;
-    for (const side of [0, 1]) {
-      const L = side ? RIGHT : LEFT;
-      for (const back of [0, 1]) {
-        const n = back * 2 + side;
-        const at = mix(BEAT.walk[n], BEAT.trot[n], BEAT.gallop[n]);
-        const u = this.stride + 1 - at;
-        hoof ||= Math.floor(u) !== Math.floor(was + 1 - at);
-        const c = u - Math.floor(u);
-        const down = c < stays;
-        const t = down ? c / stays : (c - stays) / (1 - stays);
-        // Forward is 1. On the ground it goes back as fast as the horse goes
-        // forward, and then swings through folded up.
-        const s = down ? 1 - 2 * t : -Math.cos(Math.PI * t);
-        const up = down ? 0 : Math.sin(Math.PI * t);
-        // The last moment on the ground is on the toe.
-        const toe = down ? smoothstep(t, 0.7, 1) * moving : 0;
-        const rest = 1 - Math.max(moving, air);
-        if (back) {
-          const tuck = air * smoothstep(-climb, -2.5, 3);
-          const trail = air * (1 - tuck);
-          bones[L + 3].rotation.x =
-            (-swing * s - 0.28 * up * fold) * (1 - air) -
-            0.75 * tuck +
-            0.75 * trail;
-          bones[L + 4].rotation.x = up * fold * 0.72 * (1 - air) + 0.9 * tuck;
-          bones[L + 5].rotation.x =
-            -up * fold * 0.5 * (1 - air) - 0.75 * tuck + 0.2 * trail;
-          // One hind foot is rested now and then.
-          const ease =
-            rest * smoothstep(Math.sin(time * 0.21 + side * Math.PI), 0.5, 0.8);
-          bones[L + 3].rotation.x -= 0.16 * ease;
-          bones[L + 4].rotation.x += 0.42 * ease;
-          bones[L + 5].rotation.x -= 0.24 * ease;
-          bones[L + 6].rotation.x =
-            up * fold * 0.8 +
-            0.5 * toe +
-            0.6 * ease +
-            0.7 * air * (1 - moving) +
-            0.3 * trail;
-        } else {
-          const reach = air * smoothstep(-climb, 0, 4);
-          const tuck = air - reach;
-          bones[L].rotation.x =
-            (-swing * s - 0.3 * up * fold) * (1 - air) -
-            1.15 * tuck -
-            0.65 * reach;
-          bones[L + 1].rotation.x =
-            up * fold * 1.15 * (1 - air) + 1.95 * tuck + 0.15 * reach;
-          bones[L + 2].rotation.x = up * fold * 0.75 + 0.45 * toe + 0.8 * tuck;
-          // To get its nose down to the grass it stands with them apart.
-          bones[L].rotation.x -= graze * rest * (side ? 0.17 : -0.1);
-        }
+    // A small one is trotting while a big one still walks.
+    const quick = Math.sqrt((moves.walk.stride / 1.52) * scale);
+    const past = HORSES.gaits.map(([at, by]) =>
+      smoothstep(speed / quick, at - by, at + by),
+    );
+    const [trot, canter, gallop] = past;
+    const gaits: ReadonlyArray<readonly [Move, number]> = [
+      [moves.walk, 1 - trot],
+      [moves.trot, trot * (1 - canter)],
+      [moves.canter, trot * canter * (1 - gallop)],
+      [moves.gallop, trot * canter * gallop],
+    ];
+    // Only just moving, it takes small steps.
+    const steps = smoothstep(speed / quick, 0, 1.1);
+    let long = 0;
+    let main = gaits[0];
+    for (const g of gaits) {
+      long += g[0].stride * g[1] * scale;
+      main = g[1] > main[1] ? g : main;
+    }
+    long *= lerp(0.45, 1, steps);
+    long = Math.max(long, (speed * quick) / HORSES.strides);
+    const was = this.stride;
+    this.stride += (speed / long) * dt * (1 - swim) + swim * 0.85 * dt;
+    const {stride} = this;
+    if (speed > 0.4 && air < 0.5 && swim < 0.5) {
+      if (
+        main[0].lands.some(u => Math.floor(stride - u) > Math.floor(was - u))
+      ) {
+        this.onHoof?.();
       }
     }
-    if (hoof && speed > 0.4 && air < 0.5) {
-      this.onHoof?.();
+
+    turns.fill(0);
+    const land = (1 - air) * (1 - swim);
+    const still = land * (1 - steps);
+    const u = stride - Math.floor(stride);
+    for (const [move, share] of gaits) {
+      this.add(move, share * steps * land, u * move.frames, true);
+    }
+    this.add(moves.swim, swim * (1 - air), u * moves.swim.frames, true);
+    // Up at the start of a jump, level at the top, and then down.
+    const over = clamp(0.5 - climb / 8.5, 0, 1) * (moves.jump.frames - 1);
+    this.add(moves.jump, air, over, false);
+    this.add(moves.graze, still * graze, 0, false);
+    // One hind foot is rested now and then.
+    const lazy = Math.sin(time * 0.21) * (1 - graze) * still;
+    this.add(moves.restL, smoothstep(lazy, 0.5, 0.75), 0, false);
+    this.add(moves.restR, smoothstep(-lazy, 0.5, 0.75), 0, false);
+    const n = bones.length;
+    for (let k = 0; k < n; k++) {
+      bones[k].rotation.set(turns[k], 0, 0);
     }
 
-    const root = bones[0];
-    // Legs that reach out are shorter from hip to ground.
-    root.position.y =
-      JOINTS[0].at[1] -
-      0.62 * (1 - Math.cos(swing)) * (1 - air) +
-      moving *
-        (1 - air) *
-        (mix(0.012, 0.035, 0) * Math.sin(this.stride * Math.PI * 4) +
-          gallop * 0.06 * rock);
-    const tip = THREE.MathUtils.clamp(climb * 0.085, -0.5, 0.5);
-    root.rotation.x =
-      -slope * (1 - air) +
-      0.05 * graze -
-      tip * air -
-      0.075 * gallop * rock * (1 - air);
+    const [root] = bones;
+    root.position.y = made.joints[0].at.y + turns[n];
+    root.rotation.z = turns[n + 1];
+    root.rotation.x += -slope * land - clamp(climb * 0.085, -0.5, 0.5) * air;
 
-    const nod =
-      moving *
-      (mix(0.05, 0.02, 0.13) *
-        Math.sin((this.stride * mix(2, 2, 1) + 0.2) * Math.PI * 2));
-    const breath = 0.015 * Math.sin(time * 1.3);
-    // Tearing at it, a mouthful at a time.
-    const bite = graze * (0.05 * Math.sin(time * 5) * Math.sin(time * 0.9));
-    const out = 0.3 * gallop + 0.25 * air + 0.12 * trot + 0.3 * swim;
-    bones[1].rotation.set(
-      lerp(out * 0.75 + nod + breath, 1.62 + slope, graze),
-      look * 0.4,
-      0,
-    );
-    bones[2].rotation.set(
-      lerp(-out * 0.1 + nod * 0.5, 0.16, graze),
-      look * 0.35,
-      0,
-    );
-    bones[3].rotation.set(
-      lerp(-out * 0.85 - nod, -0.9 + bite, graze) - swim * 0.2,
-      look * 0.35,
-      0.1 * look,
-    );
+    const breath = Math.sin(time * 1.3) * still;
+    // Tearing at the grass, a mouthful at a time.
+    const bite = graze * Math.sin(time * 5) * Math.max(0, Math.sin(time * 0.9));
+    joint("neck1").rotation.x += 0.012 * breath + slope * graze * still;
+    joint("head").rotation.x += 0.07 * bite;
+    for (const [name, share] of [
+      ["neck1", 0.3],
+      ["neck2", 0.27],
+      ["neck3", 0.18],
+      ["head", 0.3],
+    ] as const) {
+      joint(name).rotation.y = look * share * (1 - 0.7 * graze);
+    }
+    joint("head").rotation.z = 0.12 * look;
+
+    // Its ears turn to whatever there is to hear, and lie back at a gallop.
+    const fast = trot * canter * land;
+    for (const [name, s] of [
+      ["earL", 1],
+      ["earR", -1],
+    ] as const) {
+      const ear = joint(name);
+      const listen = Math.sin(time * 0.43 + s * 1.9);
+      const flick = Math.max(0, Math.sin(time * 1.1 + s * 2.3)) ** 24;
+      ear.rotation.set(
+        -0.45 * gallop * fast - 0.25 * swim,
+        (1 - fast) *
+          s *
+          (0.55 * smoothstep(listen, 0.3, 0.7) +
+            0.5 * flick * Math.sin(time * 27)),
+        -0.1 * s * gallop,
+      );
+    }
 
     // The tail streams out behind, or swishes at flies.
-    const flick = Math.max(0, Math.sin(time * 0.7)) ** 6;
-    const stream = 0.25 * trot + 0.75 * gallop + 0.35 * air;
-    bones[4].rotation.set(
-      stream + 0.08 * gallop * rock,
-      0,
-      (1 - moving) * flick * 0.7 * Math.sin(time * 5.5) +
-        0.12 * moving * Math.sin(this.stride * Math.PI * 2),
-    );
-    bones[5].rotation.set(
-      -0.12 * stream + 0.2 * gallop * Math.sin(this.stride * 6.28 - 1),
-      0,
-      (1 - moving) * flick * 0.8 * Math.sin(time * 5.5 - 0.9),
-    );
+    const stream =
+      (0.12 * trot + 0.3 * canter + 0.32 * gallop) * land +
+      0.5 * air +
+      0.75 * swim;
+    const flies = Math.max(0, Math.sin(time * 0.7)) ** 6 * still;
+    const bounce = 0.13 * trot * land;
+    const beat = Math.PI * 2 * (canter > 0.5 ? 1 : 2);
+    for (let k = 1; k <= 4; k++) {
+      const tail = joint(`tail${k}`);
+      const late = k * 0.85;
+      tail.rotation.set(
+        stream * (k === 1 ? 1.05 : k === 2 ? 0.45 : -0.12) +
+          bounce * (0.5 + k * 0.2) * Math.sin(stride * beat - late) -
+          (k === 1 ? turns[1] : 0),
+        0,
+        flies * (0.18 + k * 0.1) * Math.sin(time * 5.5 - late) +
+          steps * land * 0.05 * Math.sin(stride * Math.PI * 2 - late) +
+          0.02 * Math.sin(time * 0.9 - late),
+      );
+    }
   }
 }

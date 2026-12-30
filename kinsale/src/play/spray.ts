@@ -1,11 +1,11 @@
 import * as THREE from "three";
-import {CANNON, DRIP, PERSON, SKIM, SWIM} from "../config";
+import {CANNON, DRIP, HORSES, PERSON, SKIM, SWIM} from "../config";
 import type {Doing} from "../person/person";
 import {splash, strokes} from "../render/air";
 import type {Drops} from "./drops";
 
 // What the harbour does when somebody plays in it: the wake and the spray of
-// skimming along it, the splash of a cannonball, and what runs off them
+// skimming along it, or of a horse going flat out through it, the splash of a cannonball, and what runs off them
 // afterwards. The rings that go out from a splash are drawn by the water itself
 // (world/water.ts), and the boats feel them in render/shell.ts.
 
@@ -30,6 +30,9 @@ class Wake {
     much: number;
     /** How fast it opens out, metres a second. */
     open: number;
+    /** How wide it starts and ends, metres each side. */
+    wide: number;
+    widest: number;
   }> = [];
   private readonly at: THREE.BufferAttribute;
   private readonly how: THREE.BufferAttribute;
@@ -113,7 +116,10 @@ class Wake {
     while (points.length && this.time - points[0].born > lasts) {
       points.shift();
     }
-    const {velocity, skim} = doing;
+    const {velocity, skim, surge} = doing;
+    const mix = THREE.MathUtils.lerp;
+    const big = HORSES.surge.wake;
+    const step = mix(every, big.every, surge);
     const fast = Math.hypot(velocity.x, velocity.z);
     const last = points[points.length - 1];
     const on = swims ? fast > SWIM.from : skim > 0.15 && fast > 1;
@@ -123,12 +129,14 @@ class Wake {
       ax: fast > 1 ? -velocity.z / fast : 0,
       az: fast > 1 ? velocity.x / fast : 0,
       born: this.time,
-      much: swims ? SWIM.wake : skim,
-      open: spread * (swims ? SWIM.spread : 1),
+      much: swims ? mix(SWIM.wake, 1, surge) : skim,
+      open: mix(spread * (swims ? SWIM.spread : 1), big.spread, surge),
+      wide: mix(wide, big.wide, surge),
+      widest: mix(widest, big.widest, surge),
     };
     const gap = last ? Math.hypot(x - last.x, z - last.z) : Infinity;
-    if (on && gap > every) {
-      if (gap > every * 8) {
+    if (on && gap > step) {
+      if (gap > step * 8) {
         // A new one, not joined on to the last.
         if (last) {
           points.push({...last, much: 0}, {...now, much: 0});
@@ -159,7 +167,7 @@ class Wake {
     let n = 0;
     all.forEach((p, k) => {
       const age = this.time - p.born;
-      const half = Math.min(widest, wide + p.open * age);
+      const half = Math.min(p.widest, p.wide + p.open * age);
       for (const side of [-1, 1]) {
         this.at.setXYZ(
           n,
@@ -183,6 +191,8 @@ export class Spray {
    *  frame. */
   private owed = 0;
   private misty = 0;
+  private sheets = 0;
+  private clouds = 0;
   private dripping = 0;
   /** Seconds until the next ring goes out from a swimmer, and which it is. */
   private stroke = 0;
@@ -253,6 +263,7 @@ export class Spray {
     }
     this.wake.update(doing, eyes.x, eyes.z, dt);
     this.skim(doing, eyes, dt);
+    this.surge(doing, dt);
     if (doing.way === "swim") {
       this.wet = 1;
       this.paddle(doing, eyes, dt);
@@ -325,6 +336,57 @@ export class Spray {
         color: MIST,
         soft: true,
         thick: 0.13,
+      });
+    }
+  }
+
+  /** Two great sheets of it off a horse's shoulders, and a cloud behind. */
+  private surge({feet, velocity, surge}: Doing, dt: number): void {
+    if (surge < 0.1 || dt === 0) {
+      return;
+    }
+    const S = HORSES.surge;
+    const fast = Math.hypot(velocity.x, velocity.z) || 1;
+    // Less as it stops, or its own mist would catch up with it.
+    const much = surge * Math.min(1, fast / HORSES.fastest);
+    const fx = velocity.x / fast;
+    const fz = velocity.z / fast;
+    const put = (ahead: number, aside: number, y: number): THREE.Vector3 =>
+      this.at.set(
+        feet.x + fx * ahead - fz * aside,
+        y,
+        feet.z + fz * ahead + fx * aside,
+      );
+    this.sheets += S.drops * much * dt;
+    for (; this.sheets >= 1; this.sheets--) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const out = side * S.out * some(0.35, 1) * much;
+      const on = fast * some(0.35, 0.7);
+      this.drops.add({
+        at: put(0.8 - some(0, fast * dt), side * 0.3, 0.05),
+        x: fx * on - fz * out,
+        y: S.up * some(0.3, 1) * much,
+        z: fz * on + fx * out,
+        size: some(...S.size),
+        lasts: 2,
+        low: 0,
+        color: Math.random() < 0.6 ? WHITE : PALE,
+        thick: 0.9,
+      });
+    }
+    this.clouds += S.mist * much * dt;
+    for (; this.clouds >= 1; this.clouds--) {
+      const out = some(-3, 3);
+      this.drops.add({
+        at: put(-1 - some(0, fast * dt), out * 0.15, 0.3),
+        x: fx * fast * 0.25 - fz * out,
+        y: some(1, 4) * much,
+        z: fz * fast * 0.25 + fx * out,
+        size: some(...S.puff),
+        lasts: 0.9,
+        color: MIST,
+        soft: true,
+        thick: 0.14,
       });
     }
   }

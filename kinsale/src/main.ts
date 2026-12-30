@@ -23,6 +23,7 @@ import {
   UNREFLECTED,
   UNSEEN,
   VIEW,
+  PEEPHOLE,
 } from "./config";
 import {noBubble} from "./core/noBubble";
 import {breathe} from "./core/breathe";
@@ -32,10 +33,16 @@ import {FlyCamera} from "./core/flyCamera";
 import {ForceField} from "./world/forceField";
 import {Sound} from "./core/sound";
 import {air, paintCover, quake} from "./render/air";
+import {Peephole} from "./render/peephole";
 import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {keepGravity, keptGravity} from "./core/gravity";
-import {keepSpeeds, keptSpeeds} from "./core/speeds";
+import {
+  keepSpeeds,
+  keepSpeedsShown,
+  keptSpeeds,
+  keptSpeedsShown,
+} from "./core/speeds";
 import {Kit, keepLook, keptLook} from "./person/look";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
@@ -68,6 +75,8 @@ import {buildOutfits} from "./ui/outfits";
 import {Portraits} from "./ui/portraits";
 import {sayTrouble} from "./ui/trouble";
 import {buildBuildings} from "./world/buildings";
+import {buildEasternRoad} from "./world/easternRoad";
+import {buildSteelUnits} from "./world/steelUnits";
 import {buildFarmGate} from "./world/farmGate";
 import {buildFriaryChurch} from "./world/friaryChurch";
 import {buildFriaryCourt, courtFloor, digCourt} from "./world/friaryCourt";
@@ -473,6 +482,8 @@ async function build(
     () => buildGlenHouse(map, streets),
     () => buildFrontGardens(streets),
     () => buildFarmGate(map, streets),
+    () => buildEasternRoad(map, streets),
+    () => buildSteelUnits(map, streets),
     () => buildFriaryCourt(map, streets),
     () => buildFriaryChurch(streets),
     () => buildParishChurch(streets),
@@ -565,6 +576,15 @@ async function build(
     });
   }
   const solidParts = [...parts];
+  for (const thing of [buildings.fine, buildings.edges, greenery.group]) {
+    thing.traverse(o => {
+      if (o instanceof THREE.Mesh) {
+        parts.add(o);
+      }
+    });
+  }
+  const peephole = new Peephole(parts, unseen, greenery.planted);
+  const watched = new THREE.Vector3();
   const heights = heightTexture(map.ground);
   const water = buildWater(
     map.ground,
@@ -720,6 +740,7 @@ async function build(
   });
   // The horse and the kart are each left at whatever was last picked for them.
   const speeds = keptSpeeds();
+  let speedsShown = keptSpeedsShown();
   const speedPicker = buildSpeed(app, speed => {
     speeds[flyer.driven ? "kart" : "horse"] = speed;
     keepSpeeds(speeds);
@@ -847,8 +868,10 @@ async function build(
   );
   scene.add(kart.group);
   const setSpeeds = (): void => {
-    flyer.gait = speeds.horse;
-    kart.body.top = KART.speeds[speeds.kart];
+    // With the buttons put away it is all they can do, or whoever had picked
+    // slow would be left at it with nothing to say why.
+    flyer.gait = speedsShown ? speeds.horse : "fast";
+    kart.body.top = KART.speeds[speedsShown ? speeds.kart : "fast"];
   };
   setSpeeds();
   kart.onBump = hard => sound.bump(hard);
@@ -922,7 +945,12 @@ async function build(
   flyer.bare = person.bare;
   const readout = new Readout(hud);
   readout.show(keptDev());
-  buildDressing(app, keptLook(), flyer.gravity, keptDev(), {
+  buildDressing(app, keptLook(), flyer.gravity, speedsShown, keptDev(), {
+    speeds: shown => {
+      speedsShown = shown;
+      keepSpeedsShown(shown);
+      setSpeeds();
+    },
     dev: dev => {
       readout.show(dev);
       keepDev(dev);
@@ -1015,7 +1043,7 @@ async function build(
     spray.update(doing, position, dt);
     beacon.update(flyer.goal(), dt);
     miniMap.update(position, dt);
-    sound.skim(doing.skim);
+    sound.skim(Math.max(doing.skim, doing.surge));
     if (burst.update(position, doing, dt)) {
       spray.wet = 1;
       sound.puff();
@@ -1053,7 +1081,7 @@ async function build(
                 : null,
     );
     speedPicker.show(
-      flyer.dressing
+      flyer.dressing || !speedsShown
         ? null
         : flyer.driven
           ? speeds.kart
@@ -1137,7 +1165,20 @@ async function build(
     if (!sun.lights.some(l => l.shadow.needsUpdate)) {
       unseen.hide(camera, above, [solidParts, greenery.planted.children]);
     }
+    const {doing} = flyer;
+    const hole = flyer.driven
+      ? PEEPHOLE.kart
+      : flyer.riding
+        ? PEEPHOLE.horse
+        : PEEPHOLE.foot;
+    peephole.update(
+      camera.position,
+      watched.copy(doing.feet).setY(doing.feet.y + hole.up * doing.size),
+      doing.feet.y,
+      flyer.tooClose || flyer.bare ? 0 : hole.wide * doing.size,
+    );
     picture.draw(scene, camera);
+    peephole.close();
     unseen.restore();
     previews.draw(dt);
   };
@@ -1172,6 +1213,7 @@ async function build(
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+  void peephole.prepare(() => picture.prepare(scene, camera));
   requestAnimationFrame(() => requestAnimationFrame(() => arrival.leave()));
   // Not at once: the last of it is only drawn as the camera comes in.
   setTimeout(() => {
@@ -1210,6 +1252,7 @@ async function build(
         air,
         picture,
         unseen,
+        peephole,
         solidParts,
         sharpness,
         ease,

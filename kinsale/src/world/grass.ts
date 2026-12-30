@@ -80,6 +80,7 @@ export function buildGrass(
   const material = dress(
     new THREE.MeshStandardMaterial({roughness: 0.8, side: THREE.DoubleSide}),
     {
+      whole: true,
       uniforms: {
         middle,
         groundHeights: {value: heights},

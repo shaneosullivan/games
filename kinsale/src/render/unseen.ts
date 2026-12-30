@@ -134,7 +134,7 @@ export class Unseen {
 
   constructor(private readonly blinds: Blinds) {}
 
-  private boxOf(mesh: THREE.Mesh): THREE.Box3 {
+  boxOf(mesh: THREE.Mesh): THREE.Box3 {
     let box = this.boxes.get(mesh);
     if (!box) {
       if (mesh.userData.box) {

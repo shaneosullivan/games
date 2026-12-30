@@ -3,7 +3,14 @@ import {levelGreen} from "./bowlingGreen";
 import {levelDockBeach} from "./dockBeach";
 import {levelGaa} from "./gaaGrounds";
 import {levelCarPark} from "./carParks";
-import {dryUnder, gradeRoads, levelDisc, levelUnder} from "./grading";
+import {
+  dryUnder,
+  gradeRoads,
+  levelDisc,
+  levelDrive,
+  levelYard,
+  levelUnder,
+} from "./grading";
 import {levelJamesFort} from "./jamesFort";
 import {levelManFriday} from "./manFriday";
 import {Grid, MapData} from "./mapData";
@@ -43,6 +50,8 @@ export function layLand(map: MapData): Land {
   const roads = gradeRoads(map, shore.hold, shore.onBank);
   shore.finish();
   dryUnder(map, roads);
+  levelDrive(map, roads);
+  levelYard(map, roads);
   meetPavements(map, roads);
   levelCarPark(map, roads);
   // After the roads, which would bank it all up to them.

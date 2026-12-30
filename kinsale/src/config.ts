@@ -1,6 +1,7 @@
 import {LAYER} from "./render/surfaces";
 import type {Plot} from "./world/frontGardens";
 import type {Shed} from "./world/robinRise";
+import type {SteelUnit} from "./world/steelUnits";
 import type {RoadWall} from "./world/roadWalls";
 
 // Every tunable number in the town, grouped by what it tunes.
@@ -330,6 +331,21 @@ export const QUALITY = {
   },
 };
 export type Quality = (typeof QUALITY)["high"];
+
+/** The hole in whatever is in front of the person: render/peephole.ts. */
+export const PEEPHOLE = {
+  /** Half its width where they are, metres, and where the middle of it is over
+   *  their feet: on foot, on a horse, and in the go-kart. */
+  foot: {wide: 1.35, up: 0.95},
+  horse: {wide: 2, up: 1.2},
+  kart: {wide: 1.7, up: 0.6},
+  /** Nothing this near them is cut, metres, or a wall they lean on would be;
+   *  nor any of what is under this height over their feet. */
+  short: 0.5,
+  over: 0.12,
+  /** It is quite clear out to this share of its width. */
+  solid: 0.82,
+};
 
 /** Not drawing what is behind the houses: see render/unseen.ts. Metres. */
 export const UNSEEN = {
@@ -1194,6 +1210,14 @@ export const STREETS = {
       wide: 1.6,
       brick: false,
     },
+    // Under the bank; the garden walls opposite are right on the road.
+    {
+      road: "Eastern Road",
+      box: [262, -98, 373, -13],
+      away: [345, -45],
+      wide: 1.8,
+      brick: true,
+    },
     // Along the front of the six houses, and nothing on the side of the hedge.
     {
       road: "Rathbeg",
@@ -1581,8 +1605,19 @@ export const SPANIARD = {
  *  road, and in. */
 /** The horses at Ringrone: see src/horses. */
 export const HORSES = {
-  /** Where a rider sits: how high, and how far forward of the middle. */
-  seat: {high: 1.35, along: 0.12},
+  /** How far down into its back a rider sits, metres. */
+  sinks: 0.02,
+  /** How fast it is going when it is half way from a walk to a trot, a trot to
+   *  a canter and that to a gallop, and how much either side of that it takes,
+   *  metres a second, for one of full size. */
+  gaits: [
+    [2.1, 0.4],
+    [5, 0.7],
+    [10, 1.6],
+  ] as const,
+  /** Its legs go round no more often than this in a second: any faster and it
+   *  takes longer strides, or they would be a blur. */
+  strides: 3,
   /** Metres a second: about their own business; and ridden, with the stick
    *  pushed all the way, which is a gallop. */
   walk: 1.25,
@@ -1603,6 +1638,9 @@ export const HORSES = {
     medium: {ride: 11, builds: 0.25},
     fast: {ride: 15, builds: 1},
   },
+  /** How far down the feet of a horse are when it swims, metres: smaller ones
+   *  are held up by their share of it. */
+  floats: 1.5,
   /** How far over the stick has to be for it. */
   flatOut: 0.92,
   /** How often one that has stood long enough goes for a walk, not a graze. */
@@ -1626,6 +1664,28 @@ export const HORSES = {
   nose: {ahead: 1.05, room: 0.28},
   /** With somebody up, the camera is this much higher and further back. */
   camera: {up: 0.75, back: 1.3, ease: 4},
+  /** Swimming to a double-tapped place, it gets up the same speed as on land:
+   *  how quickly all this comes and goes with it; how much further back the
+   *  camera is, and how much more it looks down, radians, to see the whole of
+   *  the wake; and how far up out of the water it comes, metres. */
+  surge: {
+    ease: 2,
+    back: 1.8,
+    pitch: -0.07,
+    lifts: 0.4,
+    /** The wake: a point this often, metres, or there would be too few of them
+     *  for how fast it goes; how wide at first, and how much wider each second
+     *  and at most, metres each side. */
+    wake: {every: 3.2, wide: 1, spread: 5, widest: 18},
+    /** Drops and puffs of mist a second, how fast out to the sides and up,
+     *  metres a second, and how big, metres. */
+    drops: 700,
+    mist: 45,
+    out: 6.5,
+    up: 6.5,
+    size: [0.008, 0.03] as const,
+    puff: [0.4, 1] as const,
+  },
   /** One that is got down from away from home looks round for so long, seconds,
    *  and gallops back, so fast, metres a second, or swims. The way home is
    *  looked for in so many milliseconds of each frame. If there is none, or it
@@ -1745,13 +1805,16 @@ export const HORSES = {
       yaw: 1.2,
     },
     {
-      coat: {body: 0xb39a6b, mane: 0x2a211a, legs: 0x2f261f},
-      scale: 0.9,
+      // The Shetland, no higher than somebody's waist.
+      breed: "shetland",
+      coat: {body: 0x5f3720, mane: 0x17120f, legs: 0x16110f, mealy: true},
+      scale: 1,
       ground: "field",
       at: [-436, 1904],
       yaw: -0.4,
     },
   ] as ReadonlyArray<{
+    breed?: "horse" | "shetland";
     coat: unknown;
     scale: number;
     ground: string;
@@ -3491,6 +3554,11 @@ export const ROAD_WALLS = {
    *  the whole face of it. */
   low: 1.3,
   ivy: 0x3d5a2c,
+  /** Either side of a door, and the board over it: how wide, and the colour. */
+  jamb: 0.1,
+  /** And how wide each of its boards is. */
+  board: 0.14,
+  frame: 0x8f8268,
   faces: {
     rubble: {color: 0x8b867a, layer: LAYER.stone, thick: 0.5, coping: null},
     slate: {color: 0x858076, layer: LAYER.stacked, thick: 0.5, coping: null},
@@ -3806,6 +3874,16 @@ export const ROAD_WALLS = {
       tall: 1.7,
       ivy: 0.7,
     },
+    // Over the gardens of the houses below, with somebody's door in it.
+    {
+      from: [87, 455],
+      to: [79, 437],
+      side: "right",
+      face: "rubble",
+      tall: 1.8,
+      ivy: 0.5,
+      door: {at: [86.6, 442.8], wide: 0.85, tall: 1.85, color: 0x74452f},
+    },
     {
       from: [74, 427],
       to: [62, 401],
@@ -3874,6 +3952,331 @@ export const ROAD_WALLS = {
       tall: 1.1,
     },
   ] as ReadonlyArray<RoadWall>,
+};
+
+/** The business park off Farm Lane: world/steelUnits.ts. */
+export const STEEL_UNITS = {
+  /** How far the walls go down under the floor, as the yards are on a hill;
+   *  how far the roof comes out past them, and how thick the strip is that
+   *  covers each edge. */
+  sunk: 3,
+  over: 0.18,
+  strip: 0.09,
+  /** How wide each clear sheet in a roof is. */
+  light: 1.1,
+  clear: 0x8d959a,
+  brick: 0x9a6348,
+  shutter: 0x8b857a,
+  glass: 0x35506b,
+  window: {every: 3.8, wide: 2.2, tall: 1.2, sill: 1},
+  /** Two metres and more of green steel, and nobody climbs over it. */
+  fence: {
+    tall: 2.3,
+    post: 2.75,
+    pale: 0.07,
+    every: 0.155,
+    rails: [0.35, 1.95],
+    color: 0x2f7d58,
+    lines: [
+      [
+        [392.5, -721.6],
+        [331, -719.2],
+        [326.4, -719.6],
+        [322.6, -722.6],
+        [319.6, -758],
+        [318.8, -795.6],
+        [269, -797],
+      ],
+    ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  },
+  /** The yard round the two white ones: dug out of the hill at the top and
+   *  banked up at the bottom, to this height, and `ease` further out it is all
+   *  as it was. */
+  level: {
+    ring: [
+      [267, -797],
+      [319, -796],
+      [320, -758],
+      [324, -722],
+      [318, -714],
+      [304, -714],
+      [292, -725],
+      [280, -738],
+      [280, -758],
+      [266, -790],
+    ] as ReadonlyArray<readonly [number, number]>,
+    height: 54.6,
+    ease: 9,
+  },
+  units: [
+    // White with blue edges, at the end of the lane.
+    {
+      corners: [
+        [283.4, -752],
+        [313.5, -756],
+        [286.6, -727.8],
+      ],
+      eave: 5.8,
+      ridge: 7.3,
+      wall: 0xd9dee2,
+      roof: 0xb5b3ac,
+      trim: 0x2f6aa8,
+      lights: 5,
+      notch: 6.7,
+      doors: [
+        ["far", 17.5, 4.6, 4.4],
+        ["far", 26, 1, 2.1],
+      ],
+    },
+    // The one behind it, which the map has not got.
+    {
+      corners: [
+        [270, -788],
+        [279.5, -758.8],
+        [284.5, -791.4],
+      ],
+      eave: 5.4,
+      ridge: 6.7,
+      wall: 0xd6d8d6,
+      roof: 0xc3bdb2,
+      trim: 0x7d8488,
+      lights: 5,
+      doors: [
+        ["far", 8, 4.2, 4],
+        ["far", 21, 4.2, 4],
+      ],
+    },
+    {
+      corners: [
+        [300.8, -798.3],
+        [312.6, -798.3],
+        [300.9, -790.6],
+      ],
+      eave: 2.9,
+      ridge: 3.6,
+      wall: 0xb9bfc2,
+      roof: 0xc9cccb,
+      trim: 0x7d8488,
+      lights: 0,
+      doors: [["far", 6, 3, 2.4]],
+    },
+    // The big one in the middle, with offices along the car park.
+    {
+      corners: [
+        [348.3, -788.2],
+        [389.7, -744],
+        [371, -809.2],
+      ],
+      eave: 6.6,
+      ridge: 8.8,
+      wall: 0xcfc9a2,
+      roof: 0xb9b896,
+      trim: 0x4d7d63,
+      lights: 9,
+      brick: 2.7,
+      doors: [["near", 30, 2.4, 2.3]],
+    },
+    {
+      corners: [
+        [362.9, -837.4],
+        [391.6, -849.8],
+        [370.4, -820.3],
+      ],
+      eave: 5.6,
+      ridge: 7.2,
+      wall: 0xcfc6a6,
+      roof: 0xc4bb9c,
+      trim: 0x6d6a5a,
+      lights: 6,
+      doors: [["end", 9.3, 4.4, 4.2]],
+    },
+    // The Co-op: the store, the long low one behind it and the shop in front.
+    {
+      corners: [
+        [427.8, -800.8],
+        [456.1, -828.2],
+        [443.9, -784.4],
+      ],
+      eave: 6.2,
+      ridge: 8.2,
+      wall: 0xcfc6a6,
+      roof: 0xc6bd9d,
+      trim: 0x55605c,
+      lights: 7,
+      doors: [["end", 11.5, 4.6, 4.4]],
+    },
+    {
+      corners: [
+        [405, -815.2],
+        [446.6, -772.5],
+        [409.5, -819.6],
+      ],
+      eave: 4,
+      ridge: 4.7,
+      wall: 0xb9b8aa,
+      roof: 0xa9aaa2,
+      trim: 0x6f7674,
+      lights: 0,
+      doors: [["near", 20, 4, 3.4]],
+    },
+    {
+      corners: [
+        [443.8, -784.4],
+        [467, -806.8],
+        [451.1, -776.9],
+      ],
+      eave: 4.8,
+      ridge: 5.5,
+      wall: 0x4a5258,
+      roof: 0x8d9396,
+      trim: 0x343b40,
+      lights: 0,
+      doors: [["far", 10, 4, 3]],
+    },
+    // Across the road from it: a cream one, and two spans of grey.
+    {
+      corners: [
+        [459.6, -748.1],
+        [478, -766.1],
+        [467.4, -740.2],
+      ],
+      eave: 5.4,
+      ridge: 6.6,
+      wall: 0xc3c2a6,
+      roof: 0xbfb897,
+      trim: 0x5c6a60,
+      lights: 5,
+      doors: [["start", 5.5, 4, 4]],
+    },
+    {
+      corners: [
+        [456.6, -729.7],
+        [485.7, -758.3],
+        [468.3, -717.9],
+      ],
+      eave: 5.8,
+      ridge: 7.6,
+      wall: 0xaeb3b0,
+      roof: 0x9b9f9d,
+      trim: 0x5c6a60,
+      lights: 7,
+      doors: [["start", 8, 4.4, 4.4]],
+    },
+    {
+      corners: [
+        [468.3, -717.9],
+        [497.4, -746.5],
+        [480, -706.1],
+      ],
+      eave: 5.8,
+      ridge: 7.6,
+      wall: 0xaeb3b0,
+      roof: 0x9b9f9d,
+      trim: 0x5c6a60,
+      lights: 7,
+      doors: [["start", 8, 4.4, 4.4]],
+    },
+  ] as ReadonlyArray<SteelUnit>,
+};
+
+/** The way in to a house on the Eastern Road: see world/easternRoad.ts. Set out
+ *  from overhead and from Street View. */
+export const EASTERN_ROAD = {
+  /** The drive, from the road down to the yard: x, z and height. All within
+   *  `flat` of it is that high, and `ease` further on it is as it was. */
+  drive: [
+    [346.5, -67, 15.1],
+    [349.2, -61, 14.9],
+    [350.6, -56, 14.6],
+    [347.5, -50.8, 14.1],
+    [342, -46, 13.7],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  flat: 6.5,
+  ease: 6,
+  /** Each with the garden on its left, going the way it is listed: how high,
+   *  and its hedge, which is so far in behind it and so much higher. */
+  walls: [
+    {
+      line: [
+        [351.4, -62.6],
+        [350.2, -65.2],
+        [349.7, -67.4],
+        [350.2, -69.4],
+        [351.8, -71.4],
+        [354, -73.4],
+        [356.6, -75.6],
+      ],
+      tall: 1.15,
+      hedge: {in: 0.65, over: 0.75, thick: 0.9},
+    },
+    {
+      line: [
+        [321.2, -46.2],
+        [327.6, -51.1],
+        [332.8, -55.6],
+        [336.9, -59.4],
+        [340.2, -61.7],
+        [343.4, -62.8],
+        [346.6, -62.2],
+      ],
+      tall: 1.1,
+      hedge: {in: 0.6, over: 0.4, thick: 0.8},
+    },
+  ] as ReadonlyArray<{
+    line: ReadonlyArray<readonly [number, number]>;
+    tall: number;
+    hedge: {in: number; over: number; thick: number};
+  }>,
+  /** What is laid there, as the two sides of it from one end to the other: the
+   *  tarmac in front of the walls, going up the road, and the chippings inside
+   *  the gate, going down to the yard. */
+  tarmac: [
+    [323.2, -49.2, 321.4, -46.5],
+    [328.6, -53.7, 327.8, -51.4],
+    [333.3, -57.4, 333, -55.9],
+    [337, -60.7, 337, -59.7],
+    [340.4, -63.7, 340.3, -62],
+    [343.6, -66.4, 343.4, -63],
+    [346.1, -68.6, 346.9, -62.3],
+    [347.6, -69.9, 351.4, -62.8],
+    [348.6, -70.8, 350.1, -65.2],
+    [349.6, -71.7, 349.7, -68],
+    [351.4, -73.2, 350.4, -69.9],
+    [355.2, -76.5, 354.5, -74],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  chippings: [
+    [346.9, -62.3, 351.4, -62.8],
+    [347, -59.5, 352.9, -59.3],
+    [346.6, -56.5, 353.2, -56],
+    [343, -54.5, 351.2, -52],
+    [338.5, -51.5, 347.8, -48.6],
+    [335.5, -49, 343.8, -45.6],
+    [332.5, -45.5, 340.5, -39.5],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  colors: {tarmac: 0x77746f, chippings: 0xa8978a},
+  /** So far over the ground, metres, and in pieces no bigger than this. */
+  proud: 0.05,
+  piece: 0.8,
+  thick: 0.26,
+  white: 0xdcdad2,
+  coping: 0xb9b6ac,
+  piers: [
+    [351.5, -62.4],
+    [346.9, -62],
+    [356.8, -75.8],
+  ] as ReadonlyArray<readonly [number, number]>,
+  pier: {wide: 0.42, tall: 1.45, cap: 0.14},
+  leaves: [
+    [
+      [351.6, -62.1],
+      [352.4, -59.9],
+    ],
+    [
+      [346.8, -61.7],
+      [346.4, -59.4],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  gate: 1.35,
 };
 
 /** The gate of the farm on Compass Hill, and the barn behind it: see
@@ -7391,9 +7794,11 @@ export const SWIMS = {
   land: 45,
   longest: 750,
   /** A metre of it seems like so many of road to a horse, and to somebody on
-   *  foot: how much slower they are at it. The bake leaves out what is no
-   *  quicker than the road even for the slower of them. */
-  horse: 9,
+   *  foot: how much slower they are at it. A horse is as fast in the water as
+   *  out of it once it gets going, but it would be forever in and out. The bake
+   *  leaves out what is no quicker than the road at `slower`, so neither can
+   *  be less than that. */
+  horse: 5,
   foot: 5,
   slower: 5,
   /** It is looked at this often. The banks are no steeper than this, and a quay

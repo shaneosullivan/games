@@ -1269,6 +1269,7 @@ function streetMaterial(stacks: Surfaces): THREE.MeshStandardMaterial {
       polygonOffsetUnits: -1,
     }),
     {
+      whole: true,
       uniforms: {
         surfaceColour: {value: stacks.colour},
         surfaceRelief: {value: stacks.relief},

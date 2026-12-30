@@ -9,6 +9,26 @@ export interface Speeds {
 }
 
 const KEY = "kinsale.speeds";
+const SHOWN = "kinsale.speeds.shown";
+
+/** Whether the buttons to pick one are wanted on the screen. They are not
+ *  until somebody asks for them in the settings: it is one more thing to hit
+ *  with a thumb. */
+export function keptSpeedsShown(): boolean {
+  try {
+    return localStorage.getItem(SHOWN) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function keepSpeedsShown(shown: boolean): void {
+  try {
+    localStorage.setItem(SHOWN, shown ? "1" : "0");
+  } catch {
+    // Then it is only for this visit.
+  }
+}
 
 export function keptSpeeds(): Speeds {
   let was: Partial<Speeds> = {};

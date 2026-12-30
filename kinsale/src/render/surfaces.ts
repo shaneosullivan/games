@@ -66,8 +66,10 @@ export const LAYER = {
   noise: 31,
   /** Thin flat stones laid dry-looking, a hand high at the most. */
   stacked: 32,
+  /** Ribbed steel sheets with a coat of paint on them: a business park. */
+  cladding: 33,
 } as const;
-const LAYERS = 33;
+const LAYERS = 34;
 
 /** Metres of surface that one repeat of each covers. */
 export const TILE: Record<number, number> = {
@@ -80,6 +82,7 @@ export const TILE: Record<number, number> = {
   [LAYER.slate]: 3,
   [LAYER.boards]: 2,
   [LAYER.corrugated]: 2.4,
+  [LAYER.cladding]: 2.4,
   [LAYER.ashlar]: 3.6,
   [LAYER.tarmac]: 3,
   [LAYER.flags]: 3,
@@ -312,6 +315,14 @@ Surf surface(vec2 uv) {
     s.c = mix(vec3(0.95), vec3(0.8, 0.55, 0.4), rust * 0.6) * (0.85 + 0.15 * sheet);
     s.r = 0.45 + 0.4 * rust;
     s.ao = 0.78 + 0.22 * wave;
+  } else if (layer == ${LAYER.cladding}) {
+    float f = abs(fract(uv.x * 12.0) - 0.5);
+    float rib = smoothstep(0.14, 0.24, f);
+    float dirt = fbm(uv, ivec2(9, 2), 4, 73);
+    s.h = rib * 0.012;
+    s.c = vec3(0.97 - 0.09 * dirt) * mix(0.86, 1.0, rib);
+    s.r = 0.5;
+    s.ao = 0.75 + 0.25 * rib;
   } else if (layer == ${LAYER.ashlar}) {
     vec3 b = courses(uv, 9, 5, 0.5, 81, 0.3);
     float e = min(b.x, b.y);

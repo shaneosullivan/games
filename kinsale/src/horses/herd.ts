@@ -3,7 +3,7 @@ import {HOP, HORSES} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
 import type {Landing} from "../person/person";
 import {Going, Horse} from "./horse";
-import type {Coat} from "./shape";
+import type {Coat} from "./coat";
 
 // The horses at Ringrone. Each has a piece of ground that is its own, and
 // goes about on it: a mouthful of grass, a few steps, a look round. Walk up to
@@ -149,13 +149,14 @@ export class Herd {
 
   constructor(private readonly town: Underfoot) {
     const shade = shadowPicture();
-    this.all = HORSES.herd.map(({coat, scale, ground, at, yaw}) => {
-      const horse = new Horse(coat as Coat, scale);
+    this.all = HORSES.herd.map(({breed, coat, scale, ground, at, yaw}) => {
+      const horse = new Horse(coat as Coat, scale, breed);
       const shadow = new THREE.Mesh(
         new THREE.PlaneGeometry(1.5, 3).rotateX(-Math.PI / 2),
         shade,
       );
       shadow.renderOrder = 1;
+      shadow.scale.setScalar(horse.size);
       this.group.add(horse.mesh, shadow);
       const [x, z] = at;
       const one: One = {
@@ -324,7 +325,7 @@ export class Herd {
     for (const {at, yaw, horse} of this.all) {
       if (Math.hypot(at.x - near[0], at.z - near[1]) < within) {
         for (const k of [0.95, 0.3, -0.5]) {
-          const by = k * horse.scale;
+          const by = k * horse.size;
           yield [at.x - Math.sin(yaw) * by, at.z - Math.cos(yaw) * by];
         }
       }
@@ -349,6 +350,7 @@ export class Herd {
     // It looks where it is about to go.
     going.look = ease(going.look, THREE.MathUtils.clamp(turn, -0.7, 0.7), 7);
     at.copy(doing.feet);
+    at.y += HORSES.surge.lifts * doing.surge;
     this.place(one, dt);
     one.horse.pose(going, dt);
     const {mount} = this;
@@ -388,6 +390,9 @@ export class Herd {
       Math.abs(rise) < 1.1 && going.swim < 0.5 ? Math.atan(rise / 1.2) : 0;
     going.slope += (slope - going.slope) * (1 - Math.exp(-8 * dt));
     horse.mesh.position.copy(at);
+    // Everything floats with its feet as far down, and a pony that far down is
+    // under the water.
+    horse.mesh.position.y += (1 - horse.size) * HORSES.floats * going.swim;
     horse.mesh.rotation.y = yaw + Math.PI;
     shadow.position.set(
       at.x + HORSES.shade[0],
@@ -715,8 +720,8 @@ export class Herd {
     const dz = fly.position.z - at.z;
     const along = THREE.MathUtils.clamp(
       dx * fx + dz * fz,
-      -0.6 * horse.scale,
-      0.75 * horse.scale,
+      -0.6 * horse.size,
+      0.75 * horse.size,
     );
     const ox = dx - fx * along;
     const oz = dz - fz * along;

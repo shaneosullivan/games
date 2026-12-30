@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {PARKING, STREET} from "../config";
 import {MeshBuilder, UP} from "../render/builder";
-import {townMaterial} from "../render/lit";
+import {townPaint} from "../render/lit";
 import {lanesIn} from "./carParks";
 import {AREA_KINDS, MapData, heightAt} from "./mapData";
 import {Streets} from "./streets";
@@ -122,7 +122,7 @@ export function buildParking(map: MapData, streets: Streets): THREE.Group {
     }
   }
 
-  return lines.tiles(townMaterial());
+  return lines.tiles(townPaint());
 }
 
 /** Whether a spot is under a roof, near enough. */
