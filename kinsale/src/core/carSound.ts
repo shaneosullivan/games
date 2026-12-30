@@ -64,6 +64,8 @@ export class CarSound {
     private readonly out: AudioNode,
     private readonly noise: AudioBuffer,
     private readonly voice: Voice,
+    /** Where the wind and the tyres go, which are not the engine. */
+    private readonly road = out,
   ) {
     const {orders, drive, rings} = voice;
     const real = new Float32Array(orders.length + MORE + 1);
@@ -122,8 +124,8 @@ export class CarSound {
     low.frequency.value = 45;
     end.connect(low).connect(this.all).connect(out);
     this.air = this.hiss(900, 0.8);
-    this.wind = this.hiss(500, 0.4);
-    this.tyres = this.hiss(1100, 6);
+    this.wind = this.hiss(500, 0.4, -1, this.road);
+    this.tyres = this.hiss(1100, 6, -1, this.road);
     this.gears = this.tone("triangle");
     this.turbo = this.tone("sine");
   }
@@ -142,6 +144,7 @@ export class CarSound {
     pitch: number,
     narrow: number,
     late = -1,
+    to = this.out,
   ): {gain: GainNode; filter: BiquadFilterNode} {
     const {c} = this;
     const source = c.createBufferSource();
@@ -153,7 +156,7 @@ export class CarSound {
     filter.Q.value = narrow;
     const gain = c.createGain();
     gain.gain.value = 0;
-    source.connect(filter).connect(gain).connect(this.out);
+    source.connect(filter).connect(gain).connect(to);
     source.start(Math.max(0, late), Math.random());
     if (late >= 0) {
       source.stop(late + 0.6);

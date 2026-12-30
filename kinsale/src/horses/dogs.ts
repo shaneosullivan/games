@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import {DOGS} from "../config";
+import {DOGS, SHY} from "../config";
 import {dress} from "../render/lit";
 import {COAT} from "./cat";
 import {Breed, CURLY, YORKIE, furred, hairs} from "./dogShape";
 import {shadowPicture} from "./herd";
+import {type Coming, inWay, refuge} from "./shy";
 
 // The two dogs at Robin Rise, where the rally cars are kept. They potter about
 // the yard and the grass, sniffing at things, sit down for a while, and now and
@@ -22,7 +23,7 @@ export interface Yard {
   floor(x: number, z: number, y: number): number;
   way(from: THREE.Vector3, x: number, z: number): Way;
   /** Whatever is stood about in it that is not on any map: the cars. */
-  things(): ReadonlyArray<{at: THREE.Vector3}>;
+  things(): ReadonlyArray<Coming>;
 }
 
 type Mood = "stand" | "sit" | "sniff" | "go";
@@ -49,6 +50,7 @@ class Dog {
   private runs = false;
   private met = false;
   private barked = 0;
+  private fled = 0;
   private speed = 0;
   private stride = 0;
   private time = Math.random() * 50;
@@ -123,6 +125,28 @@ class Dog {
 
   get free(): boolean {
     return !this.met && this.mood !== "go" && !this.search;
+  }
+
+  /** Out of the way of a car, if it has to be. `started` is that somebody has
+   *  just got into it. Whether it is busy with that. */
+  flee(car: Coming, started: boolean, dt: number): void {
+    const {at} = this;
+    this.met = false;
+    this.fled -= dt;
+    const near = Math.hypot(at.x - car.at.x, at.z - car.at.z) < SHY.start;
+    if (!(started && near) && !(this.fled < 0 && inWay(car, at.x, at.z))) {
+      return;
+    }
+    this.fled = SHY.again;
+    // Already off to somewhere that will do.
+    const end = this.path[this.path.length - 1];
+    if (this.runs && end && !inWay(car, end.x, end.z)) {
+      return;
+    }
+    const to = refuge(car, at.x, at.z, DOGS.haunts);
+    if (to) {
+      this.send(to[0], to[1], true);
+    }
   }
 
   private find(): void {
@@ -220,8 +244,17 @@ class Dog {
     for (const {x, z} of this.yard.cats) {
       keep(x, z, DOGS.apart);
     }
-    for (const {at: thing} of this.yard.things()) {
-      keep(thing.x, thing.z, DOGS.car);
+    for (const {at: thing, yaw, spec} of this.yard.things()) {
+      // From the nearest of the line down the middle of it.
+      const {long, wide} = spec.bumpers;
+      const [fx, fz] = [-Math.sin(yaw), -Math.cos(yaw)];
+      const most = Math.max(0, long - wide);
+      const on = THREE.MathUtils.clamp(
+        (at.x - thing.x) * fx + (at.z - thing.z) * fz,
+        -most,
+        most,
+      );
+      keep(thing.x + fx * on, thing.z + fz * on, wide + DOGS.car);
     }
     at.y = this.yard.floor(at.x, at.z, at.y);
     const {high, near} = DOGS.tag;
@@ -353,6 +386,7 @@ export class Dogs {
   readonly all: Array<Dog> = [];
   private making: Generator<void, void> | null = null;
   private made = false;
+  private was: Coming | null = null;
 
   /** `fur` is how much of their coats this device can draw, up to 1. */
   constructor(
@@ -394,7 +428,13 @@ export class Dogs {
     return this.group.visible && dog?.tag ? dog.tag : null;
   }
 
-  update(feet: THREE.Vector3, still: boolean, dt: number): void {
+  /** `car` is one that they have got into. */
+  update(
+    feet: THREE.Vector3,
+    still: boolean,
+    car: Coming | null,
+    dt: number,
+  ): void {
     const {middle, seenFrom, haunts, chases} = DOGS;
     const near = Math.hypot(feet.x - middle[0], feet.z - middle[1]) < seenFrom;
     this.group.visible = near && this.made;
@@ -407,15 +447,25 @@ export class Dogs {
       return;
     }
     const [a, b] = this.all;
+    const started = car !== null && car !== this.was;
+    this.was = car;
     for (const dog of this.all) {
       const other = dog === a ? b : a;
       const far = Math.hypot(feet.x - dog.at.x, feet.z - dog.at.z);
+      if (car) {
+        dog.flee(car, started, dt);
+      }
       dog.update(feet, still, other, far, dt);
       dog.thin(far);
       if (dog.bored) {
         const away = haunts.filter(
-          ([x, z]) => Math.hypot(x - dog.at.x, z - dog.at.z) > 4,
+          ([x, z]) =>
+            Math.hypot(x - dog.at.x, z - dog.at.z) > 4 &&
+            !(car && inWay(car, x, z, SHY.spare)),
         );
+        if (away.length === 0) {
+          continue;
+        }
         const [x, z] = away[Math.floor(Math.random() * away.length)];
         const chase = Math.random() < chases && other.free;
         dog.send(x, z, chase);

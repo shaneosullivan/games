@@ -582,6 +582,21 @@ export class KartBody {
       );
       this.spin += out * this.gentle * this.spec.gentle.steady * dt * 4;
     }
+    const {sure} = this.spec.steer;
+    if (sure > 0 && u > 0 && !this.lever && !this.flying) {
+      // It turns as the front wheels say, when they say so. By the tyres alone
+      // something this heavy is late into a bend, and then late out of it.
+      const much = sure * clamp((u - 1) / 4, 0, 1);
+      const grip =
+        wheels.reduce((sum, t) => sum + this.spec.ground[t.on].grip, 0) / 4;
+      const most = (grip * g * (1 + this.bite)) / u;
+      const round = clamp(
+        (u * Math.tan(this.lock)) / (2 * this.spec.axles),
+        -most,
+        most,
+      );
+      this.spin += (round - this.spin) * (1 - Math.exp(-much * dt));
+    }
     if (u < -1.5 && !this.lever && !this.flying) {
       // Going back fast it is the nose that would swing out.
       const much = clamp((-u - 1.5) / 3, 0, 1) * this.spec.reverse.steady;

@@ -83,6 +83,7 @@ import {Experience, HUD, buildHud} from "./ui/hud";
 import {Previews} from "./ui/previews";
 import {MiniMap} from "./ui/miniMap";
 import {Readout, keepDev, keptDev} from "./ui/readout";
+import {buildCarSounds} from "./ui/carSounds";
 import {buildKarting} from "./ui/karting";
 import {buildNoteCards} from "./ui/noteCards";
 import {CoDriver} from "./core/coDriver";
@@ -90,6 +91,7 @@ import {Navigator} from "./racing/navigator";
 import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
 import {Garage} from "./kart/garage";
+import type {Kart} from "./kart/kart";
 import {NameTag} from "./ui/nameTag";
 import {buildRiding} from "./ui/riding";
 import {buildSpeed} from "./ui/speed";
@@ -788,6 +790,7 @@ async function build(
     still: false,
     sat: false,
     lap: new THREE.Vector3(),
+    car: null as Kart | null,
   };
   const dogs = new Dogs(
     {
@@ -1059,10 +1062,11 @@ async function build(
     },
   );
   scene.add(karting.group);
+  const coDriver = new CoDriver(() => sound.voices, RALLY.notes.word);
   const navigator = new Navigator(
-    new CoDriver(() => sound.voices, RALLY.notes.word),
+    coDriver,
     streets,
-    () => sound.muted,
+    () => !sound.hears("voice"),
   );
   /** Whether there is still time to pick what to do in the kart, which is until
    *  they set off in it. */
@@ -1275,12 +1279,28 @@ async function build(
       sound.home(race.news.record);
     }
   };
-  app.appendChild(
-    new SoundButton({
-      muted: sound.muted,
-      onToggle: quiet => sound.mute(quiet),
-      className: "ui-interactive k-sound",
-    }).root,
+  const soundButton = new SoundButton({
+    muted: sound.muted,
+    onToggle: quiet => sound.mute(quiet),
+    className: "ui-interactive k-sound",
+  });
+  app.appendChild(soundButton.root);
+  const carSounds = buildCarSounds(
+    app,
+    what => sound.hears(what),
+    what => {
+      const on = !sound.hears(what);
+      if (sound.muted) {
+        // With all of it off, one of these brings back that and not the other.
+        sound.mute(false);
+        soundButton.set(false);
+        sound.hear(what === "engine" ? "voice" : "engine", false);
+      }
+      sound.hear(what, on);
+      if (what === "voice" && !on) {
+        coDriver.hush();
+      }
+    },
   );
   flyer.gravity = keptGravity();
   flyer.bare = person.bare;
@@ -1431,12 +1451,16 @@ async function build(
     const {doing} = flyer;
     guest.yaw = doing.yaw;
     guest.sat = doing.cuddle;
+    guest.car = flyer.driven && garage.now.car ? garage.now : null;
     guest.still =
-      flyer.idle && !doing.ready && doing.velocity.lengthSq() < 0.05;
+      !flyer.driven &&
+      flyer.idle &&
+      !doing.ready &&
+      doing.velocity.lengthSq() < 0.05;
     person.lap(guest.lap);
     cats.forEach(({cat}) => cat.update(guest, dt));
     flyer.wanted = cats.some(({cat}) => cat.rubs);
-    dogs.update(doing.feet, guest.still && !flyer.driven, dt);
+    dogs.update(doing.feet, guest.still, guest.car, dt);
     sound.purr(Math.max(...cats.map(({cat}) => cat.purrs)));
     garage.all.forEach(one => one.update(flyer, camera.position, dt));
     const inside = flyer.driven !== null && flyer.cockpit;
@@ -1446,6 +1470,9 @@ async function build(
     meeting.update(camera.position, dt);
     rides.tick(meeting);
     contests.tick(karting);
+    carSounds.tick(
+      flyer.driven !== null && garage.now.car !== null && !contests.reading,
+    );
     navigator.update(karting, garage.now.car !== null);
     showNotes(navigator);
     offerContests();
@@ -1497,12 +1524,10 @@ async function build(
     );
     hud.classList.toggle("driving", flyer.driven !== null);
     hud.classList.toggle(HUD.primed, flyer.primed);
-    const {car, body, squeal, spec} = garage.now;
+    const {car, body, squeal, spec, heard} = garage.now;
     sound.car(flyer.driven && car ? car.voice : null, {
-      rpm: body.rpm,
+      ...heard,
       limit: spec.gearbox?.limit ?? 1,
-      gas: Math.max(0, body.gas),
-      boost: body.boost,
       squeal,
       speed: Math.abs(body.speed),
       changing: body.changing > 0,

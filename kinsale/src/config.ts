@@ -2462,10 +2462,10 @@ export const DOGS = {
   leaves: 12,
   /** Seconds from one bark to the next, sat there. */
   barks: [5, 14] as const,
-  /** How far they keep from each other and from people, and from the middle of
+  /** How far they keep from each other and from people, and from the sides of
    *  a car, metres. */
   apart: 0.75,
-  car: 1.75,
+  car: 0.5,
   /** The most of a frame that is spent finding a way, milliseconds. */
   slice: 1.5,
   /** As CAT.coat. */
@@ -2479,6 +2479,26 @@ export const DOGS = {
     hind: [-0.75, 1.25] as const,
     fore: [0.62, 0] as const,
   },
+};
+
+/** The dogs and the cats getting out of the way of a car: horses/shy.ts. */
+export const SHY = {
+  /** Whoever is this near when somebody gets into one is off, metres; and to
+   *  somewhere at least so far from it. */
+  start: 10,
+  clear: 5.5,
+  /** What is in its way: so much to each side of it, and so far in front, with
+   *  what it covers in so many seconds. Where they run to has more to spare. */
+  beside: 1.3,
+  ahead: 4,
+  seconds: 1.8,
+  spare: 0.8,
+  /** How much further they would sooner go than across in front of it. */
+  across: 14,
+  /** Going back faster than this, it is the back of it they look out for. */
+  back: 0.4,
+  /** Seconds before they think again about where to go. */
+  again: 0.7,
 };
 
 /** Biscuit, the ginger cat at the stables: horses/cat.ts. How he looks is in
@@ -2502,6 +2522,8 @@ export const CAT = {
    *  that, radians. */
   walks: 0.65,
   stride: 0.42,
+  /** And from a car. */
+  flees: {runs: 3.6, stride: 0.95, swing: 0.75},
   swing: 0.42,
   /** He looks up at somebody this near, metres, and miaows this often. */
   meets: 2.6,
@@ -10981,6 +11003,9 @@ export const KART = {
     back: 3.4,
     trails: 0.75,
     catches: 5,
+    /** How soon it turns as the front wheels say, a second, whatever the tyres
+     *  make of it. A kart is so light that it needs none. */
+    sure: 0,
   },
   /** The faster it goes, the gentler all of that is: from the one speed, metres
    *  a second, until by the other it is as gentle as this. A thumb a little way
@@ -11483,9 +11508,22 @@ const CAR = {
   lever: {front: 0.45, steady: 6, whirl: 2.3, throws: 5, clods: 1.9},
   reverse: {speed: 12, force: 6500, after: 0.12, steady: 9},
   foot: 6,
-  steer: {...KART.steer, most: 0.56, quick: 1.9, catches: 4.5},
+  /** Six times the weight of a kart, on the same thumb and up to twice as fast.
+   *  Left to the tyres it was late into every bend, went on turning once the
+   *  stick was let go, and wove from verge to verge: it has to answer as soon
+   *  as a kart does. Any further over than `most`, and it is thrown about in
+   *  the slow corners. */
+  steer: {
+    ...KART.steer,
+    ...{most: 0.46, quick: 3.5, back: 6, bites: 1.05},
+    ...{trails: 0, catches: 4.5, sure: 12},
+  },
   /** From a run up to a bend at nearly 150 km/h: a kart does half that. */
-  gentle: {...KART.gentle, from: 6, to: 26, little: 0.36, steady: 5.5},
+  gentle: {
+    ...KART.gentle,
+    ...{from: 6, to: 26, steady: 5.5},
+    ...{little: 0.75, quick: 1.6, sharp: 3.5},
+  },
   walls: {bounce: 0.2, rub: 0.25},
   settle: 13,
   hill: 3.4,
@@ -11515,6 +11553,10 @@ export const RALLY = {
   /** Seconds that a hand takes to go down to the gear lever, that it is there,
    *  and to come back up to the wheel. */
   shift: {down: 0.15, there: 0.17, up: 0.24},
+  /** The one good rev there is on getting in: seconds until it has started, that
+   *  the foot is down, and to die away again; and how far up it goes, as a
+   *  share of all it will do. */
+  blip: {after: 0.45, up: 0.42, down: 0.38, lasts: 2.6, most: 0.86},
   /** Looking out from the driver's seat: degrees from top to bottom, how near
    *  is drawn, how far down they look, and how far a drag can turn their head. */
   cockpit: {fov: 60, near: 0.1, pitch: -0.13, turns: 1.5},

@@ -208,6 +208,8 @@ export class Kart implements Driven {
   private offered = false;
   private leaving = false;
   private asleep = false;
+  /** Seconds since they got in, for the rev that it gives then. */
+  private started = Infinity;
   private driver = false;
   /** Got out of only for a moment. */
   private held = false;
@@ -420,8 +422,34 @@ export class Kart implements Driven {
       needles.speed.rotation.z =
         -round * Math.min(1, Math.abs(body.speed) / (engine.most * 1.15));
       needles.revs.rotation.z =
-        -round * Math.min(1, body.rpm / (gearbox.limit * 1.12));
+        -round * Math.min(1, this.heard.rpm / (gearbox.limit * 1.12));
     }
+  }
+
+  /** What the engine is to be heard doing. That is what it is doing, but for
+   *  one rev out of gear on getting in, unless they are already away. */
+  get heard(): {rpm: number; gas: number; boost: number} {
+    const {body, spec, started} = this;
+    const now = {
+      rpm: body.rpm,
+      gas: Math.max(0, body.gas),
+      boost: body.boost,
+    };
+    const {after, up, down, lasts, most} = RALLY.blip;
+    const t = started - after;
+    if (!spec.gearbox || t < 0 || t > lasts) {
+      return now;
+    }
+    const {limit, idle, turbo} = spec.gearbox;
+    // It jumps up while the foot is down, and then sinks back.
+    const rises = 1 - (1 - Math.min(1, t / up)) ** 2;
+    const share = rises * Math.exp(-Math.max(0, t - up) / down);
+    const foot = t < up ? 1 : 0;
+    return {
+      rpm: Math.max(now.rpm, idle + (limit * most - idle) * share),
+      gas: Math.max(now.gas, foot),
+      boost: Math.max(now.boost, turbo ? foot * rises * 0.8 : 0),
+    };
   }
 
   /** For whoever draws the shadow of the two of them. */
@@ -503,6 +531,7 @@ export class Kart implements Driven {
       this.astray = true;
       // It is started, and not running already.
       this.body.rpm = 0;
+      this.started = 0;
       fly.drive(this);
     }
   }
@@ -523,6 +552,8 @@ export class Kart implements Driven {
       this.waitFor(0);
       this.offered = true;
       this.getIn(fly);
+      // It was running all along.
+      this.started = Infinity;
     }
   }
 
@@ -582,6 +613,7 @@ export class Kart implements Driven {
     this.model.visible = seen;
     this.shadow.visible = seen && !this.driver && !body.flying;
     this.marks.update(body, dt);
+    this.started += dt;
     this.changeGear(dt);
     this.steady(dt);
     this.readClocks();
