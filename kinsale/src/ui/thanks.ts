@@ -10,12 +10,12 @@ import {tapAnyway} from "../../../shared/tapAnyway";
 // everybody the game has to thank, each of them the way to their own site.
 
 /** In the order they are shown. A logo that is only a picture has the name put
- *  beside it; the others say it themselves. */
+ *  beside it, and what they say of themselves; the others say it all already. */
 const FRIENDS: ReadonlyArray<{
   name: string;
   link: string;
   logo: string;
-  named?: true;
+  tagline?: string;
 }> = [
   {
     name: "Bookkeep Kinsale",
@@ -31,13 +31,13 @@ const FRIENDS: ReadonlyArray<{
     name: "Kidz Fun Art",
     link: "https://www.kidzfun.art",
     logo: kidzFunUrl,
-    named: true,
+    tagline: "Let young imaginations fly",
   },
   {
     name: "Home Dash",
     link: "https://home-dash.app/",
     logo: homeDashUrl,
-    named: true,
+    tagline: "The home dashboard for your entire family",
   },
 ];
 
@@ -101,6 +101,15 @@ const CSS = `
 .k-friends img { display: block; min-width: 0; max-width: 100%;
   max-height: 100%; object-fit: contain; }
 .k-friends .named img { width: 92px; height: 92px; flex: none; }
+/* As wide as there is room for, so that the two names are one under the other. */
+.k-friends .named div { flex: 1; min-width: 0; }
+.k-friends p { margin: 6px 0 0; font-size: 16px; line-height: 1.3;
+  font-weight: 600; color: #4c6074; }
+@media (max-width: 370px) {
+  .k-friends .named { font-size: 22px; gap: 14px; padding: 12px 14px; }
+  .k-friends .named img { width: 72px; height: 72px; }
+  .k-friends .named p { font-size: 15px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .k-thanking, .k-thanking > div { transition: none !important; }
 }
@@ -141,7 +150,7 @@ export function buildThanks(host: HTMLElement, hud: HTMLElement): void {
   back.append(card);
 
   const fill = (): void => {
-    for (const {name, link, logo, named} of FRIENDS) {
+    for (const {name, link, logo, tagline} of FRIENDS) {
       const a = document.createElement("a");
       a.href = link;
       // Beside the game and not in place of it, which takes a while to load.
@@ -150,12 +159,16 @@ export function buildThanks(host: HTMLElement, hud: HTMLElement): void {
       a.draggable = false;
       const img = document.createElement("img");
       img.src = logo;
-      img.alt = named ? "" : name;
+      img.alt = tagline ? "" : name;
       img.draggable = false;
       a.append(img);
-      if (named) {
+      if (tagline) {
         a.className = "named";
-        a.append(name);
+        const words = document.createElement("div");
+        const line = document.createElement("p");
+        line.textContent = t(tagline);
+        words.append(name, line);
+        a.append(words);
       }
       list.append(a);
     }

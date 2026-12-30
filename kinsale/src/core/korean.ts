@@ -82,6 +82,9 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Go back in": "다시 들어가기",
   Settings: "설정",
   "With thanks to": "고마운 분들",
+  "Let young imaginations fly": "아이들의 상상력에 날개를",
+  "The home dashboard for your entire family":
+    "온 가족을 위한 우리 집 대시보드",
   "Your person": "내 캐릭터",
   "Surprise me": "아무거나",
   Done: "완료",
