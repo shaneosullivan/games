@@ -9,6 +9,7 @@ import {t} from "./core/words";
 import {layOutAgain, outOfDate} from "./core/turned";
 import {Cat} from "./horses/cat";
 import {Dogs} from "./horses/dogs";
+import {Meeting, Sport} from "./meeting/meeting";
 import {Herd} from "./horses/herd";
 import {
   BESIDE,
@@ -87,6 +88,7 @@ import {Garage} from "./kart/garage";
 import {NameTag} from "./ui/nameTag";
 import {buildRiding} from "./ui/riding";
 import {buildSpeed} from "./ui/speed";
+import {buildMeeting} from "./ui/meeting";
 import {buildOutfits} from "./ui/outfits";
 import {Portraits} from "./ui/portraits";
 import {sayTrouble} from "./ui/trouble";
@@ -813,31 +815,99 @@ async function build(
   /** What they have on to ride in, and whether there is still time to pick
    *  something else, which is until they set off. */
   let kit: Kit = "helmet";
+  /** Whether they picked that themselves. */
+  let picked = false;
   let choosing = false;
   let mounted = false;
   const portraits = new Portraits(renderer);
   const outfits = buildOutfits(app, outfit => {
     // The same one again is back to their own clothes.
     kit = kit === outfit ? "helmet" : outfit;
+    picked = kit !== "helmet";
     sound.clap(0.3);
   });
+  /** Whether they have still to say what they want to do on it. */
+  let undecided = false;
+  const meeting = new Meeting(
+    streets,
+    flyer,
+    (x, z, y) => Math.max(streets.top(x, z), decks.top(x, z, y + 0.45)),
+    {
+      count: n => {
+        rides.count(n);
+        if (n > 0) {
+          sound.tick(false);
+        } else {
+          sound.gun();
+        }
+      },
+      finish: result => {
+        rides.finish(result);
+        sound.home(
+          result.sport === "racing" ? result.place === 1 : result.kept === 0,
+        );
+      },
+      over: clear => {
+        if (clear) {
+          sound.clap(0.3);
+        } else {
+          sound.bump(3);
+        }
+        if (meeting.on) {
+          rides.cheer(t(clear ? "Good jump!" : "Oops!"));
+        }
+      },
+    },
+  );
+  scene.add(meeting.group);
+  const compete = (sport: Sport): void => {
+    // They may have got down while the curtain was closing.
+    if (flyer.riding) {
+      // Dressed for it, if they had not picked anything.
+      kit = picked ? kit : sport;
+      meeting.start(sport);
+    }
+  };
+  const rides = buildMeeting(
+    app,
+    {
+      choose: what => {
+        undecided = false;
+        if (what !== "ride") {
+          compete(what);
+        }
+      },
+      done: () => {
+        meeting.stop();
+        choosing = undecided = true;
+      },
+      again: compete,
+    },
+    RACING.home.waits,
+  );
   const dressToRide = (): void => {
     if (flyer.dressing) {
       // Their own clothes are what is being looked at. What they ride in is for
       // when they are back on.
       person.dressFor(null);
+      rides.offer(false);
       outfits.show(null, person.wears.body, kit);
       return;
     }
     if (flyer.riding && !mounted) {
       kit = "helmet";
-      choosing = true;
+      picked = false;
+      choosing = undecided = true;
     }
     mounted = flyer.riding;
     const {x, z} = flyer.doing.velocity;
     if (!mounted || flyer.airborne || Math.hypot(x, z) > OUTFIT.moving) {
       choosing = false;
     }
+    if (meeting.on) {
+      choosing = false;
+    }
+    rides.offer(choosing && undecided);
     person.dressFor(mounted ? kit : null);
     outfits.show(
       choosing && !person.bare ? portraits.of(person.wears, flyer.doing) : null,
@@ -1025,7 +1095,7 @@ async function build(
         ? flyer.cockpit
         : null,
     );
-    const free = !flyer.dressing && !contests.reading;
+    const free = !flyer.dressing && !contests.reading && !rides.reading;
     if (stick.enabled !== free) {
       stick.enabled = free;
       stick.setVisible(free);
@@ -1283,6 +1353,8 @@ async function build(
     garage.now.look(inside);
     person.inside = inside;
     karting.update(camera.position, dt);
+    meeting.update(camera.position, dt);
+    rides.tick(meeting);
     contests.tick(karting);
     navigator.update(karting, garage.now.car !== null);
     showNotes(navigator);
@@ -1486,6 +1558,7 @@ async function build(
         herd,
         cat,
         dogs,
+        meeting,
         kart,
         garage,
         karting,

@@ -231,7 +231,7 @@ const RALLIES: Partial<Record<Choice, string>> = {
   trial: "Rally Time Trial",
 };
 
-const PLACES = ["1st", "2nd", "3rd", "4th"];
+export const PLACES = ["1st", "2nd", "3rd", "4th"];
 /** How long "Go!" is left up, and the curtain takes to close, milliseconds. */
 const GO = 900;
 const SHUT = 240;
@@ -549,7 +549,7 @@ export function buildKarting(
 /** Where along the line each dot goes, pixels. A lap is so long that a kart ten
  *  lengths ahead would be right under this one, so they are kept far enough
  *  apart to see who is in front of whom, with the player's where it should be. */
-function spread(
+export function spread(
   all: ReadonlyArray<Standing>,
   wide: number,
 ): ReadonlyArray<number> {

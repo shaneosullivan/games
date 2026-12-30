@@ -209,6 +209,7 @@ src/
   ui/readout.ts      frames a second, where you are, which way you face and where
                      a double tap is taking you, for whoever is making it:
                      five quick taps on the word "Settings" bring out the switches
+  ui/meeting.ts      what to do on a horse, and the clock and places for it
   ui/outfits.ts      the clothes to pick from on a horse
   ui/riding.ts       the button for getting on a horse or into the kart
   ui/speed.ts        slow, medium or fast, while they are on or in one: not
@@ -229,6 +230,7 @@ src/
   horses/breeds.ts   takes each breed out of the model, with its gaits
   horses/coat.ts     colours and marks, worked out for each dot
   horses/horse.ts    how one stands, walks, trots, gallops and jumps
+  meeting/           the racecourse and the show jumping: see The horses
   horses/herd.ts     the horses at the stables: where they go, and riding them
   horses/cat.ts      the stable cat, and what it does all day; catShape.ts is
                      what it is made of
@@ -594,6 +596,18 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   `person/attire.ts` and the hats in `person/hats.ts`. Hair is pressed flat under
   a hat, down to its `edge`. The picture on each card is of the person themselves,
   taken the first time it is wanted: `ui/portraits.ts`.
+- **And three things to do on it**, by the clothes: just ride, show jumping, or a
+  horse race. All of it is `MEETING` and `src/meeting/`, in the big field across
+  the road from the stables.
+  - `oval.ts` is the racecourse, as how far round and how far across, which is
+    all that the others in the race (`rider.ts`) go by. `fences.ts` is the show
+    jumping in the middle of it, in the course's own metres.
+  - Nothing there is jumped by itself: the arrow over the next fence turns gold
+    when it is time to press ▲. A pole that is hit falls and costs
+    `fences.costs` seconds. A refusal would only be somebody stuck.
+  - They are steered like the kart while it is on (`flyCamera.paces`), and
+    turned along a rail and not stopped by it, so holding the stick forward is
+    enough to get round, only not first.
 - **Sat on and going nowhere it fidgets** (`HORSES.fidgets`): `horses/fidgets.ts`
   picks whether it swishes its tail, stamps, neighs or rears, and `horse.ts`
   does it on top of standing still.
