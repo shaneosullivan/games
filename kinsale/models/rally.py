@@ -9,7 +9,7 @@ pictures of it to look at. The .glb files are checked in.
 
   stratos   the Stratos HF of 1974, Group 4, in Alitalia's colours
   fulvia    the Fulvia Coupe 1.6 HF, in the blue of one that lives in Cork
-  delta     the Delta HF Integrale of 1992, Group A, in Martini's
+  delta     the Delta HF Integrale of 1992, Group A, in Jerri's
 
 They were made from the published sizes and from photographs of the real ones.
 As in kart.py +X is the driver's right, +Y is forwards and +Z is up, and what
@@ -971,11 +971,11 @@ def fulvia(k):
 SKY, NAVY, HOT = 0x3FA9E0, 0x14285A, 0xE2321F
 
 
-def martini(l, view, at, wide):
+def jerri(l, view, at, wide):
     r = wide * 0.27
     l.disc(view, at, r, HOT)
     l.rect(view, at, wide, wide * 0.2, BLACK)
-    l.text(view, "MARTINI", at, wide * 0.12, WHITE, "sans", wide * 0.88)
+    l.text(view, "JERRI", at, wide * 0.13, WHITE, "sans", wide * 0.66)
 
 
 def delta(k):
@@ -1003,7 +1003,7 @@ def delta(k):
                    [(s * -0.6, 0.825 - d), (s * (-0.76 + d * 0.8), 0.72 - d * 0.6), (s * (-0.87 + d), 0.56), (s * (-0.95 + d), 0.3)], 0.026, c)
             l.line(view, [(s * (-1.08 - d * 1.1), 1.4), (s * (-1.22 - d * 1.2), 1.18), (s * (-1.42 - d * 1.2), 0.99 - d * 0.5), (s * -1.95, 0.925 - d)], 0.034, c)
         l.text(view, "1", (s * 0.42, 0.61), 0.23, BLACK, "sans", 0.1)
-        martini(l, view, (s * -0.27, 0.62), 0.44)
+        jerri(l, view, (s * -0.27, 0.62), 0.44)
         l.text(view, "MICHELIN", (s * 1.69, 0.658), 0.045, NAVY, "sans", 0.33)
         for j, (word, face) in enumerate((("MAGNETI MARELLI", "sans"), ("WEBER", "sans"), ("SELENIA", "slant"))):
             l.rect(view, (s * 1.76, 0.575 - j * 0.062), 0.18, 0.05, BLACK)
@@ -1040,14 +1040,14 @@ def delta(k):
             l.line("T", [(0.98 + 0.045 * i, s * 0.14), (0.98 + 0.045 * i, s * 0.36)], 0.014, 0x2A2D31, False)
     # What is too high to be on the sheet is drawn where there are holes.
     l.rect("F", (0, 0.71), 1.2, 0.09, NAVY)
-    l.text("F", "MARTINI RACING", (0, 0.705), 0.045, WHITE, "sans", 0.78)
+    l.text("F", "JERRI RACING", (0, 0.705), 0.045, WHITE, "sans", 0.66)
     l.rect("B", (0, 1.055), 1.2, 0.15, WHITE)
-    l.text("B", "MARTINI RACING", (0, 1.05), 0.062, NAVY, "sans", 0.98)
+    l.text("B", "JERRI RACING", (0, 1.05), 0.062, NAVY, "sans", 0.82)
     l.text("F", "GARRETT", (0.42, 0.592), 0.026, HOT, "sans", 0.2)
     l.text("F", "CARELLO", (-0.42, 0.592), 0.026, NAVY, "slant", 0.2)
     for s in (-1, 1):
         l.poly("B", [(s * 0.95, 0.95), (s * 0.68, 0.95), (s * 0.68, 0.62), (s * 0.95, 0.62)], HOT)
-        martini(l, "B", (s * 0.42, 0.89), 0.3)
+        jerri(l, "B", (s * 0.42, 0.89), 0.3)
     l.rect("B", (0, 0.515), 1.9, 0.09, BLACK)
     for s in (-1, 1):
         l.text("B", "MICHELIN", (s * 0.45, 0.515), 0.052, WHITE, "sans", 0.4)
