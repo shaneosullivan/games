@@ -535,8 +535,8 @@ export class Sound {
   }
 
   /** The hinge of a stable door; and the door swinging past its frame. */
-  creak(): void {
-    if (!this.ready) {
+  creak(loud = 1): void {
+    if (!this.ready || loud <= 0) {
       return;
     }
     const p = 190 + Math.random() * 60;
@@ -547,13 +547,13 @@ export class Sound {
         [0.12, p * 1.5],
         [0.34, p * 1.15],
       ],
-      0.035,
+      0.035 * loud,
       0.36,
     );
   }
 
   clap(hard: number): void {
-    if (this.ready) {
+    if (this.ready && hard > 0) {
       const {gain} = this.hiss(240, 0.9, false);
       this.fade(gain.gain, 0.5 * Math.min(1, hard), 0.004, 0.12);
     }

@@ -1118,6 +1118,9 @@ export class FlyCamera {
       want.set(-Math.sin(this.yaw) * go, 0, -Math.cos(this.yaw) * go);
     }
     const down = this.velocity.y;
+    if (riding && !course) {
+      this.corner(want, dt);
+    }
     this.velocity.lerp(
       want,
       1 -
@@ -1191,6 +1194,33 @@ export class FlyCamera {
     this.rails?.(this.position);
 
     this.place(dt);
+  }
+
+  /** Brings a ridden horse round to the way it is steered. Its speed is only
+   *  eased towards what it should be, and if its direction were as well it
+   *  would go wide of every corner, the wider the faster it went. */
+  private corner(want: THREE.Vector3, dt: number): void {
+    const {velocity} = this;
+    const {sharp, most, slows} = HORSES.corner;
+    const fast = Math.hypot(velocity.x, velocity.z);
+    if (fast < 0.5 || Math.hypot(want.x, want.z) < 0.5) {
+      return;
+    }
+    const now = Math.atan2(velocity.x, velocity.z);
+    const off = angle(Math.atan2(want.x, want.z) - now);
+    const by = THREE.MathUtils.clamp(
+      off * (1 - Math.exp(-sharp * dt)),
+      -most * dt,
+      most * dt,
+    );
+    const left = fast * Math.exp(-slows * Math.abs(by));
+    velocity.x = Math.sin(now + by) * left;
+    velocity.z = Math.cos(now + by) * left;
+    // What it is steered at goes round with it, or easing towards that would
+    // cut its speed instead: straight back would be a dead stop.
+    const steer = Math.hypot(want.x, want.z);
+    want.x = Math.sin(now + by) * steer;
+    want.z = Math.cos(now + by) * steer;
   }
 
   /** Whether the way they have been given to somewhere goes over a bar here.

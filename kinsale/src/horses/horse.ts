@@ -23,6 +23,8 @@ export interface Going {
    *  left, radians. */
   graze: number;
   look: number;
+  /** How far over to its left it leans, in a corner, radians. */
+  lean: number;
   /** The slope it is stood on, nose up, radians. */
   slope: number;
   /** What it is doing to pass the time, with somebody sat on it. */

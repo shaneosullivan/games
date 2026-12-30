@@ -1861,6 +1861,34 @@ export const SPANIARD = {
  *  and right from the lane; how far the worn ground runs out from it to the
  *  road, and in. */
 /** The horses at Ringrone: see src/horses. */
+/** The cape there is among the extras: see person/cape.ts. */
+export const CAPE = {
+  /** Red with a gold lining, or the other if their top is red. */
+  colour: 0xe8433f,
+  other: 0x2b74e0,
+  lining: 0xf6c632,
+  /** Down to the calf; how much wider each side at the hem; and how far off
+   *  their back it is kept, metres. */
+  long: 0.82,
+  flare: 0.1,
+  gap: 0.014,
+  /** How much of the wind it catches: at this many metres a second, one over
+   *  it, that is as strong as its own weight; and no more than so many times
+   *  that. */
+  catches: 0.17,
+  most: 5,
+  /** How far up it can be blown, radians from hanging straight down. */
+  over: 2.3,
+  /** How far it waves about, radians, stood still and going fast. */
+  stirs: 0.035,
+  flaps: 0.2,
+  /** Legs that run kick it out behind them no further than this, metres. */
+  kicked: 0.27,
+  /** Where what they sit on is, up from their hips, metres; and how much room
+   *  there is behind them on a bench. */
+  on: {horse: -0.03, bike: -0.16, bench: -0.09, room: 0.19},
+};
+
 export const HORSES = {
   /** How far down into its back a rider sits, metres. */
   sinks: 0.02,
@@ -1928,6 +1956,24 @@ export const HORSES = {
    *  a second. */
   turn: 5,
   turns: 1.5,
+  /** Ridden into a corner. The way it is going comes round to the stick this
+   *  quickly, and no faster than `most`, radians a second: flat out, which is
+   *  50 metres a second, that is round in under 6 metres, which is one side of
+   *  a street. `slows` is how much of its speed a turn of one radian costs it, and
+   *  `body` how quickly it faces the new way. It leans in by `leans` of what
+   *  would balance it, but no further than `over`, radians, and goes over and
+   *  comes up again at `ease`; its feet are lifted by `lifts`, metres, or the
+   *  inside ones would be in the ground. */
+  corner: {
+    sharp: 13,
+    most: 8.5,
+    slows: 0.25,
+    body: 9,
+    leans: 0.6,
+    over: 0.42,
+    ease: 7,
+    lifts: 0.16,
+  },
   /** The up button makes it jump, this high, metres. It goes over fences and
    *  hedges without being asked. */
   jump: 1.35,
@@ -1982,6 +2028,32 @@ export const HORSES = {
     /** How far off its hooves are heard, metres. */
     heard: 60,
   },
+  /** Each that has a stable of its own goes in for a rest, and out again: how
+   *  many of them are in to begin with, as a share; seconds in there, and out,
+   *  each time; and for what share of the time in there it has its nose in the
+   *  hay, before it turns round to look out. */
+  stabled: {
+    first: 0.45,
+    inside: [22, 55] as const,
+    outside: [25, 80] as const,
+    eats: 0.45,
+    /** Metres a second: across the yard; at anything it has to jump; and
+     *  through the door, from `front` metres outside it. */
+    trots: 2.6,
+    jumps: 5.5,
+    walks: 1.15,
+    front: 3,
+    /** How far past the middle of the room it stands, metres. */
+    past: 0.2,
+    /** It stops for somebody this near, metres, or for another horse, but only
+     *  for so long, seconds, or it would never get there. */
+    stops: 2.8,
+    patience: 4,
+    /** It keeps this far from the others, metres, if it can, and steps aside
+     *  for them so fast, metres a second. */
+    apart: 3,
+    sidles: 1.5,
+  },
   /** Until it has found the way it wanders no further than this, metres. */
   strays: 7,
   /** Nothing is drawn of them, nor do they move, further off than this. */
@@ -2025,6 +2097,7 @@ export const HORSES = {
   herd: [
     {
       name: "Naria",
+      stable: 0,
       coat: {
         body: 0x6b3419,
         mane: 0x14100e,
@@ -2046,6 +2119,7 @@ export const HORSES = {
     },
     {
       name: "Custard",
+      stable: 1,
       coat: {
         body: 0xc48a45,
         mane: 0xf0e2c0,
@@ -2059,6 +2133,7 @@ export const HORSES = {
     },
     {
       name: "Tuff",
+      stable: 4,
       coat: {
         body: 0x9a4a20,
         mane: 0xb26a34,
@@ -2072,6 +2147,7 @@ export const HORSES = {
     },
     {
       name: "Oreo",
+      stable: 5,
       coat: {body: 0x3a1d12, mane: 0xe9e4d8, patches: true, blaze: 0.05},
       scale: 0.92,
       ground: "yard",
@@ -2080,6 +2156,7 @@ export const HORSES = {
     },
     {
       name: "Beauty",
+      stable: 2,
       coat: {body: 0x1b1817, mane: 0x0e0d0d, blaze: 0.014},
       scale: 1.08,
       ground: "field",
@@ -2089,6 +2166,7 @@ export const HORSES = {
     {
       // The Shetland, no higher than somebody's waist.
       name: "Tyrion",
+      stable: 6,
       breed: "shetland",
       coat: {body: 0x5f3720, mane: 0x17120f, legs: 0x16110f, mealy: true},
       scale: 1,
@@ -2099,6 +2177,7 @@ export const HORSES = {
     {
       // The brown of a hazelnut, all but the mane and tail.
       name: "Peanutella",
+      stable: 3,
       coat: {body: 0x8f6a44, mane: 0x45281a},
       scale: 1,
       ground: "field",
@@ -2108,6 +2187,10 @@ export const HORSES = {
   ] as ReadonlyArray<{
     /** Said on the button to get up on it. It wants a line in korean.ts. */
     name?: string;
+    /** Which of the stables is its own, counted along the bigger range and then
+     *  the other, from the left as they are looked at. Its name is on the door
+     *  of it. The bigger rooms are for the bigger horses. */
+    stable?: number;
     breed?: "horse" | "shetland";
     coat: unknown;
     scale: number;
@@ -2502,6 +2585,17 @@ export const STABLES = {
   iron: 0x26282a,
   hay: [0xd9b95c, 0xc9a648, 0xe6cd7c, 0xb8963f],
   stalks: 260,
+  /** The name on a door: how wide and tall the board is, how far up the door the
+   *  middle of it is, as a share, and its colours. */
+  plate: {
+    wide: 1.5,
+    tall: 0.46,
+    up: 0.765,
+    board: "#f3e9cf",
+    ink: "#2d4a36",
+  },
+  /** How far off the doors are heard, metres. */
+  heard: 45,
   /** The doors: how hard they are pulled shut and how soon they stop swinging
    *  about, and how far they go, radians. */
   swing: {spring: 13, drag: 1.5, most: 1.75},
@@ -10620,9 +10714,9 @@ export const DIVE = {
 
 /** Going up off one knee: down is held on the ground, and then up. */
 export const LAUNCH = {
-  /** They have to have knelt for this long first, seconds. Up any sooner only
-   *  gets them up again. */
-  charge: 4,
+  /** They have to have knelt for this long first, seconds: hardly at all. It
+   *  was four, and nobody wants to wait for a jump. */
+  charge: 0.12,
   /** Up has to come within this long of letting go of down, seconds; and they
    *  stay on their knee for this much of it. */
   within: 0.9,
@@ -10648,8 +10742,9 @@ export const LAUNCH = {
 /** What the ground does while down is held on one knee: it ripples, and what is
  *  loose on it begins to jump. */
 export const TREMOR = {
-  /** It begins after this long on the knee, seconds, and is all it will
-   *  be once they can go up from it: LAUNCH.charge; and it is gone in
+  /** It begins after this long on the knee, seconds, and this long is all it
+   *  will be. They can go up long before that, with less of a bang; and it is
+   *  gone in
    *  about a third of a second once they are, or have thought better of it. */
   from: 0.7,
   full: 4,

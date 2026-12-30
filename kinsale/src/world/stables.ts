@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import {BISCUIT, STABLES} from "../config";
+import {BISCUIT, HORSES, STABLES} from "../config";
+import {t as say} from "../core/words";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -7,6 +8,7 @@ import {decks} from "./decks";
 import {Frame} from "./frame";
 import {wallBetween} from "./openings";
 import {lowWalls} from "./lowWalls";
+import {placard} from "./signs";
 import {solids} from "./solids";
 import type {Streets} from "./streets";
 
@@ -36,9 +38,21 @@ export function inYard(x: number, z: number): boolean {
   });
 }
 
+/** One room: the middle of its doorway, the way in from there, how far it is to
+ *  the back wall, and how wide it is. */
+export interface Stall {
+  x: number;
+  z: number;
+  into: THREE.Vector3;
+  deep: number;
+  wide: number;
+}
+
 export interface Stables {
   group: THREE.Group;
   doors: SwingDoors;
+  /** In the order that HORSES.herd counts them. */
+  stalls: ReadonlyArray<Stall>;
 }
 
 export function buildStables(streets: Streets): Stables {
@@ -47,6 +61,7 @@ export function buildStables(streets: Streets): Stables {
   b.bare(0.35);
   const random = rng(77);
   const doors = new SwingDoors();
+  const stalls: Array<Stall> = [];
   for (const r of S.ranges) {
     // As high as the ground is where it is highest under it.
     const bare = wallBetween(b, r.left, r.right, 0);
@@ -57,7 +72,7 @@ export function buildStables(streets: Streets): Stables {
         foot = Math.max(foot, streets.top(p.x, p.z));
       }
     }
-    range(b, r, foot + 0.03, random, doors, streets.top);
+    range(b, r, foot + 0.03, random, doors, stalls, streets.top);
   }
   // And a heap out in the sun, which is the cat's.
   const {at, wide, high, stalks} = BISCUIT.bed;
@@ -65,7 +80,7 @@ export function buildStables(streets: Streets): Stables {
   hay(b, bed, 0, 0, wide, random, () => true, high, stalks);
   const group = b.tiles(townMaterial());
   group.add(doors.group);
-  return {group, doors};
+  return {group, doors, stalls};
 }
 
 function range(
@@ -74,6 +89,7 @@ function range(
   foot: number,
   random: () => number,
   doors: SwingDoors,
+  stalls: Array<Stall>,
   lie: (x: number, z: number) => number,
 ): void {
   const S = STABLES;
@@ -178,6 +194,9 @@ function range(
       f.box(mid + s * (half + 0.05), t / 2, 0, 0.1, t + 0.08, tall, post);
     }
     f.box(mid, t / 2, tall - 0.02, S.door + 0.2, t + 0.08, 0.12, post);
+    const whose = HORSES.herd.find(h => h.stable === stalls.length)?.name;
+    const {x, z} = f.at(mid, 0, 0);
+    stalls.push({x, z, into: f.back.clone(), deep, wide: room});
     // The hinges on the same side all along, as somebody going in sees them.
     doors.add(
       f.at(mid - half + 0.02, t / 2, 0.04),
@@ -186,6 +205,7 @@ function range(
       S.door - 0.05,
       tall - 0.1,
       k + Math.round(wide),
+      whose && say(whose),
     );
 
     // The floor, swept but for the corner with the hay in it.
@@ -406,10 +426,10 @@ export interface Pusher {
 export class SwingDoors {
   readonly group = new THREE.Group();
   private readonly all: Array<Door> = [];
-  /** Told when one begins to be pushed, and as one swings past shut, with how
-   *  fast it is going. */
-  onPush: () => void = () => {};
-  onShut: (fast: number) => void = () => {};
+  /** Told when one begins to be pushed, and as one swings past shut: which,
+   *  and how fast it is going. */
+  onPush: (at: {x: number; z: number}) => void = () => {};
+  onShut: (at: {x: number; z: number}, fast: number) => void = () => {};
 
   add(
     hinge: THREE.Vector3,
@@ -418,11 +438,18 @@ export class SwingDoors {
     wide: number,
     tall: number,
     seed: number,
+    name = "",
   ): void {
     const hung = new THREE.Group();
-    const mesh = new THREE.Mesh(doorShape(wide, tall, seed), doorMaterial());
+    const mesh = new THREE.Mesh(
+      doorShape(wide, tall, seed, name !== ""),
+      doorMaterial(),
+    );
     mesh.receiveShadow = true;
     hung.add(mesh);
+    if (name) {
+      hung.add(plate(name, wide, tall));
+    }
     hung.position.copy(hinge);
     this.group.add(hung);
     const door: Door = {
@@ -470,10 +497,10 @@ export class SwingDoors {
         continue;
       }
       if (wasStill) {
-        this.onPush();
+        this.onPush(door);
       }
       if (was * door.open < 0) {
-        this.onShut(Math.abs(door.going));
+        this.onShut(door, Math.abs(door.going));
       }
       if (Math.abs(door.open) < 0.006 && Math.abs(door.going) < 0.03) {
         door.open = door.going = 0;
@@ -571,12 +598,38 @@ function doorMaterial(): THREE.MeshStandardMaterial {
   return wood;
 }
 
+/** Whose stable it is, painted on a board: for the outside of the door, which is
+ *  the side that z points to. */
+function plate(name: string, wide: number, tall: number): THREE.Mesh {
+  const P = STABLES.plate;
+  const [across, high] = [P.wide - 0.08, P.tall - 0.08];
+  return placard(
+    new THREE.Vector3(wide / 2, tall * P.up, 0.058),
+    {x: 0, z: 1},
+    across,
+    high,
+    [384, Math.round((384 * high) / across)],
+    (c, w, h) => {
+      c.fillStyle = P.board;
+      c.fillRect(0, 0, w, h);
+      c.strokeStyle = c.fillStyle = P.ink;
+      c.lineWidth = 3;
+      c.strokeRect(6, 6, w - 12, h - 12);
+      c.font = `700 ${h * 0.62}px Georgia, "Times New Roman", serif`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(name, w / 2, h / 2 + 3, w - 34);
+    },
+  );
+}
+
 /** Upright boards on three rails with braces between them, on both sides, as
  *  it is seen from both; hung from strap hinges at x = 0. */
 function doorShape(
   wide: number,
   tall: number,
   seed: number,
+  named: boolean,
 ): THREE.BufferGeometry {
   const S = STABLES;
   const random = rng(seed + 5);
@@ -647,6 +700,10 @@ function doorShape(
   const iron = new THREE.Color(S.iron);
   for (const y of [rails[0], rails[2]]) {
     box(wide * 0.3, y, wide * 0.6, 0.045, 0.086, iron);
+  }
+  if (named) {
+    const P = S.plate;
+    box(wide / 2, tall * P.up, P.wide, P.tall, 0.1, iron);
   }
   // A plate to push.
   box(wide - 0.12, tall * 0.53, 0.1, 0.24, 0.08, iron);

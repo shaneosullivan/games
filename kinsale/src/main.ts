@@ -12,31 +12,32 @@ import {Dogs} from "./horses/dogs";
 import {Meeting, Sport} from "./meeting/meeting";
 import {Herd} from "./horses/herd";
 import {
-  BESIDE,
   ARRIVAL,
   BARRIER,
+  BESIDE,
+  BISCUIT,
   CLOUDS,
+  DOGS,
   FIRST_LOOK,
+  FIT,
   GULLS,
+  JAEGER,
   KART,
   OUTFIT,
+  PEEPHOLE,
   PERSON,
   PREVIEW,
-  RACING,
-  RALLY,
   QUALITY,
   Quality,
-  TRIM,
+  RACING,
+  RALLY,
   REFLECTED,
+  STABLES,
+  TRIM,
   UNREFLECTED,
   SAMS,
   UNSEEN,
   VIEW,
-  PEEPHOLE,
-  BISCUIT,
-  JAEGER,
-  DOGS,
-  FIT,
 } from "./config";
 import {noBubble} from "./core/noBubble";
 import {breathe} from "./core/breathe";
@@ -746,25 +747,28 @@ async function build(
     );
   const probe = new THREE.Vector3();
   const found = {share: 0, top: 0};
-  const herd = new Herd({
-    floor: under,
-    room: (x, z, y) => {
-      const floor = under(x, z, y);
-      probe.set(x, floor + 1, z);
-      return (
-        floor > -0.3 &&
-        Math.abs(floor - y) < 1 &&
-        solids.free(probe, 1) &&
-        !stems.near(x, z, 0.8)
-      );
+  const herd = new Herd(
+    {
+      floor: under,
+      room: (x, z, y) => {
+        const floor = under(x, z, y);
+        probe.set(x, floor + 1, z);
+        return (
+          floor > -0.3 &&
+          Math.abs(floor - y) < 1 &&
+          solids.free(probe, 1) &&
+          !stems.near(x, z, 0.8)
+        );
+      },
+      fenced: (ax, az, bx, bz, y) =>
+        lowWalls.crossed(ax, az, bx, bz, y + 0.4, found),
+      grass: (x, z, y) => underfoot(x, z, y) === "grass",
+      fence: (ax, az, bx, bz, y) =>
+        lowWalls.crossed(ax, az, bx, bz, y + 0.4, found) ? found : null,
+      way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
     },
-    fenced: (ax, az, bx, bz, y) =>
-      lowWalls.crossed(ax, az, bx, bz, y + 0.4, found),
-    grass: (x, z, y) => underfoot(x, z, y) === "grass",
-    fence: (ax, az, bx, bz, y) =>
-      lowWalls.crossed(ax, az, bx, bz, y + 0.4, found) ? found : null,
-    way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
-  });
+    stables.stalls,
+  );
   scene.add(herd.group);
   const cats = [BISCUIT, JAEGER].map(who => {
     const cat = new Cat(
@@ -805,8 +809,13 @@ async function build(
     sound.hoof(loose(at.x, at.z, at.y), hard);
   };
   const {doors} = stables;
-  doors.onPush = () => sound.creak();
-  doors.onShut = fast => sound.clap(fast * 0.4);
+  // The horses go in and out by themselves, however far off anybody is.
+  const heard = ({x, z}: {x: number; z: number}): number => {
+    const {feet} = flyer.doing;
+    return 1 - Math.hypot(feet.x - x, feet.z - z) / STABLES.heard;
+  };
+  doors.onPush = at => sound.creak(heard(at));
+  doors.onShut = (at, fast) => sound.clap(fast * 0.4 * heard(at));
   flyer.hidden = at => doors.hides(at);
   const riding = buildRiding(app, () => {
     if (flyer.driven) {

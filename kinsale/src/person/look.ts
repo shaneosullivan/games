@@ -17,7 +17,7 @@ export const HAIR = [
 /** With "None" there is nobody to be seen, and nothing about them to work out:
  *  only somewhere to look from. */
 export const BODIES = ["Male", "Female", "None"] as const;
-export const EXTRAS = ["None", "Glasses", "Freckles", "Beard"] as const;
+export const EXTRAS = ["None", "Glasses", "Freckles", "Beard", "Cape"] as const;
 export const BOTTOMS = ["Trousers", "Shorts", "Skirt"] as const;
 export const HEIGHTS = ["Small", "Medium", "Tall"] as const;
 

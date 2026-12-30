@@ -7,12 +7,14 @@ import type {Landing} from "../person/person";
 import {Fidgets} from "./fidgets";
 import {Going, Horse} from "./horse";
 import type {Coat} from "./coat";
+import type {Stall} from "../world/stables";
 
 // The horses at Ringrone. Each has a piece of ground that is its own, and
 // goes about on it: a mouthful of grass, a few steps, a look round. Walk up to
 // one and it stands and watches you come, and you can get up on it, with no
 // saddle, and go anywhere. Get down and it gallops home by itself: over the
-// fences, and round everything else.
+// fences, and round everything else. Now and then one goes into its own stable
+// for a rest and some hay, and comes out again.
 
 type Spot = readonly [number, number];
 
@@ -49,8 +51,18 @@ interface Place {
   y: number;
 }
 
-/** On its way home by itself. */
+/** A corner of the way it is going, and how fast to go to it, if that is not at
+ *  a gallop. */
+interface Turning extends Place {
+  pace?: number;
+}
+
+/** On its way home by itself, or in or out of its stable. */
 interface Homing {
+  /** Set if it is about its stable: whether it is going in, or out. */
+  errand?: "in" | "out";
+  /** How long it has stood waiting for somebody to get out of its way. */
+  waited: number;
   /** Seconds before it does anything about it. */
   wait: number;
   search: Generator<void, ReadonlyArray<Place> | null> | null;
@@ -58,7 +70,7 @@ interface Homing {
    *  HORSES.homeward.aside; and seconds spent on this one. */
   tries: number;
   spent: number;
-  way: ReadonlyArray<Place>;
+  way: ReadonlyArray<Turning>;
   next: number;
   /** Going over something: how fast up, and how quickly that goes. */
   hop: {up: number; pull: number} | null;
@@ -79,7 +91,9 @@ const inside = (ring: ReadonlyArray<Spot>, x: number, z: number): boolean => {
 const turnTo = (from: number, to: number): number =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-const setOff = (wait: number): Homing => ({
+const setOff = (wait: number, errand?: Homing["errand"]): Homing => ({
+  errand,
+  waited: 0,
   wait,
   search: null,
   tries: 0,
@@ -109,7 +123,35 @@ interface One {
   wait: number;
   grazing: boolean;
   shadow: THREE.Mesh;
+  /** Its own stable, if it has one; whether it is in there; and seconds until
+   *  it next goes in or out. */
+  stall: Stall | null;
+  housed: boolean;
+  due: number;
 }
+
+const between = ([a, b]: Spot): number => a + (b - a) * Math.random();
+
+/** So far in from the doorway of a stable, or out from it if less than nothing,
+ *  in the middle of it. */
+const inFrom = ({x, z, into}: Stall, by: number): Spot => [
+  x + into.x * by,
+  z + into.z * by,
+];
+
+/** Where one stands in its stable. */
+const rests = (stall: Stall): Spot =>
+  inFrom(stall, stall.deep / 2 + HORSES.stabled.past);
+
+/** The way it faces to look out of it. */
+const outward = ({into}: Stall): number => Math.atan2(into.x, into.z);
+
+const within = ({x, z, into, deep, wide}: Stall, at: Place): boolean => {
+  const [dx, dz] = [at.x - x, at.z - z];
+  const deepIn = dx * into.x + dz * into.z;
+  const across = Math.abs(dx * into.z - dz * into.x);
+  return deepIn > 0 && deepIn < deep && across < wide / 2;
+};
 
 /** What the person on one needs to know, to sit on it. */
 /** Where everything is that somebody driving has hold of: as in KART. */
@@ -123,6 +165,8 @@ export interface Mount {
   seat: THREE.Vector3;
   yaw: number;
   tip: number;
+  /** How far over to its left it leans, radians, if it does. */
+  lean?: number;
   /** Metres a second. */
   speed: number;
   /** Set for the go-kart, which is sat in and not on: how it lies and where,
@@ -167,10 +211,13 @@ export class Herd {
   /** The one that is near enough to get up on, if any. */
   private offered: One | null = null;
 
-  constructor(private readonly town: Underfoot) {
+  constructor(
+    private readonly town: Underfoot,
+    stalls: ReadonlyArray<Stall>,
+  ) {
     const shade = shadowPicture();
     this.all = HORSES.herd.map(
-      ({name = "", breed, coat, scale, ground, at, yaw}) => {
+      ({name = "", breed, coat, scale, ground, at, yaw, stable}) => {
         const horse = new Horse(coat as Coat, scale, breed);
         const shadow = new THREE.Mesh(
           new THREE.PlaneGeometry(1.5, 3).rotateX(-Math.PI / 2),
@@ -179,13 +226,15 @@ export class Herd {
         shadow.renderOrder = 1;
         shadow.scale.setScalar(horse.size);
         this.group.add(horse.mesh, shadow);
-        const [x, z] = at;
+        const stall = stable === undefined ? null : stalls[stable];
+        const housed = stall !== null && Math.random() < HORSES.stabled.first;
+        const [x, z] = stall && housed ? rests(stall) : at;
         const one: One = {
           horse,
           name,
           shadow,
           at: new THREE.Vector3(x, town.floor(x, z, 1000), z),
-          yaw,
+          yaw: stall && housed ? outward(stall) : yaw,
           going: {
             speed: 0,
             climb: 0,
@@ -193,6 +242,7 @@ export class Herd {
             swim: 0,
             graze: 0,
             look: 0,
+            lean: 0,
             slope: 0,
           },
           ground: HORSES.grounds[ground],
@@ -203,6 +253,10 @@ export class Herd {
           pace: HORSES.walk,
           wait: Math.random() * 6,
           grazing: Math.random() < 0.6,
+          stall,
+          housed,
+          // Any time from now, or they would all go at once.
+          due: Math.random() * HORSES.stabled.outside[1],
         };
         horse.onHoof = () => {
           const loud =
@@ -238,13 +292,16 @@ export class Herd {
   /** The nearest one that is free to be ridden, which then stands and waits for
    *  so many seconds: somebody is on their way to it. */
   call(from: THREE.Vector3, waits: number): {at: THREE.Vector3; yaw: number} {
-    const free = this.all.filter(o => o !== this.ridden && !o.homing);
+    const free = this.all.filter(
+      o => o !== this.ridden && !o.homing && !o.housed,
+    );
     const [one] = (free.length > 0 ? free : [...this.all]).sort(
       (a, b) => a.at.distanceToSquared(from) - b.at.distanceToSquared(from),
     );
     one.to = null;
     one.pace = HORSES.walk;
     one.wait = waits;
+    one.due = Math.max(one.due, waits);
     return one;
   }
 
@@ -259,6 +316,7 @@ export class Herd {
       one.going.fidgets = fidgets;
       this.offered = null;
       one.left = one.to = one.homing = null;
+      one.housed = false;
       fly.mount(one.at.x, one.at.z, one.yaw);
     }
   }
@@ -282,7 +340,12 @@ export class Herd {
   scare(bang: Landing): void {
     for (const one of this.all) {
       const far = Math.hypot(one.at.x - bang.at.x, one.at.z - bang.at.z);
-      if (one !== this.ridden && !one.homing && far < HORSES.scared.within) {
+      if (
+        one !== this.ridden &&
+        !one.homing &&
+        !one.housed &&
+        far < HORSES.scared.within
+      ) {
         one.grazing = false;
         one.pace = HORSES.scared.speed;
         one.to = this.somewhere(one, bang.at);
@@ -295,7 +358,10 @@ export class Herd {
     if (this.ridden && !fly.riding) {
       const one = this.ridden;
       const {x, z} = one.at;
-      one.left = inside(one.ground, x, z) ? null : [x, z];
+      // Ridden into its own stable, it is home already.
+      one.housed = one.stall !== null && within(one.stall, one.at);
+      one.due = between(HORSES.stabled[one.housed ? "inside" : "outside"]);
+      one.left = one.housed || inside(one.ground, x, z) ? null : [x, z];
       one.homing = one.left && setOff(HORSES.homeward.waits);
       one.wait = 5;
       one.grazing = false;
@@ -337,8 +403,15 @@ export class Herd {
       const dz = doing.feet.z - one.at.z;
       const away = Math.hypot(dx, dz);
       const level = Math.abs(doing.feet.y - one.at.y) < 1.5;
-      if (!one.homing || !this.goHome(one, one.homing, dx, dz, dt)) {
-        this.roam(one, afoot && level ? away : Infinity, dx, dz, dt);
+      const near = afoot && level ? away : Infinity;
+      if (one.homing?.errand && this.waits(one, one.homing, near, dt)) {
+        this.stand(one, dt);
+      } else if (!one.homing || !this.goHome(one, one.homing, dx, dz, dt)) {
+        if (one.housed) {
+          this.rest(one, near, dx, dz, dt);
+        } else {
+          this.roam(one, near, dx, dz, dt);
+        }
       }
       if (afoot && level) {
         if (away < least) {
@@ -379,7 +452,13 @@ export class Herd {
     going.swim = ease(going.swim, doing.way === "swim" ? 1 : 0, 5);
     going.graze = ease(going.graze, 0, 5);
     const turn = turnTo(one.yaw, doing.yaw);
-    one.yaw += turn * (1 - Math.exp(-HORSES.turn * dt));
+    const {body, leans, over, ease: tilts} = HORSES.corner;
+    const turned = turn * (1 - Math.exp(-body * dt));
+    one.yaw += turned;
+    // Into the corner, as far as it is fast and the corner is tight.
+    const pull = dt > 0 ? (fast * turned) / dt / 9.8 : 0;
+    const lean = THREE.MathUtils.clamp(Math.atan(pull) * leans, -over, over);
+    going.lean = ease(going.lean, doing.way === "swim" ? 0 : lean, tilts);
     // It looks where it is about to go.
     going.look = ease(going.look, THREE.MathUtils.clamp(turn, -0.7, 0.7), 7);
     at.copy(doing.feet);
@@ -393,6 +472,7 @@ export class Herd {
     const {mount} = this;
     mount.tip = one.horse.seat(mount.seat);
     mount.yaw = one.yaw;
+    mount.lean = going.lean;
     mount.speed = going.speed;
   }
 
@@ -405,6 +485,7 @@ export class Herd {
     going.climb *= calm;
     going.air *= calm;
     going.look *= calm;
+    going.lean *= calm;
     if (going.swim < 0.5) {
       const floor = this.town.floor(at.x, at.z, at.y);
       at.y = floor + (at.y - floor) * calm;
@@ -430,13 +511,135 @@ export class Herd {
     // Everything floats with its feet as far down, and a pony that far down is
     // under the water.
     horse.mesh.position.y += (1 - horse.size) * HORSES.floats * going.swim;
-    horse.mesh.rotation.y = yaw + Math.PI;
+    horse.mesh.position.y +=
+      HORSES.corner.lifts * Math.abs(Math.sin(going.lean));
+    horse.mesh.rotation.set(0, yaw + Math.PI, -going.lean);
     shadow.position.set(
       at.x + HORSES.shade[0],
       at.y + 0.05,
       at.z + HORSES.shade[1],
     );
     shadow.rotation.set(-going.slope, yaw + Math.PI, 0, "YXZ");
+  }
+
+  /** Whether one that is off to its stable, or back, stops for somebody who is
+   *  near, who may want to get up on it, or for another that is in front. */
+  private waits(one: One, homing: Homing, near: number, dt: number): boolean {
+    const S = HORSES.stabled;
+    if (homing.hop || homing.way.length === 0) {
+      return false;
+    }
+    // Out in the yard it goes round another; there is no room to in a doorway.
+    const narrow = homing.way[homing.next]?.pace === S.walks;
+    if (near > S.stops && !(narrow && this.crowded(one))) {
+      homing.waited = Math.max(0, homing.waited - dt / 2);
+      return false;
+    }
+    homing.waited = Math.min(S.patience + 1, homing.waited + dt);
+    return homing.waited < S.patience;
+  }
+
+  /** A bit to one side of where it is going, to be clear of any other that is
+   *  near: both of them to their own right, if they meet. */
+  private giveWay(one: One, x: number, z: number, dt: number): void {
+    const {apart, sidles} = HORSES.stabled;
+    const {at} = one;
+    for (const other of this.all) {
+      const dx = other.at.x - at.x;
+      const dz = other.at.z - at.z;
+      const far = Math.hypot(dx, dz);
+      // Behind it already, or shut in its stable.
+      if (
+        other === one ||
+        far > apart ||
+        other.housed ||
+        dx * x + dz * z < -1
+      ) {
+        continue;
+      }
+      const across = dz * x - dx * z;
+      const side = across > 0.4 ? 1 : -1;
+      const by = side * sidles * (1.2 - far / apart) * dt;
+      const [tx, tz] = [at.x + z * by, at.z - x * by];
+      if (
+        this.town.room(tx, tz, at.y) &&
+        !this.town.fenced(at.x, at.z, tx, tz, at.y)
+      ) {
+        at.x = tx;
+        at.z = tz;
+      }
+    }
+  }
+
+  /** In its stable: at the hay, and then round to look out over the yard. */
+  private rest(
+    one: One,
+    near: number,
+    dx: number,
+    dz: number,
+    dt: number,
+  ): void {
+    const {at, going, stall} = one;
+    const S = HORSES.stabled;
+    const ease = (now: number, to: number, rate: number): number =>
+      now + (to - now) * (1 - Math.exp(-rate * dt));
+    const watching = near < HORSES.watches;
+    one.due -= dt;
+    if (one.due <= 0) {
+      // Not out into somebody who is just about to get up on it.
+      if (near < S.stops) {
+        one.due = 2;
+      } else {
+        one.homing = setOff(0, "out");
+      }
+    }
+    // Until it is time to turn round it faces however it came in.
+    const turn =
+      stall && one.due < S.inside[0] * (1 - S.eats)
+        ? turnTo(one.yaw, outward(stall))
+        : 0;
+    const most = HORSES.turns * 0.7 * dt;
+    one.yaw += THREE.MathUtils.clamp(turn, -most, most);
+    const facing = stall ? Math.cos(turnTo(one.yaw, outward(stall))) : 1;
+    const seen = turnTo(one.yaw, Math.atan2(-dx, -dz));
+    const look = watching ? THREE.MathUtils.clamp(seen, -1.1, 1.1) : 0;
+    going.look = ease(going.look, look, 2.5);
+    going.graze = ease(going.graze, !watching && facing < -0.8 ? 1 : 0, 1.6);
+    going.speed = ease(going.speed, Math.abs(turn) > 0.1 ? 0.35 : 0, 3);
+    going.climb = ease(going.climb, 0, 8);
+    going.air = ease(going.air, 0, 8);
+    going.lean = ease(going.lean, 0, 5);
+    at.y = this.town.floor(at.x, at.z, at.y);
+  }
+
+  /** The way that was found, as one about its stable goes: through the door at
+   *  a walk, and faster at a fence. */
+  private paced(
+    one: One,
+    errand: "in" | "out",
+    found: ReadonlyArray<Place>,
+  ): Array<Turning> {
+    const S = HORSES.stabled;
+    const way = found.map((p, n): Turning => {
+      const from = found[n - 1] ?? p;
+      const over = this.town.fenced(from.x, from.z, p.x, p.z, p.y);
+      return {...p, pace: over ? S.jumps : S.trots};
+    });
+    const stall = one.stall!;
+    const step = ([x, z]: Spot): Turning => ({
+      x,
+      z,
+      y: one.at.y,
+      pace: S.walks,
+    });
+    return errand === "in"
+      ? [...way, step(inFrom(stall, 0)), step(rests(stall))]
+      : [
+          step([one.at.x, one.at.z]),
+          step(inFrom(stall, 0)),
+          step(inFrom(stall, -S.front)),
+          ...way.slice(1),
+        ];
   }
 
   /** Back to where it lives, from wherever it was left. False while it has
@@ -483,7 +686,7 @@ export class Herd {
     // Slower round a corner, and to a stop.
     const most = last ? 1.4 + far * 1.1 : Infinity;
     const wet = at.y < -0.3;
-    const fastest = wet ? H.swims : H.speed;
+    const fastest = wet ? H.swims : (goal.pace ?? H.speed);
     const want = Math.min(most, fastest * Math.max(0.3, Math.cos(turn)));
     going.speed = ease(going.speed, want, 2.2);
     const by = Math.min(far, going.speed * dt);
@@ -492,9 +695,24 @@ export class Herd {
     }
     at.x += x * by;
     at.z += z * by;
+    if (
+      homing.errand &&
+      !homing.hop &&
+      goal.pace !== HORSES.stabled.walks &&
+      far > 1.5
+    ) {
+      this.giveWay(one, x, z, dt);
+    }
     if (far - by < (last ? 0.3 : 0.05)) {
       homing.next++;
       if (homing.next === way.length) {
+        if (homing.errand) {
+          one.housed = homing.errand === "in";
+          one.homing = null;
+          one.due = between(HORSES.stabled[one.housed ? "inside" : "outside"]);
+          one.wait = 2;
+          return true;
+        }
         const there = Math.hypot(home[0] - at.x, home[1] - at.z) < 3;
         one.homing = there ? null : setOff(0);
         if (there) {
@@ -520,15 +738,28 @@ export class Herd {
     going.air = ease(going.air, homing.hop ? 1 : 0, 13);
     going.swim = ease(going.swim, floor < -0.8 ? 1 : 0, 5);
     going.graze = ease(going.graze, 0, 5);
+    going.lean = ease(going.lean, 0, 5);
     going.look = ease(going.look, THREE.MathUtils.clamp(turn, -0.7, 0.7), 7);
     return true;
   }
 
   /** Feels out a bit more of the way home, or of the first stretch of it. */
   private lookForWay(one: One, homing: Homing, dt: number): void {
-    const {at, home} = one;
+    const {at, home, stall} = one;
     const H = HORSES.homeward;
-    if (!homing.search) {
+    const {errand} = homing;
+    if (errand && stall && !homing.search) {
+      const [x, z] = inFrom(stall, -HORSES.stabled.front);
+      homing.spent = 0;
+      homing.search =
+        errand === "in"
+          ? this.town.way(at, x, z)
+          : this.town.way(
+              {x, z, y: this.town.floor(x, z, at.y + 0.5)},
+              home[0],
+              home[1],
+            );
+    } else if (!homing.search) {
       const a =
         Math.atan2(home[1] - at.z, home[0] - at.x) +
         (H.aside[homing.tries - 1] ?? 0);
@@ -561,9 +792,13 @@ export class Herd {
         })();
         return;
       }
-      homing.way = step.value;
+      homing.way = errand ? this.paced(one, errand, step.value) : step.value;
       homing.next = 1;
-      one.grazing = false;
+      one.housed = one.grazing = false;
+    } else if (errand) {
+      // Not this time. It stays where it is.
+      one.homing = null;
+      one.due = HORSES.stabled.outside[0];
     } else if (++homing.tries > H.aside.length) {
       one.homing = setOff(H.again);
       one.left = [at.x, at.z];
@@ -609,7 +844,7 @@ export class Herd {
     dz: number,
     dt: number,
   ): void {
-    const {at, going, town} = {...one, town: this.town};
+    const {at, going, left, town} = {...one, town: this.town};
     const ease = (now: number, to: number, rate: number): number =>
       now + (to - now) * (1 - Math.exp(-rate * dt));
     const watching = away < HORSES.watches && one.pace <= HORSES.trot;
@@ -625,6 +860,11 @@ export class Herd {
       one.wait = Math.max(one.wait, 1.5);
     }
     one.wait -= dt;
+    one.due -= dt;
+    if (one.stall && !left && !watching && !one.to && one.due <= 0) {
+      one.homing = setOff(0, "in");
+      one.grazing = false;
+    }
     if (one.wait <= 0 && !watching) {
       one.grazing = false;
       one.to = null;
@@ -657,6 +897,7 @@ export class Herd {
     going.speed = ease(going.speed, want, want > 3 ? 3 : 2.2);
     going.climb = ease(going.climb, 0, 8);
     going.air = ease(going.air, 0, 8);
+    going.lean = ease(going.lean, 0, 5);
     going.look = ease(going.look, look, 2.5);
     going.graze = ease(
       going.graze,

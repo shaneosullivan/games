@@ -182,6 +182,7 @@ src/
   person/shapes.ts   the tubes and balls all of that is made of
   person/look.ts     everything about them that can be chosen, and keeping it
   person/figure.ts   their shadow
+  person/cape.ts     the cape: a sheet that hangs, flaps and streams out behind
   person/reach.ts    putting a hand or a foot just where it is wanted
   person/rush.ts     the wind in a dive, and what flies up from the ground
   core/device.ts     what it is running on, and so how much to begin with
@@ -393,11 +394,10 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   track. On that they sprint: `onTrack` in `world/school.ts`, `PERSON.sprint`.
 - **Down, held from high up, is a dive** (`DIVE`): faster and faster, seen from
   above, on to one knee with a puff of whatever is there. **Down on the ground is
-  one knee, and up from that a launch**, once they have been down for four
-  seconds (`LAUNCH.charge`) and the up button has lit up. All that while **the ground
+  one knee, and up from that a launch**, as soon
+  as the up button has lit up (`LAUNCH.charge`). For as long as they stay down **the ground
   trembles** (`TREMOR`): every lit material ripples near `quake`, in
-  `render/air.ts`, and grit or grass jumps about on it. Up any sooner is
-  only up.
+  `render/air.ts`, and grit or grass jumps about on it, and the bang is bigger.
 - **The camera swings round behind them as they go** (`FOLLOW.swing`). While the
   stick is held they keep to the way they set off, whatever the camera does: if
   the stick went by the view as it turned, they would circle for ever.
@@ -489,8 +489,8 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   A ladder goes in `ladders` (`world/ladders.ts`): the hopper's is there.
   Where something juts out over them they go out round the edge of it
   (`CLIMB.round`), if that is not too far.
-- **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel for four
-  seconds (`LAUNCH.charge`) and then up. It ends on one knee. **Or a double tap
+- **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel
+  (`LAUNCH.charge`) and then up. It ends on one knee. **Or a double tap
   on a place, in place of up**, and they come down there (`leapTo()`).
 - **The top of a garden wall is walked along** (`HOP.top`, `lowWalls.topAt()`) by
   whoever comes down on it.
@@ -678,11 +678,19 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   `flyCamera.wayTo`, and rubs round their legs. Down is then to sit cross-legged
   with the cat on their lap, until up or the stick. `flyCamera.sitDown` keeps
   those presses from the kneeling and jumping they are for otherwise.
+- **Its path is turned and not eased round** (`HORSES.corner`,
+  `flyCamera.corner()`), or it went wide of every corner at a gallop. It leans
+  in, and so does its rider (`Mount.lean`).
 - **Got down from away from home it gallops back** (`HORSES.homeward`), by the way
   `core/route.ts` finds. Once nobody can see it, it is there.
 - **The stables are gone into**, so their walls are thin solids and are kept out
   of `lowWalls`, or people indoors would jump at them. A door is pushed by whoever
   walks at it and swings on a spring: `SwingDoors` in `world/stables.ts`.
+
+- **Seven of them have a stable of their own**, with the name on the door
+  (`stable` in `HORSES.herd`). They go in for hay and a rest and come out again
+  (`HORSES.stabled`): the way to the door is found as the way home is, and from
+  there it is straight in. The grey has no name, and stays out.
 
 ## The dogs at Robin Rise
 

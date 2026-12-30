@@ -32,7 +32,7 @@ export const HEAD_SCALE = 1.08;
 const ROOT = -0.03;
 const GIVES = 0.09;
 
-function backAt(y: number): number {
+export function backAt(y: number): number {
   if (y > BACK[0][0]) {
     return -Infinity;
   }
