@@ -497,12 +497,6 @@ export class Person {
         this.bank) *
       (1 - Math.exp(-ease * dt));
 
-    if (doing.bench) {
-      const off = doing.bench.yaw - this.yaw;
-      this.yaw +=
-        Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-9 * dt));
-    }
-
     const w = this.want;
     for (const j of JOINTS) {
       w[j] = 0;

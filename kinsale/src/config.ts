@@ -8419,6 +8419,9 @@ export const GARDEN_SWING = {
   high: 0.48,
   in: 1.15,
   over: 0.12,
+  /** How far in front of the middle of it they sit, metres, so that their knees
+   *  are over the edge and there is room to swing their feet back. */
+  perch: 0.12,
   /** How far it goes each way with somebody on it, radians: about 40 cm. */
   sways: 0.2,
   /** How quickly it gets up to that; how fast it sets off, radians a second;

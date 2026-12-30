@@ -791,6 +791,8 @@ export class FlyCamera {
     this.waits = seat ? this.waits + dt : 0;
     if (seat && this.waits > BENCH.after) {
       doing.bench = seat;
+      // Straight ahead, however they came to it.
+      doing.yaw = seat.yaw;
       this.turning = 0;
       this.velocity.set(0, 0, 0);
     }
