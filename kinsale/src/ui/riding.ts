@@ -33,11 +33,12 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .k-ride button { animation: none; } }
 `;
 
-type Offer = "up" | "down" | "in" | "out" | "cycle";
+type Offer = "up" | "down" | "in" | "out" | "cycle" | "balloon";
 
 const WORDS: Record<Offer, () => string> = {
   up: () => `🐴 ${t("Ride")}`,
   down: () => t("Get off"),
+  balloon: () => `🎈 ${t("Fly it")}`,
   cycle: () => `🚲 ${t("Ride the bike")}`,
   in: () => `🏎️ ${t("Get in")}`,
   out: () => t("Get out"),
@@ -82,9 +83,11 @@ export function buildRiding(
         button.textContent =
           what === "up" && name
             ? `🐴 ${t(`Ride ${name}`)}`
-            : what === "in" && name
-              ? `🏁 ${t("Get in")} · ${t(name)}`
-              : WORDS[what]();
+            : what === "balloon"
+              ? `🎈 ${t("Fly it")} · ${t(name)}`
+              : what === "in" && name
+                ? `🏁 ${t("Get in")} · ${t(name)}`
+                : WORDS[what]();
         root.classList.toggle("up", what === "down" || what === "out");
       }
     },

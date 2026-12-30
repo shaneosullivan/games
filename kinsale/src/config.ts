@@ -13218,12 +13218,97 @@ export const MOUNTED = {
 
 /** The things there are to do, which have buttons of their own beside the
  *  places: ui/hud.ts. */
+export type BalloonLook = "rainbow" | "ireland" | "sunset" | "biscuit";
+
+export interface BalloonSpec {
+  look: BalloonLook;
+  name: string;
+  /** Where in the field it stands. */
+  at: readonly [number, number];
+}
+
+/** The hot air balloons: balloon/. Metres, and seconds. */
+export const BALLOON = {
+  /** In a big flat field to the north-west, in a row and far enough apart not
+   *  to touch. */
+  all: [
+    {look: "rainbow", name: "Rainbow", at: [-2012, -2822]},
+    {look: "ireland", name: "Ireland", at: [-1997, -2825]},
+    {look: "sunset", name: "Sunset", at: [-1982, -2825]},
+    {look: "biscuit", name: "Biscuit", at: [-1967, -2822]},
+  ] as ReadonlyArray<BalloonSpec>,
+  /** Where they are looked at from, all four at once. */
+  stand: {at: [-1989.5, -2787], yaw: 0, pitch: 0.11} as const,
+  /** The strips of cloth it is sewn from; how much each bulges, as a share of
+   *  how wide it is; and how wide it is each side of the middle, and how high
+   *  that is, from the mouth up. */
+  shape: {
+    gores: 24,
+    bulge: 0.028,
+    profile: [
+      [1.15, 4.3],
+      [2.5, 6.4],
+      [4.5, 9.2],
+      [5.95, 12.4],
+      [6.2, 14.6],
+      [5.5, 17.1],
+      [3.6, 19.2],
+      [1.6, 20.1],
+      [0.02, 20.35],
+    ] as ReadonlyArray<readonly [number, number]>,
+  },
+  /** Half as wide as the basket is, how high its sides are, and its floor. */
+  basket: {half: 0.78, tall: 1.02, floor: 0.12},
+  /** How high up the burner is. */
+  burner: 2.75,
+  /** Biscuit's: where the right one is, how wide and tall, and how far out they
+   *  lean, radians. */
+  ears: {at: [3.3, 19.9, 0.7] as const, r: 1.65, tall: 3.4, tilt: 0.42},
+  /** How much it shines by itself, by day and with the burner lit. */
+  glow: [0.1, 0.55] as const,
+  shade: {across: 14, parts: 10, gone: 160},
+  /** Room all round it for the balloon, and how much higher than the basket
+   *  what is that far off can be. */
+  clear: {wide: 5.6, under: 7},
+  /** How fast it goes along near the ground, how much faster for each metre up
+   *  it is, and at the very most. */
+  speed: {least: 9, each: 0.22, most: 42},
+  /** Up and down, a bit more for each metre up; how quickly that changes; and
+   *  going over a roof that is in the way. */
+  rise: {up: 6, down: 5.5, each: 0.012, ease: 1.6, over: 6},
+  /** How quickly it takes up the way it is asked to go; how far the top of it
+   *  is left behind for that; and how high it goes to be off the ground. */
+  drift: 1.1,
+  bank: 0.02,
+  cruise: 4,
+  highest: 520,
+  /** Going somewhere by itself: how high up and how fast; how near it starts
+   *  to come down and how high it ends; and how it slows for the end, metres a
+   *  second for each metre to go. */
+  trip: {high: 60, speed: 62, down: 90, end: 22, slows: 0.45},
+  /** Put down somewhere by one of the shortcuts, it is this far up. */
+  arrives: 14,
+  /** How near is near enough to get in. */
+  reach: 2.7,
+  seenFrom: 3200,
+  heard: 130,
+  /** Left behind, it is back in the field once it has been out of sight for so
+   *  long, or was further off than this. It is never gone from right beside
+   *  them. */
+  back: {after: 3, near: 60, far: 1100},
+  /** The camera, against how far it would be from somebody on foot: on the
+   *  ground and up in the air; how much higher it looks, metres; and how high
+   *  up is all the way. */
+  camera: {near: 3, far: 5.6, up: 7.5, full: 14},
+};
+
 export const EXPERIENCES = [
   {id: "kart", name: "Go-kart"},
   {id: "horse", name: "Horse riding"},
   {id: "rally", name: "Rally"},
   {id: "cycle", name: "Cycling"},
   {id: "pint", name: "Pour a pint"},
+  {id: "balloon", name: "Hot air balloon"},
 ] as const;
 
 /** The clothes to pick from once they are up on a horse. */
@@ -13285,6 +13370,16 @@ export const PREVIEW = {
     from: [4.6, 1.7, 7],
     at: [-0.5, 0.72, 0],
     dust: {from: [1.5, 0.8], each: 85, size: 2.3, colour: 0xf0dfbd},
+  },
+  /** Drawn this many times smaller, or it would not fit; and how high up. */
+  balloon: {
+    speed: 2.5,
+    which: "ireland",
+    share: 0.16,
+    up: 0.55,
+    from: [0.4, 1.5, 7.6],
+    at: [0, 2.05, 0],
+    dust: {from: [0, 0], each: 0, size: 0, colour: 0xffffff},
   },
   /** And which of BIKES.all. */
   cycle: {
