@@ -17,6 +17,7 @@ export class Sound {
   private noise: AudioBuffer | null = null;
   private purrs: {all: AudioParam; beat: AudioParam} | null = null;
   private rush: GainNode | null = null;
+  private voiced: GainNode | null = null;
   private quiet: boolean;
   private lastCry = 0;
 
@@ -56,6 +57,20 @@ export class Sound {
     } catch {
       // It lasts until the page is closed.
     }
+  }
+
+  /** For a voice, which is to be heard over an engine; or nothing yet. */
+  get voices(): {context: AudioContext; out: AudioNode} | null {
+    const {context, out} = this;
+    if (!context || !out) {
+      return null;
+    }
+    if (!this.voiced) {
+      this.voiced = context.createGain();
+      this.voiced.gain.value = 1.8;
+      this.voiced.connect(out);
+    }
+    return {context, out: this.voiced};
   }
 
   private wake(): void {

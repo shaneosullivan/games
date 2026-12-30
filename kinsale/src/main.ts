@@ -76,6 +76,9 @@ import {Previews} from "./ui/previews";
 import {MiniMap} from "./ui/miniMap";
 import {Readout, keepDev, keptDev} from "./ui/readout";
 import {buildKarting} from "./ui/karting";
+import {buildNoteCards} from "./ui/noteCards";
+import {CoDriver} from "./core/coDriver";
+import {Navigator} from "./racing/navigator";
 import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
 import {Garage} from "./kart/garage";
@@ -935,6 +938,11 @@ async function build(
     },
   );
   scene.add(karting.group);
+  const navigator = new Navigator(
+    new CoDriver(() => sound.voices, RALLY.notes.word),
+    streets,
+    () => sound.muted,
+  );
   /** Whether there is still time to pick what to do in the kart, which is until
    *  they set off in it. */
   let picking = false;
@@ -973,6 +981,7 @@ async function build(
     },
     RACING.home.waits,
   );
+  const showNotes = buildNoteCards(app);
   const offerContests = (): void => {
     if (flyer.driven && !aboard && !flyer.dressing) {
       picking = !karting.on;
@@ -1252,6 +1261,8 @@ async function build(
     person.inside = inside;
     karting.update(camera.position, dt);
     contests.tick(karting);
+    navigator.update(karting, garage.now.car !== null);
+    showNotes(navigator);
     offerContests();
     swing(dt);
     catName.show(
@@ -1450,6 +1461,7 @@ async function build(
         kart,
         garage,
         karting,
+        navigator,
         sound,
         doors,
         stems,

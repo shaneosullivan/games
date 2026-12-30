@@ -175,6 +175,11 @@ export class KartRace {
     this.lost = false;
   }
 
+  /** How far from the line the player is, and how fast they go round. */
+  get going(): {gone: number; v: number} {
+    return this.me;
+  }
+
   /** Who is where, for the line across the top. */
   get standings(): Array<Standing> {
     const long = this.track?.long ?? 1;

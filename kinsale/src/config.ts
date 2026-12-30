@@ -9279,8 +9279,14 @@ export const KART = {
    *  can use at speed; and how quickly they go over and come back. The
    *  steering wheel goes round further than they do. In a slide they swing
    *  this much of the way to where it is really going, by themselves; and
-   *  steering into one helps by this much more than it ought to. */
+   *  steering into one helps by this much more than it ought to. They are all
+   *  the way over by the time the stick is 1 / `reach` of the way, which is a
+   *  bit short of its corners. And hard over the tyres hold on by up to `bites`
+   *  more than they would, or no corner in the town could be got round at any
+   *  speed worth going. */
   steer: {
+    reach: 1.35,
+    bites: 0.8,
     most: 0.52,
     beyond: 0.08,
     quick: 2,
@@ -9291,8 +9297,9 @@ export const KART = {
   /** The faster it goes, the gentler all of that is: from the one speed, metres
    *  a second, until by the other it is as gentle as this. A thumb a little way
    *  over then turns the wheels by only `little` as much as it would; they go
-   *  this much further than the tyres can use, and over this quickly; and
-   *  unless the handbrake is pulled or the stick is hard over, the tail is held
+   *  this much further than the tyres can use, and over this quickly, or as
+   *  `sharp` as that if it is all the way, with the engine let off by up to
+   *  `lifts`; and unless the handbrake is pulled or the stick is hard over, the tail is held
    *  in by this much, a second, and the brakes let off by this share. Without
    *  it the last bit of the stick's way, or a touch of brake in a bend, spun
    *  it round. */
@@ -9302,6 +9309,8 @@ export const KART = {
     little: 0.4,
     beyond: 0.05,
     quick: 0.4,
+    sharp: 2,
+    lifts: 0.9,
     steady: 5,
     brakes: 0.7,
   },
@@ -9584,6 +9593,45 @@ export const RALLY = {
   /** Its tracks, as RACING.tracks. TODO(track): this is the kart's, until the
    *  rally has one of its own. Times are kept for each car apart. */
   tracks: RACING.tracks,
+  /** The co-driver's notes, which are made from the track: racing/paceNotes.ts.
+   *  All metres and radians. */
+  notes: {
+    /** The widest way through that is still a 1, a 2 and so on up to a 6. For
+     *  cars that hold on as these do that is about 45, 60, 80, 110 and 145
+     *  km/h, and then hardly lifting. */
+    grades: [12, 22, 40, 70, 120, 230],
+    /** Turning less than this for each metre is straight; two bends the same
+     *  way this near together are one; and a corner starts and ends where it
+     *  turns this share of the most that it does. */
+    straight: 1 / 260,
+    joins: 12,
+    tail: 0.3,
+    /** Half the width of a car with some air beside it, and the least and the
+     *  most room that is counted on to each side of it: nobody uses it all on
+     *  a road they do not know. */
+    car: 1.3,
+    room: [0.5, 1.2] as const,
+    hairpin: {radius: 18, angle: 2.35},
+    square: {radius: 15, from: 1.22, to: 1.95},
+    /** Longer than these it is "long", and may tighten or open. */
+    long: 60,
+    changes: 36,
+    /** The road goes this much less steeply up after the top of it than before,
+     *  looking so far each way. */
+    crest: {over: 16, falls: 0.1},
+    /** With less than this between them it is one "into" the next, and no more
+     *  than so many are said in one breath. */
+    into: 25,
+    breath: 3,
+    /** When each is called: so many seconds to spare after it has been said,
+     *  before they have to brake at so many metres a second each second for
+     *  what grip there is, of 1. */
+    spare: 1.1,
+    brakes: 6,
+    grip: 1.2,
+    /** Seconds for each word, until it is known how long a voice takes. */
+    word: 0.34,
+  },
   cars: [
     {
       id: "stratos",

@@ -525,6 +525,17 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
 - **Cockpit** is there whenever a car is standing still, and looks out from the
   driver's seat (`FlyCamera.cockpit`, `eyes`). The left hand goes down to the
   gear lever at each change (`RALLY.shift`), and the two needles are real.
+- **A co-driver calls the corners** in a time trial, in the voice of whatever
+  device it is on until there are recordings: put them in
+  `src/assets/co-driver`, where the README says what each is to be called.
+  `racing/paceNotes.ts` makes the notes from the track itself, so a new one has
+  its own: 1 (slowest) to 6, hairpin or square, long, tightens, opens, over
+  crest, and how far to the next. `racing/navigator.ts` says when, by how fast
+  they are going, and `ui/noteCards.ts` shows the next two. All the numbers are
+  in `RALLY.notes`.
+- **Hard over, the tyres hold on more than they should** (`steer.bites`), and
+  the engine is let off (`gentle.lifts`), or no corner could be got round at any
+  speed. A nudge has none of that. The kart is the same.
 - **The track is the kart's for now** (`RALLY.tracks`). To give the rally its
   own, put a plan there in place of it, as in `RACING.tracks`. Times are kept
   for each car, under the track's `id` and the car's.

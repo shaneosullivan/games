@@ -139,8 +139,10 @@ export class KartBody {
   private slopeB = 0;
   /** Seconds it has been asked to go back and has been too slow to brake. */
   private backing = 0;
-  /** How far over the wheel is asked for. */
+  /** How far over the wheel is asked for; and how much more the tyres hold
+   *  for it, as they do in a bend that is meant: 0 is no more. */
   private asked = 0;
+  private bite = 0;
   /** Seconds since it last changed gear. */
   private since = 0;
 
@@ -181,7 +183,13 @@ export class KartBody {
     lever = false,
   ): void {
     this.lever = lever;
+    // A thumb pushed to the corner of the stick has both of them, all the way.
+    turn = clamp(turn * this.spec.steer.reach, -1, 1);
     this.asked = turn;
+    const {bites} = this.spec.steer;
+    const bite = lever ? 0 : bites * Math.abs(turn) ** 1.5;
+    this.bite +=
+      (bite - this.bite) * (1 - Math.exp(-(bite > this.bite ? 12 : 4) * dt));
     // Pulled in a bend it is only the back wheels that lock, and the tail
     // comes round. Pulled going straight, the front brakes help.
     this.straight = lever ? clamp(1 - Math.abs(turn) * 3, 0, 1) : 0;
@@ -330,11 +338,11 @@ export class KartBody {
     const mix = (slow: number, fast: number): number =>
       slow + (fast - slow) * gentle;
     const beyond = mix(this.spec.steer.beyond, this.spec.gentle.beyond);
-    const quick = mix(this.spec.steer.quick, this.spec.gentle.quick);
     const v2 = Math.max(0.1, this.vx * this.vx + this.vz * this.vz);
     // As much as the tyres could use at this speed, and a bit over: full lock
     // at the end of the straight would only plough on.
-    const grip = this.spec.ground.road.grip * this.spec.gravity;
+    const grip =
+      this.spec.ground.road.grip * this.spec.gravity * (1 + this.bite);
     const can = Math.min(
       most,
       Math.atan((2 * this.spec.axles * grip) / v2) + beyond,
@@ -348,6 +356,12 @@ export class KartBody {
     const trail =
       u > 0 ? Math.atan2(w, u) * trails * clamp((u - 2) / 4, 0, 1) : 0;
     const over = clamp(turn, -1, 1);
+    // A nudge is slow to get there, and all the way over is not.
+    const quick = mix(
+      this.spec.steer.quick,
+      this.spec.gentle.quick +
+        (this.spec.gentle.sharp - this.spec.gentle.quick) * over * over,
+    );
     // Full over is still full over: it is the start of the way that is slower.
     // Not to steer into a slide, which wants all there is and at once.
     const saving = this.catching > 0;
@@ -376,6 +390,10 @@ export class KartBody {
   private engine(): number {
     const {force, power} = this.spec.engine;
     const {top: most} = this;
+    // Hard over at speed a foot comes off it, or it would run wide of every
+    // bend.
+    const meant = Math.abs(this.asked) ** 2 * this.gentle;
+    const lets = 1 - this.spec.gentle.lifts * meant;
     const {gearbox} = this.spec;
     // Only the front wheels driven, it is they that say how fast.
     const going = gearbox?.front === 1 ? this.speed : this.drive;
@@ -388,7 +406,7 @@ export class KartBody {
     // than it can turn over.
     const pull = gearbox
       ? this.geared(gearbox)
-      : Math.min(force, power / Math.max(v, 1));
+      : Math.min(force, power / Math.max(v, 1)) * lets;
     // At full speed it runs on down a hill as it likes, and only a slower one
     // that was asked for is kept to.
     const over = most < this.spec.speeds.fast ? going - most : 0;
@@ -453,7 +471,11 @@ export class KartBody {
       const pw = w + spin * a;
       const along = pu * c + pw * s;
       const across = pw * c - pu * s;
-      const grip = ground.grip * t.load * (front ? 1 : this.spec.tyre.wider);
+      const grip =
+        ground.grip *
+        t.load *
+        (front ? 1 : this.spec.tyre.wider) *
+        (1 + this.bite);
       // How much of its own speed it is being dragged by, each way. Hardly
       // moving there would be next to nothing to divide by.
       const by = Math.max(Math.abs(along), this.spec.tyre.least);
@@ -540,7 +562,7 @@ export class KartBody {
     if (this.gentle > 0) {
       // No more of a turn than the tyres can carry it round, or it is a spin.
       const round =
-        (this.spec.ground.road.grip * this.spec.gravity) /
+        (this.spec.ground.road.grip * this.spec.gravity * (1 + this.bite)) /
         Math.max(1, this.speed);
       const extra = this.spin - clamp(this.spin, -round, round);
       this.spin -= extra * (1 - Math.exp(-this.spec.gentle.steady * 4 * dt));
