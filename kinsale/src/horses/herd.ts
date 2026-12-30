@@ -131,6 +131,8 @@ export class Herd {
   readonly group = new THREE.Group();
   private readonly all: ReadonlyArray<One>;
   private ridden: One | null = null;
+  /** One that has been got down from only for a moment, and stands there. */
+  private held: One | null = null;
   /** Told each time a hoof comes down of one that is ridden or galloping
    *  home: where, how fast it is going, and how much of it is heard. */
   onHoof: (at: THREE.Vector3, speed: number, loud: number) => void = () => {};
@@ -228,6 +230,21 @@ export class Herd {
     }
   }
 
+  /** Whichever is being ridden is about to be got down from, but they will be
+   *  back: it is not to wander off, or set out for home. */
+  hold(): void {
+    this.held = this.ridden;
+  }
+
+  /** Up again on the one that was held, wherever they have got to. */
+  backOn(fly: FlyCamera): void {
+    if (this.held) {
+      this.offered = this.held;
+      this.held = null;
+      this.getUp(fly);
+    }
+  }
+
   /** Off they go, if somebody lands hard among them. */
   scare(bang: Landing): void {
     for (const one of this.all) {
@@ -263,6 +280,10 @@ export class Herd {
       if (one === this.ridden) {
         this.carry(one, fly, dt);
         one.shadow.visible = false;
+        continue;
+      }
+      if (one === this.held) {
+        this.stand(one, dt);
         continue;
       }
       if (!seen) {
@@ -334,6 +355,23 @@ export class Herd {
     mount.tip = one.horse.seat(mount.seat);
     mount.yaw = one.yaw;
     mount.speed = going.speed;
+  }
+
+  /** Stays just where it is: down on the ground, if it was in the middle of a
+   *  jump, or in the water as it was. */
+  private stand(one: One, dt: number): void {
+    const {at, going} = one;
+    const calm = Math.exp(-5 * dt);
+    going.speed *= calm;
+    going.climb *= calm;
+    going.air *= calm;
+    going.look *= calm;
+    if (going.swim < 0.5) {
+      const floor = this.town.floor(at.x, at.z, at.y);
+      at.y = floor + (at.y - floor) * calm;
+    }
+    this.place(one, dt);
+    one.horse.pose(going, dt);
   }
 
   /** Stood on the slope, facing the way it does. */
