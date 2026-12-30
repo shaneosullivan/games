@@ -2111,6 +2111,7 @@ export const HORSES = {
       yaw: 0.6,
     },
     {
+      name: "Storm",
       coat: {body: 0xa7a5a3, mane: 0xdad7d0, legs: 0x55524f, dapples: true},
       scale: 1.03,
       ground: "arena",
