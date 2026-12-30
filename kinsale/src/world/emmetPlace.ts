@@ -3,6 +3,7 @@ import {EMMET} from "../config";
 import {Paint, UP} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {bars} from "./bars";
 import type {SignSpot} from "./buildings";
 import {decks} from "./decks";
 import type {Face, Frame} from "./frame";
@@ -655,6 +656,8 @@ export function buildEmmetPlace(streets: Streets): {
     for (const u of [2.7, 4.5]) {
       const [p, q] = [f.at(u, -0.1, 0.95), f.at(u, -1.2, 0.6)];
       pipe(b, p, q, 0.025, black);
+      const down = (e: THREE.Vector3): THREE.Vector3 => e.clone().setY(e.y - 1);
+      bars.add(down(p), down(q), 1);
       for (let k = 0; k <= 6; k++) {
         const top = p.clone().lerp(q, k / 6);
         pipe(b, top.clone().setY(top.y - 1), top, 0.012, black);

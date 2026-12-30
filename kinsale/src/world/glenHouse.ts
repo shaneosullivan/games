@@ -6,6 +6,7 @@ import {LAYER} from "../render/surfaces";
 import {fit} from "./facades";
 import {MapData, heightAt} from "./mapData";
 import {clipped, railing, spiky} from "./planting";
+import {bars} from "./bars";
 import {stair} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
@@ -630,6 +631,15 @@ export function buildGlenHouse(map: MapData, streets: Streets): THREE.Group {
         );
         const y = Math.min(...ys) - 0.5;
         const h = Math.max(...ys) + tall - y;
+        if (tall > 1) {
+          // The public steps go up between these, where they have no rail.
+          const [a, e] = [p(s / pieces), p((s + 1) / pieces)].map(([x, z]) => ({
+            x,
+            y,
+            z,
+          }));
+          bars.add(a, e, h + 0.08, {half: wideness / 2});
+        }
         const dx = (bx - ax) / len;
         const dz = (bz - az) / len;
         b.box(m[0], y, m[1], dx, dz, len / pieces + 0.02, wideness, h, dry);
