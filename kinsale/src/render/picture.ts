@@ -45,6 +45,9 @@ export class Picture {
   private readonly shrink: Pass;
   private readonly spread: Pass;
   private readonly develop: Pass;
+  /** The finished picture, and what takes the steps out of its edges. */
+  private readonly developed: THREE.WebGLRenderTarget;
+  private readonly edges: Pass;
   /** What can be done without: see render/ease.ts. */
   private cloudShare = 1;
   private cornersToo = true;
@@ -437,6 +440,45 @@ export class Picture {
         cloudPixel: {value: new THREE.Vector2()},
       },
     );
+
+    // Slanting edges come out as steps where there are few samples to a dot,
+    // or none; and even with some, where something in the sun is against
+    // something dark, since they are averaged before the film sees them. So
+    // the finished picture is gone over: wherever it changes sharply, it is
+    // blurred along the edge and not across it.
+    this.developed = new THREE.WebGLRenderTarget(1, 1, {depthBuffer: false});
+    this.edges = new Pass(
+      /* glsl */ `
+      varying vec2 at;
+      uniform sampler2D from;
+      uniform vec2 pixel;
+      float bright(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+      vec3 s(vec2 o) { return texture2D(from, at + o * pixel).rgb; }
+      void main() {
+        vec3 c = s(vec2(0.0));
+        float m = bright(c);
+        float nw = bright(s(vec2(-1.0, 1.0))), ne = bright(s(vec2(1.0)));
+        float sw = bright(s(vec2(-1.0))), se = bright(s(vec2(1.0, -1.0)));
+        float low = min(m, min(min(nw, ne), min(sw, se)));
+        float high = max(m, max(max(nw, ne), max(sw, se)));
+        if (high - low < max(0.04, high * 0.11)) {
+          gl_FragColor = vec4(c, 1.0);
+          return;
+        }
+        vec2 along = vec2(sw + se - nw - ne, ne + se - nw - sw);
+        float little = max((nw + ne + sw + se) * 0.03, 0.008);
+        along /= min(abs(along.x), abs(along.y)) + little;
+        along = clamp(along, -8.0, 8.0);
+        vec3 a = 0.5 * (s(along * (-1.0 / 6.0)) + s(along / 6.0));
+        vec3 b = a * 0.5 + 0.25 * (s(along * -0.5) + s(along * 0.5));
+        float l = bright(b);
+        gl_FragColor = vec4(l < low || l > high ? a : b, 1.0);
+      }`,
+      {
+        from: {value: this.developed.texture},
+        pixel: {value: new THREE.Vector2()},
+      },
+    );
   }
 
   /** Before the next `resize`. */
@@ -459,6 +501,7 @@ export class Picture {
     const half = (n: number, by: number): number =>
       Math.max(1, Math.round(n * by));
     this.scene.setSize(width, height);
+    this.developed.setSize(width, height);
     const c = this.quality.clouds * this.cloudShare;
     this.cloudMap.setSize(half(width, c), half(height, c));
     for (const t of this.corners) {
@@ -525,7 +568,12 @@ export class Picture {
     const d = this.develop.material.uniforms;
     d.cornerPixel.value.set(1 / a.width, 1 / a.height);
     d.cloudPixel.value.set(1 / this.cloudMap.width, 1 / this.cloudMap.height);
-    this.develop.draw(r, null);
+    this.develop.draw(r, this.developed);
+    this.edges.material.uniforms.pixel.value.set(
+      1 / this.developed.width,
+      1 / this.developed.height,
+    );
+    this.edges.draw(r, null);
   }
 }
 

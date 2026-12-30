@@ -545,11 +545,13 @@ export const FLY = {
    *  flatter a slant than this (the sine of it), or from low down one flick
    *  of the mouse would cross the harbour. */
   panSlant: 0.35,
-  /** Pinching brings whatever is between the fingers nearer by as much as
-   *  they part. It is taken to be no nearer or further than this, metres: so
-   *  you slow to a stop in front of a thing, and the sky can be pinched too. */
-  pinchNearest: 6,
-  pinchFurthest: 500,
+  /** What it takes hold of is no nearer or further than this, metres. */
+  panNearest: 6,
+  panFurthest: 500,
+  /** Pinching brings the camera to between these shares of how far behind it
+   *  usually is, and this quickly. */
+  zoom: [0.5, 4] as const,
+  zoomEase: 12,
   /** The same for a laptop's touchpad, for each notch it reports. */
   pinchPad: 0.01,
   /** Never closer to the ground than a person's eyes. */
@@ -1123,7 +1125,24 @@ export const SHORE = {
   wooded: [
     [398, -36, 445, 60],
     [318, 38, 400, 100],
+    // The narrow creek up from the bridge on the way to Sandycove. With a wall
+    // on one bank only, the ground behind it was carried out across the water
+    // to the other and stood up out of it in slabs.
+    [-760, 2165, -470, 2262],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** The farm track along the south bank of that creek is just above the tide,
+   *  and climbs to the bridge at the end; the elevation data has it up in the
+   *  treetops. Where, as x and z then x and z; how high at the water, how far
+   *  in that goes, and how steeply it may climb from there; and how far from
+   *  its middle the bank is brought up to it, which is as far as the bridge. */
+  track: {
+    box: [-760, 2205, -536, 2262] as const,
+    foot: 1.5,
+    level: 5,
+    climb: 0.45,
+    under: 5,
+    bridge: 12,
+  },
   /** Round the head of the creek the wall is thin slates laid flat, and a
    *  bit taller: x and z, then x and z. */
   slated: [
@@ -1637,6 +1656,26 @@ export const HORSES = {
     slow: {ride: 5, builds: 0},
     medium: {ride: 11, builds: 0.25},
     fast: {ride: 15, builds: 1},
+  },
+  /** Sat on and going nowhere it fidgets: the first time after so many seconds,
+   *  and then this long between one thing and the next. For each thing there
+   *  is, how often it is that and not another, how long it lasts, seconds, and
+   *  how far through it hooves come down. */
+  fidgets: {
+    first: 2.5,
+    every: [2, 5.5] as const,
+    kinds: {
+      swish: {often: 4, lasts: 2.4, lands: []},
+      stamp: {often: 3.5, lasts: 1.7, lands: [0.42, 0.9]},
+      neigh: {often: 2, lasts: 2, lands: []},
+      rear: {often: 1.4, lasts: 3, lands: [0.86, 0.89]},
+    } as Record<
+      "swish" | "stamp" | "neigh" | "rear",
+      {often: number; lasts: number; lands: ReadonlyArray<number>}
+    >,
+    /** How far up it rears, radians, and how fast it paws the air there. */
+    rears: 0.85,
+    paws: 9,
   },
   /** How far down the feet of a horse are when it swims, metres: smaller ones
    *  are held up by their share of it. */
@@ -3217,6 +3256,10 @@ export const BACK_GARDENS = {
   offRoad: 0.5,
   /** One this near another is the same fence. */
   same: 0.9,
+  /** Smaller than this, square metres, and it is not fenced at all; and how
+   *  far a shed stands from the fences, metres. */
+  least: 9,
+  clear: 0.22,
   panel: 1.83,
   tall: 1.75,
   post: 0xb3aea3,
@@ -6499,6 +6542,8 @@ export const STEPPED = {
 };
 
 export const GREEN = {
+  /** A stream this near the tide, metres, and going along it, is left out. */
+  streamClear: 16,
   /** Copper maples, which are nothing like green: x and z. */
   copper: [[-11.6, -193.4]] as ReadonlyArray<readonly [number, number]>,
   copperColor: 0x4a2430,

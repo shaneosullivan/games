@@ -7,8 +7,8 @@ island and slip. About 5 km across and 6 km down in full detail, with the hills 
 
 This is the first step of a Kinsale game — the place itself. For now you fly
 round it: the stick moves, a drag anywhere off it turns your head (or, with Shift
-held on a keyboard, slides you sideways and up), a pinch goes
-nearer or further, ▲ and ▼ go up and down, and the buttons along the top jump to
+held on a keyboard, slides you sideways and up), a pinch brings
+the camera nearer or further, ▲ and ▼ go up and down, and the buttons along the top jump to
 the sights. On a phone those are behind the pin in the corner.
 
 ```bash
@@ -493,6 +493,9 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   `person/attire.ts` and the hats in `person/hats.ts`. Hair is pressed flat under
   a hat, down to its `edge`. The picture on each card is of the person themselves,
   taken the first time it is wanted: `ui/portraits.ts`.
+- **Sat on and going nowhere it fidgets** (`HORSES.fidgets`): `horses/fidgets.ts`
+  picks whether it swishes its tail, stamps, neighs or rears, and `horse.ts`
+  does it on top of standing still.
 - **Got down from away from home it gallops back** (`HORSES.homeward`), by the way
   `core/route.ts` finds. Once nobody can see it, it is there.
 - **The stables are gone into**, so their walls are thin solids and are kept out

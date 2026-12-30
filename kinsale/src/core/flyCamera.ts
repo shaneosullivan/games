@@ -146,8 +146,8 @@ export interface Driven {
  * they are brought down again.
  *
  * The stick moves them over the ground the way it is facing, a drag anywhere
- * else looks round, a pinch goes nearer or further, and two buttons go up and
- * down. With a mouse, a drag with Shift held slides over the ground instead of
+ * else looks round, a pinch brings the camera nearer or further, and two
+ * buttons go up and down. With a mouse, a drag with Shift held slides over the ground instead of
  * turning. Flying is faster the higher it is, so that a hop along the quay
  * and a sweep out to the forts are both a few seconds on the stick.
  *
@@ -303,8 +303,10 @@ export class FlyCamera {
   /** The fingers on the glass and not on the stick, in the order they came:
    *  one turns the head, and two pinch. */
   private readonly fingers = new Map<number, {x: number; y: number}>();
-  /** While pinching: the way to what is between the fingers, and how far. */
-  private pinch: {ray: THREE.Vector3; far: number} | null = null;
+  /** How much further off the camera is than usual, as pinched; and as it is
+   *  just now, on its way there. */
+  private zoomed = 1;
+  private zooming = 1;
   /** While dragging with Shift held: how far off the thing taken hold of is. */
   private grabbed: number | null = null;
   private roll = 0;
@@ -385,9 +387,7 @@ export class FlyCamera {
         }
         if (e.ctrlKey) {
           this.swoop = null;
-          this.pinch = this.startPinch(e.clientX, e.clientY);
           this.zoom(Math.exp(-e.deltaY * FLY.pinchPad));
-          this.pinch = null;
           return;
         }
         const forward = this.forward(new THREE.Vector3());
@@ -661,7 +661,6 @@ export class FlyCamera {
     this.spin = 0;
     this.lift = 0;
     this.fingers.clear();
-    this.pinch = null;
     if (!on) {
       // Round again, to face the way they are going.
       this.doing.yaw = this.yaw;
@@ -960,7 +959,7 @@ export class FlyCamera {
     if (this.diving) {
       this.pitch += (DIVE.level - this.pitch) * (1 - Math.exp(-2 * dt));
     }
-    // What a pinch or a wheel has done since the last time, and then the stick.
+    // What a drag with Shift held has done since the last time, and then the stick.
     const by = this.position.clone().sub(this.was);
     this.position.copy(this.was);
     if (by.lengthSq() > 0) {
@@ -1920,8 +1919,10 @@ export class FlyCamera {
       dress.pitch,
       k,
     );
+    this.zooming +=
+      (this.zoomed - this.zooming) * (1 - Math.exp(-FLY.zoomEase * dt));
     const back =
-      mix(FOLLOW.back, tall ? dress.backTall : dress.back, k) *
+      mix(FOLLOW.back * this.zooming, tall ? dress.backTall : dress.back, k) *
       size *
       (1 + this.drawn) *
       mix(1, H.back, this.high) *
@@ -2099,8 +2100,6 @@ export class FlyCamera {
     }
     this.fingers.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (this.fingers.size === 2) {
-      const [a, b] = [...this.fingers.values()];
-      this.pinch = this.startPinch((a.x + b.x) / 2, (a.y + b.y) / 2);
       // Neither of them is a tap now.
       this.pressed = this.lastTap = null;
     }
@@ -2111,24 +2110,12 @@ export class FlyCamera {
     return Math.max(20, Math.hypot(a.x - b.x, a.y - b.y));
   }
 
-  private startPinch(x: number, y: number): {ray: THREE.Vector3; far: number} {
-    const ray = this.rayAt(x, y);
-    const far = this.groundAlong(ray) ?? FLY.pinchFurthest;
-    return {
-      ray,
-      far: THREE.MathUtils.clamp(far, FLY.pinchNearest, FLY.pinchFurthest),
-    };
-  }
-
-  /** Go towards what is being pinched until it looks `by` times as big. */
+  /** Brings the camera nearer until they look `by` times as big. They stay
+   *  where they are: it was them that a pinch moved once, and closing two
+   *  fingers put them on the far side of the harbour. */
   private zoom(by: number): void {
-    if (!this.pinch) {
-      return;
-    }
-    const {ray, far} = this.pinch;
-    const next = Math.max(FLY.pinchNearest, far / by);
-    this.position.addScaledVector(ray, far - next);
-    this.pinch.far = next;
+    const [near, far] = FLY.zoom;
+    this.zoomed = THREE.MathUtils.clamp(this.zoomed / by, near, far);
   }
 
   private onMove = (e: PointerEvent): void => {
@@ -2141,7 +2128,7 @@ export class FlyCamera {
       finger.x = e.clientX;
       return;
     }
-    if (this.pinch) {
+    if (this.fingers.size === 2) {
       const before = this.apart();
       finger.x = e.clientX;
       finger.y = e.clientY;
@@ -2175,7 +2162,11 @@ export class FlyCamera {
     from: {x: number; y: number},
     to: {clientX: number; clientY: number},
   ): void {
-    this.grabbed ??= this.startPinch(from.x, from.y).far;
+    this.grabbed ??= THREE.MathUtils.clamp(
+      this.groundAlong(this.rayAt(from.x, from.y)) ?? FLY.panFurthest,
+      FLY.panNearest,
+      FLY.panFurthest,
+    );
     const tall = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const metres = (this.grabbed * tall) / window.innerHeight;
     // Ground seen at a slant is squashed: a pixel up the screen is more of it
@@ -2191,10 +2182,8 @@ export class FlyCamera {
 
   private onUp = (e: PointerEvent): void => {
     this.grabbed = null;
-    if (this.fingers.delete(e.pointerId)) {
-      // Whichever is left goes back to turning the head.
-      this.pinch = null;
-    }
+    // Whichever is left goes back to turning the head.
+    this.fingers.delete(e.pointerId);
     const tap = this.pressed;
     this.pressed = null;
     if (

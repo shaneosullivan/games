@@ -411,7 +411,14 @@ export async function buildGreenery(
         }
         if (!spec) {
           // A stream: a strip of water a little above the grass.
-          if (kind === LINE.stream && Math.min(y0, y1) > 0.4) {
+          // But not one that runs along beside the tide: that is the creek
+          // itself, which the map has twice, and it lay along the hillside.
+          const [d0, d1] = [shore.inland(x0, z0), shore.inland(x1, z1)];
+          const tidal =
+            Math.min(d0, d1) < 0 ||
+            (Math.max(d0, d1) < GREEN.streamClear &&
+              Math.abs(d1 - d0) < (len / pieces) * 0.75);
+          if (kind === LINE.stream && !tidal && Math.min(y0, y1) > 0.4) {
             const w = 0.9;
             b.quad(
               new THREE.Vector3(x0 + nx * w, y0 + 0.12, z0 + nz * w),

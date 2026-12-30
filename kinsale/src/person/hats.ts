@@ -159,8 +159,7 @@ function velvet(): Hat {
 
 /** A jockey's cap: quartered, with a bobble, and goggles pushed up on it. */
 function silks(): Hat {
-  const purple = paint(0x6a2fc4);
-  const yellow = paint(0xffd23a);
+  const amber = paint(0xffab12);
   const black = paint(0x17181d);
   const glass = paint(0x5f7f9c);
   const goggles: Array<THREE.BufferGeometry> = [
@@ -190,11 +189,11 @@ function silks(): Hat {
     }
   }
   return helmet(
-    (_, round) => (Math.sin(round * 4 + 0.001) > 0 ? purple : yellow),
-    purple,
+    (_, round) => (Math.sin(round * 4 + 0.001) > 0 ? black : amber),
+    black,
     0.075,
     [
-      ball(0, 0.19 + THICK + 0.018, 0, [0.036, 0.034, 0.036], yellow, 14),
+      ball(0, 0.19 + THICK + 0.018, 0, [0.036, 0.034, 0.036], amber, 14),
       ...goggles,
     ],
   );

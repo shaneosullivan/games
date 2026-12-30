@@ -718,6 +718,7 @@ async function build(
     way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
   });
   scene.add(herd.group);
+  herd.onNeigh = size => sound.neigh(size);
   herd.onHoof = (at, speed, loud) => {
     const hard = Math.min(1, 0.35 + speed * 0.05) * loud;
     sound.hoof(loose(at.x, at.z, at.y), hard);
