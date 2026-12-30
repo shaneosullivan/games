@@ -2,9 +2,10 @@ import * as THREE from "three";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import {clone} from "three/examples/jsm/utils/SkeletonUtils.js";
 import biscuitUrl from "../assets/biscuit.glb";
-import {CAT, CUDDLE, type CatHome} from "../config";
+import {CAT, CUDDLE, SHY, type CatHome} from "../config";
 import {dress, type Dressing} from "../render/lit";
 import {shadowPicture} from "./herd";
+import {type Coming, inWay, refuge} from "./shy";
 
 // Biscuit, the ginger cat at the stables, as models/biscuit.py made him, and
 // Jaeger at Robin Rise, who is him in another coat. Most of the time a cat is
@@ -20,6 +21,8 @@ export interface Guest {
   still: boolean;
   sat: boolean;
   lap: THREE.Vector3;
+  /** The car that they are in. */
+  car: Coming | null;
 }
 
 type Way = Generator<
@@ -223,6 +226,11 @@ export class Cat {
   private search: Way | null = null;
   private path: Array<{readonly x: number; readonly z: number}> = [];
   private round = 0;
+  /** The car there was; that he is running from it, and for how long he has
+   *  known where to. */
+  private was: Coming | null = null;
+  private flees = false;
+  private fled = 0;
   private climbed = 0;
   private readonly from = new THREE.Vector3();
   /** How loudly he is purring, from 0 to 1. */
@@ -419,6 +427,31 @@ export class Cat {
     this.wait = CAT.sits[0];
   }
 
+  /** Out of the way of a car, if he has to be. */
+  private flee(car: Coming | null, dt: number): void {
+    const {at, who} = this;
+    const started = car !== null && car !== this.was;
+    this.was = car;
+    this.fled -= dt;
+    if (!car) {
+      return;
+    }
+    const near = Math.hypot(at.x - car.at.x, at.z - car.at.z) < SHY.start;
+    if (!(started && near) && !(this.fled < 0 && inWay(car, at.x, at.z))) {
+      return;
+    }
+    this.fled = SHY.again;
+    if (this.flees && this.to && !inWay(car, ...this.to)) {
+      return;
+    }
+    const to = refuge(car, at.x, at.z, who.haunts);
+    if (to) {
+      this.to = to;
+      this.flees = true;
+      this.left = 1;
+    }
+  }
+
   update(guest: Guest, dt: number): void {
     const person = guest.feet;
     const far = Math.hypot(person.x - this.at.x, person.z - this.at.z);
@@ -440,13 +473,14 @@ export class Cat {
     this.quiet -= dt;
     this.wait -= dt;
     const tended = this.tend(guest, far, dt);
+    this.flee(guest.car, dt);
     const busy = tended !== null;
     const loud = this.about === "lap" ? 1 : this.about === "rub" ? 0.5 : 0;
     this.purrs += (loud - this.purrs) * (1 - Math.exp(-2 * dt));
     if (this.purrs < 0.01 && loud === 0) {
       this.purrs = 0;
     }
-    const met = !busy && far < CAT.meets && !this.asleep();
+    const met = !busy && !guest.car && far < CAT.meets && !this.asleep();
     if (met && this.quiet < 0) {
       this.quiet = CAT.miaows;
       this.onMiaow();
@@ -466,8 +500,9 @@ export class Cat {
         this.arrive();
       } else {
         this.doing = "walk";
-        this.yaw += turn * (1 - Math.exp(-4 * dt));
-        speed = CAT.walks * Math.max(0, Math.cos(turn));
+        this.yaw += turn * (1 - Math.exp(-(this.flees ? 12 : 4) * dt));
+        const most = this.flees ? CAT.flees.runs : CAT.walks;
+        speed = most * Math.max(0.05, Math.cos(turn));
         const by = Math.min(off, speed * dt) / off;
         this.at.x += dx * by;
         this.at.z += dz * by;
@@ -475,7 +510,8 @@ export class Cat {
     } else if (this.wait < 0) {
       this.setOff();
     }
-    this.stride += (speed / CAT.stride) * Math.PI * 2 * dt;
+    const stride = this.flees ? CAT.flees.stride : CAT.stride;
+    this.stride += (speed / stride) * Math.PI * 2 * dt;
     // In the air on the way up, and on a lap, that is where he is.
     const held = this.about === "lap" || this.about === "down";
     if (!held) {
@@ -521,8 +557,14 @@ export class Cat {
     }
     if (this.left-- > 0) {
       const others = this.who.haunts.filter(
-        ([x, z]) => Math.hypot(x - this.at.x, z - this.at.z) > 1,
+        ([x, z]) =>
+          Math.hypot(x - this.at.x, z - this.at.z) > 1 &&
+          !(this.was && inWay(this.was, x, z, SHY.spare)),
       );
+      if (others.length === 0) {
+        this.wait = CAT.sits[0];
+        return;
+      }
       this.to = others[Math.floor(Math.random() * others.length)];
     } else {
       this.to = this.who.bed.at;
@@ -532,6 +574,7 @@ export class Cat {
   private arrive(): void {
     const home = this.to === this.who.bed.at;
     this.to = null;
+    this.flees = false;
     const either = Math.random() < 0.5;
     this.doing = home ? (either ? "sleep" : "curl") : either ? "sit" : "lie";
 
@@ -610,7 +653,8 @@ export class Cat {
       joint(`ear${side}`).rotation.y += s * 0.5 * Math.max(0, hears - 0.6);
       for (const hind of [false, true]) {
         const a = this.stride + (s > 0 === hind ? 0 : Math.PI);
-        const swing = this.walking * Math.sin(a) * CAT.swing;
+        const far = this.flees ? CAT.flees.swing : CAT.swing;
+        const swing = this.walking * Math.sin(a) * far;
         const lift = this.walking * Math.max(0, Math.cos(a));
         const [top, mid, foot] = hind
           ? ["hip", "knee", "hock"]

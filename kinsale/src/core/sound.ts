@@ -1,4 +1,5 @@
 import {CarSound} from "./carSound";
+import type {CarNoise} from "../ui/carSounds";
 import type {Running, Voice} from "./carSound";
 
 // What there is to hear. Nothing is recorded: each sound is a few notes and
@@ -7,6 +8,11 @@ import type {Running, Voice} from "./carSound";
 // and asking for a sound before that does nothing.
 
 const KEPT = "kinsale.quiet";
+/** In a rally car these can each be off with the rest on. */
+const KEPT_CAR: Record<CarNoise, string> = {
+  engine: "kinsale.engine-off",
+  voice: "kinsale.voice-off",
+};
 
 /** How loud it is altogether. */
 const LOUD = 0.5;
@@ -61,6 +67,11 @@ export class Sound {
   private rush: GainNode | null = null;
   private voiced: GainNode | null = null;
   private quiet: boolean;
+  private readonly off: Record<CarNoise, boolean> = {
+    engine: false,
+    voice: false,
+  };
+  private engines: GainNode | null = null;
   private lastCry = 0;
   private clops: Array<AudioBuffer> | null = null;
   private lastClop = 0;
@@ -69,6 +80,9 @@ export class Sound {
     let kept: string | null = null;
     try {
       kept = localStorage.getItem(KEPT);
+      for (const what of ["engine", "voice"] as const) {
+        this.off[what] = localStorage.getItem(KEPT_CAR[what]) === "1";
+      }
     } catch {
       // Not allowed to keep anything: with the sound on, as at first.
     }
@@ -98,6 +112,27 @@ export class Sound {
     }
     try {
       localStorage.setItem(KEPT, quiet ? "1" : "0");
+    } catch {
+      // It lasts until the page is closed.
+    }
+  }
+
+  /** Whether there is any of that to be heard in a rally car. */
+  hears(what: CarNoise): boolean {
+    return !this.quiet && !this.off[what];
+  }
+
+  hear(what: CarNoise, on: boolean): void {
+    this.off[what] = !on;
+    if (what === "engine") {
+      this.engines?.gain.setTargetAtTime(
+        on ? 1 : 0,
+        this.context!.currentTime,
+        0.03,
+      );
+    }
+    try {
+      localStorage.setItem(KEPT_CAR[what], on ? "0" : "1");
     } catch {
       // It lasts until the page is closed.
     }
@@ -379,7 +414,12 @@ export class Sound {
     }
     let one = voice ? this.cars.get(voice) : null;
     if (voice && !one) {
-      one = new CarSound(c, out, noise, voice);
+      if (!this.engines) {
+        this.engines = c.createGain();
+        this.engines.gain.value = this.off.engine ? 0 : 1;
+        this.engines.connect(out);
+      }
+      one = new CarSound(c, this.engines, noise, voice, out);
       this.cars.set(voice, one);
     }
     if (this.running && this.running !== one) {

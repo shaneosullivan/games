@@ -205,6 +205,7 @@ src/
   play/burst.ts      holes in the clouds
   play/race.ts       a lap of the school's track, against the clock
   core/sound.ts      every sound, made as it is wanted; none is recorded
+  ui/carSounds.ts    in a rally car: the engine and the co-driver, on or off
   ui/hud.ts          things to do and places to go, up and down, the map credit
   ui/previews.ts     the kart and the horse going along on their buttons
   ui/dressing.ts     the settings button, and the panel for choosing their looks
@@ -250,6 +251,7 @@ src/
   horses/herd.ts     the horses at the stables: where they go, and riding them
   horses/cat.ts      the stable cat, and what it does all day; catShape.ts is
                      what it is made of
+  horses/shy.ts      where they run to when somebody gets into a rally car
   ui/race.ts         the race button, the countdown and the clock
   bake.ts            what is worked out before publishing; not in the game
   world/town.ts      reads and writes the file the game loads

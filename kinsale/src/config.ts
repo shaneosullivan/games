@@ -2462,10 +2462,10 @@ export const DOGS = {
   leaves: 12,
   /** Seconds from one bark to the next, sat there. */
   barks: [5, 14] as const,
-  /** How far they keep from each other and from people, and from the middle of
+  /** How far they keep from each other and from people, and from the sides of
    *  a car, metres. */
   apart: 0.75,
-  car: 1.75,
+  car: 0.5,
   /** The most of a frame that is spent finding a way, milliseconds. */
   slice: 1.5,
   /** As CAT.coat. */
@@ -2479,6 +2479,26 @@ export const DOGS = {
     hind: [-0.75, 1.25] as const,
     fore: [0.62, 0] as const,
   },
+};
+
+/** The dogs and the cats getting out of the way of a car: horses/shy.ts. */
+export const SHY = {
+  /** Whoever is this near when somebody gets into one is off, metres; and to
+   *  somewhere at least so far from it. */
+  start: 10,
+  clear: 5.5,
+  /** What is in its way: so much to each side of it, and so far in front, with
+   *  what it covers in so many seconds. Where they run to has more to spare. */
+  beside: 1.3,
+  ahead: 4,
+  seconds: 1.8,
+  spare: 0.8,
+  /** How much further they would sooner go than across in front of it. */
+  across: 14,
+  /** Going back faster than this, it is the back of it they look out for. */
+  back: 0.4,
+  /** Seconds before they think again about where to go. */
+  again: 0.7,
 };
 
 /** Biscuit, the ginger cat at the stables: horses/cat.ts. How he looks is in
@@ -2502,6 +2522,8 @@ export const CAT = {
    *  that, radians. */
   walks: 0.65,
   stride: 0.42,
+  /** And from a car. */
+  flees: {runs: 3.6, stride: 0.95, swing: 0.75},
   swing: 0.42,
   /** He looks up at somebody this near, metres, and miaows this often. */
   meets: 2.6,
