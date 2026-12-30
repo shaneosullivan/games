@@ -1326,6 +1326,7 @@ const landmarks = [];
 
 // Ground the map has not got, read off the view from the air: corners in
 // metres, east and south of the middle of town.
+const EASTERN_ROAD = 24961925;
 /** Ways whose ground has changed since they were drawn: a field ploughed on
  *  Compass Hill, and a thicket in Roseabbey Park with a house in it now.
  *  What is there instead is in EXTRA_AREAS. */
@@ -1355,10 +1356,31 @@ const REPLACED = new Set([
   // The river road's own pavement, mapped as a walk by itself out by the
   // water: STREETS.footpaths has it, beside the road where it is.
   1470034169,
+  // And the Eastern Road's, with the end of the one up Featherbed Lane: they
+  // were a stripe of gravel over the grass, a step in from the kerb.
+  1312855970, 1312855968,
+  // The blue house's drive, narrower than the gravel that is laid there by
+  // src/world/easternKerb.ts: the sides of it came up through the stones.
+  706932372,
 ]);
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
 const EXTRA_AREAS = [
+  // The bank over the Eastern Road, under the fronts of Sleaveen Park.
+  {
+    kind: "scrub",
+    ring: [
+      [267, -19],
+      [283, -30],
+      [300, -42],
+      [318, -56],
+      [337, -72],
+      [331, -76],
+      [312, -62],
+      [294, -48],
+      [270, -30],
+    ],
+  },
   // Blacks Distillery: its yard, the way round the back of it and the car
   // park; then the rough corner past the last bays.
   {
@@ -3846,6 +3868,10 @@ const PAIR = [
   [1, 2, 3, 4],
 ];
 const SPLITS = {
+  // At the top of Featherbed Lane, stepped back twice on the lane side: under
+  // one roof, that hung out over the lane. This is the deep end of it, and
+  // the rest is in LATER_BUILDINGS, so no other house changes its number.
+  824694763: [[0, 1, [340, -85.2], 7]],
   // The convent on Winter's Hill: two long ranges end to end with a bit out to
   // the court, and a third beside them, joined across.
   780032233: [
@@ -5261,6 +5287,18 @@ for (const way of ways.values()) {
       });
     }
   }
+  if (way.id === EASTERN_ROAD) {
+    // The steps from the road to the lawn in front of Sleaveen Park, which the
+    // map has not got.
+    roads.add(
+      [
+        [261.2, -16.6],
+        [262.6, -28],
+        [264.6, -43],
+      ],
+      {kind: ROAD_KINDS.steps, flags: 0, name: nameIndex()},
+    );
+  }
   if (t.highway in ROAD_KINDS && !REPLACED.has(way.id)) {
     if (t.tunnel === "yes" || t.area === "yes") {
       continue;
@@ -5408,6 +5446,27 @@ const LATER_BUILDINGS = [
       [93.1, 407.1],
       [96.3, 412.6],
       [99.2, 410.8],
+    ],
+  },
+  // The two shallower steps of the house at the top of Featherbed Lane.
+  {
+    id: 8246947631,
+    tags: {building: "house"},
+    ring: [
+      [335.4, -94],
+      [340, -85.2],
+      [347.6, -89.2],
+      [343, -98],
+    ],
+  },
+  {
+    id: 8246947632,
+    tags: {building: "house"},
+    ring: [
+      [344.9, -94.4],
+      [347.6, -89.2],
+      [350.8, -90.9],
+      [348.1, -96.1],
     ],
   },
 ];

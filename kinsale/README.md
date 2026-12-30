@@ -279,6 +279,8 @@ src/
   world/tennisClub.ts the tennis club, and the rugby club's pitches
   world/hedgerows.ts hedges and field gates along the country roads
   world/dropWalls.ts a stone wall wherever a pavement has a drop behind it
+  world/easternKerb.ts the Eastern Road from the fork to Featherbed Lane:
+                     gates, posts, signs, poles and what is painted on it
   world/roadWalls.ts the stone walls along Compass Hill, Winter's Hill
                      and the Low Road
   world/farmGate.ts  the farm gate on Compass Hill, and the barn behind it

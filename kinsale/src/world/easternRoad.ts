@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import {EASTERN_ROAD, GARDEN} from "../config";
-import {MeshBuilder, Paint, UP} from "../render/builder";
+import {MeshBuilder, Paint} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {buildEasternKerb, lay} from "./easternKerb";
 import {MapData, heightAt} from "./mapData";
 import {railing, wallAlong} from "./planting";
 import type {Streets} from "./streets";
@@ -42,44 +43,13 @@ export function buildEasternRoad(map: MapData, streets: Streets): THREE.Group {
     b.box(x, y + tall, z, 1, 0, wide + cap, wide + cap, 0.1, cope);
     b.box(x, y + tall + 0.1, z, 1, 0, wide * 0.7, wide * 0.7, 0.08, cope);
   }
-  for (const [strip, paint] of [
-    [E.tarmac, new Paint(E.colors.tarmac, LAYER.tarmac)],
-    [E.chippings, new Paint(E.colors.chippings, LAYER.gravel)],
-  ] as const) {
-    for (let k = 0; k + 1 < strip.length; k++) {
-      const [p, q] = [strip[k], strip[k + 1]];
-      const most = (i: number): number =>
-        Math.hypot(q[i] - p[i], q[i + 1] - p[i + 1]);
-      const wide = (r: ReadonlyArray<number>): number =>
-        Math.hypot(r[2] - r[0], r[3] - r[1]);
-      const rows = Math.ceil(Math.max(most(0), most(2)) / E.piece);
-      const cols = Math.ceil(Math.max(wide(p), wide(q)) / E.piece);
-      const at = (row: number, col: number): THREE.Vector3 => {
-        const side = (i: number): number => {
-          const a = p[i] + ((q[i] - p[i]) * row) / rows;
-          const c = p[i + 2] + ((q[i + 2] - p[i + 2]) * row) / rows;
-          return a + ((c - a) * col) / cols;
-        };
-        const [x, z] = [side(0), side(1)];
-        return new THREE.Vector3(x, lie(x, z) + E.proud, z);
-      };
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          b.quad(
-            at(r, c),
-            at(r, c + 1),
-            at(r + 1, c + 1),
-            at(r + 1, c),
-            UP,
-            paint,
-          );
-        }
-      }
-    }
-  }
+  lay(b, E.tarmac, lie, new Paint(E.colors.tarmac, LAYER.tarmac));
+  lay(b, E.chippings, lie, new Paint(E.colors.chippings, LAYER.gravel));
   // Both leaves of the gate stand open, back against the hedge.
   for (const leafLine of E.leaves) {
     railing(b, leafLine, lie, "iron", E.gate);
   }
-  return b.tiles(townMaterial());
+  const group = b.tiles(townMaterial());
+  group.add(buildEasternKerb(lie, streets));
+  return group;
 }

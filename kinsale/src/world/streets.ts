@@ -324,7 +324,8 @@ export async function buildStreets(
         }
         const path = footpath(p.x, p.z);
         if (path) {
-          return path.wide;
+          const to = path.snug ? toWall(k, side) : 0;
+          return Math.max(path.wide, to > 0 ? to + 0.3 : 0);
         }
         const share = THREE.MathUtils.smoothstep(p.pave, 0.3, 0.6);
         if (
@@ -380,14 +381,15 @@ export async function buildStreets(
         track: kind === 5 || bricked ? 1 : 0,
         // Yellow lines belong to the old streets, not to housing estates.
         lines:
-          yellow &&
-          !bricked &&
-          (lane
-            ? STREETS.laneLines.some(
-                ([x, z, r]) =>
-                  Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < r,
-              )
-            : mid > 0.6)
+          path?.yellow ||
+          (yellow &&
+            !bricked &&
+            (lane
+              ? STREETS.laneLines.some(
+                  ([x, z, r]) =>
+                    Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < r,
+                )
+              : mid > 0.6))
             ? 1
             : 0,
         flush: Math.min(...parks) < 1,
@@ -489,7 +491,7 @@ export async function buildStreets(
         paved += w * p.paved;
         track += w * p.track;
       }
-      lines += w * p.lines;
+      lines += bare ? 0 : w * p.lines;
     }
     if (d > STREETS.reach) {
       return false;
