@@ -7,7 +7,12 @@ import tsParser from "@typescript-eslint/parser";
  * minus its React plugins, since nothing here is React.
  */
 export default defineConfig([
-  globalIgnores(["**/dist/**", "**/node_modules/**"]),
+  globalIgnores([
+    "**/dist/**",
+    "**/node_modules/**",
+    // A code editor's extension writes this, and git ignores it.
+    ".github/modernize/**",
+  ]),
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {

@@ -2,6 +2,8 @@ node_modules
 dist
 # Claude Code owns this and rewrites it; formatting it just starts a fight.
 .claude
+# So does a code editor's extension with this.
+.github/modernize
 **/dist
 site/assets
 bee/src/assets
