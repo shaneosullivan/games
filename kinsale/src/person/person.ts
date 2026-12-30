@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import {CLIMB, CUDDLE, DIVE, DRIP, KART, PERSON, SKID} from "../config";
+import {CLIMB, CUDDLE, DIVE, DRIP, KART, PERSON, RALLY, SKID} from "../config";
 import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
 import {Curtain, HEAD_SCALE, clearOf, innerSide, rootOf} from "./hang";
+import {Gloves} from "./gloves";
 import {hatOf} from "./hats";
 import {drawFace, hairOf, headBits, headShape} from "./head";
 import {BODIES, CLOTHES, HEIGHTS, Kit, Look, SKINS, bodiless} from "./look";
@@ -186,6 +187,9 @@ export class Person {
   private hatted = 0;
   private hair: Array<THREE.Object3D> = [];
   private topColour = 0xffffff;
+  /** What is on their hands when they are looked out of. */
+  readonly gloves = new Gloves();
+  private gloved = false;
   /** What they have on for riding, if anything; its hat, on its way down on to
    *  their head from 0 to 1; and whether it is all coming off. */
   private kit: Kit | null = null;
@@ -309,6 +313,7 @@ export class Person {
       put(this.knees[n], body.shin);
       put(this.feet[n], body.foot);
     }
+    this.gloves.show(body.wear);
     drawFace(this.canvas, look);
     this.picture.needsUpdate = true;
     put(this.head, headShape(), this.face);
@@ -402,6 +407,26 @@ export class Person {
         }
       }
     });
+  }
+
+  /** Whether they are being looked out of, and not at: with no head in the
+   *  way, and gloves on. */
+  set inside(on: boolean) {
+    this.gloved = on && this.gloves.ready && !this.bare;
+    this.gloves.wear(this.gloved);
+    this.head.visible = !on;
+    for (const {children} of [...this.arms, ...this.elbows]) {
+      for (const own of children) {
+        if (own instanceof THREE.Mesh) {
+          own.visible = !this.gloved;
+        }
+      }
+    }
+  }
+
+  /** What they put on to be looked out of. */
+  loadGloves(): Promise<void> {
+    return this.gloves.load(this.arms, this.elbows);
   }
 
   /** On it goes, or off, with what is under it out of the way. */
@@ -704,7 +729,7 @@ export class Person {
     w.footL = -0.25 + 0.3 * kart.brake;
     w.footR = -0.25 + 0.3 * kart.gas;
     w.legsZ = 0.16;
-    w.spine = -0.3;
+    w.spine = kart.fit.seat.lean;
     w.headX = 0.22;
     // Looking where they are going to be.
     w.headY = 0.35 * kart.steer;
@@ -733,28 +758,48 @@ export class Person {
       return;
     }
     group.updateMatrixWorld(true);
-    const {hands, pedals} = KART;
+    const {hands, pedals, knob} = kart.fit;
     const sin = Math.sin(hands.leans);
     const cos = Math.cos(hands.leans);
     for (const n of [0, 1]) {
       const side = n ? 1 : -1;
       // Round the rim with it, which leans back up the column.
-      const a = kart.steer;
+      const a = kart.steer + side * hands.hold;
       const x = side * hands.wide * Math.cos(a);
-      const up = -side * hands.wide * Math.sin(a);
-      target
-        .set(x, hands.high + up * sin + 0.03, hands.back - up * cos + 0.035)
-        .applyQuaternion(kart.frame)
-        .add(kart.at);
+      const up = side * hands.wide * Math.sin(a);
+      target.set(
+        hands.side + x + side * hands.grip[0],
+        hands.high + up * sin + hands.grip[1],
+        hands.back - up * cos + hands.grip[2],
+      );
+      if (knob && n === 0 && kart.shift > 0) {
+        // Down to the gear lever, and up again.
+        spare.set(knob[0], knob[1] + 0.03, knob[2] + 0.02);
+        target.lerp(spare, kart.shift);
+      }
+      target.applyQuaternion(kart.frame).add(kart.at);
+      if (this.gloved) {
+        this.gloves.hold(n, kart, target);
+      }
       reach(this.arms[n], this.elbows[n], target, {
         upper: BONES.upperArm,
-        lower: 0.24,
+        lower: this.gloved ? 0.2 : 0.24,
         knee: false,
-        pole: [side * -0.9, -1, -0.25],
+        pole: this.gloved
+          ? [
+              side * -RALLY.gloves.elbow[0],
+              RALLY.gloves.elbow[1],
+              RALLY.gloves.elbow[2],
+            ]
+          : [side * -0.9, -1, -0.25],
       });
       const down = n ? kart.gas : kart.brake;
       target
-        .set(side * pedals.apart, pedals.high, pedals.back - 0.03 * down)
+        .set(
+          pedals.side + side * pedals.apart,
+          pedals.high,
+          pedals.back - 0.03 * down,
+        )
         .applyQuaternion(kart.frame)
         .add(kart.at);
       reach(this.thighs[n], this.knees[n], target, {

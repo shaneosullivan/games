@@ -12,6 +12,7 @@ import {limeHeads} from "./friaryChurch";
 import {inTennisClub} from "./tennisClub";
 import {greenBushes, inGreen} from "./bowlingGreen";
 import {inCourt} from "./friaryCourt";
+import {inYard} from "./stables";
 import {gardenBushes, inLane} from "./frontGardens";
 import {buildHedgerows} from "./hedgerows";
 import {Drop, drawDropWalls} from "./dropWalls";
@@ -271,6 +272,7 @@ export async function buildGreenery(
       indoors(x, z) ||
       inLane(x, z) ||
       inCourt(x, z, 3.5) ||
+      inYard(x, z) ||
       inGreen(x, z, 1) ||
       inTennisClub(x, z) ||
       atBlacks(x, z) ||

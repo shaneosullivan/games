@@ -18,6 +18,7 @@ import {
   LUCKY,
   MOUNTED,
   PERSON,
+  RALLY,
   ROAD_GRAPH,
   SKID,
   SKIM,
@@ -26,6 +27,7 @@ import {
   TREMOR,
   VIEW,
 } from "../config";
+import type {Machine} from "../kart/physics";
 import type {Doing, Landing} from "../person/person";
 import {hollowAt} from "../render/air";
 import {Bounds, toEdge} from "../world/forceField";
@@ -123,6 +125,8 @@ export interface Footing {
   track(x: number, z: number): boolean;
 }
 
+const peek = new THREE.Euler();
+
 /** Something with a wheel and pedals, that somebody is sat in. */
 export interface Driven {
   /** Moves it there at once, standing still. */
@@ -132,6 +136,9 @@ export interface Driven {
   readonly at: THREE.Vector3;
   readonly velocity: THREE.Vector3;
   readonly yaw: number;
+  /** Its numbers, and how it lies. */
+  readonly spec: Machine;
+  readonly frame: THREE.Quaternion;
   /** One frame: the steering, left being more than nothing, and the pedals,
    *  from -1 to 1, and whether the handbrake is pulled. False once they are to
    *  get out. */
@@ -225,6 +232,12 @@ export class FlyCamera {
   gait: Speed = "fast";
   /** Set while they are at the wheel of something. */
   driven: Driven | null = null;
+  /** Looking out of it, from the driver's seat, and not at it. */
+  cockpit = false;
+  /** What was last driven, for where the camera goes: it is eased back from
+   *  there once they are out. */
+  private seenFrom: Machine = KART;
+  private glance = 0;
   /** Its handbrake is being pulled. */
   handbrake = false;
   /** How much of the camera's way of going with it there is, 0 to 1. */
@@ -525,6 +538,7 @@ export class FlyCamera {
 
   /** In behind the wheel of something. */
   drive(what: Driven): void {
+    this.cockpit = false;
     this.mount(what.at.x, what.at.z, what.yaw);
     this.riding = false;
     this.driven = what;
@@ -543,7 +557,8 @@ export class FlyCamera {
       dt,
     );
     const {at, velocity} = what;
-    position.set(at.x, at.y + KART.camera.eyes, at.z);
+    position.set(at.x, at.y + what.spec.camera.eyes, at.z);
+    this.seenFrom = what.spec;
     was.copy(position);
     this.from.copy(position);
     this.velocity.set(0, 0, 0);
@@ -562,7 +577,7 @@ export class FlyCamera {
       const slides =
         fast > 3 ? angle(Math.atan2(-velocity.x, -velocity.z) - what.yaw) : 0;
       const behind = what.yaw + (Math.abs(slides) < 1.6 ? slides * 0.45 : 0);
-      const {turn, pitch} = KART.camera;
+      const {turn, pitch} = what.spec.camera;
       this.yaw += angle(behind - this.yaw) * (1 - Math.exp(-turn * dt));
       this.pitch += (pitch - this.pitch) * (1 - Math.exp(-1.6 * dt));
     }
@@ -603,7 +618,7 @@ export class FlyCamera {
     if (!this.riding && !this.driven) {
       return;
     }
-    const off = this.driven ? KART.wide + 0.3 : 1;
+    const off = this.driven ? this.driven.spec.wide + 0.3 : 1;
     if (this.driven) {
       this.driven = null;
       this.position.y = this.doing.feet.y + FLY.eyeHeight;
@@ -2050,12 +2065,12 @@ export class FlyCamera {
     const over = this.overhead * this.overhead * (3 - 2 * this.overhead);
     const up = this.doing.launch;
     const H = HORSES.camera;
-    const K = KART.camera;
+    const K = this.seenFrom.camera;
     this.driving +=
       ((this.driven ? 1 : 0) - this.driving) * (1 - Math.exp(-3 * dt));
     const rush = this.driven
       ? Math.hypot(this.doing.velocity.x, this.doing.velocity.z) /
-        KART.engine.most
+        this.seenFrom.engine.most
       : 0;
     this.lag.multiplyScalar(Math.exp(-7 * dt));
     this.probe.set(position.x, position.y + FOLLOW.up + H.up, position.z);
@@ -2183,6 +2198,41 @@ export class FlyCamera {
       this.roll,
       "YXZ",
     );
+    if (this.driven && this.cockpit) {
+      this.lookOut(this.driven, dt);
+    }
+  }
+
+  /** Through the driver's own eyes, wherever a drag has turned their head. */
+  private lookOut(what: Driven, dt: number): void {
+    const {camera} = this;
+    const {seat, eyes} = what.spec;
+    if (!eyes) {
+      return;
+    }
+    const K = RALLY.cockpit;
+    const dragged = this.fingers.size > 0;
+    if (!dragged) {
+      // Straight ahead again as soon as it is let go of.
+      this.yaw = what.yaw + angle(this.yaw - what.yaw) * Math.exp(-7 * dt);
+    }
+    const aside = angle(this.yaw - what.yaw);
+    const level = what.spec.camera.pitch;
+    const nod = dragged ? this.pitch - level : 0;
+    this.glance += (nod - this.glance) * (1 - Math.exp(-10 * dt));
+    camera.position
+      .set(seat.side, eyes.high, eyes.back)
+      .applyQuaternion(what.frame)
+      .add(what.at);
+    peek.set(
+      K.pitch + THREE.MathUtils.clamp(this.glance, -0.5, 0.4),
+      THREE.MathUtils.clamp(aside, -K.turns, K.turns),
+      0,
+      "YXZ",
+    );
+    camera.quaternion.setFromEuler(peek).premultiply(what.frame);
+    camera.fov = K.fov;
+    this.tooClose = false;
   }
 
   private speed(): number {
@@ -2590,6 +2640,15 @@ export class FlyCamera {
       stems.near(this.probe.x, this.probe.z, ERRAND.stem / 2)
     ) {
       return Infinity;
+    }
+    if (afloat(a) !== afloat(b)) {
+      // Out of the water on to something they come at it from low down: up a
+      // slip or a quay they can, and the side of a boat stops them.
+      const dry = afloat(a) ? b : a;
+      this.probe.set(dry.x, Math.min(a.y, b.y) + FLY.eyeHeight, dry.z);
+      if (!this.solids.free(this.probe, ERRAND.between)) {
+        return Infinity;
+      }
     }
     const over = Math.max(a.y, b.y) + HOP.least;
     return lowWalls.crossed(a.x, a.z, b.x, b.z, over, this.found)
@@ -3207,9 +3266,10 @@ export class FlyCamera {
     this.velocity.set(0, 0, 0);
   }
 
-  /** Off to a place on the map. A horse or the kart cannot fly, so on either of
-   *  those they are put there with it, as they are for the names of places;
-   *  or if there is nowhere there for it to stand, they go without. */
+  /** Off to a place on the map. A horse cannot fly, so it finds its own way and
+   *  gallops there. The kart has nobody to drive it but them, and is put there
+   *  with them in it, as it is for the names of places; or if there is nowhere
+   *  there for it to stand, they go without. */
   flyOver(x: number, z: number): void {
     if (this.dressing || this.hold) {
       return;
@@ -3221,7 +3281,19 @@ export class FlyCamera {
       THREE.MathUtils.clamp(z, inner.z0, inner.z1),
     );
     at.y = this.surfaceAt(at.x, at.z);
-    if (this.riding || this.driven) {
+    if (this.riding) {
+      this.runTo(at);
+      if (!this.errand) {
+        // Nowhere to stand just there: somewhere near it, then.
+        const {x: px, z: pz} = this.position;
+        const near = this.footNear([px, 0, pz], [at.x, at.y, at.z], true);
+        if (near) {
+          this.runTo(at.set(near.x, near.y, near.z));
+        }
+      }
+      return;
+    }
+    if (this.driven) {
       const {x: px, z: pz} = this.position;
       const to = [at.x, at.y, at.z] as const;
       const spot = this.footNear([px, 0, pz], to, true);

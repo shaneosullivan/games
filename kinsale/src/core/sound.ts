@@ -1,3 +1,6 @@
+import {CarSound} from "./carSound";
+import type {Running, Voice} from "./carSound";
+
 // What there is to hear. Nothing is recorded: each sound is a few notes and
 // some noise, put together as it is wanted. A browser allows none of it until
 // the glass has been touched, so there is nothing here to play with until then,
@@ -304,6 +307,27 @@ export class Sound {
     loud.gain.setTargetAtTime(0.09 + 0.1 * now.gas + 0.05 * now.revs, t, 0.07);
     squeal.gain.setTargetAtTime(now.squeal * 0.55, t, 0.05);
     pitch.setTargetAtTime(1250 + 350 * now.squeal, t, 0.1);
+  }
+
+  private readonly cars = new Map<Voice, CarSound>();
+  private running: CarSound | null = null;
+
+  /** A rally car, all the while somebody is in it. Nothing is no engine. */
+  car(voice: Voice | null, now: Running | null): void {
+    const {context: c, out, noise} = this;
+    if (!c || !out || !noise) {
+      return;
+    }
+    let one = voice ? this.cars.get(voice) : null;
+    if (voice && !one) {
+      one = new CarSound(c, out, noise, voice);
+      this.cars.set(voice, one);
+    }
+    if (this.running && this.running !== one) {
+      this.running.update(null);
+    }
+    this.running = one ?? null;
+    one?.update(now);
   }
 
   /** The kart, running into something. */

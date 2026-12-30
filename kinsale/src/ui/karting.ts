@@ -18,6 +18,14 @@ const CSS = `
 .k-racing .k-sound, .k-racing .k-cog, .k-racing .k-map-button,
 .k-racing .k-map, .k-racing .k-speed, .k-racing .k-ride,
 .k-racing .k-race { display: none !important; }
+.k-cockpit { position: absolute; left: 0; right: 0; margin: auto;
+  top: calc(max(12px, env(safe-area-inset-top)) + 212px); width: fit-content;
+  min-height: 56px; padding: 0 28px; border-radius: 999px; font-size: 20px;
+  background: rgba(16,38,60,0.82);
+  box-shadow: 0 0 0 2px rgba(255,255,255,0.7), 0 6px 20px rgba(0,20,40,0.35);
+  animation: k-card 420ms cubic-bezier(0.34,1.56,0.64,1) 310ms both; }
+.k-karting .k-cockpit:active { background: #0b1c2e; }
+.k-choosing ~ .k-karting .k-cockpit { visibility: hidden; }
 
 .k-contests { position: absolute; left: 0; right: 0; display: flex;
   top: calc(max(12px, env(safe-area-inset-top)) + 62px);
@@ -27,6 +35,7 @@ const CSS = `
   box-shadow: 0 0 0 2px rgba(255,255,255,0.7), 0 6px 20px rgba(0,20,40,0.35);
   animation: k-card 420ms cubic-bezier(0.34,1.56,0.64,1) var(--wait) both; }
 .k-contests button:active { filter: brightness(0.85); }
+.k-contests.rally button { width: 158px; }
 .k-contests svg { position: absolute; left: 0; right: 0; top: 14px;
   margin: auto; width: 72px; height: 72px; }
 .k-contests span { position: absolute; left: 0; right: 0; bottom: 13px;
@@ -121,7 +130,9 @@ const CSS = `
   .k-contests { gap: 9px;
     top: calc(max(12px, env(safe-area-inset-top)) + 126px); }
   .k-contests button { width: 106px; height: 112px; font-size: 16px; }
+  .k-contests.rally button { width: 146px; }
   .k-contests svg { width: 58px; height: 58px; top: 12px; }
+  .k-cockpit { top: calc(max(12px, env(safe-area-inset-top)) + 252px); }
   .k-top { gap: 14px; }
   .k-top .k-exit { padding: 0 17px; }
   .k-place { min-width: 54px; font-size: 30px; }
@@ -131,6 +142,8 @@ const CSS = `
 @media (max-height: 480px) {
   .k-contests button { width: 112px; height: 100px; font-size: 16px; }
   .k-contests svg { width: 52px; height: 52px; top: 10px; }
+  .k-cockpit { top: calc(max(12px, env(safe-area-inset-top)) + 174px);
+    min-height: 46px; }
   .k-contests span { bottom: 9px; }
   .k-times > div { padding: 12px 18px; }
   .k-times h2 { font-size: 24px; }
@@ -182,6 +195,12 @@ const CARDS: ReadonlyArray<{
   },
 ];
 
+/** What the same cards say in a rally car, which has nobody to race. */
+const RALLIES: Partial<Record<Choice, string>> = {
+  drive: "Ride",
+  trial: "Rally Time Trial",
+};
+
 const PLACES = ["1st", "2nd", "3rd", "4th"];
 /** How long "Go!" is left up, and the curtain takes to close, milliseconds. */
 const GO = 900;
@@ -190,8 +209,11 @@ const SHUT = 240;
 const APART = 24;
 
 export interface KartingUi {
-  /** Whether the cards are up. */
-  offer(on: boolean): void;
+  /** Whether the cards are up, and whether they are the ones for the rally. */
+  offer(on: boolean, rally: boolean): void;
+  /** The button to look out from the driver's seat, or to stop: whether they
+   *  are, or nothing for no button. */
+  cockpit(inside: boolean | null): void;
   count(n: number): void;
   finish(result: RaceResult): void;
   /** Whether there is something up that is to be read and not driven past. */
@@ -208,6 +230,8 @@ export function buildKarting(
     /** Out of the race, and still in it. */
     done(): void;
     again(contest: Contest): void;
+    /** In behind the driver's eyes, or out again. */
+    look(): void;
   },
   wait: number,
 ): KartingUi {
@@ -261,6 +285,7 @@ export function buildKarting(
   cards.setAttribute("role", "group");
   cards.setAttribute("aria-label", t("What to do in the go-kart"));
   cards.hidden = true;
+  const faces: Array<(rally: boolean) => void> = [];
   CARDS.forEach(({what, name, back, art}, n) => {
     const card = button("", "", cards, () => {
       if (what === "drive") {
@@ -272,8 +297,16 @@ export function buildKarting(
     card.style.background = back;
     card.style.setProperty("--wait", `${150 + n * 80}ms`);
     card.innerHTML = `<svg viewBox="0 0 72 72" aria-hidden="true">${art}</svg>`;
-    make("span", "", card, t(name));
+    const says = make("span", "", card, t(name));
+    faces.push(rally => {
+      const other = RALLIES[what];
+      card.hidden = rally && !other;
+      says.textContent = t(rally && other ? other : name);
+    });
   });
+  const cockpit = button("k-cockpit", "", root, does.look);
+  cockpit.hidden = true;
+  let looking: boolean | null = null;
 
   const top = make("div", "k-top", root);
   top.hidden = true;
@@ -315,10 +348,13 @@ export function buildKarting(
   };
 
   /** The times, with this one among them. */
-  const list = ({track, time, times: all, kept}: RaceResult): void => {
+  const list = ({track, car, time, times: all, kept}: RaceResult): void => {
     page.textContent = "";
     times.setAttribute("aria-label", t(track.plan.name));
     make("h2", "", page, t(track.plan.name));
+    if (car) {
+      make("div", "", page, t(car.name));
+    }
     make("div", "k-mine", page, clockOf(time));
     if (kept === 0) {
       make("div", "", page, `⭐ ${t("New best time!")}`);
@@ -335,7 +371,7 @@ export function buildKarting(
     const foot = make("footer", "", page);
     // Drawn now: a browser only lets a picture be copied in the moment of a
     // tap, and by the time it had been drawn that would be over.
-    const picture = drawTimes(track, time, all, kept);
+    const picture = drawTimes(track, time, all, kept, car?.name);
     button("share", t("Share"), foot, () => {
       void share(picture, told);
     });
@@ -353,8 +389,23 @@ export function buildKarting(
     get reading() {
       return !times.hidden;
     },
-    offer(on) {
+    cockpit(inside) {
+      if (inside !== looking) {
+        looking = inside;
+        cockpit.hidden = inside === null;
+        cockpit.textContent = inside
+          ? `🏎️ ${t("Outside")}`
+          : `👀 ${t("Cockpit")}`;
+      }
+    },
+    offer(on, rally) {
       if (cards.hidden === on) {
+        faces.forEach(face => face(rally));
+        cards.classList.toggle("rally", rally);
+        cards.setAttribute(
+          "aria-label",
+          t(rally ? "What to do in the car" : "What to do in the go-kart"),
+        );
         cards.hidden = !on;
       }
     },

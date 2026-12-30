@@ -14,6 +14,7 @@ export function drawTimes(
   time: number,
   times: ReadonlyArray<Time>,
   place: number,
+  car?: string,
 ): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = WIDE;
@@ -48,7 +49,12 @@ export function drawTimes(
     c.fillText(words, x, y);
   };
   say(t(track.plan.name), WIDE / 2, 168, "900 88px");
-  say(`${t("Kinsale")} · ${t("Time Trial")}`, WIDE / 2, 226, "600 38px");
+  say(
+    `${t("Kinsale")} · ${car ? t(car) : t("Time Trial")}`,
+    WIDE / 2,
+    226,
+    "600 38px",
+  );
 
   // The way it goes, seen from above.
   const {x, z, count} = track;

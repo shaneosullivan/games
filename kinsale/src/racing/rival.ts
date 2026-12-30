@@ -94,6 +94,8 @@ export class Rival implements Racer {
       tip: 0,
       speed: 0,
       kart: {
+        fit: KART,
+        shift: 0,
         frame: this.model.quaternion,
         at: this.model.position,
         steer: 0,

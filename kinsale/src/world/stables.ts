@@ -22,6 +22,20 @@ type Spot = readonly [number, number];
 
 const DOWN = {x: 0, y: -1, z: 0};
 
+/** Whether a spot is in the yard in front of the doors. Bushes are scattered
+ *  behind houses by chance, and there is a house near enough for one to come up
+ *  between the horses and the way out. */
+export function inYard(x: number, z: number): boolean {
+  return STABLES.ranges.some(({left, right}) => {
+    const [dx, dz] = [right[0] - left[0], right[1] - left[1]];
+    const share =
+      ((x - left[0]) * dx + (z - left[1]) * dz) / (dx * dx + dz * dz);
+    const k = Math.min(1, Math.max(0, share));
+    const [ax, az] = [x - left[0] - dx * k, z - left[1] - dz * k];
+    return ax * ax + az * az < STABLES.yard ** 2;
+  });
+}
+
 export interface Stables {
   group: THREE.Group;
   doors: SwingDoors;

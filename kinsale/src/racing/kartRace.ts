@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import {RACING, UNREFLECTED} from "../config";
+import {RACING, RALLY, UNREFLECTED} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
-import type {Kart} from "../kart/kart";
+import type {Car, Kart} from "../kart/kart";
 import type {Shapes} from "../world/mapData";
 import type {Streets} from "../world/streets";
 import {Course} from "./course";
@@ -21,6 +21,8 @@ export type RaceStage = "off" | "grid" | "run" | "home";
 export interface RaceResult {
   contest: Contest;
   track: Track;
+  /** The rally car it was in, or nothing for the kart. */
+  car: Car | null;
   time: number;
   /** Where they came, from 1. */
   place: number;
@@ -75,7 +77,8 @@ export class KartRace {
   private finished = 0;
 
   constructor(
-    private readonly kart: Kart,
+    /** What the player is in: the go-kart, or a rally car. */
+    private kart: Kart,
     private readonly flyer: FlyCamera,
     private readonly roads: Shapes,
     private readonly streets: Streets,
@@ -90,7 +93,10 @@ export class KartRace {
   }
 
   /** Everybody to the line. */
-  start(contest: Contest, plan = RACING.tracks[0]): void {
+  start(contest: Contest, kart: Kart): void {
+    this.stop();
+    this.kart = kart;
+    const plan = (kart.car ? RALLY : RACING).tracks[0];
     let made = this.made.get(plan.id);
     if (!made) {
       const track = new Track(plan, this.roads, this.streets);
@@ -110,7 +116,7 @@ export class KartRace {
 
     if (contest === "race" && this.rivals.length === 0) {
       this.rivals = RACING.rivals.map(
-        who => new Rival(who, this.kart, this.flyer.doing, this.floor),
+        who => new Rival(who, kart, this.flyer.doing, this.floor),
       );
       this.rivals.forEach(r => this.group.add(r.group));
     }
@@ -138,8 +144,14 @@ export class KartRace {
     this.counted = 4;
     this.time = this.wrong = this.stuck = this.home = this.finished = 0;
     this.lost = false;
-    this.best = keptTimes(plan.id)[0]?.time ?? 0;
+    this.best = keptTimes(this.keptAs(plan.id))[0]?.time ?? 0;
     this.rank();
+  }
+
+  /** What times are kept under: each car has its own. */
+  private keptAs(track: string): string {
+    const {car} = this.kart;
+    return car ? `${track}.${car.id}` : track;
   }
 
   /** The kart, on the track so far from the line. */
@@ -234,7 +246,8 @@ export class KartRace {
     // Off it altogether, or held by something with a foot down: back on.
     const room = track.roomAt(i, mark.on, mark.off > 0 ? 0 : 1);
     const {off, tries} = RACING.rescue;
-    const {near, turn} = RACING.glance;
+    const {turn} = RACING.glance;
+    const near = RACING.glance.near + kart.spec.bumpers.wide;
     if (room - Math.abs(mark.off) < near) {
       const way = Math.atan2(-track.dx[i], -track.dz[i]) - body.yaw;
       const round = Math.atan2(Math.sin(way), Math.cos(way));
@@ -266,9 +279,10 @@ export class KartRace {
     const {contest, time, place} = this;
     const {times, place: kept} =
       contest === "trial"
-        ? keepTime(track.plan.id, time)
+        ? keepTime(this.keptAs(track.plan.id), time)
         : {times: [], place: -1};
-    this.tell.finish({contest, track, time, place, times, kept});
+    const {car} = this.kart;
+    this.tell.finish({contest, track, car, time, place, times, kept});
   }
 
   /** Over the line with the back end coming round, until it has stopped. */

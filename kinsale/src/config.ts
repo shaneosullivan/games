@@ -1,4 +1,6 @@
 import {LAYER} from "./render/surfaces";
+import type {Voice} from "./core/carSound";
+import type {Gearbox} from "./kart/physics";
 import type {Plot} from "./world/frontGardens";
 import type {Shed} from "./world/robinRise";
 import type {ModernHouse} from "./world/modernHouses";
@@ -2123,6 +2125,9 @@ export const STABLES = {
   door: 1.75,
   /** How far out from the doors the ramps up to them reach. */
   ramp: 1.1,
+  /** Nothing is planted this near to the front of them, metres: the yard, and
+   *  room for the biggest bush not to hang over it. */
+  yard: 13,
   thick: 0.14,
   pitch: 0.22,
   over: 0.35,
@@ -9333,6 +9338,8 @@ export const KART = {
     step: 0.32,
     ledge: 0.45,
     shove: 0.7,
+    /** The furthest it goes, metres, before that is all looked at again. */
+    stride: 0.42,
   },
   /** Places it had room, so far apart, metres, and how many are kept; and the
    *  seconds of trying forwards and back with it going nowhere before it is
@@ -9340,16 +9347,30 @@ export const KART = {
   trail: {every: 1, off: 2.6, most: 40, on: 0.5, back: 1},
   /** Where whoever drives it sits; how many times further the steering wheel
    *  goes round than the road wheels do; and the middle of the steering wheel,
-   *  half its width, how far it leans back, radians, and where the pedals are:
+   *  half its width, how far it leans back, radians, how far up
+   *  round the rim they hold it, radians, and where the wrists are from there,
+   *  out, up and back; and where the pedals are:
    *  metres from the middle of the kart, up, and back. */
-  seat: {high: 0.215, back: 0.2},
+  seat: {side: 0, high: 0.215, back: 0.2, lean: -0.3},
   turns: 1.9,
-  hands: {high: 0.5, back: -0.13, wide: 0.15, leans: 0.756},
-  pedals: {high: 0.185, back: -0.4, apart: 0.145},
+  hands: {
+    side: 0,
+    high: 0.5,
+    back: -0.13,
+    wide: 0.15,
+    leans: 0.756,
+    hold: 0,
+    grip: [0, 0.03, 0.035] as [number, number, number],
+  },
+  pedals: {side: 0, high: 0.185, back: -0.4, apart: 0.145},
   /** Near enough to get in, and how near they can walk to the middle line of
    *  it; how far off it can be seen; and how much of a mirror its metal is. */
   reach: 2.1,
   wide: 0.85,
+  /** Half of how long that line is. */
+  long: 0.45,
+  /** The shadow under it with nobody in it, across and along. */
+  shade: [1.9, 2.5] as [number, number],
   seenFrom: 260,
   shine: 0.8,
   /** The camera while it is driven: how high their eyes are, how far back, how
@@ -9484,15 +9505,366 @@ export const RACING = {
   /** They are put back in the middle of it if they get this far off, metres, or
    *  have had a foot down for so long, seconds, and got nowhere. */
   rescue: {off: 2.5, tries: 2.5},
-  /** Nosing into the edge, with the middle of them this near it, turns them back
+  /** Nosing into the edge, with the side of them this near it, turns them back
    *  along the track this quickly: or a child has to find reverse at every bend
    *  that they take too wide. */
-  glance: {near: 1.25, turn: 3.2},
+  glance: {near: 0.65, turn: 3.2},
   /** Going back the way they came for so long, seconds, they are told. */
   wrong: 1.5,
   /** The best times that are kept. */
   kept: 10,
 };
+
+/** What each of the rally cars has the same. They go by the rules that the kart
+ *  does, in kart/physics.ts, with an engine and a gearbox of their own. */
+const CAR = {
+  ...KART,
+  gravity: 9.81,
+  leans: 0.52,
+  /** Rally tyres on tarmac hold on for a little less than a slick does, and
+   *  the slide starts and stops more gently. */
+  tyre: {stiff: 9.5, shape: 1.38, least: 1.6, leastAlong: 4, wider: 1.06},
+  ground: {
+    road: {grip: 1.16, drag: 0.014, thick: 4, pull: 1},
+    grass: {grip: 1.16, drag: 0.05, thick: 190, pull: 0.5},
+    sand: {grip: 0.62, drag: 0.1, thick: 200, pull: 1},
+  },
+  holds: 3600,
+  air: 0.46,
+  brake: {force: 11500, front: 0.6},
+  lever: {front: 0.45, steady: 6, whirl: 2.3, throws: 5, clods: 1.9},
+  reverse: {speed: 4.5, force: 3400, after: 0.3},
+  foot: 6,
+  steer: {...KART.steer, most: 0.56, quick: 1.9, catches: 4.5},
+  /** From a run up to a bend at nearly 150 km/h: a kart does half that. */
+  gentle: {...KART.gentle, from: 6, to: 26, little: 0.36, steady: 5.5},
+  walls: {bounce: 0.2, rub: 0.25},
+  settle: 13,
+  hill: 3.4,
+  hugs: 0.11,
+  leaps: 0.22,
+  smoke: 34,
+  turns: 2.6,
+  reach: 2.7,
+  wide: 1.15,
+  long: 1.3,
+  shade: [2.7, 5] as [number, number],
+  shine: 0.75,
+  trail: {every: 1.5, off: 4.5, most: 40, on: 0.5, back: 1},
+  camera: {eyes: 1.62, back: 1.85, pitch: -0.19, turn: 3.3, wider: 13},
+};
+
+/** The rally cars, and the time trial in them. The sizes are the models':
+ *  models/rally.py. They are parked in a row outside the sheds at Robin Rise,
+ *  the yellow house by The Mill Wheel, with their noses to the yard. */
+export const RALLY = {
+  /** Seconds that a hand takes to go down to the gear lever, that it is there,
+   *  and to come back up to the wheel. */
+  shift: {down: 0.15, there: 0.17, up: 0.24},
+  /** Looking out from the driver's seat: degrees from top to bottom, how near
+   *  is drawn, how far down they look, and how far a drag can turn their head. */
+  cockpit: {fov: 60, near: 0.1, pitch: -0.13, turns: 1.5},
+  /** The gloves in there: how far up from level they hold the wheel, radians;
+   *  how much of its turning they go with, the rest slipping through; how far
+   *  they are rolled to show the backs of them; and where the wrist is. */
+  gloves: {
+    round: 0.32,
+    slides: 0.8,
+    turned: 0.52,
+    wrist: [0.0285, -0.036, 0.1225] as const,
+    /** How far they are tipped, so that the wrist drops. */
+    tipped: 0.42,
+    /** How far open they stay about the knob of the gear lever. */
+    knob: 0.35,
+    /** Which way the elbows go: out, and then up and in front. By the sides
+     *  and not stuck out, or the wrists would be bent double. */
+    elbow: [0.45, -0.7, -1] as const,
+  },
+  /** Its tracks, as RACING.tracks. TODO(track): this is the kart's, until the
+   *  rally has one of its own. Times are kept for each car apart. */
+  tracks: RACING.tracks,
+  cars: [
+    {
+      id: "stratos",
+      name: "Lancia Stratos",
+      /** A Group 4 car of 1974: 2.4 litre Dino V6 across the middle of it, 275
+       *  bhp, driving the back wheels, and very short. */
+      spec: {
+        ...CAR,
+        parked: {x: -297.5, z: -2570.5, yaw: 2.986},
+        weight: 960,
+        twist: 1150,
+        high: 0.4,
+        middle: -0.13,
+        axles: 1.09,
+        track: {front: 0.735, back: 0.745},
+        wheels: {front: 0.3, back: 0.315},
+        tyres: {front: 0.21, back: 0.27},
+        tyre: {...CAR.tyre, wider: 1.16},
+        engine: {...KART.engine, most: 44, idle: 620, inertia: 75},
+        speeds: {slow: 8, medium: 15, fast: 44},
+        gearbox: {
+          /** Its own gears; what they are all times again is short, for narrow
+           *  roads: they had several to pick from. */
+          ratios: [3.143, 2.24, 1.762, 1.417, 1.154],
+          last: 5.2,
+          pulls: [
+            [1000, 130],
+            [3000, 205],
+            [5000, 252],
+            [6500, 268],
+            [7600, 256],
+            [8200, 215],
+          ],
+          idle: 1150,
+          launch: 4600,
+          up: 7800,
+          down: 4300,
+          limit: 8200,
+          change: 0.2,
+          front: 0,
+          bites: 0.86,
+          eases: 0.85,
+        },
+        bumpers: {
+          ...KART.bumpers,
+          balls: [1.02, 0, -1],
+          radius: 0.76,
+          over: 0.98,
+          long: 1.78,
+          wide: 0.82,
+          step: 0.34,
+          shove: 1,
+        },
+        seat: {side: 0.31, high: 0.2, back: 0.09, lean: -0.12},
+        eyes: {high: 0.905, back: 0.27},
+        hands: {
+          side: 0.31,
+          high: 0.58,
+          back: -0.24,
+          wide: 0.155,
+          leans: 1.05,
+          hold: 0.5,
+          grip: [0.018, -0.015, 0.07],
+        },
+        knob: [-0.02, 0.57, -0.16],
+        pedals: {side: 0.31, high: 0.3, back: -0.5, apart: 0.08},
+      },
+      /** What it sounds like. How loud each half turn of the engine's worth of
+       *  note is, decibels, from the half order up: measured off a recording
+       *  from inside one on a hill climb. Three bangs a turn is the third
+       *  order, and it is that and twice it that howl. */
+      voice: {
+        orders: [
+          -19, -5, -4, -5, -12, 0, -14, -11, -15, -16, -13, -4, -15, -17, -17,
+          -17, -13, -10, -14, -15, -15, -14, -15, -13,
+        ],
+        drive: 2.4,
+        dull: 500,
+        bright: 6200,
+        rings: [
+          [720, 1.1, 5],
+          [2300, 1.4, 5],
+        ],
+        intake: 0.16,
+        rough: 0.012,
+        whine: [0.012, 11.4],
+        pops: 9,
+        blows: 0,
+        loud: 0.34,
+      },
+    },
+    {
+      id: "fulvia",
+      name: "Lancia Fulvia",
+      /** The 1.6 HF: a narrow V4 leaning over in front of the front wheels,
+       *  which it drives. 165 bhp, as the works had it. */
+      spec: {
+        ...CAR,
+        parked: {x: -294.4, z: -2570.06, yaw: 2.986},
+        weight: 930,
+        twist: 1250,
+        high: 0.44,
+        middle: 0.2,
+        axles: 1.165,
+        track: {front: 0.695, back: 0.68},
+        wheels: {front: 0.292, back: 0.292},
+        tyres: {front: 0.175, back: 0.175},
+        tyre: {...CAR.tyre, wider: 1.02},
+        engine: {...KART.engine, most: 38, idle: 480, inertia: 45},
+        speeds: {slow: 8, medium: 15, fast: 38},
+        gearbox: {
+          /** The top one is straight through, which is known. The rest are
+           *  from how far the note drops in a recording. */
+          ratios: [3.45, 2.2, 1.55, 1.22, 1],
+          last: 5.55,
+          pulls: [
+            [1000, 90],
+            [3000, 140],
+            [5000, 168],
+            [6200, 172],
+            [7000, 162],
+            [7500, 130],
+          ],
+          idle: 1050,
+          launch: 3900,
+          up: 7000,
+          down: 3700,
+          limit: 7400,
+          change: 0.24,
+          front: 1,
+          bites: 0.72,
+          eases: 0.85,
+        },
+        bumpers: {
+          ...KART.bumpers,
+          balls: [1.18, 0, -1.18],
+          radius: 0.72,
+          over: 0.96,
+          long: 1.95,
+          wide: 0.76,
+          step: 0.34,
+          shove: 1,
+        },
+        seat: {side: 0.32, high: 0.36, back: 0.13, lean: -0.08},
+        eyes: {high: 1.06, back: 0.3},
+        hands: {
+          side: 0.32,
+          high: 0.76,
+          back: -0.2,
+          wide: 0.18,
+          leans: 0.95,
+          hold: 0.5,
+          grip: [0.018, -0.015, 0.07],
+        },
+        knob: [-0.02, 0.66, -0.09],
+        pedals: {side: 0.32, high: 0.42, back: -0.45, apart: 0.08},
+      },
+      /** Strongest at once a turn, which is half as often as it fires: the two
+       *  pairs of cylinders do not sound the same, and it burbles. */
+      voice: {
+        orders: [
+          -26, 0, -23, -12, -21, -12, -21, -12, -27, -17, -28, -22, -29, -20,
+          -17, -21, -21, -20, -22, -20, -24, -22, -24, -26,
+        ],
+        drive: 3.1,
+        dull: 420,
+        bright: 3300,
+        rings: [
+          [310, 1.3, 6],
+          [1250, 1.2, 5],
+        ],
+        intake: 0.24,
+        rough: 0.02,
+        whine: [0.004, 9.1],
+        pops: 5,
+        blows: 0,
+        loud: 0.36,
+      },
+    },
+    {
+      id: "delta",
+      name: "Lancia Delta Integrale",
+      /** The Group A car of 1992: two litres, sixteen valves and a turbo, held
+       *  to 295 bhp by the rules, driving all four. */
+      spec: {
+        ...CAR,
+        parked: {x: -291.4, z: -2569.6, yaw: 2.986},
+        weight: 1190,
+        twist: 1750,
+        high: 0.45,
+        middle: 0.12,
+        axles: 1.24,
+        track: {front: 0.755, back: 0.75},
+        wheels: {front: 0.312, back: 0.312},
+        tyres: {front: 0.215, back: 0.215},
+        engine: {...KART.engine, most: 44, idle: 640, inertia: 75},
+        speeds: {slow: 8, medium: 15, fast: 44},
+        gearbox: {
+          ratios: [3.5, 2.176, 1.523, 1.156, 0.916],
+          last: 5.7,
+          pulls: [
+            [1000, 170],
+            [2500, 300],
+            [3800, 445],
+            [5000, 420],
+            [6200, 340],
+            [7000, 295],
+            [7600, 210],
+          ],
+          idle: 1250,
+          launch: 4400,
+          up: 6950,
+          down: 3600,
+          limit: 7500,
+          change: 0.14,
+          front: 0.47,
+          bites: 0.8,
+          eases: 0.85,
+          turbo: {lag: 0.38, least: 0.42, from: 2300},
+        },
+        bumpers: {
+          ...KART.bumpers,
+          balls: [1.12, 0, -1.12],
+          radius: 0.8,
+          over: 1.02,
+          long: 1.92,
+          wide: 0.85,
+          step: 0.36,
+          shove: 1,
+        },
+        seat: {side: 0.35, high: 0.4, back: 0.0, lean: -0.08},
+        eyes: {high: 1.105, back: 0.16},
+        hands: {
+          side: 0.35,
+          high: 0.8,
+          back: -0.34,
+          wide: 0.175,
+          leans: 0.95,
+          hold: 0.5,
+          grip: [0.018, -0.015, 0.07],
+        },
+        knob: [-0.02, 0.66, -0.24],
+        pedals: {side: 0.35, high: 0.45, back: -0.58, apart: 0.08},
+      },
+      /** Flat and hoarse, as the turbo takes the edge off it; and the whistle
+       *  of that, and it letting go. Its gears are cut straight, and sing. */
+      voice: {
+        orders: [
+          -13, 0, -14, -4, -15, -7, -16, -10, -18, -16, -17, -17, -11, -12, -14,
+          -13, -16, -16, -17, -17, -18, -19, -17, -18,
+        ],
+        drive: 4.2,
+        dull: 380,
+        bright: 2700,
+        rings: [
+          [180, 1, 4],
+          [900, 1.1, 6],
+        ],
+        intake: 0.2,
+        rough: 0.014,
+        whine: [0.03, 13.2],
+        pops: 16,
+        blows: 1,
+        loud: 0.36,
+      },
+    },
+  ] as ReadonlyArray<RallyCar>,
+};
+
+/** One of them. */
+export interface RallyCar {
+  id: "stratos" | "fulvia" | "delta";
+  name: string;
+  spec: typeof CAR & {
+    gearbox: Gearbox;
+    /** Where the driver's eyes are, and the knob of the gear lever: across, up
+     *  and back. */
+    eyes: {high: number; back: number};
+    knob: readonly [number, number, number];
+  };
+  voice: Voice;
+}
 
 /** Digging their heels in at the end of a long sprint: core/flyCamera.ts for
  *  how they stop, person/person.ts for how they look, play/skid.ts for what

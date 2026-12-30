@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
+import deltaUrl from "../assets/delta.glb";
+import fulviaUrl from "../assets/fulvia.glb";
 import kartUrl from "../assets/kart.glb";
-import {KART} from "../config";
+import stratosUrl from "../assets/stratos.glb";
+import {KART, RALLY} from "../config";
 import type {Driven, FlyCamera} from "../core/flyCamera";
 import {shadowPicture} from "../horses/herd";
 import type {Mount} from "../horses/herd";
@@ -14,6 +17,7 @@ import {Touch, solids} from "../world/solids";
 import {stems} from "../world/stems";
 import {Marks} from "./marks";
 import {KartBody} from "./physics";
+import type {Machine} from "./physics";
 
 // The go-kart in the car park across from Perryville. Walk up to it and there
 // is a button to get in; then the stick is the steering wheel and the pedals.
@@ -24,6 +28,15 @@ import {KartBody} from "./physics";
 // It is stopped by whatever would stop one. Walls, hedges, trees and posts it
 // bounces off; and the water it will not go into at all, by a slip or off the
 // end of a quay.
+
+/** One of the rally cars, which go by the same rules as the kart does. */
+export type Car = (typeof RALLY.cars)[number];
+
+const LOOKS: Record<Car["id"], string> = {
+  stratos: stratosUrl,
+  fulvia: fulviaUrl,
+  delta: deltaUrl,
+};
 
 /** What it has to ask about the town. */
 export interface Tarmac {
@@ -45,15 +58,6 @@ interface Spot {
   z: number;
   yaw: number;
 }
-
-/** Where its middle and its wheels are. */
-const SPOTS = [
-  [0, 0],
-  [KART.axles, KART.track.front],
-  [KART.axles, -KART.track.front],
-  [-KART.axles, KART.track.back],
-  [-KART.axles, -KART.track.back],
-];
 
 /** The pieces of it that move. */
 export interface KartParts {
@@ -102,8 +106,10 @@ export function showKart(
   model.rotation.set(body.pitch, body.yaw, -body.roll, "YXZ");
   shadow.position.set(body.x, body.y + 0.03, body.z);
   shadow.quaternion.copy(model.quaternion);
-  const {seat, turns} = KART;
-  mount.seat.set(0, seat.high, seat.back).applyQuaternion(model.quaternion);
+  const {seat, turns} = body.spec;
+  mount.seat
+    .set(seat.side, seat.high, seat.back)
+    .applyQuaternion(model.quaternion);
   mount.seat.add(model.position);
   mount.yaw = body.yaw;
   mount.speed = Math.abs(body.speed);
@@ -133,19 +139,24 @@ export interface Fence {
 
 export class Kart implements Driven {
   readonly group = new THREE.Group();
-  readonly body = new KartBody();
+  readonly body: KartBody;
   readonly at = new THREE.Vector3();
   readonly velocity = new THREE.Vector3();
   /** To go on the head of whoever is driving: the shell, which is to be the
    *  colour of their top, and the rest of it. */
   helmet: THREE.Object3D | null = null;
   readonly mount: Mount;
+  readonly spec: Machine;
+  /** Where its middle and its wheels are. */
+  private readonly spots: ReadonlyArray<readonly [number, number]>;
   /** Told when it hits something, how hard, metres a second. */
   onBump: (hard: number) => void = () => {};
   private readonly model = new THREE.Group();
   private readonly marks = new Marks();
   private readonly shadow: THREE.Mesh;
   private parts: KartParts | null = null;
+  private needles: Record<"speed" | "revs", THREE.Object3D> | null = null;
+  private readonly glass: Array<THREE.Material> = [];
   /** In a race: what keeps it on the track; and somebody else's hands and feet
    *  on it, before the start and after the end. */
   fence: ((x: number, z: number) => Fence | null) | null = null;
@@ -176,15 +187,24 @@ export class Kart implements Driven {
   private readonly found: InTheWay = {share: 0, top: 0};
   private readonly spare = new THREE.Vector3();
 
+  /** Seconds since the last change of gear began, and which it was in. */
+  private shifted = Infinity;
+  private gear = 0;
+
   constructor(
     private readonly town: Tarmac,
     private readonly drops: Drops,
     private readonly bounds: Bounds,
+    /** One of the rally cars, or nothing for the go-kart. */
+    readonly car: Car | null = null,
   ) {
+    this.spec = car?.spec ?? KART;
+    this.body = new KartBody(this.spec);
     const {body} = this;
+    this.spots = [[0, 0], ...body.wheels.map(w => [w.a, w.b] as const)];
     this.park();
     this.shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.9, 2.5).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry(...this.spec.shade).rotateX(-Math.PI / 2),
       shadowPicture(),
     );
     this.shadow.renderOrder = 1;
@@ -195,6 +215,8 @@ export class Kart implements Driven {
       tip: 0,
       speed: 0,
       kart: {
+        fit: car?.spec ?? KART,
+        shift: 0,
         frame: this.model.quaternion,
         at: this.model.position,
         steer: 0,
@@ -207,7 +229,9 @@ export class Kart implements Driven {
 
   /** Fetches what it looks like. Until then there is nothing there. */
   async load(): Promise<void> {
-    const {scene} = await new GLTFLoader().loadAsync(kartUrl);
+    const {scene} = await new GLTFLoader().loadAsync(
+      this.car ? LOOKS[this.car.id] : kartUrl,
+    );
     const known = new Map<THREE.Material, THREE.MeshStandardMaterial>();
     scene.traverse(o => {
       if (!(o instanceof THREE.Mesh)) {
@@ -219,10 +243,14 @@ export class Kart implements Driven {
       if (!made) {
         made = was;
         // There is no sky for metal to be a mirror of, and it would be black.
-        made.metalness *= KART.shine;
+        made.metalness *= this.spec.shine;
         made.defines = {...made.defines, NO_FIGURE: ""};
         dress(made);
         known.set(was, made);
+        if (made.name === "glass") {
+          made.userData.opacity = made.opacity;
+          this.glass.push(made);
+        }
       }
       o.material = made;
     });
@@ -233,13 +261,18 @@ export class Kart implements Driven {
       }
       return o;
     };
-    const hat = new THREE.Group();
-    // It looks north as it was made, and the person looks south.
-    hat.rotation.y = Math.PI;
-    hat.add(part("helmet"), part("visor"));
-    this.helmet = hat;
+    if (!this.car) {
+      const hat = new THREE.Group();
+      // It looks north as it was made, and the person looks south.
+      hat.rotation.y = Math.PI;
+      hat.add(part("helmet"), part("visor"));
+      this.helmet = hat;
+    }
     this.parts = partsOf(scene);
-    this.model.add(part("kart"));
+    if (this.car) {
+      this.needles = {speed: part("needle_speed"), revs: part("needle_revs")};
+    }
+    this.model.add(part(this.car ? "car" : "kart"));
     this.show();
   }
 
@@ -257,6 +290,61 @@ export class Kart implements Driven {
   get near(): boolean {
     return this.offered;
   }
+  /** And how near they are, metres. */
+  off = Infinity;
+
+  /** How it lies. */
+  get frame(): THREE.Quaternion {
+    return this.model.quaternion;
+  }
+
+  /** Seen from the driver's seat, or from outside. */
+  look(inside: boolean): void {
+    for (const m of this.glass) {
+      m.opacity = inside ? 0.06 : m.userData.opacity;
+    }
+  }
+
+  /** The hand that goes down to the gear lever each time there is a change,
+   *  and back up to the wheel. */
+  private changeGear(dt: number): void {
+    const {gear} = this.body;
+    const {down, there, up} = RALLY.shift;
+    const {kart} = this.mount;
+    this.shifted += dt;
+    if (gear !== this.gear) {
+      this.gear = gear;
+      // Down there already, it stays for the next one.
+      this.shifted = this.shifted < down + there ? down : 0;
+    }
+    if (kart) {
+      kart.shift =
+        this.driver && this.car
+          ? Math.min(
+              THREE.MathUtils.smoothstep(this.shifted, 0, down),
+              1 -
+                THREE.MathUtils.smoothstep(
+                  this.shifted,
+                  down + there,
+                  down + there + up,
+                ),
+            )
+          : 0;
+    }
+  }
+
+  /** The needles of the two big clocks go most of the way round. */
+  private readClocks(): void {
+    const {needles, body, spec} = this;
+    const {gearbox, engine} = spec;
+    if (needles && gearbox) {
+      const round = (270 * Math.PI) / 180;
+      needles.speed.rotation.z =
+        -round * Math.min(1, Math.abs(body.speed) / (engine.most * 1.15));
+      needles.revs.rotation.z =
+        -round * Math.min(1, body.rpm / (gearbox.limit * 1.12));
+    }
+  }
 
   /** For whoever draws the shadow of the two of them. */
   get under(): THREE.Object3D | null {
@@ -267,7 +355,7 @@ export class Kart implements Driven {
    *  sliding, on something they would squeal on. */
   get revs(): number {
     const {drive, gas} = this.body;
-    return Math.min(1, Math.abs(drive) / KART.engine.most + 0.12 * gas);
+    return Math.min(1, Math.abs(drive) / this.spec.engine.most + 0.12 * gas);
   }
   get squeal(): number {
     const {wheels} = this.body;
@@ -281,7 +369,7 @@ export class Kart implements Driven {
 
   /** Stood where it is kept. */
   private park(): void {
-    const {x, z, yaw} = KART.parked;
+    const {x, z, yaw} = this.spec.parked;
     this.put(x, this.town.floor(x, z, 1000), z, yaw);
     this.astray = false;
   }
@@ -316,10 +404,10 @@ export class Kart implements Driven {
     if (this.nextLook > 0) {
       return;
     }
-    const {after, every} = KART.returns;
+    const {after, every} = this.spec.returns;
     this.nextLook = every;
     const {at, town} = this;
-    const {x, z} = KART.parked;
+    const {x, z} = this.spec.parked;
     if (
       town.sees(at.x, at.y, at.z) ||
       town.sees(x, town.floor(x, z, 1000), z)
@@ -335,6 +423,8 @@ export class Kart implements Driven {
     if (this.offered) {
       this.offered = this.leaving = this.asleep = false;
       this.astray = true;
+      // It is started, and not running already.
+      this.body.rpm = 0;
       fly.drive(this);
     }
   }
@@ -404,16 +494,18 @@ export class Kart implements Driven {
       level &&
       !fly.riding
     ) {
-      this.offered =
-        Math.hypot(doing.feet.x - at.x, doing.feet.z - at.z) < KART.reach;
+      this.off = Math.hypot(doing.feet.x - at.x, doing.feet.z - at.z);
+      this.offered = this.off < this.spec.reach;
       this.keepOut(fly);
     }
     const seen =
-      Math.hypot(at.x - camera.x, at.z - camera.z) < KART.seenFrom &&
+      Math.hypot(at.x - camera.x, at.z - camera.z) < this.spec.seenFrom &&
       this.parts !== null;
     this.model.visible = seen;
     this.shadow.visible = seen && !this.driver && !body.flying;
     this.marks.update(body, dt);
+    this.changeGear(dt);
+    this.readClocks();
     this.kick(dt);
   }
 
@@ -426,7 +518,12 @@ export class Kart implements Driven {
   ): void {
     const {body} = this;
     // Never so far at once that it could be through a wall.
-    const n = Math.max(1, Math.ceil(dt * 60 - 0.05));
+    const fast = Math.hypot(body.vx, body.vz);
+    const n = Math.max(
+      1,
+      Math.ceil(dt * 60 - 0.05),
+      Math.ceil((fast * dt) / this.spec.bumpers.stride),
+    );
     for (let k = 0; k < n; k++) {
       this.feel();
       body.step(turn, pedals, held, dt / n, lever);
@@ -445,7 +542,7 @@ export class Kart implements Driven {
     const sin = Math.sin(body.yaw);
     const cos = Math.cos(body.yaw);
     body.belly = Math.min(town.floor(body.x, body.z, body.y), body.y + 0.3);
-    const far = KART.hill;
+    const far = this.spec.hill;
     const at = (a: number, b: number): number =>
       THREE.MathUtils.clamp(
         town.floor(
@@ -498,7 +595,7 @@ export class Kart implements Driven {
       hard = Math.max(hard, body.strike(x, z, nx, nz));
     };
 
-    const {balls, radius, over} = KART.bumpers;
+    const {balls, radius, over} = this.spec.bumpers;
     let stuck = false;
     for (const a of balls) {
       const x = body.x + fx * a;
@@ -530,7 +627,7 @@ export class Kart implements Driven {
     // Garden walls and hedges, which are only lines; the edge of the water;
     // and anything too steep to be a road. Asked at each corner.
     const {found} = this;
-    const {long, wide, step} = KART.bumpers;
+    const {long, wide, step} = this.spec.bumpers;
     for (const [a, b] of [
       [long, wide],
       [long, -wide],
@@ -617,7 +714,7 @@ export class Kart implements Driven {
     const shoved = Math.max(Math.abs(x - cameX), Math.abs(z - cameZ));
     if (
       stuck ||
-      shoved > KART.bumpers.shove ||
+      shoved > this.spec.bumpers.shove ||
       this.soaked() ||
       floor > body.y + 1
     ) {
@@ -642,7 +739,7 @@ export class Kart implements Driven {
    *  put where it last had room; and if that is no good, further back. */
   private unwedge(pedals: number, dt: number): void {
     const {body, trail, tried, good} = this;
-    const {every, most, on, back} = KART.trail;
+    const {every, most, on, back} = this.spec.trail;
     const {x, z, yaw} = body;
     const last = trail[trail.length - 1];
     if (
@@ -667,7 +764,7 @@ export class Kart implements Driven {
       } while (
         spot &&
         trail.length > 0 &&
-        Math.hypot(x - spot.x, z - spot.z) < KART.trail.off
+        Math.hypot(x - spot.x, z - spot.z) < this.spec.trail.off
       );
     }
     if (spot) {
@@ -685,7 +782,7 @@ export class Kart implements Driven {
     const {body, town} = this;
     const sin = Math.sin(body.yaw);
     const cos = Math.cos(body.yaw);
-    return SPOTS.some(([a, b]) => {
+    return this.spots.some(([a, b]) => {
       const x = body.x - sin * a - cos * b;
       const z = body.z - cos * a + sin * b;
       return town.wet(x, z, town.floor(x, z, body.y));
@@ -706,7 +803,7 @@ export class Kart implements Driven {
     const side = -dx * Math.cos(body.yaw) + dz * Math.sin(body.yaw);
     const lie =
       body.y + along * Math.tan(body.pitch) + side * Math.tan(body.roll);
-    return floor > lie + KART.bumpers.ledge;
+    return floor > lie + this.spec.bumpers.ledge;
   }
 
   private show(): void {
@@ -722,7 +819,7 @@ export class Kart implements Driven {
     const sin = Math.sin(body.yaw);
     const cos = Math.cos(body.yaw);
     const fast = Math.sqrt(body.vx * body.vx + body.vz * body.vz);
-    const clod = body.lever ? KART.lever.clods : 1;
+    const clod = body.lever ? this.spec.lever.clods : 1;
     for (const w of body.wheels) {
       const soft = w.on !== "road";
       const much = soft
@@ -732,7 +829,7 @@ export class Kart implements Driven {
         continue;
       }
       this.puffs +=
-        much * KART.smoke * (body.lever ? KART.lever.throws : 1) * dt;
+        much * this.spec.smoke * (body.lever ? this.spec.lever.throws : 1) * dt;
       for (; this.puffs >= 1; this.puffs--) {
         spare.set(
           body.x - sin * (w.a - 0.12) - cos * w.b,
@@ -766,17 +863,18 @@ export class Kart implements Driven {
   /** Nobody walks through it. */
   private keepOut(fly: FlyCamera): void {
     const {at, body} = this;
+    const {long} = this.spec;
     const fx = -Math.sin(body.yaw);
     const fz = -Math.cos(body.yaw);
     const dx = fly.position.x - at.x;
     const dz = fly.position.z - at.z;
-    const along = THREE.MathUtils.clamp(dx * fx + dz * fz, -0.45, 0.45);
+    const along = THREE.MathUtils.clamp(dx * fx + dz * fz, -long, long);
     const ox = dx - fx * along;
     const oz = dz - fz * along;
     const off = Math.hypot(ox, oz);
-    if (off < KART.wide && off > 1e-4) {
-      fly.position.x += (ox / off) * (KART.wide - off);
-      fly.position.z += (oz / off) * (KART.wide - off);
+    if (off < this.spec.wide && off > 1e-4) {
+      fly.position.x += (ox / off) * (this.spec.wide - off);
+      fly.position.z += (oz / off) * (this.spec.wide - off);
     }
   }
 }
