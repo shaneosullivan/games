@@ -116,13 +116,25 @@ const CSS = `
     padding-right: calc(max(12px, env(safe-area-inset-right)) + 192px); }
   .k-doing { width: 150px; }
   .k-tries { gap: 8px; }
-  /* All of them, however short the screen is. */
-  .k-hud .k-tries button { height: min(104px, calc((100vh - 74px) / 3)); }
+  /* All of them, however short the screen is: what is left under the heading,
+     less the gaps between them and the edges. */
+  .k-hud .k-tries button { height: min(104px, calc((100vh - 49px -
+    max(12px, env(safe-area-inset-top)) - ${EXPERIENCES.length - 1} * 8px) /
+    ${EXPERIENCES.length})); }
+  .k-tries span { bottom: 9px; font-size: 16px; }
   .k-going { flex-basis: 460px; }
   .k-spots { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     max-height: min(248px, calc(100vh - 118px)); }
   .k-hud .k-lucky { min-height: 44px; }
   .k-hud .k-spots button { font-size: 14px; padding: 11px 4px; }
+}
+/* Unless there is not room for both: then those, and up and down, wait until
+   the places are put away again. */
+@media (max-height: 480px) and (max-width: 820px) {
+  .k-places { padding-right: max(12px, env(safe-area-inset-right)); }
+  .k-choosing .k-thanks, .k-choosing ~ .k-sound,
+  .k-choosing ~ .k-dress .k-cog, .k-choosing .k-lift { visibility: hidden; }
+  .k-hud .k-lucky { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .k-hud .k-pop, .k-hud .k-toggle svg { transition: none !important; }
