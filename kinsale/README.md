@@ -287,6 +287,10 @@ src/
   world/fillingStation.ts the filling station there, and the Spar behind it
   world/newRoad.ts       SuperValu, its car park and walls, and the fire station
   world/newRoadPlan.ts   where all that is, its level ground and its trees
+  world/farmLane.ts      Farm Lane: the Co-op's shop, the mill, the old farm, the
+                         lines and lamps; its trees are in farmLanePlan.ts
+  world/roadFences.ts    the fences among the stretches in ROAD_WALLS
+  world/summercove.ts    the name, crest and tall windows of the national school
   world/ringcurran.ts the old church on Ardbrack road, and its graveyard
   world/roadWalls.ts the stone walls along Compass Hill, Winter's Hill,
                      the Low Road and Ardbrack road

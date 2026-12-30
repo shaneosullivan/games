@@ -114,6 +114,8 @@ export interface Survey {
   stable?: boolean;
   /** Built by hand in a file of its own, and only left room for here. */
   byHand?: boolean;
+  /** No windows in it but those that are put on by hand. */
+  bare?: boolean;
   /** Height of the ground it stands on, over the tide, where that is known
    *  better than from the elevation data. */
   stands?: number;

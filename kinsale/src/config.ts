@@ -898,6 +898,12 @@ export const ROADS = {
     // And up at the Friary, where there is a wall down each side.
     [-296, -266, -196, -236],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** Where there is nothing down the middle: Farm Lane, but for the bend at
+   *  the top of it. */
+  unmarked: [
+    [398, -965, 830, -585],
+    [150, -975, 240, -940],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
   /** And where they have the line but no pavement: the causeway. */
   bare: [[-1112, 685, -880, 872]] as ReadonlyArray<
     readonly [number, number, number, number]
@@ -1267,6 +1273,8 @@ export const STREETS = {
     "Presentation Terrace",
     // Not an estate, but there are none up there either.
     "Lower Catholic Walk",
+    // This has broken ones down the edges: world/farmLane.ts.
+    "Farm Lane",
     "Carmel Avenue",
   ] as ReadonlyArray<string>,
   /** Lanes that are tarmac from one wall to the other: no pavement and no
@@ -1376,6 +1384,22 @@ export const STREETS = {
       box: [-372, 925, 160, 1242],
       away: [-900, 700],
       wide: 2,
+      brick: false,
+    },
+    // Farm Lane: past the mill, the field, the shop and Cluain Mara, and all
+    // on the one side. The first is the lane down to the business park.
+    {
+      road: "Farm Lane",
+      box: [440, -712.9, 589.9, -570],
+      away: [540, -640],
+      wide: 1.6,
+      brick: false,
+    },
+    {
+      road: "Farm Lane",
+      box: [404, -952, 830, -580],
+      away: [650, -800],
+      wide: 1.8,
       brick: false,
     },
     // Along the front of the six houses, and nothing on the side of the hedge.
@@ -4115,11 +4139,255 @@ export const ROAD_WALLS = {
       thick: 0.42,
       coping: 0x9a968b,
     },
+    // No wall at all, only something clipped.
+    hedge: {
+      color: 0x4b6b35,
+      layer: LAYER.foliage,
+      thick: 0.95,
+      coping: null,
+    },
   } as Record<
-    "rubble" | "slate" | "sand" | "white" | "cement" | "pink" | "capped",
+    | "rubble"
+    | "slate"
+    | "sand"
+    | "white"
+    | "cement"
+    | "pink"
+    | "capped"
+    | "hedge",
     {color: number; layer: number; thick: number; coping: number | null}
   >,
   list: [
+    // ---- Farm Lane, from Barrack Hill to the Bandon road ----
+    // The mill: wire on concrete posts in front of the trees, and a low wall
+    // with railings to each side of the gates.
+    {
+      from: [812, -596],
+      to: [757, -629.5],
+      side: "left",
+      fence: "mesh",
+      tall: 2.1,
+      back: 0.3,
+    },
+    {
+      from: [754, -630.5],
+      to: [746, -635],
+      side: "left",
+      face: "cement",
+      tall: 1.1,
+      bars: 1.2,
+    },
+    {
+      from: [724, -647],
+      to: [696, -662.5],
+      side: "left",
+      face: "cement",
+      tall: 1.1,
+      bars: 1.2,
+      near: true,
+    },
+    // The field: a rail, and a hedge grown through it.
+    {
+      from: [684, -672],
+      to: [597, -709],
+      side: "left",
+      fence: "timber",
+      tall: 1.15,
+    },
+    {
+      from: [684, -672],
+      to: [597, -709],
+      side: "left",
+      face: "hedge",
+      tall: 1.7,
+      back: 0.75,
+    },
+    {
+      from: [584, -719],
+      to: [556, -746.5],
+      side: "left",
+      fence: "timber",
+      tall: 1.15,
+      back: 0.5,
+    },
+    // The farm: a rough wall with a clipped hedge on it, to the gable.
+    {
+      from: [606, -706],
+      to: [591.5, -712.5],
+      side: "right",
+      face: "rubble",
+      tall: 0.9,
+      hedge: 1.5,
+    },
+    {
+      from: [588.5, -714.5],
+      to: [573, -730],
+      side: "right",
+      face: "rubble",
+      tall: 0.9,
+      hedge: 1.5,
+    },
+    {
+      from: [571, -732],
+      to: [561, -742],
+      side: "right",
+      face: "rubble",
+      tall: 0.9,
+      near: true,
+      cover: 2,
+    },
+    // Pillars of flat stones with railings between, round the corner too.
+    {
+      from: [553, -750],
+      to: [506, -803],
+      side: "left",
+      fence: "piers",
+      tall: 1.75,
+    },
+    {
+      from: [488, -806],
+      to: [466, -784],
+      side: "left",
+      fence: "piers",
+      tall: 1.75,
+      back: 0.6,
+    },
+    // The shop's car park: a rail, and then steel pales round the yard.
+    {
+      from: [486, -825],
+      to: [477, -835.5],
+      side: "left",
+      fence: "pipe",
+      tall: 1.05,
+    },
+    {
+      from: [475, -838],
+      to: [467.5, -846.5],
+      side: "left",
+      fence: "palisade",
+      tall: 2.2,
+      back: 0.6,
+    },
+    {
+      from: [467, -847],
+      to: [453.5, -860.5],
+      side: "left",
+      fence: "palisade",
+      tall: 2.2,
+      back: 0.6,
+    },
+    {
+      from: [453, -861],
+      to: [447.5, -869],
+      side: "left",
+      fence: "palisade",
+      tall: 2.2,
+      back: 0.6,
+    },
+    // Cluain Mara, and the gardens at the bend, over a strip of grass.
+    {
+      from: [436, -886],
+      to: [404, -951],
+      side: "left",
+      face: "capped",
+      tall: 1.85,
+    },
+    {
+      from: [431, -874.5],
+      to: [414, -867],
+      side: "right",
+      face: "capped",
+      tall: 1.6,
+      near: true,
+    },
+    {
+      from: [402, -955],
+      to: [391, -977],
+      side: "left",
+      face: "rubble",
+      tall: 1.35,
+      back: 1.1,
+      ivy: 0.2,
+    },
+    {
+      from: [390, -978],
+      to: [262, -981],
+      side: "left",
+      face: "rubble",
+      tall: 1.35,
+      back: 1.1,
+      ivy: 0.2,
+    },
+    {
+      from: [250.5, -967],
+      to: [263, -937],
+      side: "left",
+      face: "cement",
+      tall: 1.5,
+    },
+    {
+      from: [250.5, -967],
+      to: [263, -937],
+      side: "right",
+      face: "cement",
+      tall: 1.5,
+    },
+    {
+      from: [236, -969],
+      to: [190, -954.5],
+      side: "left",
+      face: "rubble",
+      tall: 1.2,
+      ivy: 0.5,
+    },
+    {
+      from: [186, -953.5],
+      to: [166, -952],
+      side: "left",
+      face: "slate",
+      tall: 1.6,
+    },
+    // Across from those: clipped hedges, most of them on a wall.
+    {from: [399, -961], to: [389, -978], side: "right", face: "hedge", tall: 3},
+    {
+      from: [342, -1003],
+      to: [256, -976],
+      side: "right",
+      face: "rubble",
+      tall: 0.9,
+      hedge: 1.6,
+    },
+    {
+      from: [238, -970],
+      to: [166, -952],
+      side: "right",
+      face: "slate",
+      tall: 0.9,
+      hedge: 1.3,
+    },
+    // And down the lane to the business park.
+    {
+      from: [574, -703.5],
+      to: [508, -663],
+      side: "right",
+      fence: "timber",
+      tall: 1.15,
+    },
+    {
+      from: [580, -707],
+      to: [528, -675],
+      side: "left",
+      face: "rubble",
+      tall: 0.9,
+      cover: 2,
+    },
+    {
+      from: [466, -619],
+      to: [482, -594],
+      side: "right",
+      fence: "palisade",
+      tall: 2.1,
+    },
     // ---- Ardbrack road, down from the crossroads on the Belgooly road ----
     // Three bungalows with a low wall and a tall clipped hedge, and a guest
     // house with a wall of its own across from the graveyard.
@@ -5471,6 +5739,7 @@ export const STEEL_UNITS = {
   light: 1.1,
   clear: 0x8d959a,
   brick: 0x9a6348,
+  concrete: 0x8f887c,
   shutter: 0x8b857a,
   glass: 0x35506b,
   window: {every: 3.8, wide: 2.2, tall: 1.2, sill: 1},
@@ -5642,20 +5911,6 @@ export const STEEL_UNITS = {
       lights: 0,
       doors: [["near", 20, 4, 3.4]],
     },
-    {
-      corners: [
-        [443.8, -784.4],
-        [467, -806.8],
-        [451.1, -776.9],
-      ],
-      eave: 4.8,
-      ridge: 5.5,
-      wall: 0x4a5258,
-      roof: 0x8d9396,
-      trim: 0x343b40,
-      lights: 0,
-      doors: [["far", 10, 4, 3]],
-    },
     // Across the road from it: a cream one, and two spans of grey.
     {
       corners: [
@@ -5699,7 +5954,471 @@ export const STEEL_UNITS = {
       lights: 7,
       doors: [["start", 8, 4.4, 4.4]],
     },
+    // ---- Farm Lane. The mill: two green spans by the road, then the big ones.
+    {
+      corners: [
+        [692, -660],
+        [717, -621],
+        [674.5, -648.5],
+      ],
+      eave: 5.6,
+      ridge: 8.4,
+      wall: 0x3f5546,
+      roof: 0x6d7359,
+      trim: 0x39473d,
+      lights: 5,
+      doors: [
+        ["end", 6, 4.6, 4.6],
+        ["near", 30, 4.4, 4.4],
+      ],
+      base: 2.4,
+    },
+    {
+      corners: [
+        [674.5, -648.5],
+        [699.5, -610],
+        [657, -637],
+      ],
+      eave: 5.6,
+      ridge: 8.4,
+      wall: 0x3f5546,
+      roof: 0x6d7359,
+      trim: 0x39473d,
+      lights: 5,
+      doors: [["end", 10, 4.6, 4.6]],
+      base: 2.4,
+    },
+    {
+      corners: [
+        [576, -578],
+        [628.9, -499.1],
+        [595, -590.7],
+      ],
+      eave: 6,
+      ridge: 9.2,
+      wall: 0x6a675c,
+      roof: 0x6b6158,
+      trim: 0x4c4a43,
+      lights: 9,
+      doors: [["end", 11, 4.6, 4.6]],
+      base: 2.4,
+    },
+    {
+      corners: [
+        [595, -590.7],
+        [647.9, -511.8],
+        [614, -603.5],
+      ],
+      eave: 6,
+      ridge: 9.2,
+      wall: 0x6a675c,
+      roof: 0x6b6158,
+      trim: 0x4c4a43,
+      lights: 9,
+      doors: [["end", 11, 4.6, 4.6]],
+      base: 2.4,
+    },
+    {
+      corners: [
+        [614, -603.5],
+        [666.9, -524.6],
+        [633, -616.2],
+      ],
+      eave: 6,
+      ridge: 9.2,
+      wall: 0x6a675c,
+      roof: 0x6b6158,
+      trim: 0x4c4a43,
+      lights: 9,
+      doors: [["end", 11, 4.6, 4.6]],
+      base: 2.4,
+    },
+    {
+      corners: [
+        [633, -616.2],
+        [662.5, -572.2],
+        [654.9, -630.9],
+      ],
+      eave: 5.8,
+      ridge: 8.6,
+      wall: 0x4b5c4c,
+      roof: 0x6d7359,
+      trim: 0x39473d,
+      lights: 5,
+      doors: [["end", 12, 4.6, 4.6]],
+      base: 2.4,
+    },
+    // Its tower, and the lower one behind.
+    {
+      corners: [
+        [753.5, -609.5],
+        [775, -586],
+        [736.5, -594],
+      ],
+      eave: 12.6,
+      ridge: 14.4,
+      wall: 0x77756b,
+      roof: 0x7d7c70,
+      trim: 0x5a5952,
+      lights: 4,
+      doors: [["start", 16, 4.4, 4.6]],
+    },
+    {
+      corners: [
+        [710, -564],
+        [743, -590.6],
+        [725, -545],
+      ],
+      eave: 8.4,
+      ridge: 10.4,
+      wall: 0x77756b,
+      roof: 0x6d7359,
+      trim: 0x5a5952,
+      lights: 5,
+      doors: [
+        ["near", 9, 4.2, 4.4],
+        ["near", 18, 4.2, 4.4],
+      ],
+    },
+    // The old farm: the shed behind the barns.
+    {
+      corners: [
+        [576.5, -906],
+        [587, -892],
+        [567.5, -899],
+      ],
+      eave: 3,
+      ridge: 3.9,
+      wall: 0x6f7a80,
+      roof: 0x8a8f90,
+      trim: 0x5f676b,
+      lights: 0,
+      doors: [["near", 8, 3.2, 2.6]],
+    },
+    // Down the lane: cream blocks with a shutter, then two with brick to the
+    // waist and green edges, and the ones across from them.
+    {
+      corners: [
+        [478, -621],
+        [491, -629],
+        [485, -610],
+      ],
+      eave: 3.3,
+      ridge: 4.3,
+      wall: 0xcfc7b2,
+      roof: 0xc9c1a2,
+      trim: 0x4a4f4c,
+      lights: 3,
+      doors: [
+        ["start", 8.4, 4.4, 2.9],
+        ["start", 3.2, 1, 2.1],
+      ],
+    },
+    {
+      corners: [
+        [501, -595],
+        [515, -603],
+        [507.4, -583],
+      ],
+      eave: 4.8,
+      ridge: 6.2,
+      wall: 0xb9bcb2,
+      roof: 0xa9aeac,
+      trim: 0x2f7d58,
+      lights: 4,
+      doors: [["start", 7, 4, 3.6]],
+      brick: 1.6,
+    },
+    {
+      corners: [
+        [511, -576],
+        [523, -582],
+        [519, -561],
+      ],
+      eave: 4.8,
+      ridge: 6.2,
+      wall: 0xb9bcb2,
+      roof: 0xa9aeac,
+      trim: 0x2f7d58,
+      lights: 4,
+      doors: [["start", 5, 3.6, 3.4]],
+      brick: 1.6,
+    },
+    {
+      corners: [
+        [440, -596],
+        [464, -611],
+        [446.5, -586.5],
+      ],
+      eave: 4.2,
+      ridge: 5.6,
+      wall: 0xa9b2b8,
+      roof: 0x6b6f73,
+      trim: 0x4a5056,
+      lights: 0,
+      doors: [["end", 5.5, 3, 3]],
+    },
+    {
+      corners: [
+        [442, -568],
+        [477, -590],
+        [437, -576],
+      ],
+      eave: 4.2,
+      ridge: 5.2,
+      wall: 0xa9b2b8,
+      roof: 0x6b6f73,
+      trim: 0x4a5056,
+      lights: 0,
+      doors: [["start", 4, 3, 3]],
+    },
+    {
+      corners: [
+        [464, -611],
+        [477, -590],
+        [457.6, -607],
+      ],
+      eave: 4.4,
+      ridge: 5.4,
+      wall: 0xa9b2b8,
+      roof: 0x63676b,
+      trim: 0x4a5056,
+      lights: 0,
+      doors: [
+        ["near", 8, 2, 2.4],
+        ["near", 17, 3, 3],
+      ],
+    },
+    {
+      corners: [
+        [449, -562],
+        [470, -575],
+        [463, -538],
+      ],
+      eave: 5.6,
+      ridge: 7.6,
+      wall: 0xb3b7b8,
+      roof: 0xa3a7a7,
+      trim: 0x5b6468,
+      lights: 6,
+      doors: [["end", 13, 5, 4.6]],
+    },
   ] as ReadonlyArray<SteelUnit>,
+};
+
+/** Farm Lane, from the mill to the bend above Cluain Mara: what is there and
+ *  is not a wall (ROAD_WALLS), a shed (STEEL_UNITS) or an ordinary house. From
+ *  Street View, October 2025, and the view from the air. Metres, east and
+ *  south of the middle of town: see world/farmLane.ts. */
+export const FARM_LANE = {
+  /** The middle of the road, from Barrack Hill, and of the lane off it. */
+  way: [
+    [823, -589],
+    [776, -618],
+    [741, -636],
+    [705, -660],
+    [661, -685],
+    [622, -700],
+    [590, -713],
+    [579, -723],
+    [553, -750],
+    [528, -781],
+    [496, -814],
+    [475, -838],
+    [453, -861],
+    [440, -879],
+    [427, -903],
+    [397, -965],
+    [388, -979],
+  ] as ReadonlyArray<readonly [number, number]>,
+  lane: [
+    [590, -713],
+    [562, -696],
+    [505, -661],
+    [459, -630],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Broken yellow lines down both edges, and white down the lane. How far
+   *  each is from the middle, how wide, how long, and the gap after it. The
+   *  first road is 3.2 to its edge. */
+  yellow: {out: 2.85, wide: 0.12, dash: 1.6, gap: 2.2, color: 0xd9b23c},
+  white: {out: 0, wide: 0.12, dash: 2, gap: 3, color: 0xe4e4de},
+  /** Lamps at the back of the path: how far along the road, and how far off
+   *  the middle of it. */
+  lamps: {
+    at: [160, 200, 243, 285, 325, 362, 402, 436, 470],
+    off: 5.35,
+    tall: 8,
+    arm: 0.8,
+  },
+  /** The Co-op's shop: a front stood up before the gable of the shed. Its two
+   *  ends from left to right, how tall, and the dark band along the top. */
+  shop: {
+    left: [472.6, -812.2] as const,
+    right: [456, -828.7] as const,
+    tall: 8.5,
+    band: 1.5,
+    deep: 0.5,
+    /** How far back the panels go along the side by the garden centre. */
+    side: 12,
+    glass: 3.7,
+    /** Its board on the pales of the yard. */
+    board: [450.2, -857.1] as const,
+    colors: {
+      white: 0xe4e6e6,
+      band: 0x474e55,
+      frame: 0x6a737a,
+    },
+  },
+  /** The garden centre: two round roofs of plastic side by side. */
+  tunnels: {
+    start: [474.3, -800.2] as const,
+    along: [-0.7071, 0.7071] as const,
+    across: [-0.7071, -0.7071] as const,
+    count: 2,
+    wide: 4.9,
+    long: 32,
+    wall: 2.4,
+    rise: 1.5,
+    skin: 0xc3cbc6,
+    mesh: 0x2c6b4c,
+  },
+  /** The tall sign on the corner, and what grows round it. */
+  totem: {
+    at: [487.2, -816.4] as const,
+    wide: 1.7,
+    tall: 5.2,
+    deep: 0.3,
+    rock: [488.4, -811.8] as const,
+  },
+  /** The barn end on to the road, its tin gone grey: its outline as two
+   *  blocks, each with a start, the way the ridge goes, and wide and long. */
+  barn: {
+    front: [541.9, -771.9] as const,
+    back: [557, -785.2] as const,
+    wide: 7.2,
+    eave: 4.3,
+    ridge: 6.3,
+    foot: 1.3,
+    tin: 0x6b767c,
+    rust: 0x8a5f48,
+    base: 0x596670,
+  },
+  /** The low yellow one along the road, with a roof of rust. */
+  lean: {
+    left: [546.6, -764.6] as const,
+    right: [557.2, -753.4] as const,
+    deep: 4,
+    front: 2.5,
+    back: 3.2,
+    wall: 0xecd08c,
+    rust: 0x9a5236,
+  },
+  /** The yellow wall across the yard gate, and posts where it stops. */
+  yard: [
+    [522.6, -790.6],
+    [532.6, -799.6],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** The barn with a round roof. */
+  round: {
+    from: [527.5, -805] as const,
+    to: [536.5, -794.5] as const,
+    deep: 12,
+    wall: 3.2,
+    rise: 2.4,
+    tin: 0x5c6a50,
+    rust: 0x7c5a42,
+  },
+  /** A steel frame with nothing on it yet: a corner, along, across. */
+  frame: {
+    corner: [560, -901] as const,
+    along: [578, -878] as const,
+    across: [542, -886] as const,
+    bays: 6,
+    tall: 5.2,
+    ridge: 7,
+    steel: 0x7b6a5c,
+  },
+  /** The farmhouse's corner stones: its gable to the road, left and right, how
+   *  far up they go. */
+  house: {
+    left: [562, -751.3] as const,
+    right: [567, -745.9] as const,
+    tall: 5.2,
+    blue: 0x2f3a4c,
+  },
+  /** The room that looks out over the yard from the side of the mill. */
+  lookout: {
+    left: [752, -608.4] as const,
+    right: [741, -598.3] as const,
+    at: 5.5,
+    wide: 5.5,
+    out: 2.2,
+    low: 7.6,
+    tall: 2.4,
+  },
+  /** x, z, size, shape and tint: 0 is a round tree, 3 a cypress, 4 a bush. */
+  trees: [
+    // In front of the mill, one trunk after another.
+    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(
+      k =>
+        [
+          807 - k * 5.2,
+          -590.6 - k * 3.05,
+          1.05 + (k % 3) * 0.12,
+          3,
+          0,
+        ] as const,
+    ),
+    // Behind the farmhouse.
+    [588, -731, 1.35, 3, 0x3c5236],
+    [596, -724, 1.25, 3, 0x3c5236],
+    [590, -742, 1.3, 0, 0],
+    [602, -732, 1.2, 0, 0],
+    [579, -741, 0.9, 3, 0x3c5236],
+    // Inside the pillars by the plastics works.
+    [545, -748, 0.75, 0, 0],
+    [539, -755, 0.8, 0, 0],
+    [533, -762, 0.75, 0, 0],
+    [527, -769, 0.8, 0, 0],
+    [521, -776, 0.75, 0, 0],
+    [513, -784, 0.7, 0, 0],
+    [504, -790, 0.6, 0, 0x8a7a35],
+    [494, -791, 0.6, 0, 0x8a7a35],
+    // Where the lane goes off.
+    [577, -711, 0.6, 4, 0x8a8a35],
+    [571, -716, 0.65, 0, 0x8a7a35],
+    // The big one on its own ring of grass, down the lane.
+    [469, -626, 1.15, 0, 0],
+    // By the drive of the bungalow across from the yard.
+    [482, -851, 1.4, 3, 0],
+    // Round the tall sign.
+    [484.8, -817.6, 0.55, 4, 0],
+    [489, -813.6, 0.6, 4, 0],
+    [486.8, -819.6, 0.5, 4, 0x6f8a3c],
+    [490.6, -811, 0.45, 4, 0x6f8a3c],
+    // At the corner of Cluain Mara.
+    [437, -862, 0.85, 3, 0x4c6a38],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+};
+
+/** The name on the gable of the national school on the Ardbrack road, and the
+ *  rest of what is on the old schoolhouse: world/summercove.ts. */
+export const SUMMERCOVE = {
+  /** Its gable to the road, left and right for somebody looking at it, and
+   *  the height of its floor (the same as in the survey). */
+  left: [1370.5, 288.2] as const,
+  right: [1369.5, 281.8] as const,
+  floor: 50.75,
+  /** Heights off the ground, and sizes, metres. Measured from the road. */
+  crest: {up: 4.62, wide: 0.62},
+  lines: {up: 3.86, wide: 2.5, tall: 0.86},
+  slit: {up: 6, wide: 0.12, tall: 0.55},
+  /** On the ridge, so far back from the gable, and how high the ridge is. */
+  chimney: {back: 3.2, ridge: 7.6, tall: 1.25},
+  office: {in: 0.5, up: 1.5, wide: 0.5, tall: 0.36},
+  blue: "#1f4fae",
+  /** Four tall narrow windows down the side, along it from the gable. */
+  windows: {at: [2.4, 5.2, 8, 10.8], sill: 1.1, wide: 1, tall: 2.1},
 };
 
 /** What else is along the Eastern Road from the fork by the park up to
@@ -8316,6 +9035,15 @@ export const ROADSIDE = {
    *  the middle of each, and metres round it. */
   open: [
     [-360, 830, 26],
+    // Farm Lane: the mill's drive, the corner by the shop, the yard of the
+    // shop, and the way in to the farm.
+    [738, -630, 9],
+    [726, -612, 14],
+    [712, -588, 16],
+    [700, -566, 14],
+    [498, -803, 7],
+    [450, -857, 6],
+    [537, -786, 9],
     // The Town Pier and its slip: concrete, setts and railings.
     [318, 476, 48],
     [288, 440, 30],

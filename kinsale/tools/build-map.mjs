@@ -1327,6 +1327,11 @@ const landmarks = [];
 // Ground the map has not got, read off the view from the air: corners in
 // metres, east and south of the middle of town.
 const EASTERN_ROAD = 24961925;
+/** The road from Barrack Hill past the Co-op, and the lane off it: the map has
+ *  them with a number and no name. */
+const FARM_LANE = new Set([
+  209678543, 393522681, 393169123, 393169122, 601287999,
+]);
 /** Ways whose ground has changed since they were drawn: a field ploughed on
  *  Compass Hill, and a thicket in Roseabbey Park with a house in it now.
  *  What is there instead is in EXTRA_AREAS. */
@@ -3951,6 +3956,56 @@ EXTRA_AREAS.push({
     [62.9, 125.1],
   ],
 });
+// Farm Lane: the yard of the mill, from its gates to the sheds; the one in the
+// middle of the old farm; and the ground in front of the first unit down the
+// lane to the business park.
+EXTRA_AREAS.push(
+  {
+    kind: "tarmac",
+    ring: [
+      [742, -634],
+      [752, -628],
+      [752, -612],
+      [735, -599],
+      [720, -585],
+      [700, -560],
+      [686, -540],
+      [664, -573],
+      [684, -599],
+      [717, -621],
+      [694, -659],
+      [724, -644],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [534, -781],
+      [543, -771],
+      [549, -768],
+      [558, -758],
+      [566, -765],
+      [553, -779],
+      [543, -773],
+      [538, -777],
+      [546, -784],
+      [541, -790],
+      [534, -797],
+      [526, -788],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [463, -628],
+      [476, -634],
+      [496, -622],
+      [492, -613],
+      [484, -608],
+      [474, -616],
+    ],
+  },
+);
 for (const extra of EXTRA_AREAS) {
   areas.add(extra.ring, {kind: AREA_KINDS.indexOf(extra.kind)});
 }
@@ -4029,6 +4084,9 @@ const PAIR = [
   [1, 2, 3, 4],
 ];
 const SPLITS = {
+  // Summercove National School: the old schoolhouse on its own. The low part
+  // with the flat roof beside it is in LATER_BUILDINGS.
+  705075810: [[3, 4, 5, 6]],
   // At the top of Featherbed Lane, stepped back twice on the lane side: under
   // one roof, that hung out over the lane. This is the deep end of it, and
   // the rest is in LATER_BUILDINGS, so no other house changes its number.
@@ -5466,6 +5524,9 @@ for (const way of ways.values()) {
       {kind: ROAD_KINDS.steps, flags: 0, name: nameIndex()},
     );
   }
+  if (FARM_LANE.has(way.id)) {
+    t.name = "Farm Lane";
+  }
   if (t.highway in ROAD_KINDS && !REPLACED.has(way.id)) {
     if (t.tunnel === "yes" || t.area === "yes") {
       continue;
@@ -5655,6 +5716,18 @@ const LATER_BUILDINGS = [
       [449.8, -206.3],
       [454, -208.7],
       [456.3, -204.8],
+    ],
+  },
+  // Summercove National School: the way in, beside the old schoolhouse.
+  {
+    id: 7050758101,
+    tags: {building: "school"},
+    ring: [
+      [1350.3, 279],
+      [1373.1, 275.3],
+      [1374.1, 281],
+      [1355.6, 284],
+      [1351.3, 284.7],
     ],
   },
 ];

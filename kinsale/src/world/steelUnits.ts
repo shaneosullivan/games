@@ -33,6 +33,8 @@ export interface SteelUnit {
   notch?: number;
   /** Brick to this height, with a row of windows in it on the near side. */
   brick?: number;
+  /** The same of bare concrete, with nothing in it. */
+  base?: number;
   /** Shutters: which side, how far along it the middle is, wide and tall. */
   doors: ReadonlyArray<readonly [Side, number, number, number]>;
 }
@@ -47,7 +49,7 @@ export function buildSteelUnits(map: MapData, streets: Streets): THREE.Group {
     shed(b, unit, lie);
   }
   for (const line of S.fence.lines) {
-    palisade(b, line, lie);
+    palisade(b, line, lie, S.fence.tall, S.fence.color);
   }
   return b.tiles(townMaterial());
 }
@@ -84,7 +86,9 @@ function shed(
   const roof = new Paint(s.roof, LAYER.cladding);
   const trim = new THREE.Color(s.trim);
   const clear = new THREE.Color(S.clear);
-  const brick = new Paint(S.brick, LAYER.brick);
+  const brick = s.base
+    ? new Paint(S.concrete, LAYER.concrete)
+    : new Paint(S.brick, LAYER.brick);
   const mid = deep / 2;
   const notch = s.notch ?? 0;
   /** How high the roof is, so far across. */
@@ -94,7 +98,7 @@ function shed(
 
   /** A wall from one spot to another, as high at each end as the roof is. */
   const wall = (p: Spot, q: Spot, out: THREE.Vector3): void => {
-    const low = s.brick ?? 0;
+    const low = s.brick ?? s.base ?? 0;
     if (low) {
       b.quad(
         at(...p, -S.sunk),
@@ -229,12 +233,14 @@ function shed(
 }
 
 /** A fence of upright steel pales, each cut to a point at the top. */
-function palisade(
+export function palisade(
   b: MeshBuilder,
   line: ReadonlyArray<Spot>,
   lie: (x: number, z: number) => number,
+  tall: number,
+  color: number,
 ): void {
-  const {tall, post, pale, every, rails, color} = STEEL_UNITS.fence;
+  const {post, pale, every, rails} = STEEL_UNITS.fence;
   const green = new THREE.Color(color);
   along(line, post, lie, (p, q) => {
     const way = q.clone().sub(p).setY(0);

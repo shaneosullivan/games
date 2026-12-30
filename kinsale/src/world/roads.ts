@@ -241,6 +241,14 @@ export async function buildRoads(
           // As the road was laid; and at a junction the edge of it is further
           // off than half this road's own width.
           const spot = streets.at(p.x, p.z);
+          if (
+            ROADS.unmarked.some(
+              ([x0, z0, x1, z1]) =>
+                p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1,
+            )
+          ) {
+            return null;
+          }
           if (!spot || spot.d < -half - 0.25) {
             return null;
           }

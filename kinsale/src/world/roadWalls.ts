@@ -13,6 +13,7 @@ import {LAYER} from "../render/surfaces";
 import {lowWalls} from "./lowWalls";
 import {MapData, ROAD, heightAt} from "./mapData";
 import {railing, wallAlong} from "./planting";
+import {RoadFence, roadFence} from "./roadFences";
 import type {Streets} from "./streets";
 import {BUSH, Plant} from "./trees";
 
@@ -35,7 +36,17 @@ export interface RoadWall {
   from: Pair;
   to: Pair;
   side: "left" | "right";
-  face: "rubble" | "slate" | "sand" | "white" | "cement" | "pink" | "capped";
+  /** What it is made of; or a fence, and which kind. */
+  face?:
+    | "rubble"
+    | "slate"
+    | "sand"
+    | "white"
+    | "cement"
+    | "pink"
+    | "capped"
+    | "hedge";
+  fence?: RoadFence;
   tall: number;
   /** Metres back from the edge of the road, if it is not right on it. */
   back?: number;
@@ -51,7 +62,9 @@ export interface RoadWall {
   /** It stands on the back of the path itself, to face a bank that comes
    *  straight down to it, and goes by the height of the path. */
   onPath?: boolean;
-  /** Iron railings on top, this tall. */
+  /** Dark railings on top, this tall. */
+  bars?: number;
+  /** White ones. */
   rail?: number;
   /** It goes on past the houses that it is right in front of. */
   near?: boolean;
@@ -249,7 +262,7 @@ function hangDoor(
   if (!door || !along || along.d > 1) {
     return [line];
   }
-  const f = W.faces[wall.face];
+  const f = W.faces[wall.face ?? "rubble"];
   const {x, z, dx, dz} = spotAt(line, along.s);
   const half = door.wide / 2 + W.jamb;
   const edge = (way: number): [number, number] => [
@@ -336,8 +349,12 @@ export async function drawRoadWalls(
   );
   for (const {wall, line} of parts) {
     await breathe();
-    const f = W.faces[wall.face];
+    const f = W.faces[wall.face ?? "rubble"];
     const lie = wall.onPath ? streets.top : higher;
+    if (wall.fence) {
+      roadFence(b, wall.fence, line, lie, wall.tall);
+      continue;
+    }
     wallAlong(
       b,
       line,
@@ -371,6 +388,9 @@ export async function drawRoadWalls(
         leaf,
         null,
       );
+    }
+    if (wall.bars) {
+      railing(b, line, above(wall.tall), "iron", wall.bars);
     }
     if (wall.rail) {
       railing(b, line, above(wall.tall), "white", wall.rail);

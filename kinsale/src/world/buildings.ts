@@ -190,6 +190,7 @@ interface Style {
   bays: number;
   /** What is along the ground floor of the front, or null: as above. */
   below: string | null;
+  bare: boolean;
   attic: boolean;
   chimneys: boolean;
   /** Roofless: the walls and the gable ends stand, and nothing else. */
@@ -270,6 +271,7 @@ function styleOf(
     signColor: new THREE.Color(0xf3ead2),
     bays: 0,
     below: null,
+    bare: false,
     attic: false,
     peak: null,
     bayWindow: false,
@@ -553,6 +555,7 @@ function applySurvey(s: Style, seen: Survey, random: () => number): void {
     s.bays = Math.round(seen.bays);
   }
   s.below = seen.below ?? null;
+  s.bare = seen.bare ?? false;
   s.attic = seen.attic === true;
   if (seen.upper === "wide") {
     s.windowWidth = 2.5;
@@ -1706,6 +1709,7 @@ export async function buildBuildings(
       // A gable end has few windows; a wall too short for one has none.
       const glazed =
         !blocked &&
+        !style.bare &&
         len >= 2.2 &&
         (isFront ||
           style.gableWindows ||
