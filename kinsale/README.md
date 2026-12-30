@@ -288,7 +288,7 @@ src/
   world/newRoad.ts       SuperValu, its car park and walls, and the fire station
   world/newRoadPlan.ts   where all that is, its level ground and its trees
   world/farmLane.ts      Farm Lane: the Co-op's shop, the mill, the old farm, the
-                         lines and lamps; its trees are in farmLanePlan.ts
+                         lines and lamps; its trees are in FARM_LANE.trees
   world/roadFences.ts    the fences among the stretches in ROAD_WALLS
   world/summercove.ts    the name, crest and tall windows of the national school
   world/ringcurran.ts the old church on Ardbrack road, and its graveyard

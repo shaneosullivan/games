@@ -4523,13 +4523,51 @@ export const ROAD_WALLS = {
       tall: 0.6,
       hedge: 1,
     },
+    // The national school: white, and holding up its yard. A gap for the gates
+    // and one for the steps, and a hedge on the rest, on round the corner.
     {
-      from: [1396, 275],
-      to: [1376, 313],
+      from: [1397.5, 271],
+      to: [1394, 278.5],
       side: "right",
-      face: "cement",
-      tall: 1,
-      rail: 0.6,
+      face: "white",
+      onPath: true,
+      tall: 1.2,
+      hedge: 1.3,
+    },
+    {
+      from: [1391.6, 283.4],
+      to: [1388, 291],
+      side: "right",
+      face: "white",
+      onPath: true,
+      tall: 1.5,
+    },
+    {
+      from: [1384.3, 298.2],
+      to: [1374.5, 315.5],
+      side: "right",
+      face: "white",
+      onPath: true,
+      tall: 1.1,
+      hedge: 1,
+    },
+    {
+      from: [1372, 319.5],
+      to: [1362, 334],
+      side: "right",
+      face: "white",
+      onPath: true,
+      tall: 1.2,
+      hedge: 1.1,
+    },
+    {
+      from: [1357.5, 333],
+      to: [1338, 310],
+      side: "right",
+      face: "white",
+      onPath: true,
+      tall: 1.5,
+      hedge: 1.1,
     },
     {
       from: [1388, 291],
@@ -4539,11 +4577,11 @@ export const ROAD_WALLS = {
       tall: 1.3,
     },
     {
-      from: [1372, 319],
-      to: [1361, 336],
-      side: "right",
-      face: "slate",
-      tall: 1.2,
+      from: [1391, 265.5],
+      to: [1357, 251.5],
+      side: "left",
+      face: "hedge",
+      tall: 1.8,
     },
     // ---- Lower Catholic Walk, past the Friary ----
     // One holding up the field, rendered, with a round top to it.
@@ -6404,6 +6442,96 @@ export const FARM_LANE = {
 /** The name on the gable of the national school on the Ardbrack road, and the
  *  rest of what is on the old schoolhouse: world/summercove.ts. */
 export const SUMMERCOVE = {
+  /** Its yard is as level as a table, dug out of the hill at the top and
+   *  banked up over the road at the bottom; and so is the garden under it.
+   *  Each is a ring, how high, and how far out the ground is as it was. */
+  level: [
+    {
+      ring: [
+        [1331, 289],
+        [1336, 285],
+        [1351.5, 274],
+        [1364, 266],
+        [1378, 265.5],
+        [1390, 270],
+        [1386, 279],
+        [1380.5, 288],
+        [1374, 294],
+        [1364, 298],
+        [1355, 300],
+        [1350, 303],
+        [1344, 301],
+      ],
+      height: 50.75,
+      ease: 4.5,
+    },
+    {
+      ring: [
+        [1357, 307],
+        [1370, 305],
+        [1366, 311],
+        [1361, 313],
+      ],
+      height: 47.9,
+      ease: 3.5,
+    },
+  ] as ReadonlyArray<{
+    ring: ReadonlyArray<readonly [number, number]>;
+    height: number;
+    ease: number;
+  }>,
+  /** The steps up from the path to the yard, from their foot to their head:
+   *  how wide, how many, and the orange on the edge of each. */
+  steps: {
+    from: [1381.6, 292.9] as const,
+    to: [1378.72, 291.1] as const,
+    wide: 3.4,
+    count: 8,
+    edge: 0xe08a4a,
+  },
+  /** What grows on the bank down to the High Road: see FARM_LANE.trees. */
+  trees: [
+    [1331, 294, 1, 4, 0],
+    [1334, 297.5, 0.8, 0, 0],
+    [1336.5, 300, 1.1, 4, 0],
+    [1340, 303, 0.85, 0, 0],
+    [1343, 306, 1.1, 4, 0],
+    [1346.5, 308.5, 0.75, 0, 0],
+    [1350, 311, 1, 4, 0],
+    [1354, 315, 0.9, 4, 0],
+    [1358, 320, 0.7, 0, 0],
+    // The birch in the garden.
+    [1364, 317, 0.6, 0, 0],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+  /** Two gates, standing open: each from its hinge to its far end. */
+  gates: [
+    [
+      [1389.3, 276.3],
+      [1386.2, 274.8],
+    ],
+    [
+      [1386.9, 281.2],
+      [1383.8, 279.7],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  /** Rails along the edge of the yard over the bank. */
+  rails: [
+    [
+      [1385.4, 283],
+      [1378.8, 288.4],
+    ],
+    [
+      [1376.4, 292.2],
+      [1374.6, 293.4],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  /** Flags by the steps: x, z and what is on each. */
+  flags: [
+    [1378.8, 295.3, "#e2662c"],
+    [1378, 296.9, "#2e8b57"],
+    [1377.2, 298.5, "#2546a0"],
+    [1376.4, 300.1, "#eceadc"],
+  ] as ReadonlyArray<readonly [number, number, string]>,
   /** Its gable to the road, left and right for somebody looking at it, and
    *  the height of its floor (the same as in the survey). */
   left: [1370.5, 288.2] as const,

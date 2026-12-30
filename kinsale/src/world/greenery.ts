@@ -1,13 +1,21 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
 import type {Streets} from "./streets";
-import {DUGGAN, GREEN, STREETS, Quality, WATER} from "../config";
+import {
+  DUGGAN,
+  FARM_LANE,
+  GREEN,
+  Quality,
+  STREETS,
+  SUMMERCOVE,
+  WATER,
+} from "../config";
 import {atBlacks} from "./blacks";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {churchyardTrees, inChurchyard} from "./multose";
-import {farmLanePlants} from "./farmLanePlan";
+import {standing} from "./standing";
 import {newRoadPlants} from "./newRoadPlan";
 import {robinBushes} from "./robinRise";
 import {limeHeads} from "./friaryChurch";
@@ -577,7 +585,8 @@ export async function buildGreenery(
   hedging.push(
     ...churchyardTrees(streets),
     ...newRoadPlants(streets),
-    ...farmLanePlants(streets),
+    ...standing(FARM_LANE.trees, streets),
+    ...standing(SUMMERCOVE.trees, streets),
   );
   for (const [x, z] of GREEN.copper) {
     hedging.push({

@@ -6,6 +6,7 @@ import {
   SETTLE,
   SHORE,
   STEEL_UNITS,
+  SUMMERCOVE,
   TERRACE,
 } from "../config";
 import {BUILDING_KINDS, Grid, MapData, heightAt} from "./mapData";
@@ -488,6 +489,24 @@ export function levelYard(map: MapData, smooth: Grid): void {
       const off = ringDistance(edge, x, z);
       if (off < ease) {
         g.h[k] = height + ((g.h[k] - height) * off) / ease;
+      }
+    }
+  }
+}
+
+/** Makes the yard of the national school level, and the garden below it. The
+ *  survey has the hill going straight down through the pair of them. */
+export function levelSchool(map: MapData, smooth: Grid): void {
+  for (const {ring, height, ease} of SUMMERCOVE.level) {
+    const edge = ring.flat();
+    for (const g of [map.ground, smooth]) {
+      for (let k = 0; k < g.h.length; k++) {
+        const x = g.x0 + (k % g.width) * g.cell;
+        const z = g.z0 + Math.floor(k / g.width) * g.cell;
+        const off = ringDistance(edge, x, z);
+        if (off < ease) {
+          g.h[k] = height + ((g.h[k] - height) * off) / ease;
+        }
       }
     }
   }

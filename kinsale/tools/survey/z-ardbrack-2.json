@@ -179,7 +179,8 @@
     "roofColour": "#5a5a5e",
     "ground": "other",
     "notes": "School prefab classroom at north-east corner. Long box, pale beige panels, brown-beige plinth and fascia, almost flat roof, white posts up the yard side, five white windows; road end has one window and white door with orange steps. Hedge about 2.5m behind along Fort View",
-    "finish": "timber"
+    "finish": "timber",
+    "stands": 50.75
   },
   {
     "id": 705075811,
@@ -194,7 +195,8 @@
     "ground": "other",
     "door": "#5b6068",
     "notes": "School prefab classroom, squarish, slightly taller than its neighbour to the east. Beige panels, brown-beige plinth and fascia, three windows and a grey door to the yard, ramp with white railings. Tall hedge behind",
-    "finish": "timber"
+    "finish": "timber",
+    "stands": 50.75
   },
   {
     "id": 705075813,
@@ -204,7 +206,8 @@
     "roofColour": "#7a7073",
     "ground": "other",
     "notes": "roof from above; long narrow school shed or classroom along north-west hedge, grey-brown roof, white edge to the yard. Walls not seen",
-    "finish": "timber"
+    "finish": "timber",
+    "stands": 50.75
   },
   {
     "id": 705075816,
@@ -273,7 +276,8 @@
     "roof": "flat",
     "ground": "other",
     "roofColour": "#b9b08a",
-    "notes": "School prefab block, two units side by side on a raised base, long side joins the old schoolhouse front. From above: west unit pale yellow-green roof, east unit grey with panels. Beige panels, brown-beige trim and base; three windows and glazed door facing north-east, two windows to the south-east. Roughcast cream wall about 1m to road with clipped hedge above"
+    "notes": "School prefab block, two units side by side on a raised base, long side joins the old schoolhouse front. From above: west unit pale yellow-green roof, east unit grey with panels. Beige panels, brown-beige trim and base; three windows and glazed door facing north-east, two windows to the south-east. Roughcast cream wall about 1m to road with clipped hedge above",
+    "stands": 50.75
   },
   {
     "id": 705712143,
@@ -295,7 +299,8 @@
     "roof": "flat",
     "ground": "other",
     "roofColour": "#45474d",
-    "notes": "roof from above; furthest north-west unit of the row of three school prefabs, dark flat roof. Hidden from road behind the other two; walls not seen"
+    "notes": "roof from above; furthest north-west unit of the row of three school prefabs, dark flat roof. Hidden from road behind the other two; walls not seen",
+    "stands": 50.75
   },
   {
     "id": 705075807,
@@ -304,7 +309,8 @@
     "roof": "flat",
     "ground": "other",
     "roofColour": "#8a9080",
-    "notes": "roof from above; middle unit of the row of three school prefabs, grey-green flat roof with darker strip. Mostly hidden from road; walls not seen"
+    "notes": "roof from above; middle unit of the row of three school prefabs, grey-green flat roof with darker strip. Mostly hidden from road; walls not seen",
+    "stands": 50.75
   },
   {
     "id": 705075808,
@@ -318,7 +324,8 @@
     "ground": "other",
     "roofColour": "#c4c4b8",
     "notes": "School prefab nearest the road, on falling ground: classroom floor above a tall beige-brown base with door. White end wall to the road with door at upper level reached by white-railed steel stair and landing; four tall narrow windows on the north-east side; pale flat roof. Silver birch in front; roughcast cream wall about 1m with ivy and hedge to road",
-    "finish": "timber"
+    "finish": "timber",
+    "stands": 47.9
   },
   {
     "id": 705712144,

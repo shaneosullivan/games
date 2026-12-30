@@ -510,7 +510,7 @@ async function build(
     () => buildFillingStation(map, streets),
     () => buildNewRoad(streets),
     () => buildFarmLane(streets),
-    () => buildSummercove(),
+    () => buildSummercove(streets),
     () => buildRingcurran(streets),
     () => buildModernHouses(map, streets),
     () => buildFriaryCourt(map, streets),

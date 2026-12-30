@@ -5,6 +5,11 @@ import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {block, sash, slab, wallBetween} from "./openings";
 import {placard} from "./signs";
+import {decks} from "./decks";
+import {railing} from "./planting";
+import {stems} from "./stems";
+import {pipe} from "./steps";
+import type {Streets} from "./streets";
 import {drum} from "./trimmings";
 
 // The old schoolhouse of Summercove National School, on the Ardbrack road: its
@@ -15,7 +20,7 @@ import {drum} from "./trimmings";
 const S = SUMMERCOVE;
 const CLEAR = {roughness: 0.6, transparent: true, depthWrite: false};
 
-export function buildSummercove(): THREE.Group {
+export function buildSummercove(streets: Streets): THREE.Group {
   const group = new THREE.Group();
   const b = new MeshBuilder({cell: 90});
   b.bare(0.3);
@@ -132,8 +137,105 @@ export function buildSummercove(): THREE.Group {
       ledge: true,
     });
   }
+  drawYard(b, streets);
   group.add(b.tiles(townMaterial()));
   return group;
+}
+
+/** What is round the edge of the yard: steps up to it from the path, the gates
+ *  at the top, rails over the bank, and flags. */
+function drawYard(b: MeshBuilder, streets: Streets): void {
+  const lie = streets.top;
+  const {from, to, wide, count, edge} = S.steps;
+  const foot = lie(from[0], from[1]);
+  const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const [dx, dz] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+  const tread = new Paint(0xb9b3a6, LAYER.concrete);
+  const orange = new Paint(edge, LAYER.plain);
+  const deep = long / count;
+  for (let k = 0; k < count; k++) {
+    const y = foot + ((S.floor - foot) * (k + 1)) / count + 0.02;
+    const at = (d: number): [number, number] => [
+      from[0] + dx * d,
+      from[1] + dz * d,
+    ];
+    // Each goes in under the next, so there is no gap to see through.
+    const [x, z] = at(deep * (k + 0.5));
+    b.box(x, foot - 0.8, z, dx, dz, deep, wide, y - foot + 0.8, tread);
+    const [ex, ez] = at(deep * k + 0.05);
+    b.box(ex, y - 0.09, ez, dx, dz, 0.14, wide + 0.02, 0.1, orange);
+    const corner = (d: number, o: number): THREE.Vector3 => {
+      const [cx, cz] = at(d);
+      return new THREE.Vector3(cx - dz * o, y, cz + dx * o);
+    };
+    const [near, far] = [deep * k, deep * (k + 1)];
+    const half = wide / 2;
+    decks.quad(
+      corner(near, -half),
+      corner(far, -half),
+      corner(far, half),
+      corner(near, half),
+    );
+  }
+  // The rails are held up by the steps, not by the bank under them.
+  const steel = new Paint(0xc9cdcf, LAYER.plain);
+  for (const o of [-1, 0, 1]) {
+    const post = (d: number, up: number): THREE.Vector3 =>
+      new THREE.Vector3(
+        from[0] + dx * d - (dz * o * (wide - 0.2)) / 2,
+        foot + ((S.floor - foot) * d) / long + up,
+        from[1] + dz * d + (dx * o * (wide - 0.2)) / 2,
+      );
+    for (const d of [0.2, long / 2, long - 0.1]) {
+      pipe(b, post(d, 0), post(d, 1), 0.03, steel);
+    }
+    for (const up of [0.55, 1]) {
+      pipe(b, post(0.2, up), post(long - 0.1, up), 0.03, steel);
+    }
+  }
+  for (const line of S.gates) {
+    const [p, q] = line.map(
+      ([x, z]) => new THREE.Vector3(x, lie(x, z) + 0.1, z),
+    );
+    q.y = p.y;
+    const over = (e: THREE.Vector3, y: number): THREE.Vector3 =>
+      e.clone().setY(e.y + y);
+    for (let y = 0; y <= 1.1; y += 0.22) {
+      pipe(b, over(p, y), over(q, y), 0.025, steel);
+    }
+    pipe(b, over(p, -0.2), over(p, 1.3), 0.06, steel);
+    pipe(b, over(q, 0), over(q, 1.1), 0.03, steel);
+  }
+  for (const line of S.rails) {
+    railing(b, line, lie, "pipe", 1.05);
+  }
+  for (const [x, z, color] of S.flags) {
+    const y = lie(x, z);
+    const pole = new Paint(0xf0f1f1, LAYER.plain);
+    drum(b, x, y - 0.3, z, 0.05, 0.035, 7.3, 8, pole);
+    stems.add(x, z, 0.06, y + 7);
+    // Hanging in a light wind, out over the bank: a few folds to it.
+    const cloth = new Paint(color, LAYER.plain);
+    const folds = 5;
+    const fold = (k: number, top: boolean): THREE.Vector3 =>
+      new THREE.Vector3(
+        x + (k / folds) * 1.05,
+        y + (top ? 6.8 : 5.8) - (k / folds) ** 2 * 0.45,
+        z + Math.sin(k * 1.5) * 0.09,
+      );
+    for (let k = 0; k < folds; k++) {
+      for (const s of [1, -1]) {
+        b.quad(
+          fold(k, false),
+          fold(k + 1, false),
+          fold(k + 1, true),
+          fold(k, true),
+          {x: 0, y: 0, z: s},
+          cloth,
+        );
+      }
+    }
+  }
 }
 
 /** A blue ring with the name round it, and a ship on the sea inside. */

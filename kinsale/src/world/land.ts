@@ -10,6 +10,7 @@ import {
   levelBrickLane,
   levelDisc,
   levelDrive,
+  levelSchool,
   levelYard,
   levelUnder,
 } from "./grading";
@@ -56,6 +57,8 @@ export function layLand(map: MapData): Land {
   levelYard(map, roads);
   levelNewRoad(map, roads);
   meetPavements(map, roads);
+  // Or the pavement of Fort View would lift the back of it again.
+  levelSchool(map, roads);
   levelCarPark(map, roads);
   // After the roads, which would bank it all up to them.
   levelMarsh(map);

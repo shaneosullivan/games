@@ -4006,6 +4006,24 @@ EXTRA_AREAS.push(
     ],
   },
 );
+// The yard of Summercove National School, all on one level.
+EXTRA_AREAS.push({
+  kind: "tarmac",
+  ring: [
+    [1337, 286],
+    [1351.5, 275],
+    [1366, 264.5],
+    [1379, 265],
+    [1391.5, 270.5],
+    [1389.5, 280.5],
+    [1384.5, 287.5],
+    [1379.5, 291],
+    [1374, 291],
+    [1357, 295],
+    [1351, 296],
+    [1341, 289.5],
+  ],
+});
 for (const extra of EXTRA_AREAS) {
   areas.add(extra.ring, {kind: AREA_KINDS.indexOf(extra.kind)});
 }
