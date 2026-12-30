@@ -122,6 +122,10 @@ then be staged wrong. Pushing is what puts it in front of a child on an iPad,
 so the build has to have been run and come back clean first. If it does not,
 fix it before pushing rather than after.
 
+**Push finished work straight to `main`, always.** No pull request, and no
+need to ask first. If `main` has moved on, merge it in and run the build above
+again before pushing; never force-push it.
+
 Formatting and lint rules are copied from the syncawesome repo so code moves
 between the two unchanged: double quotes, no bracket spacing, no parens on
 single-arg arrows, trailing commas, 80 columns, braces on every `if`, and
