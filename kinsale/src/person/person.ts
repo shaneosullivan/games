@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {DIVE, DRIP, KART, PERSON, SKID} from "../config";
+import {CLIMB, DIVE, DRIP, KART, PERSON, SKID} from "../config";
 import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
 import {Curtain, HEAD_SCALE, clearOf, innerSide, rootOf} from "./hang";
@@ -51,6 +51,8 @@ export interface Doing {
    *  falling, where they might have flown. */
   climbed: number;
   slip: number;
+  /** How steep that is, radians. */
+  slope: number;
   falls: boolean;
   /** What that is doing to the ground, the longer they wait. */
   tremor: Tremor;
@@ -161,6 +163,8 @@ export class Person {
   /** How far through a stride they are, or a stroke, in radians. */
   /** How far they are down into a skid, 0 to 1. */
   private slide = 0;
+  /** How far down they have sat to slide down something, 0..1. */
+  private sat = 0;
   private stride = 0;
   private speed = 0;
   /** How far back their hair is blown, and how fast that is changing. */
@@ -471,7 +475,7 @@ export class Person {
         this.skidding(w, this.slide);
       }
       if (doing.slip > 0.01) {
-        this.slipping(w, doing.slip);
+        this.slipping(w, doing.slip, doing.slope);
       }
     } else if (way === "climb") {
       this.climbing(w, doing.climbed);
@@ -503,6 +507,7 @@ export class Person {
     for (const j of JOINTS) {
       this.pose[j] += (w[j] - this.pose[j]) * k;
     }
+    this.sat = way === "foot" && !kneeling && !riding ? doing.slip : 0;
     this.hold(!riding && (way === "foot" || kneeling));
     this.swing(dt, doing.dive);
 
@@ -837,7 +842,7 @@ export class Person {
   }
 
   /** Down a roof sitting, with both arms up. */
-  private slipping(w: Pose, much: number): void {
+  private slipping(w: Pose, much: number, slope: number): void {
     const to = (joint: Joint, angle: number): void => {
       w[joint] = lerp(w[joint], angle, much);
     };
@@ -848,11 +853,12 @@ export class Person {
     to("rise", 0);
     to("headX", 0.05);
     to("headY", 0);
-    to("thighL", -1.2);
-    to("kneeL", 0.35);
+    // Out in front along what they are sat on, one knee up a little.
+    to("thighL", -1.25 + slope);
+    to("kneeL", 0.08);
     to("footL", -0.1);
-    to("thighR", -1.1);
-    to("kneeR", 0.6);
+    to("thighR", -1.45 + slope);
+    to("kneeR", 0.5);
     to("footR", -0.1);
     to("legsZ", 0.2);
     to("armLx", -0.7 + wobble);
@@ -1081,9 +1087,14 @@ export class Person {
       BONES.shin * Math.cos(thigh + knee) +
       BONES.foot;
     const high = standing
-      ? Math.max(
-          leg(p.thighL + p.lean, p.kneeL),
-          leg(p.thighR + p.lean, p.kneeR),
+      ? lerp(
+          Math.max(
+            leg(p.thighL + p.lean, p.kneeL),
+            leg(p.thighR + p.lean, p.kneeR),
+          ),
+          // Sat down, it is not their feet that they are on.
+          CLIMB.slip.seat,
+          this.sat,
         )
       : BONES.hip;
     // Leaning turns them about their middle, which would swing their hips

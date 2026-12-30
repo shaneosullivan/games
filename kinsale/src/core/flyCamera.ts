@@ -28,6 +28,7 @@ import type {Doing, Landing} from "../person/person";
 import {hollowAt} from "../render/air";
 import {Bounds, toEdge} from "../world/forceField";
 import {Glider, Solids} from "../world/solids";
+import {chimneys} from "../world/chimneys";
 import {InTheWay, lowWalls} from "../world/lowWalls";
 import {bushes, stems} from "../world/stems";
 import {Climber} from "./climber";
@@ -182,6 +183,7 @@ export class FlyCamera {
     brake: 0,
     climbed: 0,
     slip: 0,
+    slope: 0,
     falls: false,
     tremor: {
       at: new THREE.Vector3(),
@@ -242,6 +244,8 @@ export class FlyCamera {
   /** Sliding down a roof, how fast each way, metres a second; and how long
    *  they have stood on one. */
   private slip: THREE.Vector2 | null = null;
+  /** Down is held, where there is a slope to go down. */
+  private sits = false;
   private stood = 0;
   /** Up on top of a post or a tree, where there is not much room: they stay
    *  put until the stick is let go of and pushed again. */
@@ -800,6 +804,13 @@ export class FlyCamera {
     } else if (this.knelt > LAUNCH.within) {
       this.charged = 0;
     }
+    this.sits =
+      gravity &&
+      !riding &&
+      asked < 0 &&
+      doing.way === "foot" &&
+      (this.slip !== null ||
+        (this.grounded && this.bank(...this.lie(), CLIMB.slip.ground.held)));
     this.sinceUp += dt;
     if (gravity && !riding && springs) {
       this.spring();
@@ -826,7 +837,9 @@ export class FlyCamera {
     ) {
       this.launched = Infinity;
     }
-    doing.ready = this.standing && this.knelt < LAUNCH.waits;
+    // Sat down on a slope they are not on one knee.
+    doing.ready =
+      this.standing && this.knelt < LAUNCH.waits && !this.sits && !this.slip;
     this.sinking = lift < 0 && !this.standing ? this.sinking + dt : 0;
     if (!this.standing || dressing) {
       this.hop = null;
@@ -1177,11 +1190,50 @@ export class FlyCamera {
     return true;
   }
 
-  /** Down a roof, if it is steep and they are not going up it. `wx` and `wz`
-   *  are the way they are steered. */
+  /** How the ground or a bridge rises under them, a metre along: to the east
+   *  and to the south. Only as much as it does on both sides of them, or every
+   *  kerb and the edge of every quay would be a slope. */
+  private lie(): [number, number] {
+    const {x, y, z} = this.position;
+    const {feel} = CLIMB.slip.ground;
+    const here = this.under(x, z, y);
+    const rise = (dx: number, dz: number): number => {
+      const on = this.under(x + dx, z + dz, y) - here;
+      const back = here - this.under(x - dx, z - dz, y);
+      if (on * back <= 0) {
+        return 0;
+      }
+      return (Math.abs(on) < Math.abs(back) ? on : back) / feel;
+    };
+    return [rise(feel, 0), rise(0, feel)];
+  }
+
+  /** Whether that is as steep as `least`, and enough of it to slide down. */
+  private bank(gx: number, gz: number, least: number): boolean {
+    const steep = Math.hypot(gx, gz);
+    if (steep < least) {
+      return false;
+    }
+    const {x, y, z} = this.position;
+    const {deep, long} = CLIMB.slip.ground;
+    const foot = this.under(
+      x - (gx / steep) * long,
+      z - (gz / steep) * long,
+      y,
+    );
+    return this.under(x, z, y) - foot > deep;
+  }
+
+  /** Down a roof or a bank, if it is steep and they are not going up it; or
+   *  a gentler bank, with the button for down. `wx` and `wz` are the
+   *  way they are steered. */
   private stepSlip(wx: number, wz: number, dt: number): void {
     const {position, velocity, doing} = this;
     const S = CLIMB.slip;
+    if (doing.way === "swim") {
+      this.slip = null;
+      return;
+    }
     const {x, y, z} = position;
     const feet = y - FLY.eyeHeight;
     const roof = (dx: number, dz: number): number =>
@@ -1189,7 +1241,9 @@ export class FlyCamera {
     let gx = 0;
     let gz = 0;
     const here = this.grounded ? roof(0, 0) : -Infinity;
-    if (Math.abs(here - feet) < 0.3) {
+    const tiled = Math.abs(here - feet) < 0.3;
+    const stack = tiled && chimneys.under(x, feet, z);
+    if (tiled && !stack) {
       // How it rises each way: or by one side of them, at the edge of it.
       const rise = (dx: number, dz: number): number => {
         const ends = [roof(dx, dz) - here, here - roof(-dx, -dz)].filter(
@@ -1199,18 +1253,36 @@ export class FlyCamera {
       };
       gx = rise(S.feel, 0);
       gz = rise(0, S.feel);
+    } else if (!tiled && this.grounded) {
+      [gx, gz] = this.lie();
     }
+    const {sits} = this;
+    const from = sits ? S.ground.held : S.ground.from;
+    const goes = tiled
+      ? Math.hypot(gx, gz) > S.from
+      : this.slip
+        ? Math.hypot(gx, gz) > S.ground.keeps
+        : this.bank(gx, gz, from);
     const steep = Math.hypot(gx, gz);
     const push = Math.hypot(wx, wz);
-    if (steep > S.from) {
+    if (this.slip && !tiled) {
+      // Up against something they have stopped, however hard they lean on it.
+      const {x: vx, z: vz} = doing.velocity;
+      this.slip.clampLength(0, Math.hypot(vx, vz) + 1);
+    }
+    // Once they are going they go on to the very bottom of it.
+    if (goes) {
       const up = (wx * gx + wz * gz) / steep;
       this.stood += dt;
-      if (push > 0.15 && up > -0.3 * push) {
+      if (!sits && !tiled && push > 0.15 && (!this.slip || up > -0.3 * push)) {
+        // On the ground they can always get up and run.
+        this.slip = null;
+      } else if (!sits && push > 0.15 && up > -0.3 * push) {
         // Up it, or along it, on hands and feet.
         this.slip = null;
         const fast = Math.hypot(velocity.x, velocity.z);
         velocity.multiplyScalar(Math.min(1, S.up / Math.max(fast, 0.01)));
-      } else if (this.slip || this.stood > S.after || push > 0.15) {
+      } else if (sits || this.slip || this.stood > S.after || push > 0.15) {
         this.slip ??= new THREE.Vector2(velocity.x, velocity.z);
         const pull = (S.faster * steep) / (1 + steep * steep);
         this.slip.x -= (gx / steep) * pull * dt;
@@ -1218,13 +1290,22 @@ export class FlyCamera {
         this.slip.x += wx * S.steer * dt;
         this.slip.y += wz * S.steer * dt;
         this.slip.multiplyScalar(Math.exp(-S.rubs * dt));
+        if (!sits && !tiled) {
+          const fast = this.slip.length();
+          const left = fast - S.ground.drags * dt;
+          if (left < 0.3 && steep < S.ground.from) {
+            this.slip = null;
+          } else {
+            this.slip.setLength(Math.max(left, 0.01));
+          }
+        }
       }
     } else {
       this.stood = 0;
       if (this.slip && this.grounded) {
         // Off the end of it, on the flat.
         const fast = this.slip.length();
-        const left = fast - S.stops * dt;
+        const left = fast - (tiled ? S.stops : S.ground.stops) * dt;
         if (left < 1 || push > 0.15) {
           this.slip = null;
         } else {
@@ -1235,7 +1316,15 @@ export class FlyCamera {
     if (this.slip) {
       this.slide = null;
       doing.skid = false;
+      doing.slope += (Math.atan(steep) - doing.slope) * (1 - Math.exp(-6 * dt));
       velocity.set(this.slip.x, 0, this.slip.y);
+      // Unless there is a finger looking round.
+      if (this.slip.length() > S.follows.over && this.fingers.size === 0) {
+        const turn = Math.atan2(-this.slip.x, -this.slip.y) - this.yaw;
+        this.yaw +=
+          Math.atan2(Math.sin(turn), Math.cos(turn)) *
+          (1 - Math.exp(-S.follows.rate * dt));
+      }
     }
   }
 
