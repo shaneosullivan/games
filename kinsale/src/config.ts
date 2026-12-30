@@ -9261,6 +9261,8 @@ export const ROADSIDE = {
   gateGap: 6,
   gateWide: 3.7,
   gateBack: 0.9,
+  /** How high up the rails either side of one are, metres. */
+  rails: [0.3, 0.65, 1],
   bars: 6,
   steel: 0xa7aeb2,
   timber: 0x6b5b48,
