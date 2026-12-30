@@ -28,6 +28,7 @@ import {
   TRIM,
   REFLECTED,
   UNREFLECTED,
+  SAMS,
   UNSEEN,
   VIEW,
   PEEPHOLE,
@@ -53,7 +54,8 @@ import {
   keptSpeeds,
   keptSpeedsShown,
 } from "./core/speeds";
-import {Kit, keepLook, keptLook} from "./person/look";
+import {CLOTHES, Kit, SKINS, keepLook, keptLook} from "./person/look";
+import {Pub} from "./pub/visit";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
 import {Person} from "./person/person";
@@ -142,6 +144,7 @@ import {buildRoads} from "./world/roads";
 import {buildScilly} from "./world/scilly";
 import {buildCreekHead} from "./world/creekHead";
 import {buildDockBar} from "./world/dockBar";
+import {buildSamsBar} from "./world/samsBar";
 import {buildDockBeach} from "./world/dockBeach";
 import {buildHavenHill} from "./world/havenHill";
 import {buildEmmetPlace} from "./world/emmetPlace";
@@ -444,6 +447,7 @@ async function build(
   await breathe();
   const estateSign = buildEstateSign(streets);
   const dockBar = buildDockBar(streets);
+  const samsBar = buildSamsBar(streets);
   await breathe();
   const dockBeach = buildDockBeach(streets);
   await breathe();
@@ -478,6 +482,7 @@ async function build(
     ...manFriday.signs,
     ...emmetPlace.signs,
     ...dockBar.signs,
+    ...samsBar.signs,
     ...whiteHouseYard.signs,
     ...temperance.signs,
     ...commercialHall.signs,
@@ -535,6 +540,7 @@ async function build(
     creekHead,
     estateSign,
     dockBar.group,
+    samsBar.group,
     dockBeach,
     havenHill,
     () => buildRingrone(streets),
@@ -1055,7 +1061,62 @@ async function build(
       const car = garage.all.find(k => k.car?.id === PREVIEW.rally.which)!;
       car.waitFor(BESIDE.waits);
       flyer.flyBeside(car, BESIDE.rally);
+    } else if (what === "pint" && !flyer.riding && !flyer.driven) {
+      const {door, out} = samsBar;
+      flyer.flyBeside(
+        {at: door, yaw: Math.atan2(out.x, out.z) - Math.PI / 2},
+        BESIDE.pint,
+      );
     }
+  };
+  const {door, out} = samsBar;
+  const pub = new Pub(
+    app,
+    renderer,
+    picture,
+    sound,
+    () => {
+      const {skin, top} = person.wears;
+      return {
+        skin: new THREE.Color(SKINS[skin]),
+        cloth: new THREE.Color(CLOTHES[top]),
+        cuff: new THREE.Color(CLOTHES[top]),
+      };
+    },
+    {
+      opened: () => {
+        sound.creak();
+        riding.show(null);
+        sound.skim(0);
+        sound.purr(0);
+      },
+      left: () => {
+        sound.clap(0.25);
+        const off = SAMS.leaves;
+        flyer.standAt(
+          door.x + out.x * off,
+          door.z + out.z * off,
+          Math.atan2(-out.x, -out.z),
+        );
+      },
+    },
+  );
+  /** Whether they are on their own two feet right outside Sam's. */
+  const atDoor = (): boolean => {
+    const {feet, way} = flyer.doing;
+    const far = Math.hypot(feet.x - door.x, feet.z - door.z);
+    const by = way === "foot" && Math.abs(feet.y - door.y) < 1.2;
+    if (far < SAMS.asks * 4 && by) {
+      void pub.prepare();
+    }
+    return (
+      by &&
+      far < SAMS.asks &&
+      !flyer.riding &&
+      !flyer.driven &&
+      !flyer.dressing &&
+      race.news.stage === "off"
+    );
   };
   goAnywhere = () => {
     if (flyer.lucky(map.roads.coords)) {
@@ -1266,6 +1327,11 @@ async function build(
   };
 
   const draw = (dt: number): void => {
+    if (pub.on) {
+      pub.draw(dt);
+      return;
+    }
+    pub.glass.door(atDoor());
     flyer.update(dt);
     herd.update(flyer, camera.position, dt);
     const {doing} = flyer;
@@ -1488,6 +1554,7 @@ async function build(
         dogs,
         kart,
         garage,
+        pub,
         karting,
         navigator,
         sound,

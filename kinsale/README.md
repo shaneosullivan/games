@@ -225,6 +225,16 @@ src/
   racing/kartRace.ts a race or a time trial from the grid to the skid at the end
   racing/times.ts    the best times, kept on the device
   racing/picture.ts  the picture of a time, for sharing
+  pub/visit.ts       a visit to Sam's Bar: about the room, behind the counter,
+                     and what happens to the stout
+  pub/room.ts        the inside of it; pub/joinery.ts is what that is made with
+  pub/barman.ts      the taps, and the arms of whoever is at them
+  pub/stout.ts       how stout pours, froths, settles and swings, and the marks
+  pub/pint.ts        a glass of it to look at
+  pub/spill.ts       what misses the glass: drops, puddles and drips
+  pub/drink.ts       the whole screen as a glass, to tip up and drink
+  pub/pubSound.ts    pouring, splashing and swallowing
+  ui/pub.ts          Go In, Pour a Pint, the two sliders and the score
   ui/karting.ts      Drive, Race or Time Trial; the line across the top; times
   horses/breeds.ts   takes each breed out of the model, with its gaits
   horses/coat.ts     colours and marks, worked out for each dot
@@ -526,6 +536,30 @@ never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
   when they are behind. They do bump.
 - To try it out without waiting, in a dev build: `kinsale.kart.move(turn, go,
 false, 1 / 60, handbrake)` is one frame.
+
+## Sam's Bar and pulling a pint
+
+Sam's Bar is on The Glen. `world/samsBar.ts` is the front of it, off
+photographs, and building 882981242 is `byHand` in the survey so that the map
+does not draw it too. Within `SAMS.asks` of the door there is Go In, and inside
+the town is neither drawn nor moved on. All the numbers are `PUB` in
+`config.ts`.
+
+- **The stout** (`pub/stout.ts`) goes by what is known of it. Stout holds
+  nitrogen, which makes small bubbles that last. A stream that falls straight in
+  churns: more gas comes out as froth, and air goes in with it as big bubbles.
+  Gas leaks from small bubbles into big ones, so that head turns lumpy
+  (`Stout.coarse`). Down a side at 45 degrees it slides in quietly. As it settles
+  the bubbles rise in the middle and the stout they push up comes down the
+  sides, and takes the small ones there with it. That takes about two minutes
+  in a pub, and never more than `PUB.stout.longest` here.
+- **The marks** are `PUB.marks`, and each that is lost says why.
+- **It swings** when the glass is moved (`Slosh`), and goes over the lip if that
+  is quick and it is nearly full. A head on it stills it.
+- **The arms** are `models/barman.py`. The hand on the tap has a shape for each
+  end of the pull, so that the knuckles bend and the wrist hardly does.
+- **Drinking** goes by how the device is held. Without that, or if they say no,
+  it is tipped by dragging, or with the arrow keys.
 
 ## The rally cars
 

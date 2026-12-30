@@ -11954,6 +11954,7 @@ export const EXPERIENCES = [
   {id: "kart", name: "Go-kart"},
   {id: "horse", name: "Horse riding"},
   {id: "rally", name: "Rally"},
+  {id: "pint", name: "Pour a pint"},
 ] as const;
 
 /** The clothes to pick from once they are up on a horse. */
@@ -12012,6 +12013,14 @@ export const PREVIEW = {
     at: [-0.5, 0.72, 0],
     dust: {from: [1.5, 0.8], each: 85, size: 2.3, colour: 0xf0dfbd},
   },
+  /** Which pint, where the camera is, and seconds for it to settle and be a
+   *  new one. */
+  pint: {
+    which: "murphys",
+    from: [0.06, 0.15, 0.42],
+    at: [0, 0.075, 0],
+    each: 9,
+  },
 } as const;
 
 /** Flying to one of those, and coming down beside it. */
@@ -12020,6 +12029,7 @@ export const BESIDE = {
   kart: 1.45,
   horse: 1.45,
   rally: 1.6,
+  pint: 2,
   /** Which sides are tried, radians round from square on to it. */
   turns: [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2],
   /** They face it a bit to one side, radians, and look this much down, or
@@ -12095,6 +12105,192 @@ export const GREYHOUND = {
   pink: 0xd9626c,
   olive: 0x756c4d,
   red: 0xb3202c,
+} as const;
+
+/** Sam's Bar on the Glen: world/samsBar.ts. Off photographs. `u` is metres
+ *  from the left end of the front, as seen from the street. */
+export const SAMS = {
+  left: [-24.5, -119.4] as const,
+  right: [-29.7, -110.1] as const,
+  deep: 7.4,
+  eave: 5.95,
+  rise: 2.7,
+  /** The part behind: how much further back, and how high. */
+  back: {deep: 4, eave: 3.4},
+  upper: [1.25, 3.3, 5.33, 7.36, 9.4],
+  dormers: [2.1, 5.33, 8.55],
+  /** Its front: from and to, the top of the glass, and of the board over it. */
+  shop: [1.95, 8.71] as const,
+  glass: [0.95, 2.36] as const,
+  board: [2.5, 3.12] as const,
+  door: 5.33,
+  red: 0xb8202a,
+  /** Near enough to the door to be asked in, metres. */
+  asks: 3.4,
+  /** How far out from the door they are put when they leave. */
+  leaves: 1.5,
+} as const;
+
+/** Inside it: src/pub/. The room is a scene of its own, with the street door in
+ *  the wall at +z, the bar across the back of it facing that, and metres for
+ *  everything. */
+export const PUB = {
+  wide: 8.6,
+  deep: 6.8,
+  high: 2.5,
+  /** Where the counter is: its two sides, its ends, how high it is; and how far
+   *  in the short arm of it comes, which goes back to the wall. */
+  bar: {
+    back: -1.45,
+    front: -0.85,
+    left: -2.5,
+    right: 2.3,
+    arm: -1.9,
+    top: 1.06,
+  },
+  fov: 62,
+  /** Never less across than this, degrees: a phone is held upright. */
+  across: 47,
+  walk: {
+    speed: 2.1,
+    eye: 1.62,
+    round: 0.27,
+    turn: 0.0048,
+    from: [0, 2.75, 0.06] as const,
+    pitch: -0.08,
+    /** How near the counter is near enough to go behind it. */
+    asks: 0.95,
+  },
+  /** Seconds that the curtain takes to close. */
+  curtain: 0.28,
+  /** Behind the bar. What is under here is about the middle of the drip tray, on
+   *  the counter: x to the right, y up, z back towards whoever is pouring. */
+  pour: {
+    at: [-0.2, -1.25] as const,
+    /** How far each of the two taps is to the side of that. */
+    taps: {murphys: -0.085, guinness: 0.085} as const,
+    eye: [-0.05, 0.66, 0.68] as const,
+    look: [0.03, 0.225, -0.05] as const,
+    /** They lean over to the left as they pull, to see round their own hand. */
+    leant: [-0.24, 0.52, 0.56] as const,
+    /** As they look hard at what they are doing, less is seen round it. */
+    fov: 43,
+    across: 30,
+    /** How far they can look about, radians each way. */
+    glance: [0.7, 0.55] as const,
+    shoulders: [0.2, 0.3, 0.68] as const,
+    /** Which way the elbow with the tap goes, out and up: lifted to begin with,
+     *  and down by their side when it is open. The other is always down. */
+    elbows: [
+      [0.9, -0.55],
+      [0.5, -1],
+    ] as const,
+    upper: 0.285,
+    fore: 0.262,
+    /** The end of the spout, the hinge of the handle and how far up it the
+     *  hand is. */
+    spout: 0.232,
+    hinge: [0.325, -0.085] as const,
+    grip: 0.17,
+    /** How far round to the right of the handle that hand is, radians, with the
+     *  tap shut and with it open. */
+    turns: [0.7, 0.12] as const,
+    /** ...and round the glass the other one is, upright and laid flat. */
+    round: [0.42, 1.95] as const,
+    /** No arm is ever straighter than this much of the length of it. */
+    straight: 0.86,
+    /** The middle of the mouth of the glass stays at this height under the
+     *  spout, and comes back this far when it is laid flat. */
+    mouth: 0.208,
+    back: 0.035,
+    /** How far up the glass the hand has it. */
+    held: 0.06,
+  },
+  glass: {
+    tall: 0.152,
+    wall: 0.0022,
+    base: 0.011,
+    /** Metres up it, and how wide it is there to the outside. */
+    murphys: [
+      [0, 0.0305],
+      [0.02, 0.0312],
+      [0.06, 0.0346],
+      [0.1, 0.0392],
+      [0.13, 0.0424],
+      [0.152, 0.0436],
+    ],
+    guinness: [
+      [0, 0.0308],
+      [0.025, 0.0306],
+      [0.055, 0.0334],
+      [0.085, 0.0388],
+      [0.112, 0.0428],
+      [0.132, 0.0432],
+      [0.152, 0.0414],
+    ],
+  } as const,
+  /** The stout. Everything is in glasses full, and glasses a second. */
+  stout: {
+    flow: 0.135,
+    /** The tap does nothing until it is this far down, and is wide open at
+     *  this. */
+    opens: [0.1, 0.8] as const,
+    /** How much of what comes out is froth: at its best, and the more the
+     *  glass is not at 45 degrees, and the harder it falls. */
+    froth: [0.125, 0.24, 0.12] as const,
+    /** Seconds for most of the bubbles to come up, and the longest it is ever
+     *  waited for. */
+    settles: 2.5,
+    longest: 10,
+    /** So many bubbles in it and it is all brown. */
+    cloudy: 0.028,
+    settled: 0.1,
+    fades: 0.0025,
+    /** It holds on at the lip: how much more than the shape would let it. */
+    clings: 0.37,
+    leaves: 0.55,
+  },
+  /** How it swings about in the glass when that is moved: how fast, radians a
+   *  second, how soon that dies down with no head on it and how much sooner with
+   *  one, as froth stills it; how much it is dragged round with the glass; and
+   *  the furthest it goes, radians. */
+  slosh: {fast: 15, calms: 0.07, head: 0.16, drags: 0.35, most: 0.75},
+  /** What a pint is marked on, and out of how much. `[a, b, c, d]` is nothing
+   *  until a, full marks from b to c, and nothing again from d. */
+  marks: {
+    tilt: {out: 20, band: [15, 38, 52, 75]},
+    first: {out: 15, band: [0.5, 0.74, 0.86, 0.97]},
+    settle: {out: 20},
+    full: {out: 10, band: [0.82, 0.965, 1.05, 1.2]},
+    head: {out: 15, band: [0.003, 0.009, 0.021, 0.042]},
+    /** How much of the head may be big bubbles: all the marks, and none. */
+    even: {out: 10, coarse: [0.1, 0.55]},
+    spill: {out: 10, most: 0.35},
+  },
+  spill: {
+    drops: 320,
+    gravity: 9.8,
+    /** The counter and the floor, in squares this big; how thick a film stays
+     *  where it is, which is by more here and less there, and a glass of stout in these squares, metres. */
+    counter: {cell: 0.02, across: 92, along: 30},
+    floor: {cell: 0.045, across: 46, along: 34},
+    film: 0.0019,
+    glass: 0.000568,
+    tray: 0.12,
+    /** How much of what falls on the tray jumps out of it. */
+    jumps: 0.45,
+    /** The smallest drop, in glasses. */
+    drop: 0.0007,
+  },
+  drink: {
+    /** Glasses a second, at the most, and seconds from one swallow to the
+     *  next. */
+    gulp: 0.2,
+    swallow: 0.52,
+    /** How it swings after the glass, and how fast that dies down. */
+    swing: 10,
+    calms: 2.6,
+  },
 } as const;
 
 /** The painted houses about the Greyhound: world/milkMarket.ts. Where their

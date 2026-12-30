@@ -4,6 +4,8 @@ import {shadowPicture} from "../horses/herd";
 import {Horse} from "../horses/horse";
 import type {Coat} from "../horses/coat";
 import {Experience, HUD} from "./hud";
+import {Pint} from "../pub/pint";
+import {Levels, Stout} from "../pub/stout";
 
 // The moving pictures on the buttons for the go-kart, the horses and the rally
 // car: the real ones, going along with the dust flying up behind.
@@ -284,8 +286,77 @@ function horseScene(): Scene {
   );
 }
 
+/** What there is behind one of the buttons, whatever it is of. */
+type Card = Pick<Scene, "scene" | "camera" | "target" | "step">;
+
+/** A pint on the bar, settling: over and over. */
+function pintScene(): Card {
+  const {which, from, at, each} = PREVIEW.pint;
+  const scene = new THREE.Scene();
+  scene.background = painted(128, 128, g => {
+    const dark = g.createLinearGradient(0, 0, 0, 128);
+    dark.addColorStop(0, "#3a1a10");
+    dark.addColorStop(0.7, "#7a3f1e");
+    dark.addColorStop(1, "#2a120a");
+    g.fillStyle = dark;
+    g.fillRect(0, 0, 128, 128);
+    for (let k = 0; k < 14; k++) {
+      const [x, y] = [(k * 37) % 128, 14 + ((k * 23) % 60)];
+      const lamp = g.createRadialGradient(x, y, 0, x, y, 9);
+      lamp.addColorStop(0, "rgba(255,205,120,0.55)");
+      lamp.addColorStop(1, "rgba(255,205,120,0)");
+      g.fillStyle = lamp;
+      g.fillRect(x - 9, y - 9, 18, 18);
+    }
+  });
+  const pint = new Pint(which);
+  const bar = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({color: 0x4a1d10}),
+  );
+  bar.position.y = -0.001;
+  scene.add(bar, pint.group);
+  const camera = new THREE.PerspectiveCamera(PREVIEW.fov, 1, 0.05, 5);
+  camera.position.set(...from);
+  camera.lookAt(...at);
+  const levels = new Levels(which);
+  levels.lean(0);
+  const stout = new Stout();
+  let time = Infinity;
+  const step = (dt: number): void => {
+    time += dt;
+    if (time > each) {
+      time = 0;
+      stout.beer = 0.86;
+      stout.gas = 0.045;
+      stout.head = 0.055;
+      stout.still = 0;
+    }
+    stout.step(dt, 0, 0, 0, 1);
+    const {full, head, cloud} = stout;
+    pint.show(
+      {
+        top: levels.at(full),
+        under: levels.at(full - head),
+        bottom: 0.011,
+        cloud,
+        stir: 0,
+        coarse: 0,
+        swing: 0,
+      },
+      dt,
+    );
+  };
+  step(0);
+  const target = new THREE.WebGLRenderTarget(4, 4, {
+    type: THREE.HalfFloatType,
+    samples: 4,
+  });
+  return {scene, camera, target, step};
+}
+
 export class Previews {
-  private readonly made = new Map<Experience, Scene>();
+  private readonly made = new Map<Experience, Card>();
   private readonly buttons = new Map<Experience, HTMLElement>();
   private readonly lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly sheet: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -342,6 +413,7 @@ export class Previews {
     );
     this.sheet.frustumCulled = false;
     this.add("horse", horseScene());
+    this.add("pint", pintScene());
   }
 
   /** Once it is known what the kart looks like. Its button comes with it. */
@@ -363,7 +435,7 @@ export class Previews {
     );
   }
 
-  private add(id: Experience, scene: Scene): void {
+  private add(id: Experience, scene: Card): void {
     const {renderer} = this;
     this.made.set(id, scene);
     // Now, or the first time they came out would stick. It matters to it what

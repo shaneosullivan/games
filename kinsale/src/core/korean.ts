@@ -155,4 +155,78 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "New best time!": "최고 기록!",
   Best: "최고 기록",
   "Back on to the track!": "트랙으로 돌아가요!",
+  "Pour a pint": "흑맥주 따르기",
+  "Go In": "들어가기",
+  "Go out": "나가기",
+  "Pour a Pint": "한 잔 따르기",
+  Back: "뒤로",
+  "Which stout": "흑맥주 고르기",
+  Glass: "잔",
+  Tap: "꼭지",
+  "That will do": "이만하면 됐어요",
+  "Put it down": "내려놓기",
+  "Your best yet!": "지금까지 최고예요!",
+  "Your best": "최고 점수",
+  "Drink it": "마시기",
+  "Pour another": "한 잔 더 따르기",
+  "Back to the bar": "바로 돌아가기",
+  "Not a drop left.": "한 방울도 안 남았어요.",
+  "Tip it up and drink!": "기울여서 마셔요!",
+  "Drag to one side to tip the glass and drink":
+    "옆으로 끌어 잔을 기울여 마셔요",
+  "It is going everywhere! Get the glass under the tap":
+    "다 흘러요! 잔을 꼭지 밑에 대세요",
+  "Steady! It is slopping about": "천천히! 맥주가 출렁거려요",
+  "That is full! Shut the tap": "가득 찼어요! 꼭지를 잠그세요",
+  "Stop there! Shut the tap": "거기까지! 꼭지를 잠그세요",
+  "Now stand the glass up straight": "이제 잔을 똑바로 세우세요",
+  "Hold it at 45°, so it slides in without churning":
+    "45°로 기울이면 거품이 일지 않고 미끄러져 들어가요",
+  "Lovely. Keep it going until it is 80% full":
+    "좋아요. 80% 찰 때까지 계속 따르세요",
+  "Tilt the glass to 45°": "잔을 45°로 기울이세요",
+  "Now pull the tap towards you": "이제 꼭지를 앞으로 당기세요",
+  "Now open the tap a little, and fill it to the top":
+    "이제 꼭지를 조금만 열어 끝까지 채우세요",
+  "Let it settle. Bubbles rise in the middle and are dragged down the sides":
+    "가라앉게 두세요. 기포는 가운데로 올라가고 옆면을 따라 끌려 내려와요",
+  "Nearly there. Tiny bubbles are packing into a firm head":
+    "거의 다 됐어요. 작은 기포가 모여 단단한 거품이 되고 있어요",
+  "Slowly, now. Too fast will break up the head":
+    "천천히. 너무 빠르면 거품이 깨져요",
+  "Leave it stand a moment": "잠깐 그대로 두세요",
+  "A little more, up to the top": "조금만 더, 끝까지",
+  "Glass held at 45°": "잔 기울기 45°",
+  "First pour to 80%": "처음에 80%까지",
+  "Let it settle": "가라앉히기",
+  "Filled to the top": "끝까지 채우기",
+  "Depth of the head": "거품 두께",
+  "Smooth, even head": "고르고 부드러운 거품",
+  "Nothing spilt": "흘리지 않기",
+  "The perfect pint!": "완벽한 한 잔!",
+  "A grand pint!": "훌륭한 한 잔!",
+  "Not a bad pint at all": "꽤 괜찮은 한 잔",
+  "It will do": "그럭저럭 괜찮아요",
+  "Have another go at that": "다시 한번 해 봐요",
+  "A gentle pour kept the nitrogen bubbles tiny and all one size. That is what makes the head smooth, and why it lasts.":
+    "살살 따라서 질소 기포가 작고 고르게 남았어요. 그래서 거품이 부드럽고 오래가요.",
+  "Falling straight in, it churns. That shakes gas out as froth and folds in air. Down a sloping side it slides in quietly.":
+    "곧장 떨어지면 휘저어져서 기체가 거품으로 빠져나오고 공기가 섞여요. 기울인 벽을 타면 조용히 들어가요.",
+  "Tipped too far over, it lands hard and churns. At 45° it slides down the side.":
+    "너무 눕히면 세게 부딪혀 휘저어져요. 45°면 벽을 타고 미끄러져요.",
+  "It was stopped early, so there was more to add later, and that stirs up the head.":
+    "일찍 멈춰서 나중에 더 부어야 했고, 그러면 거품이 휘저어져요.",
+  "It was too full to top up, and topping up is what lifts the head into a dome.":
+    "너무 차서 더 부을 수 없었어요. 마저 채워야 거품이 봉긋 솟아요.",
+  "It was topped up with bubbles still on their way. They need to rise and pack into a firm head first.":
+    "기포가 아직 올라오는데 더 부었어요. 먼저 다 올라와 단단한 거품이 되어야 해요.",
+  "There was room for more.": "더 채울 수 있었어요.",
+  "It was filled past the brim.": "잔이 넘쳤어요.",
+  "Too much gas was shaken out of the stout, so there is more froth and less to drink.":
+    "기체가 너무 많이 빠져나와 거품은 많고 마실 것은 적어요.",
+  "Hardly any gas came out of the stout, so there is not enough to make a head.":
+    "기체가 거의 나오지 않아 거품이 모자라요.",
+  "Air folded in makes big bubbles among the small ones. Gas leaks from the small into the big, so the head turns lumpy.":
+    "섞인 공기가 작은 기포 사이에 큰 기포를 만들어요. 기체가 작은 기포에서 큰 기포로 옮겨 가 거품이 울퉁불퉁해져요.",
+  "Some of it went over the side.": "조금 흘렸어요.",
 };

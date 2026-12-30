@@ -295,6 +295,7 @@
   {
     "id": 882981242,
     "seen": true,
+    "byHand": true,
     "storeys": 2,
     "attic": true,
     "bays": 5,
