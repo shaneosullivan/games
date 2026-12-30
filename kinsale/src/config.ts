@@ -2125,6 +2125,9 @@ export const STABLES = {
   door: 1.75,
   /** How far out from the doors the ramps up to them reach. */
   ramp: 1.1,
+  /** Nothing is planted this near to the front of them, metres: the yard, and
+   *  room for the biggest bush not to hang over it. */
+  yard: 13,
   thick: 0.14,
   pitch: 0.22,
   over: 0.35,
