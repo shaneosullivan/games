@@ -10518,7 +10518,7 @@ export const KART = {
    *  round the rim they hold it, radians, and where the wrists are from there,
    *  out, up and back; and where the pedals are:
    *  metres from the middle of the kart, up, and back. */
-  seat: {side: 0, high: 0.215, back: 0.2, lean: -0.3},
+  seat: {side: 0, high: 0.215, back: 0.2, lean: -0.3, fits: 2},
   turns: 1.9,
   hands: {
     side: 0,
@@ -10879,7 +10879,9 @@ export const RALLY = {
           step: 0.34,
           shove: 1,
         },
-        seat: {side: 0.31, high: 0.2, back: 0.09, lean: -0.12},
+        /** `fits` is the tallest there is room for under the roof with a helmet
+         *  on, of the usual height. Anybody taller is drawn that tall in it. */
+        seat: {side: 0.31, high: 0.2, back: 0.09, lean: -0.12, fits: 0.87},
         eyes: {high: 0.905, back: 0.27},
         hands: {
           side: 0.31,
@@ -10969,7 +10971,7 @@ export const RALLY = {
           step: 0.34,
           shove: 1,
         },
-        seat: {side: 0.32, high: 0.36, back: 0.13, lean: -0.08},
+        seat: {side: 0.32, high: 0.36, back: 0.13, lean: -0.08, fits: 0.9},
         eyes: {high: 1.06, back: 0.3},
         hands: {
           side: 0.32,
@@ -11056,7 +11058,7 @@ export const RALLY = {
           step: 0.36,
           shove: 1,
         },
-        seat: {side: 0.35, high: 0.4, back: 0.0, lean: -0.08},
+        seat: {side: 0.35, high: 0.4, back: 0.0, lean: -0.08, fits: 0.9},
         eyes: {high: 1.105, back: 0.16},
         hands: {
           side: 0.35,
@@ -11612,10 +11614,12 @@ export const FOLLOW = {
   back: 4.7,
   up: 0.25,
   /** The camera is kept this far from walls. Up against one it comes in close
-   *  at once, and goes back out at this rate a second; closer to them than
-   *  `hide` they are not drawn, or you would see the inside of their head. */
+   *  at once, and goes back out at no more than this rate a second, slowing
+   *  by `outEase` as it gets there; closer to them than `hide` they are not
+   *  drawn, or you would see the inside of their head. */
   clear: 0.45,
   out: 3,
+  outEase: 4,
   hide: 1.1,
   /** Steps are taken by the person at once and by the camera at this rate. */
   smooth: 10,
