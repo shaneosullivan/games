@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   BENCH,
+  CAPE,
   CLIMB,
   CUDDLE,
   DIVE,
@@ -13,11 +14,22 @@ import {
 } from "../config";
 import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
+import {Blowing, Cape, claspOf, legAt} from "./cape";
 import {Curtain, HEAD_SCALE, clearOf, innerSide, rootOf} from "./hang";
 import {Gloves} from "./gloves";
 import {hatOf} from "./hats";
 import {drawFace, hairOf, headBits, headShape} from "./head";
-import {BODIES, CLOTHES, HEIGHTS, Kit, Look, SKINS, bodiless} from "./look";
+import {
+  BODIES,
+  BOTTOMS,
+  CLOTHES,
+  EXTRAS,
+  HEIGHTS,
+  Kit,
+  Look,
+  SKINS,
+  bodiless,
+} from "./look";
 import {reach} from "./reach";
 import {paint} from "./shapes";
 import type {Seat} from "../world/seats";
@@ -134,6 +146,14 @@ const spareTurn = new THREE.Quaternion();
 /** They are made facing the other way from whatever they sit in. */
 const HALF_TURN = new THREE.Quaternion(0, 1, 0, 0);
 
+const air: Blowing = {
+  down: new THREE.Vector3(),
+  wind: new THREE.Vector3(),
+  floor: null,
+  behind: 0,
+  legs: [],
+};
+
 /** What they lean over about, above their feet: the middle of them. */
 const MIDDLE = 0.95;
 
@@ -172,6 +192,7 @@ export class Person {
     inner: ReturnType<typeof innerSide>;
   }> = [];
   private curtain: Curtain | null = null;
+  private cape: {cloth: Cape; mesh: THREE.Mesh} | null = null;
 
   private readonly pose = still();
   private readonly want = still();
@@ -221,6 +242,8 @@ export class Person {
   private look: Look;
   /** In the kart, or on the way out of it. */
   private driving = false;
+  /** And whether that is a bicycle. */
+  private pedals = false;
 
   constructor(look: Look) {
     this.look = look;
@@ -301,7 +324,7 @@ export class Person {
       // Taken out of the town and not only hidden, or every joint of them
       // would still be placed again for every picture.
       this.group.remove(this.tilt);
-      this.curtain = null;
+      this.curtain = this.cape = null;
       this.tails = [];
       this.hair = [];
       // Or they would come back half way off a horse.
@@ -334,6 +357,17 @@ export class Person {
       put(this.thighs[n], body.thigh[n]);
       put(this.knees[n], body.shin);
       put(this.feet[n], body.foot);
+    }
+    this.cape = null;
+    if (EXTRAS[look.extra] === "Cape") {
+      const cloth = new Cape(look, BOTTOMS[look.bottoms] === "Skirt");
+      const mesh = new THREE.Mesh(cloth.shape, this.cloth);
+      mesh.receiveShadow = true;
+      // It is never twice the same shape, to be measured.
+      mesh.frustumCulled = false;
+      this.chest.add(mesh);
+      this.cape = {cloth, mesh};
+      put(this.chest, claspOf(look));
     }
     this.gloves.show(body.wear);
     drawFace(this.canvas, look);
@@ -472,6 +506,47 @@ export class Person {
   }
 
   update(doing: Doing, dt: number, mount: Mount | null = null): void {
+    this.move(doing, dt, mount);
+    if (this.cape) {
+      this.blow(this.cape, doing, dt, mount);
+    }
+  }
+
+  /** Once they are where they are going to be, whatever that is. */
+  private blow(
+    {cloth, mesh}: NonNullable<Person["cape"]>,
+    doing: Doing,
+    dt: number,
+    mount: Mount | null,
+  ): void {
+    // Sat in something with a back to the seat there is no room for it.
+    mesh.visible = !(this.driving && this.astride > 0.3) || !!this.pedals;
+    if (!mesh.visible) {
+      return;
+    }
+    const {chest, pose} = this;
+    chest.updateWorldMatrix(true, false);
+    chest.getWorldQuaternion(spareTurn).invert();
+    const {down, wind} = air;
+    const wet = doing.way === "swim" && !mount;
+    down.set(0, wet ? -0.25 : -1, 0).applyQuaternion(spareTurn);
+    wind.copy(doing.velocity).negate().applyQuaternion(spareTurn);
+    const {thighL, kneeL, thighR, kneeR, spine} = pose;
+    air.legs = [legAt(thighL, kneeL, spine), legAt(thighR, kneeR, spine)];
+    air.behind = 2;
+    air.floor = null;
+    if (mount) {
+      air.floor = this.pedals ? CAPE.on.bike : CAPE.on.horse;
+    } else if (this.benched > 0.4) {
+      air.floor = CAPE.on.bench;
+      air.behind = CAPE.on.room;
+    } else if (doing.way === "foot") {
+      air.floor = 0.03 - this.high;
+    }
+    cloth.update(air, dt);
+  }
+
+  private move(doing: Doing, dt: number, mount: Mount | null): void {
     if (this.bare) {
       // For the shadow of whatever they are on, which is drawn about this.
       this.group.position.copy(doing.feet);
@@ -523,6 +598,7 @@ export class Person {
     const kneeling = (down || doing.ready) && way !== "swim" && !riding;
     if (mount) {
       this.driving = mount.kart !== undefined;
+      this.pedals = mount.kart?.fit.bike !== undefined;
     }
     this.wearHat(mount?.kart !== undefined && !mount.kart.fit.bike, dt);
     this.wearLid(dt);

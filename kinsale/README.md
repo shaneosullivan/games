@@ -648,6 +648,11 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   of `lowWalls`, or people indoors would jump at them. A door is pushed by whoever
   walks at it and swings on a spring: `SwingDoors` in `world/stables.ts`.
 
+- **Seven of them have a stable of their own**, with the name on the door
+  (`stable` in `HORSES.herd`). They go in for hay and a rest and come out again
+  (`HORSES.stabled`): the way to the door is found as the way home is, and from
+  there it is straight in. The grey has no name, and stays out.
+
 ## The dogs at Robin Rise
 
 `horses/dogs.ts` is what the two of them do, and `horses/dogShape.ts` is them: a
