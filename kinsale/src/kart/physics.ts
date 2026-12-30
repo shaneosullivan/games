@@ -81,6 +81,8 @@ export class KartBody {
   /** How hard the engine is being asked to pull, from 0 to 1. */
   gas = 0;
   braking = 0;
+  /** Set from outside: how fast the engine will take it, metres a second. */
+  top: number = KART.speeds.fast;
   /** The handbrake is pulled; and how nearly straight ahead they steer. */
   lever = false;
   private straight = 0;
@@ -223,7 +225,8 @@ export class KartBody {
 
   /** What the engine gives at the back tyres, newtons. */
   private engine(): number {
-    const {force, power, most} = KART.engine;
+    const {force, power} = KART.engine;
+    const {top: most} = this;
     const v = Math.abs(this.drive);
     if (this.gas < 0) {
       const {speed: top, force: pull} = KART.reverse;
@@ -232,7 +235,13 @@ export class KartBody {
     // Pulls steadily off the line, then all the power there is, and no faster
     // than it can turn over.
     const pull = Math.min(force, power / Math.max(v, 1));
-    return this.gas * pull * clamp((most - v) / 2, 0, 1);
+    // At full speed it runs on down a hill as it likes, and only a slower one
+    // that was asked for is kept to.
+    const over = most < KART.speeds.fast ? this.drive - most : 0;
+    return (
+      this.gas * pull * clamp((most - v) / 2, 0, 1) -
+      KART.holds * clamp(over / 2, 0, 1)
+    );
   }
 
   private push(held: boolean, dt: number): void {

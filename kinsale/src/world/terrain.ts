@@ -683,6 +683,18 @@ async function paintGround(
 
   // ---- coat three: what the map has outlines for --------------------------
   const {areas} = map;
+  // Only the tennis club's courts have been built, with lines and nets. One in
+  // somebody's garden would be a blue puddle with nothing on it: it is grass.
+  const [clubX, clubZ] = TENNIS_CLUB.middle;
+  const isKind = (i: number, kind: AreaKind): boolean => {
+    const is = AREA_KINDS[areas.meta.kind[i]];
+    const k = areas.starts[i] * 2;
+    const bare =
+      is === "court" &&
+      Math.hypot(areas.coords[k] - clubX, areas.coords[k + 1] - clubZ) >
+        TENNIS_CLUB.reach;
+    return (bare ? "pitch" : is) === kind;
+  };
   const trace = (i: number): void => {
     const start = areas.starts[i];
     ctx.beginPath();
@@ -699,11 +711,10 @@ async function paintGround(
   };
   for (const [kind, colour, alpha] of AREA_PAINT) {
     await breathe();
-    const code = AREA_KINDS.indexOf(kind);
     ctx.fillStyle = made ? (AREA_MADE[kind] ?? "#000000") : colour;
     ctx.globalAlpha = made && kind in AREA_MADE ? 1 : alpha;
     for (let i = 0; i < areas.count; i++) {
-      if (areas.meta.kind[i] === code) {
+      if (isKind(i, kind)) {
         trace(i);
         ctx.fill();
       }
@@ -758,10 +769,9 @@ async function paintGround(
     if (!GREENS.has(kind)) {
       continue;
     }
-    const code = AREA_KINDS.indexOf(kind);
     ctx.fillStyle = made ? (AREA_MADE[kind] ?? "#000000") : colour;
     for (let i = 0; i < areas.count; i++) {
-      if (areas.meta.kind[i] === code) {
+      if (isKind(i, kind)) {
         trace(i);
         ctx.fill();
       }

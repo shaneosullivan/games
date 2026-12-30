@@ -1584,6 +1584,7 @@ export const HORSES = {
    *  pushed all the way, which is a gallop. */
   walk: 1.25,
   trot: 3.2,
+  /** This and `fastest` are with the fastest speed picked: see `speeds`. */
   ride: 15,
   /** And after so many seconds of that: twice as fast as anybody can run, which
    *  is PERSON.fastest. It is lost again as soon as the stick is let go, or a
@@ -1591,6 +1592,14 @@ export const HORSES = {
   fastest: 50,
   builds: 4,
   loses: 5,
+  /** The same for each speed there is to pick, metres a second: what it goes
+   *  at once, and how much of the way from there to `fastest` it builds up to.
+   *  Slow is a trot, medium comes to about 21, and fast is all it can do. */
+  speeds: {
+    slow: {ride: 5, builds: 0},
+    medium: {ride: 11, builds: 0.25},
+    fast: {ride: 15, builds: 1},
+  },
   /** How far over the stick has to be for it. */
   flatOut: 0.92,
   /** How often one that has stood long enough goes for a walk, not a graze. */
@@ -6931,6 +6940,11 @@ export const KART = {
    *  the wheels, how much it holds back with a foot off, and what there is to
    *  get spinning. 22 metres a second is 80 km/h. */
   engine: {force: 900, power: 12500, most: 23, idle: 45, inertia: 13},
+  /** How fast the engine will take it at each speed there is to pick, metres a
+   *  second; the fastest is all that it has. Beyond that it is held back this
+   *  hard, newtons, or picking a slower one on a hill would do nothing. */
+  speeds: {slow: 8, medium: 15, fast: 23},
+  holds: 500,
   air: 0.42,
   /** The most the brakes pull, and how much of that is at the front. */
   brake: {force: 2000, front: 0.48},
@@ -7385,6 +7399,15 @@ export const BEACON = {
 
 /** Swimming stirs the water too, but far less than skimming it does. */
 export const SWIM = {
+  /** The up button has them leap out of it: how high from where they float,
+   *  metres, somebody on foot and a horse. A metre of that is only getting
+   *  their feet to the top. They are out of it once they are `clear` above
+   *  where they float, and until then still swimming. */
+  jump: {foot: 2.5, horse: 2.4},
+  clear: 0.4,
+  /** The splash as they leave it and as they come down, as CANNON.power: much
+   *  less than jumping in, as they may do it again and again. */
+  splash: {out: 0.3, back: 0.45},
   /** The froth behind them, as a share of what skimming leaves; it opens out
    *  this much slower, as a share again; and slower than this, metres a second,
    *  there is none. */

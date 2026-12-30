@@ -208,6 +208,7 @@ src/
                      five quick taps on the word "Settings" bring out the switches
   ui/outfits.ts      the clothes to pick from on a horse
   ui/riding.ts       the button for getting on a horse or into the kart
+  ui/speed.ts        slow, medium or fast, while they are on or in one
   kart/physics.ts    how the go-kart goes: its tyres, weight, engine and brakes
   kart/kart.ts       what it runs into and over, what it looks like, driving it
   kart/marks.ts      the black lines it leaves on the road
@@ -446,6 +447,9 @@ never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
   it starts somewhere dry.
 - **It can be wedged**, on a steep bank mostly. When it has tried going forwards
   and back and got nowhere it is put where it last had room (`KART.trail`).
+- **There are three speeds to pick from** (`KART.speeds`), and it is remembered
+  which, apart from the horses' (`HORSES.speeds`). A slower one than it is doing
+  holds it back, so it is kept to downhill as well.
 - To try it out without waiting, in a dev build: `kinsale.kart.move(turn, go,
 false, 1 / 60, handbrake)` is one frame.
 
@@ -458,7 +462,7 @@ anyone who walks up, and can be ridden with nothing on their backs.
 - **A horse is one skinned mesh**, made in code like the person, and how it moves
   is worked out from its speed: `pose` in `horses/horse.ts`.
 - **Riding is still `flyCamera.ts` steering**, faster, with no flying: the up
-  button jumps. The horse is put under whoever is on it, not the other way round.
+  button jumps, out of the water too (`SWIM.jump`). The horse is put under whoever is on it, not the other way round.
 - **Up on one they have a helmet, and three outfits to pick from** (`OUTFIT`),
   until they set off; it all comes off when they get down. The clothes are in
   `person/attire.ts` and the hats in `person/hats.ts`. Hair is pressed flat under

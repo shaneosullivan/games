@@ -18,6 +18,7 @@ import {
   ROAD_GRAPH,
   SKID,
   SKIM,
+  SWIM,
   SWIMS,
   TREMOR,
   VIEW,
@@ -33,6 +34,7 @@ import {afloat, findRoute, longRoute} from "./route";
 import type {RoadGraph} from "./roadGraph";
 import type {Spot} from "./route";
 import type {StickInput} from "../../../shared/touchControls";
+import type {Speed} from "./speeds";
 
 /** A flight to a place that was tapped. */
 interface Swoop {
@@ -184,6 +186,8 @@ export class FlyCamera {
   };
   /** Told when they come down out of a dive, or go up off one knee. */
   onBang: (bang: Landing, leaving: boolean) => void = () => {};
+  /** Told when they jump out of the water, and when they are back in it. */
+  onSplash: (at: THREE.Vector3, power: number) => void = () => {};
   /** Told when they ask to go somewhere beyond the edge of the map, with where
    *  the way there goes through it. */
   onEdge: (at: THREE.Vector3) => void = () => {};
@@ -206,6 +210,8 @@ export class FlyCamera {
   /** Set while they are on a horse. It is still their feet that `doing` tells
    *  of, or they would be: the horse's are there instead. */
   riding = false;
+  /** How fast a horse is to go, as picked. */
+  gait: Speed = "fast";
   /** Set while they are at the wheel of something. */
   driven: Driven | null = null;
   /** Its handbrake is being pulled. */
@@ -313,6 +319,8 @@ export class FlyCamera {
   private legsGo = 0;
   /** Going over a wall: how fast up, and how quickly that goes. */
   private hop: {up: number; pull: number} | null = null;
+  /** That was up out of the water, and they are not down yet. */
+  private leapt = false;
   /** Sliding to a stop: which way, how fast still, how quickly that goes, and
    *  for how long it has. */
   private slide: {
@@ -755,9 +763,21 @@ export class FlyCamera {
       return;
     }
     if ((riding || gravity) && springs && this.grounded && !this.hop) {
-      if (doing.way === "foot") {
+      const swims = doing.way === "swim";
+      if (swims || doing.way === "foot") {
         const pull = HOP.gravity;
-        const high = riding ? HORSES.jump : CLIMB.jump;
+        const {jump} = SWIM;
+        const high = swims
+          ? riding
+            ? jump.horse
+            : jump.foot
+          : riding
+            ? HORSES.jump
+            : CLIMB.jump;
+        this.leapt = swims;
+        if (swims) {
+          this.splash(SWIM.splash.out);
+        }
         this.hop = {up: Math.sqrt(2 * pull * high), pull};
         this.slip = null;
       }
@@ -828,24 +848,28 @@ export class FlyCamera {
       doing.way === "foot" &&
       Math.hypot(this.stick.x, this.stick.y) > HORSES.flatOut;
     const {builds, loses} = riding ? HORSES : PERSON;
+    const gait = HORSES.speeds[this.gait];
+    const most = riding ? gait.builds : 1;
     // Held up by something, it has to begin again.
     const least = riding
-      ? 0.6 * THREE.MathUtils.lerp(HORSES.ride, HORSES.fastest, doing.pace)
+      ? 0.6 * THREE.MathUtils.lerp(gait.ride, HORSES.fastest, doing.pace)
       : PERSON.run * 0.8;
-    doing.pace = THREE.MathUtils.clamp(
-      doing.pace +
-        ((flatOut || pushed) && !stuck && really > least ** 2
-          ? dt / builds
-          : (-dt * loses) / builds),
-      0,
-      1,
-    );
+    // Towards what it can be, and not cut off there: a slower speed may have
+    // been picked at a gallop.
+    const pace =
+      (flatOut || pushed) && !stuck && really > least ** 2 ? most : 0;
+    doing.pace =
+      doing.pace < pace
+        ? Math.min(pace, doing.pace + dt / builds)
+        : Math.max(pace, doing.pace - (dt * loses) / builds);
     const speed = !this.standing
       ? Math.max(this.speed(), SKIM.speed * doing.skim)
-      : this.doing.way === "swim"
+      : // No quicker through the air than they swam, or to jump all the way
+        // across the harbour would be the way to go.
+        this.doing.way === "swim" || (this.leapt && !this.hero)
         ? PERSON.swim
         : riding
-          ? THREE.MathUtils.lerp(HORSES.ride, HORSES.fastest, doing.pace)
+          ? THREE.MathUtils.lerp(gait.ride, HORSES.fastest, doing.pace)
           : THREE.MathUtils.lerp(
               this.hero ? CLIMB.hero.across : PERSON.run,
               THREE.MathUtils.lerp(PERSON.sprint, PERSON.fastest, doing.pace),
@@ -1391,7 +1415,11 @@ export class FlyCamera {
       if (!this.standing) {
         this.touchDown(floor);
       } else if (water && !this.grounded && this.falling > CANNON.least) {
-        this.plunge(this.falling);
+        if (this.leapt && !this.hero) {
+          this.splash(SWIM.splash.back);
+        } else {
+          this.plunge(this.falling);
+        }
       } else if (this.gravity && !this.riding && this.falling > CLIMB.hard) {
         this.thud(this.falling, floor - FLY.eyeHeight);
       }
@@ -1402,6 +1430,7 @@ export class FlyCamera {
     }
     if (position.y <= floor && !climbing) {
       this.grounded = true;
+      this.leapt = false;
       this.falling = 0;
     }
     this.was.copy(position);
@@ -1423,7 +1452,7 @@ export class FlyCamera {
       ? "climb"
       : !this.standing || (position.y > floor + 1 && (!hop || this.hero))
         ? "air"
-        : water
+        : water && !(hop && position.y > floor + SWIM.clear)
           ? "swim"
           : "foot";
     if (dt > 0) {
@@ -1549,10 +1578,12 @@ export class FlyCamera {
       }
       feet = ground;
     }
+    // There is no dust to blow about at the bottom of the harbour.
+    const wet = feet <= PERSON.floats + 0.12;
     this.onBang(
       {
-        at: new THREE.Vector3(x, feet, z),
-        on: this.footing.underfoot(x, z, feet),
+        at: new THREE.Vector3(x, wet ? 0 : feet, z),
+        on: wet ? "water" : this.footing.underfoot(x, z, feet),
         power:
           LAUNCH.power *
           (1 + TREMOR.bang * (twice ? 1 : this.doing.tremor.power)),
@@ -1606,6 +1637,12 @@ export class FlyCamera {
       },
       false,
     );
+  }
+
+  /** Out of the water, or back into it. */
+  private splash(power: number): void {
+    const {x, z} = this.position;
+    this.onSplash(new THREE.Vector3(x, 0, z), power);
   }
 
   /** Into the water in a ball. */

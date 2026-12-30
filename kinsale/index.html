@@ -20,6 +20,12 @@
         overflow: hidden;
         background: #000;
       }
+      /* Or what is laid out in it is not cut off at its edges: the settings wait
+         off to one side when they are shut, and a tablet zooms the whole page
+         out to fit them in, with black round it. */
+      #app {
+        position: relative;
+      }
       /* Every touch belongs to the game. Without this a thumb sliding on the
          stick looks like somebody scrolling, and Chrome on a tablet takes
          the touch away from the stick a moment after it starts. */

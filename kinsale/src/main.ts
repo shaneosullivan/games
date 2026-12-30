@@ -13,6 +13,7 @@ import {
   CLOUDS,
   FIRST_LOOK,
   GULLS,
+  KART,
   OUTFIT,
   PERSON,
   QUALITY,
@@ -34,6 +35,7 @@ import {air, paintCover, quake} from "./render/air";
 import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {keepGravity, keptGravity} from "./core/gravity";
+import {keepSpeeds, keptSpeeds} from "./core/speeds";
 import {Kit, keepLook, keptLook} from "./person/look";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
@@ -61,6 +63,7 @@ import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
 import {Kart} from "./kart/kart";
 import {buildRiding} from "./ui/riding";
+import {buildSpeed} from "./ui/speed";
 import {buildOutfits} from "./ui/outfits";
 import {Portraits} from "./ui/portraits";
 import {sayTrouble} from "./ui/trouble";
@@ -711,6 +714,13 @@ async function build(
       sound.snort();
     }
   });
+  // The horse and the kart are each left at whatever was last picked for them.
+  const speeds = keptSpeeds();
+  const speedPicker = buildSpeed(app, speed => {
+    speeds[flyer.driven ? "kart" : "horse"] = speed;
+    keepSpeeds(speeds);
+    setSpeeds();
+  });
   /** What they have on to ride in, and whether there is still time to pick
    *  something else, which is until they set off. */
   let kit: Kit = "helmet";
@@ -783,6 +793,11 @@ async function build(
     barrier.bounds,
   );
   scene.add(kart.group);
+  const setSpeeds = (): void => {
+    flyer.gait = speeds.horse;
+    kart.body.top = KART.speeds[speeds.kart];
+  };
+  setSpeeds();
   kart.onBump = hard => sound.bump(hard);
   const previews = new Previews(renderer, hud);
   goTry = what => {
@@ -809,6 +824,10 @@ async function build(
       // Then there is no kart, and everything else is as it was.
     });
   flyer.onEdge = at => barrier.strike(at, camera.position);
+  flyer.onSplash = (at, power) => {
+    spray.cannonball(at, power);
+    sound.splash(power);
+  };
   flyer.onBang = (bang, leaving) => {
     rush.burst(bang, leaving);
     herd.scare(bang);
@@ -955,6 +974,15 @@ async function build(
               : herd.near
                 ? "up"
                 : null,
+    );
+    speedPicker.show(
+      flyer.dressing
+        ? null
+        : flyer.driven
+          ? speeds.kart
+          : flyer.riding
+            ? speeds.horse
+            : null,
     );
     dressToRide();
     person.update(
