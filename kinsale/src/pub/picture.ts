@@ -1,7 +1,7 @@
 import {PUB} from "../config";
 import {t} from "../core/words";
 import {dayOf} from "../racing/times";
-import {type Brand, MARKS, NAMES, type Score, verdictOf} from "./stout";
+import {type Brand, MARKS, NAMES, type Score, shown, verdictOf} from "./stout";
 
 // The picture of a pint to send to somebody, with what it was worth. Drawn here
 // and not taken of the screen, as the one of a time round a track is
@@ -156,21 +156,23 @@ export function drawPint(
   if (best) {
     say(`⭐ ${t("Your best yet!")}`, right, 752, "700 36px", "#ffd23a");
   }
-  marks.forEach(({id, got, out}, k) => {
+  marks.forEach((mark, k) => {
+    const {id, got} = mark;
+    const {words, part} = shown(mark);
     const y = 966 + k * 45;
     say(t(MARKS[id]), 90, y, "600 32px", "#fff6e2", "left", 520);
     c.fillStyle = "rgba(255,255,255,0.18)";
     c.beginPath();
     c.roundRect(640, y - 20, 220, 18, 9);
     c.fill();
-    const part = got / out;
     if (part > 0) {
-      c.fillStyle = part > 0.8 ? "#4cc274" : part > 0.4 ? "#ffc13a" : "#ff6a5c";
+      const good = got < 0 ? 0 : part;
+      c.fillStyle = good > 0.8 ? "#4cc274" : good > 0.4 ? "#ffc13a" : "#ff6a5c";
       c.beginPath();
       c.roundRect(640, y - 20, Math.max(18, 220 * part), 18, 9);
       c.fill();
     }
-    say(`${got}/${out}`, WIDE - 90, y, "700 32px", "#fff6e2", "right");
+    say(words, WIDE - 90, y, "700 32px", "#fff6e2", "right");
   });
   say(dayOf(Date.now()), WIDE / 2, TALL - 56, "600 28px", "#d9b98c");
   return new Promise((done, fail) =>

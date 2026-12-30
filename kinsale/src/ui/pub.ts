@@ -1,7 +1,14 @@
 import {Joystick} from "../../../shared/touchControls";
 import {tapAnyway} from "../../../shared/tapAnyway";
 import {t} from "../core/words";
-import {type Brand, MARKS, NAMES, type Score, verdictOf} from "../pub/stout";
+import {
+  type Brand,
+  MARKS,
+  NAMES,
+  type Score,
+  shown,
+  verdictOf,
+} from "../pub/stout";
 import {share} from "./sharing";
 
 // Sam's Bar, on the glass: the button to go in, and inside, the stick, the two
@@ -470,17 +477,19 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
           : `${t("Your best")}: ${best.toFixed(1)}`,
       );
       const list = make("ul", "", page);
-      for (const {id, got, out, why} of marks) {
+      for (const mark of marks) {
+        const {id, got, why} = mark;
+        const {words, part} = shown(mark);
+        const good = got < 0 ? 0 : part;
         const row = make("li", "", list);
         make("span", "", row, t(MARKS[id]));
         const line = make("u", "", row);
-        const part = got / out;
         line.style.setProperty("--done", part.toFixed(2));
         line.style.setProperty(
           "--how",
-          part > 0.8 ? "#2f8f4e" : part > 0.4 ? "#e0a021" : "#c8362b",
+          good > 0.8 ? "#2f8f4e" : good > 0.4 ? "#e0a021" : "#c8362b",
         );
-        make("b", "", row, `${got}/${out}`);
+        make("b", "", row, words);
         if (why) {
           make("small", "", row, t(why));
         }
