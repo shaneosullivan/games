@@ -23,17 +23,17 @@ const way = new THREE.Vector3();
 const out = new THREE.Vector3();
 const twist = new THREE.Quaternion();
 
-/** Where the arm comes into each of the hands. */
+/** The joint of the wrist in each of the hands. */
 const WRIST = {
-  tap: [0.0325, -0.0205, 0.143],
-  glass: [0.0555, -0.062, 0.143],
+  tap: [0.0235, 0.003, 0.1165],
+  glass: [0.048, -0.0326, 0.0983],
 } as const;
 
 /** The hand on the tap as the model has it (models/barman.py): where its
  *  knuckles are, how far under them the middle of the handle is, and how far
- *  the fingers are bent to lie along that: with the tap shut, as they are
- *  modelled, and with it open, degrees. */
-const CAP = {x: 0.027, z: 0.017, under: 0.021, shut: 80, made: 52, open: 24};
+ *  the fingers are bent to lie along that: with the tap shut, half way, and
+ *  with it open, which is how they are modelled, degrees. */
+const CAP = {x: 0.027, z: 0.017, under: 0.0235, shut: 80, half: 52, open: 24};
 /** Palm down, and the fingers away from whoever it is. */
 const PALM = new THREE.Quaternion().setFromRotationMatrix(
   new THREE.Matrix4().makeBasis(
@@ -72,7 +72,6 @@ export class Barman {
         this.paints.set(m.name, m);
         o.receiveShadow = o.castShadow = true;
         o.frustumCulled = false;
-        o.frustumCulled = false;
       }
     });
     const part = (name: string, turned: boolean): THREE.Object3D => {
@@ -110,8 +109,13 @@ export class Barman {
 
   /** In the colours of whoever they are. */
   show({skin, cloth}: Wear): void {
-    this.paints.get("hand")?.color.copy(skin);
-    this.paints.get("nail")?.color.copy(skin).lerp(PINK, 0.35);
+    // The lights over the bar are bright, and wash out how a hand is shaped.
+    this.paints.get("hand")?.color.copy(skin).multiplyScalar(0.8);
+    this.paints
+      .get("nail")
+      ?.color.copy(skin)
+      .lerp(PINK, 0.35)
+      .multiplyScalar(0.84);
     this.paints.get("shirt")?.color.copy(cloth).multiplyScalar(0.7);
   }
 
@@ -145,8 +149,9 @@ export class Barman {
     const bent = THREE.MathUtils.lerp(CAP.shut, CAP.open, pull);
     for (const {morphTargetInfluences: ends} of this.knuckles) {
       if (ends) {
-        ends[0] = Math.max(0, (bent - CAP.made) / (CAP.shut - CAP.made));
-        ends[1] = Math.max(0, (CAP.made - bent) / (CAP.made - CAP.open));
+        const past = bent - CAP.half;
+        ends[1] = Math.max(0, past / (CAP.shut - CAP.half));
+        ends[0] = 1 - Math.max(ends[1], -past / (CAP.half - CAP.open));
       }
     }
     const f = THREE.MathUtils.degToRad(bent);

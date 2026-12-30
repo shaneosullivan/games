@@ -234,6 +234,9 @@ src/
   pub/pint.ts        a glass of it to look at
   pub/spill.ts       what misses the glass: drops, puddles and drips
   pub/drink.ts       the whole screen as a glass, to tip up and drink
+  pub/joe.ts         the pint on the bar that is kept for Joe
+  pub/picture.ts     the picture of a pint and its score, for sharing
+  ui/sharing.ts      copies a picture, or shows it to be held down
   pub/pubSound.ts    pouring, splashing and swallowing
   ui/pub.ts          Go In, Pour a Pint, the two sliders and the score
   ui/karting.ts      Drive, Race or Time Trial; the line across the top; times
@@ -565,8 +568,10 @@ the town is neither drawn nor moved on. All the numbers are `PUB` in
 - **The marks** are `PUB.marks`, and each that is lost says why.
 - **It swings** when the glass is moved (`Slosh`), and goes over the lip if that
   is quick and it is nearly full. A head on it stills it.
-- **The arms** are `models/barman.py`. The hand on the tap has a shape for each
-  end of the pull, so that the knuckles bend and the wrist hardly does.
+- **The arms** are `models/barman.py`, and the hands are `models/hand.py`: bones
+  as long as measured ones (Buryanov and Kotiuk, 2010), closed on what is held
+  one joint at a time, with the flesh over them. The hand on the tap has a shape
+  for half way and for shut, so that the knuckles bend and the wrist hardly does.
 - **Drinking** goes by how the device is held. Without that, or if they say no,
   it is tipped by dragging, or with the arrow keys.
 

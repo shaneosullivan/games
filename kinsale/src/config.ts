@@ -12520,6 +12520,8 @@ export const PUB = {
   fov: 62,
   /** Never less across than this, degrees: a phone is held upright. */
   across: 47,
+  /** The middle of the mat that Joe's pint is on. */
+  joe: [0.62, -1.04] as const,
   walk: {
     speed: 2.1,
     eye: 1.62,
@@ -12555,12 +12557,12 @@ export const PUB = {
       [0.5, -1],
     ] as const,
     upper: 0.285,
-    fore: 0.262,
+    fore: 0.27,
     /** The end of the spout, the hinge of the handle and how far up it the
      *  hand is. */
     spout: 0.232,
     hinge: [0.325, -0.085] as const,
-    grip: 0.17,
+    grip: 0.199,
     /** How far round to the right of the handle that hand is, radians, with the
      *  tap shut and with it open. */
     turns: [0.7, 0.12] as const,

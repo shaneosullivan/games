@@ -191,6 +191,32 @@ export interface Score {
   total: number;
 }
 
+export const NAMES: Record<Brand, string> = {
+  murphys: "Murphy's",
+  guinness: "Guinness",
+};
+
+export const MARKS: Record<Mark["id"], string> = {
+  tilt: "Glass held at 45°",
+  first: "First pour to 80%",
+  settle: "Let it settle",
+  full: "Filled to the top",
+  head: "Depth of the head",
+  even: "Smooth, even head",
+  spill: "Nothing spilt",
+};
+
+const VERDICTS: ReadonlyArray<readonly [number, string]> = [
+  [9.5, "The perfect pint!"],
+  [8, "A grand pint!"],
+  [6, "Not a bad pint at all"],
+  [4, "It will do"],
+  [0, "Have another go at that"],
+];
+
+export const verdictOf = (total: number): string =>
+  VERDICTS.find(([least]) => total >= least)?.[1] ?? "";
+
 type Band = readonly [number, number, number, number];
 const band = (v: number, [a, b, c, d]: Band): number =>
   v < b ? clamp((v - a) / (b - a)) : clamp((d - v) / (d - c));

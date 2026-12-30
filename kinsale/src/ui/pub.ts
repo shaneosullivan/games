@@ -1,7 +1,8 @@
 import {Joystick} from "../../../shared/touchControls";
 import {tapAnyway} from "../../../shared/tapAnyway";
 import {t} from "../core/words";
-import type {Brand, Mark, Score} from "../pub/stout";
+import {type Brand, MARKS, NAMES, type Score, verdictOf} from "../pub/stout";
+import {share} from "./sharing";
 
 // Sam's Bar, on the glass: the button to go in, and inside, the stick, the two
 // things to slide while a pint is being pulled, what it was worth, and what
@@ -105,6 +106,12 @@ const CSS = `
   padding: 0 14px; border-radius: 999px; font-size: 19px;
   background: #6b4a30; }
 .k-pub-card footer button.first { background: #e2552f; flex-basis: 100%; }
+.k-pub-card footer button.share { background: #2a9d4a; }
+.k-pub-card .k-pub-told { margin: 0 0 10px; font-size: 17px; color: #1c7a38; }
+.k-pub-card .k-pub-told:empty { display: none; }
+.k-pub-card img { display: block; margin: 8px auto; max-width: 100%;
+  max-height: 46vh; border-radius: 12px; -webkit-touch-callout: default;
+  -webkit-user-select: auto; user-select: auto; touch-action: auto; }
 .k-pub button:active { filter: brightness(0.87); }
 .k-pub-curtain { position: absolute; inset: 0; background: #0c0705;
   opacity: 0; transition: opacity 260ms; }
@@ -130,24 +137,6 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
   .k-pub-ask, .k-pub-card > div { animation: none; } }
 `;
-
-const MARKS: Record<Mark["id"], string> = {
-  tilt: "Glass held at 45°",
-  first: "First pour to 80%",
-  settle: "Let it settle",
-  full: "Filled to the top",
-  head: "Depth of the head",
-  even: "Smooth, even head",
-  spill: "Nothing spilt",
-};
-
-const VERDICTS: ReadonlyArray<readonly [number, string]> = [
-  [9.5, "The perfect pint!"],
-  [8, "A grand pint!"],
-  [6, "Not a bad pint at all"],
-  [4, "It will do"],
-  [0, "Have another go at that"],
-];
 
 const GLASS = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 5h18l-3 30H14zM12 12h16"/></svg>`;
 const TAP = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4v13M15 4h10M8 17h20q5 0 5 6v4M8 12v11M33 32v4"/></svg>`;
@@ -311,13 +300,8 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
   const brands = make("div", "k-pub-brands", pulling);
   brands.setAttribute("role", "radiogroup");
   brands.setAttribute("aria-label", t("Which stout"));
-  const kinds = (
-    [
-      ["murphys", "Murphy's"],
-      ["guinness", "Guinness"],
-    ] as const
-  ).map(([id, name]) => {
-    const one = button("", name, brands, () => does.brand(id));
+  const kinds = (Object.keys(NAMES) as Array<Brand>).map(id => {
+    const one = button("", NAMES[id], brands, () => does.brand(id));
     one.setAttribute("role", "radio");
     return {id, one};
   });
@@ -471,10 +455,10 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
       }
       return way("arrowleft", "arrowright");
     },
-    score({marks, total}: Score, best: number): void {
+    /** What it was worth, the most one has been, and a picture of it all. */
+    score({marks, total}: Score, best: number, picture: Promise<Blob>): void {
       page.replaceChildren();
-      const verdict = VERDICTS.find(([least]) => total >= least);
-      make("h2", "", page, t(verdict ? verdict[1] : ""));
+      make("h2", "", page, t(verdictOf(total)));
       const sum = make("div", "k-pub-total", page, total.toFixed(1));
       make("small", "", sum, " / 10");
       make(
@@ -490,11 +474,11 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
         const row = make("li", "", list);
         make("span", "", row, t(MARKS[id]));
         const line = make("u", "", row);
-        const share = got / out;
-        line.style.setProperty("--done", share.toFixed(2));
+        const part = got / out;
+        line.style.setProperty("--done", part.toFixed(2));
         line.style.setProperty(
           "--how",
-          share > 0.8 ? "#2f8f4e" : share > 0.4 ? "#e0a021" : "#c8362b",
+          part > 0.8 ? "#2f8f4e" : part > 0.4 ? "#e0a021" : "#c8362b",
         );
         make("b", "", row, `${got}/${out}`);
         if (why) {
@@ -511,8 +495,13 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
           ),
         );
       }
+      const told = make("p", "k-pub-told", page);
+      told.setAttribute("role", "status");
       const foot = make("footer", "", page);
       button("first", `🍺 ${t("Drink it")}`, foot, () => does.drink());
+      button("share", t("Share"), foot, () => {
+        void share(picture, told, list);
+      });
       button("", t("Pour another"), foot, () => does.again());
       button("", t("Back to the bar"), foot, () => does.back());
       card.hidden = false;

@@ -11,6 +11,7 @@ import {
   type Ride,
 } from "../racing/kartRace";
 import {drawTimes} from "../racing/picture";
+import {share} from "./sharing";
 import {clockOf, dayOf} from "../racing/times";
 
 // Racing the go-kart, on the glass: the three cards that come up on getting in,
@@ -446,7 +447,7 @@ export function buildKarting(
     // tap, and by the time it had been drawn that would be over.
     const picture = drawTimes(track, time, all, kept, car?.name);
     button("share", t("Share"), foot, () => {
-      void share(picture, told);
+      void share(picture, told, rows);
     });
     button("again", t("Try again"), foot, () =>
       behind(() => does.again("trial")),
@@ -577,29 +578,4 @@ export function spread(
   const under = Math.min(0, at[order[0]]);
   const over = Math.max(0, at[order[order.length - 1]] - wide);
   return at.map(x => x - under - over);
-}
-
-/** Puts the picture where it can be pasted from, or failing that where it can be
- *  held down and saved. */
-async function share(picture: Promise<Blob>, told: HTMLElement): Promise<void> {
-  try {
-    // The promise and not the picture: Safari wants to be asked at once.
-    await navigator.clipboard.write([
-      new ClipboardItem({"image/png": picture}),
-    ]);
-    told.textContent = t("Picture copied! Now paste it anywhere to share it.");
-  } catch {
-    try {
-      const shot = document.createElement("img");
-      shot.src = URL.createObjectURL(await picture);
-      shot.alt = "";
-      told.parentElement?.querySelector("img")?.remove();
-      told.before(shot);
-      // The same times are in the picture, and there is no room for both.
-      told.parentElement?.querySelector("ol")?.setAttribute("hidden", "");
-      told.textContent = t("Hold your finger on the picture to copy it.");
-    } catch {
-      told.textContent = t("The picture could not be made.");
-    }
-  }
 }

@@ -6,6 +6,8 @@ import type {Picture} from "../render/picture";
 import {type PubGlass, buildPub} from "../ui/pub";
 import {Barman} from "./barman";
 import {Drinking, Tilt} from "./drink";
+import {pintForJoe} from "./joe";
+import {drawPint} from "./picture";
 import {Pint} from "./pint";
 import {PubSound} from "./pubSound";
 import {type Room, buildRoom} from "./room";
@@ -160,7 +162,7 @@ export class Pub {
       this.pints.set(brand, {pint, levels: new Levels(brand)});
     }
     hands.add(barman.arms, this.stream);
-    scene.add(rig, spill.group);
+    scene.add(rig, spill.group, pintForJoe());
 
     // Daylight from the windows, and lamps.
     const day = new THREE.DirectionalLight(0xdfeaff, 1.5);
@@ -748,7 +750,15 @@ export class Pub {
       // Not allowed to keep anything: then every one is the best yet.
     }
     this.noises.clink();
-    this.glass.score(score, best);
+    // Drawn now, and not when it is asked for: a browser only lets a picture be
+    // copied in the moment of a tap.
+    const {full, head: froth, coarse} = stout;
+    const picture = drawPint(
+      {brand: this.brand, full, head: froth, coarse},
+      score,
+      score.total >= best,
+    );
+    this.glass.score(score, best, picture);
   }
 
   private sup(dt: number): void {
