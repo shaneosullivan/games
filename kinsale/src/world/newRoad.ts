@@ -422,6 +422,43 @@ function drawShop(b: MeshBuilder, lie: Lie, show: Show): void {
   slab(b, next, 24.4, 0, 28, 2.7, 0.05, new Paint(K.dark, LAYER.corrugated));
   slab(b, next, 20.6, 0, 22.6, 2.3, 0.05, plain(0x3b4046));
 
+  // The end towards the town, and the back. The lane from Barrack Hill comes
+  // in here, a floor and more under the shop: block walls down there with the
+  // doors that the lorries come to, and the panels over them.
+  const {end, rows, doors, seams} = S.rear;
+  const block0 = new Paint(K.stone, LAYER.stone);
+  const shutter = new Paint(K.steel, LAYER.corrugated);
+  for (const [face, from, to] of [
+    [f.face("right", wide), 0.05, back[1]],
+    [f.face("back", back[1]), E.panels, wide],
+  ] as const) {
+    slab(b, face, from, low, to, end, 0.06, block0);
+    slab(b, face, from, end, to, end + 0.22, 0.14, dark);
+    for (let c = from + seams; c < to - 1; c += seams) {
+      slab(b, face, c - 0.04, end + 0.22, c + 0.04, T.red - 0.4, 0.03, dark);
+    }
+    for (let c = from + seams / 2; c < to - 2; c += seams) {
+      pane(face, c - 1.3, c + 1.3, rows[0], rows[1], 3, 1);
+    }
+  }
+  const quay = f.face("right", wide + 0.06);
+  for (const [c, across, tall] of doors) {
+    const at = quay.at(c, 0, 1.6);
+    const y = lie(at.x, at.z) - foot;
+    const half = across / 2;
+    slab(
+      b,
+      quay,
+      c - half - 0.2,
+      y - 0.6,
+      c + half + 0.2,
+      y + tall + 0.2,
+      0.05,
+      dark,
+    );
+    slab(b, quay, c - half, y - 0.6, c + half, y + tall, 0.09, shutter);
+  }
+
   // Rows of panels for the sun, on the roof.
   const sun = plain(0x232c3d);
   for (const [u0, u1, d0, d1] of [

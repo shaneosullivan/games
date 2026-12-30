@@ -620,6 +620,9 @@ export const BUILD = {
   /** How much of its bounding rectangle an outline must fill to get a plain
    *  ridged roof. Below this it is an L or a T. */
   gableFill: 0.76,
+  /** One roof that would hang out over this much that is not house, square
+   *  metres, is cut to the shape of the walls instead. */
+  hangs: 20,
   /** Half-width past which a building is flat-roofed: sheds, supermarkets. */
   flatBeyond: 12.5,
   /** Width of one house in a painted terrace, metres. */
@@ -656,6 +659,59 @@ export const TERRACE = {
   floor: 2.8,
   /** No house stands lower than this over the tide. */
   least: 1.7,
+};
+
+/** Places where the level ground round what is up the hill and the level ground
+ *  round what is down it nearly meet, with a cliff or a row of peaks between.
+ *  There the ground is let hang from the one to the other: see `hangGround` in
+ *  world/grading.ts. What is within `clear` metres of a house stays as it is.
+ *  `through` is a spot in a building that goes down to the ground at its back,
+ *  however low that is, and has none banked up to its floor. */
+export const HANGS = {
+  clear: 2.5,
+  passes: 400,
+  places: [
+    {
+      // Under the Bowling Green, down to the backs of Lower O'Connell Street.
+      ring: [
+        [92, 325],
+        [118.5, 382],
+        [110, 388],
+        [113, 398],
+        [119, 407],
+        [126, 420],
+        [138, 414],
+        [128, 402],
+        [124, 396],
+        [134, 388],
+        [130, 372],
+        [118, 356],
+        [106, 330],
+      ],
+      through: null,
+    },
+    {
+      // Behind SuperValu, which is a floor and more taller there.
+      ring: [
+        [30, -202],
+        [48, -203],
+        [66, -205],
+        [80, -215],
+        [100, -228],
+        [114, -236],
+        [114, -276],
+        [102, -282],
+        [80, -262],
+        [66, -242],
+        [50, -234],
+        [38, -238],
+      ],
+      through: [80, -262],
+    },
+  ] as ReadonlyArray<{
+    ring: ReadonlyArray<readonly [number, number]>;
+    through: readonly [number, number] | null;
+  }>,
 };
 
 /** The brick lane off Saint John's Hill: down the middle of it, x, z and the
@@ -2117,6 +2173,81 @@ export const BENCH = {
   hips: 0.075,
   /** As for CUDDLE.camera: from in front and to one side. */
   camera: {round: 2.3, pitch: -0.2, near: 0.75, lasts: 2.5},
+};
+
+/** The two dogs at Robin Rise: horses/dogs.ts. */
+export const DOGS = {
+  /** Where they start, metres; next to a real one how big; how fast they walk
+   *  and run, metres a second; and how far they go in a stride of each. */
+  all: [
+    {
+      name: "Monty",
+      breed: "curly",
+      at: [-302, -2568.5],
+      size: 1.3,
+      walks: 1.1,
+      runs: 5.2,
+      stride: 0.52,
+      bounds: 1.15,
+    },
+    {
+      name: "Harry",
+      breed: "yorkie",
+      at: [-289, -2567],
+      size: 1.08,
+      walks: 0.95,
+      runs: 4.6,
+      stride: 0.4,
+      bounds: 0.85,
+    },
+  ] as const,
+  /** How far over its feet the name of one is, for its size, metres; and how
+   *  near somebody has to be to see it. */
+  tag: {high: 0.78, near: 5},
+  /** They are there for whoever is within `seenFrom` of the yard. */
+  middle: [-293, -2566] as const,
+  seenFrom: 110,
+  /** The yard, the drive and the grass beside it: where they potter off to. */
+  haunts: [
+    [-306, -2571],
+    [-303, -2568.5],
+    [-299, -2567.5],
+    [-305, -2576],
+    [-289.5, -2570.5],
+    [-287.5, -2579],
+    [-289, -2564],
+    [-284, -2560.5],
+    [-279, -2557],
+    [-282, -2552],
+    [-288, -2555],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** How long they stay in one place, seconds; and how often it is a chase. */
+  rests: [2, 7] as const,
+  chases: 0.22,
+  /** Whoever stops this near is run up to, metres, and sat down in front of
+   *  that near; until they are this far off again. */
+  meets: 9,
+  sits: 1.35,
+  leaves: 12,
+  /** Seconds from one bark to the next, sat there. */
+  barks: [5, 14] as const,
+  /** How far they keep from each other and from people, and from the middle of
+   *  a car, metres. */
+  apart: 0.75,
+  car: 1.75,
+  /** The most of a frame that is spent finding a way, milliseconds. */
+  slice: 1.5,
+  /** As CAT.coat. */
+  fur: {cut: 0.45, thick: 9, bare: 45},
+  /** Sat down: how far their middle drops and goes back, as shares of how high
+   *  it is; how far their front is up, radians; and how each leg folds. */
+  sit: {
+    drop: 0.29,
+    back: 0.06,
+    pitch: 0.62,
+    hind: [-0.75, 1.25] as const,
+    fore: [0.62, 0] as const,
+  },
 };
 
 /** Biscuit, the ginger cat at the stables: horses/cat.ts. How he looks is in
@@ -5563,9 +5694,10 @@ export const NEW_ROAD = {
     left: [-9.9, 3.9],
     right: [-82.4, -1],
     /** How high its floor is over the car park, and how far down its walls
-     *  go: the road falls away along it. */
+     *  go: the road falls away along it, and the lane at the back is a good
+     *  ten metres under it. */
     floor: 0.14,
-    deep: 6,
+    deep: 15,
     /** The red part is this much in front of the rest. */
     proud: 0.18,
     /** How far along that wall each part of it ends: the white corner, plain
@@ -5588,6 +5720,19 @@ export const NEW_ROAD = {
       size: 0.22,
     },
     canopy: {from: 5.8, to: 20, out: 3, low: 2.85, high: 3.95},
+    /** The end and the back: how high the block wall under it all comes, the
+     *  window strips' foot and top, how far apart the seams of the panels are;
+     *  and the doors for lorries, by how far from the road, how wide and how
+     *  high. */
+    rear: {
+      end: -0.4,
+      rows: [3.6, 4.8],
+      seams: 6,
+      doors: [
+        [33.1, 3.6, 3.7],
+        [28.6, 3.6, 3.7],
+      ] as ReadonlyArray<readonly [number, number, number]>,
+    },
   },
   totem: {at: [41.6, 7.4] as const, wide: 1.25, deep: 0.3, tall: 5.2},
   /** Lamps by the road, then those in the car park, some with two heads. */
@@ -8128,6 +8273,19 @@ export const GARDEN_SWING = {
   rope: 0xd8c9a4,
 };
 
+/** The name on a wall at the way in to Eltin's Wood: world/estateSign.ts. Where
+ *  it is and which way it faces, as a yaw; how big it is, metres. */
+export const ELTINS_WOOD = {
+  name: "Eltin’s Wood",
+  at: [-717.4, 463.5] as const,
+  faces: 1.1,
+  wide: 2.5,
+  deep: 0.4,
+  tall: 1.25,
+  slab: "#efe9da",
+  ink: "#1d4a2e",
+};
+
 /** Robin Rise: see world/robinRise.ts. Off its owners' photographs, and the
  *  satellite picture for where things stand. In the house's own metres `u`
  *  is west of its middle and `d` south of it. */
@@ -10109,6 +10267,10 @@ export const CLIMB = {
     across: 15,
     slows: 9,
     bang: 1.25,
+    /** Sent to a place with a double tap it goes as high as that, or this share
+     *  of how far off it is if that is more, but no higher than `most`; and
+     *  always this far over where it comes down, metres. */
+    aimed: {rises: 0.22, most: 190, over: 14},
   },
   /** A roof steeper than this is slid down when the stick is let go of; and run
    *  up, along or down when it is not. It is felt for this far either side.
@@ -10292,6 +10454,8 @@ export const LAUNCH = {
    *  stay on their knee for this much of it. */
   within: 0.9,
   waits: 0.35,
+  /** A double tap on a place has this long, as it takes two of them. */
+  taps: 2.5,
   /** Metres a second straight up at first, and how quickly that is lost. */
   speed: 75,
   fades: 1.25,

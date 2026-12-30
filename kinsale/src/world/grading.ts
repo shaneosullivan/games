@@ -2,6 +2,7 @@ import {
   BRICK_LANE,
   EASTERN_KERB,
   EASTERN_ROAD,
+  HANGS,
   ROADS,
   SETTLE,
   SHORE,
@@ -374,6 +375,71 @@ export function settleUnder(
       const out = heightAt(g, x, z) - y;
       if (out > 0) {
         nudge(g, x, z, -out);
+      }
+    }
+  }
+}
+
+/** Lets the ground hang between what is up the hill and what is down it: see
+ *  HANGS. `road` is every post that a road is laid by, and `smooth` how high
+ *  each road is: a house beside one may have lifted the edge of it. */
+export function hangGround(map: MapData, road: Uint8Array, smooth: Grid): void {
+  const {ground: g, buildings} = map;
+  const rings = Array.from({length: buildings.count}, (_, i) => {
+    const at = buildings.starts[i] * 2;
+    return buildings.coords.subarray(at, at + buildings.counts[i] * 2);
+  });
+  for (const {ring, through} of HANGS.places) {
+    const edge = ring.flat();
+    const near = rings.filter(
+      c => ringDistance(edge, c[0], c[1]) < 60 && c.length > 4,
+    );
+    const over = near.filter(
+      c => through && ringDistance(c, through[0], through[1]) === 0,
+    );
+    const loose: Array<number> = [];
+    const under = new Set<number>();
+    for (let k = 0; k < g.h.length; k++) {
+      const x = g.x0 + (k % g.width) * g.cell;
+      const z = g.z0 + Math.floor(k / g.width) * g.cell;
+      if (over.some(c => ringDistance(c, x, z) === 0)) {
+        under.add(k);
+      } else if (
+        ringDistance(edge, x, z) === 0 &&
+        !near.some(
+          c => !over.includes(c) && ringDistance(c, x, z) < HANGS.clear,
+        )
+      ) {
+        if (road[k]) {
+          g.h[k] = smooth.h[k];
+        } else {
+          loose.push(k);
+        }
+      }
+    }
+    /** From those round it, but for any that are under the building. */
+    const settle = (k: number): void => {
+      let sum = 0;
+      let n = 0;
+      for (const q of [k - 1, k + 1, k - g.width, k + g.width]) {
+        if (!under.has(q)) {
+          sum += g.h[q];
+          n++;
+        }
+      }
+      if (n > 0) {
+        g.h[k] = sum / n;
+      }
+    };
+    for (let pass = 0; pass < HANGS.passes; pass++) {
+      loose.forEach(settle);
+    }
+    // And just inside its walls, or the ground would climb them.
+    for (const k of under) {
+      const x = g.x0 + (k % g.width) * g.cell;
+      const z = g.z0 + Math.floor(k / g.width) * g.cell;
+      if (ringDistance(edge, x, z) === 0) {
+        settle(k);
       }
     }
   }

@@ -475,7 +475,8 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   Where something juts out over them they go out round the edge of it
   (`CLIMB.round`), if that is not too far.
 - **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel for four
-  seconds (`LAUNCH.charge`) and then up. It ends on one knee.
+  seconds (`LAUNCH.charge`) and then up. It ends on one knee. **Or a double tap
+  on a place, in place of up**, and they come down there (`leapTo()`).
 - **The top of a garden wall is walked along** (`HOP.top`, `lowWalls.topAt()`) by
   whoever comes down on it.
 - **Whoever stands by a bench for two seconds sits down on it** (`BENCH`), until they
@@ -620,8 +621,18 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   of `lowWalls`, or people indoors would jump at them. A door is pushed by whoever
   walks at it and swings on a spring: `SwingDoors` in `world/stables.ts`.
 
+## The dogs at Robin Rise
+
+`horses/dogs.ts` is what the two of them do, and `horses/dogShape.ts` is them: a
+curly golden one and a Yorkshire terrier, off their owners' photographs. They are
+not models but round lumps run together, with strips of drawn hair laid on, made
+when somebody first comes near. Where they go is `DOGS.haunts`.
+
 ## What would make it better
 
+- **Two shelves too close together** make a cliff, or a row of peaks, as every
+  house has level ground banked up round it. Where that shows, the place goes in
+  `HANGS`, and the ground hangs from the one to the other.
 - **Finer ground.** The elevation data is about 30 m, with the quays and the
   streets behind them set by hand (`KNOWN_LEVELS` in `build-map.mjs`). Ireland's open LiDAR
   (GSI / OPW, 2 m, CC BY 4.0) would give the real streets their real slopes;

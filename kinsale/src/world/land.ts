@@ -7,6 +7,7 @@ import {levelNewRoad} from "./newRoadPlan";
 import {
   dryUnder,
   gradeRoads,
+  hangGround,
   levelBrickLane,
   levelDisc,
   levelDrive,
@@ -66,6 +67,7 @@ export function layLand(map: MapData): Land {
   bankField(map, field, besideRoads(map));
   // After the pavements, which would lift the ground between it and the hill.
   levelBrickLane(map, roads);
+  hangGround(map, besideRoads(map), roads);
   return {roads, pieces: shore.pieces, field};
 }
 

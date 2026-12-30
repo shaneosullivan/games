@@ -62,7 +62,7 @@ const turnTo = (from: number, to: number): number =>
 
 /** The back of a hair is lit as its front is, and light gets in among them, so
  *  no part of him is as dark underneath as something solid would be. */
-const COAT: Dressing = {
+export const COAT: Dressing = {
   bend: `normal = normalize(mix(
     normal * faceDirection,
     (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz,

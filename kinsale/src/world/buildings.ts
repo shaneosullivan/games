@@ -1138,6 +1138,46 @@ function wingsOf(
   return wings.length > 0 && missed < total * 0.2 ? {wings, rest} : null;
 }
 
+/** What there is of an outline on one side of a line through `f` along its
+ *  length: `side` is 1 or -1. */
+function halfOf(ring: Array<P>, f: Box, side: number): Array<P> {
+  const off = (p: P): number =>
+    ((p.z - f.cz) * f.ux - (p.x - f.cx) * f.uz) * side;
+  const out: Array<P> = [];
+  ring.forEach((p, k) => {
+    const q = ring[(k + 1) % ring.length];
+    const [a, b] = [off(p), off(q)];
+    if (a >= 0) {
+      out.push(p);
+    }
+    if (a * b < 0) {
+      const t = a / (a - b);
+      out.push({x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t});
+    }
+  });
+  return out;
+}
+
+/** From where to where along its ridge a roof goes that is cut to an outline,
+ *  from the middle of `f`; or null if the outline does not cross that just
+ *  twice, as one bent round a yard would not. */
+function ridgeOf(ring: Array<P>, f: Box): [number, number] | null {
+  const at: Array<number> = [];
+  ring.forEach((p, k) => {
+    const q = ring[(k + 1) % ring.length];
+    const a = (p.z - f.cz) * f.ux - (p.x - f.cx) * f.uz;
+    const b = (q.z - f.cz) * f.ux - (q.x - f.cx) * f.uz;
+    if (a >= 0 !== b >= 0) {
+      const t = a / (a - b);
+      at.push(
+        (p.x + (q.x - p.x) * t - f.cx) * f.ux +
+          (p.z + (q.z - p.z) * t - f.cz) * f.uz,
+      );
+    }
+  });
+  return at.length === 2 ? [Math.min(...at), Math.max(...at)] : null;
+}
+
 function pointIn(ring: Array<P>, x: number, z: number): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -1558,6 +1598,18 @@ export async function buildBuildings(
     }));
     const roofLayer = style.metalRoof ? LAYER.corrugated : LAYER.slate;
     frame = wings[0].box;
+    // One ridge over an outline that steps in and out: the slates stop where
+    // the walls do, or they would hang out over the yard.
+    const hangs = (1 - frame.fill) * frame.hu * frame.hv * 4;
+    const cut =
+      gabled &&
+      wings.length === 1 &&
+      frame.fill < 1 &&
+      hangs > BUILD.hangs &&
+      !style.shell
+        ? inset(ring, -BUILD.overhang, area)
+        : null;
+    const span = cut && ridgeOf(cut, frame);
     let vx = -frame.uz;
     let vz = frame.ux;
     let rise = wings[0].rise;
@@ -2092,7 +2144,14 @@ export async function buildBuildings(
         // Fascia, gutter, and a pipe down at one end to a shoe in the
         // pavement.
         const drip = style.roof === "gable" ? BUILD.overhang : HIP_OVER;
-        const y = eave - (drip / Math.max(0.5, over.box.hv)) * over.rise - 0.03;
+        // Where the wall is set back, so is the edge of the roof, higher up.
+        const back = span
+          ? Math.max(0, over.box.hv - Math.abs(inWing(over, midX, midZ)[1]))
+          : 0;
+        const y =
+          eave -
+          ((drip - back) / Math.max(0.5, over.box.hv)) * over.rise -
+          0.03;
         const e0 = f.at(0, y, drip - 0.02);
         const e1 = f.at(len, y, drip - 0.02);
         const out = {x: f.nx, y: 0, z: f.nz};
@@ -2179,7 +2238,80 @@ export async function buildBuildings(
       const tile = TILE[roofLayer];
       const across0 = (frame.hu + o) / tile;
       const down = (slope * (1 + o / frame.hv)) / tile;
-      for (const sv of style.shell ? [] : [-1, 1]) {
+      if (cut && span) {
+        const mid = {x: frame.cx, z: frame.cz};
+        const {ux, uz, hv} = frame;
+        const [side, high] = [{x: vx, z: vz}, top];
+        const lift = (p: P, sink = 0): THREE.Vector3 => {
+          const off = Math.abs((p.x - mid.x) * side.x + (p.z - mid.z) * side.z);
+          return v(p.x, high - (off / hv) * wing.rise - sink, p.z);
+        };
+        const edge =
+          style.verge ?? style.trim ?? (seed < 0.6 ? frameWhite : gutter);
+        for (const sv of [-1, 1]) {
+          const half = halfOf(cut, frame, sv);
+          const up = {
+            x: (side.x * sv * rise) / slope,
+            y: hv / slope,
+            z: (side.z * sv * rise) / slope,
+          };
+          const uv = (p: P): ReturnType<typeof tiled> => {
+            const [x, z] = [p.x - mid.x, p.z - mid.z];
+            const off = Math.abs(x * side.x + z * side.z);
+            return tiled(
+              roofLayer,
+              (x * ux + z * uz + frame.hu) / tile,
+              (off * slope) / hv / tile,
+            );
+          };
+          const flat = half.map(p => new THREE.Vector2(p.x, p.z));
+          for (const t of THREE.ShapeUtils.triangulateShape(flat, [])) {
+            const [p, q, r] = t.map(k => half[k]);
+            b.tri(
+              lift(p),
+              lift(q),
+              lift(r),
+              up,
+              style.roofColor,
+              uv(p),
+              uv(q),
+              uv(r),
+            );
+            b.tri(
+              lift(p, TRIM.roofThick),
+              lift(q, TRIM.roofThick),
+              lift(r, TRIM.roofThick),
+              {x: -up.x, y: -up.y, z: -up.z},
+              edge.clone().multiplyScalar(0.8),
+            );
+          }
+          half.forEach((p, k) => {
+            const q = half[(k + 1) % half.length];
+            const long = Math.hypot(q.x - p.x, q.z - p.z);
+            const along = lift(p).y > high - 0.01 && lift(q).y > high - 0.01;
+            if (long < 0.02 || along) {
+              return;
+            }
+            b.quad(
+              lift(p),
+              lift(q),
+              lift(q, TRIM.roofThick),
+              lift(p, TRIM.roofThick),
+              {x: (q.z - p.z) / long, y: 0, z: -(q.x - p.x) / long},
+              edge,
+            );
+          });
+        }
+        // What stands on it is spaced out along what there is of the ridge.
+        const middle = (span[0] + span[1]) / 2;
+        frame = {
+          ...frame,
+          cx: frame.cx + ux * middle,
+          cz: frame.cz + uz * middle,
+          hu: (span[1] - span[0]) / 2 - verge,
+        };
+      }
+      for (const sv of style.shell || (cut && span) ? [] : [-1, 1]) {
         b.quad(
           corner(-1, sv, eave - drop, o),
           corner(1, sv, eave - drop, o),
