@@ -23,6 +23,7 @@ import {wallAlong} from "./planting";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {dish, drum} from "./trimmings";
+import {seats} from "./seats";
 
 // Emmet Place, the short street from the foot of the Stony Steps down to the
 // pier: the bank and the health centre on one side, and on the other FatFace,
@@ -409,6 +410,9 @@ export function buildEmmetPlace(streets: Streets): {
       [4.7, wide - 0.4],
     ]) {
       f.box((u0 + u1) / 2, deep - 0.35, base + 0.42, u1 - u0, 0.42, 0.1, stone);
+      const on = f.at((u0 + u1) / 2, deep - 0.35, base + 0.52);
+      const out = f.at((u0 + u1) / 2, deep - 1.35, base + 0.52);
+      seats.add(on, out.sub(on), u1 - u0);
       for (const u of [u0 + 0.2, (u0 + u1) / 2, u1 - 0.2]) {
         f.box(u, deep - 0.35, base - 0.4, 0.14, 0.34, 0.82, stone);
       }

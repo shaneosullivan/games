@@ -5,7 +5,8 @@ import {HOP} from "../config";
 // by hand would always be missing some, so they are found in the shapes
 // themselves as those are sent off to be drawn, as roofs are in solids.ts.
 //
-// They stop nobody. Whoever runs at one goes over it: see core/flyCamera.ts.
+// They stop nobody. Whoever runs at one goes over it, and whoever comes down on
+// top of one can walk along it: see core/flyCamera.ts.
 // All but the bars beside a flight of steps, which are in here too, marked as
 // such, and are kept to in bars.ts.
 
@@ -191,6 +192,43 @@ class LowWalls {
         this.lists[key] = n;
       }
     }
+  }
+
+  /** The highest top that is within `reach` of a spot and no higher than
+   *  `most`, to stand on; -Infinity if there is none. */
+  topAt(x: number, z: number, most: number, reach: number): number {
+    const {all, links} = this;
+    let best = -Infinity;
+    const i1 = Math.floor((x + reach) / BIN);
+    const j1 = Math.floor((z + reach) / BIN);
+    for (let i = Math.floor((x - reach) / BIN); i <= i1; i++) {
+      for (let j = Math.floor((z - reach) / BIN); j <= j1; j++) {
+        let n = this.lists[this.key(i, j)];
+        for (; n > 0; n = links[2 * n + 1]) {
+          const k = links[2 * n];
+          const [low, high] = [all[k + 4], all[k + 6]];
+          // Nobody walks along the bars beside some steps.
+          if (all[k + 5] > 0 || Math.max(low, high) <= best) {
+            continue;
+          }
+          const ex = all[k + 2] - all[k];
+          const ez = all[k + 3] - all[k + 1];
+          const px = x - all[k];
+          const pz = z - all[k + 1];
+          const along = (px * ex + pz * ez) / (ex * ex + ez * ez);
+          const t = Math.min(1, Math.max(0, along));
+          const top = low + (high - low) * t;
+          if (
+            top > best &&
+            top <= most &&
+            Math.hypot(px - ex * t, pz - ez * t) < reach
+          ) {
+            best = top;
+          }
+        }
+      }
+    }
+    return best;
   }
 
   /** The first one crossed between two places whose top is over `above`, put

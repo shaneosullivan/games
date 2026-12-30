@@ -6,6 +6,7 @@ import {LAYER} from "../render/surfaces";
 import {decks} from "./decks";
 import {bench, planter} from "./outside";
 import {railing, spiky, wallAlong} from "./planting";
+import {slides} from "./slides";
 import {solids} from "./solids";
 import {stems} from "./stems";
 import {pipe} from "./steps";
@@ -486,7 +487,8 @@ export function buildTownPark(streets: Streets, shore: Shore): THREE.Group {
       );
     sail.slabs.forEach((spec, k) => {
       const inward = spec.foot < spec.head ? 1 : -1;
-      slab(b, place, spec, inward, new Paint(G.granite[k], LAYER.concrete));
+      const stone = G.granite[sail.twin ? 0 : k];
+      slab(b, place, spec, inward, new Paint(stone, LAYER.concrete));
     });
     // What it is to climb and to bump into: as high as its own outline at
     // each spot along it, so that the low end of one is a ramp to run up.
@@ -505,15 +507,14 @@ export function buildTownPark(streets: Streets, shore: Shore): THREE.Group {
       const p = place(d, 0, u);
       return {x: p.x, z: p.z};
     };
-    solids.add(
-      [
-        corner(0, -wide / 2),
-        corner(long, -wide / 2),
-        corner(long, wide / 2),
-        corner(0, wide / 2),
-      ],
-      height,
-    );
+    const ring = [
+      corner(0, -wide / 2),
+      corner(long, -wide / 2),
+      corner(long, wide / 2),
+      corner(0, wide / 2),
+    ];
+    solids.add(ring, height);
+    slides.add(ring, height);
   }
 
   // What stands about on the paving.

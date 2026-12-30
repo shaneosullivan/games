@@ -1,5 +1,15 @@
 import * as THREE from "three";
-import {CLIMB, CUDDLE, DIVE, DRIP, KART, PERSON, RALLY, SKID} from "../config";
+import {
+  BENCH,
+  CLIMB,
+  CUDDLE,
+  DIVE,
+  DRIP,
+  KART,
+  PERSON,
+  RALLY,
+  SKID,
+} from "../config";
 import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
 import {Curtain, HEAD_SCALE, clearOf, innerSide, rootOf} from "./hang";
@@ -9,6 +19,7 @@ import {drawFace, hairOf, headBits, headShape} from "./head";
 import {BODIES, CLOTHES, HEIGHTS, Kit, Look, SKINS, bodiless} from "./look";
 import {reach} from "./reach";
 import {paint} from "./shapes";
+import type {Seat} from "../world/seats";
 import type {Mount} from "../horses/herd";
 
 /** What they are up to, for `update`. */
@@ -57,6 +68,8 @@ export interface Doing {
   falls: boolean;
   /** Sat down cross-legged with the cat on their lap. */
   cuddle: boolean;
+  /** The bench they are sat on, and just where on it. */
+  bench: Seat | null;
   /** What that is doing to the ground, the longer they wait. */
   tremor: Tremor;
 }
@@ -174,6 +187,9 @@ export class Person {
   private sat = 0;
   /** And how far to sit cross-legged. */
   private crossed = 0;
+  /** How far they are down on a bench, from 0 to 1, and which. */
+  private benched = 0;
+  private bench: Seat | null = null;
   private stride = 0;
   private speed = 0;
   /** How far back their hair is blown, and how fast that is changing. */
@@ -183,6 +199,8 @@ export class Person {
   /** How far up on a horse they are, 0 to 1, and where they sit on it. */
   private astride = 0;
   private readonly seat = new THREE.Vector3();
+  /** How high their hips are over where they stand. */
+  private high: number = BONES.hip;
   /** The helmet, on its way down on to their head from 0 to 1; what is under
    *  it and would come through; and what colour it is. */
   private hat: THREE.Object3D | null = null;
@@ -477,6 +495,12 @@ export class Person {
         this.bank) *
       (1 - Math.exp(-ease * dt));
 
+    if (doing.bench) {
+      const off = doing.bench.yaw - this.yaw;
+      this.yaw +=
+        Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-9 * dt));
+    }
+
     const w = this.want;
     for (const j of JOINTS) {
       w[j] = 0;
@@ -490,6 +514,13 @@ export class Person {
     const sits = doing.cuddle && !riding && way === "foot";
     this.crossed = THREE.MathUtils.clamp(
       this.crossed + (sits ? dt : -dt) / CUDDLE.sits,
+      0,
+      1,
+    );
+    this.bench = doing.bench ?? this.bench;
+    this.benched = THREE.MathUtils.clamp(
+      this.benched +
+        (doing.bench && !riding && way === "foot" ? dt : -dt) / BENCH.sits,
       0,
       1,
     );
@@ -519,6 +550,9 @@ export class Person {
       if (this.crossed > 0) {
         this.cuddling(w, this.crossed);
       }
+      if (this.benched > 0) {
+        this.resting(w, this.benched);
+      }
     } else if (way === "climb") {
       this.climbing(w, doing.climbed);
     } else if (doing.falls) {
@@ -540,11 +574,13 @@ export class Person {
     // to another is eased.
     const settle = down
       ? 26
-      : doing.tuck > 0.3
-        ? 17
-        : doing.launch > 0.5 || doing.skid || Math.abs(doing.brake) > 0.02
-          ? 18
-          : PERSON.settle * (1 + this.speed * 0.35);
+      : way === "climb"
+        ? 26
+        : doing.tuck > 0.3
+          ? 17
+          : doing.launch > 0.5 || doing.skid || Math.abs(doing.brake) > 0.02
+            ? 18
+            : PERSON.settle * (1 + this.speed * 0.35);
     const k = 1 - Math.exp(-settle * dt);
     for (const j of JOINTS) {
       this.pose[j] += (w[j] - this.pose[j]) * k;
@@ -576,6 +612,15 @@ export class Person {
     }
     if (this.crossed > 0 && !riding) {
       this.crossLegs();
+    }
+    if (this.benched > 0 && !riding && this.bench) {
+      const on = THREE.MathUtils.smoothstep(this.benched, 0, 1);
+      const {position, scale} = this.group;
+      const {x, y, z} = this.bench;
+      // Their legs are bent, so it is by their hips that they are put there.
+      spare.set(x, y + (BENCH.hips - this.high) * scale.y, z);
+      position.lerp(spare, on);
+      position.y += BENCH.up * Math.sin(Math.PI * on);
     }
     if (this.astride > 0) {
       // Swung up on to it, or down, over the top of its back.
@@ -611,6 +656,34 @@ export class Person {
   lap(out: THREE.Vector3): THREE.Vector3 {
     const {high, front} = CUDDLE.lap;
     return this.group.localToWorld(out.set(0, high, front));
+  }
+
+  /** Sat back on a bench, hands on their knees, looking about. */
+  private resting(w: Pose, much: number): void {
+    const to = (joint: Joint, angle: number): void => {
+      w[joint] = lerp(w[joint], angle, much);
+    };
+    const swing = Math.sin(this.time * 2.3) * 0.1;
+    to("lean", 0);
+    to("roll", 0);
+    to("rise", 0);
+    to("twist", 0);
+    to("spine", -0.04 + 0.012 * Math.sin(this.time * 1.9));
+    to("headX", 0.02 + 0.05 * Math.sin(this.time * 0.6));
+    to("headY", 0.45 * Math.sin(this.time * 0.37));
+    to("thighL", -1.5);
+    to("thighR", -1.5);
+    to("legsZ", 0.06);
+    to("kneeL", 1.4 + swing);
+    to("kneeR", 1.4 - swing);
+    to("footL", 0.1);
+    to("footR", 0.1);
+    to("armLx", -0.55);
+    to("armRx", -0.55);
+    to("armLz", 0.1);
+    to("armRz", -0.1);
+    to("elbowL", -0.55);
+    to("elbowR", -0.55);
   }
 
   /** Looking down at what they have on their lap. */
@@ -986,25 +1059,28 @@ export class Person {
     to("headX", -0.95);
   }
 
-  /** In a ball, with their arms round their knees. */
-  /** Hand over hand, with a foot to push off each time. */
+  /** Hand over hand: one arm reaching right up as the other pulls down to the
+   *  shoulder, and the knee on that side drawn up to push off from. */
   private climbing(w: Pose, gone: number): void {
-    const a = gone * 3.6;
+    const a = gone * PERSON.climbs;
     for (const [s, thigh, knee, foot, armX, armZ, elbow] of [
       [1, "thighL", "kneeL", "footL", "armLx", "armLz", "elbowL"],
       [-1, "thighR", "kneeR", "footR", "armRx", "armRz", "elbowR"],
     ] as const) {
       const up = Math.sin(a) * s;
-      w[armX] = -2.35 - 0.4 * up;
-      w[armZ] = s * 0.16;
-      w[elbow] = -0.5 + 0.4 * up;
+      w[armX] = -2.15 - 0.8 * up;
+      w[armZ] = s * 0.2;
+      w[elbow] = -0.8 + 0.7 * up;
       // The other leg to the arm.
-      w[thigh] = -0.95 + 0.5 * up;
-      w[knee] = 1.45 - 0.5 * up;
+      w[thigh] = -0.95 + 0.8 * up;
+      w[knee] = 1.4 - 0.9 * up;
       w[foot] = -0.2;
     }
-    w.legsZ = 0.24;
-    w.roll = 0.05 * Math.sin(a);
+    w.legsZ = 0.3;
+    w.roll = 0.1 * Math.sin(a);
+    w.twist = -0.14 * Math.sin(a);
+    // Up in pulls, one for each hand, and not like a lift.
+    w.rise = 0.05 * Math.sin(2 * a);
     w.headX = -0.3;
     w.lean = 0.04;
   }
@@ -1054,6 +1130,7 @@ export class Person {
     w.headX = 0.2;
   }
 
+  /** In a ball, with their arms round their knees. */
   private tucking(w: Pose, much: number): void {
     const to = (joint: Joint, angle: number): void => {
       w[joint] = lerp(w[joint], angle, much);
@@ -1269,6 +1346,7 @@ export class Person {
     const high = lerp(stands, CUDDLE.seat, standing ? down : 0);
     // Leaning turns them about their middle, which would swing their hips
     // back and up; a runner's stay over their feet.
+    this.high = high;
     const below = MIDDLE - high;
     this.hips.position.set(
       0,

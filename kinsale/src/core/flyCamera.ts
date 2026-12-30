@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  BENCH,
   BESIDE,
   BARRIER,
   BUMP,
@@ -35,6 +36,8 @@ import {Glider, Solids} from "../world/solids";
 import {chimneys} from "../world/chimneys";
 import {bars} from "../world/bars";
 import {InTheWay, lowWalls} from "../world/lowWalls";
+import {seats} from "../world/seats";
+import {slides} from "../world/slides";
 import {bushes, stems} from "../world/stems";
 import {Climber} from "./climber";
 import {afloat, findRoute, longRoute} from "./route";
@@ -196,6 +199,7 @@ export class FlyCamera {
     slope: 0,
     falls: false,
     cuddle: false,
+    bench: null,
     tremor: {
       at: new THREE.Vector3(),
       lean: new THREE.Vector2(),
@@ -271,10 +275,16 @@ export class FlyCamera {
   private hero = false;
   /** Seconds they knelt for it. */
   private charged = 0;
+  /** They have knelt for long enough, and up is all it waits for. */
+  get primed(): boolean {
+    return this.knelt < LAUNCH.within && this.charged >= LAUNCH.charge;
+  }
 
   /** On their feet, or falling back on to them; and how fast they fall. */
   private standing = false;
   private falling = 0;
+  /** What is under their feet is the top of a garden wall. */
+  private onWall = false;
   /** There was something under their feet the last time. */
   private grounded = false;
   /** How long the down button has been held, seconds; whether that is long
@@ -286,7 +296,14 @@ export class FlyCamera {
   wanted = false;
   private turning = 0;
   private gettingUp = false;
+  /** Seconds they have stood by a bench; and they have only just got up. */
+  private waits = 0;
+  private rested = false;
   private seated = 0;
+  /** Where they are sat, from where they stood; and how far over that the
+   *  camera looks. */
+  private readonly lookAt = new THREE.Vector2();
+  private lookUp = 0;
   private diving = false;
   private overhead = 0;
   private wet = Infinity;
@@ -296,11 +313,8 @@ export class FlyCamera {
    *  since they went up from it, or Infinity once that is over. */
   private knelt = Infinity;
   private launched = Infinity;
-  /** That was asked for by pressing up twice. */
-  private twice = false;
-  /** Whether up is being pressed, and how long since it last began to be. */
+  /** Whether up is being pressed. */
   private rising = false;
-  private sinceUp = Infinity;
   /** How long they have been down there, seconds. */
   private waited = 0;
   /** How far towards being looked at they are, 0 to 1, and which way they
@@ -504,7 +518,16 @@ export class FlyCamera {
     const y = this.diving
       ? Math.max(this.position.y, this.from.y)
       : this.position.y;
-    return this.under(this.position.x, this.position.z, y);
+    const {x, z} = this.position;
+    const floor = this.under(x, z, y);
+    // Along the top of a garden wall. A horse only goes over one, as they do
+    // themselves if they have been sent somewhere.
+    const top =
+      this.riding || this.driven || this.errand
+        ? -Infinity
+        : lowWalls.topAt(x, z, y - FLY.eyeHeight + HOP.top.under, HOP.top.wide);
+    this.onWall = top > floor;
+    return Math.max(floor, top);
   }
 
   /** The same for anywhere, with their eyes at a height of `y`. */
@@ -566,7 +589,7 @@ export class FlyCamera {
     this.standing = this.grounded = true;
     this.diving = this.springing = this.rising = false;
     this.falling = this.sinking = this.charged = 0;
-    this.knelt = this.launched = this.sinceUp = Infinity;
+    this.knelt = this.launched = Infinity;
     this.hop = this.slide = this.slip = null;
     this.roll *= Math.exp(-4 * dt);
     this.shake(dt);
@@ -708,6 +731,61 @@ export class FlyCamera {
     return Math.max(BUMP.closest, near * BUMP.clear);
   }
 
+  /** Down on a bench, once they have stood by it for a moment, and up again
+   *  for the stick or the up button. True while they are sat there. */
+  private stepBench(asked: number, dt: number): boolean {
+    const {doing, position} = this;
+    const pushed = Math.hypot(this.stick.x, this.stick.y) > 0.2;
+    // Got up from one, they are let stand there until they have moved.
+    this.rested &&= !pushed;
+    if (doing.bench) {
+      if (asked > 0) {
+        this.gettingUp = this.rested = true;
+      }
+      if (asked > 0 || pushed || !this.idle) {
+        doing.bench = null;
+        this.waits = 0;
+        return asked > 0;
+      }
+      this.comeRound(doing.bench.yaw, BENCH.camera, dt);
+      return true;
+    }
+    const still =
+      this.idle &&
+      asked === 0 &&
+      !pushed &&
+      !this.rested &&
+      !this.wanted &&
+      !doing.cuddle &&
+      Math.hypot(this.velocity.x, this.velocity.z) < 0.3;
+    const {x, y, z} = position;
+    const seat = still ? seats.near(x, y - FLY.eyeHeight, z) : null;
+    this.waits = seat ? this.waits + dt : 0;
+    if (seat && this.waits > BENCH.after) {
+      doing.bench = seat;
+      this.turning = 0;
+      this.velocity.set(0, 0, 0);
+    }
+    return doing.bench !== null;
+  }
+
+  /** The camera goes round to the front of somebody who has sat down facing
+   *  that way, unless there is a finger looking round. */
+  private comeRound(
+    yaw: number,
+    {round, pitch, lasts}: {round: number; pitch: number; lasts: number},
+    dt: number,
+  ): void {
+    this.turning += dt;
+    if (this.fingers.size > 0) {
+      this.turning = Infinity;
+    } else if (this.turning < lasts) {
+      const k = 1 - Math.exp(-2.6 * dt);
+      this.yaw += angle(yaw + round - this.yaw) * k;
+      this.pitch += (pitch - this.pitch) * k;
+    }
+  }
+
   /** Down with the cat, or up again. What is pressed for that is not also to
    *  kneel, or to jump, so it is kept from the rest of them: this gives back
    *  what is left. */
@@ -716,6 +794,9 @@ export class FlyCamera {
     if (this.gettingUp) {
       this.gettingUp = asked > 0;
       return this.gettingUp ? 0 : asked;
+    }
+    if (this.stepBench(asked, dt)) {
+      return 0;
     }
     if (!doing.cuddle) {
       if (!this.wanted || asked >= 0 || !this.idle) {
@@ -733,15 +814,7 @@ export class FlyCamera {
       return asked;
     }
     // Round to the front of them, or all there is to see of it is their back.
-    const {round, pitch, lasts} = CUDDLE.camera;
-    this.turning += dt;
-    if (this.fingers.size > 0) {
-      this.turning = Infinity;
-    } else if (this.turning < lasts) {
-      const k = 1 - Math.exp(-2.6 * dt);
-      this.yaw += angle(doing.yaw + round - this.yaw) * k;
-      this.pitch += (pitch - this.pitch) * k;
-    }
+    this.comeRound(doing.yaw, CUDDLE.camera, dt);
     return 0;
   }
 
@@ -762,8 +835,9 @@ export class FlyCamera {
   }
 
   update(dt: number): void {
-    if (this.doing.cuddle && !this.idle) {
+    if (!this.idle) {
       this.doing.cuddle = false;
+      this.doing.bench = null;
     }
     const {dressing, from} = this;
     from.copy(this.was);
@@ -788,13 +862,15 @@ export class FlyCamera {
     }
     const drawn = this.doing.cuddle
       ? CUDDLE.camera.near
-      : this.skimming
-        ? ERRAND.skim.back
-        : this.errand?.way.length
-          ? ERRAND.back
-          : this.aloft()
-            ? CLIMB.back
-            : 1;
+      : this.doing.bench
+        ? BENCH.camera.near
+        : this.skimming
+          ? ERRAND.skim.back
+          : this.errand?.way.length
+            ? ERRAND.back
+            : this.aloft()
+              ? CLIMB.back
+              : 1;
     this.drawn +=
       (drawn - 1 - this.drawn) * (1 - Math.exp(-ERRAND.skim.ease * dt));
     const left = this.stepHalt(dt);
@@ -887,25 +963,25 @@ export class FlyCamera {
     } else if (this.knelt > LAUNCH.within) {
       this.charged = 0;
     }
+    const {x: px, y: py, z: pz} = this.position;
+    const chute =
+      this.grounded && !riding && slides.under(px, py - FLY.eyeHeight, pz);
     this.sits =
-      gravity &&
+      (gravity || chute) &&
       !riding &&
       asked < 0 &&
       doing.way === "foot" &&
-      (this.slip !== null ||
+      (chute ||
+        this.slip !== null ||
         (this.grounded && this.bank(...this.lie(), CLIMB.slip.ground.held)));
-    this.sinceUp += dt;
     if (gravity && !riding && springs) {
       this.spring();
     }
     if (lift > 0) {
       if (!this.rising) {
-        if (this.sinceUp < LAUNCH.twice) {
-          this.launch(true);
-        } else if (this.standing && this.knelt < LAUNCH.within) {
+        if (this.standing && this.primed) {
           this.launch();
         }
-        this.sinceUp = 0;
       }
       this.standing = false;
       doing.landed = this.knelt = Infinity;
@@ -915,7 +991,7 @@ export class FlyCamera {
     if (
       this.launched > LAUNCH.lasts ||
       lift < 0 ||
-      (lift === 0 && !this.twice && this.launched > LAUNCH.tap) ||
+      (lift === 0 && !this.hero && this.launched > LAUNCH.tap) ||
       (this.hero && (this.hop?.up ?? 0) < CLIMB.hero.slows)
     ) {
       this.launched = Infinity;
@@ -1020,8 +1096,10 @@ export class FlyCamera {
     this.brake();
     this.leap();
     this.stepSlide(!course && Math.hypot(fwd, side) < 0.15, lift, dt);
-    if (gravity && !riding && !course) {
-      this.stepSlip(want.x / speed, want.z / speed, dt);
+    // Without gravity it is only down what is made for it, and on to the end.
+    const slips = gravity || (this.standing && (chute || this.slip !== null));
+    if (slips && !riding && !course) {
+      this.stepSlip(want.x / speed, want.z / speed, chute, dt);
     } else {
       this.slip = null;
     }
@@ -1120,12 +1198,16 @@ export class FlyCamera {
     const steps = Math.ceil(reach / 0.6);
     const step = reach / steps;
     let y = this.under(ax, az, position.y);
+    // Along the top of one, the rest of it is not in the way.
+    const least = this.onWall ? feet : -Infinity;
     for (let k = 0; k < steps; k++) {
       const px = ax + x * step * k;
       const pz = az + z * step * k;
       const qx = px + x * step;
       const qz = pz + z * step;
-      if (lowWalls.crossed(px, pz, qx, qz, y + HOP.least, found)) {
+      if (
+        lowWalls.crossed(px, pz, qx, qz, Math.max(y, least) + HOP.least, found)
+      ) {
         if (found.bar && !this.overBars()) {
           // Not to be run over, and nor is anything on the far side of it.
           return null;
@@ -1355,8 +1437,9 @@ export class FlyCamera {
 
   /** Down a roof or a bank, if it is steep and they are not going up it; or
    *  a gentler bank, with the button for down. `wx` and `wz` are the
-   *  way they are steered. */
-  private stepSlip(wx: number, wz: number, dt: number): void {
+   *  way they are steered; `chute` is whether they are on
+   *  something made for it, which is as steep as it likes. */
+  private stepSlip(wx: number, wz: number, chute: boolean, dt: number): void {
     const {position, velocity, doing} = this;
     const S = CLIMB.slip;
     if (doing.way === "swim") {
@@ -1367,6 +1450,7 @@ export class FlyCamera {
     const feet = y - FLY.eyeHeight;
     const roof = (dx: number, dz: number): number =>
       this.solids.topNear(x + dx, z + dz, 0.01);
+    const {feel, most} = chute ? S.chute : S;
     let gx = 0;
     let gz = 0;
     const here = this.grounded ? roof(0, 0) : -Infinity;
@@ -1376,22 +1460,24 @@ export class FlyCamera {
       // How it rises each way: or by one side of them, at the edge of it.
       const rise = (dx: number, dz: number): number => {
         const ends = [roof(dx, dz) - here, here - roof(-dx, -dz)].filter(
-          h => Math.abs(h) < S.most * S.feel,
+          h => Math.abs(h) < most * feel,
         );
-        return ends.reduce((a, b) => a + b, 0) / (ends.length || 1) / S.feel;
+        return ends.reduce((a, b) => a + b, 0) / (ends.length || 1) / feel;
       };
-      gx = rise(S.feel, 0);
-      gz = rise(0, S.feel);
+      gx = rise(feel, 0);
+      gz = rise(0, feel);
     } else if (!tiled && this.grounded) {
       [gx, gz] = this.lie();
     }
     const {sits} = this;
     const from = sits ? S.ground.held : S.ground.from;
     const goes = tiled
-      ? Math.hypot(gx, gz) > S.from
-      : this.slip
-        ? Math.hypot(gx, gz) > S.ground.keeps
-        : this.bank(gx, gz, from);
+      ? Math.hypot(gx, gz) > S.from && (this.gravity || chute)
+      : !this.gravity
+        ? false
+        : this.slip
+          ? Math.hypot(gx, gz) > S.ground.keeps
+          : this.bank(gx, gz, from);
     const steep = Math.hypot(gx, gz);
     const push = Math.hypot(wx, wz);
     if (this.slip && !tiled) {
@@ -1403,15 +1489,11 @@ export class FlyCamera {
     if (goes) {
       const up = (wx * gx + wz * gz) / steep;
       this.stood += dt;
-      if (!sits && !tiled && push > 0.15 && (!this.slip || up > -0.3 * push)) {
-        // On the ground they can always get up and run.
+      if (!sits && push > 0.15 && (!this.slip || up > -0.3 * push)) {
+        // They can always get up and run, up it or down.
         this.slip = null;
-      } else if (!sits && push > 0.15 && up > -0.3 * push) {
-        // Up it, or along it, on hands and feet.
-        this.slip = null;
-        const fast = Math.hypot(velocity.x, velocity.z);
-        velocity.multiplyScalar(Math.min(1, S.up / Math.max(fast, 0.01)));
-      } else if (sits || this.slip || this.stood > S.after || push > 0.15) {
+        this.stood = 0;
+      } else if (sits || this.slip || this.stood > S.after) {
         this.slip ??= new THREE.Vector2(velocity.x, velocity.z);
         const pull = (S.faster * steep) / (1 + steep * steep);
         this.slip.x -= (gx / steep) * pull * dt;
@@ -1774,53 +1856,33 @@ export class FlyCamera {
     );
   }
 
-  /** Up is pressed, where there is gravity. Off one knee, or twice over, it is
+  /** Up is pressed, where there is gravity. Once they have knelt for it, it is
    *  a great leap; but only from the ground, or it would be flying. */
   private spring(): void {
     const {doing} = this;
-    const twice = this.sinceUp < LAUNCH.twice;
-    const kneeling = this.knelt < LAUNCH.within;
-    this.sinceUp = 0;
-    if (this.hero || !this.hop || !(twice || kneeling)) {
+    if (this.hero || !this.hop || !this.primed) {
       return;
     }
-    const {high, full, twice: again} = CLIMB.hero;
-    const rise = kneeling
-      ? THREE.MathUtils.lerp(...high, Math.min(1, this.charged / full))
-      : again;
-    this.launch(!kneeling);
-    // For as long as it takes, and not for as long as it is held.
-    this.twice = true;
+    this.launch();
     const pull = HOP.gravity;
-    this.hop = {up: Math.sqrt(2 * pull * rise), pull};
+    this.hop = {up: Math.sqrt(2 * pull * CLIMB.hero.high), pull};
     this.hero = true;
     this.knelt = doing.landed = Infinity;
-    this.sinceUp = Infinity;
   }
 
   /** Up off one knee, and gone. */
-  private launch(twice = false): void {
+  private launch(): void {
     this.launched = 0;
-    this.twice = twice;
+    this.charged = 0;
     const {x, y, z} = this.position;
-    let feet = y - FLY.eyeHeight;
-    // The first press has them off the ground already.
-    if (twice) {
-      const ground = this.floor();
-      if (feet - ground > LAUNCH.near) {
-        return;
-      }
-      feet = ground;
-    }
+    const feet = y - FLY.eyeHeight;
     // There is no dust to blow about at the bottom of the harbour.
     const wet = feet <= PERSON.floats + 0.12;
     this.onBang(
       {
         at: new THREE.Vector3(x, wet ? 0 : feet, z),
         on: wet ? "water" : this.footing.underfoot(x, z, feet),
-        power:
-          LAUNCH.power *
-          (1 + TREMOR.bang * (twice ? 1 : this.doing.tremor.power)),
+        power: LAUNCH.power * (1 + TREMOR.bang * this.doing.tremor.power),
       },
       true,
     );
@@ -1904,6 +1966,9 @@ export class FlyCamera {
     this.diving = false;
     this.climber.letGo();
     this.slip = null;
+    this.doing.bench = null;
+    this.doing.cuddle = false;
+    this.waits = 0;
     this.hero = false;
     this.velocity.set(0, 0, 0);
     this.hop = null;
@@ -2193,16 +2258,26 @@ export class FlyCamera {
     const dz = Math.cos(this.yaw) * cos;
     // They are looked at in the middle and not over the top of their head.
     this.seated +=
-      ((this.doing.cuddle ? 1 : 0) - this.seated) * (1 - Math.exp(-3 * dt));
+      ((this.doing.cuddle || this.doing.bench ? 1 : 0) - this.seated) *
+      (1 - Math.exp(-3 * dt));
+    // On a bench they are a step from where they stood.
+    const {bench} = this.doing;
+    if (bench) {
+      this.lookAt.set(bench.x - position.x, bench.z - position.z);
+      this.lookUp = bench.y - (position.y - FLY.eyeHeight) + 0.35;
+    } else if (this.doing.cuddle) {
+      this.lookAt.set(0, 0);
+      this.lookUp = CUDDLE.camera.high;
+    }
     const y = mix(
       this.eased +
         (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size +
         H.up * this.high,
-      this.eased + (CUDDLE.camera.high - FLY.eyeHeight) * size,
+      this.eased + (this.lookUp - FLY.eyeHeight) * size,
       this.seated,
     );
-    const ox = position.x + this.lag.x;
-    const oz = position.z + this.lag.z;
+    const ox = position.x + this.lag.x + this.lookAt.x * this.seated;
+    const oz = position.z + this.lag.z + this.lookAt.y * this.seated;
     const at = camera.position;
     const lowest = (): number =>
       Math.max(0, this.groundAt(at.x, at.z), this.footing.deck(at.x, at.z, y)) +

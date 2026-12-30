@@ -10,6 +10,7 @@ import {MapData, heightAt} from "./mapData";
 import {clipped, wallAlong} from "./planting";
 import {placard} from "./signs";
 import type {Streets} from "./streets";
+import {seats} from "./seats";
 
 // The marsh beside Blacks Distillery, which is a bird sanctuary: a shallow
 // lagoon with mud and reeds round it, cut off from the river by a causeway
@@ -405,6 +406,7 @@ function lookout(
   const iron = new THREE.Color(0x26292b);
   const p = way.spot(mid, 10.4);
   const [ux, uz] = [p.oz, -p.ox];
+  seats.add({x: p.x, y: y + 0.48, z: p.z}, {x: p.ox, z: p.oz}, 1.7);
   for (const s of [-0.7, 0.7]) {
     b.box(p.x + ux * s, y, p.z + uz * s, ux, uz, 0.07, 0.42, 0.44, iron);
     b.box(
