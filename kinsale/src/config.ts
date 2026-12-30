@@ -2230,9 +2230,24 @@ export const CUDDLE = {
   seat: 0.12,
   lap: {high: 0.135, front: 0.235},
   ankle: [0.1, 0.075, 0.25] as const,
-  /** Seconds to sit down; and how often they stroke it. */
+  /** Seconds to sit down; how often they stroke it, and how far off its fur
+   *  their hand is on its way back to its head. */
   sits: 0.55,
   strokes: 0.42,
+  lift: 0.07,
+  /** The cat as it lies there, from where the lap is, metres: how far to their
+   *  left a stroke starts and ends, how high its back is at even steps from
+   *  one to the other, just into its fur; and where the other hand is, on the
+   *  side of it that is next to them. */
+  back: {
+    ends: [0.17, -0.19] as const,
+    high: [0.198, 0.156, 0.127, 0.116, 0.112, 0.119, 0.132] as const,
+    side: [0.07, 0.07, -0.058] as const,
+  },
+  /** How far the middle of a palm is from the elbow, and from the middle of
+   *  the hand; and which way the elbows go: out, up and in front. */
+  palm: {along: 0.255, thick: 0.02},
+  elbow: [0.9, -0.25, -0.35] as const,
   /** Where the camera goes to see it: how far round from behind them and how
    *  far down it looks, radians, how much nearer it is, for how many seconds
    *  it is on its way, and how far over their feet it looks. */

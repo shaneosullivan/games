@@ -143,6 +143,7 @@ const sway = new THREE.Quaternion();
 const target = new THREE.Vector3();
 const was = new THREE.Quaternion();
 const spareTurn = new THREE.Quaternion();
+const faces = new THREE.Vector3();
 /** They are made facing the other way from whatever they sit in. */
 const HALF_TURN = new THREE.Quaternion(0, 1, 0, 0);
 
@@ -795,8 +796,8 @@ export class Person {
     to("footR", 0.5);
   }
 
-  /** Each ankle over in front of the other leg, one arm round the cat, and the
-   *  other hand going along its back from its head to its tail. */
+  /** Each ankle over in front of the other leg, one hand against the cat's
+   *  side, and the other going along its back from its head to its tail. */
   private crossLegs(): void {
     const {group, arms, elbows, thighs, knees} = this;
     const much = THREE.MathUtils.smoothstep(this.crossed, 0, 1);
@@ -824,7 +825,14 @@ export class Person {
     const back = Math.max(0, (round - 0.68) / 0.32);
     const ease = THREE.MathUtils.smoothstep;
     const along = ease(down, 0, 1) - ease(back, 0, 1);
-    const lift = 0.07 * Math.sin(Math.PI * back);
+    const lift = CUDDLE.lift * Math.sin(Math.PI * back);
+    // How high its back is there, and which way that slopes.
+    const {ends, high, side: flank} = CUDDLE.back;
+    const place = along * (high.length - 1);
+    const from = Math.min(high.length - 2, Math.floor(place));
+    const over = lerp(high[from], high[from + 1], place - from) + lift;
+    const slope =
+      ((high[from] - high[from + 1]) * (high.length - 1)) / (ends[0] - ends[1]);
     for (const n of [0, 1]) {
       const side = n ? -1 : 1;
       target.set(-side * across, up, front - 0.045 * n);
@@ -838,18 +846,28 @@ export class Person {
       this.lap(target);
       // The cat is as big as it is, however tall they are.
       if (n) {
-        spare.set(lerp(0.17, -0.2, along), 0.245 + lift, 0);
+        spare.set(lerp(ends[0], ends[1], along), over, 0);
+        faces.set(slope, -1, 0).normalize();
       } else {
-        spare.set(0.2, 0.13, 0.17);
+        spare.set(...flank);
+        faces.set(0, 0, 1);
       }
-      spare.applyQuaternion(group.quaternion);
-      target.add(spare);
-      put(arms[n], elbows[n], {
+      target.add(spare.applyQuaternion(group.quaternion));
+      faces.applyQuaternion(group.quaternion);
+      target.addScaledVector(faces, -CUDDLE.palm.thick * group.scale.y);
+      const elbow = elbows[n];
+      elbow.rotation.y = 0;
+      put(arms[n], elbow, {
         upper: BONES.upperArm,
-        lower: 0.24,
+        lower: CUDDLE.palm.along,
         knee: false,
-        pole: [side * 0.9, -0.6, -0.5],
+        pole: [side * CUDDLE.elbow[0], CUDDLE.elbow[1], CUDDLE.elbow[2]],
       });
+      // The arm is turned over from the elbow down, for the palm to be flat
+      // against it.
+      elbow.updateWorldMatrix(true, false);
+      faces.applyQuaternion(elbow.getWorldQuaternion(spareTurn).invert());
+      elbow.rotation.y = much * Math.atan2(side * faces.z, -side * faces.x);
     }
   }
 
@@ -1469,6 +1487,7 @@ export class Person {
     this.arms[1].rotation.set(p.armRx, 0, p.armRz);
     this.elbows[0].rotation.x = p.elbowL;
     this.elbows[1].rotation.x = p.elbowR;
+    this.elbows[0].rotation.y = this.elbows[1].rotation.y = 0;
     this.thighs[0].rotation.set(p.thighL, 0, p.legsZ);
     this.thighs[1].rotation.set(p.thighR, 0, -p.legsZ);
     this.knees[0].rotation.x = p.kneeL;
