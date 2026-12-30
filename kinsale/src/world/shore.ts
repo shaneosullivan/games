@@ -131,6 +131,8 @@ export function shapeShore(map: MapData): Shaping {
   const g = map.ground;
   const pieces = shorePieces(map);
 
+  const beside = riverCap(map);
+
   // The elevation data is a 30 m blur of hillside, treetops and roofs, and
   // has the quays eight metres up. Behind a wall the land starts at the
   // height of a quay and only then climbs.
@@ -153,6 +155,11 @@ export function shapeShore(map: MapData): Shaping {
       g.x0 + (k % g.width) * g.cell,
       g.z0 + Math.floor(k / g.width) * g.cell,
     );
+    const w = walls[back.piece[k]];
+    if (within(SHORE.riverWall, w.ax, w.az)) {
+      // It is rock from the edge of the road up: see `riverCap`.
+      continue;
+    }
     const most =
       SHORE.quay +
       Math.max(0, d - THREE.MathUtils.lerp(12, 26, town)) *
@@ -202,6 +209,13 @@ export function shapeShore(map: MapData): Shaping {
           SHORE.quay + Math.max(0, back.d[k] - SHORE.dockFlat) * SHORE.climb[1],
         );
       }
+      grid.h[k] = Math.min(
+        grid.h[k],
+        beside(
+          grid.x0 + (k % grid.width) * grid.cell,
+          grid.z0 + Math.floor(k / grid.width) * grid.cell,
+        ),
+      );
     }
   };
   hold(g);
@@ -466,6 +480,57 @@ function bankAt(x: number, z: number): number {
   return bank ? bank[4] : -1;
 }
 
+/** The highest the ground may be beside the river road: as high as the road on
+ *  the side of the water, and as the rocks on the other. Endless elsewhere. */
+function riverCap(map: MapData): (x: number, z: number) => number {
+  const R = SHORE.riverRoad;
+  const {roads} = map;
+  const parts: Array<[number, number, number, number]> = [];
+  for (let i = 0; i < roads.count; i++) {
+    if (map.names[roads.meta.name[i]] !== R.name) {
+      continue;
+    }
+    for (let k = 0; k + 1 < roads.counts[i]; k++) {
+      const at = (roads.starts[i] + k) * 2;
+      const [ax, az, bx, bz] = roads.coords.subarray(at, at + 4);
+      if (within(R.box, ax, az) && within(R.box, bx, bz)) {
+        // All of them going west, so that the hill is on the right.
+        parts.push(ax >= bx ? [ax, az, bx, bz] : [bx, bz, ax, az]);
+      }
+    }
+  }
+  const [x0, z0, x1, z1] = R.box;
+  return (x, z) => {
+    if (x < x0 - R.reach || x > x1 || z < z0 - R.reach || z > z1) {
+      return Infinity;
+    }
+    let least: number = R.reach;
+    let high = Infinity;
+    for (const [ax, az, bx, bz] of parts) {
+      const dx = bx - ax;
+      const dz = bz - az;
+      const t = THREE.MathUtils.clamp(
+        ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1),
+        0,
+        1,
+      );
+      const px = ax + dx * t;
+      const d = Math.hypot(x - px, z - az - dz * t);
+      if (d < least) {
+        least = d;
+        const hill = (x - ax) * -dz + (z - az) * dx > 0;
+        high =
+          THREE.MathUtils.lerp(
+            R.top,
+            SHORE.quay,
+            THREE.MathUtils.smoothstep(px, R.rise[1], R.rise[0]),
+          ) + (hill ? Math.max(0, d - R.ledge) * R.climb : 0);
+      }
+    }
+    return high;
+  };
+}
+
 const walled = (p: ShorePiece): boolean => p.edge !== null && p.edge !== "rock";
 
 const EDGES: ReadonlyArray<Edge | null> = [
@@ -712,7 +777,10 @@ function shorePieces(map: MapData): Array<ShorePiece> {
         return "rock";
       }
       if (road && quayside && road.d < SHORE.roadNear) {
-        if (within(SHORE.dockWall, p.x, p.z)) {
+        if (
+          within(SHORE.dockWall, p.x, p.z) ||
+          within(SHORE.riverWall, p.x, p.z)
+        ) {
           return "parapet";
         }
         if (SHORE.natural.includes(road.name)) {
@@ -740,9 +808,11 @@ function shorePieces(map: MapData): Array<ShorePiece> {
         ? [SHORE.bankSpare, SHORE.bankPush]
         : [0.7, SHORE.pushMost];
       // There is no room at all behind the one on the way to the Dock.
-      if (road && road.d < 12 && within(SHORE.dockWall, p.x, p.z)) {
+      // Nor by the river, but for the pavement.
+      const river = within(SHORE.riverWall, p.x, p.z);
+      if (road && road.d < 12 && (river || within(SHORE.dockWall, p.x, p.z))) {
         return THREE.MathUtils.clamp(
-          road.half + SHORE.dockSpare - road.d,
+          road.half + (river ? SHORE.riverSpare : SHORE.dockSpare) - road.d,
           -SHORE.dockIn,
           most,
         );
@@ -873,7 +943,9 @@ function roadsNear(
         const called = roads.meta.name[i];
         const name = called === NO_NAME ? "" : map.names[called];
         // Where there is only the one footpath it is not on the water's side.
-        const path = STREETS.footpaths.some(f => f.road === name)
+        const path = STREETS.footpaths.some(
+          f => f.road === name && within(f.box, x, z),
+        )
           ? 0
           : (STREETS.pavement[kind] ?? 0);
         best = {d, half: ROADS.widths[kind] / 2 + path, name};

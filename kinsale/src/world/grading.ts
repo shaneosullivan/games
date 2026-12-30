@@ -1,4 +1,4 @@
-import {EASTERN_ROAD, ROADS, STEEL_UNITS, TERRACE} from "../config";
+import {EASTERN_ROAD, ROADS, SHORE, STEEL_UNITS, TERRACE} from "../config";
 import {BUILDING_KINDS, Grid, MapData, heightAt} from "./mapData";
 import {doorPaths} from "./paths";
 import {ringDistance} from "./ring";
@@ -28,6 +28,8 @@ export function gradeRoads(
   const smooth = smoothed(g);
   hold(smooth);
   easeClimbs(map, smooth);
+  // Easing a lane that drops to the shore lifts the road at the foot of it.
+  hold(smooth);
   const {roads} = map;
   const {width, height, cell} = g;
 
@@ -42,8 +44,13 @@ export function gradeRoads(
       // A bridge is over water, and a footpath goes up a hill as it finds it.
       continue;
     }
-    const full = ROADS.widths[kind] / 2 + ROADS.gradeShoulder;
-    const fade = full + ROADS.gradeVerge;
+    // The rock comes down to the edge of the river road.
+    const tight = map.names[roads.meta.name[i]] === SHORE.riverRoad.name;
+    const {shoulder, verge} = tight
+      ? SHORE.riverRoad
+      : {shoulder: ROADS.gradeShoulder, verge: ROADS.gradeVerge};
+    const full = ROADS.widths[kind] / 2 + shoulder;
+    const fade = full + verge;
     const reach = Math.ceil(fade / cell);
     const start = roads.starts[i];
     for (let k = 0; k + 1 < roads.counts[i]; k++) {
@@ -79,7 +86,7 @@ export function gradeRoads(
             if (d - full < nearest[n]) {
               nearest[n] = d - full;
               target[n] = y;
-              level[n] = ROADS.gradeVerge;
+              level[n] = verge;
             }
           }
         }

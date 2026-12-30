@@ -99,7 +99,8 @@ const AREA_MADE: Partial<Record<AreaKind, string>> = {
   farmland: "#000022",
   meadow: "#000022",
   stubble: "#000022",
-  scrub: "#000022",
+  // And a little more of it, that this is grown over however sheer.
+  scrub: "#00002b",
   wood: "#000022",
   farmyard: "#00c040",
   construction: "#0040b0",
@@ -196,7 +197,8 @@ export async function buildTerrain(
         // Wet rock stays bare, but a bank clear of the spray grows over.
         - 0.13 * smoothstep(2.6, 4.5, vWorld.y)
         // And one the map says is overgrown is overgrown, however steep.
-        - 0.3 * smoothstep(0.07, 0.12, k.b) * smoothstep(2.6, 4.5, vWorld.y));
+        // Under scrub even a cliff is: ivy hangs down the face of it.
+        - (0.3 * smoothstep(0.07, 0.12, k.b) + 0.6 * smoothstep(0.145, 0.165, k.b)) * smoothstep(2.6, 4.5, vWorld.y));
       float tar = sharp.r, pave = sharp.g * (1.0 - tar), earth = sharp.b * (1.0 - tar) * (1.0 - pave);
       vec2 p = vWorld.xz;
       float away = length(vViewPosition);

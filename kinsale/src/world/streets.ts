@@ -256,6 +256,9 @@ export async function buildStreets(
         half[k] = Math.min(half[k], half[k - way] + run * STREETS.taper);
       }
     }
+    // Worked out in big squares, a lane narrower than one goes between their
+    // corners and is only there in pieces, like stepping stones.
+    half = half.map(h => Math.max(h, cell * STREETS.leastOfCell));
     const only = STREETS.footpaths.filter(f => f.road === name);
     const footpath = (x: number, z: number) =>
       only.find(

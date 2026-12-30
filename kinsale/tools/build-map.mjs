@@ -437,6 +437,42 @@ const COAST_MOVED = [
     ],
   },
 ];
+{
+  // The river road, from Viking Wharf to the park at the bridge: the wall is at
+  // the back of its pavement. The map has the coast out where the tide goes to.
+  const river = ways.get(469590834).nodes;
+  const near = (x, z) => {
+    const away = id => Math.hypot(nodes.get(id)[0] - x, nodes.get(id)[1] - z);
+    return river.reduce((a, b, k) => (away(b) < away(river[a]) ? k : a), 0);
+  };
+  const from = near(-221, 1112) + 1;
+  COAST_MOVED.push({
+    way: 469590834,
+    from,
+    to: near(111, 968),
+    pts: [
+      [-201.6, 1095.7],
+      [-170.6, 1082.7],
+      [-163.2, 1079.5],
+      [-147.9, 1071.4],
+      [-132.7, 1062.2],
+      [-114.7, 1050.2],
+      [-85.7, 1032.3],
+      [-75.4, 1025.6],
+      [-53.6, 1017.7],
+      [-24.5, 1004.7],
+      [-3.0, 994.9],
+      [13.0, 992.1],
+      [40.1, 988.1],
+      [57.1, 983.8],
+      [72.8, 976.5],
+    ],
+  });
+  // The last two are where the next coasts begin.
+  nodes.set(river[near(111, 968)], [115.9, 954.5]);
+  const next = ways.get(1500707836).nodes;
+  nodes.set(next[next.length - 1], [129.1, 947.3]);
+}
 for (const {way, from, to, pts} of COAST_MOVED) {
   const ids = pts.map(([x, z]) => {
     const id = `${x},${z}`;
@@ -1294,6 +1330,12 @@ const REPLACED = new Set([
   // in the field below the farm north of town, one in a garden off the road
   // east of it. Painted, they were bright blue squares in the green.
   721957833, 518236459,
+  // The building site at Convent Garden: the houses are up. See
+  // src/world/modernHouses.ts.
+  980041126,
+  // The river road's own pavement, mapped as a walk by itself out by the
+  // water: STREETS.footpaths has it, beside the road where it is.
+  1470034169,
 ]);
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
@@ -2035,18 +2077,35 @@ const EXTRA_AREAS = [
       [-666.3, 329.4],
     ],
   },
-  // Compass Hill.
+  // Compass Hill, with the rough clearing in the west of it left open.
   {
     kind: "wood",
     ring: [
-      [43.8, 485.6],
-      [86.2, 494.0],
-      [107.4, 519.5],
-      [137.1, 536.4],
-      [162.5, 578.8],
-      [170.9, 600.0],
-      [35.4, 600.0],
-      [31.1, 540.6],
+      [-31, 537],
+      [-11, 522],
+      [30, 502],
+      [44, 484],
+      [58, 480],
+      [72, 482],
+      [84, 478],
+      [92, 482],
+      [92, 492],
+      [100, 508],
+      [110, 518],
+      [122, 534],
+      [133, 545],
+      [140, 556],
+      [150, 572],
+      [160, 585],
+      [166, 596],
+      [120, 608],
+      [70, 620],
+      [39, 612],
+      [36, 590],
+      [10, 600],
+      [-11, 603],
+      [-13, 572],
+      [-31, 555],
     ],
   },
   // Compass Hill, above the pier.
@@ -3291,6 +3350,350 @@ EXTRA_AREAS.push({
     [-212, -252],
   ],
 });
+// The top of the town: what is on the hill between Winter's Hill, the Mall and
+// the wood, off the satellite picture and Street View, October 2025.
+EXTRA_AREAS.push(
+  // Rough grass left standing round the barn, along the drive, and in rings in
+  // the mown field.
+  {
+    kind: "heath",
+    ring: [
+      [-160, 390],
+      [-124, 368],
+      [-112, 394],
+      [-90, 446],
+      [-82, 470],
+      [-74, 520],
+      [-80, 566],
+      [-90, 530],
+      [-100, 514],
+      [-120, 492],
+      [-122, 452],
+      [-130, 433],
+      [-150, 436],
+      [-158, 426],
+    ],
+  },
+  {
+    kind: "heath",
+    ring: [
+      [-74, 565],
+      [-40, 562],
+      [-16, 600],
+      [36, 612],
+      [66, 626],
+      [60, 634],
+      [0, 624],
+      [-26, 608],
+      [-58, 596],
+      [-72, 584],
+    ],
+  },
+  {
+    kind: "heath",
+    ring: [
+      [-169.0, 492.0],
+      [-170.0, 496.3],
+      [-174.1, 497.7],
+      [-178.2, 496.6],
+      [-180.8, 494.2],
+      [-180.0, 489.8],
+      [-178.3, 487.2],
+      [-174.0, 486.5],
+      [-170.6, 487.7],
+    ],
+  },
+  {
+    kind: "heath",
+    ring: [
+      [-132.5, 510.0],
+      [-133.4, 514.0],
+      [-137.2, 515.3],
+      [-140.9, 514.2],
+      [-143.3, 512.0],
+      [-142.6, 507.9],
+      [-141.1, 505.6],
+      [-137.1, 505.0],
+      [-134.0, 506.1],
+    ],
+  },
+  {
+    kind: "heath",
+    ring: [
+      [-164.0, 529.0],
+      [-165.4, 535.1],
+      [-171.2, 537.1],
+      [-177.0, 535.5],
+      [-180.7, 532.1],
+      [-179.6, 525.8],
+      [-177.2, 522.3],
+      [-171.1, 521.3],
+      [-166.3, 523.0],
+    ],
+  },
+  {
+    kind: "heath",
+    ring: [
+      [-192.0, 545.0],
+      [-193.2, 550.0],
+      [-197.9, 551.7],
+      [-202.7, 550.4],
+      [-205.8, 547.5],
+      [-204.9, 542.4],
+      [-202.9, 539.4],
+      [-197.8, 538.6],
+      [-193.9, 540.0],
+    ],
+  },
+  {
+    kind: "heath",
+    ring: [
+      [-131.5, 543.0],
+      [-132.5, 547.3],
+      [-136.6, 548.7],
+      [-140.7, 547.6],
+      [-143.3, 545.2],
+      [-142.5, 540.8],
+      [-140.8, 538.2],
+      [-136.5, 537.5],
+      [-133.1, 538.7],
+    ],
+  },
+  {
+    kind: "heath",
+    ring: [
+      [-156.5, 564.0],
+      [-157.6, 568.7],
+      [-162.0, 570.2],
+      [-166.5, 569.0],
+      [-169.3, 566.4],
+      [-168.5, 561.6],
+      [-166.6, 558.8],
+      [-161.9, 558.1],
+      [-158.3, 559.4],
+    ],
+  },
+  // The convent: its grounds, the court in front, the round one behind, and
+  // the belt of trees down the west side.
+  {
+    kind: "garden",
+    ring: [
+      [-118, 367],
+      [-83, 430],
+      [-67, 423],
+      [-63, 432],
+      [-30, 416],
+      [-46, 346],
+      [-63, 346],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-84, 350],
+      [-78, 348],
+      [-58, 352],
+      [-55, 368],
+      [-62, 374],
+      [-73, 379],
+      [-81, 384],
+      [-87, 373],
+      [-92, 366],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [-45.5, 402.0],
+      [-46.2, 405.3],
+      [-48.3, 407.9],
+      [-51.3, 409.3],
+      [-54.7, 409.3],
+      [-57.7, 407.9],
+      [-59.8, 405.3],
+      [-60.5, 402.0],
+      [-59.8, 398.7],
+      [-57.7, 396.1],
+      [-54.7, 394.7],
+      [-51.3, 394.7],
+      [-48.3, 396.1],
+      [-46.2, 398.7],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [-124, 364],
+      [-116, 362],
+      [-88, 420],
+      [-82, 440],
+      [-90, 445],
+      [-112, 392],
+    ],
+  },
+  // Behind it: allotments, and a field gone to nettles and brambles.
+  {
+    kind: "garden",
+    ring: [
+      [-64, 455],
+      [-46, 455],
+      [-44, 492],
+      [-62, 494],
+    ],
+  },
+  {
+    kind: "scrub",
+    ring: [
+      [-44, 440],
+      [-28, 424],
+      [-12, 455],
+      [0, 490],
+      [-5, 520],
+      [-28, 536],
+      [-44, 530],
+      [-42, 492],
+    ],
+  },
+  // The gardens behind the Mall, and round Compass Hill House.
+  {
+    kind: "garden",
+    ring: [
+      [-28, 396],
+      [-10, 378],
+      [8, 372],
+      [24, 362],
+      [34, 384],
+      [46, 402],
+      [60, 412],
+      [76, 434],
+      [92, 466],
+      [84, 476],
+      [58, 478],
+      [44, 482],
+      [20, 490],
+      [2, 488],
+      [-12, 452],
+      [-26, 424],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [60, 436],
+      [75, 433],
+      [81, 451],
+      [74, 455],
+      [68, 452],
+      [61, 449],
+    ],
+  },
+  // Trees and brambles on the slopes, where there was bare rock: under the
+  // bowling green, and from Rampart Lane up to Convent Garden.
+  {
+    kind: "scrub",
+    ring: [
+      [84, 322],
+      [90, 312],
+      [104, 320],
+      [112, 345],
+      [122, 365],
+      [130, 385],
+      [132, 404],
+      [126, 414],
+      [120, 402],
+      [114, 386],
+      [104, 366],
+      [95, 346],
+      [92, 334],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [-18, 238],
+      [-6, 236],
+      [6, 243],
+      [16, 262],
+      [24, 288],
+      [16, 300],
+      [2, 306],
+      [-2, 292],
+      [-8, 275],
+      [-13, 255],
+    ],
+  },
+  // Convent Garden: lawns, the car park, and Orchard Walk down through it.
+  {
+    kind: "garden",
+    ring: [
+      [-96, 231],
+      [-72, 214],
+      [-47, 231],
+      [-23, 260],
+      [-11, 293],
+      [-9, 317],
+      [-45, 330],
+      [-59, 288],
+      [-73, 293],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-95, 222],
+      [-74, 215],
+      [-70, 232],
+      [-88, 238],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [-74.9, 226.8],
+      [-63.9, 267.8],
+      [-56.8, 288.5],
+      [-48.9, 308.8],
+      [-45.0, 331.5],
+      [-39.0, 330.5],
+      [-43.1, 307.2],
+      [-51.2, 286.5],
+      [-58.1, 266.2],
+      [-69.1, 225.2],
+    ],
+  },
+);
+EXTRA_LINES_LATER.push(
+  {
+    kind: "hedge",
+    pts: [
+      [-70, 462],
+      [-70, 500],
+      [-67, 540],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-46, 346],
+      [-33, 398],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [-29, 424],
+      [-8, 416],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [0, 398],
+      [2, 430],
+      [12, 456],
+    ],
+  },
+);
 // Compass Hill, off the satellite picture: two fields of stubble on the south
 // side, pasture over the rest, and the yard of the house in the middle.
 EXTRA_AREAS.push(
@@ -3407,6 +3810,22 @@ const PAIR = [
   [1, 2, 3, 4],
 ];
 const SPLITS = {
+  // The convent on Winter's Hill: two long ranges end to end with a bit out to
+  // the court, and a third beside them, joined across.
+  780032233: [
+    [14, [-90.9, 396.2], [-79.7, 391], 19],
+    [[-97.6, 378.8], 16, 17, 18],
+    [[-90, 397], 9, [-68.8, 414.4], [-79.2, 392]],
+    [0, 1, 2, 3],
+    [[-80.7, 388.9], 21, 4, 5],
+  ],
+  // Compass Hill House: three old floors hung with slate, and the new white
+  // part with flat roofs behind and beside it.
+  878009285: [
+    [[59.9, 461.2], 7, 6, [64.4, 471.4]],
+    [0, 1, 2, [54.8, 452.6]],
+    [[55, 452.5], 11, 10, 9, 8, [59.9, 461.2]],
+  ],
   // Blacks Distillery: the long shed, stopping where its canopy starts, the
   // glass lounge on the river side and the Lagoon Bar.
   554360951: [
@@ -3669,6 +4088,67 @@ function addBuilding(pts, t, id) {
 // Buildings the map has not got, read off photographs: corners in metres,
 // east and south of the middle of town.
 const EXTRA_BUILDINGS = [
+  // Convent Garden: the new houses down Orchard Walk.
+  {
+    id: 9953101,
+    tags: {building: "house"},
+    ring: [
+      [-67.3, 226.5],
+      [-42.9, 217.6],
+      [-39.6, 226.7],
+      [-64.0, 235.5],
+    ],
+  },
+  {
+    id: 9953102,
+    tags: {building: "house"},
+    ring: [
+      [-62.6, 239.6],
+      [-38.1, 230.7],
+      [-34.9, 239.7],
+      [-59.3, 248.6],
+    ],
+  },
+  {
+    id: 9953103,
+    tags: {building: "house"},
+    ring: [
+      [-57.9, 252.6],
+      [-33.4, 243.8],
+      [-30.1, 252.8],
+      [-54.6, 261.6],
+    ],
+  },
+  {
+    id: 9953104,
+    tags: {building: "house"},
+    ring: [
+      [-53.1, 265.7],
+      [-28.7, 256.8],
+      [-25.4, 265.8],
+      [-49.9, 274.7],
+    ],
+  },
+  {
+    id: 9953105,
+    tags: {building: "house"},
+    ring: [
+      [-48.4, 278.7],
+      [-24.0, 269.9],
+      [-20.7, 278.9],
+      [-45.1, 287.8],
+    ],
+  },
+  {
+    id: 9953106,
+    tags: {building: "house"},
+    ring: [
+      [-43.7, 291.8],
+      [-19.3, 282.9],
+      [-16.0, 292.0],
+      [-40.4, 300.8],
+    ],
+  },
   // Blacks Distillery: the store at the back of the yard.
   {
     id: 554360955,
@@ -4917,6 +5397,47 @@ const EXTRA_TREES = [
   [61, 634],
   [61, 644],
   [65, 617],
+  // In the gardens of the convent and the Mall, and down the drive.
+  [-50, 378],
+  [-42.5, 375],
+  [-43.6, 391],
+  [-51.6, 413],
+  [-45, 414],
+  [-64, 419],
+  [-32, 406],
+  [-17.5, 431],
+  [15.5, 416],
+  [20, 396],
+  [-13, 442],
+  [36, 433],
+  [34, 439],
+  [65.6, 420],
+  [60, 431],
+  [84, 456],
+  [50, 433],
+  [14.5, 467],
+  [5.5, 472],
+  [37, 470],
+  [27, 475],
+  [31.6, 496],
+  [7.7, 487],
+  [-7, 475],
+  [-20.7, 428],
+  [-133, 476],
+  [-119.5, 496],
+  [-106, 511],
+  [-95, 526],
+  [-84, 544],
+  [-36, 605],
+  [8, 627],
+  [23, 634],
+  [-82, 561],
+  [-67, 557],
+  [-51, 564],
+  [-76, 588],
+  [-90, 262],
+  [-84, 280],
+  [-78, 250],
   // Along the verge of Winter's Hill, under the convent wall.
   [-91, 347],
   [-82, 344],
