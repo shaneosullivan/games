@@ -6,7 +6,9 @@ import {
   type KartRace,
   type RaceResult,
   type Standing,
+  coursesFor,
   usualCourse,
+  type Ride,
 } from "../racing/kartRace";
 import {drawTimes} from "../racing/picture";
 import {clockOf, dayOf} from "../racing/times";
@@ -192,13 +194,11 @@ type Choice = "drive" | Contest;
 
 const CARDS: ReadonlyArray<{
   what: Choice;
-  name: string;
   back: string;
   art: string;
 }> = [
   {
     what: "drive",
-    name: "Drive",
     back: "linear-gradient(#53b2f0, #1f6fc4)",
     art: `<circle cx="36" cy="36" r="27" fill="none" stroke="#fff"
       stroke-width="8"/><circle cx="36" cy="36" r="8" fill="#fff"/>
@@ -206,7 +206,6 @@ const CARDS: ReadonlyArray<{
   },
   {
     what: "race",
-    name: "Race",
     back: "linear-gradient(#f57a4a, #cf2f23)",
     art: `<path d="M17 8v58" stroke="#fff" stroke-width="6"
       stroke-linecap="round"/><path d="M20 10h42v32H20z" fill="#fff"/>
@@ -216,7 +215,6 @@ const CARDS: ReadonlyArray<{
   },
   {
     what: "trial",
-    name: "Time Trial",
     back: "linear-gradient(#4cc069, #1c8a45)",
     art: `<path d="M29 6h14M36 6v9M57 17l5 5" stroke="#fff" stroke-width="6"
       stroke-linecap="round"/><circle cx="36" cy="41" r="24" fill="#fff"/>
@@ -225,11 +223,22 @@ const CARDS: ReadonlyArray<{
   },
 ];
 
-/** What the same cards say in a rally car, which has nobody to race. */
-const RALLIES: Partial<Record<Choice, string>> = {
-  drive: "Ride",
-  trial: "Rally Time Trial",
+/** What the same cards say for each. In a rally car there is nobody to race. */
+const SAYS: Record<Ride, Partial<Record<Choice, string>>> = {
+  kart: {drive: "Drive", race: "Race", trial: "Time Trial"},
+  rally: {drive: "Ride", trial: "Rally Time Trial"},
+  bike: {drive: "Just ride", race: "Race", trial: "Time Trial"},
 };
+const ASKS: Record<Ride, string> = {
+  kart: "What to do in the go-kart",
+  rally: "What to do in the car",
+  bike: "What to do on the bike",
+};
+/** Instead of the steering wheel. */
+const CYCLE = `<g fill="none" stroke="#fff" stroke-width="5"
+  stroke-linejoin="round" stroke-linecap="round"><circle cx="18" cy="46"
+  r="13"/><circle cx="54" cy="46" r="13"/><path d="M18 46L28 26H47L36 46H18M36
+  46L26 20M20 20h12M54 46L46 19h8"/></g>`;
 
 export const PLACES = ["1st", "2nd", "3rd", "4th"];
 /** How long "Go!" is left up, and the curtain takes to close, milliseconds. */
@@ -252,8 +261,8 @@ function outline(via: ReadonlyArray<readonly [number, number]>): string {
 }
 
 export interface KartingUi {
-  /** Whether the cards are up, and whether they are the ones for the rally. */
-  offer(on: boolean, rally: boolean): void;
+  /** Whether the cards are up, and what they are for. */
+  offer(on: boolean, ride: Ride): void;
   /** The button to look out from the driver's seat, or to stop: whether they
    *  are, or nothing for no button. */
   cockpit(inside: boolean | null): void;
@@ -329,8 +338,8 @@ export function buildKarting(
   cards.setAttribute("role", "group");
   cards.setAttribute("aria-label", t("What to do in the go-kart"));
   cards.hidden = true;
-  const faces: Array<(rally: boolean) => void> = [];
-  CARDS.forEach(({what, name, back, art}, n) => {
+  const faces: Array<(ride: Ride) => void> = [];
+  CARDS.forEach(({what, back, art}, n) => {
     const card = button("", "", cards, () => {
       if (what === "drive") {
         does.choose(what, course);
@@ -340,15 +349,17 @@ export function buildKarting(
     });
     card.style.background = back;
     card.style.setProperty("--wait", `${150 + n * 80}ms`);
-    card.innerHTML = `<svg viewBox="0 0 72 72" aria-hidden="true">${art}</svg>`;
-    const says = make("span", "", card, t(name));
-    faces.push(rally => {
-      const other = RALLIES[what];
-      card.hidden = rally && !other;
-      says.textContent = t(rally && other ? other : name);
+    card.innerHTML = `<svg viewBox="0 0 72 72" aria-hidden="true"></svg>`;
+    const says = make("span", "", card);
+    faces.push(ride => {
+      const words = SAYS[ride][what];
+      card.hidden = !words;
+      says.textContent = words ? t(words) : "";
+      card.querySelector("svg")!.innerHTML =
+        ride === "bike" && what === "drive" ? CYCLE : art;
     });
   });
-  let course = usualCourse(false);
+  let course = usualCourse("kart");
   const courses = make("div", "k-courses", root);
   courses.setAttribute("role", "radiogroup");
   courses.setAttribute("aria-label", t("Where to race"));
@@ -460,17 +471,16 @@ export function buildKarting(
           : `👀 ${t("Cockpit")}`;
       }
     },
-    offer(on, rally) {
+    offer(on, ride) {
       if (cards.hidden === on) {
-        faces.forEach(face => face(rally));
-        cards.classList.toggle("rally", rally);
-        cards.setAttribute(
-          "aria-label",
-          t(rally ? "What to do in the car" : "What to do in the go-kart"),
-        );
+        faces.forEach(face => face(ride));
+        cards.classList.toggle("rally", ride === "rally");
+        cards.setAttribute("aria-label", t(ASKS[ride]));
+        const known = coursesFor(ride);
+        ways.forEach(({id, one}) => (one.hidden = !known.includes(id)));
         cards.hidden = courses.hidden = !on;
         if (on) {
-          pick(usualCourse(rally));
+          pick(usualCourse(ride));
         }
       }
     },

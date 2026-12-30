@@ -4,7 +4,7 @@ import deltaUrl from "../assets/delta.glb";
 import fulviaUrl from "../assets/fulvia.glb";
 import kartUrl from "../assets/kart.glb";
 import stratosUrl from "../assets/stratos.glb";
-import {KART, RALLY} from "../config";
+import {BIKES, KART, RALLY} from "../config";
 import type {Driven, FlyCamera} from "../core/flyCamera";
 import {shadowPicture} from "../horses/herd";
 import type {Mount} from "../horses/herd";
@@ -16,6 +16,7 @@ import {InTheWay, banks, lowWalls} from "../world/lowWalls";
 import {Touch, solids} from "../world/solids";
 import {stems} from "../world/stems";
 import {Marks} from "./marks";
+import {bikeShape} from "./bikeShape";
 import {KartBody} from "./physics";
 import type {Machine} from "./physics";
 
@@ -31,6 +32,8 @@ import type {Machine} from "./physics";
 
 /** One of the rally cars, which go by the same rules as the kart does. */
 export type Car = (typeof RALLY.cars)[number];
+/** Or one of the bicycles. */
+export type Bike = (typeof BIKES.all)[number];
 
 const LOOKS: Record<Car["id"], string> = {
   stratos: stratosUrl,
@@ -61,13 +64,17 @@ interface Spot {
 
 /** The pieces of it that move. */
 export interface KartParts {
-  left: THREE.Object3D;
-  right: THREE.Object3D;
+  /** What each front wheel turns on; on a bicycle that is the `steering`. */
+  left: THREE.Object3D | null;
+  right: THREE.Object3D | null;
   wheelLeft: THREE.Object3D;
   wheelRight: THREE.Object3D;
   axle: THREE.Object3D;
   steering: THREE.Object3D;
   upright: THREE.Quaternion;
+  /** Of a bicycle: what goes round with the pedals, and the two of those. */
+  crank: THREE.Object3D | null;
+  pedals: ReadonlyArray<THREE.Object3D>;
 }
 
 /** Finds them in the model, or in a copy of it. */
@@ -79,8 +86,25 @@ export function partsOf(root: THREE.Object3D): KartParts {
     }
     return o;
   };
+  if (root.getObjectByName("fork")) {
+    const fork = part("fork");
+    const front = part("wheel_front");
+    return {
+      left: null,
+      right: null,
+      wheelLeft: front,
+      wheelRight: front,
+      axle: part("wheel_back"),
+      steering: fork,
+      upright: fork.quaternion.clone(),
+      crank: part("crank"),
+      pedals: [part("pedal_L"), part("pedal_R")],
+    };
+  }
   const steering = part("steering");
   return {
+    crank: null,
+    pedals: [],
     left: part("steer_L"),
     right: part("steer_R"),
     wheelLeft: part("wheel_FL"),
@@ -103,7 +127,7 @@ export function showKart(
   parts: KartParts | null,
 ): void {
   model.position.set(body.x, body.y, body.z);
-  model.rotation.set(body.pitch, body.yaw, -body.roll, "YXZ");
+  model.rotation.set(body.pitch, body.yaw, body.lean - body.roll, "YXZ");
   shadow.position.set(body.x, body.y + 0.03, body.z);
   shadow.quaternion.copy(model.quaternion);
   const {seat, turns} = body.spec;
@@ -118,15 +142,35 @@ export function showKart(
     kart.steer = body.lock * turns;
     kart.gas = Math.max(0, body.gas);
     kart.brake = body.braking;
+    kart.cranks = body.cranks;
   }
   if (parts) {
-    parts.left.rotation.y = body.locks[0];
-    parts.right.rotation.y = body.locks[1];
+    if (parts.left && parts.right) {
+      parts.left.rotation.y = body.locks[0];
+      parts.right.rotation.y = body.locks[1];
+    }
+    if (parts.crank) {
+      parts.crank.rotation.x = -body.cranks;
+      parts.pedals.forEach(p => (p.rotation.x = body.cranks));
+    }
     parts.wheelLeft.rotation.x = -body.turnedFront;
     parts.wheelRight.rotation.x = -body.turnedFront;
     parts.axle.rotation.x = -body.turnedBack;
     tilted.setFromAxisAngle(upwards, body.lock * turns);
     parts.steering.quaternion.copy(parts.upright).multiply(tilted);
+  }
+}
+
+/** Pedals and leans a bicycle, for `dt` seconds. `over` is how far it would lean
+ *  if it were going fast enough, radians, left being more than nothing. */
+export function balance(body: KartBody, over: number, dt: number): void {
+  const {bike, wheels} = body.spec;
+  if (bike) {
+    const lean = THREE.MathUtils.clamp(over, -bike.most, bike.most);
+    body.lean += (lean - body.lean) * (1 - Math.exp(-bike.quick * dt));
+    if (body.gas > 0.05) {
+      body.cranks += ((body.speed / wheels.back) * dt) / bike.gear;
+    }
   }
 }
 
@@ -201,8 +245,10 @@ export class Kart implements Driven {
     private readonly bounds: Bounds,
     /** One of the rally cars, or nothing for the go-kart. */
     readonly car: Car | null = null,
+    readonly bike: Bike | null = null,
   ) {
-    this.spec = car?.spec ?? KART;
+    this.spec =
+      car?.spec ?? (bike ? {...BIKES.spec, parked: bike.parked} : KART);
     this.body = new KartBody(this.spec);
     const {body} = this;
     this.spots = [[0, 0], ...body.wheels.map(w => [w.a, w.b] as const)];
@@ -219,8 +265,10 @@ export class Kart implements Driven {
       tip: 0,
       speed: 0,
       kart: {
-        fit: car?.spec ?? KART,
+        fit: this.spec,
         shift: 0,
+        cranks: 0,
+        foot: 0,
         frame: this.model.quaternion,
         at: this.model.position,
         steer: 0,
@@ -233,9 +281,10 @@ export class Kart implements Driven {
 
   /** Fetches what it looks like. Until then there is nothing there. */
   async load(): Promise<void> {
-    const {scene} = await new GLTFLoader().loadAsync(
-      this.car ? LOOKS[this.car.id] : kartUrl,
-    );
+    const {car, bike} = this;
+    const scene = bike
+      ? new THREE.Group().add(bikeShape(bike.paint, bike.basket))
+      : (await new GLTFLoader().loadAsync(car ? LOOKS[car.id] : kartUrl)).scene;
     const known = new Map<THREE.Material, THREE.MeshStandardMaterial>();
     scene.traverse(o => {
       if (!(o instanceof THREE.Mesh)) {
@@ -248,8 +297,10 @@ export class Kart implements Driven {
         made = was;
         // There is no sky for metal to be a mirror of, and it would be black.
         made.metalness *= this.spec.shine;
-        made.defines = {...made.defines, NO_FIGURE: ""};
-        dress(made);
+        if (!made.defines || !("NO_FIGURE" in made.defines)) {
+          made.defines = {...made.defines, NO_FIGURE: ""};
+          dress(made);
+        }
         known.set(was, made);
         if (made.name === "glass") {
           made.userData.opacity = made.opacity;
@@ -265,7 +316,7 @@ export class Kart implements Driven {
       }
       return o;
     };
-    if (!this.car) {
+    if (!car && !bike) {
       const hat = new THREE.Group();
       // It looks north as it was made, and the person looks south.
       hat.rotation.y = Math.PI;
@@ -276,7 +327,7 @@ export class Kart implements Driven {
     if (this.car) {
       this.needles = {speed: part("needle_speed"), revs: part("needle_revs")};
     }
-    this.model.add(part(this.car ? "car" : "kart"));
+    this.model.add(part(car ? "car" : bike ? "bike" : "kart"));
     this.show();
   }
 
@@ -334,6 +385,29 @@ export class Kart implements Driven {
                 ),
             )
           : 0;
+    }
+  }
+
+  /** A bicycle leans into a bend, over on to a foot when it stops, and on to its
+   *  stand or its wall when it is left. */
+  private steady(dt: number): void {
+    const {bike} = this.spec;
+    const {body} = this;
+    const {kart} = this.mount;
+    if (!bike || !kart) {
+      return;
+    }
+    const {speed, spin} = body;
+    const stops = this.driver && Math.abs(speed) < 0.6 && body.gas <= 0;
+    kart.foot += ((stops ? 1 : 0) - kart.foot) * (1 - Math.exp(-8 * dt));
+    const left = this.astray ? bike.stand : bike.wall;
+    const over = this.driver
+      ? Math.atan((speed * spin) / this.spec.gravity) + 0.1 * kart.foot
+      : left;
+    const was = body.lean;
+    balance(body, over, dt);
+    if (body.lean !== was) {
+      this.show();
     }
   }
 
@@ -509,6 +583,7 @@ export class Kart implements Driven {
     this.shadow.visible = seen && !this.driver && !body.flying;
     this.marks.update(body, dt);
     this.changeGear(dt);
+    this.steady(dt);
     this.readClocks();
     this.kick(dt);
   }

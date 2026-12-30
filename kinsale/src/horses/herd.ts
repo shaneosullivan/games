@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type {Machine} from "../kart/physics";
 import {HOP, HORSES} from "../config";
 import type {KART} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
@@ -114,6 +115,7 @@ interface One {
 /** Where everything is that somebody driving has hold of: as in KART. */
 export type Fit = Pick<typeof KART, "seat" | "hands" | "pedals"> & {
   knob?: readonly [number, number, number];
+  bike?: Machine["bike"];
 };
 
 export interface Mount {
@@ -138,6 +140,10 @@ export interface Mount {
     steer: number;
     gas: number;
     brake: number;
+    /** On a bicycle: how far round the pedals are, radians, and how far down a
+     *  foot is to the ground, from 0 to 1. */
+    cranks: number;
+    foot: number;
   };
 }
 

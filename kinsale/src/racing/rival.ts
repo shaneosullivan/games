@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import {KART, RACING} from "../config";
+import {BIKES, RACING} from "../config";
 import type {Mount} from "../horses/herd";
-import {Kart, KartParts, partsOf, showKart} from "../kart/kart";
+import {Kart, KartParts, balance, partsOf, showKart} from "../kart/kart";
 import {KartBody} from "../kart/physics";
+import type {Machine} from "../kart/physics";
 import {shadowPicture} from "../horses/herd";
 import {Doing, Person} from "../person/person";
 import {dress} from "../render/lit";
@@ -15,10 +16,14 @@ import type {Track} from "./track";
 
 type Character = (typeof RACING.rivals)[number];
 
+/** How the others go: in karts, or on bicycles. */
+export type Rules = Pick<typeof RACING, "drives" | "together" | "bumps">;
+export const rulesOf = ({bike}: Kart): Rules => (bike ? BIKES : RACING);
+
 /** How fast each point can be gone past, with the braking for the next bend
  *  done by the time it comes. */
-export function pace(track: Track): Float32Array {
-  const {corner, brake, top} = RACING.drives;
+export function pace(track: Track, rules: Rules = RACING): Float32Array {
+  const {corner, brake, top} = rules.drives;
   const {count: n, bend, step} = track;
   const fast = new Float32Array(n);
   for (let k = 0; k < n; k++) {
@@ -56,7 +61,9 @@ export interface Racer {
 
 export class Rival implements Racer {
   readonly group = new THREE.Group();
-  readonly body = new KartBody();
+  readonly body: KartBody;
+  private readonly rules: Rules;
+  private readonly spec: Machine;
   /** Metres since the line, how far to the left, and metres a second. */
   gone = 0;
   off = 0;
@@ -79,6 +86,10 @@ export class Rival implements Racer {
     doing: Doing,
     private readonly floor: (x: number, z: number, y: number) => number,
   ) {
+    const {spec} = kart;
+    this.spec = spec;
+    this.rules = rulesOf(kart);
+    this.body = new KartBody(spec);
     this.model = new THREE.Group();
     this.model.add(...kart.looks!.children.map(o => o.clone(true)));
     recolour(this.model, "paint", who.paint);
@@ -86,14 +97,18 @@ export class Rival implements Racer {
     // Copied in the middle of a bend, it would be straight ahead at an angle.
     this.parts.upright.copy(kart.upright);
     this.shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.9, 2.5).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry(...spec.shade).rotateX(-Math.PI / 2),
       shadowPicture(),
     );
     this.shadow.renderOrder = 1;
     this.person = new Person(who.look);
-    const helmet = kart.helmet!.clone(true);
-    recolour(helmet, "shell", 0xffffff);
-    this.person.giveHat(helmet);
+    if (kart.helmet) {
+      const helmet = kart.helmet.clone(true);
+      recolour(helmet, "shell", 0xffffff);
+      this.person.giveHat(helmet);
+    } else {
+      this.person.dressFor("helmet");
+    }
     this.group.add(this.model, this.shadow, this.person.group);
     this.mount = {
       seat: new THREE.Vector3(),
@@ -101,8 +116,10 @@ export class Rival implements Racer {
       tip: 0,
       speed: 0,
       kart: {
-        fit: KART,
+        fit: spec,
         shift: 0,
+        cranks: 0,
+        foot: 0,
         frame: this.model.quaternion,
         at: this.model.position,
         steer: 0,
@@ -150,8 +167,8 @@ export class Rival implements Racer {
     dt: number,
   ): void {
     const {skill, likes} = this.who;
-    const {brake, pull, crosses} = RACING.drives;
-    const {over, eases, hurries} = RACING.together;
+    const {brake, pull, crosses} = this.rules.drives;
+    const {over, eases, hurries} = this.rules.together;
     const i = track.wrap(Math.floor(this.gone / track.step));
     const far = Math.min(1, Math.abs(ahead) / over);
     const mood = ahead > 0 ? 1 - eases * far : 1 + hurries * far;
@@ -231,7 +248,7 @@ export class Rival implements Racer {
 
   /** Puts the kart where all that has it. */
   private stand(track: Track, dt: number, faster: number, at: boolean): void {
-    const {body, v} = this;
+    const {body, v, spec} = this;
     const {x, z, yaw, i} = track.at(this.gone, this.off);
     const bend = track.bend[i];
     body.x = x;
@@ -241,11 +258,11 @@ export class Rival implements Racer {
     const cos = Math.cos(body.yaw);
     body.vx = -sin * v;
     body.vz = -cos * v;
-    const lock = Math.atan(2 * KART.axles * bend) + this.aside * 0.03;
+    const lock = Math.atan(2 * spec.axles * bend) + this.aside * 0.03;
     body.lock += (lock - body.lock) * (at ? 1 : 1 - Math.exp(-8 * dt));
     body.locks[0] = body.locks[1] = body.lock;
-    body.turnedFront += (v / KART.wheels.front) * dt;
-    body.turnedBack += (v / KART.wheels.back) * dt;
+    body.turnedFront += (v / spec.wheels.front) * dt;
+    body.turnedBack += (v / spec.wheels.back) * dt;
     body.gas = faster >= 0 && v > 0 ? 1 : 0;
     body.braking = faster < -0.01 ? 1 : 0;
     const high = body.wheels.map(w =>
@@ -253,14 +270,15 @@ export class Rival implements Racer {
     );
     const [fl, fr, bl, br] = high;
     const y = (fl + fr + bl + br) / 4;
-    const pitch = Math.atan((fl + fr - bl - br) / (4 * KART.axles));
+    const pitch = Math.atan((fl + fr - bl - br) / (4 * spec.axles));
     const roll = Math.atan(
-      (fl + bl - fr - br) / (2 * (KART.track.front + KART.track.back)),
+      (fl + bl - fr - br) / (2 * (spec.track.front + spec.track.back)),
     );
-    const k = at ? 1 : 1 - Math.exp(-KART.settle * dt);
+    const k = at ? 1 : 1 - Math.exp(-spec.settle * dt);
     body.y = at ? y : body.y + (y - body.y) * Math.min(1, k * 1.6);
     body.pitch += (pitch - body.pitch) * k;
     body.roll += (roll - body.roll) * k;
+    balance(body, at ? 0 : Math.atan((v * v * bend) / spec.gravity), dt);
     showKart(body, this.model, this.shadow, this.mount, this.parts);
   }
 
