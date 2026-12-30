@@ -83,7 +83,7 @@ export function findDrops(
   }
   for (const {line} of walled) {
     for (let k = 0; k + 1 < line.length; k++) {
-      file([...line[k], ...line[k + 1]], 1.2);
+      file([...line[k], ...line[k + 1]], D.offWall);
     }
   }
   const free = (x: number, z: number): boolean => {
@@ -99,6 +99,14 @@ export function findDrops(
     return true;
   };
 
+  const ends = walled.flatMap(({line}) => [line[0], line[line.length - 1]]);
+  /** The end of a listed wall that one stops just short of, to run on to. They
+   *  are set out a step at a time, and would leave a slit between them. */
+  const joint = ([x, y, z]: Drop[number]): Drop => {
+    const end = ends.find(e => Math.hypot(e[0] - x, e[1] - z) < D.step);
+    return end ? [[end[0], y, end[1]]] : [];
+  };
+
   const found: Array<Drop> = [];
   const done = (spots: Drop, falls: Array<boolean>): void => {
     const first = falls.indexOf(true);
@@ -107,7 +115,10 @@ export function findDrops(
       const from = Math.max(0, first - D.past);
       const to = Math.min(spots.length, falls.lastIndexOf(true) + D.past + 1);
       if (to - from >= D.fewest) {
-        found.push(spots.slice(from, to));
+        const wall = spots.slice(from, to);
+        const before = joint(wall[0]);
+        const after = joint(wall[wall.length - 1]);
+        found.push([...before, ...wall, ...after]);
       }
     }
     spots.length = 0;

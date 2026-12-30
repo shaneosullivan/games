@@ -3275,6 +3275,8 @@ export const DROP_WALLS = {
   clear: 0.5,
   offHouse: 0.4,
   offLine: 0.2,
+  /** And from the walls listed below: near enough to join on to them. */
+  offWall: 0.3,
   square: 8,
   color: 0x8b867a,
 };
