@@ -20,6 +20,7 @@ import {
   OUTFIT,
   PERSON,
   RACING,
+  RALLY,
   QUALITY,
   Quality,
   TRIM,
@@ -76,7 +77,7 @@ import {Readout, keepDev, keptDev} from "./ui/readout";
 import {buildKarting} from "./ui/karting";
 import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
-import {Kart} from "./kart/kart";
+import {Garage} from "./kart/garage";
 import {NameTag} from "./ui/nameTag";
 import {buildRiding} from "./ui/riding";
 import {buildSpeed} from "./ui/speed";
@@ -760,9 +761,10 @@ async function build(
   flyer.hidden = at => doors.hides(at);
   const riding = buildRiding(app, () => {
     if (flyer.driven) {
-      kart.getOut();
-    } else if (kart.near) {
-      kart.getIn(flyer);
+      garage.now.getOut();
+    } else if (garage.near) {
+      garage.getIn(flyer);
+      setSpeeds();
     } else if (flyer.riding) {
       flyer.dismount();
     } else {
@@ -878,7 +880,7 @@ async function build(
     }
     return true;
   };
-  const kart = new Kart(
+  const garage = new Garage(
     {
       // It steps up a kerb, and not on to a table.
       floor: (x, z, y) =>
@@ -898,7 +900,12 @@ async function build(
     drops,
     barrier.bounds,
   );
-  scene.add(kart.group);
+  const {kart} = garage;
+  scene.add(...garage.all.map(one => one.group));
+  scene.add(person.gloves.group);
+  void person.loadGloves().catch(() => {
+    // Then it is their own bare hands on the wheel.
+  });
   const karting = new KartRace(
     kart,
     flyer,
@@ -931,7 +938,7 @@ async function build(
     // They may have got out while the curtain was closing.
     if (flyer.driven) {
       picking = false;
-      karting.start(contest);
+      karting.start(contest, garage.now);
       setSpeeds();
       karting.update(camera.position, 0);
     }
@@ -951,10 +958,13 @@ async function build(
       },
       exit: () => {
         leave();
-        kart.hopOut();
+        garage.now.hopOut();
       },
       done: leave,
       again: enter,
+      look: () => {
+        flyer.cockpit = !flyer.cockpit;
+      },
     },
     RACING.home.waits,
   );
@@ -963,11 +973,22 @@ async function build(
       picking = !karting.on;
     }
     aboard = flyer.driven !== null || flyer.dressing;
-    const {x, z} = kart.velocity;
-    if (!flyer.driven || Math.hypot(x, z) > OUTFIT.moving) {
+    const {now} = garage;
+    const {x, z} = now.velocity;
+    const still = Math.hypot(x, z) < OUTFIT.moving;
+    if (!flyer.driven || !still) {
       picking = false;
     }
-    contests.offer(picking && !flyer.dressing);
+    contests.offer(picking && !flyer.dressing, now.car !== null);
+    contests.cockpit(
+      flyer.driven &&
+        now.car &&
+        still &&
+        !flyer.dressing &&
+        karting.stage !== "home"
+        ? flyer.cockpit
+        : null,
+    );
     const free = !flyer.dressing && !contests.reading;
     if (stick.enabled !== free) {
       stick.enabled = free;
@@ -979,11 +1000,12 @@ async function build(
     // slow would be left at it with nothing to say why.
     flyer.gait = speedsShown ? speeds.horse : "fast";
     // And everybody in a race has the same kart.
-    kart.body.top =
-      KART.speeds[speedsShown && !karting.on ? speeds.kart : "fast"];
+    for (const {body, spec} of garage.all) {
+      body.top = spec.speeds[speedsShown && !karting.on ? speeds.kart : "fast"];
+    }
   };
   setSpeeds();
-  kart.onBump = hard => sound.bump(hard);
+  garage.all.forEach(one => (one.onBump = hard => sound.bump(hard)));
   const previews = new Previews(renderer, hud);
   goTry = what => {
     // Wherever it is, and not if they are on it already.
@@ -1014,6 +1036,10 @@ async function build(
     .catch(() => {
       // Then there is no kart, and everything else is as it was.
     });
+  // And as quietly for each of the cars.
+  garage.all.slice(1).forEach(one => {
+    void one.load().catch(() => {});
+  });
   flyer.onEdge = at => barrier.strike(at, camera.position);
   flyer.onSplash = (at, power) => {
     spray.cannonball(at, power);
@@ -1079,12 +1105,12 @@ async function build(
       // Down to be looked at, and then back on whatever they were on.
       if (on) {
         herd.hold();
-        kart.hold();
+        garage.now.hold();
       }
       flyer.dress(on);
       if (!on) {
         herd.backOn(flyer);
-        kart.backIn(flyer);
+        garage.now.backIn(flyer);
       }
     },
     wear: look => {
@@ -1204,7 +1230,10 @@ async function build(
     cat.update(guest, dt);
     flyer.wanted = cat.rubs;
     sound.purr(cat.purrs);
-    kart.update(flyer, camera.position, dt);
+    garage.all.forEach(one => one.update(flyer, camera.position, dt));
+    const inside = flyer.driven !== null && flyer.cockpit;
+    garage.now.look(inside);
+    person.inside = inside;
     karting.update(camera.position, dt);
     contests.tick(karting);
     offerContests();
@@ -1221,12 +1250,12 @@ async function build(
           ? "out"
           : flyer.riding
             ? "down"
-            : kart.near
+            : garage.near
               ? "in"
               : herd.near
                 ? "up"
                 : null,
-      herd.called,
+      garage.near ? garage.near.car?.name : herd.called,
     );
     speedPicker.show(
       flyer.dressing || !speedsShown
@@ -1241,18 +1270,28 @@ async function build(
     person.update(
       flyer.doing,
       dt,
-      flyer.driven ? kart.mount : flyer.riding ? herd.mount : null,
+      flyer.driven ? garage.now.mount : flyer.riding ? herd.mount : null,
     );
     hud.classList.toggle("driving", flyer.driven !== null);
+    const {car, body, squeal, spec} = garage.now;
+    sound.car(flyer.driven && car ? car.voice : null, {
+      rpm: body.rpm,
+      limit: spec.gearbox?.limit ?? 1,
+      gas: Math.max(0, body.gas),
+      boost: body.boost,
+      squeal,
+      speed: Math.abs(body.speed),
+      changing: body.changing > 0,
+    });
     sound.kart(
-      flyer.driven
+      flyer.driven && !car
         ? {revs: kart.revs, gas: Math.abs(kart.body.gas), squeal: kart.squeal}
         : null,
     );
     play(dt);
     person.group.visible = !flyer.tooClose;
     leafGap.value += (flyer.gap - leafGap.value) * (1 - Math.exp(-6 * dt));
-    const under = herd.under ?? kart.under;
+    const under = herd.under ?? garage.now.under;
     if (herd.under) {
       herd.under.visible = !flyer.tooClose;
     }
@@ -1280,7 +1319,9 @@ async function build(
       camera.position.y -
         Math.max(0, heightAt(map.ground, camera.position.x, camera.position.z)),
     );
-    camera.near = VIEW.near + above * VIEW.nearPerMetre;
+    camera.near = inside
+      ? RALLY.cockpit.near
+      : VIEW.near + above * VIEW.nearPerMetre;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     sun.update(camera, above);
@@ -1322,7 +1363,7 @@ async function build(
       camera.position,
       watched.copy(doing.feet).setY(doing.feet.y + hole.up * doing.size),
       doing.feet.y,
-      flyer.tooClose || flyer.bare ? 0 : hole.wide * doing.size,
+      flyer.tooClose || flyer.bare || inside ? 0 : hole.wide * doing.size,
     );
     picture.draw(scene, camera);
     peephole.close();
@@ -1391,7 +1432,9 @@ async function build(
         herd,
         cat,
         kart,
+        garage,
         karting,
+        sound,
         doors,
         stems,
         greenery,

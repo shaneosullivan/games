@@ -69,7 +69,7 @@ export function buildRiding(
   let called = "";
   return {
     /** Offers to get up or down, in or out, or nothing; and says the name of
-     *  the horse, if it is to get up on one that has a name. */
+     *  the horse, or of the car, if it is to get on or in one that has. */
     show(what, name = "") {
       if (what === shown && name === called) {
         return;
@@ -79,7 +79,11 @@ export function buildRiding(
       button.hidden = what === null;
       if (what) {
         button.textContent =
-          what === "up" && name ? `🐴 ${t(`Ride ${name}`)}` : WORDS[what]();
+          what === "up" && name
+            ? `🐴 ${t(`Ride ${name}`)}`
+            : what === "in" && name
+              ? `🏁 ${t("Get in")} · ${t(name)}`
+              : WORDS[what]();
         root.classList.toggle("up", what === "down" || what === "out");
       }
     },

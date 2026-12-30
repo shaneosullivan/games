@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {HOP, HORSES} from "../config";
+import type {KART} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
 import type {Landing} from "../person/person";
 import {Fidgets} from "./fidgets";
@@ -110,6 +111,11 @@ interface One {
 }
 
 /** What the person on one needs to know, to sit on it. */
+/** Where everything is that somebody driving has hold of: as in KART. */
+export type Fit = Pick<typeof KART, "seat" | "hands" | "pedals"> & {
+  knob?: readonly [number, number, number];
+};
+
 export interface Mount {
   /** Where they sit, which way it faces, and how far it is tipped nose down. */
   seat: THREE.Vector3;
@@ -121,6 +127,10 @@ export interface Mount {
    *  how far its steering wheel is turned, left being more than nothing, and
    *  how far down each pedal is. */
   kart?: {
+    /** Where the seat, the wheel and the pedals of it are. */
+    fit: Fit;
+    /** How far a hand is down to the gear lever, from 0 to 1. */
+    shift: number;
     frame: THREE.Quaternion;
     at: THREE.Vector3;
     steer: number;

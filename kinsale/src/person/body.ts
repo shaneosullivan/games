@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type {Wear} from "./gloves";
 import {Attire, attireOf} from "./attire";
 import {BODIES, Look, SKINS} from "./look";
 import type {Kit} from "./look";
@@ -34,6 +35,8 @@ export interface Body {
   thigh: [THREE.BufferGeometry, THREE.BufferGeometry];
   shin: THREE.BufferGeometry;
   foot: THREE.BufferGeometry;
+  /** What the driver in the cockpit has on their arms: see gloves.ts. */
+  wear: Wear;
 }
 
 /** For each of a pair: the first is on the +x side, which is their left. */
@@ -339,5 +342,14 @@ export function bodyOf(look: Look, kit: Kit | null = null): Body {
     ),
   ]);
 
-  return {pelvis: join(hips), torso, upperArm, forearm, thigh, shin, foot};
+  return {
+    pelvis: join(hips),
+    torso,
+    upperArm,
+    forearm,
+    thigh,
+    shin,
+    foot,
+    wear: {skin, cloth: worn.lower, cuff: worn.cuff},
+  };
 }

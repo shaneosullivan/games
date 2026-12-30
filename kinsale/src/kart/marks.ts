@@ -88,6 +88,7 @@ export class Marks {
     this.time += dt;
     this.mesh.material.uniforms.time.value = this.time;
     this.mesh.visible = this.time < this.until;
+    const {tyres} = kart.spec;
     const sin = Math.sin(kart.yaw);
     const cos = Math.cos(kart.yaw);
     let fresh = false;
@@ -107,7 +108,7 @@ export class Marks {
         return;
       }
       // As wide as the tyre is, seen from the way that it is sliding.
-      const half = (w.front ? KART.tyres.front : KART.tyres.back) / 2;
+      const half = (w.front ? tyres.front : tyres.back) / 2;
       const y = w.high + 0.015;
       const [ex, ez] =
         far > 1e-3 && track.thick > 0

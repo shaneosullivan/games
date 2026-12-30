@@ -215,6 +215,9 @@ src/
   kart/physics.ts    how the go-kart goes: its tyres, weight, engine and brakes
   kart/kart.ts       what it runs into and over, what it looks like, driving it
   kart/marks.ts      the black lines it leaves on the road
+  kart/garage.ts     the kart and the three rally cars, and which one they are in
+  core/carSound.ts   what the engine of a rally car sounds like
+  person/gloves.ts   the driver's arms, seen from the driver's seat
   racing/track.ts    a track: the way round, the room each side, what is there
   racing/course.ts   cones, tape, bales, tyres, barriers, the line and bunting
   racing/rival.ts    the three to race against, and how fast each bend is taken
@@ -460,8 +463,8 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
 
 ## The go-kart
 
-It is parked across the road from Perryville (`KART.parked`). It, the horses
-and the cat are the only things that are models: `models/kart.py` makes `src/assets/kart.glb` with
+It is parked across the road from Perryville (`KART.parked`). It, the rally
+cars, the horses and the cat are the only things that are models: `models/kart.py` makes `src/assets/kart.glb` with
 `npm --prefix kinsale run models`, which needs Blender. Change the Python and
 never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
 
@@ -496,6 +499,30 @@ never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
   when they are behind. They do bump.
 - To try it out without waiting, in a dev build: `kinsale.kart.move(turn, go,
 false, 1 / 60, handbrake)` is one frame.
+
+## The rally cars
+
+A Lancia Stratos, a Fulvia and a Delta Integrale are parked outside the sheds at
+Robin Rise, the yellow house by The Mill Wheel. Each has a Ride and a Rally Time
+Trial. They are the go-kart's own code with other numbers: `RALLY` in
+`src/config.ts` has a `spec` for each, in the shape of `KART`, with a `gearbox`.
+
+- **The models** are `models/rally.py` and `models/carkit.py`, and the arms
+  in the cockpit `models/driver.py`. The stickers are drawn there too, in `Livery`. The Fulvia is
+  the blue of a real one (`BLUE`). They are right-hand drive, as this is Ireland.
+- **The gears change by themselves**, when the engine turns as fast as the real
+  one was heard to be changed at (`up`). The ratios of the Stratos and the Delta
+  are the published ones; the Fulvia's are from how far its note drops. `last` is
+  shorter than on the road, or none would be out of second in these lanes.
+- **The sound is one wave**, with each multiple of the engine's turning as loud
+  as it was measured to be in a recording of a real one (`voice.orders`). The
+  rest of `voice` is by ear.
+- **Cockpit** is there whenever a car is standing still, and looks out from the
+  driver's seat (`FlyCamera.cockpit`, `eyes`). The left hand goes down to the
+  gear lever at each change (`RALLY.shift`), and the two needles are real.
+- **The track is the kart's for now** (`RALLY.tracks`). To give the rally its
+  own, put a plan there in place of it, as in `RACING.tracks`. Times are kept
+  for each car, under the track's `id` and the car's.
 
 ## The horses
 
