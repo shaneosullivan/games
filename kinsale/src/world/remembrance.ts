@@ -1166,29 +1166,79 @@ function drawSteel(
   };
   slab([-0.24, 0.24], [-0.02, 0.05], [-0.16, 0.2]);
   slab([-0.24, 0.24], [0.05, 0.34], [-0.16, -0.09]);
+  const board = {
+    middle: new THREE.Vector3(x + ox * 0.42, y + 0.34, z + oz * 0.42),
+    out: {x: ox, z: oz},
+    wide: 0.5,
+    tall: 0.52,
+  };
+  const glow = glowRound(board, [[0, 0, 1, 1]]);
+  plaques.add({what: "steel", ...board, glow});
   return [
+    glow,
     placard(
-      new THREE.Vector3(x + ox * 0.42, y + 0.34, z + oz * 0.42),
-      {x: ox, z: oz},
-      0.46,
-      0.56,
-      [368, 448],
-      (c, w, h) => {
-        c.fillStyle = "#eef0f0";
-        c.fillRect(0, 0, w, h);
-        c.fillStyle = "#33383f";
-        c.textAlign = "center";
-        c.font = '600 27px "Times New Roman", Times, serif';
-        c.fillText("Steel from the", w / 2, 52);
-        c.fillText("World Trade Center Towers", w / 2, 86, w * 0.88);
-        for (let k = 0; k < 12; k++) {
-          const wide = [0.78, 0.7, 0.82, 0.5][k % 4];
-          c.fillRect((w * (1 - wide)) / 2, 122 + k * 25, w * wide, 6);
-        }
-      },
+      board.middle,
+      board.out,
+      board.wide,
+      board.tall,
+      [800, 832],
+      steelWords,
       {roughness: 0.4},
     ),
   ];
+}
+
+/** What it says by the piece of steel. ui/plaque.ts has a photograph of it. */
+function steelWords(c: CanvasRenderingContext2D, w: number, h: number): void {
+  c.fillStyle = "#d3e0ea";
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = "#2b3440";
+  c.textAlign = "center";
+  const say = (
+    lines: ReadonlyArray<string>,
+    from: number,
+    step: number,
+    font: string,
+  ): void => {
+    c.font = `${font} "Times New Roman", Times, serif`;
+    lines.forEach((line, k) =>
+      c.fillText(line, w / 2, from + k * step, w * 0.88),
+    );
+  };
+  say(
+    [
+      "This sculpture, containing September",
+      "11th 2001 steel from the World Trade",
+      "Centre Towers, was kindly donated by",
+      "the FDNY Carolina Retirees",
+      "Association in October 2024.",
+    ],
+    74,
+    55,
+    "600 45px",
+  );
+  say(
+    [
+      "The sculpture was officially unveiled",
+      "by the U.S. Ambassador to Ireland,",
+      "Edward S. Walsh, at a remembrance",
+      "ceremony in this garden on",
+      "September 11th 2025.",
+    ],
+    404,
+    55,
+    "600 45px",
+  );
+  say(
+    [
+      "Sculpture Designer: Rob Jacob, Scilly, Kinsale, Co. Cork.",
+      "Stonemason: Seamus May, Ballinrobe, Co. Mayo.",
+      "Granite Stone: Joe Larkin's Quarry, Connemara, Co. Galway.",
+    ],
+    712,
+    34,
+    "italic 28px",
+  );
 }
 
 /** A sloping stone with the story of the garden on it, in its own flower bed. */
@@ -1202,14 +1252,16 @@ function drawLectern(b: MeshBuilder, lie: Lie): Array<THREE.Mesh> {
   for (const s of [-0.2, 0.2]) {
     b.box(x + u[0] * s, y - 0.1, z + u[1] * s, ox, oz, 0.3, 0.13, 0.78, grey);
   }
+  const {half, up, back} = R.lectern;
+  const [deep, high] = [half[1] * Math.sin(back), half[1] * Math.cos(back)];
   const p = (s: number, t: number, o: number): THREE.Vector3 =>
     new THREE.Vector3(
-      x + u[0] * s * 0.45 - ox * t * 0.3 + ox * o * 0.5,
-      y + 0.82 + t * 0.19 + o,
-      z + u[1] * s * 0.45 - oz * t * 0.3 + oz * o * 0.5,
+      x + u[0] * s * half[0] - ox * t * deep + ox * o * 0.5,
+      y + up + t * high + o,
+      z + u[1] * s * half[0] - oz * t * deep + oz * o * 0.5,
     );
   const tilt = {x: ox * 0.55, y: 0.83, z: oz * 0.55};
-  const dark = cut(0x4c5058);
+  const dark = cut(0x59647f);
   const thick = -0.09;
   b.quad(p(-1, -1, 0), p(1, -1, 0), p(1, 1, 0), p(-1, 1, 0), tilt, dark);
   b.quad(
@@ -1246,39 +1298,82 @@ function drawLectern(b: MeshBuilder, lie: Lie): Array<THREE.Mesh> {
       grey,
     );
   }
-  // Lines of gold, and an oval picture at the top.
-  const gold = plain(0xc9b06a);
-  for (let k = 0; k < 9; k++) {
-    const t = 0.52 - k * 0.165;
-    const w = k === 8 ? 0.4 : 0.8 - (k % 3) * 0.06;
-    b.quad(
-      p(-w, t, 0.004),
-      p(w, t, 0.004),
-      p(w, t + 0.055, 0.004),
-      p(-w, t + 0.055, 0.004),
-      tilt,
-      gold,
+  harden(x, z, u, 0.95, 0.75, y + 1.1);
+  const board = {
+    middle: p(0, 0, 0.004),
+    out: {x: ox, z: oz},
+    back,
+    wide: half[0] * 2,
+    tall: half[1] * 2,
+  };
+  const glow = glowRound(board, [[0, 0, 1, 1]]);
+  plaques.add({what: "kathleen", ...board, glow});
+  return [
+    glow,
+    placard(
+      board.middle,
+      board.out,
+      board.wide,
+      board.tall,
+      [1000, 1040],
+      kathleensWords,
+      {roughness: 0.35},
+      back,
+    ),
+  ];
+}
+
+/** Blue granite with gold letters cut in it. The oval has her picture in it
+ *  really, which is in ui/plaque.ts. */
+function kathleensWords(
+  c: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+): void {
+  const random = rng(2011);
+  c.fillStyle = "#6b7898";
+  c.fillRect(0, 0, w, h);
+  for (let k = 0; k < 2600; k++) {
+    c.fillStyle = ["#46506e", "#8593b2", "#38405a", "#66506f"][k % 4];
+    c.globalAlpha = 0.12 + random() * 0.25;
+    c.beginPath();
+    c.ellipse(
+      random() * w,
+      random() * h,
+      4 + random() * 20,
+      3 + random() * 9,
+      random() * 3,
+      0,
+      7,
     );
+    c.fill();
   }
-  for (let k = 0; k < 10; k++) {
-    const [a, c] = [k, k + 1].map(n => (n / 10) * Math.PI * 2);
-    const oval = (w: number, r: number): THREE.Vector3 =>
-      p(
-        Math.cos(w) * 0.1 * r,
-        0.8 + Math.sin(w) * 0.16 * r,
-        r < 1 ? 0.007 : 0.005,
-      );
-    b.tri(p(0, 0.8, 0.005), oval(a, 1), oval(c, 1), tilt, gold);
-    b.tri(
-      p(0, 0.8, 0.007),
-      oval(a, 0.75),
-      oval(c, 0.75),
-      tilt,
-      plain(0x8a6f5c),
-    );
+  c.globalAlpha = 1;
+  for (const [size, colour] of [
+    [1, "#f1ece0"],
+    [0.84, "#b49a78"],
+  ] as const) {
+    c.fillStyle = colour;
+    c.beginPath();
+    c.ellipse(w * 0.33, h * 0.15, 72 * size, 96 * size, 0, 0, 7);
+    c.fill();
   }
-  harden(x, z, u, 0.95, 0.6, y + 1.05);
-  return [];
+  c.fillStyle = "#f0cf72";
+  c.textAlign = "center";
+  c.font = '600 41px "Times New Roman", Times, serif';
+  [
+    "THIS GARDEN OF REMEMBRANCE WAS CREATED BY KATHLEEN MURPHY",
+    "AND IS DEDICATED TO FR. MICHAEL JUDGE, CHAPLIN OF THE NEW YORK",
+    "FIRE DEPARTMENT AND THE 343 FIRE FIGHTERS WHO LOST THEIR LIVES",
+    "ON 11 SEPTEMBER 2001. KATHLEEN GREW UP HERE AND SPENT THE LAST",
+    "40 YEARS OF HER LIFE IN NEW YORK CITY WORKING AS A SENIOR STAFF",
+    "NURSE IN LENNOX HILL HOSPITAL. KATHLEEN DIED ON 29 MARCH 2011.",
+    "AFTER A COURAGEOUS BATTLE WITH CANCER AND THIS GARDEN",
+    "ENSURES THAT HER MEMORY AND THAT OF THE 9/11 FIRE FIGHTERS",
+    "LIVES ON.",
+  ].forEach((line, k) => c.fillText(line, w / 2, h * 0.34 + k * 62, w * 0.89));
+  c.font = 'italic 600 66px "Times New Roman", Times, serif';
+  c.fillText("May They All Rest In Peace", w / 2, h * 0.925, w * 0.6);
 }
 
 /** A seat of pale speckled granite. Some have writing across the back. */

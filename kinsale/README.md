@@ -523,6 +523,7 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
 - **A sign that can be tapped glows round its edge** for whoever is near
   (`BECKONS`, `world/plaques.ts`). The shortcut to the 9/11 Garden stands them in
   front of the one on its gate (`stand` in `PLACES`), with the camera in close.
+  A photograph of one that is ours to show is in `src/assets/plaque-*.webp`.
 - **The stone sails on the Pier Road are slides** (`world/slides.ts`), with gravity
   or without: run up one and let go.
 - **The seat under the pergola at Robin Rise swings** (`world/gardenSwing.ts`). A

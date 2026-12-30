@@ -5,12 +5,19 @@ import {BECKONS} from "../config";
 // Whatever builds one leaves it here, and core/flyCamera.ts asks about each tap.
 
 /** What there is to read. The words are in ui/plaque.ts. */
-export type Reading = "remembrance";
+export type Reading = "remembrance" | "steel" | "kathleen";
+
+interface Out {
+  x: number;
+  z: number;
+}
 
 interface Board {
   middle: THREE.Vector3;
   /** The way it faces. */
-  out: {x: number; z: number};
+  out: Out;
+  /** How far it leans back from upright, radians, if it does. */
+  back?: number;
   wide: number;
   tall: number;
 }
@@ -29,10 +36,22 @@ const ROUND = {first: 0.05, each: 0.02};
 
 const all: Array<Plaque> = [];
 
+/** Straight out of a board that leans back, and up the face of it. */
+export function leant(
+  {x, z}: Out,
+  back: number,
+): {out: THREE.Vector3; up: THREE.Vector3} {
+  const [c, s] = [Math.cos(back), Math.sin(back)];
+  return {
+    out: new THREE.Vector3(x * c, s, z * c),
+    up: new THREE.Vector3(-x * s, c, -z * s),
+  };
+}
+
 /** The light round the edge of one. `shapes` are the boards that it is made of:
  *  left, top, right and bottom, as shares of all of it. */
 export function glowRound(
-  {middle, out, wide, tall}: Board,
+  {middle, out, back = 0, wide, tall}: Board,
   shapes: ReadonlyArray<readonly [number, number, number, number]>,
 ): Plaque["glow"] {
   const {round, colour} = BECKONS;
@@ -77,8 +96,8 @@ export function glowRound(
   );
   // Brighter than anything the sun is on.
   glow.material.color.setScalar(1.8);
-  glow.position.set(middle.x + out.x * 0.02, middle.y, middle.z + out.z * 0.02);
-  glow.rotation.y = Math.atan2(out.x, out.z);
+  glow.position.copy(middle).addScaledVector(leant(out, back).out, 0.02);
+  glow.rotation.set(-back, Math.atan2(out.x, out.z), 0, "YXZ");
   glow.visible = false;
   return glow;
 }
@@ -106,20 +125,21 @@ export const plaques = {
 
   /** Whichever is that way, seen from its front, or null. */
   hit(eye: THREE.Vector3, ray: THREE.Vector3): Reading | null {
-    for (const {what, middle, out, wide, tall} of all) {
-      const facing = ray.x * out.x + ray.z * out.z;
+    for (const {what, middle, out, back = 0, wide, tall} of all) {
+      const face = leant(out, back);
+      const facing = ray.dot(face.out);
       if (facing > -0.05) {
         continue;
       }
-      const x = middle.x - eye.x;
-      const z = middle.z - eye.z;
-      const far = (x * out.x + z * out.z) / facing;
+      const to = middle.clone().sub(eye);
+      const far = to.dot(face.out) / facing;
       if (far < 0 || far > NEAR) {
         continue;
       }
       const more = ROUND.first + ROUND.each * far;
-      const across = (ray.x * far - x) * out.z - (ray.z * far - z) * out.x;
-      const up = eye.y + ray.y * far - middle.y;
+      const off = ray.clone().multiplyScalar(far).sub(to);
+      const across = off.x * out.z - off.z * out.x;
+      const up = off.dot(face.up);
       if (
         Math.abs(across) < wide / 2 + more &&
         Math.abs(up) < tall / 2 + more

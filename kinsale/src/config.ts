@@ -6351,7 +6351,15 @@ export const REMEMBRANCE = {
   /** The rock with a piece of the real steel in it. */
   steel: {at: [-1738.4, 1793.2] as const, out: [-0.96, 0.28] as const},
   /** The stone about the garden, by the bed of purple flowers. */
-  lectern: {at: [-1738.6, 1797.7] as const, out: [-1, 0] as const},
+  lectern: {
+    at: [-1738.6, 1797.7] as const,
+    out: [-1, 0] as const,
+    /** Half its width and height, how high the middle of it is, and how far it
+     *  leans back, radians. */
+    half: [0.45, 0.46] as const,
+    up: 0.86,
+    back: 1,
+  },
   bed: [-1737.9, 1796.9, -1735.4, 1800.6] as const,
   /** Seats of pale granite, and then the wooden ones: where, and which way
    *  whoever is on it looks. */
