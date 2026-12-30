@@ -5,6 +5,7 @@ import {type Arrival, arrive} from "./arrival/arrival";
 import townUrl from "./assets/kinsale-town.bin";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
+import {Cat} from "./horses/cat";
 import {Herd} from "./horses/herd";
 import {
   BESIDE,
@@ -76,6 +77,7 @@ import {Portraits} from "./ui/portraits";
 import {sayTrouble} from "./ui/trouble";
 import {buildBuildings} from "./world/buildings";
 import {buildEasternRoad} from "./world/easternRoad";
+import {buildModernHouses} from "./world/modernHouses";
 import {buildSteelUnits} from "./world/steelUnits";
 import {buildFarmGate} from "./world/farmGate";
 import {buildFriaryChurch} from "./world/friaryChurch";
@@ -484,6 +486,7 @@ async function build(
     () => buildFarmGate(map, streets),
     () => buildEasternRoad(map, streets),
     () => buildSteelUnits(map, streets),
+    () => buildModernHouses(map, streets),
     () => buildFriaryCourt(map, streets),
     () => buildFriaryChurch(streets),
     () => buildParishChurch(streets),
@@ -718,6 +721,9 @@ async function build(
     way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
   });
   scene.add(herd.group);
+  const cat = new Cat((x, z) => under(x, z, 1000));
+  cat.onMiaow = () => sound.miaow();
+  scene.add(cat.mesh);
   herd.onNeigh = size => sound.neigh(size);
   herd.onHoof = (at, speed, loud) => {
     const hard = Math.min(1, 0.35 + speed * 0.05) * loud;
@@ -1066,6 +1072,7 @@ async function build(
   const draw = (dt: number): void => {
     flyer.update(dt);
     herd.update(flyer, camera.position, dt);
+    cat.update(flyer.doing.feet, dt);
     kart.update(flyer, camera.position, dt);
     swing(dt);
     riding.show(
@@ -1080,6 +1087,7 @@ async function build(
               : herd.near
                 ? "up"
                 : null,
+      herd.called,
     );
     speedPicker.show(
       flyer.dressing || !speedsShown
@@ -1243,6 +1251,7 @@ async function build(
         lowWalls,
         barrier,
         herd,
+        cat,
         kart,
         doors,
         stems,

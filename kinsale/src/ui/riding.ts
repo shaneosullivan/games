@@ -45,7 +45,7 @@ const WORDS: Record<Offer, () => string> = {
 export function buildRiding(
   host: HTMLElement,
   press: () => void,
-): {show(what: Offer | null): void} {
+): {show(what: Offer | null, name?: string): void} {
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -66,16 +66,20 @@ export function buildRiding(
     }
   });
   let shown: Offer | null = null;
+  let called = "";
   return {
-    /** Offers to get up or down, in or out, or nothing. */
-    show(what) {
-      if (what === shown) {
+    /** Offers to get up or down, in or out, or nothing; and says the name of
+     *  the horse, if it is to get up on one that has a name. */
+    show(what, name = "") {
+      if (what === shown && name === called) {
         return;
       }
       shown = what;
+      called = name;
       button.hidden = what === null;
       if (what) {
-        button.textContent = WORDS[what]();
+        button.textContent =
+          what === "up" && name ? `🐴 ${t(`Ride ${name}`)}` : WORDS[what]();
         root.classList.toggle("up", what === "down" || what === "out");
       }
     },

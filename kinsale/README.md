@@ -218,6 +218,8 @@ src/
   horses/coat.ts     colours and marks, worked out for each dot
   horses/horse.ts    how one stands, walks, trots, gallops and jumps
   horses/herd.ts     the horses at the stables: where they go, and riding them
+  horses/cat.ts      the stable cat, and what it does all day; catShape.ts is
+                     what it is made of
   ui/race.ts         the race button, the countdown and the clock
   bake.ts            what is worked out before publishing; not in the game
   world/town.ts      reads and writes the file the game loads
@@ -471,9 +473,10 @@ false, 1 / 60, handbrake)` is one frame.
 
 ## The horses
 
-There are seven at the stables, nearly two kilometres south of the town. They
+There are eight at the stables, nearly two kilometres south of the town. They
 wander and graze in the ground each is given (`HORSES.grounds`), stop to watch
-anyone who walks up, and can be ridden with nothing on their backs.
+anyone who walks up, and can be ridden with nothing on their backs. One with a
+`name` in `HORSES.herd` has it on the button for getting up.
 
 - **A horse is one skinned mesh**, so there is no seam at any joint. Both kinds,
   horse and Shetland pony, are made by `models/horse.py` with their bones and
@@ -496,6 +499,9 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
 - **Sat on and going nowhere it fidgets** (`HORSES.fidgets`): `horses/fidgets.ts`
   picks whether it swishes its tail, stamps, neighs or rears, and `horse.ts`
   does it on top of standing still.
+- **The stable cat** (`CAT`, `horses/cat.ts`) sleeps on its own hay beside the
+  barn, and gets up now and then to walk about the yard. It is built in code,
+  each part with a coat of single hairs, and is off a photograph of a real one.
 - **Got down from away from home it gallops back** (`HORSES.homeward`), by the way
   `core/route.ts` finds. Once nobody can see it, it is there.
 - **The stables are gone into**, so their walls are thin solids and are kept out

@@ -1,6 +1,7 @@
 import {LAYER} from "./render/surfaces";
 import type {Plot} from "./world/frontGardens";
 import type {Shed} from "./world/robinRise";
+import type {ModernHouse} from "./world/modernHouses";
 import type {SteelUnit} from "./world/steelUnits";
 import type {RoadWall} from "./world/roadWalls";
 
@@ -1083,9 +1084,14 @@ export const SHORE = {
    *  down to the rocks. Seen in Street View, and from above. Each is x and z,
    *  then x and z. */
   dockWall: [430, 1000, 522, 1219] as const,
-  /** Metres from the edge of that road to the face of the wall, which is moved
-   *  in to it by no more than this. */
+  /** And so is the river road, all the way from Viking Wharf to the park by the
+   *  bridge: the road, its pavement, and the wall. */
+  riverWall: [-214, 915, 175, 1110] as const,
+  /** Metres from the edge of the road to the face of the wall: on the way to the
+   *  Dock, which has no pavement, and by the river. The wall is moved in to it
+   *  by no more than `dockIn`. */
   dockSpare: 0.9,
+  riverSpare: 2.5,
   dockIn: 3,
   /** Where a road goes out on to a bridge there is no wall: for this much
    *  more than the road is wide, each side, and so far out from its end. */
@@ -1093,6 +1099,23 @@ export const SHORE = {
   bridgeEnd: 25,
   /** How far in from it the ground is level. */
   dockFlat: 10,
+  /** The river road is level, with the park on one side of it, and is cut into
+   *  the rock on the other. The heights the map comes with have it going over a
+   *  hill of thirteen metres, which is the trees. Which road, and where; how far
+   *  from the middle of it the rock starts, how steep that is, and how far out
+   *  it goes; how wide the ground beside it is levelled and then eased; and
+   *  from where to where, going west, it climbs to the bridge. */
+  riverRoad: {
+    name: "Pier Road",
+    box: [-372, 915, 175, 1250],
+    ledge: 7.5,
+    climb: 1.6,
+    reach: 60,
+    shoulder: 4.5,
+    verge: 6,
+    rise: [-290, -360],
+    top: 7,
+  } as const,
   dockRocks: [-125, 1219, 440, 1480] as const,
   /** The cobbled walk by the marina, with its bollards and chains, runs
    *  through this rectangle: x and z, then x and z. */
@@ -1156,6 +1179,8 @@ export const SHORE = {
   verges: [
     [-1125, 690, -868, 905],
     [430, 1040, 522, 1219],
+    // The park by the bridge.
+    [-366, 1100, -214, 1250],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
   /** Where the wall along a road is open for a slip: the middle of the gap,
    *  and metres each side of it. */
@@ -1202,6 +1227,9 @@ export const STREETS = {
    *  straight runs come out straight whatever the size; this only sets how
    *  round a corner is. */
   cell: 1.5,
+  /** Half of any road is at least this share of one of those. At just over a
+   *  half there is always a corner of a square somewhere across it. */
+  leastOfCell: 0.6,
   /** How far from a road's edge anything is worked out: a pavement and a
    *  square beyond it. */
   reach: 6,
@@ -1236,6 +1264,15 @@ export const STREETS = {
       away: [345, -45],
       wide: 1.8,
       brick: true,
+    },
+    // By the river to the bridge: on the side of the water, and nothing under
+    // the rocks. The hill goes up from the edge of the road.
+    {
+      road: "Pier Road",
+      box: [-372, 925, 160, 1242],
+      away: [-900, 700],
+      wide: 2,
+      brick: false,
     },
     // Along the front of the six houses, and nothing on the side of the hedge.
     {
@@ -1786,6 +1823,7 @@ export const HORSES = {
   } as Record<string, ReadonlyArray<readonly [number, number]>>,
   herd: [
     {
+      name: "Naria",
       coat: {
         body: 0x6b3419,
         mane: 0x14100e,
@@ -1806,6 +1844,7 @@ export const HORSES = {
       yaw: 2.2,
     },
     {
+      name: "Custard",
       coat: {
         body: 0xc48a45,
         mane: 0xf0e2c0,
@@ -1818,6 +1857,7 @@ export const HORSES = {
       yaw: -1.8,
     },
     {
+      name: "Tuff",
       coat: {
         body: 0x9a4a20,
         mane: 0xb26a34,
@@ -1830,6 +1870,7 @@ export const HORSES = {
       yaw: 0.3,
     },
     {
+      name: "Oreo",
       coat: {body: 0x3a1d12, mane: 0xe9e4d8, patches: true, blaze: 0.05},
       scale: 0.92,
       ground: "yard",
@@ -1852,7 +1893,18 @@ export const HORSES = {
       at: [-436, 1904],
       yaw: -0.4,
     },
+    {
+      // The brown of a hazelnut, all but the mane and tail.
+      name: "Peanutella",
+      coat: {body: 0x8f6a44, mane: 0x45281a},
+      scale: 1,
+      ground: "field",
+      at: [-448, 1905],
+      yaw: 0.9,
+    },
   ] as ReadonlyArray<{
+    /** Said on the button to get up on it. It wants a line in korean.ts. */
+    name?: string;
     breed?: "horse" | "shetland";
     coat: unknown;
     scale: number;
@@ -1860,6 +1912,53 @@ export const HORSES = {
     at: readonly [number, number];
     yaw: number;
   }>,
+};
+
+/** The ginger cat at the stables: horses/cat.ts. */
+export const CAT = {
+  /** Next to a real one: a bit bigger, or nobody would find it. */
+  size: 1.3,
+  ginger: 0xd98a3d,
+  stripe: 0xc06f28,
+  white: 0xf6f1e8,
+  cream: 0xe6cfae,
+  pink: 0xe09a8c,
+  /** How long each half of a leg is, and where it starts from the middle of the
+   *  body, metres; and the tail, a joint at a time. */
+  legs: {
+    front: {top: 0.085, foot: 0.092, at: [0.045, -0.045, 0.135]},
+    hind: {top: 0.095, foot: 0.105, at: [0.05, -0.03, -0.14]},
+  } as Record<
+    "front" | "hind",
+    {top: number; foot: number; at: readonly [number, number, number]}
+  >,
+  tail: {joints: 5, long: 0.062},
+  /** Its heap of hay, in the sun beside the barn: how far across, each way, and
+   *  how high; and the way it lies on it. */
+  bed: {
+    at: [-477.3, 1912.6] as readonly [number, number],
+    wide: 0.95,
+    high: 0.2,
+    stalks: 1500,
+    yaw: 2.3,
+  },
+  /** Where it goes and sits, and for how long, seconds; and sleeps. */
+  haunts: [
+    [-474.6, 1913.4],
+    [-479.6, 1915.8],
+    [-485, 1919.6],
+    [-470.6, 1917],
+    [-476.4, 1917.6],
+  ] as ReadonlyArray<readonly [number, number]>,
+  sits: [5, 11] as const,
+  sleeps: [45, 90] as const,
+  /** Metres a second, and to a stride. */
+  walks: 0.65,
+  stride: 0.42,
+  /** It looks up at somebody this near, metres, and miaows this often. */
+  meets: 2.6,
+  miaows: 7,
+  seenFrom: 90,
 };
 
 /** The stables they belong to: see world/stables.ts. */
@@ -3855,6 +3954,33 @@ export const ROAD_WALLS = {
       tall: 1.5,
       ivy: 0.8,
     },
+    // ---- the river road: ivy down the rocks it is cut into ------------------
+    {
+      from: [-32, 1001],
+      to: [-203, 1090],
+      side: "right",
+      face: "slate",
+      tall: 2.4,
+      back: 0.7,
+      cover: 5,
+    },
+    // ---- the park by the bridge, from the river road ------------------------
+    {
+      from: [-212, 1093],
+      to: [-321, 1173],
+      side: "left",
+      face: "rubble",
+      tall: 0.7,
+      ivy: 0.6,
+    },
+    {
+      from: [-334, 1187],
+      to: [-353, 1211],
+      side: "left",
+      face: "rubble",
+      tall: 0.7,
+      ivy: 0.6,
+    },
     // ---- up the harbour side ------------------------------------------------
     {
       from: [-137, 971],
@@ -3909,9 +4035,18 @@ export const ROAD_WALLS = {
       tall: 0.5,
       rail: 0.85,
     },
+    // Compass Hill House: white, with iron railings.
+    {
+      from: [92, 465],
+      to: [77, 432],
+      side: "left",
+      face: "white",
+      tall: 0.95,
+      rail: 0.95,
+    },
     {
       from: [101, 480],
-      to: [86, 453],
+      to: [94, 468],
       side: "left",
       face: "rubble",
       tall: 1.7,
@@ -3972,12 +4107,15 @@ export const ROAD_WALLS = {
     },
     {
       from: [-97, 353],
-      to: [-54, 338],
+      to: [-68, 343],
       side: "left",
       face: "rubble",
       tall: 1,
       back: 4.5,
     },
+    // Then it comes out to the road, with a way in at Orchard Walk.
+    {from: [-66, 342], to: [-48, 336], side: "left", face: "rubble", tall: 1.7},
+    {from: [-37, 332], to: [-26, 329], side: "left", face: "rubble", tall: 1.7},
     {
       from: [-24, 328],
       to: [2, 317],
@@ -3995,6 +4133,94 @@ export const ROAD_WALLS = {
       tall: 1.1,
     },
   ] as ReadonlyArray<RoadWall>,
+};
+
+/** The flat-roofed houses of Convent Garden: world/modernHouses.ts. Street
+ *  View, October 2025, and the view from the air. Metres. */
+export const MODERN_HOUSES = {
+  /** A floor, and how far the walls go down under the lowest: the ground falls
+   *  away to the harbour under the far end of the long ones. */
+  floor: 3.1,
+  sunk: 6,
+  /** The edge round each flat roof, how high and how thick; and the copper round
+   *  the top floor: how thick, and how far it comes out past the glass. */
+  edge: 0.28,
+  rim: 0.3,
+  copper: 0.34,
+  out: 0.95,
+  /** Glass: how wide a sheet, the bars between, and a rail round a terrace. */
+  sheet: 1.6,
+  bar: 0.06,
+  rail: 1.05,
+  render: 0xc9cbc4,
+  roof: 0xb3aa98,
+  brown: 0x7a4a3a,
+  glass: 0x39454f,
+  frame: 0x2a2d31,
+  door: 0x4a4038,
+  /** Each: a corner, the ones next to it along the front and back from it, the
+   *  top floors on it (from and to along, from and to back), and which side the
+   *  glass looks out of. */
+  houses: [
+    ...[
+      [-107, 315, -95, 311, -102, 328],
+      [-94, 311, -82, 306.5, -90, 324],
+      [-82, 306, -70, 302, -78, 319],
+      [-69, 301, -57, 297, -65, 314],
+    ].map(c => ({
+      at: c,
+      tops: [[0.04, 0.92, 0.04, 0.7]],
+      looks: "back",
+    })),
+    {
+      at: [-67.3, 226.5, -42.9, 217.6, -64.0, 235.5],
+      tops: [
+        [0, 0.36, 0, 1],
+        [0.44, 0.85, 0, 1],
+      ],
+      looks: "end",
+    },
+    {
+      at: [-62.6, 239.6, -38.1, 230.7, -59.3, 248.6],
+      tops: [
+        [0, 0.36, 0, 1],
+        [0.44, 0.85, 0, 1],
+      ],
+      looks: "end",
+    },
+    {
+      at: [-57.9, 252.6, -33.4, 243.8, -54.6, 261.6],
+      tops: [
+        [0, 0.36, 0, 1],
+        [0.44, 0.85, 0, 1],
+      ],
+      looks: "end",
+    },
+    {
+      at: [-53.1, 265.7, -28.7, 256.8, -49.9, 274.7],
+      tops: [
+        [0, 0.36, 0, 1],
+        [0.44, 0.85, 0, 1],
+      ],
+      looks: "end",
+    },
+    {
+      at: [-48.4, 278.7, -24.0, 269.9, -45.1, 287.8],
+      tops: [
+        [0, 0.36, 0, 1],
+        [0.44, 0.85, 0, 1],
+      ],
+      looks: "end",
+    },
+    {
+      at: [-43.7, 291.8, -19.3, 282.9, -40.4, 300.8],
+      tops: [
+        [0, 0.36, 0, 1],
+        [0.44, 0.85, 0, 1],
+      ],
+      looks: "end",
+    },
+  ] as ReadonlyArray<ModernHouse>,
 };
 
 /** The business park off Farm Lane: world/steelUnits.ts. */
@@ -7307,7 +7533,7 @@ export const CLIMB = {
     steer: 6,
     /** But not off a chimney: which is anywhere this near to one, metres,
      *  with their feet more than so much over the top of the roof. */
-    chimney: {round: 0.75, over: 0.12},
+    chimney: {round: 0.85, over: 0},
     /** And the ground, which is felt for this far each way, metres, and which
      *  they can run up as ever. Let go of on any as steep as `from` they
      *  slide; with down held it need only be as steep as `held`, which is

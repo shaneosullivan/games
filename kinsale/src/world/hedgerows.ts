@@ -256,6 +256,10 @@ export function hedgeSpots(
     if (ox < 0 && within(SHORE.dockWall, x, z)) {
       return false;
     }
+    // And by the river, rock and ivy on the other one.
+    if (within(SHORE.riverWall, x, z)) {
+      return false;
+    }
     // Not on the shore, nor along the top of a sea wall.
     if (
       heightAt(g, x, z) < R.dry ||

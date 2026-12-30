@@ -400,6 +400,31 @@ export class Sound {
     this.fade(breath.gain.gain, 0.07, 0.1, long * 0.9);
   }
 
+  /** The cat, pleased to see somebody. */
+  miaow(): void {
+    if (!this.ready) {
+      return;
+    }
+    const p = 560 + Math.random() * 90;
+    for (const [times, loud] of [
+      [1, 0.09],
+      [2, 0.05],
+      [3, 0.022],
+    ]) {
+      this.note(
+        "triangle",
+        [
+          [0, p * times],
+          [0.14, p * 1.5 * times],
+          [0.3, p * 1.42 * times],
+          [0.6, p * 0.85 * times],
+        ],
+        loud,
+        0.62,
+      );
+    }
+  }
+
   /** The hinge of a stable door; and the door swinging past its frame. */
   creak(): void {
     if (!this.ready) {
