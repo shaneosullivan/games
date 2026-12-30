@@ -8,7 +8,8 @@ island and slip. About 5 km across and 6 km down in full detail, with the hills 
 This is the first step of a Kinsale game — the place itself. For now you fly
 round it: the stick moves, a drag anywhere off it turns your head (or, with Shift
 held on a keyboard, slides you sideways and up), a pinch brings
-the camera nearer or further, ▲ and ▼ go up and down, and the buttons along the top jump to
+the camera nearer or further (or, with a body of "None", takes you to what is
+between your fingers, or away from it), ▲ and ▼ go up and down, and the buttons along the top jump to
 the sights. On a phone those are behind the pin in the corner.
 
 ```bash
@@ -400,6 +401,8 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   as the up button has lit up (`LAUNCH.charge`). For as long as they stay down **the ground
   trembles** (`TREMOR`): every lit material ripples near `quake`, in
   `render/air.ts`, and grit or grass jumps about on it, and the bang is bigger.
+  **Up, tapped twice, is the same launch** (`LAUNCH.twice`), from the ground or
+  the air.
 - **The camera swings round behind them as they go** (`FOLLOW.swing`). While the
   stick is held they keep to the way they set off, whatever the camera does: if
   the stick went by the view as it turned, they would circle for ever.
@@ -492,7 +495,7 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   Where something juts out over them they go out round the edge of it
   (`CLIMB.round`), if that is not too far.
 - **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel
-  (`LAUNCH.charge`) and then up. It ends on one knee. **Or a double tap
+  (`LAUNCH.charge`) and then up, or up twice. It ends on one knee. **Or a double tap
   on a place, in place of up**, and they come down there (`leapTo()`).
 - **The top of a garden wall is walked along** (`HOP.top`, `lowWalls.topAt()`) by
   whoever comes down on it.

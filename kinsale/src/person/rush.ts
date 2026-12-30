@@ -75,7 +75,7 @@ export class Rush {
         uniform vec3 middle, gone, along;
         uniform float stretch, size, strength;
         varying float vShow;
-        varying vec2 vAt;
+        centroid varying vec2 vAt;
         void main() {
           // They hang in the air and it is the person who goes: so each stays
           // where it is, until it is left behind and turns up again ahead.
@@ -100,9 +100,14 @@ export class Rush {
         }`,
       fragmentShader: /* glsl */ `
         varying float vShow;
-        varying vec2 vAt;
+        centroid varying vec2 vAt;
         void main() {
-          float a = vShow * (1.0 - vAt.x * vAt.x) * (1.0 - vAt.y * vAt.y);
+          // One is thinner than a dot on a phone, and the middle of the dot can
+          // be outside it. Asked there these come to less than nothing, which
+          // takes light away and draws a black line. So it is asked where the
+          // streak is: "centroid"; and is never less than nothing.
+          vec2 in2 = max(vec2(0.0), 1.0 - vAt * vAt);
+          float a = vShow * in2.x * in2.y;
           gl_FragColor = vec4(vec3(${bright.toFixed(1)}), a);
         }`,
     });

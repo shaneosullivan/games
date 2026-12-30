@@ -560,6 +560,12 @@ export const FLY = {
    *  usually is, and this quickly. */
   zoom: [0.5, 4] as const,
   zoomEase: 12,
+  /** With nobody to look at, it brings whatever is between the fingers nearer
+   *  by as much as they part. That is taken to be no nearer or further than
+   *  this, metres: so you slow to a stop in front of a thing, and the sky can
+   *  be pinched too. */
+  pinchNearest: 6,
+  pinchFurthest: 500,
   /** The same for a laptop's touchpad, for each notch it reports. */
   pinchPad: 0.01,
   /** Never closer to the ground than a person's eyes. */
@@ -10753,6 +10759,11 @@ export const LAUNCH = {
   waits: 0.35,
   /** A double tap on a place has this long, as it takes two of them. */
   taps: 2.5,
+  /** Up pressed twice, the second within this long of the first, seconds, does
+   *  it with no kneeling, from the ground or the air, and lasts as if held.
+   *  Nearer the ground than this, metres, the ground feels it too. */
+  twice: 0.4,
+  near: 6,
   /** Metres a second straight up at first, and how quickly that is lost. */
   speed: 75,
   fades: 1.25,

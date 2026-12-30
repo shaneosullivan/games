@@ -182,7 +182,21 @@ export class FlyCamera {
   yaw = 0;
   pitch = 0;
   /** -1, 0 or 1: what the up and down buttons are asking for. */
-  lift = 0;
+  get lift(): number {
+    return this.lifting;
+  }
+  set lift(lift: number) {
+    if (lift > 0 && this.lifting <= 0) {
+      this.pressUp();
+    }
+    this.lifting = lift;
+  }
+  private lifting = 0;
+  /** When up was last pressed, milliseconds; whether it has just been pressed
+   *  twice over; and whether what came of that is still going, held or not. */
+  private pressedAt = -Infinity;
+  private twice = false;
+  private whole = false;
   /** What the person is doing, for whoever draws them. */
   readonly doing: Doing = {
     feet: new THREE.Vector3(),
@@ -372,6 +386,9 @@ export class FlyCamera {
    *  just now, on its way there. */
   private zoomed = 1;
   private zooming = 1;
+  /** While pinching with nobody there: the way to what is between the fingers,
+   *  and how far. */
+  private pinch: {ray: THREE.Vector3; far: number} | null = null;
   /** While dragging with Shift held: how far off the thing taken hold of is. */
   private grabbed: number | null = null;
   private roll = 0;
@@ -435,7 +452,13 @@ export class FlyCamera {
     window.addEventListener("pointermove", this.onMove);
     window.addEventListener("pointerup", this.onUp);
     window.addEventListener("pointercancel", this.onUp);
-    window.addEventListener("keydown", e => this.held.add(e.key.toLowerCase()));
+    window.addEventListener("keydown", e => {
+      const key = e.key.toLowerCase();
+      if ((key === "e" || key === " ") && !this.held.has(key)) {
+        this.pressUp();
+      }
+      this.held.add(key);
+    });
     window.addEventListener("keyup", e =>
       this.held.delete(e.key.toLowerCase()),
     );
@@ -452,7 +475,9 @@ export class FlyCamera {
         }
         if (e.ctrlKey) {
           this.swoop = null;
+          this.pinch = this.startPinch(e.clientX, e.clientY);
           this.zoom(Math.exp(-e.deltaY * FLY.pinchPad));
+          this.pinch = null;
           return;
         }
         const forward = this.forward(new THREE.Vector3());
@@ -737,6 +762,7 @@ export class FlyCamera {
     this.spin = 0;
     this.lift = 0;
     this.fingers.clear();
+    this.pinch = null;
     if (!on) {
       // Round again, to face the way they are going.
       this.doing.yaw = this.yaw;
@@ -864,7 +890,17 @@ export class FlyCamera {
     );
   }
 
+  /** Timed as it is pressed and not once a frame, or a tablet with a lot to
+   *  draw would miss the second of two quick ones. */
+  private pressUp(): void {
+    const now = performance.now();
+    this.twice = now - this.pressedAt < LAUNCH.twice * 1000;
+    this.pressedAt = this.twice ? -Infinity : now;
+  }
+
   update(dt: number): void {
+    const twice = this.twice;
+    this.twice = false;
     if (!this.idle) {
       this.doing.cuddle = false;
       this.doing.bench = null;
@@ -944,7 +980,11 @@ export class FlyCamera {
         : this.lift +
           (keys.has("e") || keys.has(" ") ? 1 : 0) -
           (keys.has("q") ? 1 : 0);
-    const asked = this.sitDown(pressed, dt);
+    // It may have been let go of again since the last frame.
+    const asked = this.sitDown(
+      twice && !dressing && !this.hold ? 1 : pressed,
+      dt,
+    );
     const {doing, riding, gravity} = this;
     if (gravity && !dressing && !this.standing) {
       // Let go of in the air, they fall.
@@ -955,7 +995,7 @@ export class FlyCamera {
     // A horse does not fly, and nor does anyone if there is gravity. Up is
     // to jump.
     const lift = riding || gravity ? 0 : asked;
-    const springs = asked > 0 && !this.springing;
+    const springs = asked > 0 && (twice || !this.springing);
     this.springing = asked > 0;
     if (!gravity || riding) {
       this.climber.letGo();
@@ -1005,13 +1045,16 @@ export class FlyCamera {
         this.slip !== null ||
         (this.grounded && this.bank(...this.lie(), CLIMB.slip.ground.held)));
     if (gravity && !riding && springs) {
-      this.spring();
+      this.spring(twice);
     }
     if (lift > 0) {
-      if (!this.rising) {
-        if (this.standing && this.primed) {
-          this.launch();
+      if (twice) {
+        if (this.launched === Infinity) {
+          this.launch(true);
         }
+        this.whole = true;
+      } else if (!this.rising && this.standing && this.primed) {
+        this.launch();
       }
       this.standing = false;
       doing.landed = this.knelt = Infinity;
@@ -1021,7 +1064,7 @@ export class FlyCamera {
     if (
       this.launched > LAUNCH.lasts ||
       lift < 0 ||
-      (lift === 0 && !this.hero && this.launched > LAUNCH.tap) ||
+      (lift === 0 && !this.hero && !this.whole && this.launched > LAUNCH.tap) ||
       (this.hero && (this.hop?.up ?? 0) < CLIMB.hero.slows)
     ) {
       this.launched = Infinity;
@@ -1951,14 +1994,15 @@ export class FlyCamera {
     );
   }
 
-  /** Up is pressed, where there is gravity. Once they have knelt for it, it is
-   *  a great leap; but only from the ground, or it would be flying. */
-  private spring(): void {
+  /** Up is pressed, where there is gravity. Once they have knelt for it, or
+   *  twice over, it is a great leap; but only from the ground, or it would be
+   *  flying. */
+  private spring(twice: boolean): void {
     const {doing} = this;
-    if (this.hero || !this.hop || !this.primed) {
+    if (this.hero || !this.hop || !(twice || this.primed)) {
       return;
     }
-    this.launch();
+    this.launch(twice);
     const pull = HOP.gravity;
     this.hop = {up: Math.sqrt(2 * pull * CLIMB.hero.high), pull};
     this.hero = true;
@@ -2033,12 +2077,21 @@ export class FlyCamera {
     velocity.z = (from.z + (to.z - from.z) * k - position.z) / dt;
   }
 
-  /** Up off one knee, and gone. */
-  private launch(): void {
+  /** Up off one knee, or with up pressed twice, and gone. */
+  private launch(twice = false): void {
     this.launched = 0;
     this.charged = 0;
+    this.whole = false;
     const {x, y, z} = this.position;
-    const feet = y - FLY.eyeHeight;
+    let feet = y - FLY.eyeHeight;
+    // The first press has them off the ground already.
+    if (twice) {
+      const ground = this.floor();
+      if (feet - ground > LAUNCH.near) {
+        return;
+      }
+      feet = ground;
+    }
     // There is no dust to blow about at the bottom of the harbour.
     const wet = feet <= PERSON.floats + 0.12;
     this.onBang(
@@ -2379,7 +2432,8 @@ export class FlyCamera {
       k,
     );
     this.zooming +=
-      (this.zoomed - this.zooming) * (1 - Math.exp(-FLY.zoomEase * dt));
+      ((this.roams ? 1 : this.zoomed) - this.zooming) *
+      (1 - Math.exp(-FLY.zoomEase * dt));
     const back =
       mix(FOLLOW.back * this.zooming, tall ? dress.backTall : dress.back, k) *
       size *
@@ -2631,6 +2685,11 @@ export class FlyCamera {
     if (this.fingers.size === 2) {
       // Neither of them is a tap now.
       this.pressed = this.lastTap = null;
+      const [a, b] = [...this.fingers.values()];
+      this.pinch = this.startPinch((a.x + b.x) / 2, (a.y + b.y) / 2);
+      if (this.pinch && !this.swoop && !this.skimming) {
+        this.stopErrand();
+      }
     }
   };
 
@@ -2639,10 +2698,42 @@ export class FlyCamera {
     return Math.max(20, Math.hypot(a.x - b.x, a.y - b.y));
   }
 
+  /** There is nobody to be seen, and nothing that they are on or in: only a
+   *  pair of eyes, which can go anywhere. */
+  private get roams(): boolean {
+    return this.bare && !this.riding && !this.driven && !this.hold;
+  }
+
+  /** Takes hold of what is at a spot on the glass, if it is that and not the
+   *  camera that a pinch is to move. */
+  private startPinch(
+    x: number,
+    y: number,
+  ): {ray: THREE.Vector3; far: number} | null {
+    if (!this.roams) {
+      return null;
+    }
+    const ray = this.rayAt(x, y);
+    const far = this.groundAlong(ray) ?? FLY.pinchFurthest;
+    return {
+      ray,
+      far: THREE.MathUtils.clamp(far, FLY.pinchNearest, FLY.pinchFurthest),
+    };
+  }
+
   /** Brings the camera nearer until they look `by` times as big. They stay
    *  where they are: it was them that a pinch moved once, and closing two
-   *  fingers put them on the far side of the harbour. */
+   *  fingers put them on the far side of the harbour. With nobody there that
+   *  is just what is wanted, and quickly: it goes towards what is pinched
+   *  until that looks so many times as big. */
   private zoom(by: number): void {
+    if (this.pinch) {
+      const {ray, far} = this.pinch;
+      const next = Math.max(FLY.pinchNearest, far / by);
+      this.position.addScaledVector(ray, far - next);
+      this.pinch.far = next;
+      return;
+    }
     const [near, far] = FLY.zoom;
     this.zoomed = THREE.MathUtils.clamp(this.zoomed / by, near, far);
   }
@@ -2713,6 +2804,7 @@ export class FlyCamera {
     this.grabbed = null;
     // Whichever is left goes back to turning the head.
     this.fingers.delete(e.pointerId);
+    this.pinch = null;
     const tap = this.pressed;
     this.pressed = null;
     if (
