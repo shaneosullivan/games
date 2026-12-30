@@ -676,18 +676,20 @@ async function build(
       ? "dust"
       : "grass";
   };
+  /** The top of the land. */
+  const landAt = (x: number, z: number): number => {
+    const y = courtFloor(x, z, streets.top(x, z));
+    // The ground's heights carry on past the edge of a quay, and there is
+    // nothing there to stand on.
+    return offShore(shore, x, z) ? Math.min(y, PERSON.floats) : y;
+  };
   fly = new FlyCamera(
     camera,
     stick,
     (x, z) => courtFloor(x, z, heightAt(map.ground, x, z)),
     solids,
     {
-      ground: (x, z) => {
-        const y = courtFloor(x, z, streets.top(x, z));
-        // The ground's heights carry on past the edge of a quay, and there
-        // is nothing there to stand on.
-        return offShore(shore, x, z) ? Math.min(y, PERSON.floats) : y;
-      },
+      ground: landAt,
       deck: (x, z, most) => decks.top(x, z, most),
       underfoot,
       track: onTrack,
@@ -740,11 +742,7 @@ async function build(
   flyer.roads = new RoadGraph(map.roads, cuts);
   const sound = new Sound();
   const under = (x: number, z: number, y: number): number =>
-    Math.max(
-      PERSON.floats,
-      streets.top(x, z),
-      decks.top(x, z, y + PERSON.step),
-    );
+    Math.max(PERSON.floats, landAt(x, z), decks.top(x, z, y + PERSON.step));
   const probe = new THREE.Vector3();
   const found = {share: 0, top: 0};
   const herd = new Herd(
@@ -806,7 +804,12 @@ async function build(
   herd.onNeigh = size => sound.neigh(size);
   herd.onHoof = (at, speed, loud) => {
     const hard = Math.min(1, 0.35 + speed * 0.05) * loud;
-    sound.hoof(loose(at.x, at.z, at.y), hard);
+    // Going by what it comes down on, as it may still be a little way up.
+    const floor = under(at.x, at.z, at.y);
+    const rock = decks.madeOf(at.x, at.z, floor) === "rock";
+    // Unless it is some that the sea is over.
+    const wet = rock && floor < 0;
+    sound.hoof(wet ? "water" : rock ? "rock" : loose(at.x, at.z, floor), hard);
   };
   const {doors} = stables;
   // The horses go in and out by themselves, however far off anybody is.

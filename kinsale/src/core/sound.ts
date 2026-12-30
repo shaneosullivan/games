@@ -11,6 +11,48 @@ const KEPT = "kinsale.quiet";
 /** How loud it is altogether. */
 const LOUD = 0.5;
 
+/** What a hoof rings with when it knocks on stone: how high each part of it is,
+ *  for one of an ordinary pitch, how loud, and how soon it dies away, in
+ *  seconds. The lowest is the weight of the horse coming down. */
+const KNOCK = [
+  [92, 0.5, 0.03],
+  [415, 1, 0.019],
+  [655, 0.6, 0.014],
+  [1080, 0.26, 0.008],
+  [1690, 0.09, 0.005],
+] as const;
+
+/** One of those, worked out. Every other one is a clop, and lower. */
+function knock(c: AudioContext, which: number): AudioBuffer {
+  const pitch = (which % 2 ? 0.84 : 1.08) * (0.96 + 0.04 * (which >> 1));
+  const long = Math.round(c.sampleRate * 0.2);
+  const buffer = c.createBuffer(1, long, c.sampleRate);
+  const data = buffer.getChannelData(0);
+  const parts = KNOCK.map(([high, loud, dies], k) => ({
+    // Not quite in tune with each other, or it would be a note.
+    turn: 2 * Math.PI * high * (k ? pitch : 1) * (0.97 + Math.random() * 0.06),
+    loud: loud * (0.8 + Math.random() * 0.4),
+    dies,
+  }));
+  let grit = 0;
+  let most = 0;
+  for (let k = 0; k < long; k++) {
+    const t = k / c.sampleRate;
+    // Grit under it: a scuff, with the hiss taken off.
+    grit += (Math.random() * 2 - 1 - grit) * 0.22;
+    let v = grit * 0.55 * Math.exp(-t / 0.011);
+    for (const {turn, loud, dies} of parts) {
+      v += loud * Math.sin(turn * t) * Math.exp(-t / dies);
+    }
+    data[k] = v * Math.min(1, t / 0.0012);
+    most = Math.max(most, Math.abs(data[k]));
+  }
+  for (let k = 0; k < long; k++) {
+    data[k] /= most;
+  }
+  return buffer;
+}
+
 export class Sound {
   private context: AudioContext | null = null;
   private out: GainNode | null = null;
@@ -20,6 +62,8 @@ export class Sound {
   private voiced: GainNode | null = null;
   private quiet: boolean;
   private lastCry = 0;
+  private clops: Array<AudioBuffer> | null = null;
+  private lastClop = 0;
 
   constructor() {
     let kept: string | null = null;
@@ -365,8 +409,12 @@ export class Sound {
   }
 
   /** One hoof coming down. */
-  hoof(on: "stones" | "grass" | "sand" | "water", hard: number): void {
+  hoof(on: "stones" | "grass" | "sand" | "water" | "rock", hard: number): void {
     if (!this.ready) {
+      return;
+    }
+    if (on === "rock") {
+      this.clop(hard);
       return;
     }
     const high = {stones: 1100, grass: 260, sand: 330, water: 900}[on];
@@ -379,6 +427,27 @@ export class Sound {
       0.3 * hard,
       0.07,
     );
+  }
+
+  /** A hoof on bare rock, the clip or the clop of it by turns: it is hollow,
+   *  and knocks like a block of wood. */
+  private clop(hard: number): void {
+    const c = this.context!;
+    this.clops ??= Array.from({length: 6}, (_, k) => knock(c, k));
+    const {clops} = this;
+    this.lastClop =
+      (this.lastClop + 1 + 2 * Math.floor(Math.random() * 2)) % clops.length;
+    const source = c.createBufferSource();
+    source.buffer = clops[this.lastClop];
+    source.playbackRate.value = 0.96 + Math.random() * 0.08;
+    // Softly it is duller, and not only quieter.
+    const soft = c.createBiquadFilter();
+    soft.type = "lowpass";
+    soft.frequency.value = 900 + 1900 * hard;
+    const gain = c.createGain();
+    gain.gain.value = 0.42 * hard;
+    source.connect(soft).connect(gain).connect(this.out!);
+    source.start();
   }
 
   /** Air blown out through a horse's lips, when it is got up on. */

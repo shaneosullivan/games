@@ -100,7 +100,7 @@ export function buildDockBeach(streets: Streets): THREE.Object3D {
   const b = new MeshBuilder();
   b.bare(0.7);
   const random = rng(1650);
-  const {rib, ledge} = rock(b, random, B);
+  const {rib, ledge, solid} = rock(b, random, B);
   for (const l of B.ledges) {
     ledge(l, B.ledgeTall);
   }
@@ -137,6 +137,7 @@ export function buildDockBeach(streets: Streets): THREE.Object3D {
     const size = 0.2 + random() * random() * 0.7;
     rib(x, z, lie(x, z) - 0.05, size * 2.2, size * 1.6, size * 0.8, 0.3);
   }
+  solid();
 
   const rubble = new Paint(0x7d7568, LAYER.stone);
   wallAlong(b, B.wall, lie, 1, 0.5, rubble, null, 1.6);

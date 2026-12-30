@@ -326,6 +326,7 @@ src/
   world/rathbeg.ts   the six houses in Rathbeg, and the corner of Ardcarrig
   world/sandycove.ts the slip, beach, rocks and four modern houses at Sandycove
   world/ledges.ts    the ribs of slate along the shore, there and at the Dock
+                     beach, and what is laid over them to be walked on
   world/maddenPark.ts Kinsale AFC's ground and car park, over Charles Fort
   world/robinRise.ts Robin Rise at Knocknahilan, its sheds and its fence
   world/gaaGrounds.ts the new GAA grounds, as they will be when finished

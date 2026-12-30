@@ -511,7 +511,7 @@ function oldBank(b: MeshBuilder): void {
         n.negate();
       }
       b.quad(p[s], q[s], q[s + 1], p[s + 1], n, s === 1 ? top : mud);
-      decks.quad(p[s], q[s], q[s + 1], p[s + 1], s === 1);
+      decks.quad(p[s], q[s], q[s + 1], p[s + 1], s === 1 ? "grass" : "hard");
     }
   }
 }

@@ -121,7 +121,7 @@ function shores({b, random}: Kit): void {
         }
         const y = (four[0].y + four[2].y) / 2;
         b.quad(...four, normal, paint(y, (j + 0.5) / rows));
-        decks.quad(...four);
+        decks.quad(...four, s.name === "rock" ? "rock" : "hard");
       }
     }
   }

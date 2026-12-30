@@ -8,24 +8,40 @@ import type * as THREE from "three";
 /** Metres across each of the squares they are filed in. */
 const BIN = 16;
 
+/** What one of them has on top. */
+export type Made = "hard" | "grass" | "rock";
+
+/** Heights at even posts, for what is too broken to be walked on as it is
+ *  drawn. NaN is where there is none of it. */
+export interface Patch {
+  x0: number;
+  z0: number;
+  cell: number;
+  width: number;
+  depth: number;
+  heights: Float32Array;
+  made: Made;
+}
+
 export class Decks {
   /** Three corners after another, x y z. */
   private readonly at: Array<number> = [];
   private readonly bins = new Map<number, Array<number>>();
-  /** Which of them have grass on them. */
-  private readonly green = new Set<number>();
-  /** The one last found by `top`. */
-  private found = -1;
+  /** What each of them is made of, if it is not just hard. */
+  private readonly made = new Map<number, Made>();
+  private readonly patches: Array<Patch> = [];
+  /** What the one last found by `top` is made of. */
+  private found: Made = "hard";
 
   tri(
     a: THREE.Vector3,
     b: THREE.Vector3,
     c: THREE.Vector3,
-    green = false,
+    made: Made = "hard",
   ): void {
     const k = this.at.length;
-    if (green) {
-      this.green.add(k);
+    if (made !== "hard") {
+      this.made.set(k, made);
     }
     this.at.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
     const cell = (n: number): number => Math.floor(n / BIN);
@@ -55,10 +71,14 @@ export class Decks {
     b: THREE.Vector3,
     c: THREE.Vector3,
     d: THREE.Vector3,
-    green = false,
+    made: Made = "hard",
   ): void {
-    this.tri(a, b, c, green);
-    this.tri(a, c, d, green);
+    this.tri(a, b, c, made);
+    this.tri(a, c, d, made);
+  }
+
+  patch(one: Patch): void {
+    this.patches.push(one);
   }
 
   private key(i: number, j: number): number {
@@ -70,7 +90,7 @@ export class Decks {
   top(x: number, z: number, most: number): number {
     const {at} = this;
     let best = -Infinity;
-    this.found = -1;
+    this.found = "hard";
     const key = this.key(Math.floor(x / BIN), Math.floor(z / BIN));
     for (const k of this.bins.get(key) ?? []) {
       const ux = at[k + 3] - at[k];
@@ -92,7 +112,14 @@ export class Decks {
         at[k + 1] + (at[k + 4] - at[k + 1]) * s + (at[k + 7] - at[k + 1]) * r;
       if (y <= most && y > best) {
         best = y;
-        this.found = k;
+        this.found = this.made.get(k) ?? "hard";
+      }
+    }
+    for (const patch of this.patches) {
+      const y = over(patch, x, z);
+      if (y <= most && y > best) {
+        best = y;
+        this.found = patch.made;
       }
     }
     return best;
@@ -100,12 +127,31 @@ export class Decks {
 
   /** What somebody with their feet at a height of `floor` has under them, if
    *  it is one of these; or null. */
-  madeOf(x: number, z: number, floor: number): "hard" | "grass" | null {
+  madeOf(x: number, z: number, floor: number): Made | null {
     if (this.top(x, z, floor + 0.05) < floor - 0.1) {
       return null;
     }
-    return this.green.has(this.found) ? "grass" : "hard";
+    return this.found;
   }
+}
+
+/** How high a patch is at a spot; NaN if it is not there. */
+function over(p: Patch, x: number, z: number): number {
+  const u = (x - p.x0) / p.cell;
+  const v = (z - p.z0) / p.cell;
+  if (!(u >= 0 && v >= 0 && u < p.width - 1 && v < p.depth - 1)) {
+    return NaN;
+  }
+  const i = Math.floor(u);
+  const j = Math.floor(v);
+  const s = u - i;
+  const t = v - j;
+  const k = j * p.width + i;
+  const h = p.heights;
+  return (
+    (h[k] * (1 - s) + h[k + 1] * s) * (1 - t) +
+    (h[k + p.width] * (1 - s) + h[k + p.width + 1] * s) * t
+  );
 }
 
 /** The ones in Kinsale. Filled in by whatever builds each thing. */

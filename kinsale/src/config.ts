@@ -3322,6 +3322,20 @@ export const SANDYCOVE = {
   }>,
 };
 
+/** What is walked on over the broken rock of the shore: world/ledges.ts. How
+ *  far apart its heights are, metres; how steeply it goes down from one top to
+ *  the next, metres to a metre, and how steeply from so far past the last of
+ *  the rock; and the pools in among it, and all round the edge of it: how far
+ *  from any rock they go, and where the bottom is, which is shallow enough to
+ *  wade. */
+export const LEDGES = {
+  cell: 0.4,
+  steep: 0.55,
+  past: 0.8,
+  drops: 1.6,
+  pool: {wide: 2.4, floor: -0.22},
+};
+
 /** The Dock beach, under Castlepark, and the rocks either side of it: see
  *  world/dockBeach.ts. */
 export const DOCK_BEACH = {
