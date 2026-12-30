@@ -315,6 +315,9 @@ src/
                          lines and lamps; its trees are in FARM_LANE.trees
   world/roadFences.ts    the fences among the stretches in ROAD_WALLS
   world/summercove.ts    the name, crest and tall windows of the national school
+  world/saintEltins.ts   St Eltin's Cemetery: its gates, its graves, its cross
+  world/saintEltinsPlan.ts   where that is, and its trees
+  world/headstones.ts    stones for there and for St Multose's
   world/ringcurran.ts the old church on Ardbrack road, and its graveyard
   world/roadWalls.ts the stone walls along Compass Hill, Winter's Hill,
                      the Low Road and Ardbrack road

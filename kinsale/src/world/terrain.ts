@@ -1,7 +1,14 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
 import {waysIn} from "./paths";
-import {GROUND, PATHS, Quality, SCILLY, TENNIS_CLUB} from "../config";
+import {
+  GROUND,
+  PATHS,
+  Quality,
+  SAINT_ELTINS,
+  SCILLY,
+  TENNIS_CLUB,
+} from "../config";
 import {onCard, rng, sendPicture, sendToCard} from "../render/builder";
 import {SURFACE_GLSL, dress} from "../render/lit";
 import {NOISE_GLSL} from "../render/noise";
@@ -10,6 +17,7 @@ import {townness} from "./buildings";
 import {SHORE_GLSL, Shore} from "./shore";
 import {ROADSIDE_GLSL} from "./streets";
 import {trackShape} from "./school";
+import {inSaintEltins} from "./saintEltinsPlan";
 import {penCorners} from "./tennisClub";
 import {AREA_KINDS, AreaKind, Grid, LINE, MapData} from "./mapData";
 
@@ -780,6 +788,32 @@ async function paintGround(
         ctx.fill();
       }
     }
+  }
+
+  if (made) {
+    // Too faint to be anything but grass, but nothing long grows there: it
+    // came up through the chippings on the graves.
+    ctx.fillStyle = "#00004f";
+    fill(SAINT_ELTINS.graves.within);
+    // That went over its paths, which are as hard as they ever were.
+    ctx.strokeStyle = ctx.fillStyle = AREA_MADE.tarmac ?? "#000000";
+    for (let i = 0; i < areas.count; i++) {
+      const k = areas.starts[i] * 2;
+      if (
+        isKind(i, "tarmac") &&
+        inSaintEltins(areas.coords[k], areas.coords[k + 1])
+      ) {
+        trace(i);
+        ctx.fill();
+      }
+    }
+    const {line, wide} = SAINT_ELTINS.footway;
+    ctx.lineWidth = wide * sx;
+    ctx.beginPath();
+    for (const [x, z] of line) {
+      ctx.lineTo(px(x), pz(z));
+    }
+    ctx.stroke();
   }
 
   // And the ways to the front doors: paving right across, where the house

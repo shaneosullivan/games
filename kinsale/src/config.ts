@@ -5787,6 +5787,258 @@ export const MODERN_HOUSES = {
   ] as ReadonlyArray<ModernHouse>,
 };
 
+/** St Eltin's Cemetery, up Ardbrack road: world/saintEltins.ts. Measured off
+ *  the view from the air and Street View, October 2025, and moved a metre or
+ *  two to sit where the map has the road. */
+export const SAINT_ELTINS = {
+  /** Inside its hedges. Only its own trees grow here. */
+  yard: [
+    [1432.1, -303.2],
+    [1476.7, -346.3],
+    [1493.5, -368.9],
+    [1538, -353.5],
+    [1547.1, -350],
+    [1596.9, -324.1],
+    [1558, -270.5],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** From the middle of the road to well inside: no country hedge here. */
+  front: [
+    [1494, -373.1],
+    [1547.1, -354],
+    [1563.6, -348],
+    [1570.9, -344.1],
+    [1599, -329],
+    [1594, -318],
+    [1560, -334],
+    [1540, -343],
+    [1492, -360],
+  ] as ReadonlyArray<readonly [number, number]>,
+
+  /** Where cars pull in: the wall in two curves from the gate pillars out to
+   *  the road, and the edge of the road between the ends of them. */
+  apron: {
+    west: [
+      [1541.5, -345.1],
+      [1540.5, -346.4],
+      [1539.7, -348],
+      [1539.2, -349.8],
+      [1539.05, -351.2],
+    ] as ReadonlyArray<readonly [number, number]>,
+    east: [
+      [1545.9, -343.7],
+      [1547.7, -343.6],
+      [1549.6, -344.1],
+      [1551.2, -345.1],
+      [1552.2, -346.3],
+    ] as ReadonlyArray<readonly [number, number]>,
+    road: [
+      [1538.6, -353.9],
+      [1553.8, -348.4],
+    ] as ReadonlyArray<readonly [number, number]>,
+    tarmac: 0x67646a,
+  },
+  /** The way in on foot, from the small gate round to the graves. */
+  footway: {
+    line: [
+      [1540, -352.7],
+      [1537.7, -351.4],
+      [1535.7, -348],
+      [1534.6, -344.5],
+    ] as ReadonlyArray<readonly [number, number]>,
+    wide: 1.15,
+  },
+  /** A last bit of wall between the small gate and the bank. */
+  stub: [
+    [1538.4, -353.6],
+    [1536.6, -353.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  wall: {tall: 1.12, thick: 0.42, stone: 0x6d6a60, cap: 0x8b887b},
+  /** The jagged stones stood on edge along the top of it. */
+  capping: {every: 0.23, tall: [0.1, 0.27] as const, wide: 0.13},
+
+  /** The big pillars, of dressed stone and narrower at the top. */
+  pillars: {
+    at: [
+      [1541.75, -344.95],
+      [1545.65, -343.7],
+    ] as ReadonlyArray<readonly [number, number]>,
+    base: 0.86,
+    top: 0.7,
+    tall: 2,
+    courses: 7,
+    stone: 0x5d6165,
+  },
+  gate: {tall: 1.32, short: 0.66, every: 0.125, bar: 0.022, steel: 0xaeb2b2},
+  /** The rough stone ones: either side of the gate for people on foot, and at
+   *  the other end of the wall with the name on it. */
+  posts: {
+    at: [
+      [1539.05, -351.55],
+      [1538.65, -353.55],
+      [1552.55, -346.65],
+    ] as ReadonlyArray<readonly [number, number]>,
+    wide: 0.78,
+    tall: 1.85,
+    stone: 0x8a8071,
+    cap: 0x77746b,
+  },
+  name: "St Eltins Cemetery",
+
+  /** Banks of long grass between it and the road: up to the hedge one way, and
+   *  round to the trees the other. */
+  banks: [
+    [
+      [1536.5, -353.1],
+      [1524, -357.3],
+      [1510, -362],
+      [1495.6, -367.2],
+    ],
+    [
+      [1553.4, -347],
+      [1561.3, -343.7],
+      [1568.5, -339.9],
+      [1580, -333.7],
+      [1595.2, -325.3],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  bank: {tall: 0.85, wide: 2.9, flat: 0.45, grass: 0x64763a, straw: 0x8b8a50},
+
+  /** The avenue, and the paths across it: from, to, metres wide. */
+  avenue: {
+    from: [1543.6, -344.6],
+    to: [1524.6, -288.4],
+    wide: 4.6,
+    kerb: {tall: 0.13, wide: 0.14, color: 0xb9b3a3},
+  },
+  paths: [
+    [1481.6, -332.3, 1529.6, -313.6, 2.6],
+    [1533.8, -312, 1568.9, -298.3, 2.4],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+  tarmac: 0x827d80,
+  /** The newer one along the bottom and where it opens out, of concrete. */
+  walk: {
+    from: [1442.6, -306.4],
+    to: [1517.6, -286.9],
+    wide: 1.7,
+    fan: [
+      [1516.4, -288],
+      [1520.6, -290.9],
+      [1525.6, -289],
+      [1530, -283.6],
+      [1517, -286],
+    ] as ReadonlyArray<readonly [number, number]>,
+    concrete: 0xc9bfa9,
+  },
+  /** Chippings along beyond that, in front of the last row of all. */
+  chippings: [1529.6, -284, 1556.4, -275.9, 1.9] as const,
+
+  /** The great wooden cross on a heap of stones, at the end of the avenue. */
+  cross: {
+    at: [1521.6, -288.2] as const,
+    tall: 4.9,
+    arms: 2.1,
+    thick: 0.24,
+    mound: {wide: 1.9, tall: 0.95},
+    timber: 0x6b4a30,
+    stone: 0x8d8574,
+  },
+
+  graves: {
+    /** The ground they are all in. No long grass grows here. */
+    within: [
+      [1436.5, -304.4],
+      [1478.6, -344.4],
+      [1495.2, -365.2],
+      [1537, -350.3],
+      [1541, -343.5],
+      [1547.5, -341.9],
+      [1554, -345],
+      [1593, -324],
+      [1557.2, -273.4],
+    ] as ReadonlyArray<readonly [number, number]>,
+    /** The way they lie, head to foot: the stones look down it. */
+    down: [0.9397, 0.342] as const,
+    /** Where the avenue is crossed. The rows are counted from here. */
+    middle: [1532, -312.9] as const,
+    /** From one row of stones to the next, how long a grave is, and what is
+     *  left between two that are side by side. */
+    rows: 2.9,
+    long: 2.35,
+    apart: [0.08, 0.34] as const,
+    /** For one, for two side by side, and now and then for three. */
+    widths: [
+      [1.12, 0.46],
+      [2.3, 0.45],
+      [3.3, 0.09],
+    ] as ReadonlyArray<readonly [number, number]>,
+    /** How near they come to the edge of that, and to the side of a path. */
+    edge: 0.5,
+    path: 0.3,
+    /** How many of the places have somebody in them. */
+    taken: 0.94,
+    kerb: {thick: 0.12, tall: [0.12, 0.24] as const},
+    /** What the kerbs are cut from. */
+    kerbs: [0x9b9a95, 0x86867f, 0xb4b1a8, 0x6d6f70, 0xd0cec6],
+    /** What is inside them, and how much of each: chippings, grey, white,
+     *  pink and green, then a slab, and then only grass. */
+    beds: [
+      [0x8f8f8d, 0.44, "gravel"],
+      [0xe6e3da, 0.13, "gravel"],
+      [0xb59c8c, 0.08, "gravel"],
+      [0x55796b, 0.02, "gravel"],
+      [0xa3a19a, 0.11, "concrete"],
+      [0x7a9650, 0.22, "grass"],
+    ] as ReadonlyArray<
+      readonly [number, number, "gravel" | "concrete" | "grass"]
+    >,
+    /** Old ones are limestone and marble with lichen on them. New ones are
+     *  mostly polished black or grey, with gold letters or white. */
+    old: [0xd9d6cb, 0xc9c6ba, 0xe6e3da, 0x8f918c, 0x77797a, 0xa5a296],
+    fresh: [0x1f2226, 0x25282c, 0x4a4f54, 0x33373b, 0xd9d7d0, 0x8a8e90],
+    /** They have been digging toward the bottom west corner: past this far
+     *  that way, in rows from the middle, new ones begin to be more common. */
+    newer: [2, 13] as const,
+    /** How many of the old ones are tall crosses, and how tall. */
+    crosses: 0.27,
+    crossTall: [1.7, 3] as const,
+    flowers: 0.3,
+    pots: [0xa4532f, 0x2d4f9c, 0x3a3d40, 0xe0ddd4],
+  },
+
+  /** Its trees: x, z, size, shape and tint, as in FARM_LANE.trees. */
+  trees: [
+    // Down the hedge on the west side: a round dark one, and a pine that the
+    // wind has had its way with.
+    [1474.4, -341.6, 1.05, 0, 0x2f4a2c],
+    [1466.6, -334.4, 1.1, 3, 0x33492f],
+    [1443.7, -299, 0.6, 1, 0],
+    // By the road, east of the gate: one gone copper, one gold, a dark one,
+    // and a wide grey ash.
+    [1557.2, -342.3, 0.85, 1, 0x5e5a2c],
+    [1562.4, -339.4, 0.8, 0, 0x9c7f34],
+    [1569, -336.4, 0.85, 3, 0],
+    [1577, -331.8, 0.95, 2, 0],
+    // Down the east side.
+    [1590, -319.6, 0.75, 3, 0],
+    [1584.4, -311, 0.65, 1, 0],
+    [1575, -297.2, 1.05, 3, 0],
+    [1572.6, -290.4, 0.6, 0, 0x9aa03c],
+    [1563.6, -279.6, 0.6, 1, 0],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+  /** The row of cypresses along the bottom, cut to bare trunks as high as
+   *  somebody can reach and all grown together over that. */
+  cypresses: {
+    from: [1438, -300.4],
+    to: [1555.4, -270.4],
+    every: 2.1,
+    trunk: 2.9,
+    girth: 0.13,
+    crown: 0.68,
+    leaves: 0x2f4527,
+    bark: 0x5a4c40,
+  },
+} as const;
+
 /** The church on Ardbrack road: world/ringcurran.ts. The plan is the map's own
  *  outline; the heights are off Street View, against how far off it was. */
 export const RINGCURRAN = {

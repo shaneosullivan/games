@@ -14,6 +14,7 @@ import {
   inGround,
 } from "./mapData";
 import {byNewRoad} from "./newRoadPlan";
+import {bySaintEltins} from "./saintEltinsPlan";
 import {doorPaths} from "./paths";
 import {WallRun, openRoad} from "./roadWalls";
 import {within} from "./shore";
@@ -259,6 +260,10 @@ export function hedgeSpots(
     }
     // Stone walls down one side of this and only grass down the other.
     if (byNewRoad(x, z)) {
+      return false;
+    }
+    // A bank of grass, low enough to see the graves over.
+    if (bySaintEltins(x, z)) {
       return false;
     }
     // And by the river, rock and ivy on the other one.

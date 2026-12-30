@@ -315,6 +315,9 @@ const CREEK_HEAD = {
     ],
   },
 };
+// The bottom corner of St Eltin's Cemetery, which the map has out in the field:
+// the hedge there runs along under the row of cypresses.
+nodes.set(5329326580, [1558, -270.5]);
 for (const [id, {at, drop = 1, spots}] of Object.entries(CREEK_HEAD)) {
   const way = ways.get(Number(id));
   if (!way) {
@@ -1339,6 +1342,9 @@ const FARM_LANE = new Set([
  *  Compass Hill, and a thicket in Roseabbey Park with a house in it now.
  *  What is there instead is in EXTRA_AREAS. */
 const REPLACED = new Set([
+  // St Eltin's Cemetery: its avenue and the paths across it are tarmac, and
+  // are laid by src/world/saintEltins.ts.
+  551903215, 551903216,
   // The way through the yard off Farm Lane, which is one floor of concrete.
   772563290, 1163073550, 759856430,
   // Blacks Distillery's car park, drawn over its own flower beds: the bays
@@ -1384,6 +1390,38 @@ const REPLACED = new Set([
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
 const EXTRA_AREAS = [
+  // St Eltin's Cemetery: where cars pull in off the road, the avenue, the two
+  // paths across it and the one along the bottom. A little inside what is laid
+  // over them by src/world/saintEltins.ts, so that no edge of this shows.
+  {
+    kind: "tarmac",
+    ring: [
+      [1540.4, -353.4],
+      [1551.6, -349.2],
+      [1551.2, -346.4],
+      [1545.6, -343.6],
+      [1541.2, -344.8],
+      [1539.6, -348],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [1541.6, -345.4],
+      [1545.3, -344.2],
+      [1526.4, -288.2],
+      [1522.7, -289.4],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [1482.6, -333],
+      [1568.7, -299.4],
+      [1568.1, -297.6],
+      [1481.9, -331.2],
+    ],
+  },
   // The car park by SuperValu on New Road, and the fire station's yard. The
   // walls between them and the path are in src/world/newRoad.ts.
   {

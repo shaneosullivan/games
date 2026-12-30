@@ -167,6 +167,7 @@ import {buildWhiteHouseYard} from "./world/whiteHouseYard";
 import {buildTennisClub} from "./world/tennisClub";
 import {buildScillyWalk} from "./world/scillyWalk";
 import {buildMultose} from "./world/multose";
+import {buildSaintEltins} from "./world/saintEltins";
 import {buildParishChurch} from "./world/parishChurch";
 import {buildPonds} from "./world/ponds";
 import {buildRathbeg} from "./world/rathbeg";
@@ -532,6 +533,7 @@ async function build(
     () => buildFarmLane(streets),
     () => buildSummercove(streets),
     () => buildRingcurran(streets),
+    () => buildSaintEltins(streets),
     () => buildModernHouses(map, streets),
     () => buildFriaryCourt(map, streets),
     () => buildFriaryChurch(streets),
