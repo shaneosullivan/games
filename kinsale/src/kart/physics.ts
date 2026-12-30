@@ -575,6 +575,15 @@ export class KartBody {
       );
       this.spin += out * this.gentle * this.spec.gentle.steady * dt * 4;
     }
+    if (u < -1.5 && !this.lever && !this.flying) {
+      // Going back fast it is the nose that would swing out.
+      const much = clamp((-u - 1.5) / 3, 0, 1) * this.spec.reverse.steady;
+      const round =
+        (-u * Math.tan(Math.abs(this.lock))) / (2 * this.spec.axles);
+      const extra = this.spin - clamp(this.spin, -round, round);
+      this.spin -= extra * (1 - Math.exp(-much * dt));
+      this.spin -= Math.atan2(w, -u) * much * dt;
+    }
     if (this.lever) {
       const {steady, whirl} = this.spec.lever;
       this.spin *= Math.exp(-steady * this.straight * dt);

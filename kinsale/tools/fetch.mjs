@@ -2,6 +2,7 @@
 // Downloads the raw material the town is built from, into kinsale/.cache.
 //
 //   node tools/fetch.mjs
+//   node tools/fetch.mjs grow   # only what the box has grown by, to the north
 //
 // Nothing here is checked in; `tools/build-map.mjs` boils it down to the one
 // small file the game loads. Run this again only to pick up newer map data.
@@ -16,7 +17,7 @@
 //     far hills on the horizon. Built by Mapzen from public
 //     elevation models; see https://github.com/tilezen/joerd for the credits.
 
-import {existsSync, mkdirSync, writeFileSync} from "node:fs";
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {CORE_BBOX, OUTER_BBOX, tileRange} from "./geo.mjs";
@@ -36,9 +37,8 @@ async function get(url, init = {}) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-async function osm() {
-  const out = join(cache, "osm.json");
-  const {s, w, n, e} = CORE_BBOX;
+/** Everything on the map in a box. */
+async function mapped({s, w, n, e}) {
   const box = `${s},${w},${n},${e}`;
   // Relations are limited to the multipolygons that describe something on
   // the ground. Asked for plainly, the box drags in every boundary that
@@ -56,8 +56,31 @@ out body;`;
     headers: {"Content-Type": "application/x-www-form-urlencoded"},
     body: "data=" + encodeURIComponent(query),
   });
-  writeFileSync(out, body);
+  return JSON.parse(body.toString("utf8"));
+}
+
+/** Keeps it, with how far north it goes, which build-map.mjs asks. */
+function keep(osm) {
+  const body = JSON.stringify({...osm, north: CORE_BBOX.n});
+  writeFileSync(join(cache, "osm.json"), body);
   console.log(`osm.json  ${(body.length / 1e6).toFixed(1)} MB`);
+}
+
+/** More of the map, to go with what is there already and leave that as it is:
+ *  a good deal of the town has been put right by hand since it was fetched. */
+async function grow() {
+  const had = JSON.parse(readFileSync(join(cache, "osm.json"), "utf8"));
+  const from = had.north ?? 51.7345;
+  if (from >= CORE_BBOX.n) {
+    console.log("osm.json  goes all the way already");
+    return;
+  }
+  const key = el => `${el.type} ${el.id}`;
+  const known = new Set(had.elements.map(key));
+  const more = await mapped({...CORE_BBOX, s: from});
+  const fresh = more.elements.filter(el => !known.has(key(el)));
+  console.log(`osm.json  ${fresh.length} new things north of ${from}`);
+  keep({...had, elements: [...had.elements, ...fresh]});
 }
 
 async function terrain(zoom, bbox) {
@@ -100,4 +123,8 @@ async function copernicus() {
 mkdirSync(cache, {recursive: true});
 await copernicus();
 await terrain(11, OUTER_BBOX);
-await osm();
+if (process.argv.includes("grow")) {
+  await grow();
+} else {
+  keep(await mapped(CORE_BBOX));
+}
