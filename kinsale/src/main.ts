@@ -9,6 +9,7 @@ import {t} from "./core/words";
 import {layOutAgain, outOfDate} from "./core/turned";
 import {Cat} from "./horses/cat";
 import {Dogs} from "./horses/dogs";
+import {Meeting, Sport} from "./meeting/meeting";
 import {Herd} from "./horses/herd";
 import {
   BESIDE,
@@ -32,7 +33,8 @@ import {
   UNSEEN,
   VIEW,
   PEEPHOLE,
-  CAT,
+  BISCUIT,
+  JAEGER,
   DOGS,
   FIT,
 } from "./config";
@@ -63,7 +65,7 @@ import {Burst} from "./play/burst";
 import {Drops} from "./play/drops";
 import {Gulls} from "./play/gulls";
 import {Race} from "./play/race";
-import {type Contest, KartRace} from "./racing/kartRace";
+import {type Contest, KartRace, rideOf} from "./racing/kartRace";
 import {Skid} from "./play/skid";
 import type {Loose} from "./play/skid";
 import {Beacon} from "./play/beacon";
@@ -89,6 +91,7 @@ import {Garage} from "./kart/garage";
 import {NameTag} from "./ui/nameTag";
 import {buildRiding} from "./ui/riding";
 import {buildSpeed} from "./ui/speed";
+import {buildMeeting} from "./ui/meeting";
 import {buildOutfits} from "./ui/outfits";
 import {Portraits} from "./ui/portraits";
 import {sayTrouble} from "./ui/trouble";
@@ -162,6 +165,7 @@ import {buildParishChurch} from "./world/parishChurch";
 import {buildPonds} from "./world/ponds";
 import {buildRathbeg} from "./world/rathbeg";
 import {buildSandycove} from "./world/sandycove";
+import {GardenSwing} from "./world/gardenSwing";
 import {buildEstateSign} from "./world/estateSign";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
@@ -456,6 +460,7 @@ async function build(
   const tennisClub = buildTennisClub(streets);
   await breathe();
   const stables = buildStables(streets);
+  const gardenSwing = new GardenSwing(streets);
   await breathe();
   const maddenPark = buildMaddenPark(streets);
   await breathe();
@@ -549,6 +554,7 @@ async function build(
     () => buildBlacks(streets),
     () => buildMarsh(map, streets, Math.sqrt(quality.grass / 90000)),
     stables.group,
+    gardenSwing.group,
     tennisClub,
     whiteHouseYard.group,
     temperance.group,
@@ -760,11 +766,20 @@ async function build(
     way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
   });
   scene.add(herd.group);
-  const cat = new Cat(
-    under,
-    (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
-    quality.fur,
-  );
+  const cats = [BISCUIT, JAEGER].map(who => {
+    const cat = new Cat(
+      who,
+      under,
+      (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
+      quality.fur,
+    );
+    cat.onMiaow = () => sound.miaow();
+    scene.add(cat.mesh);
+    if (cat.cushion) {
+      scene.add(cat.cushion);
+    }
+    return {cat, name: new NameTag(app)};
+  });
   const guest = {
     feet: flyer.doing.feet,
     yaw: 0,
@@ -772,19 +787,17 @@ async function build(
     sat: false,
     lap: new THREE.Vector3(),
   };
-  cat.onMiaow = () => sound.miaow();
-  scene.add(cat.mesh);
   const dogs = new Dogs(
     {
       floor: under,
       way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
       things: () => garage.all,
+      cats: cats.map(({cat}) => cat.at),
     },
     quality.fur,
   );
   dogs.onBark = size => sound.bark(size);
   scene.add(dogs.group);
-  const catName = new NameTag(app);
   const dogNames = DOGS.all.map(({name}) => ({name, tag: new NameTag(app)}));
   herd.onNeigh = size => sound.neigh(size);
   herd.onHoof = (at, speed, loud) => {
@@ -819,32 +832,101 @@ async function build(
   /** What they have on to ride in, and whether there is still time to pick
    *  something else, which is until they set off. */
   let kit: Kit = "helmet";
+  /** Whether they picked that themselves. */
+  let picked = false;
   let choosing = false;
   let mounted = false;
   const portraits = new Portraits(renderer);
   const outfits = buildOutfits(app, outfit => {
     // The same one again is back to their own clothes.
     kit = kit === outfit ? "helmet" : outfit;
+    picked = kit !== "helmet";
     sound.clap(0.3);
   });
+  /** Whether they have still to say what they want to do on it. */
+  let undecided = false;
+  const meeting = new Meeting(
+    streets,
+    flyer,
+    (x, z, y) => Math.max(streets.top(x, z), decks.top(x, z, y + 0.45)),
+    {
+      count: n => {
+        rides.count(n);
+        if (n > 0) {
+          sound.tick(false);
+        } else {
+          sound.gun();
+        }
+      },
+      finish: result => {
+        rides.finish(result);
+        sound.home(
+          result.sport === "racing" ? result.place === 1 : result.kept === 0,
+        );
+      },
+      over: clear => {
+        if (clear) {
+          sound.clap(0.3);
+        } else {
+          sound.bump(3);
+        }
+        if (meeting.on) {
+          rides.cheer(t(clear ? "Good jump!" : "Oops!"));
+        }
+      },
+    },
+  );
+  scene.add(meeting.group);
+  const compete = (sport: Sport): void => {
+    // They may have got down while the curtain was closing.
+    if (flyer.riding) {
+      // Dressed for it, if they had not picked anything.
+      kit = picked ? kit : sport;
+      meeting.start(sport);
+    }
+  };
+  const rides = buildMeeting(
+    app,
+    {
+      choose: what => {
+        undecided = false;
+        if (what !== "ride") {
+          compete(what);
+        }
+      },
+      done: () => {
+        meeting.stop();
+        choosing = undecided = true;
+      },
+      again: compete,
+    },
+    RACING.home.waits,
+  );
   const dressToRide = (): void => {
     if (flyer.dressing) {
       // Their own clothes are what is being looked at. What they ride in is for
       // when they are back on.
       person.dressFor(null);
+      rides.offer(false);
       outfits.show(null, person.wears.body, kit);
       return;
     }
     if (flyer.riding && !mounted) {
       kit = "helmet";
-      choosing = true;
+      picked = false;
+      choosing = undecided = true;
     }
     mounted = flyer.riding;
     const {x, z} = flyer.doing.velocity;
     if (!mounted || flyer.airborne || Math.hypot(x, z) > OUTFIT.moving) {
       choosing = false;
     }
-    person.dressFor(mounted ? kit : null);
+    if (meeting.on) {
+      choosing = false;
+    }
+    rides.offer(choosing && undecided);
+    const cycling = flyer.driven !== null && garage.now.bike !== null;
+    person.dressFor(mounted ? kit : cycling ? "helmet" : null);
     outfits.show(
       choosing && !person.bare ? portraits.of(person.wears, flyer.doing) : null,
       person.wears.body,
@@ -1021,7 +1103,7 @@ async function build(
     if (!flyer.driven || !still) {
       picking = false;
     }
-    contests.offer(picking && !flyer.dressing, now.car !== null);
+    contests.offer(picking && !flyer.dressing, rideOf(now));
     contests.cockpit(
       flyer.driven &&
         now.car &&
@@ -1031,7 +1113,7 @@ async function build(
         ? flyer.cockpit
         : null,
     );
-    const free = !flyer.dressing && !contests.reading;
+    const free = !flyer.dressing && !contests.reading && !rides.reading;
     if (stick.enabled !== free) {
       stick.enabled = free;
       stick.setVisible(free);
@@ -1340,15 +1422,17 @@ async function build(
     guest.still =
       flyer.idle && !doing.ready && doing.velocity.lengthSq() < 0.05;
     person.lap(guest.lap);
-    cat.update(guest, dt);
-    flyer.wanted = cat.rubs;
+    cats.forEach(({cat}) => cat.update(guest, dt));
+    flyer.wanted = cats.some(({cat}) => cat.rubs);
     dogs.update(doing.feet, guest.still && !flyer.driven, dt);
-    sound.purr(cat.purrs);
+    sound.purr(Math.max(...cats.map(({cat}) => cat.purrs)));
     garage.all.forEach(one => one.update(flyer, camera.position, dt));
     const inside = flyer.driven !== null && flyer.cockpit;
     garage.now.look(inside);
     person.inside = inside;
     karting.update(camera.position, dt);
+    meeting.update(camera.position, dt);
+    rides.tick(meeting);
     contests.tick(karting);
     navigator.update(karting, garage.now.car !== null);
     showNotes(navigator);
@@ -1357,20 +1441,27 @@ async function build(
     dogNames.forEach(({name, tag}, k) =>
       tag.show(t(name), flyer.dressing ? null : dogs.tag(k), camera),
     );
-    catName.show(
-      cat.rubs ? `▼ ${t(`Cuddle ${CAT.name}`)}` : t(CAT.name),
-      flyer.dressing ? null : cat.tag,
-      camera,
-    );
+    for (const {cat, name} of cats) {
+      const called = cat.who.name;
+      name.show(
+        cat.rubs ? `▼ ${t(`Cuddle ${called}`)}` : t(called),
+        flyer.dressing ? null : cat.tag,
+        camera,
+      );
+    }
     riding.show(
       flyer.dressing
         ? null
         : flyer.driven
-          ? "out"
+          ? garage.now.bike
+            ? "down"
+            : "out"
           : flyer.riding
             ? "down"
             : garage.near
-              ? "in"
+              ? garage.near.bike
+                ? "cycle"
+                : "in"
               : herd.near
                 ? "up"
                 : null,
@@ -1386,6 +1477,7 @@ async function build(
             : null,
     );
     dressToRide();
+    gardenSwing.update(doing.bench, dt);
     person.update(
       flyer.doing,
       dt,
@@ -1404,7 +1496,7 @@ async function build(
       changing: body.changing > 0,
     });
     sound.kart(
-      flyer.driven && !car
+      flyer.driven === kart
         ? {revs: kart.revs, gas: Math.abs(kart.body.gas), squeal: kart.squeal}
         : null,
     );
@@ -1482,7 +1574,8 @@ async function build(
     peephole.update(
       camera.position,
       watched.copy(doing.feet).setY(doing.feet.y + hole.up * doing.size),
-      doing.feet.y,
+      // Up to their chest in grain, it is the top of that they are stood on.
+      doing.feet.y + flyer.sunk,
       flyer.tooClose || flyer.bare || inside ? 0 : hole.wide * doing.size,
     );
     picture.draw(scene, camera);
@@ -1550,8 +1643,10 @@ async function build(
         lowWalls,
         barrier,
         herd,
-        cat,
+        cat: cats[0].cat,
+        jaeger: cats[1].cat,
         dogs,
+        meeting,
         kart,
         garage,
         pub,

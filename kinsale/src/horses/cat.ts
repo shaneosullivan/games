@@ -1,15 +1,16 @@
 import * as THREE from "three";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
+import {clone} from "three/examples/jsm/utils/SkeletonUtils.js";
 import biscuitUrl from "../assets/biscuit.glb";
-import {CAT, CUDDLE} from "../config";
+import {CAT, CUDDLE, type CatHome} from "../config";
 import {dress, type Dressing} from "../render/lit";
 import {shadowPicture} from "./herd";
 
-// Biscuit, the ginger cat at the stables, as models/biscuit.py made him. Most of
-// the time he is stretched out or curled up asleep on his hay in the sun. Now
-// and then he gets up, goes for a stroll about the yard, sits or lies looking at
-// things, and comes back to bed. He looks at whoever comes up to him, and says
-// so.
+// Biscuit, the ginger cat at the stables, as models/biscuit.py made him, and
+// Jaeger at Robin Rise, who is him in another coat. Most of the time a cat is
+// stretched out or curled up asleep on its bed in the sun. Now and then he gets
+// up, goes for a stroll about the yard, sits or lies looking at things, and
+// comes back to bed. He looks at whoever comes up to him, and says so.
 
 /** Whoever he might come to. */
 export interface Guest {
@@ -74,6 +75,120 @@ export const COAT: Dressing = {
 /** How much of the list of corners is one tuft. */
 const CARD = 12;
 
+let model: Promise<THREE.Group> | null = null;
+
+/** What every cat is a copy of, fetched the once. */
+function cats(): Promise<THREE.Group> {
+  model ??= new GLTFLoader().loadAsync(biscuitUrl).then(({scene}) => {
+    const skins: Array<THREE.SkinnedMesh> = [];
+    scene.traverse(o => {
+      if (o instanceof THREE.SkinnedMesh) {
+        skins.push(o);
+      }
+    });
+    for (const skin of skins) {
+      const {map} = skin.material as THREE.MeshStandardMaterial;
+      const shared = {vertexColors: true, defines: {NO_FIGURE: ""}};
+      skin.material =
+        skin.name === "eyes"
+          ? dress(new THREE.MeshStandardMaterial({...shared, roughness: 0.12}))
+          : dress(
+              new THREE.MeshStandardMaterial({
+                ...shared,
+                map,
+                alphaTest: CAT.coat.cut,
+                roughness: 0.92,
+                side: THREE.DoubleSide,
+              }),
+              COAT,
+            );
+      skin.receiveShadow = true;
+      // Worked out from every corner otherwise. It has room for his tail.
+      skin.boundingSphere = new THREE.Sphere(
+        new THREE.Vector3(0, 0.2, 0),
+        CAT.reach,
+      );
+    }
+    return scene;
+  });
+  return model;
+}
+
+/** The colours of a coat all of one colour but for the socks. It keeps how
+ *  light and dark one hair is next to another, or it would be a hole. */
+function coloured(
+  shape: THREE.BufferGeometry,
+  {bones}: THREE.Skeleton,
+  coat: NonNullable<CatHome["coat"]>,
+): THREE.BufferAttribute {
+  const {position, color, skinIndex, skinWeight} = shape.attributes;
+  const fur = new THREE.Color(coat.fur);
+  const socks = new THREE.Color(coat.socks);
+  const mixed = new THREE.Color();
+  const tops = bones.map(({name}) =>
+    /^(elbow|wrist)/.test(name)
+      ? coat.front
+      : /^(knee|hock)/.test(name)
+        ? coat.back
+        : 0,
+  );
+  const out = new Uint8Array(position.count * 4);
+  for (let i = 0; i < position.count; i++) {
+    let most = 0;
+    let top = 0;
+    for (let k = 0; k < 4; k++) {
+      const weight = skinWeight.getComponent(i, k);
+      if (weight > most) {
+        most = weight;
+        top = tops[skinIndex.getComponent(i, k)];
+      }
+    }
+    const light =
+      0.3 * color.getX(i) + 0.59 * color.getY(i) + 0.11 * color.getZ(i);
+    const white = position.getY(i) < top;
+    mixed
+      .copy(white ? socks : fur)
+      .multiplyScalar(white ? 0.8 + 0.3 * light : 0.5 + 1.7 * light);
+    out[i * 4] = Math.min(255, mixed.r * 255);
+    out[i * 4 + 1] = Math.min(255, mixed.g * 255);
+    out[i * 4 + 2] = Math.min(255, mixed.b * 255);
+    out[i * 4 + 3] = 255 * (color.itemSize > 3 ? color.getW(i) : 1);
+  }
+  return new THREE.BufferAttribute(out, 4, true);
+}
+
+/** A round bed, with a rim to it. */
+function cushion(colour: number, wide: number, high: number): THREE.Mesh {
+  const rim: Array<THREE.Vector2> = [];
+  // From the middle, up over the rim and down to the ground.
+  for (const [r, y] of [
+    [0, 0.35],
+    [0.6, 0.4],
+    [0.72, 0.9],
+    [0.84, 1.25],
+    [0.95, 1],
+    [1, 0.4],
+    [0.97, -0.6],
+  ]) {
+    rim.push(new THREE.Vector2(r * wide, y * high));
+  }
+  const smooth = new THREE.SplineCurve(rim).getPoints(24).reverse();
+  const mesh = new THREE.Mesh(
+    new THREE.LatheGeometry(smooth, 36),
+    dress(
+      new THREE.MeshStandardMaterial({
+        color: colour,
+        roughness: 0.95,
+        side: THREE.DoubleSide,
+        defines: {NO_FIGURE: ""},
+      }),
+    ),
+  );
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.visible = false;
+  return mesh;
+}
+
 export class Cat {
   readonly mesh = new THREE.Group();
   /** Told when he miaows. */
@@ -82,10 +197,12 @@ export class Cat {
   tag: THREE.Vector3 | null = null;
   private readonly over = new THREE.Vector3();
   private readonly shadow: THREE.Mesh;
+  /** His bed, if it is not part of the town. */
+  readonly cushion: THREE.Mesh | null = null;
   private body: Body | null = null;
   private doing: Doing = "sleep";
-  private readonly at = new THREE.Vector3(CAT.bed.at[0], 1000, CAT.bed.at[1]);
-  private yaw: number = CAT.bed.yaw;
+  readonly at = new THREE.Vector3();
+  private yaw: number;
   private to: readonly [number, number] | null = null;
   private wait: number = CAT.sleeps[0];
   /** How many more places he goes before bed. */
@@ -118,10 +235,18 @@ export class Cat {
 
   /** `fur` is how much of his coat this device can draw, up to 1. */
   constructor(
+    readonly who: CatHome,
     private readonly floor: (x: number, z: number, y: number) => number,
     private readonly way: (from: THREE.Vector3, x: number, z: number) => Way,
     private readonly fur: number,
   ) {
+    const {at, wide, high, yaw} = who.bed;
+    // From high up, so that the first ground it is put on is the top of it.
+    this.at.set(at[0], 1000, at[1]);
+    this.yaw = yaw;
+    if (who.cushion !== undefined) {
+      this.cushion = cushion(who.cushion, wide, high);
+    }
     this.shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(0.34, 0.72).rotateX(-Math.PI / 2),
       shadowPicture(),
@@ -130,61 +255,41 @@ export class Cat {
     this.shadow.position.y = 0.012;
     this.mesh.add(this.shadow);
     this.mesh.scale.setScalar(CAT.size);
-    this.fetch().catch((e: unknown) => console.warn("No Biscuit:", e));
+    this.fetch().catch((e: unknown) => console.warn(`No ${who.name}:`, e));
   }
 
   private async fetch(): Promise<void> {
-    const {scene} = await new GLTFLoader().loadAsync(biscuitUrl);
-    const written = scene.userData as Written;
+    const model = await cats();
+    const scene = clone(model);
+    const written = model.userData as Written;
     const bones = new Map<string, THREE.Bone>();
     const turns = new Map<string, THREE.Vector3>();
-    const skins: Record<string, THREE.SkinnedMesh> = {};
     const start = written.poses[this.doing];
+    let coat: THREE.BufferGeometry | null = null;
     scene.traverse(o => {
       if (o instanceof THREE.Bone) {
         bones.set(o.name, o);
         turns.set(o.name, new THREE.Vector3(...(start.turns[o.name] ?? NONE)));
-      } else if (o instanceof THREE.SkinnedMesh) {
-        skins[o.name] = o;
+      } else if (o instanceof THREE.SkinnedMesh && o.name === "biscuit") {
+        // The same corners, but how many are drawn is up to each cat.
+        const {index, attributes} = o.geometry as THREE.BufferGeometry;
+        coat = new THREE.BufferGeometry().setIndex(index);
+        for (const [name, of] of Object.entries(attributes)) {
+          coat.setAttribute(name, of);
+        }
+        if (this.who.coat) {
+          coat.setAttribute("color", coloured(coat, o.skeleton, this.who.coat));
+        }
+        o.geometry = coat;
       }
     });
-    for (const [name, skin] of Object.entries(skins)) {
-      const {map} = skin.material as THREE.MeshStandardMaterial;
-      const shared = {vertexColors: true, defines: {NO_FIGURE: ""}};
-      skin.material =
-        name === "eyes"
-          ? dress(new THREE.MeshStandardMaterial({...shared, roughness: 0.12}))
-          : dress(
-              new THREE.MeshStandardMaterial({
-                ...shared,
-                map,
-                alphaTest: CAT.coat.cut,
-                roughness: 0.92,
-                side: THREE.DoubleSide,
-              }),
-              COAT,
-            );
-      skin.receiveShadow = true;
-      // Worked out from every corner otherwise. It has room for his tail.
-      skin.boundingSphere = new THREE.Sphere(
-        new THREE.Vector3(0, 0.2, 0),
-        CAT.reach,
-      );
-    }
-    this.body = {
-      written,
-      bones,
-      turns,
-      coat: skins.biscuit.geometry,
-      high: start.high,
-      lids: 1,
-    };
+    this.body = {written, bones, turns, coat: coat!, high: start.high, lids: 1};
     this.mesh.add(scene);
   }
 
   /** Where the ground, or his hay, is under him. */
   private ground(): number {
-    const {at, wide, high} = CAT.bed;
+    const {at, wide, high} = this.who.bed;
     const far = Math.hypot(this.at.x - at[0], this.at.z - at[1]) / wide;
     return (
       this.floor(this.at.x, this.at.z, this.at.y) +
@@ -228,7 +333,8 @@ export class Cat {
       return 0;
     }
     const near =
-      Math.hypot(feet.x - CAT.bed.at[0], feet.z - CAT.bed.at[1]) < C.within;
+      Math.hypot(feet.x - this.who.bed.at[0], feet.z - this.who.bed.at[1]) <
+      C.within;
     this.stood =
       guest.still && near ? this.stood + dt : Math.min(this.stood, 0);
     if (this.stood <= 0 && this.about) {
@@ -317,6 +423,14 @@ export class Cat {
     const person = guest.feet;
     const far = Math.hypot(person.x - this.at.x, person.z - this.at.z);
     this.mesh.visible = far < CAT.seenFrom;
+    if (this.cushion) {
+      const {cushion: bed, who} = this;
+      const [x, z] = who.bed.at;
+      if (this.mesh.visible && !bed.visible) {
+        bed.position.set(x, this.floor(x, z, person.y + 2), z);
+      }
+      bed.visible = this.mesh.visible;
+    }
     this.tag = null;
     if (!this.mesh.visible) {
       this.purrs = 0;
@@ -379,7 +493,7 @@ export class Cat {
       this.tag.y += CAT.tag;
     }
     if (this.asleep() && !busy) {
-      this.yaw += turnTo(this.yaw, CAT.bed.yaw) * (1 - Math.exp(-3 * dt));
+      this.yaw += turnTo(this.yaw, this.who.bed.yaw) * (1 - Math.exp(-3 * dt));
     }
     this.mesh.rotation.y = this.yaw;
     if (this.body) {
@@ -406,17 +520,17 @@ export class Cat {
       this.left = 2 + Math.floor(Math.random() * 3);
     }
     if (this.left-- > 0) {
-      const others = CAT.haunts.filter(
+      const others = this.who.haunts.filter(
         ([x, z]) => Math.hypot(x - this.at.x, z - this.at.z) > 1,
       );
       this.to = others[Math.floor(Math.random() * others.length)];
     } else {
-      this.to = CAT.bed.at;
+      this.to = this.who.bed.at;
     }
   }
 
   private arrive(): void {
-    const home = this.to === CAT.bed.at;
+    const home = this.to === this.who.bed.at;
     this.to = null;
     const either = Math.random() < 0.5;
     this.doing = home ? (either ? "sleep" : "curl") : either ? "sit" : "lie";

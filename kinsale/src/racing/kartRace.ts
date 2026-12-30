@@ -1,11 +1,11 @@
 import * as THREE from "three";
-import {RACING, RALLY, UNREFLECTED} from "../config";
+import {BIKES, RACING, RALLY, UNREFLECTED} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
 import type {Car, Kart} from "../kart/kart";
 import type {Shapes} from "../world/mapData";
 import type {Streets} from "../world/streets";
 import {Course} from "./course";
-import {Racer, Rival, pace} from "./rival";
+import {Racer, Rival, pace, rulesOf} from "./rival";
 import {Time, keepTime, keptTimes} from "./times";
 import {Mark, Track} from "./track";
 
@@ -47,9 +47,16 @@ export interface Standing {
   own: boolean;
 }
 
-/** The course for what they are in, unless they pick another. */
-export const usualCourse = (rally: unknown): string =>
-  (rally ? RALLY : RACING).usual;
+/** What they are in, as far as what there is to do in it goes. */
+export type Ride = "kart" | "rally" | "bike";
+export const rideOf = ({car, bike}: Kart): Ride =>
+  car ? "rally" : bike ? "bike" : "kart";
+
+/** The courses for that; and the one unless they pick another. */
+export const coursesFor = (ride: Ride): ReadonlyArray<string> =>
+  ride === "bike" ? BIKES.tracks : RACING.offered;
+export const usualCourse = (ride: Ride): string =>
+  ride === "bike" ? BIKES.tracks[0] : (ride === "rally" ? RALLY : RACING).usual;
 
 export class KartRace {
   readonly group = new THREE.Group();
@@ -65,7 +72,8 @@ export class KartRace {
   track: Track | null = null;
   private course: Course | null = null;
   private fast: ReturnType<typeof pace> = new Float32Array(0);
-  private rivals: Array<Rival> = [];
+  /** The others in karts, and the others on bicycles, once they are wanted. */
+  private readonly others = new Map<Ride, Array<Rival>>();
   private racing: Array<Rival> = [];
   private readonly mark: Mark = {i: 0, on: 0, off: 0};
   /** The player, as the others see them. */
@@ -97,7 +105,11 @@ export class KartRace {
   }
 
   /** Everybody to the line, of the course with this `id`. */
-  start(contest: Contest, kart: Kart, course = usualCourse(kart.car)): void {
+  start(
+    contest: Contest,
+    kart: Kart,
+    course = usualCourse(rideOf(kart)),
+  ): void {
     this.stop();
     this.kart = kart;
     const {tracks} = RACING;
@@ -116,19 +128,23 @@ export class KartRace {
     this.track = track;
     this.course = made.course;
     this.contest = contest;
-    this.fast = pace(track);
+    this.fast = pace(track, rulesOf(kart));
     this.group.visible = true;
 
-    if (contest === "race" && this.rivals.length === 0) {
-      this.rivals = RACING.rivals.map(
+    let rivals = this.others.get(rideOf(kart));
+    if (contest === "race" && !rivals) {
+      rivals = RACING.rivals.map(
         who => new Rival(who, kart, this.flyer.doing, this.floor),
       );
-      this.rivals.forEach(r => this.group.add(r.group));
+      rivals.forEach(r => this.group.add(r.group));
+      this.others.set(rideOf(kart), rivals);
     }
     // Not worth drawing over again in the water: see UNREFLECTED.
     this.group.traverse(o => o.layers.set(UNREFLECTED));
-    this.racing = contest === "race" ? this.rivals : [];
-    this.rivals.forEach(r => (r.group.visible = contest === "race"));
+    this.racing = contest === "race" ? (rivals ?? []) : [];
+    for (const r of [...this.others.values()].flat()) {
+      r.group.visible = this.racing.includes(r);
+    }
 
     // The player is at the back, with everybody to be seen in front of them.
     const {from, apart, aside} = RACING.grid;
@@ -153,10 +169,11 @@ export class KartRace {
     this.rank();
   }
 
-  /** What times are kept under: each car has its own. */
+  /** What times are kept under: each car has its own, and the bicycles. */
   private keptAs(track: string): string {
-    const {car} = this.kart;
-    return car ? `${track}.${car.id}` : track;
+    const {car, bike} = this.kart;
+    const id = car?.id ?? (bike && BIKES.id);
+    return id ? `${track}.${id}` : track;
   }
 
   /** The kart, on the track so far from the line. */
@@ -334,7 +351,7 @@ export class KartRace {
   private knock(r: Rival, track: Track): void {
     const a = this.kart.body;
     const b = r.body;
-    const {radius, along, bounce} = RACING.bumps;
+    const {radius, along, bounce} = rulesOf(this.kart).bumps;
     if (Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 5) {
       return;
     }

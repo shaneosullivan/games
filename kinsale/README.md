@@ -209,6 +209,7 @@ src/
   ui/readout.ts      frames a second, where you are, which way you face and where
                      a double tap is taking you, for whoever is making it:
                      five quick taps on the word "Settings" bring out the switches
+  ui/meeting.ts      what to do on a horse, and the clock and places for it
   ui/outfits.ts      the clothes to pick from on a horse
   ui/riding.ts       the button for getting on a horse or into the kart
   ui/speed.ts        slow, medium or fast, while they are on or in one: not
@@ -239,6 +240,7 @@ src/
   horses/breeds.ts   takes each breed out of the model, with its gaits
   horses/coat.ts     colours and marks, worked out for each dot
   horses/horse.ts    how one stands, walks, trots, gallops and jumps
+  meeting/           the racecourse and the show jumping: see The horses
   horses/herd.ts     the horses at the stables: where they go, and riding them
   horses/cat.ts      the stable cat, and what it does all day; catShape.ts is
                      what it is made of
@@ -481,6 +483,9 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   garden walls too high to jump, and whatever `stems` knows the top of. A new
   lamp post or mast can be climbed once it is added there with its height.
   At a slant they still slide along a wall, as they do when flying.
+  A ladder goes in `ladders` (`world/ladders.ts`): the hopper's is there.
+  Where something juts out over them they go out round the edge of it
+  (`CLIMB.round`), if that is not too far.
 - **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel for four
   seconds (`LAUNCH.charge`) and then up. It ends on one knee. **Or a double tap
   on a place, in place of up**, and they come down there (`leapTo()`).
@@ -491,6 +496,10 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   put in `seats` (`world/seats.ts`).
 - **The stone sails on the Pier Road are slides** (`world/slides.ts`), with gravity
   or without: run up one and let go.
+- **The seat under the pergola at Robin Rise swings** (`world/gardenSwing.ts`). A
+  seat with `hung` set takes whoever is on it along with it.
+- **They sink in the grain in the hopper** (`GRAIN`, and `soft` in
+  `world/slides.ts`), as far as their chest, until they wade or jump out.
 - **Down lets them slide, and up while pulling away jumps off.**
 - **The place buttons put them on the ground** near the place, and a double tap
   that cannot be run to does nothing.
@@ -561,6 +570,16 @@ the town is neither drawn nor moved on. All the numbers are `PUB` in
 - **Drinking** goes by how the device is held. Without that, or if they say no,
   it is tipped by dragging, or with the arrow keys.
 
+## The bicycles
+
+There are two outside Mylie Murphy's in Pearse Street, leaning on the wall
+(`BIKES`). They are the kart's own rules with other numbers, so all that is
+theirs is what they look like (`kart/bikeShape.ts`, tubes made in the browser),
+how they lean and are pedalled (`balance` in `kart/kart.ts`), and how they are
+sat on (`cycling` in `person/person.ts`). They have a race and a time trial as
+the kart has, against others on bicycles, and a short lap of their own, the Town
+Loop: the kart's take ten minutes at the speed of a bicycle.
+
 ## The rally cars
 
 A Lancia Stratos, a Fulvia and a Delta Integrale are parked outside the sheds at
@@ -628,10 +647,22 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   `person/attire.ts` and the hats in `person/hats.ts`. Hair is pressed flat under
   a hat, down to its `edge`. The picture on each card is of the person themselves,
   taken the first time it is wanted: `ui/portraits.ts`.
+- **And three things to do on it**, by the clothes: just ride, show jumping, or a
+  horse race. All of it is `MEETING` and `src/meeting/`, in the big field across
+  the road from the stables.
+  - `oval.ts` is the racecourse, as how far round and how far across, which is
+    all that the others in the race (`rider.ts`) go by. `fences.ts` is the show
+    jumping in the middle of it, in the course's own metres.
+  - Nothing there is jumped by itself: the arrow over the next fence turns gold
+    when it is time to press ▲. A pole that is hit falls and costs
+    `fences.costs` seconds. A refusal would only be somebody stuck.
+  - They are steered like the kart while it is on (`flyCamera.paces`), and
+    turned along a rail and not stopped by it, so holding the stick forward is
+    enough to get round, only not first.
 - **Sat on and going nowhere it fidgets** (`HORSES.fidgets`): `horses/fidgets.ts`
   picks whether it swishes its tail, stamps, neighs or rears, and `horse.ts`
   does it on top of standing still.
-- **Biscuit** (`CAT`, `horses/cat.ts`) is the ginger cat, and a real one. He
+- **Biscuit** (`BISCUIT`, `CAT`, `horses/cat.ts`) is the ginger cat, and a real one. He
   sleeps on his own hay beside the barn, and gets up now and then to walk about
   the yard. `models/biscuit.py` makes `src/assets/biscuit.glb`, fur and all, off
   photographs of him: `biscuit_shape.py` is his shape and his markings, and
@@ -654,6 +685,11 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
 curly golden one and a Yorkshire terrier, off their owners' photographs. They are
 not models but round lumps run together, with strips of drawn hair laid on, made
 when somebody first comes near. Where they go is `DOGS.haunts`.
+
+Jaeger (`JAEGER`) is the black cat with white socks who has a cushion in the sunny
+corner by the sheds. He is Biscuit in another coat (`coloured` in
+`horses/cat.ts`), so there is one model for the two of them, and he can be
+cuddled the same way. The dogs keep off him.
 
 ## What would make it better
 

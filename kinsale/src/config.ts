@@ -2164,6 +2164,9 @@ export const BENCH = {
    *  they sit. */
   reach: 1.25,
   behind: 0.3,
+  /** Or this far, for a chair at a table: the front of it is under that, and
+   *  whoever comes to it comes from behind. */
+  tucked: 1,
   high: [-0.6, 0.9] as const,
   elbow: 0.3,
   /** Seconds to sit down or get up, and how high they are lifted on the way. */
@@ -2173,6 +2176,129 @@ export const BENCH = {
   hips: 0.075,
   /** As for CUDDLE.camera: from in front and to one side. */
   camera: {round: 2.3, pitch: -0.2, near: 0.75, lasts: 2.5},
+};
+
+/** What there is to do on a horse: the racecourse in the field across the road
+ *  from the stables, and the show jumping in the middle of it. See meeting/. */
+export const MEETING = {
+  colours: {white: 0xf4f2ec, red: 0xd8231f, black: 0x1b222b},
+  /** The rails and everything are drawn from no further off than this. */
+  seenFrom: 520,
+  /** Seconds they are let run on over the line before they are pulled up. */
+  pulls: 1.6,
+  oval: {
+    /** The middle of it, and the way the straights go. */
+    middle: [-565, 2022] as const,
+    along: [0.94, -0.342] as const,
+    /** Half of a straight; across from the middle to the middle of the course;
+     *  and half of how wide that is. Metres. */
+    straight: 52,
+    round: 33,
+    half: 4.6,
+    /** How near to a rail a horse can be. */
+    room: 0.8,
+    post: 0.09,
+    high: 1.05,
+    every: 3.6,
+    /** How big each square of the line is, and the posts at the ends of it. */
+    line: 0.7,
+    winning: {tall: 4, bands: 8},
+  },
+  race: {
+    laps: 2,
+    /** How fast they go at once, metres a second, and how much of the way from
+     *  there to HORSES.fastest they build up to; and how far round they are
+     *  steered in a second, radians. */
+    paces: {ride: 14, builds: 0.2, turns: 1.35},
+    /** Running along a rail, they are turned to go the way it does this
+     *  quickly. */
+    guided: 3.5,
+    /** How far behind the line they start, and where across the course: the
+     *  last is whoever is playing. */
+    gate: {back: 3, lanes: [2.9, 1, -0.9, -2.8]},
+    /** The others: how fast at the most, how quickly they get there and cross
+     *  over; and as RACING.together. */
+    top: 19.4,
+    pull: 4.6,
+    crosses: 1.8,
+    over: 40,
+    eases: 0.34,
+    hurries: 0.15,
+    /** Two of them are no nearer than this, metres. */
+    bump: 1.15,
+    /** How far past the line the others stop. */
+    parks: 45,
+    rivals: [
+      {
+        colour: 0x1f6fe0,
+        coat: {body: 0xa7a5a3, mane: 0xdad7d0, legs: 0x55524f, dapples: true},
+        look: {
+          ...{body: 0, skin: 5, hair: 0, hairColour: 0, eyes: 0, extra: 0},
+          ...{height: 2, top: 2, bottoms: 0, bottomsColour: 9, shoes: 8},
+        },
+        skill: 1,
+        likes: 0.55,
+      },
+      {
+        colour: 0x2faa4a,
+        coat: {body: 0x5f3720, mane: 0x17120f, legs: 0x16110f, mealy: true},
+        look: {
+          ...{body: 1, skin: 0, hair: 7, hairColour: 3, eyes: 2, extra: 2},
+          ...{height: 0, top: 7, bottoms: 2, bottomsColour: 6, shoes: 2},
+        },
+        skill: 0.97,
+        likes: 0.1,
+      },
+      {
+        colour: 0xf4b71c,
+        coat: {body: 0x8f6a44, mane: 0x45281a},
+        look: {
+          ...{body: 0, skin: 3, hair: 2, hairColour: 1, eyes: 0, extra: 3},
+          ...{height: 1, top: 4, bottoms: 1, bottomsColour: 10, shoes: 0},
+        },
+        skill: 0.93,
+        likes: -0.4,
+      },
+    ],
+  },
+  fences: {
+    /** What its times are kept under, so that is never to change. */
+    id: "show-jumping",
+    /** No faster than a canter. */
+    paces: {ride: 8.5, builds: 0, turns: 1.9},
+    /** Seconds for each one that comes down. */
+    costs: 4,
+    /** Where they start and finish, in the racecourse's own metres, and which
+     *  way they face, degrees round from along the straights. */
+    start: [-54, 15, 0] as const,
+    finish: [10, 1, 0] as const,
+    /** The same for each fence, then how high it is, metres, and its colour. */
+    course: [
+      [-30, 16, 0, 0.7, 0xd8231f],
+      [-6, 17, 0, 0.75, 0x1f6fe0],
+      [20, 14, 0, 0.85, 0xf4b71c],
+      [48, -1, -90, 0.8, 0x2faa4a],
+      [24, -17, 180, 0.9, 0x8a3fc4],
+      [0, -18, 180, 0.9, 0xf07a1c],
+      [-26, -15, 180, 0.95, 0x1f6fe0],
+      [-14, 1, 0, 1, 0xd8231f],
+    ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+    /** Half of how wide the poles are, how thick, and the bands on them. */
+    half: 2.1,
+    thick: 0.055,
+    bands: 7,
+    /** This much too low is still over, as a horse tucks its feet up. */
+    spare: 0.3,
+    /** How a pole falls and rolls; and seconds until one is put back up, if
+     *  nobody is doing the course. */
+    falls: 13,
+    rolls: 1.1,
+    mends: 9,
+    flowers: [0xe8468a, 0xf4d23c],
+    /** The arrow over the next: its colours, and how many seconds before they
+     *  are at it is the time to jump. */
+    arrow: {far: 0x2fd05a, now: 0xffc21a, when: [0.16, 0.44] as const},
+  },
 };
 
 /** The two dogs at Robin Rise: horses/dogs.ts. */
@@ -2253,7 +2379,6 @@ export const DOGS = {
 /** Biscuit, the ginger cat at the stables: horses/cat.ts. How he looks is in
  *  models/biscuit.py. */
 export const CAT = {
-  name: "Biscuit",
   /** How far over his feet his name is, metres. */
   tag: 0.72,
   /** Next to a real one: a bit bigger, or nobody would find him. */
@@ -2266,23 +2391,6 @@ export const CAT = {
   coat: {cut: 0.4, thick: 7, bare: 40, soft: 0.35, glows: 1.3},
   /** How far the end of his tail can be from his middle, metres. */
   reach: 0.75,
-  /** His heap of hay, in the sun beside the barn: how far across, each way, and
-   *  how high; and the way he lies on it. */
-  bed: {
-    at: [-477.3, 1912.6] as readonly [number, number],
-    wide: 0.95,
-    high: 0.2,
-    stalks: 1500,
-    yaw: 2.3,
-  },
-  /** Where he goes and sits, and for how long, seconds; and sleeps. */
-  haunts: [
-    [-474.6, 1913.4],
-    [-479.6, 1915.8],
-    [-485, 1919.6],
-    [-470.6, 1917],
-    [-476.4, 1917.6],
-  ] as ReadonlyArray<readonly [number, number]>,
   sits: [5, 11] as const,
   sleeps: [45, 90] as const,
   /** Metres a second, and to a stride; and how far each leg swings to cover
@@ -2294,6 +2402,60 @@ export const CAT = {
   meets: 2.6,
   miaows: 7,
   seenFrom: 90,
+};
+
+/** One cat, and where it lives. */
+export interface CatHome {
+  readonly name: string;
+  /** Its heap of hay or its cushion, in the sun: how far across, each way, and
+   *  how high; and the way it lies on it. */
+  readonly bed: {
+    readonly at: readonly [number, number];
+    readonly wide: number;
+    readonly high: number;
+    readonly yaw: number;
+  };
+  /** Where it goes and sits, with nothing between any two of them. */
+  readonly haunts: ReadonlyArray<readonly [number, number]>;
+  /** What colour it is, if it is not ginger; and the colour of its socks, with
+   *  how far up a front leg and a back one they go, metres. */
+  readonly coat?: {
+    readonly fur: number;
+    readonly socks: number;
+    readonly front: number;
+    readonly back: number;
+  };
+  readonly cushion?: number;
+}
+
+/** The ginger cat at the stables. His bed is a heap of so many stalks of hay
+ *  beside the barn: world/stables.ts. */
+export const BISCUIT = {
+  name: "Biscuit",
+  bed: {at: [-477.3, 1912.6], wide: 0.95, high: 0.2, stalks: 1500, yaw: 2.3},
+  haunts: [
+    [-474.6, 1913.4],
+    [-479.6, 1915.8],
+    [-485, 1919.6],
+    [-470.6, 1917],
+    [-476.4, 1917.6],
+  ],
+} as const;
+
+/** The black cat with white socks at Robin Rise, whose cushion is in the sunny
+ *  corner by the sheds. The cars are parked to the east of all of this. */
+export const JAEGER: CatHome = {
+  name: "Jaeger",
+  bed: {at: [-303.6, -2576.9], wide: 0.5, high: 0.09, yaw: 1.1},
+  haunts: [
+    [-305.4, -2574.4],
+    [-301.2, -2573.6],
+    [-303.6, -2570.6],
+    [-300.4, -2568.6],
+    [-305.4, -2568],
+  ],
+  coat: {fur: 0x0e0e14, socks: 0xf4f1ea, front: 0.062, back: 0.085},
+  cushion: 0xb5343a,
 };
 
 /** The stables they belong to: see world/stables.ts. */
@@ -8247,6 +8409,35 @@ export const MULTOSE = {
   },
 };
 
+/** The seat for four that hangs from the pergola at Robin Rise: see
+ *  world/gardenSwing.ts. */
+export const GARDEN_SWING = {
+  /** Its length, 60 cm to each of them; how high the seat is; how far in it
+   *  hangs from the east end, which leaves room for it to swing back; and how
+   *  far over the height of the posts the ropes are tied. */
+  long: 2.4,
+  high: 0.48,
+  in: 1.15,
+  over: 0.12,
+  /** How far in front of the middle of it they sit, metres, so that their knees
+   *  are over the edge and there is room to swing their feet back. */
+  perch: 0.12,
+  /** How far it goes each way with somebody on it, radians: about 40 cm. */
+  sways: 0.2,
+  /** How quickly it gets up to that; how fast it sets off, radians a second;
+   *  and how quickly it comes to rest once they are off it. */
+  push: 0.5,
+  start: 0.16,
+  drag: 0.45,
+  /** Gravity over the length of the ropes, 9.8 / 2: about 2.8 seconds there and
+   *  back. */
+  pull: 4.9,
+  /** How much their knees go with it. */
+  legs: 2,
+  wood: 0xa9794a,
+  rope: 0xd8c9a4,
+};
+
 /** The name on a wall at the way in to Eltin's Wood: world/estateSign.ts. Where
  *  it is and which way it faces, as a yaw; how big it is, metres. */
 export const ELTINS_WOOD = {
@@ -8290,6 +8481,17 @@ export const ROBIN_RISE = {
     at: [-310, -2545.6, -304.4, -2541.9] as const,
     tall: 2.4,
     leaves: 130,
+    /** The round table at the west end of it, across from the swing: how far in
+     *  from that end, how wide and how high, metres; and how many chairs there
+     *  are about it, and how far from the middle of it they stand. */
+    table: {
+      in: 1.4,
+      r: 0.66,
+      high: 0.74,
+      wood: 0x9a6f45,
+      chairs: 4,
+      out: 0.92,
+    },
   },
   chimneys: [
     [4.7, 0.6, 5.4],
@@ -10153,6 +10355,18 @@ export const SHADOW = {
 
 /** The person you are, in front of the camera: src/person. Metres, seconds and
  *  radians. */
+/** Stood on the grain in the hopper they go slowly down into it: how deep,
+ *  metres, which is up to their chest and never their face; metres a second;
+ *  and how deep they are while they wade, how quickly they come up to that, and
+ *  how much slower they are for being right in it. */
+export const GRAIN = {
+  deep: 0.85,
+  sinks: 0.09,
+  wades: 0.2,
+  rises: 0.5,
+  slows: 0.65,
+};
+
 /** With gravity, which is a choice in the settings: nobody flies, and they
  *  climb instead. See core/climber.ts. */
 export const CLIMB = {
@@ -10194,8 +10408,15 @@ export const CLIMB = {
    *  this far in over the edge of it at the most. */
   deck: 4.2,
   inward: 1.3,
-  /** As deep as this, something is only a ledge on the way up, metres. */
+  /** As deep as this, something is only a ledge on the way up, metres; and no
+   *  further out than this over their heads they can get round the edge of
+   *  what juts out, like the rim of the grain hopper. */
   ledge: 1.7,
+  round: 1.6,
+  /** A ladder: how far to the side of it they can be, metres, how near in
+   *  front, and how straight at it they have to go; how far off the rungs
+   *  their middle is; and how fast they go up it, metres a second. */
+  ladder: {aside: 0.7, reach: 0.8, square: 0.6, off: 0.3, up: 2.6},
   /** The camera is this many times as far back from a tree or a post. */
   back: 1.6,
   /** And there are no leaves between it and this far beyond them, metres. */
@@ -10725,8 +10946,35 @@ export const RACING = {
   /** The tracks. Each is places to go by, x and z, round and back to the first,
    *  which is where the line is; the roads between them are found on the map.
    *  Its times are kept under its `id`, so that is never to change. They are
-   *  offered to whoever gets into the kart or a rally car, in this order. */
+   *  offered to whoever gets into the kart or a rally car, in this order, but
+   *  for those only for the bicycles. */
   tracks: [
+    {
+      // For the bicycles: from their shop down to the pier road, along the
+      // harbour, and back up through the narrow streets.
+      id: "town-loop",
+      name: "Town Loop",
+      via: [
+        [14, -17],
+        [29, -5],
+        [0, 38],
+        [50, 95],
+        [145, 200],
+        [232, 367],
+        [152, 401],
+        [88, 283],
+        [46, 170],
+        [-60, 62],
+        [-163, -14],
+        // Not by the lane from here, which is full of tubs and benches.
+        [-174, -124],
+        [-135, -172],
+        [-53, -262],
+        [3, -205],
+        [-8, -160],
+        [-55, -74],
+      ],
+    },
     {
       id: "compass-hill",
       name: "Compass Hill",
@@ -10839,6 +11087,7 @@ export const RACING = {
   }>,
   /** The one that is picked in the go-kart unless they pick another. */
   usual: "compass-hill",
+  offered: ["compass-hill", "farrangalway"] as ReadonlyArray<string>,
   /** The bales along a straight: so many in turn from one side and the other,
    *  this far apart, and then this far to the next of them, metres. Each comes
    *  out from the edge to `past` beyond the middle of the road, over `slope`
@@ -10950,6 +11199,126 @@ export const RACING = {
   wrong: 1.5,
   /** The best times that are kept. */
   kept: 10,
+};
+
+/** The bicycles outside Mylie Murphy's: kart/bikeShape.ts for what they look
+ *  like. They go by the rules that the kart does, as something as narrow, with
+ *  about half of its weight, and legs for an engine. Kinder legs than anybody
+ *  has, or nobody would get up any of the hills. */
+const BIKE = {
+  ...KART,
+  weight: 78,
+  twist: 17,
+  /** Next to nothing: it leans into a bend and does not lean out. */
+  high: 0.05,
+  middle: 0,
+  axles: 0.49,
+  track: {front: 0.14, back: 0.14},
+  wheels: {front: 0.3, back: 0.3},
+  ground: {
+    road: {grip: 1.05, drag: 0.012, thick: 1, pull: 1},
+    grass: {grip: 0.95, drag: 0.04, thick: 9, pull: 0.9},
+    sand: {grip: 0.6, drag: 0.09, thick: 20, pull: 1},
+  },
+  /** Not pedalled it runs on. */
+  engine: {force: 260, power: 2000, most: 12, idle: 5, inertia: 6},
+  speeds: {slow: 4, medium: 8, fast: 12},
+  holds: 220,
+  air: 0.3,
+  brake: {force: 640, front: 0.5},
+  lever: {front: 0.4, steady: 7, whirl: 2.4, throws: 2, clods: 0.8},
+  reverse: {speed: 1.8, force: 260, after: 0.2, steady: 9},
+  foot: 7,
+  steer: {...KART.steer, most: 0.62, quick: 2.4, bites: 0.7},
+  gentle: {...KART.gentle, from: 4, to: 13, lifts: 0.5},
+  smoke: 5,
+  tyres: {front: 0.035, back: 0.035},
+  bumpers: {
+    ...KART.bumpers,
+    balls: [0.45, 0, -0.4],
+    radius: 0.32,
+    long: 0.8,
+    wide: 0.26,
+    step: 0.3,
+    stride: 0.3,
+  },
+  /** Where they sit, how far they lean over the bars, radians, and the bars,
+   *  which turn as far as the wheel does; and the middle of the cranks, with
+   *  how far out the pedals are. */
+  seat: {side: 0, high: 0.78, back: 0.19, lean: 0.34, fits: 2},
+  turns: 1,
+  hands: {
+    side: 0,
+    high: 0.95,
+    back: -0.23,
+    wide: 0.24,
+    leans: 0,
+    hold: 0,
+    grip: [0, 0.035, 0.05] as [number, number, number],
+  },
+  pedals: {side: 0, high: 0.28, back: 0.03, apart: 0.105},
+  bike: {
+    /** How long a crank is; how many times the wheels go round for each time
+     *  that the pedals do; and how far a foot is up from a pedal and behind
+     *  it. */
+    crank: 0.13,
+    gear: 2.6,
+    sole: [0.085, 0.045] as const,
+    /** The furthest it leans in a bend, radians, how quickly it gets there, and
+     *  how far it leans on its stand and against the wall. */
+    most: 0.6,
+    quick: 9,
+    stand: 0.13,
+    wall: 0.16,
+    /** Stopped, they put this foot down: where it is, across, up and back. */
+    foot: [-0.24, 0.09, 0.02] as const,
+  },
+  reach: 1.7,
+  wide: 0.5,
+  long: 0.7,
+  shade: [0.8, 2.1] as [number, number],
+  seenFrom: 160,
+  camera: {eyes: 1.5, back: 1.75, pitch: -0.2, turn: 3.2, wider: 9},
+};
+
+export const BIKES = {
+  spec: BIKE,
+  /** Each one, and where it leans: the wall is on the left of it. */
+  all: [
+    {
+      paint: 0xd8231f,
+      basket: false,
+      parked: {x: 9.55, z: -30.6, yaw: -1.988},
+    },
+    {
+      paint: 0x1f7fd6,
+      basket: true,
+      parked: {x: 14.27, z: -28.42, yaw: -2.003},
+    },
+  ],
+  /** How high the saddle is and how far back; and the two ends of the tube that
+   *  the fork turns in, up and back. */
+  frame: {
+    seat: {high: 0.75, back: 0.165},
+    head: {low: [0.585, -0.33], top: [0.8, -0.255]},
+  },
+  stuff: {
+    paint: {colour: 0xffffff, rough: 0.35},
+    metal: {colour: 0xb4b9bf, rough: 0.35},
+    black: {colour: 0x1c1d20, rough: 0.75},
+    light: {colour: 0xfff3cf, rough: 0.3},
+    red: {colour: 0xd01818, rough: 0.35},
+    wicker: {colour: 0xb98a4e, rough: 0.9},
+  },
+  /** Which of RACING.tracks they are offered, the first being the one that is
+   *  picked. The times are for either of them. */
+  tracks: ["town-loop", "compass-hill"] as ReadonlyArray<string>,
+  id: "bike",
+  /** As RACING.drives and the rest there, for the others when they are on
+   *  bicycles too. */
+  drives: {corner: 5.2, brake: 4.5, pull: 2.9, top: 11.7, crosses: 1.5},
+  together: {over: 70, eases: 0.3, hurries: 0.12},
+  bumps: {radius: 0.42, along: 0.4, bounce: 0.25},
 };
 
 /** What each of the rally cars has the same. They go by the rules that the kart

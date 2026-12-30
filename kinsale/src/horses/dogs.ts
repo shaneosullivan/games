@@ -17,6 +17,8 @@ type Way = Generator<
 
 /** What a dog has to know about where it is. */
 export interface Yard {
+  /** Whoever else lives there, and is not to be walked over. */
+  readonly cats: ReadonlyArray<THREE.Vector3>;
   floor(x: number, z: number, y: number): number;
   way(from: THREE.Vector3, x: number, z: number): Way;
   /** Whatever is stood about in it that is not on any map: the cars. */
@@ -215,6 +217,9 @@ class Dog {
     };
     keep(other.at.x, other.at.z, DOGS.apart);
     keep(feet.x, feet.z, DOGS.apart);
+    for (const {x, z} of this.yard.cats) {
+      keep(x, z, DOGS.apart);
+    }
     for (const {at: thing} of this.yard.things()) {
       keep(thing.x, thing.z, DOGS.car);
     }

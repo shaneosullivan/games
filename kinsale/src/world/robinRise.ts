@@ -6,10 +6,12 @@ import {LAYER} from "../render/surfaces";
 import {fit} from "./facades";
 import {Face, Frame, arched, bar, casement, glaze} from "./frame";
 import {along, wallAlong} from "./planting";
+import {foldingChair} from "./outside";
+import {seats} from "./seats";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {BUSH, Plant} from "./trees";
-import {chimney, dish} from "./trimmings";
+import {chimney, dish, drum} from "./trimmings";
 
 // Robin Rise at Knocknahilan, near the Mill Wheel, off its owners' own
 // photographs: a yellow house of three steep gables side by side, with a
@@ -389,6 +391,25 @@ export function buildRobinRise(streets: Streets): THREE.Group {
       0.1,
       brown,
     );
+  }
+  // The round table, on one stout leg.
+  const table = R.pergola.table;
+  const tx = x0 + table.in;
+  const tz = (z0 + z1) / 2;
+  const ty = lie(tx, tz) + 0.05;
+  const oak = new THREE.Color(table.wood);
+  const leg = oak.clone().multiplyScalar(0.75);
+  drum(b, tx, ty - 0.2, tz, 0.32, 0.28, 0.26, 16, leg);
+  drum(b, tx, ty + 0.06, tz, 0.09, 0.07, table.high - 0.11, 12, leg);
+  drum(b, tx, ty + table.high - 0.05, tz, table.r, table.r, 0.05, 28, oak);
+  for (let k = 0; k < table.chairs; k++) {
+    const a = (k / table.chairs) * Math.PI * 2;
+    const [ox, oz] = [Math.sin(a), -Math.cos(a)];
+    const x = tx + ox * table.out;
+    const z = tz + oz * table.out;
+    const y = lie(x, z) + (z > R.court.z0 ? 0.05 : 0);
+    foldingChair(b, new THREE.Vector3(x, y, z), a, oak);
+    seats.add({x, y: y + 0.465, z}, {x: -ox, z: -oz}, 0.4).tucked = true;
   }
   const random = rng(17);
   for (const [u, d, y] of R.chimneys) {

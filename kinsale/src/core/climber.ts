@@ -3,6 +3,8 @@ import {BUMP, CLIMB, FLY} from "../config";
 import type {Glider, Solids, Touch} from "../world/solids";
 import type {Stem} from "../world/stems";
 import {stems} from "../world/stems";
+import {ladders} from "../world/ladders";
+import type {Ladder} from "../world/ladders";
 
 // Climbing, for when there is gravity: see `gravity` in flyCamera.ts. They take
 // hold of whatever they are pushed straight up against, go up, down and along
@@ -18,6 +20,7 @@ interface Hold {
   /** The height of the top, if that is known beforehand. The top of a house
    *  is only found on getting there. */
   top: number;
+  ladder?: Ladder;
 }
 
 /** Over the top, or up on to a deck: from where to where, and the share of it
@@ -28,6 +31,8 @@ interface Haul {
   done: number;
   /** They still have hold of it afterwards: it was only a ledge. */
   holds: boolean;
+  /** Out first and then up: something juts out over them. */
+  round?: boolean;
 }
 
 /** The town, as it is to somebody climbing. */
@@ -63,7 +68,9 @@ export class Climber {
   /** How far they are to be drawn nearer to it than where their eyes are kept,
    *  metres. */
   get nearer(): number {
-    return this.hold && !this.hold.stem && !this.haul ? 1 : 0;
+    return this.hold && !this.hold.stem && !this.hold.ladder && !this.haul
+      ? 1
+      : 0;
   }
 
   /** What they have hold of is a tree, or a post. */
@@ -87,6 +94,19 @@ export class Climber {
     const z = p.z - stem.z;
     const far = Math.hypot(x, z) || 1;
     this.take({x: x / far, z: z / far, stem, top: stem.top});
+    return true;
+  }
+
+  /** Takes hold of a ladder, if they are going at one. */
+  grabLadder(p: THREE.Vector3, dx: number, dz: number): boolean {
+    const ladder = ladders.ahead(p, p.y - FLY.eyeHeight, dx, dz);
+    if (!ladder) {
+      return false;
+    }
+    const x = ladder.foot.x - ladder.head.x;
+    const z = ladder.foot.z - ladder.head.z;
+    const long = Math.hypot(x, z);
+    this.take({x: x / long, z: z / long, stem: null, top: Infinity, ladder});
     return true;
   }
 
@@ -172,6 +192,10 @@ export class Climber {
       this.letGo();
       return false;
     }
+    if (hold.ladder) {
+      this.onLadder(p, hold, hold.ladder, up, dt);
+      return true;
+    }
     if (up > 0 && this.toDeck(p)) {
       return true;
     }
@@ -187,6 +211,25 @@ export class Climber {
       return true;
     }
     return this.onWall(p, hold, up, side, radius, dt);
+  }
+
+  private onLadder(
+    p: THREE.Vector3,
+    hold: Hold,
+    {foot, head, off}: Ladder,
+    up: number,
+    dt: number,
+  ): void {
+    const L = CLIMB.ladder;
+    p.y += Math.min(up, L.up) * dt;
+    const t = (p.y - FLY.eyeHeight - foot.y) / (head.y - foot.y);
+    const k = 1 - Math.exp(-CLIMB.settles * dt);
+    p.x += (foot.x + (head.x - foot.x) * t + hold.x * L.off - p.x) * k;
+    p.z += (foot.z + (head.z - foot.z) * t + hold.z * L.off - p.z) * k;
+    if (up > 0 && p.y - FLY.eyeHeight > off.y - 0.5) {
+      const to = off.clone().setY(off.y + FLY.eyeHeight);
+      this.haul = {from: p.clone(), to, done: 0, holds: false};
+    }
   }
 
   private onStem(
@@ -236,6 +279,9 @@ export class Climber {
     this.glider.move(p, by, radius, false, dt);
     const n = this.feel(p, hold.x, hold.z, radius);
     if (n) {
+      if (up > 0 && p.y - was < up * dt * 0.3 && this.round(p, hold, radius)) {
+        return true;
+      }
       p.x = at.x;
       p.z = at.z;
       const k = 1 - Math.exp(-CLIMB.settles * dt);
@@ -257,6 +303,27 @@ export class Climber {
       }
     }
     this.letGo();
+    return false;
+  }
+
+  /** Out from under something that juts out over them, and on to the front of
+   *  it, if that is not too far. */
+  private round(p: THREE.Vector3, hold: Hold, radius: number): boolean {
+    const {solids} = this;
+    for (let s = 0.2; s <= CLIMB.round; s += 0.1) {
+      const to = new THREE.Vector3(p.x + hold.x * s, p.y, p.z + hold.z * s);
+      if (!solids.free(to, radius - 0.01)) {
+        continue;
+      }
+      to.y += radius + 0.15;
+      if (
+        solids.free(to, radius - 0.01) &&
+        this.feel(to, hold.x, hold.z, radius)
+      ) {
+        this.haul = {from: p.clone(), to, done: 0, holds: true, round: true};
+        return true;
+      }
+    }
     return false;
   }
 
@@ -325,9 +392,10 @@ export class Climber {
   private hauling(p: THREE.Vector3, h: Haul, dt: number): boolean {
     h.done = Math.min(1, h.done + dt / CLIMB.hauls);
     this.gone += CLIMB.up * dt;
-    // Up first, and then in.
-    const up = 1 - (1 - h.done) ** 2;
-    const across = THREE.MathUtils.smoothstep(h.done, 0.35, 1);
+    // Up first, and then in; or out from under it, and then up.
+    const first = 1 - (1 - h.done) ** 2;
+    const then = THREE.MathUtils.smoothstep(h.done, 0.35, 1);
+    const [up, across] = h.round ? [then, first] : [first, then];
     p.set(
       h.from.x + (h.to.x - h.from.x) * across,
       h.from.y + (h.to.y - h.from.y) * up,

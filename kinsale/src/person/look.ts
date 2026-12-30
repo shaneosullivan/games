@@ -41,6 +41,9 @@ export type Outfit = (typeof OUTFITS)[number];
 export type Kit = "helmet" | Outfit;
 
 /** Each is a place in the list of the same sort of thing above. */
+/** The colour of what is worn for racing, if they have not one of their own. */
+export const SILKS = 0xffab12;
+
 export interface Look {
   body: number;
   skin: number;
@@ -53,9 +56,12 @@ export interface Look {
   bottoms: number;
   bottomsColour: number;
   shoes: number;
+  /** The colour of what they race in: only the others in a race have one. */
+  silks?: number;
 }
 
-const COUNTS: Readonly<Record<keyof Look, number>> = {
+type Listed = Exclude<keyof Look, "silks">;
+const COUNTS: Readonly<Record<Listed, number>> = {
   body: BODIES.length,
   skin: SKINS.length,
   hair: HAIR.length,
@@ -90,7 +96,7 @@ export function keptLook(): Look {
   const look = {...FIRST};
   try {
     const was = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Look>;
-    for (const key of Object.keys(COUNTS) as Array<keyof Look>) {
+    for (const key of Object.keys(COUNTS) as Array<Listed>) {
       const n = was?.[key];
       // The lists may have got shorter since it was kept.
       if (Number.isInteger(n) && n! >= 0 && n! < COUNTS[key]) {
@@ -116,7 +122,7 @@ export const bodiless = (look: Look): boolean => BODIES[look.body] === "None";
 /** Always somebody: a surprise with nobody in it is not much of one. */
 export function anyLook(): Look {
   const look = {...FIRST};
-  for (const key of Object.keys(COUNTS) as Array<keyof Look>) {
+  for (const key of Object.keys(COUNTS) as Array<Listed>) {
     look[key] = Math.floor(Math.random() * COUNTS[key]);
   }
   look.body = Math.floor(Math.random() * BODIES.indexOf("None"));

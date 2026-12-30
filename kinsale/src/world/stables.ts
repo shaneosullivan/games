@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {CAT, STABLES} from "../config";
+import {BISCUIT, STABLES} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -60,7 +60,7 @@ export function buildStables(streets: Streets): Stables {
     range(b, r, foot + 0.03, random, doors, streets.top);
   }
   // And a heap out in the sun, which is the cat's.
-  const {at, wide, high, stalks} = CAT.bed;
+  const {at, wide, high, stalks} = BISCUIT.bed;
   const bed = new Frame(b, at, [0, 1], streets.top(...at));
   hay(b, bed, 0, 0, wide, random, () => true, high, stalks);
   const group = b.tiles(townMaterial());

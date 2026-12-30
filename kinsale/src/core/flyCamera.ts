@@ -11,6 +11,7 @@ import {
   ERRAND,
   FLY,
   FOLLOW,
+  GRAIN,
   HALT,
   HOP,
   HORSES,
@@ -37,7 +38,7 @@ import {chimneys} from "../world/chimneys";
 import {bars} from "../world/bars";
 import {InTheWay, lowWalls} from "../world/lowWalls";
 import {seats} from "../world/seats";
-import {slides} from "../world/slides";
+import {slides, soft} from "../world/slides";
 import {bushes, stems} from "../world/stems";
 import {Climber} from "./climber";
 import {afloat, findRoute, longRoute} from "./route";
@@ -242,6 +243,18 @@ export class FlyCamera {
   riding = false;
   /** How fast a horse is to go, as picked. */
   gait: Speed = "fast";
+  /** How fast a horse goes at once and builds up to instead of that, while
+   *  there is a race or a round of jumps on. There they jump when they are told
+   *  to and not by themselves, and are steered as the kart is, by so many
+   *  radians a second: a push that is held goes straight on, and nobody could
+   *  get round a bend like that. */
+  paces: {
+    readonly ride: number;
+    readonly builds: number;
+    readonly turns: number;
+  } | null = null;
+  /** Keeps them inside of something, if it is set. */
+  rails: ((at: THREE.Vector3) => void) | null = null;
   /** Set while they are at the wheel of something. */
   driven: Driven | null = null;
   /** Looking out of it, from the driver's seat, and not at it. */
@@ -304,6 +317,8 @@ export class FlyCamera {
    *  enough; how far over them the camera has come for it, 0 to 1; and
    *  seconds since they hit the water, if they did. */
   private sinking = 0;
+  /** How far down in the grain they are, metres: see GRAIN. */
+  sunk = 0;
   /** The cat is at their legs, so down is to sit with it; seconds that the
    *  camera has been going round to see; and up is still held from getting up. */
   wanted = false;
@@ -776,6 +791,8 @@ export class FlyCamera {
     this.waits = seat ? this.waits + dt : 0;
     if (seat && this.waits > BENCH.after) {
       doing.bench = seat;
+      // Straight ahead, however they came to it.
+      doing.yaw = seat.yaw;
       this.turning = 0;
       this.velocity.set(0, 0, 0);
     }
@@ -1045,7 +1062,7 @@ export class FlyCamera {
     // land. With the stick it only swims, or nobody could keep it off the boats.
     const surges = riding && doing.way === "swim" && course !== null;
     const {builds, loses} = riding ? HORSES : PERSON;
-    const gait = HORSES.speeds[this.gait];
+    const gait = this.paces ?? HORSES.speeds[this.gait];
     // No quicker through the air than they swam, or to jump all the way across
     // the harbour would be the way to go.
     const wet = doing.way === "swim" || (this.leapt && !this.hero);
@@ -1066,7 +1083,7 @@ export class FlyCamera {
     doing.surge +=
       ((riding && doing.way === "swim" ? doing.pace : 0) - doing.surge) *
       (1 - Math.exp(-HORSES.surge.ease * dt));
-    const speed = !this.standing
+    const free = !this.standing
       ? Math.max(this.speed(), SKIM.speed * doing.skim)
       : riding
         ? THREE.MathUtils.lerp(slowest, HORSES.fastest, doing.pace)
@@ -1077,6 +1094,7 @@ export class FlyCamera {
               THREE.MathUtils.lerp(PERSON.sprint, PERSON.fastest, doing.pace),
               doing.sprint,
             );
+    const speed = free * (1 - (GRAIN.slows * this.sunk) / GRAIN.deep);
     this.perched &&= Math.hypot(this.stick.x, this.stick.y) > 0.15;
     const still = dressing || stuck || this.perched;
     // The stick's y is positive downward: pulling it back is backwards.
@@ -1092,6 +1110,12 @@ export class FlyCamera {
     );
     if (course && !stuck) {
       want.set(course.x * speed, 0, course.y * speed);
+    } else if (riding && this.paces) {
+      this.letGo();
+      this.yaw -= side * this.paces.turns * dt;
+      // Turning on the spot, it walks round.
+      const go = fwd < -0.3 ? 0 : Math.max(fwd, Math.abs(side) * 0.6) * speed;
+      want.set(-Math.sin(this.yaw) * go, 0, -Math.cos(this.yaw) * go);
     }
     const down = this.velocity.y;
     this.velocity.lerp(
@@ -1164,6 +1188,7 @@ export class FlyCamera {
       this.noseOut();
     }
     this.keepToSteps();
+    this.rails?.(this.position);
 
     this.place(dt);
   }
@@ -1268,6 +1293,7 @@ export class FlyCamera {
     if (
       !this.standing ||
       this.slide ||
+      this.paces ||
       pace < 0.5 ||
       (!hop && (!this.grounded || this.doing.way !== "foot"))
     ) {
@@ -1382,6 +1408,9 @@ export class FlyCamera {
     }
     const dx = wx / push;
     const dz = wz / push;
+    if (this.climber.grabLadder(position, dx, dz)) {
+      return true;
+    }
     const far = CLIMB.reach + 0.2;
     if (
       bars.between(
@@ -1663,6 +1692,24 @@ export class FlyCamera {
     this.swung += this.swinging * dt;
   }
 
+  /** Slowly down into soft grain while they stand on it, and up again as they
+   *  wade. Only what is drawn goes down: their feet are still on top of it. */
+  private sink(along: number, climbing: boolean, dt: number): void {
+    const {x, y, z} = this.position;
+    const on =
+      this.grounded &&
+      !climbing &&
+      !this.riding &&
+      !this.driven &&
+      soft.under(x, y - FLY.eyeHeight, z);
+    const to = !on ? 0 : along > 0.5 ? GRAIN.wades : GRAIN.deep;
+    this.sunk =
+      this.sunk < to
+        ? Math.min(to, this.sunk + GRAIN.sinks * dt)
+        : // Out of it altogether, there is nothing to hold them down.
+          Math.max(to, this.sunk - GRAIN.rises * (on ? 1 : 4) * dt);
+  }
+
   /** Stand them on whatever is under them, or let them fall to it, and put
    *  the camera behind them. */
   private place(dt: number): void {
@@ -1766,9 +1813,12 @@ export class FlyCamera {
     }
     this.was.copy(position);
 
+    this.sink(along, climbing, dt);
+
     const size = this.size();
     doing.size = size;
     doing.feet.copy(position);
+    doing.feet.y -= this.sunk;
     // What is drawn bigger is drawn bigger from the eyes down.
     doing.feet.y -= FLY.eyeHeight * size;
     // Falling any distance looks like flying: only right by it is it a floor.
@@ -2069,13 +2119,17 @@ export class FlyCamera {
     this.standing = this.grounded = true;
   }
 
-  /** Puts whatever they are driving somewhere, with them still in it. */
+  /** Puts whatever they are driving or riding somewhere, with them still on
+   *  it. */
   restart(x: number, y: number, z: number, yaw: number): void {
     const {driven} = this;
     if (driven) {
       driven.put(x, y, z, yaw);
       this.standAt(x, z, yaw, y);
       this.driven = driven;
+      this.lag.set(0, 0, 0);
+    } else if (this.riding) {
+      this.putAt({x, y, z}, yaw);
       this.lag.set(0, 0, 0);
     }
   }
@@ -2355,7 +2409,8 @@ export class FlyCamera {
       this.lookUp = CUDDLE.camera.high;
     }
     const y = mix(
-      this.eased +
+      this.eased -
+        this.sunk +
         (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size +
         H.up * this.high,
       this.eased + (this.lookUp - FLY.eyeHeight) * size,
@@ -2710,7 +2765,7 @@ export class FlyCamera {
   /** Go to whatever ground is under a spot on the glass: running, if they are
    *  on their feet, and flying if they are flying. */
   private goToScreen(clientX: number, clientY: number): void {
-    if (this.driven) {
+    if (this.driven || this.paces) {
       return;
     }
     const ray = this.rayAt(clientX, clientY);

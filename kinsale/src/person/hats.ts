@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {Edge, headAt} from "./head";
-import {CLOTHES, Kit, Look} from "./look";
+import {SILKS, CLOTHES, Kit, Look} from "./look";
 import {Colour, ball, join, paint, sheet} from "./shapes";
 
 // What goes on their head to ride a horse: a helmet, with or without silks on
@@ -158,8 +158,8 @@ function velvet(): Hat {
 }
 
 /** A jockey's cap: quartered, with a bobble, and goggles pushed up on it. */
-function silks(): Hat {
-  const amber = paint(0xffab12);
+function silks(look: Look): Hat {
+  const amber = paint(look.silks ?? SILKS);
   const black = paint(0x17181d);
   const glass = paint(0x5f7f9c);
   const goggles: Array<THREE.BufferGeometry> = [
@@ -257,7 +257,7 @@ export function hatOf(kit: Kit, look: Look): Hat {
     case "jumping":
       return velvet();
     case "racing":
-      return silks();
+      return silks(look);
     default:
       return plain(look);
   }

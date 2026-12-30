@@ -35,3 +35,6 @@ class Slides {
 type Top = (x: number, z: number) => number;
 
 export const slides = new Slides();
+
+/** And what is soft, to be sunk into: the grain in the hopper. */
+export const soft = new Slides();

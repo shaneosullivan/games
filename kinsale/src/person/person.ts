@@ -5,6 +5,7 @@ import {
   CUDDLE,
   DIVE,
   DRIP,
+  GARDEN_SWING,
   KART,
   PERSON,
   RALLY,
@@ -126,6 +127,7 @@ const still = (): Pose =>
   Object.fromEntries(JOINTS.map(j => [j, 0])) as unknown as Pose;
 
 const spare = new THREE.Vector3();
+const sway = new THREE.Quaternion();
 const target = new THREE.Vector3();
 const was = new THREE.Quaternion();
 const spareTurn = new THREE.Quaternion();
@@ -495,12 +497,6 @@ export class Person {
         this.bank) *
       (1 - Math.exp(-ease * dt));
 
-    if (doing.bench) {
-      const off = doing.bench.yaw - this.yaw;
-      this.yaw +=
-        Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-9 * dt));
-    }
-
     const w = this.want;
     for (const j of JOINTS) {
       w[j] = 0;
@@ -528,9 +524,11 @@ export class Person {
     if (mount) {
       this.driving = mount.kart !== undefined;
     }
-    this.wearHat(mount?.kart !== undefined, dt);
+    this.wearHat(mount?.kart !== undefined && !mount.kart.fit.bike, dt);
     this.wearLid(dt);
-    if (mount?.kart) {
+    if (mount?.kart?.fit.bike) {
+      this.cycling(w, mount.kart);
+    } else if (mount?.kart) {
       this.atTheWheel(w, mount.kart);
     } else if (mount) {
       this.sitting(w, mount);
@@ -621,6 +619,13 @@ export class Person {
       spare.set(x, y + (BENCH.hips - this.high) * scale.y, z);
       position.lerp(spare, on);
       position.y += BENCH.up * Math.sin(Math.PI * on);
+      const {hung} = this.bench;
+      if (hung) {
+        // To and fro with it, as if they hung from the same place.
+        sway.identity().slerp(hung.turned, on);
+        position.sub(hung.from).applyQuaternion(sway).add(hung.from);
+        this.group.quaternion.premultiply(sway);
+      }
     }
     if (this.astride > 0) {
       // Swung up on to it, or down, over the top of its back.
@@ -664,6 +669,12 @@ export class Person {
       w[joint] = lerp(w[joint], angle, much);
     };
     const swing = Math.sin(this.time * 2.3) * 0.1;
+    // On one that swings, both feet out in front as it goes forwards, and
+    // tucked in under it as it goes back.
+    const hung = this.bench?.hung;
+    const [left, right] = hung
+      ? [-GARDEN_SWING.legs * hung.angle, -GARDEN_SWING.legs * hung.angle]
+      : [swing, -swing];
     to("lean", 0);
     to("roll", 0);
     to("rise", 0);
@@ -674,8 +685,8 @@ export class Person {
     to("thighL", -1.5);
     to("thighR", -1.5);
     to("legsZ", 0.06);
-    to("kneeL", 1.4 + swing);
-    to("kneeR", 1.4 - swing);
+    to("kneeL", 1.4 + left);
+    to("kneeR", 1.4 + right);
     to("footL", 0.1);
     to("footR", 0.1);
     to("armLx", -0.55);
@@ -824,6 +835,20 @@ export class Person {
     w.elbowL = w.elbowR = -0.4;
   }
 
+  /** On a bicycle, leaning over the bars. sitIn has the hands and feet. */
+  private cycling(w: Pose, kart: NonNullable<Mount["kart"]>): void {
+    const pushes = Math.max(0, kart.gas);
+    w.thighL = w.thighR = -1.2;
+    w.kneeL = w.kneeR = 1;
+    w.spine = kart.fit.seat.lean + 0.1 * pushes;
+    w.headX = -0.2 - 0.1 * pushes;
+    w.headY = 0.5 * kart.steer;
+    w.armLx = w.armRx = -0.9;
+    w.elbowL = w.elbowR = -0.4;
+    // From side to side as they push down on each pedal.
+    w.roll = 0.035 * pushes * Math.sin(kart.cranks);
+  }
+
   /** Puts them in it, however it lies, with their hands on the steering wheel
    *  as it goes round and a foot on each pedal. `on` is how far in they are,
    *  0 to 1, if they are only getting in or out. */
@@ -843,7 +868,7 @@ export class Person {
       return;
     }
     group.updateMatrixWorld(true);
-    const {hands, pedals, knob} = kart.fit;
+    const {hands, pedals, knob, bike} = kart.fit;
     const sin = Math.sin(hands.leans);
     const cos = Math.cos(hands.leans);
     for (const n of [0, 1]) {
@@ -879,14 +904,21 @@ export class Person {
           : [side * -0.9, -1, -0.25],
       });
       const down = n ? kart.gas : kart.brake;
-      target
-        .set(
-          pedals.side + side * pedals.apart,
-          pedals.high,
-          pedals.back - 0.03 * down,
-        )
-        .applyQuaternion(kart.frame)
-        .add(kart.at);
+      target.set(
+        pedals.side + side * pedals.apart,
+        pedals.high,
+        pedals.back - 0.03 * down,
+      );
+      if (bike) {
+        // Round with it, and one of them down on the ground if it has stopped.
+        const a = kart.cranks + (n ? 0 : Math.PI);
+        target.y += bike.crank * Math.cos(a) + bike.sole[0];
+        target.z = pedals.back - bike.crank * Math.sin(a) + bike.sole[1];
+        if (n === 0) {
+          target.lerp(spare.set(...bike.foot), kart.foot);
+        }
+      }
+      target.applyQuaternion(kart.frame).add(kart.at);
       reach(this.thighs[n], this.knees[n], target, {
         upper: BONES.thigh,
         lower: BONES.shin,

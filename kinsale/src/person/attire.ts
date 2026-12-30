@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BOTTOMS, CLOTHES, Kit, Look} from "./look";
+import {SILKS, BOTTOMS, CLOTHES, Kit, Look} from "./look";
 import {Colour, ball, paint, tube} from "./shapes";
 
 // What they have on, for person/body.ts to make: the clothes that were chosen
@@ -185,8 +185,8 @@ function jumping(): Attire {
 }
 
 /** Silks, in hoops of two colours, with thin white breeches and light boots. */
-function racing(): Attire {
-  const amber = paint(0xffab12);
+function racing(look: Look): Attire {
+  const amber = paint(look.silks ?? SILKS);
   const white = paint(0xf4f4f2);
   const black = paint(0x17181d);
   return {
@@ -222,7 +222,7 @@ export function attireOf(look: Look, kit: Kit | null): Attire {
     case "jumping":
       return jumping();
     case "racing":
-      return racing();
+      return racing(look);
     default:
       return own(look);
   }
