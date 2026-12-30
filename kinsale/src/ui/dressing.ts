@@ -230,24 +230,6 @@ export function buildDressing(
       row.append(b);
     }
   };
-  either(
-    "Gravity",
-    heavy,
-    [
-      ["Off: I can fly", false],
-      ["On: I can climb", true],
-    ],
-    is => on.weigh(is),
-  );
-  either(
-    "Speed buttons",
-    speeds,
-    [
-      ["Hide", false],
-      ["Show", true],
-    ],
-    is => on.speeds(is),
-  );
   for (const [name, key, options] of CHOICES) {
     const row = ask(name);
     if (key !== "body") {
@@ -276,6 +258,25 @@ export function buildDressing(
       }
     });
   }
+  // Last, as how they look is what everybody comes here for.
+  either(
+    "Gravity",
+    heavy,
+    [
+      ["Off: I can fly", false],
+      ["On: I can climb", true],
+    ],
+    is => on.weigh(is),
+  );
+  either(
+    "Speed buttons",
+    speeds,
+    [
+      ["Hide", false],
+      ["Show", true],
+    ],
+    is => on.speeds(is),
+  );
   panel.append(header, choices);
 
   const mark = (): void => marks.forEach(m => m());

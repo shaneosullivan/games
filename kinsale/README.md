@@ -191,6 +191,7 @@ src/
   render/peephole.ts the round hole in whatever is in front of the person
   ui/trouble.ts      says so when the town cannot be shown
   core/noBubble.ts   stops the bubble an iPad puts round a finger tapping quickly
+  core/turned.ts     notices an iPad that was turned and never told the page
   core/route.ts      finds the way somewhere on foot, for a double tap
   core/roadGraph.ts  every junction and the roads between, for going far
   play/drops.ts      anything thrown up that comes down: water, mist, fluff
@@ -390,6 +391,8 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   and they set off for it once they have stopped.
 - **A red light stands over where a double tap is taking them** until they are
   there (`BEACON`, `play/beacon.ts`). `FlyCamera.goal()` says where that is.
+- **"I'm feeling lucky"**, over the list of places, puts them down anywhere at all
+  that has room and a view (`LUCKY`, `FlyCamera.lucky()`), on whatever they ride.
 - **The map in the corner** (`MINI_MAP`, `ui/miniMap.ts`) is drawn from the map
   file the first time it is opened, and never again: only the dot is.
 - **Boats are solid**, and can be stood on: `solidify` in `world/boats.ts`.

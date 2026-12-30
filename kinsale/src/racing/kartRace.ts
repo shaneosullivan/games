@@ -223,7 +223,13 @@ export class KartRace {
       return;
     }
     this.rank();
-    this.wrong = me.v < -2 ? this.wrong + dt : 0;
+    // Once told, they are told until they are going the right way, and not only
+    // until they stop to look round.
+    if (me.v < -2) {
+      this.wrong += dt;
+    } else if (me.v > 1 || !this.lost) {
+      this.wrong = 0;
+    }
     this.lost = this.wrong > RACING.wrong;
     // Off it altogether, or held by something with a foot down: back on.
     const room = track.roomAt(i, mark.on, mark.off > 0 ? 0 : 1);
@@ -245,6 +251,7 @@ export class KartRace {
     }
     if (Math.abs(mark.off) > room + off || this.stuck > tries) {
       this.putAt(me.gone, 0);
+      this.wrong = 0;
     }
     if (me.gone >= track.long) {
       this.over(track);

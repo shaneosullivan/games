@@ -59,6 +59,13 @@ const CSS = `
   line-height: 1; font-variant-numeric: tabular-nums;
   text-shadow: 0 2px 8px rgba(0,20,40,0.65); }
 .k-lap small { display: block; margin-top: 5px; font-size: 17px; }
+.k-lost { position: absolute; left: 0; right: 0; margin: auto;
+  top: calc(max(12px, env(safe-area-inset-top)) + 84px);
+  width: fit-content; max-width: calc(100% - 48px); box-sizing: border-box;
+  padding: 13px 28px; border-radius: 999px; background: #d8231f;
+  border: 3px solid #fff; font-size: 26px; font-weight: 900;
+  text-align: center; box-shadow: 0 6px 22px rgba(0,20,40,0.45);
+  animation: k-card 260ms cubic-bezier(0.34,1.6,0.5,1); }
 .k-cry { position: absolute; left: 0; right: 0; top: 26%; text-align: center;
   font-size: min(120px, 24vw); font-weight: 900; line-height: 1;
   text-shadow: 0 4px 18px rgba(0,20,40,0.65); }
@@ -119,6 +126,7 @@ const CSS = `
   .k-top .k-exit { padding: 0 17px; }
   .k-place { min-width: 54px; font-size: 30px; }
   .k-lap { font-size: 38px; }
+  .k-lost { font-size: 21px; padding: 11px 20px; }
 }
 @media (max-height: 480px) {
   .k-contests button { width: 112px; height: 100px; font-size: 16px; }
@@ -278,6 +286,9 @@ export function buildKarting(
   button("k-exit", t("Exit"), top, does.exit);
   const dots: Array<HTMLElement> = [];
 
+  const lost = make("div", "k-lost", root, `↩️ ${t("Wrong way! Turn round!")}`);
+  lost.setAttribute("role", "alert");
+  lost.hidden = true;
   const cry = make("div", "k-cry", root);
   cry.setAttribute("role", "status");
   cry.hidden = true;
@@ -293,9 +304,7 @@ export function buildKarting(
   const curtain = make("div", "k-curtain", root);
 
   let waiting: ReturnType<typeof setTimeout> | undefined;
-  let shown = "";
   const shout = (words: string, big: boolean): void => {
-    shown = words;
     cry.hidden = words === "";
     cry.textContent = words;
     cry.classList.toggle("words", !big);
@@ -375,7 +384,7 @@ export function buildKarting(
         clearTimeout(waiting);
         host.classList.toggle("k-racing", on);
         top.hidden = !on;
-        end.hidden = times.hidden = true;
+        end.hidden = times.hidden = lost.hidden = true;
         shout("", true);
         const racing = contest === "race";
         place.hidden = way.hidden = !racing;
@@ -414,12 +423,8 @@ export function buildKarting(
           was.clock = clock.textContent = now;
         }
       }
-      const turn = t("Turn round!");
-      if (race.lost && shown !== turn) {
-        clearTimeout(waiting);
-        shout(turn, false);
-      } else if (!race.lost && shown === turn) {
-        shout("", true);
+      if (lost.hidden === race.lost) {
+        lost.hidden = !race.lost;
       }
     },
   };

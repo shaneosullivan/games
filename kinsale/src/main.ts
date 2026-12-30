@@ -5,6 +5,7 @@ import {type Arrival, arrive} from "./arrival/arrival";
 import townUrl from "./assets/kinsale-town.bin";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
+import {layOutAgain, outOfDate} from "./core/turned";
 import {Cat} from "./horses/cat";
 import {Herd} from "./horses/herd";
 import {
@@ -26,6 +27,7 @@ import {
   UNSEEN,
   VIEW,
   PEEPHOLE,
+  FIT,
 } from "./config";
 import {noBubble} from "./core/noBubble";
 import {breathe} from "./core/breathe";
@@ -324,10 +326,12 @@ async function build(
   let fly: FlyCamera | null = null;
   /** Off to the go-kart or a horse. There is neither yet. */
   let goTry: (what: Experience) => void = () => {};
+  let goAnywhere: () => void = () => {};
   const hud = buildHud(
     app,
     place => fly?.visit(place.from, place.at),
     what => goTry(what),
+    () => goAnywhere(),
     lift => {
       if (fly) {
         fly.lift = lift;
@@ -975,6 +979,11 @@ async function build(
       flyer.flyBeside(one, BESIDE.horse);
     }
   };
+  goAnywhere = () => {
+    if (flyer.lucky(map.roads.coords)) {
+      sound.puff();
+    }
+  };
   // Nobody waits for it: it is there by the time they have walked over.
   void kart
     .load()
@@ -1105,7 +1114,23 @@ async function build(
   // picture is taken of the screen or somebody is away in another app: so what
   // it is drawn in is watched itself, and looked at again when they are back.
   let was = "";
+  let nudges = 0;
   const refit = (): void => {
+    const {documentElement: page, body} = document;
+    const right = outOfDate({
+      wide: window.innerWidth,
+      tall: window.innerHeight,
+    });
+    for (const {style} of [page, body, app]) {
+      style.width = right ? `${right.wide}px` : "";
+      style.height = right ? `${right.tall}px` : "";
+    }
+    if (right && nudges < FIT.nudges && !document.hidden) {
+      nudges++;
+      layOutAgain();
+    } else if (!right) {
+      nudges = 0;
+    }
     const now = `${app.clientWidth} ${app.clientHeight}`;
     if (now !== was && !document.hidden) {
       was = now;
@@ -1116,6 +1141,8 @@ async function build(
   new ResizeObserver(refit).observe(app);
   window.addEventListener("pageshow", refit);
   document.addEventListener("visibilitychange", refit);
+  window.addEventListener("orientationchange", refit);
+  window.setInterval(refit, FIT.every);
 
   let aloft = true;
   let skidding = false;
