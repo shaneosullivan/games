@@ -529,12 +529,46 @@ export class Herd {
     if (homing.hop || homing.way.length === 0) {
       return false;
     }
-    if (near > S.stops && !this.crowded(one)) {
+    // Out in the yard it goes round another; there is no room to in a doorway.
+    const narrow = homing.way[homing.next]?.pace === S.walks;
+    if (near > S.stops && !(narrow && this.crowded(one))) {
       homing.waited = Math.max(0, homing.waited - dt / 2);
       return false;
     }
     homing.waited = Math.min(S.patience + 1, homing.waited + dt);
     return homing.waited < S.patience;
+  }
+
+  /** A bit to one side of where it is going, to be clear of any other that is
+   *  near: both of them to their own right, if they meet. */
+  private giveWay(one: One, x: number, z: number, dt: number): void {
+    const {apart, sidles} = HORSES.stabled;
+    const {at} = one;
+    for (const other of this.all) {
+      const dx = other.at.x - at.x;
+      const dz = other.at.z - at.z;
+      const far = Math.hypot(dx, dz);
+      // Behind it already, or shut in its stable.
+      if (
+        other === one ||
+        far > apart ||
+        other.housed ||
+        dx * x + dz * z < -1
+      ) {
+        continue;
+      }
+      const across = dz * x - dx * z;
+      const side = across > 0.4 ? 1 : -1;
+      const by = side * sidles * (1.2 - far / apart) * dt;
+      const [tx, tz] = [at.x + z * by, at.z - x * by];
+      if (
+        this.town.room(tx, tz, at.y) &&
+        !this.town.fenced(at.x, at.z, tx, tz, at.y)
+      ) {
+        at.x = tx;
+        at.z = tz;
+      }
+    }
   }
 
   /** In its stable: at the hay, and then round to look out over the yard. */
@@ -661,6 +695,14 @@ export class Herd {
     }
     at.x += x * by;
     at.z += z * by;
+    if (
+      homing.errand &&
+      !homing.hop &&
+      goal.pace !== HORSES.stabled.walks &&
+      far > 1.5
+    ) {
+      this.giveWay(one, x, z, dt);
+    }
     if (far - by < (last ? 0.3 : 0.05)) {
       homing.next++;
       if (homing.next === way.length) {

@@ -2049,6 +2049,10 @@ export const HORSES = {
      *  for so long, seconds, or it would never get there. */
     stops: 2.8,
     patience: 4,
+    /** It keeps this far from the others, metres, if it can, and steps aside
+     *  for them so fast, metres a second. */
+    apart: 3,
+    sidles: 1.5,
   },
   /** Until it has found the way it wanders no further than this, metres. */
   strays: 7,
