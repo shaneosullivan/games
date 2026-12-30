@@ -7,11 +7,14 @@ import {HOP} from "../config";
 //
 // They stop nobody. Whoever runs at one goes over it, and whoever comes down on
 // top of one can walk along it: see core/flyCamera.ts.
+// All but the bars beside a flight of steps, which are in here too, marked as
+// such, and are kept to in bars.ts.
 
 /** Metres across each of the squares they are filed in. */
 const BIN = 4;
-/** Numbers kept for each: both its ends, and the height of its top. */
-const EACH = 5;
+/** Numbers kept for each: both its ends, the height of its top at the first, 1 if it
+ *  is a bar beside some steps, and the height of its top at the other end. */
+const EACH = 7;
 /** Lists the squares are shared out among. Two that share one only mean a few
  *  more walls to look at, and there are far too many squares, for a tablet,
  *  for each to have a list of its own. A power of two. */
@@ -25,6 +28,8 @@ export interface InTheWay {
   /** Which way the wall runs. */
   x?: number;
   z?: number;
+  /** Whether it is one of the bars beside some steps. */
+  bar?: boolean;
 }
 
 class LowWalls {
@@ -34,6 +39,10 @@ class LowWalls {
   /** Places where nothing is one, however low it is: a building that is gone
    *  into, whose walls are only walls. */
   readonly indoors: Array<(x: number, z: number) => boolean> = [];
+  /** Whether something drawn between two places is a bar beside some steps,
+   *  and so is in here already. */
+  known: ((ax: number, az: number, bx: number, bz: number) => boolean) | null =
+    null;
   /** The last thing put in each list, and for each thing in one: which wall
    *  it is, and what was put in before it. Counted from 1; 0 is the end. */
   private readonly lists = new Int32Array(LISTS);
@@ -65,6 +74,7 @@ class LowWalls {
       // The two corners furthest apart, seen from above, are the ends of it.
       let a = 0;
       let b = 0;
+      let c = 0;
       let most = 0;
       for (let k = 0; k < 3; k++) {
         const p = index[t + k] * 3;
@@ -76,6 +86,7 @@ class LowWalls {
           most = long;
           a = p;
           b = q;
+          c = index[t + ((k + 2) % 3)] * 3;
         }
       }
       if (most < HOP.short * HOP.short) {
@@ -95,33 +106,66 @@ class LowWalls {
       ) {
         continue;
       }
+      // A kerb on a hill is as low as any other, though the top end of it is
+      // well over the ground at the middle of it. So it is looked at again
+      // where its third corner is.
+      const share =
+        ((at[c] - at[a]) * (at[b] - at[a]) +
+          (at[c + 2] - at[a + 2]) * (at[b + 2] - at[a + 2])) /
+        most;
+      const edge = at[a + 1] + (at[b + 1] - at[a + 1]) * share;
+      if (Math.max(edge, at[c + 1]) < ground(at[c], at[c + 2]) + HOP.least) {
+        continue;
+      }
       if (this.indoors.some(is => is(mx, mz))) {
         continue;
       }
-      this.add(at[a], at[a + 2], at[b], at[b + 2], top);
+      if (this.known?.(at[a], at[a + 2], at[b], at[b + 2])) {
+        continue;
+      }
+      // Whichever end the third corner is over is as high as that.
+      const [up0, up1] = [at[a + 1], at[b + 1]];
+      const tall = at[c + 1];
+      this.add(
+        at[a],
+        at[a + 2],
+        at[b],
+        at[b + 2],
+        share < 0.5 ? Math.max(up0, tall) : up0,
+        false,
+        share < 0.5 ? up1 : Math.max(up1, tall),
+      );
     }
   }
 
   /** Takes note of one by itself, that `find` would not know for one. */
-  add(ax: number, az: number, bx: number, bz: number, top: number): void {
+  add(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    top: number,
+    bar = false,
+    other = top,
+  ): void {
     const {all, used} = this;
     // A flat face is two triangles, one after the other, with the same ends.
     const k = used - EACH;
     const near = (p: number, x: number, z: number): boolean =>
       Math.abs(all[p] - x) + Math.abs(all[p + 1] - z) < 0.02;
-    if (
-      k >= 0 &&
-      ((near(k, ax, az) && near(k + 2, bx, bz)) ||
-        (near(k, bx, bz) && near(k + 2, ax, az)))
-    ) {
-      all[k + 4] = Math.max(all[k + 4], top);
-      return;
+    if (k >= 0) {
+      const same = near(k, ax, az) && near(k + 2, bx, bz);
+      if (same || (near(k, bx, bz) && near(k + 2, ax, az))) {
+        all[k + 4] = Math.max(all[k + 4], same ? top : other);
+        all[k + 6] = Math.max(all[k + 6], same ? other : top);
+        return;
+      }
     }
     if (used + EACH > all.length) {
       this.all = new Float32Array(all.length * 2);
       this.all.set(all);
     }
-    this.all.set([ax, az, bx, bz, top], used);
+    this.all.set([ax, az, bx, bz, top, bar ? 1 : 0, other], used);
     this.used += EACH;
     const i1 = Math.floor(Math.max(ax, bx) / BIN);
     const j1 = Math.floor(Math.max(az, bz) / BIN);
@@ -153,8 +197,9 @@ class LowWalls {
         let n = this.lists[this.key(i, j)];
         for (; n > 0; n = links[2 * n + 1]) {
           const k = links[2 * n];
-          const top = all[k + 4];
-          if (top <= best || top > most) {
+          const [low, high] = [all[k + 4], all[k + 6]];
+          // Nobody walks along the bars beside some steps.
+          if (all[k + 5] > 0 || Math.max(low, high) <= best) {
             continue;
           }
           const ex = all[k + 2] - all[k];
@@ -163,7 +208,12 @@ class LowWalls {
           const pz = z - all[k + 1];
           const along = (px * ex + pz * ez) / (ex * ex + ez * ez);
           const t = Math.min(1, Math.max(0, along));
-          if (Math.hypot(px - ex * t, pz - ez * t) < reach) {
+          const top = low + (high - low) * t;
+          if (
+            top > best &&
+            top <= most &&
+            Math.hypot(px - ex * t, pz - ez * t) < reach
+          ) {
             best = top;
           }
         }
@@ -193,7 +243,7 @@ class LowWalls {
         let n = this.lists[this.key(i, j)];
         for (; n > 0; n = links[2 * n + 1]) {
           const k = links[2 * n];
-          if (all[k + 4] <= above) {
+          if (all[k + 4] <= above && all[k + 6] <= above) {
             continue;
           }
           const ex = all[k + 2] - all[k];
@@ -209,13 +259,18 @@ class LowWalls {
           if (share < 0 || share > 1 || along < 0 || along > 1) {
             continue;
           }
+          const top = all[k + 4] + (all[k + 6] - all[k + 4]) * along;
+          if (top <= above) {
+            continue;
+          }
           if (share < out.share - 1e-6) {
             out.share = share;
-            out.top = all[k + 4];
+            out.top = top;
             out.x = ex;
             out.z = ez;
+            out.bar = all[k + 5] > 0;
           } else if (share < out.share + 1e-6) {
-            out.top = Math.max(out.top, all[k + 4]);
+            out.top = Math.max(out.top, top);
           }
         }
       }

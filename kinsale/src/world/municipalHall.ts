@@ -3,6 +3,7 @@ import {TOWN_LANDMARKS} from "../config";
 import {Paint} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {bars} from "./bars";
 import {Face, arched, bar, glaze} from "./frame";
 import {houseKit} from "./houseKit";
 import {block, panelled, slab, wallBetween} from "./openings";
@@ -283,6 +284,7 @@ export function buildMunicipalHall(streets: Streets): THREE.Group {
   f.box(-2.3, edge + 3.6, low, 3.2, 2.6, terrace - low, kit.stone);
   for (const u of [-3.8, -0.8]) {
     const at = (d: number, y: number): THREE.Vector3 => f.at(u, d, y);
+    bars.add(at(edge, 0), at(edge + 1.9, terrace), 0.95);
     pipe(b, at(edge, 0), at(edge, 0.95), 0.03, red);
     pipe(b, at(edge + 1.9, terrace), at(edge + 1.9, terrace + 0.95), 0.03, red);
     pipe(b, at(edge, 0.95), at(edge + 1.9, terrace + 0.95), 0.03, red);

@@ -3,6 +3,7 @@ import {STONY_STEPS as S, STAIR} from "../config";
 import {MeshBuilder, Paint, UP, sendPicture} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {bars} from "./bars";
 import {decks} from "./decks";
 import {MapData, heightAt} from "./mapData";
 import {pipe, stair} from "./steps";
@@ -420,6 +421,14 @@ export function buildStonySteps(
     const [y0, y1] = [height(q + 0.1) + tall, height(e + 0.1) + tall];
     const corner = (n: number, o: number, y: number): THREE.Vector3 =>
       at(n, left(n) - o, y);
+    bars.add(
+      corner(q, thick / 2, y0 - tall),
+      corner(e, thick / 2, y1 - tall),
+      tall,
+      {
+        half: thick / 2,
+      },
+    );
     const foot = (n: number, o: number): THREE.Vector3 => {
       const g = corner(n, o, 0);
       return corner(n, o, heightAt(ground, g.x, g.z) - 0.4);
@@ -487,6 +496,7 @@ export function buildStonySteps(
     if (n > 0) {
       const before = steps[posts[n - 1].k];
       pipe(b, spot(before, S.rail.high), spot(a, S.rail.high), 0.028, paint);
+      bars.add(spot(before, 0), spot(a, 0), S.rail.high);
     }
   });
   b.finish = finish;
@@ -497,6 +507,7 @@ export function buildStonySteps(
     const {s: q, y} = steps[k0];
     const spot = (o: number, up: number): THREE.Vector3 =>
       at(q + 0.15, left(q) + (right(q) - left(q)) * o, y + up);
+    bars.add(spot(o0, 0), spot(o1, 0), 1, {round: true});
     const bend = 0.12;
     const wide = (o1 - o0) * (right(q) - left(q));
     const inset = (bend / wide) * (o1 - o0);

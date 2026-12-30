@@ -272,6 +272,7 @@ src/
   world/havenHill.ts 1, 2 and 3 Haven Hill, and their clipped hedges
   world/stems.ts     tree trunks, posts and bushes, for going round
   world/lowWalls.ts  garden walls, fences and hedges, for jumping over
+  world/bars.ts      the rails beside steps, which have to be jumped on purpose
   world/forceField.ts  the edge of the map: a wall of light seen from close to
   world/ruined.ts    what is left of Ringrone Castle and its church
   world/ringrone.ts  the double gate into the stables at Ringrone
@@ -427,6 +428,10 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   finds those in the meshes as they are sent off to be drawn, so a new wall or
   fence needs nothing said about it. A builder with none in it can say
   `low: false`.
+- **The bars beside steps are not low walls**, though they are in that list,
+  marked. Nobody hops one by running at it: they go along it, and only the up
+  button takes them over (`BARS`). `stair()` puts its own in; a flight drawn any
+  other way needs `bars.add()` for each of its rails.
 - **A sprint builds up** from `PERSON.sprint` to `PERSON.fastest`, with the
   dive's wind round them at the top of it. Let go from there and they slide to
   a stop on both feet, wide apart, and stand up tall out of it

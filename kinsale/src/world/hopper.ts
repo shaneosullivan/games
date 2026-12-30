@@ -3,6 +3,7 @@ import {CRANE, HOPPER} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {bars} from "./bars";
 import type {SignSpot} from "./buildings";
 import {Frame, bar} from "./frame";
 import {decks} from "./decks";
@@ -559,6 +560,7 @@ function flight(
       f.at(e, landing - 0.12, high),
       color,
     );
+    bars.add(f.at(e, end, 0), f.at(e, landing, high), 1);
     pipe(b, f.at(e, end, 1), f.at(e, landing, high + 1), 0.025, color);
     pipe(b, f.at(e, landing, high + 1), f.at(e, from, high + 1), 0.025, color);
     for (const t of [0, 0.33, 0.66, 1]) {

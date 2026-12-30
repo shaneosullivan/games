@@ -1,9 +1,11 @@
 import * as THREE from "three";
-import {ROADS, STAIR} from "../config";
+import {HOP, ROADS, STAIR} from "../config";
 import {MeshBuilder, Paint, UP} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {bars} from "./bars";
 import {decks} from "./decks";
+import {lowWalls} from "./lowWalls";
 import {Grid, MapData, ROAD, heightAt} from "./mapData";
 import {isStonySteps} from "./stonySteps";
 import type {Streets} from "./streets";
@@ -16,11 +18,10 @@ interface Spot {
   z: number;
 }
 
-/** Every flight the map has. */
-export function buildSteps(map: MapData, streets: Streets): THREE.Group {
-  const b = new MeshBuilder();
-  b.bare(0.6);
+/** The line of every flight the map has. */
+function flights(map: MapData): Array<Array<Spot>> {
   const {roads} = map;
+  const found: Array<Array<Spot>> = [];
   for (let i = 0; i < roads.count; i++) {
     if (roads.meta.kind[i] !== ROAD.steps || roads.meta.flags[i] & 1) {
       continue;
@@ -30,22 +31,121 @@ export function buildSteps(map: MapData, streets: Streets): THREE.Group {
       x: roads.coords[(s + k) * 2],
       z: roads.coords[(s + k) * 2 + 1],
     }));
-    if (isStonySteps(line[0].x, line[0].z)) {
-      continue;
+    if (!isStonySteps(line[0].x, line[0].z)) {
+      found.push(line);
     }
-    stair(b, map.ground, line, ROADS.widths[ROAD.steps] / 2, true, (x, z) => {
-      const spot = streets.at(x, z);
-      return spot !== null && spot.d < spot.pave;
-    });
+  }
+  return found;
+}
+
+/** How far a spot is from the middle of a flight. */
+function away(line: ReadonlyArray<Spot>, x: number, z: number): number {
+  let least = Infinity;
+  for (let k = 0; k + 1 < line.length; k++) {
+    const [p, q] = [line[k], line[k + 1]];
+    const [dx, dz] = [q.x - p.x, q.z - p.z];
+    const t = ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz || 1);
+    const c = Math.min(1, Math.max(0, t));
+    least = Math.min(least, Math.hypot(p.x + dx * c - x, p.z + dz * c - z));
+  }
+  return least;
+}
+
+/** Every flight the map has. */
+export function buildSteps(map: MapData, streets: Streets): THREE.Group {
+  // Not to be looked through for low walls: every steep step would be one, and
+  // they would skip up and down it. What there is of them is added by hand.
+  const b = new MeshBuilder({low: false});
+  b.bare(0.6);
+  const half = ROADS.widths[ROAD.steps] / 2;
+  const all = flights(map);
+  for (const line of all) {
+    const others = all.filter(o => o !== line);
+    stair(
+      b,
+      map.ground,
+      line,
+      half,
+      true,
+      (x, z) => {
+        const spot = streets.at(x, z);
+        return spot !== null && spot.d < spot.pave;
+      },
+      (x, z) => others.some(o => away(o, x, z) < half),
+      (x, z, y) => Math.max(streets.top(x, z), decks.top(x, z, y)),
+    );
   }
   return b.tiles(townMaterial());
+}
+
+/** What is left of a straight bit of wall, once there is a way through it for
+ *  any steps that it was across. The map has walls that go right over them. */
+export function wallGaps(
+  map: MapData,
+): (a: Spot, b: Spot) => Array<[Spot, Spot]> {
+  const all = flights(map);
+  const half = ROADS.widths[ROAD.steps] / 2;
+  const clear = half + STAIR.gap;
+  return (a, b) => {
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const long = Math.hypot(dx, dz);
+    const cuts: Array<[number, number]> = [];
+    for (const line of all) {
+      for (let k = 0; k + 1 < line.length; k++) {
+        const [p, q] = [line[k], line[k + 1]];
+        const [ex, ez] = [q.x - p.x, q.z - p.z];
+        const run = Math.hypot(ex, ez) || 1;
+        if (
+          Math.max(p.x, q.x) < Math.min(a.x, b.x) - clear ||
+          Math.min(p.x, q.x) > Math.max(a.x, b.x) + clear ||
+          Math.max(p.z, q.z) < Math.min(a.z, b.z) - clear ||
+          Math.min(p.z, q.z) > Math.max(a.z, b.z) + clear
+        ) {
+          continue;
+        }
+        const beside = Math.abs(dx * ex + dz * ez) > STAIR.beside * long * run;
+        const room = beside ? half * STAIR.inside : clear;
+        // Felt along it, for how much of it is in the way of this one.
+        const n = Math.ceil(long / 0.1);
+        let from = -1;
+        for (let s = 0; s <= n + 1; s++) {
+          const [x, z] = [a.x + (dx * s) / n, a.z + (dz * s) / n];
+          const over = s <= n && away([p, q], x, z) < room;
+          if (over && from < 0) {
+            from = s;
+          } else if (!over && from >= 0) {
+            cuts.push([(from - 1) / n, s / n]);
+            from = -1;
+          }
+        }
+      }
+    }
+    const left: Array<[Spot, Spot]> = [];
+    const at = (t: number): Spot => ({x: a.x + dx * t, z: a.z + dz * t});
+    let t = 0;
+    for (const [c0, c1] of cuts.sort((p, q) => p[0] - q[0])) {
+      if (c0 > t) {
+        left.push([at(t), at(c0)]);
+      }
+      t = Math.max(t, c1);
+    }
+    if (t === 0) {
+      return [[a, b]];
+    }
+    if (t < 1) {
+      left.push([at(t), b]);
+    }
+    return left;
+  };
 }
 
 /**
  * One flight, laid over the ground along a line: treads that are never
  * steeper than legs can manage, so that where the hill is, the stair starts
  * further out on a wall of its own. `paved` says where a street already is,
- * and the steps stop short of it.
+ * and the steps stop short of it; `open` where another flight comes in at the
+ * side, and so there can be no rail; and `floor` how high what they come out
+ * on is, for more steps down to it.
  */
 export function stair(
   b: MeshBuilder,
@@ -54,6 +154,8 @@ export function stair(
   half: number,
   rails: boolean,
   paved: (x: number, z: number) => boolean = () => false,
+  open: (x: number, z: number) => boolean = () => false,
+  floor: ((x: number, z: number, y: number) => number) | null = null,
 ): void {
   const at: Array<Spot & {nx: number; nz: number; y: number}> = [];
   let left = 0;
@@ -106,6 +208,7 @@ export function stair(
     p.y = lie[k] + STAIR.clear;
   });
 
+  const railed = rails && Math.max(...lie) - Math.min(...lie) >= STAIR.railFrom;
   const tread = new Paint(STAIR.tread, LAYER.concrete);
   const riser = new Paint(STAIR.riser, LAYER.concrete);
   const side = new Paint(STAIR.side, LAYER.stone);
@@ -149,6 +252,11 @@ export function stair(
           {x: e.nx * o, y: 0, z: e.nz * o},
           side,
         );
+        // Beside a rail nobody comes that way, and it would only trip them.
+        if (!railed && y - low(e) - 0.4 > HOP.least) {
+          const [s, t] = [v(e, half * o, y), v(f, half * o, y)];
+          lowWalls.add(s.x, s.z, t.x, t.z, y);
+        }
       }
     }
     const next = k < run.length ? level[k] : y - 0.5;
@@ -172,7 +280,53 @@ export function stair(
     start = k;
   }
 
-  if (!rails || Math.max(...lie) - Math.min(...lie) < STAIR.railFrom) {
+  for (const [e, way, y] of [
+    [run[0], -1, level[0]],
+    [run[run.length - 1], 1, level[run.length - 1]],
+  ] as const) {
+    // Out along the line, away from the flight.
+    const [ox, oz] = [e.nz * way, -e.nx * way];
+    const {over, deep, most: many} = STAIR.foot;
+    const out = (o: number, d: number, up: number): THREE.Vector3 =>
+      v(e, o, up).add(new THREE.Vector3(ox * d, 0, oz * d));
+    const under = floor?.(e.x + ox * deep, e.z + oz * deep, y) ?? y;
+    const count = Math.ceil((y - under - over) / STAIR.rise);
+    if (count < 1 || count > many) {
+      continue;
+    }
+    for (let k = 1; k <= count; k++) {
+      const top = y - k * STAIR.rise;
+      const [d0, d1] = [(k - 1) * deep, k * deep];
+      const tops = [
+        out(-half, d0, top),
+        out(-half, d1, top),
+        out(half, d1, top),
+        out(half, d0, top),
+      ] as const;
+      b.quad(...tops, UP, tread);
+      decks.quad(...tops);
+      b.quad(
+        out(-half, d1, under - 0.4),
+        out(half, d1, under - 0.4),
+        out(half, d1, top),
+        out(-half, d1, top),
+        {x: ox, y: 0, z: oz},
+        riser,
+      );
+      for (const o of [-1, 1]) {
+        b.quad(
+          out(half * o, d0, under - 0.4),
+          out(half * o, d1, under - 0.4),
+          out(half * o, d1, top),
+          out(half * o, d0, top),
+          {x: e.nx * o, y: 0, z: e.nz * o},
+          side,
+        );
+      }
+    }
+  }
+
+  if (!railed) {
     return;
   }
   // Galvanised pipe down both sides, a rail to hold and one below it.
@@ -186,6 +340,14 @@ export function stair(
       if (Math.abs(f.y - e.y) < STAIR.flat * STAIR.postEvery) {
         continue;
       }
+      if (
+        run.slice(k, k + gap + 1).some(p => {
+          const m = v(p, across, 0);
+          return open(m.x, m.z);
+        })
+      ) {
+        continue;
+      }
       const ends: Array<[typeof e, number]> = [
         [e, level[k]],
         [f, level[Math.min(k + gap, run.length - 1)]],
@@ -194,6 +356,8 @@ export function stair(
         const m = v(post, across, y);
         b.box(m.x, m.y, m.z, 1, 0, 0.055, 0.055, STAIR.rail, steel);
       }
+      const [foot, head] = ends.map(([post, y]) => v(post, across, y));
+      bars.add(foot, head, STAIR.rail);
       for (const up of [STAIR.rail, STAIR.rail * 0.5]) {
         pipe(
           b,

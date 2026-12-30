@@ -15,6 +15,7 @@ import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {churchyardTrees, inChurchyard} from "./multose";
+import {wallGaps} from "./steps";
 import {standing} from "./standing";
 import {newRoadPlants} from "./newRoadPlan";
 import {robinBushes} from "./robinRise";
@@ -394,6 +395,7 @@ export async function buildGreenery(
   const hedging: Array<Plant> = [];
   const streamColor = new THREE.Color(WATER.color).multiplyScalar(1.15);
   const {lines} = map;
+  const gaps = wallGaps(map);
   for (let i = 0; i < lines.count; i++) {
     await breathe();
     const kind = lines.meta.kind[i];
@@ -422,152 +424,181 @@ export async function buildGreenery(
       : streamColor;
     let sinceTree = random() * GREEN.hedgeTreeEvery;
     for (let k = 0; k + 1 < n; k++) {
-      const ax = lines.coords[(start + k) * 2];
-      const az = lines.coords[(start + k) * 2 + 1];
-      const bx = lines.coords[(start + k + 1) * 2];
-      const bz = lines.coords[(start + k + 1) * 2 + 1];
-      const len = Math.hypot(bx - ax, bz - az);
-      if (len < 0.3) {
-        continue;
+      const [p, q] = [start + k, start + k + 1].map(e => ({
+        x: lines.coords[e * 2],
+        z: lines.coords[e * 2 + 1],
+      }));
+      const solid = kind === LINE.wall || kind === LINE.fence;
+      const left = solid ? gaps(p, q) : [[p, q]];
+      // A gap in one must not throw the dice for every tree after it.
+      const whole = left.length === 1 && left[0][0] === p && left[0][1] === q;
+      const dice = whole ? random : rng(i);
+      if (!whole && kind === LINE.wall) {
+        const long = Math.hypot(q.x - p.x, q.z - p.z);
+        for (let d = 0; d < Math.ceil(long / 8); d++) {
+          vary(base, random, 0.06);
+        }
       }
-      const pieces = Math.max(1, Math.ceil(len / 8));
-      const nx = -(bz - az) / len;
-      const nz = (bx - ax) / len;
-      for (let s = 0; s < pieces; s++) {
-        const x0 = ax + ((bx - ax) * s) / pieces;
-        const z0 = az + ((bz - az) * s) / pieces;
-        const x1 = ax + ((bx - ax) * (s + 1)) / pieces;
-        const z1 = az + ((bz - az) * (s + 1)) / pieces;
-        const y0 = heightAt(g, x0, z0);
-        const y1 = heightAt(g, x1, z1);
-        if (kind === LINE.treeRow || kind === LINE.hedge) {
-          sinceTree += len / pieces;
-          const every =
-            kind === LINE.treeRow ? GREEN.rowTreeEvery : GREEN.hedgeTreeEvery;
-          if (sinceTree > every) {
-            sinceTree = random() * every * 0.5;
-            if (!taken(x0, z0)) {
-              plant(x0, z0, 0.7 + random() * 0.6);
+      for (const [{x: ax, z: az}, {x: bx, z: bz}] of left) {
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 0.3) {
+          continue;
+        }
+        const pieces = Math.max(1, Math.ceil(len / 8));
+        const nx = -(bz - az) / len;
+        const nz = (bx - ax) / len;
+        for (let s = 0; s < pieces; s++) {
+          const x0 = ax + ((bx - ax) * s) / pieces;
+          const z0 = az + ((bz - az) * s) / pieces;
+          const x1 = ax + ((bx - ax) * (s + 1)) / pieces;
+          const z1 = az + ((bz - az) * (s + 1)) / pieces;
+          const y0 = heightAt(g, x0, z0);
+          const y1 = heightAt(g, x1, z1);
+          if (kind === LINE.treeRow || kind === LINE.hedge) {
+            sinceTree += len / pieces;
+            const every =
+              kind === LINE.treeRow ? GREEN.rowTreeEvery : GREEN.hedgeTreeEvery;
+            if (sinceTree > every) {
+              sinceTree = random() * every * 0.5;
+              if (!taken(x0, z0)) {
+                plant(x0, z0, 0.7 + random() * 0.6);
+              }
             }
           }
-        }
-        if (kind === LINE.treeRow) {
-          continue;
-        }
-        if (!spec) {
-          // A stream: a strip of water a little above the grass.
-          // But not one that runs along beside the tide: that is the creek
-          // itself, which the map has twice, and it lay along the hillside.
-          const [d0, d1] = [shore.inland(x0, z0), shore.inland(x1, z1)];
-          const tidal =
-            Math.min(d0, d1) < 0 ||
-            (Math.max(d0, d1) < GREEN.streamClear &&
-              Math.abs(d1 - d0) < (len / pieces) * 0.75);
-          if (kind === LINE.stream && !tidal && Math.min(y0, y1) > 0.4) {
-            const w = 0.9;
-            b.quad(
-              new THREE.Vector3(x0 + nx * w, y0 + 0.12, z0 + nz * w),
-              new THREE.Vector3(x1 + nx * w, y1 + 0.12, z1 + nz * w),
-              new THREE.Vector3(x1 - nx * w, y1 + 0.12, z1 - nz * w),
-              new THREE.Vector3(x0 - nx * w, y0 + 0.12, z0 - nz * w),
-              UP,
-              streamColor,
-            );
+          if (kind === LINE.treeRow) {
+            continue;
           }
-          continue;
-        }
-        if (kind === LINE.hedge) {
-          // Bushes all along it: the box below is only what is behind them.
-          const gap = GREEN.hedgeBushEvery;
-          const long = len / pieces;
-          for (let d = random() * gap; d < long; d += gap) {
-            const t = d / long;
-            const off = (random() - 0.5) * 0.7;
-            const hx = x0 + (x1 - x0) * t + nx * off;
-            const hz = z0 + (z1 - z0) * t + nz * off;
-            hedging.push({
-              x: hx,
-              y: heightAt(g, hx, hz) - 0.25,
-              z: hz,
-              size: 0.62 + random() * 0.28,
-              shape: BUSH,
-            });
-          }
-        }
-        if (kind === LINE.fence) {
-          // Posts, and rails between them, with the field showing through.
-          const long = len / pieces;
-          const posts = Math.max(1, Math.round(long / GREEN.post.every));
-          for (let c = 0; c < posts; c++) {
-            const t = c / posts;
-            const x = x0 + (x1 - x0) * t;
-            const z = z0 + (z1 - z0) * t;
-            const y = y0 + (y1 - y0) * t;
-            const {thick} = GREEN.post;
-            b.box(
-              x,
-              y - 0.4,
-              z,
-              nz,
-              -nx,
-              thick,
-              thick,
-              spec.height + 0.4,
-              base,
-            );
-          }
-          for (const up of GREEN.post.rails) {
-            for (const side of [-1, 1]) {
-              const at = (x: number, y: number, z: number): THREE.Vector3 =>
-                new THREE.Vector3(
-                  x + nx * side * 0.03,
-                  y,
-                  z + nz * side * 0.03,
-                );
+          if (!spec) {
+            // A stream: a strip of water a little above the grass.
+            // But not one that runs along beside the tide: that is the creek
+            // itself, which the map has twice, and it lay along the hillside.
+            const [d0, d1] = [shore.inland(x0, z0), shore.inland(x1, z1)];
+            const tidal =
+              Math.min(d0, d1) < 0 ||
+              (Math.max(d0, d1) < GREEN.streamClear &&
+                Math.abs(d1 - d0) < (len / pieces) * 0.75);
+            if (kind === LINE.stream && !tidal && Math.min(y0, y1) > 0.4) {
+              const w = 0.9;
               b.quad(
-                at(x0, y0 + up - 0.06, z0),
-                at(x1, y1 + up - 0.06, z1),
-                at(x1, y1 + up + 0.06, z1),
-                at(x0, y0 + up + 0.06, z0),
-                {x: nx * side, y: 0, z: nz * side},
+                new THREE.Vector3(x0 + nx * w, y0 + 0.12, z0 + nz * w),
+                new THREE.Vector3(x1 + nx * w, y1 + 0.12, z1 + nz * w),
+                new THREE.Vector3(x1 - nx * w, y1 + 0.12, z1 - nz * w),
+                new THREE.Vector3(x0 - nx * w, y0 + 0.12, z0 - nz * w),
+                UP,
+                streamColor,
+              );
+            }
+            continue;
+          }
+          if (kind === LINE.hedge) {
+            // Bushes all along it: the box below is only what is behind them.
+            const gap = GREEN.hedgeBushEvery;
+            const long = len / pieces;
+            for (let d = random() * gap; d < long; d += gap) {
+              const t = d / long;
+              const off = (random() - 0.5) * 0.7;
+              const hx = x0 + (x1 - x0) * t + nx * off;
+              const hz = z0 + (z1 - z0) * t + nz * off;
+              hedging.push({
+                x: hx,
+                y: heightAt(g, hx, hz) - 0.25,
+                z: hz,
+                size: 0.62 + random() * 0.28,
+                shape: BUSH,
+              });
+            }
+          }
+          if (kind === LINE.fence) {
+            // Posts, and rails between them, with the field showing through.
+            const long = len / pieces;
+            const posts = Math.max(1, Math.round(long / GREEN.post.every));
+            for (let c = 0; c < posts; c++) {
+              const t = c / posts;
+              const x = x0 + (x1 - x0) * t;
+              const z = z0 + (z1 - z0) * t;
+              const y = y0 + (y1 - y0) * t;
+              const {thick} = GREEN.post;
+              b.box(
+                x,
+                y - 0.4,
+                z,
+                nz,
+                -nx,
+                thick,
+                thick,
+                spec.height + 0.4,
                 base,
               );
             }
+            for (const up of GREEN.post.rails) {
+              for (const side of [-1, 1]) {
+                const at = (x: number, y: number, z: number): THREE.Vector3 =>
+                  new THREE.Vector3(
+                    x + nx * side * 0.03,
+                    y,
+                    z + nz * side * 0.03,
+                  );
+                b.quad(
+                  at(x0, y0 + up - 0.06, z0),
+                  at(x1, y1 + up - 0.06, z1),
+                  at(x1, y1 + up + 0.06, z1),
+                  at(x0, y0 + up + 0.06, z0),
+                  {x: nx * side, y: 0, z: nz * side},
+                  base,
+                );
+              }
+            }
+            continue;
           }
-          continue;
-        }
-        // A hedge is not a wall: it swells and dips along its length.
-        const wobble = kind === LINE.hedge ? 0.75 + random() * 0.5 : 1;
-        const h = spec.height * wobble * (kind === LINE.hedge ? 0.8 : 1);
-        const w = spec.width / 2;
-        const tw = kind === LINE.hedge ? w * 0.55 : w;
-        const color = vary(base, random, kind === LINE.hedge ? 0.14 : 0.06);
-        const p = (
-          x: number,
-          y: number,
-          z: number,
-          side: number,
-          half: number,
-        ): THREE.Vector3 =>
-          new THREE.Vector3(x + nx * side * half, y, z + nz * side * half);
-        for (const side of [-1, 1]) {
+          // A hedge is not a wall: it swells and dips along its length.
+          const wobble = kind === LINE.hedge ? 0.75 + random() * 0.5 : 1;
+          const h = spec.height * wobble * (kind === LINE.hedge ? 0.8 : 1);
+          const w = spec.width / 2;
+          const tw = kind === LINE.hedge ? w * 0.55 : w;
+          const color = vary(base, dice, kind === LINE.hedge ? 0.14 : 0.06);
+          const p = (
+            x: number,
+            y: number,
+            z: number,
+            side: number,
+            half: number,
+          ): THREE.Vector3 =>
+            new THREE.Vector3(x + nx * side * half, y, z + nz * side * half);
+          for (const side of [-1, 1]) {
+            b.quad(
+              p(x0, y0 - 0.4, z0, side, w),
+              p(x1, y1 - 0.4, z1, side, w),
+              p(x1, y1 + h, z1, side, tw),
+              p(x0, y0 + h, z0, side, tw),
+              {x: nx * side, y: 0.25, z: nz * side},
+              color,
+            );
+          }
           b.quad(
-            p(x0, y0 - 0.4, z0, side, w),
-            p(x1, y1 - 0.4, z1, side, w),
-            p(x1, y1 + h, z1, side, tw),
-            p(x0, y0 + h, z0, side, tw),
-            {x: nx * side, y: 0.25, z: nz * side},
+            p(x0, y0 + h, z0, -1, tw),
+            p(x1, y1 + h, z1, -1, tw),
+            p(x1, y1 + h, z1, 1, tw),
+            p(x0, y0 + h, z0, 1, tw),
+            UP,
             color,
           );
+          for (const [x, y, z, way] of whole
+            ? []
+            : [
+                [x0, y0, z0, -1],
+                [x1, y1, z1, 1],
+              ]) {
+            // The end of it, beside the steps.
+            b.quad(
+              p(x, y - 0.4, z, -1, w),
+              p(x, y - 0.4, z, 1, w),
+              p(x, y + h, z, 1, tw),
+              p(x, y + h, z, -1, tw),
+              {x: nz * way, y: 0, z: -nx * way},
+              color,
+            );
+          }
         }
-        b.quad(
-          p(x0, y0 + h, z0, -1, tw),
-          p(x1, y1 + h, z1, -1, tw),
-          p(x1, y1 + h, z1, 1, tw),
-          p(x0, y0 + h, z0, 1, tw),
-          UP,
-          color,
-        );
       }
     }
   }

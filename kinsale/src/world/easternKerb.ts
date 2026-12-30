@@ -3,6 +3,7 @@ import {EASTERN_KERB, EASTERN_ROAD, GARDEN, ROAD_WALLS} from "../config";
 import {MeshBuilder, Paint, UP, rng, sendPicture} from "../render/builder";
 import {dress, townMaterial, townPaint} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {bars} from "./bars";
 import {wallBetween} from "./openings";
 import {clipped, railing, wallAlong} from "./planting";
 import {placard} from "./signs";
@@ -421,17 +422,18 @@ function drawStepsFoot(
 ): void {
   const {rail, whites, white} = EASTERN_KERB;
   const {perRail} = rail;
-  const bars = middle(rail.from, rail.to, rail.every).map(p =>
+  const row = middle(rail.from, rail.to, rail.every).map(p =>
     edgeOf(streets, p, "left", rail.in),
   );
-  bars.forEach(([x, z], k) => {
+  row.forEach(([x, z], k) => {
     const y = lie(x, z);
-    const post = k % (perRail * 2) === 0 || k === bars.length - 1;
+    const post = k % (perRail * 2) === 0 || k === row.length - 1;
     const wide = post ? 0.06 : 0.022;
     const color = !post && k % 2 ? red : black;
     b.box(x, y - 0.1, z, 1, 0, wide, wide, rail.tall + 0.1, color);
-    if (k % perRail === 0 && k + 1 < bars.length) {
-      const [qx, qz] = bars[Math.min(bars.length - 1, k + perRail)];
+    if (k % perRail === 0 && k + 1 < row.length) {
+      const [qx, qz] = row[Math.min(row.length - 1, k + perRail)];
+      bars.add({x, y, z}, {x: qx, y: lie(qx, qz), z: qz}, rail.tall);
       for (const up of [0.12, rail.tall]) {
         pipe(
           b,

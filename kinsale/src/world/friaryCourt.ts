@@ -3,6 +3,7 @@ import {FRIARY_COURT} from "../config";
 import {MeshBuilder, Paint, UP, rng} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {bars} from "./bars";
 import {Grid, MapData, heightAt} from "./mapData";
 import {wallAlong} from "./planting";
 import {pipe} from "./steps";
@@ -398,6 +399,13 @@ function steps(b: MeshBuilder, map: MapData, streets: Streets): void {
       const y0 = top(p, s0);
       const y1 = top(q, s1);
       const tall = Math.max(y0, y1) - C.floor;
+      const {guard, wall} = C.steps;
+      bars.add(
+        {x: p[0], y: y0 - guard, z: p[1]},
+        {x: q[0], y: y1 - guard, z: q[1]},
+        guard,
+        {half: wall / 2},
+      );
       const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
       wallAlong(
         b,
