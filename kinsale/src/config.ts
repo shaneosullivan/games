@@ -243,6 +243,8 @@ export const QUALITY = {
     flat: 0,
     edge: 1,
     grass: 90000,
+    /** How much of the cat's coat is drawn: horses/cat.ts. */
+    fur: 1,
     trees: 1,
     detail: 1,
     crumbs: 2200,
@@ -269,6 +271,7 @@ export const QUALITY = {
     flat: 0,
     edge: 1,
     grass: 24000,
+    fur: 0.8,
     trees: 0.55,
     detail: 0.35,
     crumbs: 1000,
@@ -295,6 +298,7 @@ export const QUALITY = {
     flat: 0.5,
     edge: 2,
     grass: 8000,
+    fur: 0.55,
     trees: 0.4,
     detail: 0.13,
     crumbs: 480,
@@ -321,6 +325,7 @@ export const QUALITY = {
     flat: 2,
     edge: 2,
     grass: 2000,
+    fur: 0.3,
     trees: 0.28,
     detail: 0.08,
     crumbs: 340,
@@ -2007,30 +2012,24 @@ export const CUDDLE = {
   camera: {round: 2.55, pitch: -0.32, near: 0.55, lasts: 2.5, high: 0.42},
 };
 
-/** The ginger cat at the stables: horses/cat.ts. */
+/** Biscuit, the ginger cat at the stables: horses/cat.ts. How he looks is in
+ *  models/biscuit.py. */
 export const CAT = {
   name: "Biscuit",
-  /** How far over its feet its name is, metres. */
+  /** How far over his feet his name is, metres. */
   tag: 0.72,
-  /** Next to a real one: a bit bigger, or nobody would find it. */
+  /** Next to a real one: a bit bigger, or nobody would find him. */
   size: 1.3,
-  ginger: 0xd98a3d,
-  stripe: 0xc06f28,
-  white: 0xf6f1e8,
-  cream: 0xe6cfae,
-  pink: 0xe09a8c,
-  /** How long each half of a leg is, and where it starts from the middle of the
-   *  body, metres; and the tail, a joint at a time. */
-  legs: {
-    front: {top: 0.085, foot: 0.092, at: [0.045, -0.045, 0.135]},
-    hind: {top: 0.095, foot: 0.105, at: [0.05, -0.03, -0.14]},
-  } as Record<
-    "front" | "hind",
-    {top: number; foot: number; at: readonly [number, number, number]}
-  >,
-  tail: {joints: 5, long: 0.062},
-  /** Its heap of hay, in the sun beside the barn: how far across, each way, and
-   *  how high; and the way it lies on it. */
+  /** His fur is strips with hairs drawn on: how solid a hair has to be to be
+   *  there; and he has all of it nearer than `thick`, metres, and none of it
+   *  beyond `bare`, where he is too small for it to show. `soft` is how far
+   *  every hair is lit as if it faced the sky, and `glows` how much brighter
+   *  he is in the shade than something with no fur. */
+  coat: {cut: 0.4, thick: 7, bare: 40, soft: 0.35, glows: 1.3},
+  /** How far the end of his tail can be from his middle, metres. */
+  reach: 0.75,
+  /** His heap of hay, in the sun beside the barn: how far across, each way, and
+   *  how high; and the way he lies on it. */
   bed: {
     at: [-477.3, 1912.6] as readonly [number, number],
     wide: 0.95,
@@ -2038,7 +2037,7 @@ export const CAT = {
     stalks: 1500,
     yaw: 2.3,
   },
-  /** Where it goes and sits, and for how long, seconds; and sleeps. */
+  /** Where he goes and sits, and for how long, seconds; and sleeps. */
   haunts: [
     [-474.6, 1913.4],
     [-479.6, 1915.8],
@@ -2048,10 +2047,12 @@ export const CAT = {
   ] as ReadonlyArray<readonly [number, number]>,
   sits: [5, 11] as const,
   sleeps: [45, 90] as const,
-  /** Metres a second, and to a stride. */
+  /** Metres a second, and to a stride; and how far each leg swings to cover
+   *  that, radians. */
   walks: 0.65,
   stride: 0.42,
-  /** It looks up at somebody this near, metres, and miaows this often. */
+  swing: 0.42,
+  /** He looks up at somebody this near, metres, and miaows this often. */
   meets: 2.6,
   miaows: 7,
   seenFrom: 90,

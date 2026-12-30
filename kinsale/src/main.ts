@@ -734,8 +734,10 @@ async function build(
     way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
   });
   scene.add(herd.group);
-  const cat = new Cat(under, (from, x, z) =>
-    flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
+  const cat = new Cat(
+    under,
+    (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
+    quality.fur,
   );
   const guest = {
     feet: flyer.doing.feet,

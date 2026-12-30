@@ -460,8 +460,8 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
 
 ## The go-kart
 
-It is parked across the road from Perryville (`KART.parked`). It and the horses
-are the only things that are models: `models/kart.py` makes `src/assets/kart.glb` with
+It is parked across the road from Perryville (`KART.parked`). It, the horses
+and the cat are the only things that are models: `models/kart.py` makes `src/assets/kart.glb` with
 `npm --prefix kinsale run models`, which needs Blender. Change the Python and
 never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
 
@@ -525,9 +525,13 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
 - **Sat on and going nowhere it fidgets** (`HORSES.fidgets`): `horses/fidgets.ts`
   picks whether it swishes its tail, stamps, neighs or rears, and `horse.ts`
   does it on top of standing still.
-- **Biscuit, the stable cat** (`CAT`, `horses/cat.ts`), sleeps on its own hay beside the
-  barn, and gets up now and then to walk about the yard. It is built in code,
-  each part with a coat of single hairs, and is off a photograph of a real one.
+- **Biscuit** (`CAT`, `horses/cat.ts`) is the ginger cat, and a real one. He
+  sleeps on his own hay beside the barn, and gets up now and then to walk about
+  the yard. `models/biscuit.py` makes `src/assets/biscuit.glb`, fur and all, off
+  photographs of him: `biscuit_shape.py` is his shape and his markings, and
+  `POSES` is how he sits and lies. His fur is thousands of strips with hairs on
+  them, in no order, so drawing fewer of them is a thinner coat and not a bald
+  patch.
 - **Stand still in the yard and Biscuit comes over** (`CUDDLE`), by way of
   `flyCamera.wayTo`, and rubs round their legs. Down is then to sit cross-legged
   with the cat on their lap, until up or the stick. `flyCamera.sitDown` keeps

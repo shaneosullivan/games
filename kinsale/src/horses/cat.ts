@@ -1,36 +1,17 @@
 import * as THREE from "three";
+import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
+import biscuitUrl from "../assets/biscuit.glb";
 import {CAT, CUDDLE} from "../config";
-import {dress} from "../render/lit";
-import {catShape} from "./catShape";
+import {dress, type Dressing} from "../render/lit";
 import {shadowPicture} from "./herd";
 
-// The stable cat. Most of the time it is stretched out asleep on its hay in the
-// sun. Now and then it gets up, goes for a stroll about the yard, sits and
-// looks at things, and comes back to bed. It looks at whoever comes up to it,
-// and says so.
+// Biscuit, the ginger cat at the stables, as models/biscuit.py made him. Most of
+// the time he is stretched out or curled up asleep on his hay in the sun. Now
+// and then he gets up, goes for a stroll about the yard, sits or lies looking at
+// things, and comes back to bed. He looks at whoever comes up to him, and says
+// so.
 
-/** How it holds itself: turns about each joint, radians. */
-interface Pose {
-  /** Over on to its side; nose down; and how high the middle of it is. */
-  roll: number;
-  pitch: number;
-  high: number;
-  nod: number;
-  look: number;
-  /** Front and hind legs, at the top and at the knee, back being more than
-   *  nothing; and how much further forward one of each pair is. */
-  front: number;
-  knee: number;
-  hind: number;
-  hock: number;
-  apart: number;
-  /** The tail: up or down where it starts, at each joint, and to one side. */
-  tail: number;
-  curl: number;
-  sweep: number;
-}
-
-/** Whoever it might come to. */
+/** Whoever he might come to. */
 export interface Guest {
   feet: THREE.Vector3;
   yaw: number;
@@ -45,74 +26,80 @@ type Way = Generator<
   ReadonlyArray<{readonly x: number; readonly z: number}> | null
 >;
 
-type Does = "walk" | "sit" | "sleep" | "rub" | "lap";
+/** How he holds himself, out of the model: how high his middle is, and how far
+ *  each joint is turned about each way, radians. */
+interface Pose {
+  high: number;
+  turns: Record<string, [number, number, number]>;
+}
 
-const POSES: Record<Does, Pose> = {
-  walk: {
-    ...{roll: 0, pitch: 0, high: 0.222, nod: 0, look: 0},
-    ...{front: 0.05, knee: 0, hind: -0.2, hock: 0.35, apart: 0},
-    ...{tail: 0.75, curl: 0.12, sweep: 0},
-  },
-  sit: {
-    ...{roll: 0, pitch: -0.58, high: 0.155, nod: 0.52, look: 0},
-    ...{front: 0.55, knee: 0.03, hind: -0.75, hock: 1.75, apart: 0},
-    ...{tail: -0.75, curl: 0.05, sweep: 0.42},
-  },
-  sleep: {
-    ...{roll: 1.5, pitch: 0, high: 0.084, nod: -0.3, look: 0},
-    ...{front: -0.75, knee: 0.55, hind: 0.42, hock: 0.12, apart: 0.34},
-    ...{tail: 0.15, curl: 0.06, sweep: 0.12},
-  },
-  // Leaning on them, with its tail straight up.
-  rub: {
-    ...{roll: 0.24, pitch: 0, high: 0.215, nod: 0.12, look: -0.5},
-    ...{front: 0.05, knee: 0, hind: -0.2, hock: 0.35, apart: 0},
-    ...{tail: 1.25, curl: -0.04, sweep: -0.12},
-  },
-  // All its feet tucked in under it.
-  lap: {
-    ...{roll: 0, pitch: 0, high: 0.088, nod: 0.12, look: 0.35},
-    ...{front: -1.45, knee: 0.1, hind: -1.35, hock: 2.5, apart: 0},
-    ...{tail: 0.05, curl: 0.02, sweep: 0.42},
-  },
-};
+type Doing = "walk" | "sit" | "lie" | "sleep" | "curl" | "rub" | "lap";
+
+interface Written {
+  poses: Record<Doing, Pose>;
+  /** How much of the list of corners is not fur. */
+  solid: number;
+  /** What an eyelid turns about, how far it is to shut, and how much of that
+   *  he has it down when he is awake. */
+  lid: {about: [number, number, number]; shut: number; drowsy: number};
+}
+
+/** Him, once he has been fetched. */
+interface Body {
+  written: Written;
+  bones: Map<string, THREE.Bone>;
+  /** How far each joint is turned now, before he breathes or looks round. */
+  turns: Map<string, THREE.Vector3>;
+  coat: THREE.BufferGeometry;
+  high: number;
+  lids: number;
+}
+
+const NONE: [number, number, number] = [0, 0, 0];
 
 const turnTo = (from: number, to: number): number =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+/** The back of a hair is lit as its front is, and light gets in among them, so
+ *  no part of him is as dark underneath as something solid would be. */
+const COAT: Dressing = {
+  bend: `normal = normalize(mix(
+    normal * faceDirection,
+    (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz,
+    ${CAT.coat.soft.toFixed(2)}
+  ));`,
+  after: `reflectedLight.indirectDiffuse *= ${CAT.coat.glows.toFixed(2)};`,
+};
+
+/** How much of the list of corners is one tuft. */
+const CARD = 12;
+
 export class Cat {
   readonly mesh = new THREE.Group();
-  /** Told when it miaows. */
+  /** Told when he miaows. */
   onMiaow: () => void = () => {};
-  /** Where its name goes, while somebody is beside it; asleep or not. */
+  /** Where his name goes, while somebody is beside it; asleep or not. */
   tag: THREE.Vector3 | null = null;
   private readonly over = new THREE.Vector3();
-  private readonly trunk = new THREE.Group();
-  private readonly head = new THREE.Group();
   private readonly shadow: THREE.Mesh;
-  private readonly open: THREE.Mesh;
-  private readonly shut: THREE.Mesh;
-  private readonly legs: Array<{
-    upper: THREE.Group;
-    lower: THREE.Group;
-    hind: boolean;
-    left: boolean;
-  }> = [];
-  private readonly tail: Array<THREE.Group> = [];
-  private readonly pose: Pose = {...POSES.sleep};
-  private doing: Does = "sleep";
+  private body: Body | null = null;
+  private doing: Doing = "sleep";
   private readonly at = new THREE.Vector3(CAT.bed.at[0], 1000, CAT.bed.at[1]);
   private yaw: number = CAT.bed.yaw;
   private to: readonly [number, number] | null = null;
   private wait: number = CAT.sleeps[0];
-  /** How many more places it goes before bed. */
+  /** How many more places he goes before bed. */
   private left = 0;
   private stride = 0;
   private time = 0;
   private quiet = 0;
+  private look = 0;
+  private up = 0;
+  private walking = 0;
+  private readonly axis = new THREE.Vector3();
 
-  /** What it is about with whoever is there; how long they have stood still;
-   *  its way to them; how far round them it is; and how far up or down it has
+  /** What he is about with whoever is there; how long they have stood still;
+   *  his way to them; how far round them he is; and how far up or down he has
    *  climbed, and from where. */
   private about: "come" | "rub" | "lap" | "down" | null = null;
   private stood = 0;
@@ -121,69 +108,81 @@ export class Cat {
   private round = 0;
   private climbed = 0;
   private readonly from = new THREE.Vector3();
-  /** How loudly it is purring, from 0 to 1. */
+  /** How loudly he is purring, from 0 to 1. */
   purrs = 0;
 
-  /** It is at their legs, and would get up on their lap. */
+  /** He is at their legs, and would get up on their lap. */
   get rubs(): boolean {
     return this.about === "rub";
   }
 
+  /** `fur` is how much of his coat this device can draw, up to 1. */
   constructor(
     private readonly floor: (x: number, z: number, y: number) => number,
     private readonly way: (from: THREE.Vector3, x: number, z: number) => Way,
+    private readonly fur: number,
   ) {
-    const fur = dress(
-      new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.92,
-        defines: {NO_FIGURE: ""},
-      }),
-    );
-    const mesh = (g: THREE.BufferGeometry): THREE.Mesh => {
-      const m = new THREE.Mesh(g, fur);
-      m.receiveShadow = true;
-      return m;
-    };
-    this.trunk.add(mesh(catShape.body()), this.head);
-    this.head.position.set(0, 0.092, 0.285);
-    this.open = mesh(catShape.eyes(true));
-    this.shut = mesh(catShape.eyes(false));
-    this.head.add(mesh(catShape.head()), this.open, this.shut);
-    for (const hind of [false, true]) {
-      const {top, at} = CAT.legs[hind ? "hind" : "front"];
-      const shapes = [catShape.leg(hind, false), catShape.leg(hind, true)];
-      for (const s of [-1, 1]) {
-        const upper = new THREE.Group();
-        const lower = new THREE.Group();
-        upper.position.set(at[0] * s, at[1], at[2]);
-        lower.position.y = -top;
-        upper.add(mesh(shapes[0]), lower);
-        lower.add(mesh(shapes[1]));
-        this.trunk.add(upper);
-        this.legs.push({upper, lower, hind, left: s > 0});
-      }
-    }
-    let on: THREE.Group = this.trunk;
-    for (let k = 0; k < CAT.tail.joints; k++) {
-      const joint = new THREE.Group();
-      joint.position.set(0, k ? 0 : 0.035, k ? -CAT.tail.long : -0.215);
-      joint.add(mesh(catShape.brush(k)));
-      on.add(joint);
-      this.tail.push(joint);
-      on = joint;
-    }
     this.shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(0.34, 0.72).rotateX(-Math.PI / 2),
       shadowPicture(),
     );
     this.shadow.renderOrder = 1;
     this.shadow.position.y = 0.012;
-    this.mesh.add(this.trunk, this.shadow);
+    this.mesh.add(this.shadow);
     this.mesh.scale.setScalar(CAT.size);
+    this.fetch().catch((e: unknown) => console.warn("No Biscuit:", e));
   }
 
-  /** Where the ground, or its hay, is under it. */
+  private async fetch(): Promise<void> {
+    const {scene} = await new GLTFLoader().loadAsync(biscuitUrl);
+    const written = scene.userData as Written;
+    const bones = new Map<string, THREE.Bone>();
+    const turns = new Map<string, THREE.Vector3>();
+    const skins: Record<string, THREE.SkinnedMesh> = {};
+    const start = written.poses[this.doing];
+    scene.traverse(o => {
+      if (o instanceof THREE.Bone) {
+        bones.set(o.name, o);
+        turns.set(o.name, new THREE.Vector3(...(start.turns[o.name] ?? NONE)));
+      } else if (o instanceof THREE.SkinnedMesh) {
+        skins[o.name] = o;
+      }
+    });
+    for (const [name, skin] of Object.entries(skins)) {
+      const {map} = skin.material as THREE.MeshStandardMaterial;
+      const shared = {vertexColors: true, defines: {NO_FIGURE: ""}};
+      skin.material =
+        name === "eyes"
+          ? dress(new THREE.MeshStandardMaterial({...shared, roughness: 0.12}))
+          : dress(
+              new THREE.MeshStandardMaterial({
+                ...shared,
+                map,
+                alphaTest: CAT.coat.cut,
+                roughness: 0.92,
+                side: THREE.DoubleSide,
+              }),
+              COAT,
+            );
+      skin.receiveShadow = true;
+      // Worked out from every corner otherwise. It has room for his tail.
+      skin.boundingSphere = new THREE.Sphere(
+        new THREE.Vector3(0, 0.2, 0),
+        CAT.reach,
+      );
+    }
+    this.body = {
+      written,
+      bones,
+      turns,
+      coat: skins.biscuit.geometry,
+      high: start.high,
+      lids: 1,
+    };
+    this.mesh.add(scene);
+  }
+
+  /** Where the ground, or his hay, is under him. */
   private ground(): number {
     const {at, wide, high} = CAT.bed;
     const far = Math.hypot(this.at.x - at[0], this.at.z - at[1]) / wide;
@@ -193,7 +192,7 @@ export class Cat {
     );
   }
 
-  /** Whether it has somebody to see to, and how fast it went for them. */
+  /** Whether he has somebody to see to, and how fast he went for them. */
   private tend(guest: Guest, far: number, dt: number): number | null {
     const C = CUDDLE;
     const {at, from} = this;
@@ -211,7 +210,7 @@ export class Cat {
       const up = this.about === "lap";
       this.climbed = Math.min(1, this.climbed + dt / C.climbs);
       const k = THREE.MathUtils.smoothstep(this.climbed, 0, 1);
-      // Its head to their left; and down again, it is off in front of them.
+      // His head to their left; and down again, he is off in front of them.
       const across = guest.yaw + Math.PI * 1.5;
       if (up) {
         at.lerpVectors(from, guest.lap, k);
@@ -259,7 +258,7 @@ export class Cat {
     return null;
   }
 
-  /** On its way to them, round whatever is between. */
+  /** On his way to them, round whatever is between. */
   private come(feet: THREE.Vector3, far: number, dt: number): number {
     const C = CUDDLE;
     const {at} = this;
@@ -305,7 +304,7 @@ export class Cat {
     return speed;
   }
 
-  /** Sits where it is, and is its own cat again. */
+  /** Sits where he is, and is his own cat again. */
   private leave(): void {
     this.about = this.search = this.to = null;
     this.stood = Math.min(this.stood, 0);
@@ -333,20 +332,20 @@ export class Cat {
     if (this.purrs < 0.01 && loud === 0) {
       this.purrs = 0;
     }
-    const met = !busy && far < CAT.meets && this.doing !== "sleep";
+    const met = !busy && far < CAT.meets && !this.asleep();
     if (met && this.quiet < 0) {
       this.quiet = CAT.miaows;
       this.onMiaow();
     }
     let speed = tended ?? 0;
     if (busy) {
-      // It has better things to do.
+      // He has better things to do.
     } else if (this.to) {
       const dx = this.to[0] - this.at.x;
       const dz = this.to[1] - this.at.z;
       const off = Math.hypot(dx, dz);
       const turn = turnTo(this.yaw, Math.atan2(dx, dz));
-      // It stops for whoever is there.
+      // He stops for whoever is there.
       if (met) {
         this.doing = "sit";
       } else if (off < 0.06) {
@@ -363,14 +362,14 @@ export class Cat {
       this.setOff();
     }
     this.stride += (speed / CAT.stride) * Math.PI * 2 * dt;
-    // In the air on the way up, and on a lap, that is where it is.
+    // In the air on the way up, and on a lap, that is where he is.
     const held = this.about === "lap" || this.about === "down";
     if (!held) {
       this.at.y = this.ground();
     }
     this.shadow.visible = !held;
     this.mesh.position.copy(this.at);
-    // Not for somebody going by high over it.
+    // Not for somebody going by high over him.
     if (
       !held &&
       far < CAT.meets &&
@@ -379,15 +378,31 @@ export class Cat {
       this.tag = this.over.copy(this.at);
       this.tag.y += CAT.tag;
     }
-    if (this.doing === "sleep") {
+    if (this.asleep() && !busy) {
       this.yaw += turnTo(this.yaw, CAT.bed.yaw) * (1 - Math.exp(-3 * dt));
     }
     this.mesh.rotation.y = this.yaw;
-    this.settle(person, met, speed > 0, dt);
+    if (this.body) {
+      this.settle(this.body, person, met, speed > 0, dt);
+      // The hairs are in no order, so the first so many of them are a thinner
+      // coat all over; and far enough off there is no telling he has one.
+      const {thick, bare} = CAT.coat;
+      const {coat, written} = this.body;
+      const near = THREE.MathUtils.clamp((bare - far) / (bare - thick), 0, 1);
+      const cards = (coat.index!.count - written.solid) / CARD;
+      coat.setDrawRange(
+        0,
+        written.solid + Math.round(cards * this.fur * near) * CARD,
+      );
+    }
+  }
+
+  private asleep(): boolean {
+    return ["sleep", "curl", "lap"].includes(this.doing);
   }
 
   private setOff(): void {
-    if (this.doing === "sleep") {
+    if (this.asleep()) {
       this.left = 2 + Math.floor(Math.random() * 3);
     }
     if (this.left-- > 0) {
@@ -403,68 +418,101 @@ export class Cat {
   private arrive(): void {
     const home = this.to === CAT.bed.at;
     this.to = null;
-    this.doing = home ? "sleep" : "sit";
+    const either = Math.random() < 0.5;
+    this.doing = home ? (either ? "sleep" : "curl") : either ? "sit" : "lie";
+
     const [least, most] = home ? CAT.sleeps : CAT.sits;
     this.wait = least + Math.random() * (most - least);
   }
 
-  /** Moves it on towards how it means to be. */
+  /** Moves him on towards how he means to be. */
   private settle(
+    body: Body,
     person: THREE.Vector3,
     met: boolean,
     going: boolean,
     dt: number,
   ): void {
-    const {pose, time} = this;
-    const want = {...POSES[this.doing]};
-    const asleep = this.doing === "sleep" || this.doing === "lap";
-    if (this.doing === "rub") {
-      // Its cheek, and then its side.
-      want.nod += 0.16 * Math.sin(time * 2.1);
-      want.roll += 0.06 * Math.sin(time * 1.3);
-    } else if (this.doing === "lap") {
-      want.nod += 0.09 * Math.sin(time * 1.1);
-      want.look += 0.15 * Math.sin(time * 0.6);
+    const {time} = this;
+    const {bones, turns, written} = body;
+    const pose = written.poses[this.doing];
+    const asleep = this.asleep();
+    const ease = 1 - Math.exp(-(asleep ? 3 : 5) * dt);
+    body.high += (pose.high - body.high) * ease;
+    for (const [name, now] of turns) {
+      const [x, y, z] = pose.turns[name] ?? NONE;
+      now.x += (x - now.x) * ease;
+      now.y += (y - now.y) * ease;
+      now.z += (z - now.z) * ease;
+      bones.get(name)!.rotation.set(now.x, now.y, now.z);
     }
+    const joint = (name: string): THREE.Bone => bones.get(name)!;
+    joint("root").position.y = body.high;
+    if (this.doing === "rub") {
+      // His cheek, and then his side.
+      joint("head").rotation.x += 0.16 * Math.sin(time * 2.1);
+      joint("root").rotation.z += 0.06 * Math.sin(time * 1.3);
+    } else if (this.doing === "lap") {
+      joint("head").rotation.x += 0.09 * Math.sin(time * 1.1);
+      joint("head").rotation.y += 0.15 * Math.sin(time * 0.6);
+    }
+
+    // Where he is looking, shared out along his neck.
+    let look = 0;
+    let up = 0;
     if (met) {
       const way = Math.atan2(person.x - this.at.x, person.z - this.at.z);
-      want.look = THREE.MathUtils.clamp(turnTo(this.yaw, way), -1.2, 1.2);
-      want.nod -= 0.3;
-    } else if (this.doing === "sit") {
-      want.look = 0.8 * Math.sin(time * 0.37) * Math.sin(time * 0.23 + 1);
+      look = THREE.MathUtils.clamp(turnTo(this.yaw, way), -1.2, 1.2);
+      up = 0.3;
+    } else if (this.doing === "sit" || this.doing === "lie") {
+      look = 0.8 * Math.sin(time * 0.37) * Math.sin(time * 0.23 + 1);
     }
-    const ease = 1 - Math.exp(-(asleep ? 3 : 5) * dt);
-    for (const k of Object.keys(pose) as Array<keyof Pose>) {
-      pose[k] += (want[k] - pose[k]) * ease;
-    }
+    this.look += (look - this.look) * ease;
+    this.up += (up - this.up) * ease;
+    joint("nape").rotation.y += this.look * 0.3;
+    joint("head").rotation.y += this.look * 0.7;
+    joint("head").rotation.x -= this.up;
+
     const breath = Math.sin(time * (asleep ? 1.7 : 2.6));
-    this.trunk.position.y = pose.high;
-    this.trunk.rotation.set(pose.pitch, 0, pose.roll);
-    this.trunk.scale.set(1 + 0.018 * breath, 1 + 0.018 * breath, 1);
-    this.head.rotation.set(pose.nod, pose.look, 0, "YXZ");
-    // A blink, every few seconds.
+    joint("rib").scale.set(1 + 0.014 * breath, 1 + 0.014 * breath, 1);
+
+    // A blink, every few seconds, and otherwise half shut.
+    const {about, shut, drowsy} = written.lid;
     const blinks = Math.sin(time * 1.1) * Math.sin(time * 0.47) > 0.93;
-    this.shut.visible = asleep || blinks;
-    this.open.visible = !this.shut.visible;
+    const lids = asleep || blinks ? 1 : drowsy;
+    body.lids += (lids - body.lids) * (1 - Math.exp(-(asleep ? 3 : 18) * dt));
+
     const walks = going ? 1 : 0;
-    for (const {upper, lower, hind, left} of this.legs) {
-      const a = this.stride + (left === hind ? 0 : Math.PI);
-      const swing = walks * Math.sin(a);
-      const lift = walks * Math.max(0, Math.cos(a));
-      const side = left ? pose.apart : -pose.apart;
-      upper.rotation.x =
-        (hind ? pose.hind - side * 0.6 : pose.front + side) - 0.42 * swing;
-      lower.rotation.x = (hind ? pose.hock : pose.knee) + 0.75 * lift;
-    }
-    this.tail.forEach((joint, k) => {
-      const late = k * 0.7;
-      const flick =
-        (asleep ? 0.05 : 0.14) * Math.sin(time * (asleep ? 0.8 : 1.6) - late);
-      joint.rotation.set(
-        k ? pose.curl : pose.tail,
-        pose.sweep * (k ? 1 : 0.4) + flick,
-        0,
+    this.walking += (walks - this.walking) * (1 - Math.exp(-8 * dt));
+    for (const side of ["L", "R"]) {
+      const s = side === "L" ? 1 : -1;
+      this.axis.set(about[0] * s, about[1], about[2]);
+      joint(`lid${side}`).quaternion.setFromAxisAngle(
+        this.axis,
+        body.lids * shut * s,
       );
-    });
+      // An ear goes round to listen now and then, asleep or not.
+      const hears = Math.sin(time * 0.9 + s) * Math.sin(time * 0.31 - s * 2);
+      joint(`ear${side}`).rotation.y += s * 0.5 * Math.max(0, hears - 0.6);
+      for (const hind of [false, true]) {
+        const a = this.stride + (s > 0 === hind ? 0 : Math.PI);
+        const swing = this.walking * Math.sin(a) * CAT.swing;
+        const lift = this.walking * Math.max(0, Math.cos(a));
+        const [top, mid, foot] = hind
+          ? ["hip", "knee", "hock"]
+          : ["shoulder", "elbow", "wrist"];
+        // Back and forth at the top, with the foot kept flat under it, and
+        // folded up as it comes through.
+        const fold = hind ? [-0.25, 0.75, -0.3] : [-0.1, -0.55, 0.95];
+        joint(top + side).rotation.x += fold[0] * lift - swing;
+        joint(mid + side).rotation.x += fold[1] * lift;
+        joint(foot + side).rotation.x += fold[2] * lift + swing * 0.8;
+      }
+    }
+    for (let k = 1; k <= 6; k++) {
+      const flick = asleep ? 0.02 : 0.09;
+      joint(`tail${k}`).rotation.y +=
+        flick * Math.sin(time * (asleep ? 0.8 : 1.6) - k * 0.7);
+    }
   }
 }
