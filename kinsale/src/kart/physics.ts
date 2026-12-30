@@ -1,4 +1,5 @@
 import {KART} from "../config";
+import type {BIKES} from "../config";
 
 // How the go-kart goes. This knows nothing of the town or of what it looks
 // like: it asks what is under each wheel, and works out where that takes it.
@@ -35,6 +36,8 @@ export type Machine = typeof KART & {
   gearbox?: Gearbox;
   /** Where the driver's eyes are, if they can be looked out of. */
   eyes?: {high: number; back: number};
+  /** What it has if it is a bicycle. */
+  bike?: (typeof BIKES)["spec"]["bike"];
 };
 
 export interface Gearbox {
@@ -103,6 +106,10 @@ export class KartBody {
   drive = 0;
   turnedFront = 0;
   turnedBack = 0;
+  /** A bicycle: how far round the pedals are, and how far over to the left it
+   *  leans, radians. The rest of this knows nothing of either. */
+  cranks = 0;
+  lean = 0;
   /** Set from outside: how high the ground is under the middle of it. */
   belly = -Infinity;
   /** And how the ground lies for a few metres round about, nose up and left

@@ -33,11 +33,12 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .k-ride button { animation: none; } }
 `;
 
-type Offer = "up" | "down" | "in" | "out";
+type Offer = "up" | "down" | "in" | "out" | "cycle";
 
 const WORDS: Record<Offer, () => string> = {
   up: () => `🐴 ${t("Ride")}`,
   down: () => t("Get off"),
+  cycle: () => `🚲 ${t("Ride the bike")}`,
   in: () => `🏎️ ${t("Get in")}`,
   out: () => t("Get out"),
 };

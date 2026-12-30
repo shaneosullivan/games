@@ -10943,8 +10943,35 @@ export const RACING = {
   /** The tracks. Each is places to go by, x and z, round and back to the first,
    *  which is where the line is; the roads between them are found on the map.
    *  Its times are kept under its `id`, so that is never to change. They are
-   *  offered to whoever gets into the kart or a rally car, in this order. */
+   *  offered to whoever gets into the kart or a rally car, in this order, but
+   *  for those only for the bicycles. */
   tracks: [
+    {
+      // For the bicycles: from their shop down to the pier road, along the
+      // harbour, and back up through the narrow streets.
+      id: "town-loop",
+      name: "Town Loop",
+      via: [
+        [14, -17],
+        [29, -5],
+        [0, 38],
+        [50, 95],
+        [145, 200],
+        [232, 367],
+        [152, 401],
+        [88, 283],
+        [46, 170],
+        [-60, 62],
+        [-163, -14],
+        // Not by the lane from here, which is full of tubs and benches.
+        [-174, -124],
+        [-135, -172],
+        [-53, -262],
+        [3, -205],
+        [-8, -160],
+        [-55, -74],
+      ],
+    },
     {
       id: "compass-hill",
       name: "Compass Hill",
@@ -11057,6 +11084,7 @@ export const RACING = {
   }>,
   /** The one that is picked in the go-kart unless they pick another. */
   usual: "compass-hill",
+  offered: ["compass-hill", "farrangalway"] as ReadonlyArray<string>,
   /** The bales along a straight: so many in turn from one side and the other,
    *  this far apart, and then this far to the next of them, metres. Each comes
    *  out from the edge to `past` beyond the middle of the road, over `slope`
@@ -11168,6 +11196,126 @@ export const RACING = {
   wrong: 1.5,
   /** The best times that are kept. */
   kept: 10,
+};
+
+/** The bicycles outside Mylie Murphy's: kart/bikeShape.ts for what they look
+ *  like. They go by the rules that the kart does, as something as narrow, with
+ *  about half of its weight, and legs for an engine. Kinder legs than anybody
+ *  has, or nobody would get up any of the hills. */
+const BIKE = {
+  ...KART,
+  weight: 78,
+  twist: 17,
+  /** Next to nothing: it leans into a bend and does not lean out. */
+  high: 0.05,
+  middle: 0,
+  axles: 0.49,
+  track: {front: 0.14, back: 0.14},
+  wheels: {front: 0.3, back: 0.3},
+  ground: {
+    road: {grip: 1.05, drag: 0.012, thick: 1, pull: 1},
+    grass: {grip: 0.95, drag: 0.04, thick: 9, pull: 0.9},
+    sand: {grip: 0.6, drag: 0.09, thick: 20, pull: 1},
+  },
+  /** Not pedalled it runs on. */
+  engine: {force: 260, power: 2000, most: 12, idle: 5, inertia: 6},
+  speeds: {slow: 4, medium: 8, fast: 12},
+  holds: 220,
+  air: 0.3,
+  brake: {force: 640, front: 0.5},
+  lever: {front: 0.4, steady: 7, whirl: 2.4, throws: 2, clods: 0.8},
+  reverse: {speed: 1.8, force: 260, after: 0.2, steady: 9},
+  foot: 7,
+  steer: {...KART.steer, most: 0.62, quick: 2.4, bites: 0.7},
+  gentle: {...KART.gentle, from: 4, to: 13, lifts: 0.5},
+  smoke: 5,
+  tyres: {front: 0.035, back: 0.035},
+  bumpers: {
+    ...KART.bumpers,
+    balls: [0.45, 0, -0.4],
+    radius: 0.32,
+    long: 0.8,
+    wide: 0.26,
+    step: 0.3,
+    stride: 0.3,
+  },
+  /** Where they sit, how far they lean over the bars, radians, and the bars,
+   *  which turn as far as the wheel does; and the middle of the cranks, with
+   *  how far out the pedals are. */
+  seat: {side: 0, high: 0.78, back: 0.19, lean: 0.34, fits: 2},
+  turns: 1,
+  hands: {
+    side: 0,
+    high: 0.95,
+    back: -0.23,
+    wide: 0.24,
+    leans: 0,
+    hold: 0,
+    grip: [0, 0.035, 0.05] as [number, number, number],
+  },
+  pedals: {side: 0, high: 0.28, back: 0.03, apart: 0.105},
+  bike: {
+    /** How long a crank is; how many times the wheels go round for each time
+     *  that the pedals do; and how far a foot is up from a pedal and behind
+     *  it. */
+    crank: 0.13,
+    gear: 2.6,
+    sole: [0.085, 0.045] as const,
+    /** The furthest it leans in a bend, radians, how quickly it gets there, and
+     *  how far it leans on its stand and against the wall. */
+    most: 0.6,
+    quick: 9,
+    stand: 0.13,
+    wall: 0.16,
+    /** Stopped, they put this foot down: where it is, across, up and back. */
+    foot: [-0.24, 0.09, 0.02] as const,
+  },
+  reach: 1.7,
+  wide: 0.5,
+  long: 0.7,
+  shade: [0.8, 2.1] as [number, number],
+  seenFrom: 160,
+  camera: {eyes: 1.5, back: 1.75, pitch: -0.2, turn: 3.2, wider: 9},
+};
+
+export const BIKES = {
+  spec: BIKE,
+  /** Each one, and where it leans: the wall is on the left of it. */
+  all: [
+    {
+      paint: 0xd8231f,
+      basket: false,
+      parked: {x: 9.55, z: -30.6, yaw: -1.988},
+    },
+    {
+      paint: 0x1f7fd6,
+      basket: true,
+      parked: {x: 14.27, z: -28.42, yaw: -2.003},
+    },
+  ],
+  /** How high the saddle is and how far back; and the two ends of the tube that
+   *  the fork turns in, up and back. */
+  frame: {
+    seat: {high: 0.75, back: 0.165},
+    head: {low: [0.585, -0.33], top: [0.8, -0.255]},
+  },
+  stuff: {
+    paint: {colour: 0xffffff, rough: 0.35},
+    metal: {colour: 0xb4b9bf, rough: 0.35},
+    black: {colour: 0x1c1d20, rough: 0.75},
+    light: {colour: 0xfff3cf, rough: 0.3},
+    red: {colour: 0xd01818, rough: 0.35},
+    wicker: {colour: 0xb98a4e, rough: 0.9},
+  },
+  /** Which of RACING.tracks they are offered, the first being the one that is
+   *  picked. The times are for either of them. */
+  tracks: ["town-loop", "compass-hill"] as ReadonlyArray<string>,
+  id: "bike",
+  /** As RACING.drives and the rest there, for the others when they are on
+   *  bicycles too. */
+  drives: {corner: 5.2, brake: 4.5, pull: 2.9, top: 11.7, crosses: 1.5},
+  together: {over: 70, eases: 0.3, hurries: 0.12},
+  bumps: {radius: 0.42, along: 0.4, bounce: 0.25},
 };
 
 /** What each of the rally cars has the same. They go by the rules that the kart

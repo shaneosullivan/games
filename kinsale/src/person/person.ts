@@ -530,9 +530,11 @@ export class Person {
     if (mount) {
       this.driving = mount.kart !== undefined;
     }
-    this.wearHat(mount?.kart !== undefined, dt);
+    this.wearHat(mount?.kart !== undefined && !mount.kart.fit.bike, dt);
     this.wearLid(dt);
-    if (mount?.kart) {
+    if (mount?.kart?.fit.bike) {
+      this.cycling(w, mount.kart);
+    } else if (mount?.kart) {
       this.atTheWheel(w, mount.kart);
     } else if (mount) {
       this.sitting(w, mount);
@@ -839,6 +841,20 @@ export class Person {
     w.elbowL = w.elbowR = -0.4;
   }
 
+  /** On a bicycle, leaning over the bars. sitIn has the hands and feet. */
+  private cycling(w: Pose, kart: NonNullable<Mount["kart"]>): void {
+    const pushes = Math.max(0, kart.gas);
+    w.thighL = w.thighR = -1.2;
+    w.kneeL = w.kneeR = 1;
+    w.spine = kart.fit.seat.lean + 0.1 * pushes;
+    w.headX = -0.2 - 0.1 * pushes;
+    w.headY = 0.5 * kart.steer;
+    w.armLx = w.armRx = -0.9;
+    w.elbowL = w.elbowR = -0.4;
+    // From side to side as they push down on each pedal.
+    w.roll = 0.035 * pushes * Math.sin(kart.cranks);
+  }
+
   /** Puts them in it, however it lies, with their hands on the steering wheel
    *  as it goes round and a foot on each pedal. `on` is how far in they are,
    *  0 to 1, if they are only getting in or out. */
@@ -858,7 +874,7 @@ export class Person {
       return;
     }
     group.updateMatrixWorld(true);
-    const {hands, pedals, knob} = kart.fit;
+    const {hands, pedals, knob, bike} = kart.fit;
     const sin = Math.sin(hands.leans);
     const cos = Math.cos(hands.leans);
     for (const n of [0, 1]) {
@@ -894,14 +910,21 @@ export class Person {
           : [side * -0.9, -1, -0.25],
       });
       const down = n ? kart.gas : kart.brake;
-      target
-        .set(
-          pedals.side + side * pedals.apart,
-          pedals.high,
-          pedals.back - 0.03 * down,
-        )
-        .applyQuaternion(kart.frame)
-        .add(kart.at);
+      target.set(
+        pedals.side + side * pedals.apart,
+        pedals.high,
+        pedals.back - 0.03 * down,
+      );
+      if (bike) {
+        // Round with it, and one of them down on the ground if it has stopped.
+        const a = kart.cranks + (n ? 0 : Math.PI);
+        target.y += bike.crank * Math.cos(a) + bike.sole[0];
+        target.z = pedals.back - bike.crank * Math.sin(a) + bike.sole[1];
+        if (n === 0) {
+          target.lerp(spare.set(...bike.foot), kart.foot);
+        }
+      }
+      target.applyQuaternion(kart.frame).add(kart.at);
       reach(this.thighs[n], this.knees[n], target, {
         upper: BONES.thigh,
         lower: BONES.shin,

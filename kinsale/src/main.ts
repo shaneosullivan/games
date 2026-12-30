@@ -63,7 +63,7 @@ import {Burst} from "./play/burst";
 import {Drops} from "./play/drops";
 import {Gulls} from "./play/gulls";
 import {Race} from "./play/race";
-import {type Contest, KartRace} from "./racing/kartRace";
+import {type Contest, KartRace, rideOf} from "./racing/kartRace";
 import {Skid} from "./play/skid";
 import type {Loose} from "./play/skid";
 import {Beacon} from "./play/beacon";
@@ -919,7 +919,8 @@ async function build(
       choosing = false;
     }
     rides.offer(choosing && undecided);
-    person.dressFor(mounted ? kit : null);
+    const cycling = flyer.driven !== null && garage.now.bike !== null;
+    person.dressFor(mounted ? kit : cycling ? "helmet" : null);
     outfits.show(
       choosing && !person.bare ? portraits.of(person.wears, flyer.doing) : null,
       person.wears.body,
@@ -1096,7 +1097,7 @@ async function build(
     if (!flyer.driven || !still) {
       picking = false;
     }
-    contests.offer(picking && !flyer.dressing, now.car !== null);
+    contests.offer(picking && !flyer.dressing, rideOf(now));
     contests.cockpit(
       flyer.driven &&
         now.car &&
@@ -1386,11 +1387,15 @@ async function build(
       flyer.dressing
         ? null
         : flyer.driven
-          ? "out"
+          ? garage.now.bike
+            ? "down"
+            : "out"
           : flyer.riding
             ? "down"
             : garage.near
-              ? "in"
+              ? garage.near.bike
+                ? "cycle"
+                : "in"
               : herd.near
                 ? "up"
                 : null,
@@ -1425,7 +1430,7 @@ async function build(
       changing: body.changing > 0,
     });
     sound.kart(
-      flyer.driven && !car
+      flyer.driven === kart
         ? {revs: kart.revs, gas: Math.abs(kart.body.gas), squeal: kart.squeal}
         : null,
     );
