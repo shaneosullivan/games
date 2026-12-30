@@ -139,12 +139,12 @@ const CSS = `
   .k-hud .k-lucky { min-height: 44px; }
   .k-hud .k-spots button { font-size: 14px; padding: 11px 4px; }
 }
-/* Unless there is not room for both: then those, and up and down, wait until
-   the places are put away again. */
+/* Unless there is not room for both: then those wait until the places are put
+   away again. */
 @media (max-height: 480px) and (max-width: 820px) {
   .k-places { padding-right: max(12px, env(safe-area-inset-right)); }
   .k-choosing .k-thanks, .k-choosing ~ .k-sound,
-  .k-choosing ~ .k-dress .k-cog, .k-choosing .k-lift { visibility: hidden; }
+  .k-choosing ~ .k-dress .k-cog { visibility: hidden; }
   .k-hud .k-lucky { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -160,6 +160,8 @@ const CSS = `
   bottom: max(26px, env(safe-area-inset-bottom)); display: flex;
   flex-direction: column; gap: 14px; }
 .k-lift button { width: 76px; height: 76px; padding: 0; font-size: 30px; }
+/* The stick goes too while they choose: main.ts sees to that. */
+.k-choosing .k-lift { visibility: hidden; }
 /* They have knelt for long enough: up. */
 .k-hud.k-primed .k-lift button:first-child { color: #3a2600;
   background: #ffc83a; border-color: #fff3c4; transform: scale(1.1);

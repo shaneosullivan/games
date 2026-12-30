@@ -1130,7 +1130,12 @@ async function build(
         ? flyer.cockpit
         : null,
     );
-    const free = !flyer.dressing && !contests.reading && !rides.reading;
+    // The things to do and the places to go are laid out right over it.
+    const free =
+      !flyer.dressing &&
+      !contests.reading &&
+      !rides.reading &&
+      !hud.classList.contains(HUD.open);
     if (stick.enabled !== free) {
       stick.enabled = free;
       stick.setVisible(free);

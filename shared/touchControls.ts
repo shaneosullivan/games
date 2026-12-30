@@ -231,7 +231,9 @@ export class Joystick {
   private onKey = (e: KeyboardEvent): void => {
     const down = e.type === "keydown";
     const k = e.key.toLowerCase();
-    if (!this.enabled) {
+    // Letting go still counts, or a key that was down when it was turned off
+    // would be held for ever.
+    if (!this.enabled && down) {
       return;
     }
     const known = [
