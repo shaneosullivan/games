@@ -32,6 +32,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Tyrion: "티리온",
   "Ride Peanutella": "피넛텔라 타기",
   "Ride Tyrion": "티리온 타기",
+  "Ride Storm": "스톰 타기",
   "Ride Naria": "나리아 타기",
   "Ride Custard": "커스터드 타기",
   "Ride Tuff": "터프 타기",

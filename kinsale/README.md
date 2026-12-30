@@ -651,7 +651,8 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
 - **Seven of them have a stable of their own**, with the name on the door
   (`stable` in `HORSES.herd`). They go in for hay and a rest and come out again
   (`HORSES.stabled`): the way to the door is found as the way home is, and from
-  there it is straight in. The grey has no name, and stays out.
+  there it is straight in. There is no room for
+  Storm, the grey, who stays out.
 
 ## The dogs at Robin Rise
 
