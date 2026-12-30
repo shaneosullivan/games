@@ -7,6 +7,8 @@ import {bars} from "./bars";
 import type {SignSpot} from "./buildings";
 import {Frame, bar} from "./frame";
 import {decks} from "./decks";
+import {ladders} from "./ladders";
+import {soft} from "./slides";
 import {railing, wallAlong} from "./planting";
 import {placard} from "./signs";
 import {solids} from "./solids";
@@ -203,6 +205,15 @@ function heaped(u: number, d: number): number {
   );
 }
 
+/** Half of the grain across and along, where it meets the steel. */
+function grainHalf(): [number, number] {
+  const H = HOPPER;
+  const [W, D] = H.half;
+  const low = H.bay + 0.35;
+  const full = (H.grain - low) / (H.wall - 0.1 - low);
+  return [0.55 + (W - 0.7) * full, 0.55 + (D - 0.7) * full];
+}
+
 /** What of it can be bumped into, and stood on. The way through underneath is
  *  left open, as it is for a lorry. */
 function fence(f: Frame): void {
@@ -210,15 +221,21 @@ function fence(f: Frame): void {
   const [W, D] = H.half;
   const [w1, d1] = [W + H.flare, D + H.flare];
   const mid = f.at(0, 0, 0);
+  const top = (x: number, z: number): number => {
+    const [dx, dz] = [x - mid.x, z - mid.z];
+    return (
+      f.foot +
+      heaped(dx * f.right.x + dz * f.right.z, dx * f.back.x + dz * f.back.z)
+    );
+  };
+  const [gw, gd] = grainHalf();
+  soft.add(
+    [f.at(-gw, -gd, 0), f.at(gw, -gd, 0), f.at(gw, gd, 0), f.at(-gw, gd, 0)],
+    top,
+  );
   solids.add(
     [f.at(-w1, -d1, 0), f.at(w1, -d1, 0), f.at(w1, d1, 0), f.at(-w1, d1, 0)],
-    (x, z) => {
-      const [dx, dz] = [x - mid.x, z - mid.z];
-      return (
-        f.foot +
-        heaped(dx * f.right.x + dz * f.right.z, dx * f.back.x + dz * f.back.z)
-      );
-    },
+    top,
     H.grain - H.bay + 0.2,
   );
   for (const s of [-1, 1]) {
@@ -240,6 +257,14 @@ function fence(f: Frame): void {
     H.rim + 0.25 + S.tall,
     S.tall + 0.35,
   );
+  // The ladder, and in over the corner of the rim at the top of it.
+  const [lu, ld] = [-W - 0.725, D + 0.1];
+  const [eu, ed] = [-W + 0.35, D - 0.3];
+  ladders.add({
+    foot: f.at(lu, D + 1.6, 0),
+    head: f.at(lu, ld, H.rim + 0.9),
+    off: f.at(eu, ed, heaped(eu, ed)),
+  });
   // The cabin, and the stair up to it.
   const cu = -W - 0.75;
   block(f, [cu - 0.65, cu + 0.65], [0.3, 2.2], 5.54, 2.5);
@@ -426,9 +451,7 @@ function hopper(b: MeshBuilder, net: MeshBuilder, f: Frame): void {
 
   // Grain, heaped where the last grabful landed.
   const gold = new Paint(0xcaa052, LAYER.gravel);
-  const full = (H.grain - (H.bay + 0.35)) / (H.wall - 0.1 - (H.bay + 0.35));
-  const gw = 0.55 + (W - 0.7) * full;
-  const gd = 0.55 + (D - 0.7) * full;
+  const [gw, gd] = grainHalf();
   const edge = ring(gw, gd, H.grain);
   const peak = f.at(0.1, -0.1, H.grain + 0.5);
   for (let k = 0; k < 4; k++) {

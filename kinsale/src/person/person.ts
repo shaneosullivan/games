@@ -5,6 +5,7 @@ import {
   CUDDLE,
   DIVE,
   DRIP,
+  GARDEN_SWING,
   KART,
   PERSON,
   RALLY,
@@ -126,6 +127,7 @@ const still = (): Pose =>
   Object.fromEntries(JOINTS.map(j => [j, 0])) as unknown as Pose;
 
 const spare = new THREE.Vector3();
+const sway = new THREE.Quaternion();
 const target = new THREE.Vector3();
 const was = new THREE.Quaternion();
 const spareTurn = new THREE.Quaternion();
@@ -621,6 +623,13 @@ export class Person {
       spare.set(x, y + (BENCH.hips - this.high) * scale.y, z);
       position.lerp(spare, on);
       position.y += BENCH.up * Math.sin(Math.PI * on);
+      const {hung} = this.bench;
+      if (hung) {
+        // To and fro with it, as if they hung from the same place.
+        sway.identity().slerp(hung.turned, on);
+        position.sub(hung.from).applyQuaternion(sway).add(hung.from);
+        this.group.quaternion.premultiply(sway);
+      }
     }
     if (this.astride > 0) {
       // Swung up on to it, or down, over the top of its back.
@@ -664,6 +673,12 @@ export class Person {
       w[joint] = lerp(w[joint], angle, much);
     };
     const swing = Math.sin(this.time * 2.3) * 0.1;
+    // On one that swings, both feet out in front as it goes forwards, and
+    // tucked in under it as it goes back.
+    const hung = this.bench?.hung;
+    const [left, right] = hung
+      ? [-GARDEN_SWING.legs * hung.angle, -GARDEN_SWING.legs * hung.angle]
+      : [swing, -swing];
     to("lean", 0);
     to("roll", 0);
     to("rise", 0);
@@ -674,8 +689,8 @@ export class Person {
     to("thighL", -1.5);
     to("thighR", -1.5);
     to("legsZ", 0.06);
-    to("kneeL", 1.4 + swing);
-    to("kneeR", 1.4 - swing);
+    to("kneeL", 1.4 + left);
+    to("kneeR", 1.4 + right);
     to("footL", 0.1);
     to("footR", 0.1);
     to("armLx", -0.55);

@@ -161,6 +161,7 @@ import {buildParishChurch} from "./world/parishChurch";
 import {buildPonds} from "./world/ponds";
 import {buildRathbeg} from "./world/rathbeg";
 import {buildSandycove} from "./world/sandycove";
+import {GardenSwing} from "./world/gardenSwing";
 import {buildEstateSign} from "./world/estateSign";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
@@ -454,6 +455,7 @@ async function build(
   const tennisClub = buildTennisClub(streets);
   await breathe();
   const stables = buildStables(streets);
+  const gardenSwing = new GardenSwing(streets);
   await breathe();
   const maddenPark = buildMaddenPark(streets);
   await breathe();
@@ -545,6 +547,7 @@ async function build(
     () => buildBlacks(streets),
     () => buildMarsh(map, streets, Math.sqrt(quality.grass / 90000)),
     stables.group,
+    gardenSwing.group,
     tennisClub,
     whiteHouseYard.group,
     temperance.group,
@@ -1392,6 +1395,7 @@ async function build(
             : null,
     );
     dressToRide();
+    gardenSwing.update(doing.bench, dt);
     person.update(
       flyer.doing,
       dt,
@@ -1488,7 +1492,8 @@ async function build(
     peephole.update(
       camera.position,
       watched.copy(doing.feet).setY(doing.feet.y + hole.up * doing.size),
-      doing.feet.y,
+      // Up to their chest in grain, it is the top of that they are stood on.
+      doing.feet.y + flyer.sunk,
       flyer.tooClose || flyer.bare || inside ? 0 : hole.wide * doing.size,
     );
     picture.draw(scene, camera);

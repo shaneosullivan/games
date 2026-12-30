@@ -9,7 +9,7 @@ import {along, wallAlong} from "./planting";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {BUSH, Plant} from "./trees";
-import {chimney, dish} from "./trimmings";
+import {chimney, dish, drum} from "./trimmings";
 
 // Robin Rise at Knocknahilan, near the Mill Wheel, off its owners' own
 // photographs: a yellow house of three steep gables side by side, with a
@@ -390,6 +390,16 @@ export function buildRobinRise(streets: Streets): THREE.Group {
       brown,
     );
   }
+  // The round table, on one stout leg.
+  const table = R.pergola.table;
+  const tx = x0 + table.in;
+  const tz = (z0 + z1) / 2;
+  const ty = lie(tx, tz) + 0.05;
+  const oak = new THREE.Color(table.wood);
+  const leg = oak.clone().multiplyScalar(0.75);
+  drum(b, tx, ty - 0.2, tz, 0.32, 0.28, 0.26, 16, leg);
+  drum(b, tx, ty + 0.06, tz, 0.09, 0.07, table.high - 0.11, 12, leg);
+  drum(b, tx, ty + table.high - 0.05, tz, table.r, table.r, 0.05, 28, oak);
   const random = rng(17);
   for (const [u, d, y] of R.chimneys) {
     const p = f.at(u, d, y);

@@ -1,3 +1,4 @@
+import type * as THREE from "three";
 import {BENCH} from "../config";
 
 // Everything there is to sit down on. Somebody who stands by one for a moment
@@ -11,6 +12,9 @@ export interface Seat {
   /** Which way somebody on it looks, as the camera's yaw is measured. */
   yaw: number;
   long: number;
+  /** Set for one that swings: where it hangs from, how it is turned about that
+   *  just now, and how far forwards that is, radians. */
+  hung?: {from: THREE.Vector3; turned: THREE.Quaternion; angle: number};
 }
 
 interface Spot {
@@ -23,8 +27,10 @@ class Seats {
   readonly all: Array<Seat> = [];
 
   /** `out` is the way it faces, of any length. */
-  add({x, y, z}: Spot, out: {x: number; z: number}, long: number): void {
-    this.all.push({x, y, z, yaw: Math.atan2(-out.x, -out.z), long});
+  add({x, y, z}: Spot, out: {x: number; z: number}, long: number): Seat {
+    const seat = {x, y, z, yaw: Math.atan2(-out.x, -out.z), long};
+    this.all.push(seat);
+    return seat;
   }
 
   /** The place on the nearest that is by somebody with their feet there, in
