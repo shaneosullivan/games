@@ -115,9 +115,6 @@ const CSS = `
 .k-share.no .k-told { background: #b3402e; }
 .k-share.told .k-told { transform: none; opacity: 1; }
 .k-share.told .k-ask { transform: translateY(-105%); opacity: 0; }
-.k-told svg { transform: scale(0.2) rotate(-40deg);
-  transition: transform 380ms cubic-bezier(0.34,1.9,0.5,1) 120ms; }
-.k-share.told .k-told svg { transform: none; }
 .k-share.no svg { display: none; }
 .k-spots::-webkit-scrollbar { display: none; }
 .k-choosing .k-spots { pointer-events: auto; }
