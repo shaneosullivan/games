@@ -1081,6 +1081,7 @@ async function build(
               : herd.near
                 ? "up"
                 : null,
+      herd.called,
     );
     speedPicker.show(
       flyer.dressing || !speedsShown

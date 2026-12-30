@@ -471,9 +471,10 @@ false, 1 / 60, handbrake)` is one frame.
 
 ## The horses
 
-There are seven at the stables, nearly two kilometres south of the town. They
+There are eight at the stables, nearly two kilometres south of the town. They
 wander and graze in the ground each is given (`HORSES.grounds`), stop to watch
-anyone who walks up, and can be ridden with nothing on their backs.
+anyone who walks up, and can be ridden with nothing on their backs. One with a
+`name` in `HORSES.herd` has it on the button for getting up.
 
 - **A horse is one skinned mesh**, so there is no seam at any joint. Both kinds,
   horse and Shetland pony, are made by `models/horse.py` with their bones and

@@ -17,6 +17,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "The Bridge": "다리",
   "The Stables": "마구간",
   Ride: "말 타기",
+  "Ride Peanutella": "피넛텔라 타기",
   "Get off": "내리기",
   "Get in": "타기",
   "Get out": "내리기",

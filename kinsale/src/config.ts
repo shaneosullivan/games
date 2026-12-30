@@ -1850,7 +1850,18 @@ export const HORSES = {
       at: [-436, 1904],
       yaw: -0.4,
     },
+    {
+      // The brown of a hazelnut, all but the mane and tail.
+      name: "Peanutella",
+      coat: {body: 0x8f6a44, mane: 0x45281a},
+      scale: 1,
+      ground: "field",
+      at: [-448, 1905],
+      yaw: 0.9,
+    },
   ] as ReadonlyArray<{
+    /** Said on the button to get up on it. It wants a line in korean.ts. */
+    name?: string;
     breed?: "horse" | "shetland";
     coat: unknown;
     scale: number;

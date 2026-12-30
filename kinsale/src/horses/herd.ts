@@ -88,6 +88,7 @@ const setOff = (wait: number): Homing => ({
 
 interface One {
   horse: Horse;
+  name: string;
   /** Where its feet are, and the way it faces, as the camera's yaw is
    *  measured. */
   at: THREE.Vector3;
@@ -149,52 +150,55 @@ export class Herd {
 
   constructor(private readonly town: Underfoot) {
     const shade = shadowPicture();
-    this.all = HORSES.herd.map(({breed, coat, scale, ground, at, yaw}) => {
-      const horse = new Horse(coat as Coat, scale, breed);
-      const shadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.5, 3).rotateX(-Math.PI / 2),
-        shade,
-      );
-      shadow.renderOrder = 1;
-      shadow.scale.setScalar(horse.size);
-      this.group.add(horse.mesh, shadow);
-      const [x, z] = at;
-      const one: One = {
-        horse,
-        shadow,
-        at: new THREE.Vector3(x, town.floor(x, z, 1000), z),
-        yaw,
-        going: {
-          speed: 0,
-          climb: 0,
-          air: 0,
-          swim: 0,
-          graze: 0,
-          look: 0,
-          slope: 0,
-        },
-        ground: HORSES.grounds[ground],
-        home: at,
-        left: null,
-        homing: null,
-        to: null,
-        pace: HORSES.walk,
-        wait: Math.random() * 6,
-        grazing: Math.random() < 0.6,
-      };
-      horse.onHoof = () => {
-        const loud =
-          this.ridden === one
-            ? 1
-            : one.homing
-              ? 1 - one.at.distanceTo(this.ear) / HORSES.homeward.heard
-              : 0;
-        if (loud > 0) {
-          this.onHoof(one.at, one.going.speed, loud);
-        }
-      };
-      return one;
-    });
+    this.all = HORSES.herd.map(
+      ({name = "", breed, coat, scale, ground, at, yaw}) => {
+        const horse = new Horse(coat as Coat, scale, breed);
+        const shadow = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.5, 3).rotateX(-Math.PI / 2),
+          shade,
+        );
+        shadow.renderOrder = 1;
+        shadow.scale.setScalar(horse.size);
+        this.group.add(horse.mesh, shadow);
+        const [x, z] = at;
+        const one: One = {
+          horse,
+          name,
+          shadow,
+          at: new THREE.Vector3(x, town.floor(x, z, 1000), z),
+          yaw,
+          going: {
+            speed: 0,
+            climb: 0,
+            air: 0,
+            swim: 0,
+            graze: 0,
+            look: 0,
+            slope: 0,
+          },
+          ground: HORSES.grounds[ground],
+          home: at,
+          left: null,
+          homing: null,
+          to: null,
+          pace: HORSES.walk,
+          wait: Math.random() * 6,
+          grazing: Math.random() < 0.6,
+        };
+        horse.onHoof = () => {
+          const loud =
+            this.ridden === one
+              ? 1
+              : one.homing
+                ? 1 - one.at.distanceTo(this.ear) / HORSES.homeward.heard
+                : 0;
+          if (loud > 0) {
+            this.onHoof(one.at, one.going.speed, loud);
+          }
+        };
+        return one;
+      },
+    );
   }
 
   /** The horse that is being ridden, to be in the same shadow. */
@@ -205,6 +209,11 @@ export class Herd {
   /** Whether there is one to get up on. */
   get near(): boolean {
     return this.offered !== null;
+  }
+
+  /** What that one is called, or nothing if it has no name. */
+  get called(): string {
+    return this.offered?.name ?? "";
   }
 
   /** The nearest one that is free to be ridden, which then stands and waits for
