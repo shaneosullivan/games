@@ -1358,6 +1358,17 @@ export const STREETS = {
       wide: 1.9,
       brick: true,
     },
+    // Out New Road past SuperValu and the fire station, on that side only:
+    // across from it there is a strip of grass and then the trees.
+    {
+      road: "New Road",
+      box: [22, -470, 236, -232],
+      away: [-100, -450],
+      wide: 2.1,
+      brick: true,
+      yellow: true,
+      snug: true,
+    },
     // By the river to the bridge: on the side of the water, and nothing under
     // the rocks. The hill goes up from the edge of the road.
     {
@@ -5074,6 +5085,237 @@ export const RINGCURRAN = {
   dark: 0x2a2624,
   iron: 0x1d2022,
 } as const;
+
+/** SuperValu on New Road, its car park, and the fire station after that:
+ *  world/newRoad.ts. From Street View, October 2025, and from the air. All of
+ *  it lies along the road, so places are given as [u, v]: metres up the road
+ *  from the near end of the car park, and metres off the middle of it to the
+ *  right. */
+export const NEW_ROAD = {
+  origin: [88.4, -304.9] as const,
+  along: [0.6374, -0.7705] as const,
+  /** Where the middle of the road is, by [u, v]: it bends away at the end. */
+  middle: [
+    [-86, -7],
+    [0, 0],
+    [124, 0],
+    [164, 2],
+    [184, 1],
+    [213, -3],
+    [229, -9],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** The survey has a hollow here, five metres under the road. In truth the
+   *  car park was made level with it: so the ground between `from` and `to`
+   *  off the road is brought up to `under` below it, and the bank goes up
+   *  from there to the field, reaching it `field` metres off the road. It is
+   *  all eased in over the first and last stretches of `ends`. */
+  level: {
+    from: 3.5,
+    to: 35,
+    under: 0.02,
+    ends: [-24, -14, 206, 232] as const,
+    field: [70, 95] as const,
+    /** How quickly the bank goes up at its foot; less is quicker. */
+    steep: 0.6,
+  },
+  colors: {
+    stone: 0x74726a,
+    cap: 0x6f6d64,
+    white: 0xeeeeea,
+    grey: 0x666b70,
+    panel: 0x6e7377,
+    dark: 0x33383d,
+    glass: 0x2b343b,
+    red: 0xc4202b,
+    fireRed: 0xe0301f,
+    supervalu: 0xb9202e,
+    steel: 0x9aa0a4,
+    slate: 0x575a5f,
+    timber: 0x5b4334,
+    hallStone: 0x62625f,
+    paint: 0xe4e4de,
+    yellow: 0xd9b23c,
+    blue: 0x2f6fb4,
+    kerb: 0x9d9a92,
+    pale: 0xc9d3dc,
+  },
+  /** Flat stones with a row of rough ones stood on end along the top. */
+  wall: {
+    tall: 1.02,
+    thick: 0.42,
+    cap: 0.22,
+    capEvery: 0.19,
+    /** Where each goes. A post of the same stone ends those that say so. */
+    runs: [
+      [
+        [-1.5, 5.95],
+        [10, 5.95],
+        [24, 5.95],
+        [37.2, 5.95],
+        [38.3, 6.5],
+        [38.6, 8.6],
+      ],
+      [
+        [45.2, 10],
+        [45.7, 6.5],
+        [46.4, 5.95],
+        [60, 5.95],
+        [75, 5.95],
+        [91, 5.95],
+        [94.2, 6.8],
+        [96.2, 8.6],
+        [97.2, 10.4],
+      ],
+      [
+        [95.6, 10.2],
+        [95.6, 33.2],
+      ],
+      [
+        [106.8, 11.4],
+        [107.4, 8.4],
+        [109, 6],
+        [111.5, 5.95],
+      ],
+      [
+        [150.5, 6.2],
+        [157, 7.3],
+      ],
+      [
+        [169.5, 8.2],
+        [185, 6.8],
+        [199, 4.7],
+        [212, 2.6],
+      ],
+    ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  },
+  /** The low mossy edge of the bank past the fire station, and its bushes. */
+  bank: {
+    line: [
+      [111.8, 6],
+      [130, 6],
+      [150, 6.2],
+    ] as ReadonlyArray<readonly [number, number]>,
+    tall: 0.4,
+  },
+  /** Rows of bays: along from and to, and out from and to. */
+  bays: [
+    [0, 37.4, 6.4, 11.2],
+    [48, 91, 6.4, 11.2],
+    [7.5, 37.6, 16, 20.8],
+    [48, 90.8, 16, 20.8],
+    [10, 40, 27.6, 32.2],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  bay: 2.5,
+  /** Where the ways through are, and how the arrows on them point. */
+  arrows: [
+    [20, 13.6, 1],
+    [58, 13.6, 1],
+    [78, 13.6, 1],
+    [30, 24, -1],
+    [70, 24, -1],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  shop: {
+    /** The wall along the road, by its two ends as you face it. */
+    left: [-9.9, 3.9],
+    right: [-82.4, -1],
+    /** How high its floor is over the car park, and how far down its walls
+     *  go: the road falls away along it. */
+    floor: 0.14,
+    deep: 6,
+    /** The red part is this much in front of the rest. */
+    proud: 0.18,
+    /** How far along that wall each part of it ends: the white corner, plain
+     *  grey, grey panels, and red to the end. And how high they are. */
+    ends: {white: 14.6, grey: 40, panels: 47},
+    tall: {white: 9.1, grey: 7.5, panels: 7.3, red: 7.05, side: 6.9},
+    /** How far back the white goes, and how far out from it and back the grey
+     *  block beside it does; and the back of it all. */
+    white: 17,
+    side: [-4.4, 30],
+    back: [30, 36],
+    /** The trough of shrubs along the road: a share of the wall from and to,
+     *  the step between two of them, how far out it is and how high. */
+    trough: {
+      from: 0.015,
+      to: 0.33,
+      every: 0.019,
+      out: 0.32,
+      tall: 0.42,
+      size: 0.22,
+    },
+    canopy: {from: 5.8, to: 20, out: 3, low: 2.85, high: 3.95},
+  },
+  totem: {at: [41.6, 7.4] as const, wide: 1.25, deep: 0.3, tall: 5.2},
+  /** Lamps by the road, then those in the car park, some with two heads. */
+  lamps: [
+    [-16, 5, 1],
+    [14, 5.3, 1],
+    [53, 5.3, 2],
+    [97.5, 5.2, 1],
+    [138, 5.3, 1],
+    [6, 32.8, 1],
+    [44, 32.8, 1],
+    [84, 32.8, 1],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  lamp: {tall: 7.8, arm: 1.3},
+  fire: {
+    /** The hall the engines are in, and the round-ended part beside it. */
+    hall: {v: [22.5, 34.5], u: [130.7, 144.2], eave: 4.7, ridge: 7.4},
+    round: {v: [14.4, 23.2], u: [125.8, 149.2], eave: 2.75, ridge: 5.3},
+    /** Each door, by how far off the road it starts, and how wide it is. */
+    doors: [
+      [24.4, 3.1],
+      [28.9, 3.1],
+    ] as ReadonlyArray<readonly [number, number]>,
+    door: 3.95,
+    /** The low pale wall round the back of the yard. */
+    kerbWall: [
+      [97, 33.3],
+      [112, 33.6],
+      [129.5, 34.4],
+    ] as ReadonlyArray<readonly [number, number]>,
+    poles: [
+      [97.6, 14],
+      [97.6, 18],
+      [97.6, 22],
+    ] as ReadonlyArray<readonly [number, number]>,
+    palms: [
+      [111.5, 9.4, 1.5],
+      [113.4, 10.6, 1.8],
+      [112.6, 8, 1.2],
+    ] as ReadonlyArray<readonly [number, number, number]>,
+    /** Yellow lines crossed on the road, to keep its way out clear. */
+    box: [97.5, 112] as const,
+  },
+  /** Trees planted by hand: [u, v, size, kind, colour or 0 for its own]. */
+  trees: [
+    [93.2, 8.8, 0.62, 0, 0xc07a2c],
+    [116, 9.5, 0.8, 1, 0],
+    [122, 8.6, 0.9, 0, 0],
+    [128, 9.6, 0.85, 2, 0],
+    [135, 8.8, 0.9, 1, 0],
+    [141, 9.4, 0.8, 0, 0],
+    [147, 9.4, 0.7, 2, 0],
+    [101, 36.5, 0.5, 1, 0x7a3b34],
+    [106, 36.8, 0.5, 0, 0x7a3b34],
+    [111, 37, 0.5, 1, 0x7a3b34],
+    [116, 37.2, 0.5, 0, 0x7a3b34],
+    [121, 37.4, 0.5, 2, 0x7a3b34],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+  /** Bushes: from and to, how many, how big. */
+  bushes: [
+    [96, 9.5, 91, 7.4, 7, 0.55],
+    [113, 7.6, 150, 7.6, 26, 0.6],
+    [114, 11, 150, 11, 20, 0.7],
+    [-4, 35, 95, 35, 44, 0.7],
+    [-4, 39.5, 118, 39.5, 40, 1],
+    [4, 45, 128, 47, 36, 1.1],
+    [118, 40, 150, 41.5, 18, 1],
+    [150, 41, 204, 35, 30, 1],
+    [-84, -14.5, -20, -9.5, 26, 0.8],
+    [-20, -7.6, 160, -7.6, 70, 0.8],
+  ] as ReadonlyArray<readonly [number, number, number, number, number, number]>,
+};
 
 /** The filling station on the Eastern Road: world/fillingStation.ts. Metres,
  *  measured off the map and Street View. */

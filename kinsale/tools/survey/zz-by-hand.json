@@ -856,5 +856,27 @@
     "roofColour": "#3d342f",
     "chimneys": false,
     "notes": "The lilac-grey bungalow, all on one floor with no chimneys. Street View and satellite."
+  },
+  {
+    "id": 301398201,
+    "seen": true,
+    "storeys": 2,
+    "wall": "#4b5058",
+    "finish": "render",
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "SuperValu, Street View October 2025: built in src/world/newRoad.ts."
+  },
+  {
+    "id": 285739581,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#6d675c",
+    "finish": "stone",
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "The fire station, Street View October 2025: built in src/world/newRoad.ts."
   }
 ]

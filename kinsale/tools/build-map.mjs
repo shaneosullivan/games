@@ -1365,12 +1365,72 @@ const REPLACED = new Set([
   // The parking place under the terrace on the Eastern Road, which has no
   // bays painted in it: EXTRA_AREAS has it as plain tarmac.
   705832212,
+  // The car park by SuperValu, and the lanes in it and the fire station's
+  // yard: one floor of tarmac each, painted in src/world/newRoad.ts.
+  // 952630936 and -7 are the way in to the shop on foot, over the same tarmac.
+  952630936, 952630937, 285739588, 285739584, 395160758, 285739583, 873654059,
+  873654060,
   // The ways in and out of the filling station: all of it is tarmac.
   879771335,
 ]);
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
 const EXTRA_AREAS = [
+  // The car park by SuperValu on New Road, and the fire station's yard. The
+  // walls between them and the path are in src/world/newRoad.ts.
+  {
+    kind: "tarmac",
+    ring: [
+      [84.8, -292.3],
+      [153.3, -375.2],
+      [174.9, -357.3],
+      [152.2, -330],
+      [129, -303.8],
+      [111.4, -279.4],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [153.2, -375],
+      [161.8, -385.4],
+      [167.8, -381.3],
+      [178.1, -394.2],
+      [195.1, -412.6],
+      [212.4, -398.3],
+      [175, -356.9],
+    ],
+  },
+  // The wooded bank behind the two of them, up to the field.
+  {
+    kind: "wood",
+    ring: [
+      [111.8, -275.2],
+      [128.5, -297.7],
+      [154, -328.5],
+      [177.2, -356],
+      [190.9, -370.7],
+      [203.9, -375.5],
+      [233.7, -375.5],
+      [220.6, -348.7],
+      [194.9, -320.6],
+      [171, -295],
+      [144.2, -278.2],
+      [120.3, -268.1],
+    ],
+  },
+  // And across the road, over the stream, as far as the back gardens.
+  {
+    kind: "wood",
+    ring: [
+      [35.5, -263],
+      [60.8, -288.8],
+      [108.5, -340.2],
+      [79.6, -360.2],
+      [43.3, -316.3],
+      [14, -280.8],
+    ],
+  },
   // The filling station on the Eastern Road, and the yard behind it.
   {
     kind: "tarmac",

@@ -3,6 +3,7 @@ import {levelGreen} from "./bowlingGreen";
 import {levelDockBeach} from "./dockBeach";
 import {levelGaa} from "./gaaGrounds";
 import {levelCarPark} from "./carParks";
+import {levelNewRoad} from "./newRoadPlan";
 import {
   dryUnder,
   gradeRoads,
@@ -53,6 +54,7 @@ export function layLand(map: MapData): Land {
   dryUnder(map, roads);
   levelDrive(map, roads);
   levelYard(map, roads);
+  levelNewRoad(map, roads);
   meetPavements(map, roads);
   levelCarPark(map, roads);
   // After the roads, which would bank it all up to them.
