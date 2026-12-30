@@ -32,8 +32,8 @@ export function lay(
   strip: ReadonlyArray<readonly [number, number, number, number]>,
   lie: Lie,
   paint: Paint,
+  {piece, proud}: {piece: number; proud: number} = EASTERN_ROAD,
 ): void {
-  const {piece, proud} = EASTERN_ROAD;
   for (let k = 0; k + 1 < strip.length; k++) {
     const [p, q] = [strip[k], strip[k + 1]];
     const most = (i: number): number =>
@@ -257,8 +257,8 @@ function drawGates(
     null,
     0,
   );
-  lay(b, K.chippings, lie, new Paint(K.stones, LAYER.gravel));
-  lay(b, K.yard, lie, new Paint(K.tarmac, LAYER.tarmac));
+  lay(b, K.chippings, lie, new Paint(K.stones, LAYER.gravel), K);
+  lay(b, K.yard, lie, new Paint(K.tarmac, LAYER.tarmac), K);
 }
 
 /** The rail along the kerb where the steps come down, and the white boards. */

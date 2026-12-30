@@ -238,8 +238,11 @@ export class KartBody {
     // At full speed it runs on down a hill as it likes, and only a slower one
     // that was asked for is kept to.
     const over = most < KART.speeds.fast ? this.drive - most : 0;
+    const [, , left, right] = this.wheels;
+    const through =
+      (KART.ground[left.on].pull + KART.ground[right.on].pull) / 2;
     return (
-      this.gas * pull * clamp((most - v) / 2, 0, 1) -
+      this.gas * pull * through * clamp((most - v) / 2, 0, 1) -
       KART.holds * clamp(over / 2, 0, 1)
     );
   }

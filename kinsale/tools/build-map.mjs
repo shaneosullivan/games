@@ -1362,10 +1362,32 @@ const REPLACED = new Set([
   // The blue house's drive, narrower than the gravel that is laid there by
   // src/world/easternKerb.ts: the sides of it came up through the stones.
   706932372,
+  // The parking place under the terrace on the Eastern Road, which has no
+  // bays painted in it: EXTRA_AREAS has it as plain tarmac.
+  705832212,
 ]);
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
 const EXTRA_AREAS = [
+  // The parking place under the terrace, from the path back to its hedge.
+  {
+    kind: "tarmac",
+    ring: [
+      [442.8, -165],
+      [444.6, -169],
+      [445.8, -173],
+      [447.6, -177],
+      [450.2, -180.8],
+      [453.8, -184.2],
+      [458, -186.8],
+      [462.4, -188.2],
+      [466.8, -187.8],
+      [471, -184.4],
+      [471, -182],
+      [455, -172],
+      [444, -164],
+    ],
+  },
   // The bank over the Eastern Road, under the fronts of Sleaveen Park.
   {
     kind: "scrub",
@@ -5476,6 +5498,12 @@ for (const {ring, tags, id} of LATER_BUILDINGS) {
 
 /** Single trees the open map has not got, seen in Street View. */
 const EXTRA_TREES = [
+  // Along the path under the terrace on the Eastern Road.
+  [475.3, -186.2],
+  [481.3, -190],
+  [495.6, -198.3],
+  [505.6, -204.2],
+  [512.5, -208.1],
   // The bank over the foot of Saint John's Hill.
   [166, 469],
   [159, 464],

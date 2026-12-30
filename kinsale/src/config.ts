@@ -731,6 +731,9 @@ export const PATHS = {
     [-728, -530, -563, -444],
     // Blacks Distillery: world/blacks.ts.
     [-1185, 570, -1060, 700],
+    // The terrace over the Eastern Road: it is reached from the lane behind,
+    // and there is a wall as high as a man between its gardens and the road.
+    [372, -240, 535, -128],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
 };
 
@@ -1343,6 +1346,15 @@ export const STREETS = {
       away: [345, -130],
       wide: 1.6,
       brick: true,
+    },
+    // On past the crossroads, under the gardens of the terrace, as far as the
+    // filling station. Across from it the wood comes down to the road.
+    {
+      road: "Eastern Road",
+      box: [374, -213, 526, -98],
+      away: [470, -120],
+      wide: 1.9,
+      brick: false,
     },
     // By the river to the bridge: on the side of the water, and nothing under
     // the rocks. The hill goes up from the edge of the road.
@@ -4641,6 +4653,62 @@ export const ROAD_WALLS = {
       near: true,
     },
     {
+      from: [380, -106],
+      to: [403, -126.8],
+      side: "left",
+      face: "rubble",
+      tall: 0.5,
+      hedge: 1.8,
+    },
+    // Under the terrace: concrete, holding the gardens up, with a hedge along
+    // the top; the parking place; then more of it, a hedge, and more again.
+    {
+      from: [403, -126.8],
+      to: [444, -159.9],
+      side: "left",
+      face: "cement",
+      tall: 2.2,
+      hedge: 0.45,
+      cover: 1,
+      leaf: 0.6,
+      ivy: 0.3,
+    },
+    {
+      from: [473.5, -179.4],
+      to: [494, -191.9],
+      side: "left",
+      face: "cement",
+      tall: 1.9,
+      cover: 1,
+      leaf: 0.6,
+      ivy: 0.3,
+    },
+    {
+      from: [494, -191.9],
+      to: [513, -202.6],
+      side: "left",
+      face: "rubble",
+      tall: 0.4,
+      hedge: 1.3,
+    },
+    {
+      from: [513, -202.6],
+      to: [524, -208.2],
+      side: "left",
+      face: "cement",
+      tall: 1.6,
+    },
+    // And the edge of the wood, all ivy.
+    {
+      from: [401, -124],
+      to: [517, -205],
+      side: "right",
+      face: "rubble",
+      tall: 0.6,
+      hedge: 1.6,
+      near: true,
+    },
+    {
       from: [380.5, -105.5],
       to: [401, -124],
       side: "right",
@@ -5098,6 +5166,24 @@ export const EASTERN_KERB = {
       face: "ochre",
       hedge: 0.5,
     },
+    // Round the back of the parking place under the terrace.
+    {
+      line: [
+        [443.4, -166],
+        [444.6, -169],
+        [445.8, -173],
+        [447.6, -177],
+        [450.2, -180.8],
+        [453.8, -184.2],
+        [458, -186.8],
+        [462.4, -188.2],
+        [466.8, -187.8],
+        [470.2, -185.4],
+      ],
+      tall: 0.5,
+      face: "rubble",
+      hedge: 1.5,
+    },
   ] as ReadonlyArray<{
     line: ReadonlyArray<readonly [number, number]>;
     tall: number;
@@ -5162,11 +5248,18 @@ export const EASTERN_KERB = {
   /** Loose stone and tarmac laid in from the road, as the two sides of each
    *  from one end to the other, like the drive's above. */
   chippings: [
-    [267.6, -10.6, 285.4, -21.6],
-    [270.6, -7.4, 280.6, -16],
-    [272.2, -5, 277.2, -9.2],
+    // Each side is under the wall on that side, or grass shows along the foot.
+    [266.6, -10.2, 286.8, -22.2],
+    [268.9, -8.5, 281.4, -16.9],
+    [270.6, -6.9, 279, -13.1],
+    [271.6, -5.2, 277.6, -9.4],
     [275, -1.4, 280, -5.6],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** In smaller pieces than the drive's: the bank folds sharply here, and grass
+   *  came up through the middle of anything that lay across a fold. */
+  piece: 0.3,
+  /** And this much over the ground, where the sharpest fold still showed. */
+  proud: 0.09,
   yard: [
     [356.3, -78.6, 357.2, -76.2],
     [359, -80.6, 361.6, -72.6],
@@ -5185,6 +5278,9 @@ export const EASTERN_KERB = {
     [322, -60.6, true],
     [346.4, -80.2, true],
     [372.1, -91.9, false],
+    [416, -144.1, false],
+    [442.7, -165.8, true],
+    [471.8, -185.3, false],
   ] as ReadonlyArray<readonly [number, number, boolean]>,
   pole: {tall: 8.2, foot: 0.15, head: 0.1, color: 0x6b5646, arm: 1.5},
   /** Painted on the road: what, where, and the way somebody reading it is
@@ -8651,13 +8747,16 @@ export const KART = {
    *  a sixth of the speed it is going, and then less: `shape` is how much. The back ones are
    *  wider, and hold on that much better. */
   tyre: {stiff: 10.5, shape: 1.42, least: 1.6, leastAlong: 4, wider: 1.1},
-  /** What it is on: the grip, as a share of the weight; and what holds it
-   *  back, as a share of the weight, and for each metre a second. On grass it
-   *  gets to about a third of what it does on the road. */
+  /** What it is on: the grip, as a share of the weight; what holds it back, as
+   *  a share of the weight, and for each metre a second; and how much of the
+   *  engine gets through. Grass is slow, not slippery: it holds on as the road
+   *  does, and gets to about a third of the speed. That is from the engine
+   *  giving less as well as from the drag, as flat out against drag alone the
+   *  back tyres have nothing left to hold on with, and it spins round. */
   ground: {
-    road: {grip: 1.3, drag: 0.02, thick: 2},
-    grass: {grip: 0.72, drag: 0.07, thick: 64},
-    sand: {grip: 0.55, drag: 0.13, thick: 50},
+    road: {grip: 1.3, drag: 0.02, thick: 2, pull: 1},
+    grass: {grip: 1.3, drag: 0.07, thick: 45, pull: 0.5},
+    sand: {grip: 0.55, drag: 0.13, thick: 50, pull: 1},
   },
   /** The engine: the most it pulls, its power in watts, how fast it can turn
    *  the wheels, how much it holds back with a foot off, and what there is to
