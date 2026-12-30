@@ -2175,6 +2175,76 @@ export const BENCH = {
   camera: {round: 2.3, pitch: -0.2, near: 0.75, lasts: 2.5},
 };
 
+/** The two dogs at Robin Rise: horses/dogs.ts. */
+export const DOGS = {
+  /** Where they start, metres; next to a real one how big; how fast they walk
+   *  and run, metres a second; and how far they go in a stride of each. */
+  all: [
+    {
+      breed: "curly",
+      at: [-302, -2568.5],
+      size: 1.25,
+      walks: 1.1,
+      runs: 5.2,
+      stride: 0.52,
+      bounds: 1.15,
+    },
+    {
+      breed: "yorkie",
+      at: [-289, -2567],
+      size: 1.25,
+      walks: 0.95,
+      runs: 4.6,
+      stride: 0.4,
+      bounds: 0.85,
+    },
+  ] as const,
+  /** They are there for whoever is within `seenFrom` of the yard. */
+  middle: [-293, -2566] as const,
+  seenFrom: 110,
+  /** The yard, the drive and the grass beside it: where they potter off to. */
+  haunts: [
+    [-306, -2571],
+    [-303, -2568.5],
+    [-299, -2567.5],
+    [-305, -2576],
+    [-289.5, -2570.5],
+    [-287.5, -2579],
+    [-289, -2564],
+    [-284, -2560.5],
+    [-279, -2557],
+    [-282, -2552],
+    [-288, -2555],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** How long they stay in one place, seconds; and how often it is a chase. */
+  rests: [2, 7] as const,
+  chases: 0.22,
+  /** Whoever stops this near is run up to, metres, and sat down in front of
+   *  that near; until they are this far off again. */
+  meets: 9,
+  sits: 1.35,
+  leaves: 12,
+  /** Seconds from one bark to the next, sat there. */
+  barks: [5, 14] as const,
+  /** How far they keep from each other and from people, and from the middle of
+   *  a car, metres. */
+  apart: 0.75,
+  car: 1.75,
+  /** The most of a frame that is spent finding a way, milliseconds. */
+  slice: 1.5,
+  /** As CAT.coat. */
+  fur: {cut: 0.45, thick: 9, bare: 45},
+  /** Sat down: how far their middle drops and goes back, as shares of how high
+   *  it is; how far their front is up, radians; and how each leg folds. */
+  sit: {
+    drop: 0.29,
+    back: 0.06,
+    pitch: 0.62,
+    hind: [-0.75, 1.25] as const,
+    fore: [0.62, 0] as const,
+  },
+};
+
 /** Biscuit, the ginger cat at the stables: horses/cat.ts. How he looks is in
  *  models/biscuit.py. */
 export const CAT = {

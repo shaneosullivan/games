@@ -465,6 +465,36 @@ export class Sound {
     }
   }
 
+  /** One of the dogs, once or twice: `size` is 1 for the bigger one. */
+  bark(size: number): void {
+    if (!this.ready) {
+      return;
+    }
+    const p = 330 / size + Math.random() * 40;
+    const bark = (): void => {
+      for (const [times, loud] of [
+        [1, 0.1],
+        [1.52, 0.05],
+        [2.4, 0.025],
+      ]) {
+        this.note(
+          "sawtooth",
+          [
+            [0, p * times],
+            [0.03, p * 1.7 * times],
+            [0.14, p * 0.8 * times],
+          ],
+          loud * 0.6,
+          0.15,
+        );
+      }
+    };
+    bark();
+    if (Math.random() < 0.6) {
+      setTimeout(bark, 210 + Math.random() * 60);
+    }
+  }
+
   /** The cat, very pleased indeed: all the time that it is told how much, from
    *  0 to 1. A tablet cannot sound a note as low as a purr is, so it is a
    *  higher one that is chopped up as fast as that. */

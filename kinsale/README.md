@@ -609,6 +609,13 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   of `lowWalls`, or people indoors would jump at them. A door is pushed by whoever
   walks at it and swings on a spring: `SwingDoors` in `world/stables.ts`.
 
+## The dogs at Robin Rise
+
+`horses/dogs.ts` is what the two of them do, and `horses/dogShape.ts` is them: a
+curly golden one and a Yorkshire terrier, off their owners' photographs. They are
+not models but round lumps run together, with strips of drawn hair laid on, made
+when somebody first comes near. Where they go is `DOGS.haunts`.
+
 ## What would make it better
 
 - **Two shelves too close together** make a cliff, or a row of peaks, as every
