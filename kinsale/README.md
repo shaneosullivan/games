@@ -397,8 +397,8 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   track. On that they sprint: `onTrack` in `world/school.ts`, `PERSON.sprint`.
 - **Down, held from high up, is a dive** (`DIVE`): faster and faster, seen from
   above, on to one knee with a puff of whatever is there. **Down on the ground is
-  one knee, and up from that a launch**, as soon
-  as the up button has lit up (`LAUNCH.charge`). For as long as they stay down **the ground
+  one knee, and up from that a launch**, but only once the ground is seen to
+  ripple, which is when the up button lights up (`LAUNCH.charge`). For as long as they stay down **the ground
   trembles** (`TREMOR`): every lit material ripples near `quake`, in
   `render/air.ts`, and grit or grass jumps about on it, and the bang is bigger.
   **Up, tapped twice, is the same launch** (`LAUNCH.twice`), from the ground or

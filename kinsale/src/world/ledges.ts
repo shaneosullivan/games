@@ -226,11 +226,12 @@ function layOver(tops: ReadonlyArray<number>): void {
           );
   }
   // The broken backs of them would be taken for garden walls, to be jumped.
+  // They stick out a little further than the tops do.
   lowWalls.indoors.push((x, z) => {
     const i = Math.round((x - x0) / cell);
     const j = Math.round((z - z0) / cell);
     return (
-      i >= 0 && j >= 0 && i < width && j < depth && far[j * width + i] <= cell
+      i >= 0 && j >= 0 && i < width && j < depth && far[j * width + i] <= past
     );
   });
   decks.patch({x0, z0, cell, width, depth, heights, made: "rock"});
