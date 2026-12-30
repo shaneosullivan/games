@@ -2178,6 +2178,129 @@ export const BENCH = {
   camera: {round: 2.3, pitch: -0.2, near: 0.75, lasts: 2.5},
 };
 
+/** What there is to do on a horse: the racecourse in the field across the road
+ *  from the stables, and the show jumping in the middle of it. See meeting/. */
+export const MEETING = {
+  colours: {white: 0xf4f2ec, red: 0xd8231f, black: 0x1b222b},
+  /** The rails and everything are drawn from no further off than this. */
+  seenFrom: 520,
+  /** Seconds they are let run on over the line before they are pulled up. */
+  pulls: 1.6,
+  oval: {
+    /** The middle of it, and the way the straights go. */
+    middle: [-565, 2022] as const,
+    along: [0.94, -0.342] as const,
+    /** Half of a straight; across from the middle to the middle of the course;
+     *  and half of how wide that is. Metres. */
+    straight: 52,
+    round: 33,
+    half: 4.6,
+    /** How near to a rail a horse can be. */
+    room: 0.8,
+    post: 0.09,
+    high: 1.05,
+    every: 3.6,
+    /** How big each square of the line is, and the posts at the ends of it. */
+    line: 0.7,
+    winning: {tall: 4, bands: 8},
+  },
+  race: {
+    laps: 2,
+    /** How fast they go at once, metres a second, and how much of the way from
+     *  there to HORSES.fastest they build up to; and how far round they are
+     *  steered in a second, radians. */
+    paces: {ride: 14, builds: 0.2, turns: 1.35},
+    /** Running along a rail, they are turned to go the way it does this
+     *  quickly. */
+    guided: 3.5,
+    /** How far behind the line they start, and where across the course: the
+     *  last is whoever is playing. */
+    gate: {back: 3, lanes: [2.9, 1, -0.9, -2.8]},
+    /** The others: how fast at the most, how quickly they get there and cross
+     *  over; and as RACING.together. */
+    top: 19.4,
+    pull: 4.6,
+    crosses: 1.8,
+    over: 40,
+    eases: 0.34,
+    hurries: 0.15,
+    /** Two of them are no nearer than this, metres. */
+    bump: 1.15,
+    /** How far past the line the others stop. */
+    parks: 45,
+    rivals: [
+      {
+        colour: 0x1f6fe0,
+        coat: {body: 0xa7a5a3, mane: 0xdad7d0, legs: 0x55524f, dapples: true},
+        look: {
+          ...{body: 0, skin: 5, hair: 0, hairColour: 0, eyes: 0, extra: 0},
+          ...{height: 2, top: 2, bottoms: 0, bottomsColour: 9, shoes: 8},
+        },
+        skill: 1,
+        likes: 0.55,
+      },
+      {
+        colour: 0x2faa4a,
+        coat: {body: 0x5f3720, mane: 0x17120f, legs: 0x16110f, mealy: true},
+        look: {
+          ...{body: 1, skin: 0, hair: 7, hairColour: 3, eyes: 2, extra: 2},
+          ...{height: 0, top: 7, bottoms: 2, bottomsColour: 6, shoes: 2},
+        },
+        skill: 0.97,
+        likes: 0.1,
+      },
+      {
+        colour: 0xf4b71c,
+        coat: {body: 0x8f6a44, mane: 0x45281a},
+        look: {
+          ...{body: 0, skin: 3, hair: 2, hairColour: 1, eyes: 0, extra: 3},
+          ...{height: 1, top: 4, bottoms: 1, bottomsColour: 10, shoes: 0},
+        },
+        skill: 0.93,
+        likes: -0.4,
+      },
+    ],
+  },
+  fences: {
+    /** What its times are kept under, so that is never to change. */
+    id: "show-jumping",
+    /** No faster than a canter. */
+    paces: {ride: 8.5, builds: 0, turns: 1.9},
+    /** Seconds for each one that comes down. */
+    costs: 4,
+    /** Where they start and finish, in the racecourse's own metres, and which
+     *  way they face, degrees round from along the straights. */
+    start: [-54, 15, 0] as const,
+    finish: [10, 1, 0] as const,
+    /** The same for each fence, then how high it is, metres, and its colour. */
+    course: [
+      [-30, 16, 0, 0.7, 0xd8231f],
+      [-6, 17, 0, 0.75, 0x1f6fe0],
+      [20, 14, 0, 0.85, 0xf4b71c],
+      [48, -1, -90, 0.8, 0x2faa4a],
+      [24, -17, 180, 0.9, 0x8a3fc4],
+      [0, -18, 180, 0.9, 0xf07a1c],
+      [-26, -15, 180, 0.95, 0x1f6fe0],
+      [-14, 1, 0, 1, 0xd8231f],
+    ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+    /** Half of how wide the poles are, how thick, and the bands on them. */
+    half: 2.1,
+    thick: 0.055,
+    bands: 7,
+    /** This much too low is still over, as a horse tucks its feet up. */
+    spare: 0.3,
+    /** How a pole falls and rolls; and seconds until one is put back up, if
+     *  nobody is doing the course. */
+    falls: 13,
+    rolls: 1.1,
+    mends: 9,
+    flowers: [0xe8468a, 0xf4d23c],
+    /** The arrow over the next: its colours, and how many seconds before they
+     *  are at it is the time to jump. */
+    arrow: {far: 0x2fd05a, now: 0xffc21a, when: [0.16, 0.44] as const},
+  },
+};
+
 /** The two dogs at Robin Rise: horses/dogs.ts. */
 export const DOGS = {
   /** Where they start, metres; next to a real one how big; how fast they walk
