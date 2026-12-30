@@ -42,6 +42,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Experiences: "체험",
   "Go-kart": "고카트",
   "Horse riding": "승마",
+  Rally: "랠리",
   Up: "위로",
   Down: "아래로",
   "All the Chofter games": "Chofter 게임 모두 보기",

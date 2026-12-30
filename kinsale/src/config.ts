@@ -9797,8 +9797,9 @@ const CAR = {
 };
 
 /** The rally cars, and the time trial in them. The sizes are the models':
- *  models/rally.py. They are parked in a row outside the sheds at Robin Rise,
- *  the yellow house by The Mill Wheel, with their noses to the yard. */
+ *  models/rally.py. They are parked in a row at Robin Rise, the yellow house by
+ *  The Mill Wheel, with their tails half a metre from the long shed at the top
+ *  of the yard, so that it is straight on down the drive to the road. */
 export const RALLY = {
   /** Seconds that a hand takes to go down to the gear lever, that it is there,
    *  and to come back up to the wheel. */
@@ -9833,7 +9834,7 @@ export const RALLY = {
        *  bhp, driving the back wheels, and very short. */
       spec: {
         ...CAR,
-        parked: {x: -297.5, z: -2570.5, yaw: 2.986},
+        parked: {x: -296.95, z: -2574.0, yaw: 2.986},
         weight: 960,
         twist: 1150,
         high: 0.4,
@@ -9923,7 +9924,7 @@ export const RALLY = {
        *  which it drives. 165 bhp, as the works had it. */
       spec: {
         ...CAR,
-        parked: {x: -294.4, z: -2570.06, yaw: 2.986},
+        parked: {x: -293.89, z: -2573.29, yaw: 2.986},
         weight: 930,
         twist: 1250,
         high: 0.44,
@@ -10011,7 +10012,7 @@ export const RALLY = {
        *  to 295 bhp by the rules, driving all four. */
       spec: {
         ...CAR,
-        parked: {x: -291.4, z: -2569.6, yaw: 2.986},
+        parked: {x: -290.94, z: -2572.92, yaw: 2.986},
         weight: 1190,
         twist: 1750,
         high: 0.45,
@@ -10707,6 +10708,7 @@ export const MOUNTED = {
 export const EXPERIENCES = [
   {id: "kart", name: "Go-kart"},
   {id: "horse", name: "Horse riding"},
+  {id: "rally", name: "Rally"},
 ] as const;
 
 /** The clothes to pick from once they are up on a horse. */
@@ -10757,6 +10759,14 @@ export const PREVIEW = {
     at: [-0.2, 0.92, 0],
     dust: {from: [0.7, 0.2], each: 16, size: 0.8, colour: 0xcbb98f},
   },
+  /** And which of RALLY.cars. */
+  rally: {
+    speed: 17,
+    which: "delta",
+    from: [4.6, 1.7, 7],
+    at: [-0.5, 0.72, 0],
+    dust: {from: [1.5, 0.8], each: 85, size: 2.3, colour: 0xf0dfbd},
+  },
 } as const;
 
 /** Flying to one of those, and coming down beside it. */
@@ -10764,6 +10774,7 @@ export const BESIDE = {
   /** How far from the middle of it: near enough to get on, and not in it. */
   kart: 1.45,
   horse: 1.45,
+  rally: 1.6,
   /** Which sides are tried, radians round from square on to it. */
   turns: [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2],
   /** They face it a bit to one side, radians, and look this much down, or
