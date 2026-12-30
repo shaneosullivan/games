@@ -8211,6 +8211,14 @@ export const PLACES: ReadonlyArray<{
   {name: "Sandycove", from: [-10, 48, 3270], at: [-70, 2, 3165]},
 ];
 
+/** Going to a place on a horse or in the kart. */
+export const MOUNTED = {
+  /** What there has to be round where they are put: looked at this many metres
+   *  out, so many ways round. The ground may go up or down by no more than
+   *  `step` for each metre out, and nothing may be nearer than `body`. */
+  room: {out: [1.5, 3, 5], round: 12, step: 0.25, body: 0.8},
+};
+
 /** The things there are to do, which have buttons of their own beside the
  *  places: ui/hud.ts. */
 export const EXPERIENCES = [

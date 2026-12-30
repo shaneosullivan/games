@@ -758,6 +758,13 @@ async function build(
     sound.clap(0.3);
   });
   const dressToRide = (): void => {
+    if (flyer.dressing) {
+      // Their own clothes are what is being looked at. What they ride in is for
+      // when they are back on.
+      person.dressFor(null);
+      outfits.show(null, person.wears.body, kit);
+      return;
+    }
     if (flyer.riding && !mounted) {
       kit = "helmet";
       choosing = true;
@@ -955,7 +962,16 @@ async function build(
     open: on => {
       race.stop();
       board.hide(on);
+      // Down to be looked at, and then back on whatever they were on.
+      if (on) {
+        herd.hold();
+        kart.hold();
+      }
       flyer.dress(on);
+      if (!on) {
+        herd.backOn(flyer);
+        kart.backIn(flyer);
+      }
       stick.enabled = !on;
       stick.setVisible(!on);
     },

@@ -82,6 +82,8 @@ export class Kart implements Driven {
   private leaving = false;
   private asleep = false;
   private driver = false;
+  /** Got out of only for a moment. */
+  private held = false;
   /** It has been driven off from where it is parked; for how long nobody has
    *  seen it; seconds until that is looked at again; and for how many it is
    *  to stay, as they are on their way to it. */
@@ -212,10 +214,19 @@ export class Kart implements Driven {
 
   /** Stood where it is kept. */
   private park(): void {
-    const {body, town} = this;
     const {x, z, yaw} = KART.parked;
-    body.y = town.floor(x, z, 1000);
-    Object.assign(body, {x, z, yaw});
+    this.put(x, this.town.floor(x, z, 1000), z, yaw);
+    this.astray = false;
+  }
+
+  goes(x: number, y: number, z: number): boolean {
+    const floor = this.town.floor(x, z, y);
+    return Math.abs(floor - y) < 0.4 && !this.town.wet(x, z, floor);
+  }
+
+  put(x: number, y: number, z: number, yaw: number): void {
+    const {body} = this;
+    Object.assign(body, {x, y, z, yaw});
     this.feel();
     body.put(x, z, yaw);
     for (const w of body.wheels) {
@@ -224,7 +235,6 @@ export class Kart implements Driven {
     Object.assign(this.good, {x, z, yaw});
     Object.assign(this.tried, {x, z, on: 0, back: 0});
     this.trail.length = 0;
-    this.astray = false;
   }
 
   /** Back to where it is kept, once nobody would see it go or see it come. */
@@ -259,6 +269,25 @@ export class Kart implements Driven {
       this.offered = this.leaving = this.asleep = false;
       this.astray = true;
       fly.drive(this);
+    }
+  }
+
+  /** They are about to be out of it, but only for a moment: it is not to go
+   *  back to where it is kept. */
+  hold(): void {
+    this.held = this.driver && !this.leaving;
+    if (this.held) {
+      this.waitFor(Infinity);
+    }
+  }
+
+  /** In again, wherever it has rolled to. */
+  backIn(fly: FlyCamera): void {
+    if (this.held) {
+      this.held = false;
+      this.waitFor(0);
+      this.offered = true;
+      this.getIn(fly);
     }
   }
 

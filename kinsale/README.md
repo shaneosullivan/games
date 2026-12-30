@@ -325,7 +325,11 @@ There is somebody in front of the camera, and it is them you steer. They walk
 and run on the ground, on roofs and on the piers, swim in the harbour, and fly
 once the up button has lifted them off, until the down button brings them back.
 The settings button at the top right turns them round to be looked at while you
-choose their features; what was chosen is kept on the device.
+choose their features; what was chosen is kept on the device. On a horse or in
+the kart they get down for it, and are put back on when it is shut: `hold` in
+`horses/herd.ts` and `kart/kart.ts` keeps it waiting for them.
+Picking a place takes the horse or the kart there too (`visit`), down on the
+ground whether or not they can fly: that is theirs to choose again once off it.
 
 - **There need not be anybody**: the settings have a body of "None", for only
   looking round. `Person.bare` then makes, moves and draws nothing of them, and

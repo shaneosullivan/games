@@ -14,6 +14,7 @@ import {
   HORSES,
   KART,
   LAUNCH,
+  MOUNTED,
   PERSON,
   ROAD_GRAPH,
   SKID,
@@ -121,6 +122,10 @@ export interface Footing {
 
 /** Something with a wheel and pedals, that somebody is sat in. */
 export interface Driven {
+  /** Moves it there at once, standing still. */
+  put(x: number, y: number, z: number, yaw: number): void;
+  /** Whether it could be driven over there at all. */
+  goes(x: number, y: number, z: number): boolean;
   readonly at: THREE.Vector3;
   readonly velocity: THREE.Vector3;
   readonly yaw: number;
@@ -1697,29 +1702,35 @@ export class FlyCamera {
   }
 
   /** To look at a place from somewhere: from the air, or from the ground on
-   *  that side of it if they cannot fly. */
+   *  that side of it if they cannot fly. A horse or the kart cannot either,
+   *  whatever was chosen for them: whichever they are on goes there too. */
   visit(
     from: readonly [number, number, number],
     at: readonly [number, number, number],
   ): void {
-    const spot = this.gravity ? this.footNear(from, at) : null;
+    const {riding, driven} = this;
+    const up = riding || driven !== null;
+    const spot =
+      (up && this.footNear(from, at, true)) ||
+      (up || this.gravity ? this.footNear(from, at) : null);
     if (spot) {
-      this.standAt(
-        spot.x,
-        spot.z,
-        Math.atan2(spot.x - at[0], spot.z - at[2]),
-        spot.y,
-      );
+      const yaw = Math.atan2(spot.x - at[0], spot.z - at[2]);
+      driven?.put(spot.x, spot.y, spot.z, yaw);
+      this.standAt(spot.x, spot.z, yaw, spot.y);
+      this.riding = riding;
+      this.driven = driven;
       return;
     }
     this.lookFrom(...from, ...at);
   }
 
   /** The nearest dry ground to a place, or bridge, on one side of it, with nothing right
-   *  in front of whoever stands there or right behind them. */
+   *  in front of whoever stands there or right behind them; or on every side,
+   *  with somewhere `wide` to go for whatever they are on. */
   private footNear(
     from: readonly [number, number, number],
     at: readonly [number, number, number],
+    wide = false,
   ): Spot | null {
     const {probe} = this;
     const facing = Math.atan2(from[2] - at[2], from[0] - at[0]);
@@ -1739,12 +1750,39 @@ export class FlyCamera {
           probe.set(x + cos * d, spot.y + FLY.eyeHeight, z + sin * d);
           return this.solids.free(probe, BUMP.closest);
         });
-        if (open) {
+        if (open && (!wide || this.roomy(spot))) {
           return spot;
         }
       }
     }
     return null;
+  }
+
+  /** Whether a horse or the kart could set off from there whichever way it
+   *  liked: nothing but level, dry ground for a little way all round. */
+  private roomy({x, y, z}: Spot): boolean {
+    const {probe} = this;
+    const {out, round, step, body} = MOUNTED.room;
+    for (const far of out) {
+      for (let k = 0; k < round; k++) {
+        const a = (k / round) * Math.PI * 2;
+        const px = x + Math.sin(a) * far;
+        const pz = z + Math.cos(a) * far;
+        const floor = this.under(px, pz, y + FLY.eyeHeight);
+        probe.set(px, floor + body, pz);
+        if (
+          floor < 0.5 ||
+          Math.abs(floor - y) > step * far ||
+          !this.solids.free(probe, body) ||
+          lowWalls.crossed(x, z, px, pz, y + 0.4, this.found) ||
+          stems.near(px, pz, body) ||
+          this.driven?.goes(px, floor, pz) === false
+        ) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   /** Puts the camera behind them, or as far behind as there is room for. */
