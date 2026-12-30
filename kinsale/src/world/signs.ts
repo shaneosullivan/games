@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {leant} from "./plaques";
 import {MeshBuilder, sendPicture} from "../render/builder";
 import {dress} from "../render/lit";
 import {SignSpot} from "./buildings";
@@ -124,6 +125,8 @@ export function placard(
   pixels: readonly [number, number],
   draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
   look: THREE.MeshStandardMaterialParameters = {roughness: 0.6},
+  /** How far it leans back from upright, radians. */
+  back = 0,
 ): THREE.Mesh {
   const canvas = document.createElement("canvas");
   const [w, h] = pixels;
@@ -142,18 +145,19 @@ export function placard(
   const b = new MeshBuilder({cell: Infinity});
   // To the right of somebody reading it.
   const right = {x: out.z, z: -out.x};
+  const face = leant(out, back);
   const corner = (s: number, t: number): THREE.Vector3 =>
     new THREE.Vector3(
       middle.x + right.x * s * (wide / 2),
-      middle.y + t * (tall / 2),
+      middle.y,
       middle.z + right.z * s * (wide / 2),
-    );
+    ).addScaledVector(face.up, t * (tall / 2));
   b.quad(
     corner(-1, -1),
     corner(1, -1),
     corner(1, 1),
     corner(-1, 1),
-    {x: out.x, y: 0, z: out.z},
+    face.out,
     new THREE.Color(1, 1, 1),
     [0.002, 0.002],
     [0.998, 0.002],

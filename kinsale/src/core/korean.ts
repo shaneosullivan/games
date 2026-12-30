@@ -106,6 +106,16 @@ export const KOREAN: Readonly<Record<string, string>> = {
     "캐슬린은 2011년 3월에 세상을 떠났어요. 이제 이곳에는 캐슬린을 위한 명판도 있어서, 정원은 소방관들과 함께 캐슬린도 기억해요.",
   "This is a short version of an article by Christine Murphy for the 9/11 Memorial & Museum.":
     "이 글은 크리스틴 머피가 9/11 추모 박물관에 쓴 글을 짧게 줄인 것이에요.",
+  "Steel from the Twin Towers": "쌍둥이 빌딩의 강철",
+  "The plaque at the foot of the sculpture. It says who gave the steel, who unveiled it and who made it":
+    "조각상 아래의 안내판. 강철을 기증한 사람들과 제막한 사람, 만든 사람들이 적혀 있어요",
+  "The rusty piece on top of this stone is real steel from the World Trade Center in New York.":
+    "이 돌 위에 있는 녹슨 조각은 뉴욕 세계무역센터의 진짜 강철이에요.",
+  "Kathleen Murphy": "캐슬린 머피",
+  "A blue stone with gold letters and a picture of Kathleen Murphy, who made this garden":
+    "금색 글씨와 이 정원을 만든 캐슬린 머피의 사진이 있는 파란 돌",
+  "Kathleen made this garden, and this stone is here to remember her along with the firefighters.":
+    "캐슬린이 이 정원을 만들었어요. 이 돌은 소방관들과 함께 캐슬린을 기억하기 위한 것이에요.",
   "Read the whole article": "전체 글 읽기",
   "Let young imaginations fly": "아이들의 상상력에 날개를",
   "The home dashboard for your entire family":

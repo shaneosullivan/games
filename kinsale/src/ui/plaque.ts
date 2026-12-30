@@ -1,3 +1,5 @@
+import kathleenUrl from "../assets/plaque-kathleen.webp";
+import steelUrl from "../assets/plaque-steel.webp";
 import {t} from "../core/words";
 import type {Reading} from "../world/plaques";
 import {buildDialog} from "./dialog";
@@ -7,13 +9,17 @@ import {buildDialog} from "./dialog";
 
 interface Post {
   title: string;
-  /** On somebody else's site: theirs, and so it is shown from there. */
+  /** One of somebody else's is shown from their own site. */
   picture: string;
+  /** Its width over its height. */
+  shape: number;
+  /** Whether it is there to be read, and so is never made smaller to fit. */
+  read?: boolean;
   seen: string;
-  credit: string;
+  credit?: string;
   words: ReadonlyArray<string>;
-  from: string;
-  link: string;
+  /** Where the words are from, and all of them there. */
+  from?: {says: string; link: string};
 }
 
 const POSTS: Readonly<Record<Reading, Post>> = {
@@ -21,6 +27,7 @@ const POSTS: Readonly<Record<Reading, Post>> = {
     title: "The Garden of Remembrance",
     picture:
       "https://911memorial.org/sites/default/files/blog/images/embed_photo_1.jpg",
+    shape: 600 / 663,
     seen: "The black plaque on the red gate of the garden",
     credit: "Picture: 9/11 Memorial & Museum",
     // Our own words. The article is theirs, and is a tap away.
@@ -30,8 +37,30 @@ const POSTS: Readonly<Record<Reading, Post>> = {
       "There is a tree here for every one of them, with a name beside it and a small American flag. Up at the top is a stone with the firefighters' badge on it, and their number: 343.",
       "Kathleen died in March 2011. She has a plaque here now as well, and the garden remembers her along with them.",
     ],
-    from: "This is a short version of an article by Christine Murphy for the 9/11 Memorial & Museum.",
-    link: "https://911memorial.org/connect/blog/irish-memorial-honors-firefighters-lost-911",
+    from: {
+      says: "This is a short version of an article by Christine Murphy for the 9/11 Memorial & Museum.",
+      link: "https://911memorial.org/connect/blog/irish-memorial-honors-firefighters-lost-911",
+    },
+  },
+  steel: {
+    title: "Steel from the Twin Towers",
+    picture: steelUrl,
+    shape: 1179 / 1232,
+    read: true,
+    seen: "The plaque at the foot of the sculpture. It says who gave the steel, who unveiled it and who made it",
+    words: [
+      "The rusty piece on top of this stone is real steel from the World Trade Center in New York.",
+    ],
+  },
+  kathleen: {
+    title: "Kathleen Murphy",
+    picture: kathleenUrl,
+    shape: 684 / 724,
+    read: true,
+    seen: "A blue stone with gold letters and a picture of Kathleen Murphy, who made this garden",
+    words: [
+      "Kathleen made this garden, and this stone is here to remember her along with the firefighters.",
+    ],
   },
 };
 
@@ -43,9 +72,10 @@ const CSS = `
 .k-thanking > div.k-paper { width: min(600px, 100%); }
 .k-post figure { margin: 0 0 16px; }
 /* The room it will need, so that the words do not jump when it comes. */
-.k-post img { display: block; width: 100%; aspect-ratio: 600 / 663;
+.k-post img { display: block; width: 100%;
   max-height: 62vh; object-fit: contain; border-radius: 16px;
   background: #e4e9ee; }
+.k-post img.read { max-height: none; }
 .k-post figcaption, .k-post small { display: block; font-size: 14px;
   line-height: 1.4; color: #4c6074; }
 .k-post figcaption { margin-top: 6px; }
@@ -70,6 +100,15 @@ export function buildPlaque(host: HTMLElement): (what: Reading) => void {
     line.textContent = t(words);
     return line;
   };
+  const whole = (href: string): HTMLElement => {
+    const link = document.createElement("a");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.draggable = false;
+    link.textContent = t("Read the whole article");
+    return link;
+  };
   return what => {
     const post = POSTS[what];
     title(t(post.title));
@@ -79,22 +118,19 @@ export function buildPlaque(host: HTMLElement): (what: Reading) => void {
     img.draggable = false;
     // With no way out to the internet there are still the words.
     img.addEventListener("error", () => figure.remove());
+    img.style.aspectRatio = `${post.shape}`;
+    img.classList.toggle("read", post.read === true);
     img.src = post.picture;
-    const credit = document.createElement("figcaption");
-    credit.textContent = t(post.credit);
-    figure.append(img, credit);
-    const link = document.createElement("a");
-    link.href = post.link;
-    link.target = "_blank";
-    link.rel = "noopener";
-    link.draggable = false;
-    link.textContent = t("Read the whole article");
-    body.replaceChildren(
-      figure,
-      ...post.words.map(words => say("p", words)),
-      say("small", post.from),
-      link,
-    );
+    figure.append(img);
+    if (post.credit) {
+      const credit = document.createElement("figcaption");
+      credit.textContent = t(post.credit);
+      figure.append(credit);
+    }
+    body.replaceChildren(figure, ...post.words.map(words => say("p", words)));
+    if (post.from) {
+      body.append(say("small", post.from.says), whole(post.from.link));
+    }
     show(true);
   };
 }
