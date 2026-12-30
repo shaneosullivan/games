@@ -84,6 +84,7 @@ import {Previews} from "./ui/previews";
 import {MiniMap} from "./ui/miniMap";
 import {Readout, keepDev, keptDev} from "./ui/readout";
 import {buildCarSounds} from "./ui/carSounds";
+import {buildDriving} from "./ui/driving";
 import {buildKarting} from "./ui/karting";
 import {buildNoteCards} from "./ui/noteCards";
 import {CoDriver} from "./core/coDriver";
@@ -1285,6 +1286,7 @@ async function build(
     className: "ui-interactive k-sound",
   });
   app.appendChild(soundButton.root);
+  const showDriving = buildDriving(app);
   const carSounds = buildCarSounds(
     app,
     what => sound.hears(what),
@@ -1470,6 +1472,7 @@ async function build(
     meeting.update(camera.position, dt);
     rides.tick(meeting);
     contests.tick(karting);
+    showDriving(flyer.driven !== null && !garage.now.bike);
     carSounds.tick(
       flyer.driven !== null && garage.now.car !== null && !contests.reading,
     );

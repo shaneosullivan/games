@@ -5,9 +5,8 @@ import {t} from "../core/words";
 // one for the co-driver's voice, each to be had without the other.
 
 const CSS = `
-.k-car-sounds { position: absolute; display: flex; gap: 8px;
-  right: max(12px, env(safe-area-inset-right));
-  top: calc(max(12px, env(safe-area-inset-top)) + 62px); }
+/* Where it goes is in ui/driving.ts, but for against the clock. */
+.k-car-sounds { position: absolute; display: flex; gap: 8px; }
 .k-car-sounds[hidden], .k-dressing .k-car-sounds,
 .k-choosing ~ .k-car-sounds { display: none; }
 .k-car-sounds button { width: 52px; height: 52px; padding: 0; border: 0;
@@ -31,10 +30,6 @@ const CSS = `
   .k-racing:has(.k-car-sounds:not([hidden])) .k-top { padding-left: 98px;
     gap: 8px; }
   .k-racing:has(.k-car-sounds:not([hidden])) .k-lap { font-size: 32px; }
-}
-/* The thanks are there already on the smallest: these go under them. */
-@media (max-width: 370px) {
-  .k-car-sounds { top: calc(max(12px, env(safe-area-inset-top)) + 124px); }
 }
 `;
 

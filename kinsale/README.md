@@ -206,6 +206,7 @@ src/
   play/race.ts       a lap of the school's track, against the clock
   core/sound.ts      every sound, made as it is wanted; none is recorded
   ui/carSounds.ts    in a rally car: the engine and the co-driver, on or off
+  ui/driving.ts      what is put away in the kart or a car, and what goes where
   ui/hud.ts          things to do and places to go, up and down, the map credit
   ui/previews.ts     the kart and the horse going along on their buttons
   ui/dressing.ts     the settings button, and the panel for choosing their looks
