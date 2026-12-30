@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {BIKES, EXPERIENCES, HORSES, KART, PREVIEW, RALLY} from "../config";
+import {balloonModel} from "../balloon/balloon";
 import {shadowPicture} from "../horses/herd";
 import {Horse} from "../horses/horse";
 import {partsOf} from "../kart/kart";
@@ -330,6 +331,28 @@ function horseScene(): Scene {
   );
 }
 
+/** One of the balloons, just off the ground. */
+function balloonScene(): Scene {
+  const look = PREVIEW.balloon;
+  // With its burner lit, as everything on a copy is there to be seen.
+  const model = copyOf(balloonModel(look.which).group);
+  const holder = new THREE.Group();
+  holder.add(model);
+  holder.scale.setScalar(look.share);
+  return new Scene(
+    "field",
+    look.speed,
+    look.dust,
+    look,
+    [1.9, 1.9],
+    holder,
+    (_, time) => {
+      holder.position.y = look.up + 0.09 * Math.sin(time * 1.1);
+      holder.rotation.z = 0.03 * Math.sin(time * 0.8);
+    },
+  );
+}
+
 /** What there is behind one of the buttons, whatever it is of. */
 type Card = Pick<Scene, "scene" | "camera" | "target" | "step">;
 
@@ -458,6 +481,7 @@ export class Previews {
     this.sheet.frustumCulled = false;
     this.add("horse", horseScene());
     this.add("pint", pintScene());
+    this.add("balloon", balloonScene());
   }
 
   /** Once it is known what the kart looks like. Its button comes with it. */

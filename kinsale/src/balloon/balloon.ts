@@ -1,0 +1,470 @@
+import * as THREE from "three";
+import {BALLOON} from "../config";
+import type {BalloonSpec} from "../config";
+import {MeshBuilder} from "../render/builder";
+import {dress} from "../render/lit";
+import {pipe} from "../world/steps";
+import {paintBalloon} from "./looks";
+
+// A hot air balloon: what it looks like, and how it goes. It goes up while the
+// burner is lit, and the wind takes it whichever way it is asked to. It is
+// slow to start and slow to stop, and keeps itself over the roofs.
+
+const {lerp, clamp, smoothstep} = THREE.MathUtils;
+
+/** What it has under it, and how far it can go. */
+export interface Sky {
+  /** The top of whatever is there: roofs, trees, piers, the ground or the
+   *  sea. */
+  top(x: number, z: number): number;
+  bounds: {x0: number; x1: number; z0: number; z1: number};
+}
+
+/** Half as wide as it is at each height, from the mouth to the crown. */
+const PROFILE = new THREE.CatmullRomCurve3(
+  BALLOON.shape.profile.map(([r, y]) => new THREE.Vector3(r, y, 0)),
+);
+
+/** The cloth, bulging a little between its seams. */
+function cloth(): THREE.BufferGeometry {
+  const {gores} = BALLOON.shape;
+  const [round, up] = [gores * 4, 36];
+  const at: Array<number> = [];
+  const uv: Array<number> = [];
+  const faces: Array<number> = [];
+  for (let j = 0; j <= up; j++) {
+    const {x: r, y} = PROFILE.getPointAt(j / up);
+    for (let i = 0; i <= round; i++) {
+      const a = (i / round) * Math.PI * 2;
+      const bulge =
+        1 + BALLOON.shape.bulge * Math.abs(Math.sin((a * gores) / 2));
+      // The middle of the picture is at the front, which is south, and it goes
+      // to the right for somebody who is looking at it.
+      at.push(-Math.sin(a) * r * bulge, y, -Math.cos(a) * r * bulge);
+      uv.push(i / round, j / up);
+      if (i < round && j < up) {
+        const k = j * (round + 1) + i;
+        faces.push(k, k + 1, k + round + 1);
+        faces.push(k + 1, k + round + 2, k + round + 1);
+      }
+    }
+  }
+  const made = new THREE.BufferGeometry();
+  made.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  made.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  made.setIndex(faces);
+  made.computeVertexNormals();
+  return made;
+}
+
+/** The basket and all that is over it, up to the mouth. */
+function basket(): THREE.BufferGeometry {
+  const {half, tall, floor} = BALLOON.basket;
+  const b = new MeshBuilder({cell: Infinity});
+  const [wicker, dark, pad, steel, rope] = [
+    0x8f5f2c, 0x5f3d1c, 0x5a2415, 0x9aa2a8, 0xe9dfc6,
+  ].map(c => new THREE.Color(c));
+  b.box(0, 0, 0, 1, 0, half * 2, half * 2, floor, dark);
+  const rows = 9;
+  const each = (tall - floor) / rows;
+  for (const [x, z] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    // Something behind the weave, or the light comes in between the rows.
+    const back = half - 0.03;
+    b.box(x * back, floor, z * back, z, x, half * 2, 0.052, tall - floor, dark);
+    // Woven: every other row stands out.
+    for (let k = 0; k < rows; k++) {
+      const out = half - 0.04 + (k % 2) * 0.018;
+      b.box(
+        x * out,
+        floor + k * each,
+        z * out,
+        z,
+        x,
+        half * 2,
+        0.07,
+        each,
+        k % 2 ? wicker : wicker.clone().multiplyScalar(0.84),
+      );
+    }
+    b.box(x * half, tall, z * half, z, x, half * 2 + 0.12, 0.13, 0.09, pad);
+  }
+  const v = (x: number, y: number, z: number): THREE.Vector3 =>
+    new THREE.Vector3(x, y, z);
+  const {burner} = BALLOON;
+  const mouth = PROFILE.getPointAt(0);
+  for (const s of [-1, 1]) {
+    for (const t of [-1, 1]) {
+      const post = v(s * half * 0.93, tall, t * half * 0.93);
+      const top = v(s * 0.36, burner - 0.1, t * 0.36);
+      pipe(b, post, top, 0.028, pad);
+      b.box(s * half, 0, t * half, 1, 0, 0.12, 0.12, tall + 0.02, dark);
+      const r = mouth.x * Math.SQRT1_2;
+      pipe(b, top, v(s * r, mouth.y + 0.05, t * r), 0.014, rope);
+      pipe(b, top, v(s * mouth.x, mouth.y + 0.05, 0), 0.01, rope);
+      pipe(b, top, v(0, mouth.y + 0.05, t * mouth.x), 0.01, rope);
+    }
+    pipe(
+      b,
+      v(-0.36, burner - 0.1, s * 0.36),
+      v(0.36, burner - 0.1, s * 0.36),
+      0.03,
+      steel,
+    );
+    pipe(
+      b,
+      v(s * 0.36, burner - 0.1, -0.36),
+      v(s * 0.36, burner - 0.1, 0.36),
+      0.03,
+      steel,
+    );
+    pipe(
+      b,
+      v(s * 0.15, burner - 0.16, 0),
+      v(s * 0.15, burner + 0.2, 0),
+      0.1,
+      steel,
+    );
+  }
+  pipe(b, v(-0.36, burner - 0.1, 0), v(0.36, burner - 0.1, 0), 0.03, steel);
+  // Bags of sand over the side.
+  for (const [x, z] of [
+    [-0.45, 1],
+    [0.45, 1],
+    [-0.45, -1],
+    [0.45, -1],
+  ]) {
+    b.box(x, 0.42, z * (half + 0.09), 1, 0, 0.24, 0.16, 0.34, rope);
+  }
+  return b.geometry();
+}
+
+let shapes: {
+  cloth: THREE.BufferGeometry;
+  basket: THREE.BufferGeometry;
+} | null = null;
+
+export interface BalloonModel {
+  group: THREE.Group;
+  /** What sways: all that is over the basket. */
+  over: THREE.Object3D;
+  envelope: THREE.MeshStandardMaterial;
+  flame: THREE.Object3D;
+}
+
+/** One of them, with its basket on the ground at the middle of things. */
+export function balloonModel(look: BalloonSpec["look"]): BalloonModel {
+  shapes ??= {cloth: cloth(), basket: basket()};
+  const map = paintBalloon(look);
+  const envelope = dress(
+    new THREE.MeshStandardMaterial({
+      map,
+      emissive: 0xffffff,
+      emissiveMap: map,
+      emissiveIntensity: BALLOON.glow[0],
+      roughness: 0.75,
+      side: THREE.DoubleSide,
+    }),
+  );
+  const group = new THREE.Group();
+  const over = new THREE.Group();
+  over.add(new THREE.Mesh(shapes.cloth, envelope));
+  const car = new THREE.Mesh(
+    shapes.basket,
+    dress(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.9})),
+  );
+  car.receiveShadow = true;
+  const flame = new THREE.Group();
+  for (const [r, tall, colour, opacity] of [
+    [0.24, 1.9, 0xff7a1a, 0.5],
+    [0.15, 1.35, 0xffc23a, 0.75],
+    [0.08, 0.8, 0xcfe6ff, 0.95],
+  ]) {
+    const tongue = new THREE.Mesh(
+      new THREE.ConeGeometry(r, tall, 12, 1, true).translate(0, tall / 2, 0),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(colour).multiplyScalar(2),
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
+    );
+    flame.add(tongue);
+  }
+  flame.position.y = BALLOON.burner + 0.18;
+  flame.visible = false;
+  if (look === "biscuit") {
+    over.add(...ears());
+  }
+  group.add(over, car, flame);
+  return {group, over, envelope, flame};
+}
+
+/** A cat has to have them. */
+function ears(): Array<THREE.Mesh> {
+  const made: Array<THREE.Mesh> = [];
+  const {at, r, tall, tilt} = BALLOON.ears;
+  for (const s of [-1, 1]) {
+    for (const [size, out, colour] of [
+      [1, 0, 0xf0953c],
+      [0.66, 0.42, 0xf2a7a4],
+    ]) {
+      const ear = new THREE.Mesh(
+        new THREE.ConeGeometry(r * size, tall * size, 20).scale(1, 1, 0.5),
+        dress(new THREE.MeshStandardMaterial({color: colour, roughness: 0.75})),
+      );
+      ear.position.set(s * at[0], at[1], at[2] + out);
+      ear.rotation.z = -s * tilt;
+      made.push(ear);
+    }
+  }
+  return made;
+}
+
+/** The shade under it, which lies on the ground however that slopes. */
+class Shade {
+  readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private x = NaN;
+  private z = NaN;
+
+  constructor() {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const g = canvas.getContext("2d")!;
+    const fade = g.createRadialGradient(32, 32, 12, 32, 32, 31);
+    fade.addColorStop(0, "rgba(0,0,0,0.5)");
+    fade.addColorStop(0.7, "rgba(0,0,0,0.36)");
+    fade.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 64, 64);
+    const {across, parts} = BALLOON.shade;
+    this.mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(across, across, parts, parts).rotateX(
+        -Math.PI / 2,
+      ),
+      new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(canvas),
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+  }
+
+  update(x: number, y: number, z: number, land: Sky["top"]): void {
+    const {mesh} = this;
+    const above = y - land(x, z);
+    const dark = 1 - smoothstep(above, 20, BALLOON.shade.gone);
+    mesh.visible = dark > 0;
+    mesh.material.opacity = dark;
+    if (!mesh.visible || Math.hypot(x - this.x, z - this.z) < 0.05) {
+      return;
+    }
+    this.x = x;
+    this.z = z;
+    mesh.position.set(x, 0, z);
+    const at = mesh.geometry.getAttribute("position");
+    for (let k = 0; k < at.count; k++) {
+      at.setY(k, land(x + at.getX(k), z + at.getZ(k)) + 0.05);
+    }
+    at.needsUpdate = true;
+  }
+}
+
+export class Balloon {
+  readonly group = new THREE.Group();
+  /** The bottom of the basket. */
+  readonly at = new THREE.Vector3();
+  readonly velocity = new THREE.Vector3();
+  /** From 0 to 1, for how it looks and sounds. */
+  burning = 0;
+  /** Somewhere it is going by itself. */
+  goal: {x: number; z: number} | null = null;
+  /** How far over the ground it is. */
+  above = 0;
+  /** It is not where it is kept; and for how long nobody has seen it. */
+  astray = false;
+  unseen = 0;
+  private readonly model: BalloonModel;
+  private readonly shade = new Shade();
+  private readonly lean = new THREE.Vector2();
+  private time = Math.random() * 60;
+  /** Seconds until it lets off its burner for a moment, stood in the field. */
+  private puff = 3 + Math.random() * 12;
+
+  constructor(
+    readonly spec: BalloonSpec,
+    private readonly sky: Sky,
+    private readonly land: Sky["top"],
+  ) {
+    this.model = balloonModel(spec.look);
+    this.group.add(this.model.group, this.shade.mesh);
+    // The front of it is to whoever has come to pick one.
+    const [x, z] = BALLOON.stand.at;
+    this.model.group.rotation.y = Math.atan2(x - spec.at[0], z - spec.at[1]);
+    this.goHome();
+  }
+
+  goHome(): void {
+    const [x, z] = this.spec.at;
+    this.put(x, this.lowest(x, z), z);
+    this.astray = false;
+    this.unseen = 0;
+  }
+
+  put(x: number, y: number, z: number): void {
+    this.at.set(x, Math.max(y, this.lowest(x, z)), z);
+    this.velocity.set(0, 0, 0);
+    this.goal = null;
+  }
+
+  /** As low as it can be there, with the basket on something and the balloon
+   *  clear of whatever is beside that. */
+  private lowest(x: number, z: number): number {
+    const {top} = this.sky;
+    const {wide, under} = BALLOON.clear;
+    let y = top(x, z);
+    for (let k = 0; k < 8; k++) {
+      const [c, s] = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
+      y = Math.max(
+        y,
+        top(x + c * 0.9, z + s * 0.9),
+        top(x + c * wide, z + s * wide) - under,
+      );
+    }
+    return y;
+  }
+
+  /** One frame. `x` and `z` are the way it is asked to go, up to 1 long, and
+   *  `lift` is up or down; `held` is whether there is anybody in it. */
+  go(x: number, z: number, lift: number, held: boolean, dt: number): void {
+    const {at, velocity, goal} = this;
+    const {speed, rise, drift, bank, cruise, trip} = BALLOON;
+    const low = this.lowest(at.x, at.z);
+    const above = (this.above = at.y - low);
+    if (!held) {
+      this.goal = null;
+      lift = above > 0.02 ? -0.5 : 0;
+    } else if (goal && (Math.hypot(x, z) > 0.2 || lift !== 0)) {
+      this.goal = null;
+    }
+    let most = Math.min(speed.most, speed.least + above * speed.each);
+    let over: number = cruise;
+    if (this.goal) {
+      // Up first, across, and then down again to have a look.
+      const [dx, dz] = [this.goal.x - at.x, this.goal.z - at.z];
+      const far = Math.hypot(dx, dz);
+      over = far > trip.down ? trip.high : trip.end;
+      const up = smoothstep(above, 4, trip.high * 0.6);
+      most = Math.min(lerp(4, trip.speed, up), far * trip.slows + 0.5);
+      x = dx / Math.max(far, 0.01);
+      z = dz / Math.max(far, 0.01);
+      lift = clamp((over - above) / 8, -1, 1);
+      if (far < 3) {
+        this.goal = null;
+      }
+    } else if (Math.hypot(x, z) > 0.2 && above < cruise && lift >= 0) {
+      // Dragged along the ground it would tip them all out.
+      lift = Math.max(lift, 0.6);
+    }
+    const quick = 1 + Math.min(above, 200) * rise.each;
+    let climb = lift * (lift > 0 ? rise.up : rise.down) * quick;
+    // Softly down on to whatever it is.
+    climb = Math.max(climb, -0.5 - above * 0.7);
+    if (at.y > BALLOON.highest) {
+      climb = Math.min(climb, 0);
+    }
+    if (above < 0.05 && lift <= 0) {
+      x = z = 0;
+      velocity.x *= Math.exp(-6 * dt);
+      velocity.z *= Math.exp(-6 * dt);
+    }
+    const k = 1 - Math.exp(-drift * dt);
+    const [ax, az] = [velocity.x, velocity.z];
+    velocity.x += (x * most - velocity.x) * k;
+    velocity.z += (z * most - velocity.z) * k;
+    velocity.y += (climb - velocity.y) * (1 - Math.exp(-rise.ease * dt));
+    // What it would be over in a moment: up over it, or wait here until it is.
+    const fast = Math.hypot(velocity.x, velocity.z);
+    if (fast > 0.3) {
+      const ahead = 1.2 + 4 / fast;
+      const next = this.lowest(
+        at.x + velocity.x * ahead,
+        at.z + velocity.z * ahead,
+      );
+      if (next + 0.8 > at.y) {
+        velocity.y = Math.max(velocity.y, rise.over);
+        const hold = Math.exp(-3 * dt);
+        velocity.x *= hold;
+        velocity.z *= hold;
+      }
+    }
+    const {bounds} = this.sky;
+    const nx = clamp(at.x + velocity.x * dt, bounds.x0 + 8, bounds.x1 - 8);
+    const nz = clamp(at.z + velocity.z * dt, bounds.z0 + 8, bounds.z1 - 8);
+    // A step up that it is not over yet is not gone into.
+    if (this.lowest(nx, nz) < at.y + 0.6) {
+      at.x = nx;
+      at.z = nz;
+    } else {
+      velocity.x = velocity.z = 0;
+      velocity.y = Math.max(velocity.y, rise.over);
+    }
+    at.y += velocity.y * dt;
+    const floor = this.lowest(at.x, at.z);
+    if (at.y < floor) {
+      at.y = floor;
+      velocity.y = Math.max(0, velocity.y);
+    }
+    if (dt > 0) {
+      const ease = 1 - Math.exp(-2 * dt);
+      const lean = this.lean;
+      const [gx, gz] = [(velocity.x - ax) / dt, (velocity.z - az) / dt];
+      lean.x += (clamp(gx * bank, -0.12, 0.12) - lean.x) * ease;
+      lean.y += (clamp(gz * bank, -0.12, 0.12) - lean.y) * ease;
+    }
+    this.burn(held, lift, dt);
+    this.show();
+  }
+
+  private burn(held: boolean, lift: number, dt: number): void {
+    this.time += dt;
+    let to = held && lift > 0 ? 1 : 0;
+    if (!held && !this.astray) {
+      this.puff -= dt;
+      to = this.puff < 0 ? 0.8 : 0;
+      if (this.puff < -1.1) {
+        this.puff = 9 + Math.random() * 16;
+      }
+    }
+    this.burning += (to - this.burning) * (1 - Math.exp(-9 * dt));
+  }
+
+  private show(): void {
+    const {at, lean, time, burning, model} = this;
+    const {group, over, envelope, flame} = model;
+    group.position.copy(at);
+    // The top is always a little behind, and it is never quite still.
+    over.rotation.set(
+      -lean.y + Math.sin(time * 0.7) * 0.008,
+      0,
+      lean.x + Math.sin(time * 0.53 + 2) * 0.01,
+    );
+    envelope.emissiveIntensity = lerp(...BALLOON.glow, burning);
+    flame.visible = burning > 0.03;
+    const flicker =
+      0.85 + 0.15 * Math.sin(time * 47) * Math.sin(time * 31 + 1.3);
+    flame.scale.set(burning, burning * flicker, burning);
+    this.shade.update(at.x, at.y, at.z, this.land);
+  }
+}

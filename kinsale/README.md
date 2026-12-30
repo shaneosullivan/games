@@ -520,6 +520,12 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
 - **Whoever stops by a bench or a chair sits down on it** (`BENCH`), until they
   move. One made by `bench()` or `foldingChair()` is a seat already; anything else to sit on has to be
   put in `seats` (`world/seats.ts`).
+- **Four hot air balloons stand in a field to the north-west** (`BALLOON`,
+  `balloon/`): walk up to one to get in. The stick is the wind, up is the burner
+  and down lets it sink. It goes up over roofs by itself (`lowest()`), so nobody
+  can hit anything. A tap on the map takes it there, the settings and the
+  shortcuts leave them in it, and one that was left comes down and is back in
+  the field once it is out of sight. A new one is a picture in `looks.ts`.
 - **A sign that can be tapped glows round its edge** for whoever is near
   (`BECKONS`, `world/plaques.ts`). The shortcut to the 9/11 Garden stands them in
   front of the one on its gate (`stand` in `PLACES`), with the camera in close.

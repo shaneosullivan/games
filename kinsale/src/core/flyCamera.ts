@@ -2,6 +2,7 @@ import type {Whereabouts} from "./placeLink";
 import * as THREE from "three";
 import {Reading, plaques} from "../world/plaques";
 import {
+  BALLOON,
   BENCH,
   READS,
   BESIDE,
@@ -33,6 +34,7 @@ import {
   VIEW,
 } from "../config";
 import type {Stand} from "../config";
+import type {Balloon} from "../balloon/balloon";
 import type {Machine} from "../kart/physics";
 import type {Doing, Landing} from "../person/person";
 import {hollowAt} from "../render/air";
@@ -275,6 +277,10 @@ export class FlyCamera {
   rails: ((at: THREE.Vector3) => void) | null = null;
   /** Set while they are at the wheel of something. */
   driven: Driven | null = null;
+  /** The balloon they are up in, or null; and how far the camera has gone out
+   *  to see all of it, from 0 to 1. */
+  floats: Balloon | null = null;
+  private wide = 0;
   /** Looking out of it, from the driver's seat, and not at it. */
   cockpit = false;
   /** What was last driven, for where the camera goes: it is eased back from
@@ -510,6 +516,7 @@ export class FlyCamera {
   ): void {
     this.riding = false;
     this.driven = null;
+    this.floats = null;
     this.velocity.set(0, 0, 0);
     this.swoop = null;
     this.stopErrand();
@@ -629,6 +636,80 @@ export class FlyCamera {
     this.driven = what;
   }
 
+  /** In over the side of a balloon's basket. */
+  float(what: Balloon): void {
+    this.mount(what.at.x, what.at.z, this.doing.yaw);
+    this.riding = false;
+    this.floats = what;
+  }
+
+  /** One frame of that. The stick is which way to drift, up is the burner and
+   *  down lets the warm air out. They stand in the basket all the while. */
+  private stepFloat(what: Balloon, pressed: number, dt: number): void {
+    const {stick, position, doing} = this;
+    const still = this.dressing || this.hold;
+    const push = still ? 0 : -stick.y;
+    const side = still ? 0 : stick.x;
+    const long = Math.max(1, Math.hypot(push, side));
+    const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    what.go(
+      (-sin * push + cos * side) / long,
+      (-cos * push - sin * side) / long,
+      still ? 0 : THREE.MathUtils.clamp(pressed, -1, 1),
+      true,
+      dt,
+    );
+    const {at} = what;
+    const floor = at.y + BALLOON.basket.floor;
+    position.set(at.x, floor + FLY.eyeHeight, at.z);
+    this.was.copy(position);
+    this.from.copy(position);
+    this.velocity.set(0, 0, 0);
+    this.standing = this.grounded = true;
+    this.diving = this.springing = this.rising = false;
+    this.falling = this.sinking = this.charged = 0;
+    this.knelt = this.launched = Infinity;
+    this.hop = this.slide = this.slip = null;
+    this.roll *= Math.exp(-4 * dt);
+    this.letGo();
+    if (!still) {
+      // They look out the way that the camera does.
+      doing.yaw += angle(this.yaw - doing.yaw) * (1 - Math.exp(-3 * dt));
+    }
+    Object.assign(doing, {
+      size: 1,
+      way: "foot",
+      landed: Infinity,
+      ready: false,
+      skid: false,
+      falls: false,
+    });
+    doing.feet.set(at.x, floor, at.z);
+    doing.velocity.set(0, 0, 0);
+    this.settle(dt);
+    this.eased = position.y;
+    this.follow(dt, 1);
+  }
+
+  /** Nothing left of whatever they were doing before they got in. */
+  private settle(dt: number): void {
+    const calm = Math.exp(-10 * dt);
+    for (const k of [
+      "dive",
+      "launch",
+      "hop",
+      "sprint",
+      "pace",
+      "skim",
+      "surge",
+      "tuck",
+      "brake",
+      "slip",
+    ] as const) {
+      this.doing[k] *= calm;
+    }
+  }
+
   /** One frame of that. The stick is the steering wheel, across, and the
    *  pedals, up and down; the round button where the two for up and down were
    *  is the handbrake, and so is the space bar. */
@@ -677,29 +758,49 @@ export class FlyCamera {
     });
     doing.feet.copy(at);
     doing.velocity.copy(velocity);
-    const calm = Math.exp(-10 * dt);
-    for (const k of [
-      "dive",
-      "launch",
-      "hop",
-      "sprint",
-      "pace",
-      "skim",
-      "surge",
-      "tuck",
-      "brake",
-      "slip",
-    ] as const) {
-      doing[k] *= calm;
-    }
+    this.settle(dt);
     this.follow(dt, doing.size);
     if (!stays) {
       this.dismount();
     }
   }
 
+  /** Over the side of the basket: down on the ground, if it is, and if not
+   *  they fly, or fall, as they do anywhere else. */
+  private climbOut(what: Balloon): void {
+    const {position} = this;
+    const {x, y, z} = what.at;
+    this.floats = null;
+    const off = BALLOON.basket.half + 0.8;
+    // Out on the side they are looking over.
+    const {yaw} = this.doing;
+    for (const turn of [0, 1.6, -1.6, 3.1]) {
+      const px = x - Math.sin(yaw + turn) * off;
+      const pz = z - Math.cos(yaw + turn) * off;
+      const spot = what.above < 1.5 ? this.walk(px, pz, y) : null;
+      if (spot && Math.abs(spot.y - y) < 1.5) {
+        this.moveTo(spot.x, spot.z);
+        this.was.copy(position);
+        return;
+      }
+    }
+    position.set(
+      x - Math.sin(yaw) * off,
+      y + FLY.eyeHeight,
+      z - Math.cos(yaw) * off,
+    );
+    this.lag.set(x - position.x, 0, z - position.z);
+    this.was.copy(position);
+    this.standing = this.gravity;
+    this.grounded = false;
+  }
+
   /** And down again, or out, on whichever side there is room. */
   dismount(): void {
+    if (this.floats) {
+      this.climbOut(this.floats);
+      return;
+    }
     if (!this.riding && !this.driven) {
       return;
     }
@@ -765,7 +866,10 @@ export class FlyCamera {
 
   /** Begin, or stop, being looked at. */
   dress(on: boolean): void {
-    this.dismount();
+    if (!this.floats) {
+      // It would be gone from under them, a long way up.
+      this.dismount();
+    }
     this.dressing = on;
     this.spin = 0;
     this.lift = 0;
@@ -890,6 +994,7 @@ export class FlyCamera {
       this.doing.way === "foot" &&
       !this.riding &&
       !this.driven &&
+      !this.floats &&
       !this.dressing &&
       !this.errand &&
       !this.swoop &&
@@ -994,6 +1099,13 @@ export class FlyCamera {
         : this.lift +
           (keys.has("e") || keys.has(" ") ? 1 : 0) -
           (keys.has("q") ? 1 : 0);
+    this.wide +=
+      ((this.floats && !dressing ? 1 : 0) - this.wide) *
+      (1 - Math.exp(-1.6 * dt));
+    if (this.floats) {
+      this.stepFloat(this.floats, pressed, dt);
+      return;
+    }
     // It may have been let go of again since the last frame.
     const asked = this.sitDown(
       twice && !dressing && !this.hold ? 1 : pressed,
@@ -2222,6 +2334,7 @@ export class FlyCamera {
   standAt(x: number, z: number, yaw: number, most = -Infinity): void {
     this.riding = false;
     this.driven = null;
+    this.floats = null;
     this.swoop = null;
     this.stopErrand();
     this.diving = false;
@@ -2307,11 +2420,16 @@ export class FlyCamera {
 
   /** The same, with whatever they are on. */
   private putAt({x, y, z}: Spot, yaw: number): void {
-    const {riding, driven} = this;
+    const {riding, driven, floats} = this;
     driven?.put(x, y, z, yaw);
     this.standAt(x, z, yaw, y);
     this.riding = riding;
     this.driven = driven;
+    if (floats) {
+      floats.put(x, y + BALLOON.arrives, z);
+      this.floats = floats;
+      this.lag.set(0, 0, 0);
+    }
   }
 
   /** Puts them down anywhere at all that has room for them and something to
@@ -2403,6 +2521,14 @@ export class FlyCamera {
   ): void {
     const {riding, driven} = this;
     const up = riding || driven !== null;
+    if (this.floats) {
+      const [x, y, z] = from;
+      this.putAt(
+        {x, y: y - BALLOON.arrives, z},
+        Math.atan2(x - at[0], z - at[2]),
+      );
+      return;
+    }
     if (stand && !up) {
       this.standAt(...stand.at, stand.yaw);
       this.pitch = READS.pitch;
@@ -2537,6 +2663,7 @@ export class FlyCamera {
       mix(1, H.back, this.high) *
       mix(1, HORSES.surge.back, this.doing.surge) *
       mix(1, K.back, this.driving) *
+      mix(1, this.outTo(), this.wide * (1 - k)) *
       mix(1, SKID.camera.off, this.lowered) *
       mix(1, DIVE.off, over) *
       mix(1, LAUNCH.off, up) *
@@ -2592,7 +2719,12 @@ export class FlyCamera {
       this.eased -
         this.sunk +
         (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size +
-        H.up * this.high,
+        H.up * this.high +
+        BALLOON.camera.up *
+          this.wide *
+          (1 - k) *
+          Math.min(1, this.zooming) *
+          THREE.MathUtils.smoothstep(this.zooming, 0.15, 0.7),
       this.eased + (this.lookUp - FLY.eyeHeight) * size,
       this.seated,
     );
@@ -2662,6 +2794,13 @@ export class FlyCamera {
     if (this.driven && this.cockpit) {
       this.lookOut(this.driven, dt);
     }
+  }
+
+  /** How far out the camera goes to see a balloon: further once it is up. */
+  private outTo(): number {
+    const {near, far, full} = BALLOON.camera;
+    const up = THREE.MathUtils.smoothstep(this.floats?.above ?? 0, 0, full);
+    return THREE.MathUtils.lerp(near, far, up);
   }
 
   /** Through the driver's own eyes, wherever a drag has turned their head. */
@@ -2797,7 +2936,9 @@ export class FlyCamera {
   /** There is nobody to be seen, and nothing that they are on or in: only a
    *  pair of eyes, which can go anywhere. */
   private get roams(): boolean {
-    return this.bare && !this.riding && !this.driven && !this.hold;
+    return (
+      this.bare && !this.riding && !this.driven && !this.floats && !this.hold
+    );
   }
 
   /** Takes hold of what is at a spot on the glass, if it is that and not the
@@ -3001,6 +3142,10 @@ export class FlyCamera {
     const eye = this.camera.position;
     const at = eye.clone().addScaledVector(ray, far ?? BARRIER.sky);
     if (this.beyond(at, eye, ray) || far === null) {
+      return;
+    }
+    if (this.floats) {
+      this.floats.goal = {x: at.x, z: at.z};
       return;
     }
     if (this.halting !== null) {
@@ -3735,6 +3880,7 @@ export class FlyCamera {
   flyTo(target: THREE.Vector3, stop?: THREE.Vector3): void {
     this.riding = false;
     this.driven = null;
+    this.floats = null;
     this.stopErrand();
     const from = this.position.clone();
     const dx = (stop ?? target).x - from.x;
@@ -3802,6 +3948,10 @@ export class FlyCamera {
       THREE.MathUtils.clamp(z, inner.z0, inner.z1),
     );
     at.y = this.surfaceAt(at.x, at.z);
+    if (this.floats) {
+      this.floats.goal = {x: at.x, z: at.z};
+      return;
+    }
     if (this.riding) {
       this.runTo(at);
       if (!this.errand) {

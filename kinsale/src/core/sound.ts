@@ -65,6 +65,7 @@ export class Sound {
   private noise: AudioBuffer | null = null;
   private purrs: {all: AudioParam; beat: AudioParam} | null = null;
   private rush: GainNode | null = null;
+  private roar: GainNode | null = null;
   private voiced: GainNode | null = null;
   private quiet: boolean;
   private readonly off: Record<CarNoise, boolean> = {
@@ -630,6 +631,30 @@ export class Sound {
     const breath = Math.sin(c.currentTime * 3.6);
     all.setTargetAtTime(much * (0.75 + 0.25 * breath), c.currentTime, 0.12);
     beat.setTargetAtTime(24 + 2.5 * breath, c.currentTime, 0.12);
+  }
+
+  /** How hard a balloon's burner is roaring, from 0 to 1: a rush of flame with
+   *  a rumble under it. */
+  burner(much: number): void {
+    const c = this.context;
+    if (!c || c.state !== "running" || (much < 0.01 && !this.roar)) {
+      return;
+    }
+    if (!this.roar) {
+      this.roar = c.createGain();
+      this.roar.gain.value = 0;
+      for (const [pitch, narrow, loud] of [
+        [190, 0.7, 1.3],
+        [900, 0.5, 0.5],
+      ]) {
+        const {gain} = this.hiss(pitch, narrow, true);
+        gain.disconnect();
+        gain.gain.value = loud;
+        gain.connect(this.roar);
+      }
+      this.roar.connect(this.out!);
+    }
+    this.roar.gain.setTargetAtTime(much * 0.55, c.currentTime, 0.06);
   }
 
   /** The hinge of a stable door; and the door swinging past its frame. */

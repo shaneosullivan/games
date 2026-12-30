@@ -14,6 +14,7 @@ import {Herd} from "./horses/herd";
 import {
   ARRIVAL,
   BARRIER,
+  BALLOON,
   BESIDE,
   BIKES,
   BISCUIT,
@@ -94,6 +95,7 @@ import {CoDriver} from "./core/coDriver";
 import {Navigator} from "./racing/navigator";
 import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
+import {Balloons} from "./balloon/field";
 import {Garage} from "./kart/garage";
 import type {Kart} from "./kart/kart";
 import {NameTag} from "./ui/nameTag";
@@ -838,7 +840,35 @@ async function build(
   doors.onPush = at => sound.creak(heard(at));
   doors.onShut = (at, fast) => sound.clap(fast * 0.4 * heard(at));
   flyer.hidden = at => doors.hides(at);
+  const treetop = (x: number, z: number): number =>
+    stems.touching(x, z, 1.5)?.top ?? -Infinity;
+  const balloons = new Balloons(
+    {
+      top: (x, z) =>
+        Math.max(
+          0,
+          landAt(x, z),
+          decks.top(x, z, Infinity),
+          solids.topNear(x, z, 0.01),
+          treetop(x, z),
+        ),
+      // As they are when it is asked, which is after they are known.
+      get bounds() {
+        return flyer.bounds;
+      },
+    },
+    (x, z) => Math.max(0, landAt(x, z)),
+  );
+  scene.add(balloons.group);
   const riding = buildRiding(app, () => {
+    if (flyer.floats) {
+      flyer.dismount();
+      return;
+    }
+    if (balloons.near && !flyer.riding && !flyer.driven) {
+      flyer.float(balloons.near);
+      return;
+    }
     if (flyer.driven) {
       garage.now.getOut();
     } else if (garage.near) {
@@ -1184,6 +1214,11 @@ async function build(
       const bike = garage.all.find(k => k.bike === onButton)!;
       bike.waitFor(BESIDE.waits);
       flyer.flyBeside(bike, BESIDE.cycle);
+    } else if (what === "balloon" && !flyer.floats) {
+      balloons.gather();
+      const {at, yaw} = BALLOON.stand;
+      flyer.standAt(...at, yaw);
+      flyer.pitch = BALLOON.stand.pitch;
     } else if (what === "pint" && !flyer.riding && !flyer.driven) {
       const {door, out} = samsBar;
       flyer.flyBeside(
@@ -1237,6 +1272,7 @@ async function build(
       far < SAMS.asks &&
       !flyer.riding &&
       !flyer.driven &&
+      !flyer.floats &&
       !flyer.dressing &&
       race.news.stage === "off"
     );
@@ -1445,7 +1481,7 @@ async function build(
     const {doing, position} = flyer;
     race.update(
       position,
-      doing.way === "foot" && !flyer.riding && !flyer.driven,
+      doing.way === "foot" && !flyer.riding && !flyer.driven && !flyer.floats,
       dt,
     );
     board.tick();
@@ -1520,23 +1556,33 @@ async function build(
         camera,
       );
     }
+    balloons.update(flyer, camera, dt);
+    sound.burner(balloons.heard);
     riding.show(
       flyer.dressing
         ? null
-        : flyer.driven
-          ? garage.now.bike
-            ? "down"
-            : "out"
-          : flyer.riding
-            ? "down"
-            : garage.near
-              ? garage.near.bike
-                ? "cycle"
-                : "in"
-              : herd.near
-                ? "up"
-                : null,
-      garage.near ? garage.near.car?.name : herd.called,
+        : flyer.floats
+          ? "out"
+          : balloons.near
+            ? "balloon"
+            : flyer.driven
+              ? garage.now.bike
+                ? "down"
+                : "out"
+              : flyer.riding
+                ? "down"
+                : garage.near
+                  ? garage.near.bike
+                    ? "cycle"
+                    : "in"
+                  : herd.near
+                    ? "up"
+                    : null,
+      balloons.near
+        ? balloons.near.spec.name
+        : garage.near
+          ? garage.near.car?.name
+          : herd.called,
     );
     speedPicker.show(
       flyer.dressing || !speedsShown
@@ -1727,6 +1773,7 @@ async function build(
         seats,
         barrier,
         herd,
+        balloons,
         cat: cats[0].cat,
         jaeger: cats[1].cat,
         dogs,
