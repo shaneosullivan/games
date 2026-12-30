@@ -17,7 +17,8 @@ import {KartBody} from "./physics";
 
 // The go-kart in the car park across from Perryville. Walk up to it and there
 // is a button to get in; then the stick is the steering wheel and the pedals.
-// It is left wherever it is got out of. How it goes is in physics.ts: this is
+// It is left wherever it is got out of, until they cannot see it, and then it
+// is back where it was parked. How it goes is in physics.ts: this is
 // what it goes on and into, and what there is to see.
 //
 // It is stopped by whatever would stop one. Walls, hedges, trees and posts it
@@ -31,6 +32,8 @@ export interface Tarmac {
   kind(x: number, z: number, floor: number): Loose;
   /** Whether that is water. */
   wet(x: number, z: number, floor: number): boolean;
+  /** Whether whoever is playing can see a kart that is there. */
+  sees(x: number, y: number, z: number): boolean;
 }
 
 const SMOKE = new THREE.Color(0xd9d9d6);
@@ -79,6 +82,13 @@ export class Kart implements Driven {
   private leaving = false;
   private asleep = false;
   private driver = false;
+  /** It has been driven off from where it is parked; for how long nobody has
+   *  seen it; seconds until that is looked at again; and for how many it is
+   *  to stay, as they are on their way to it. */
+  private astray = false;
+  private unseen = 0;
+  private nextLook = 0;
+  private stays = 0;
   private touching = false;
   private puffs = 0;
   /** The last place where nothing was wrong. */
@@ -99,11 +109,7 @@ export class Kart implements Driven {
     private readonly bounds: Bounds,
   ) {
     const {body} = this;
-    const {x, z, yaw} = KART.parked;
-    body.y = town.floor(x, z, 1000);
-    Object.assign(body, {x, z, yaw});
-    this.feel();
-    body.put(x, z, yaw);
+    this.park();
     this.shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(1.9, 2.5).rotateX(-Math.PI / 2),
       shadowPicture(),
@@ -112,7 +118,7 @@ export class Kart implements Driven {
     this.group.add(this.model, this.shadow, this.marks.mesh);
     this.mount = {
       seat: new THREE.Vector3(),
-      yaw,
+      yaw: body.yaw,
       tip: 0,
       speed: 0,
       kart: {
@@ -199,9 +205,59 @@ export class Kart implements Driven {
     return Math.max(...wheels.map(w => (w.on === "road" ? w.scrub : 0)));
   }
 
+  /** Somebody has set off for it: it waits there for them so long, seconds. */
+  waitFor(seconds: number): void {
+    this.stays = seconds;
+  }
+
+  /** Stood where it is kept. */
+  private park(): void {
+    const {body, town} = this;
+    const {x, z, yaw} = KART.parked;
+    body.y = town.floor(x, z, 1000);
+    Object.assign(body, {x, z, yaw});
+    this.feel();
+    body.put(x, z, yaw);
+    for (const w of body.wheels) {
+      w.scrub = 0;
+    }
+    Object.assign(this.good, {x, z, yaw});
+    Object.assign(this.tried, {x, z, on: 0, back: 0});
+    this.trail.length = 0;
+    this.astray = false;
+  }
+
+  /** Back to where it is kept, once nobody would see it go or see it come. */
+  private goBack(dt: number): void {
+    this.stays -= dt;
+    if (this.driver || !this.asleep || !this.astray || this.stays > 0) {
+      this.unseen = 0;
+      return;
+    }
+    this.unseen += dt;
+    this.nextLook -= dt;
+    if (this.nextLook > 0) {
+      return;
+    }
+    const {after, every} = KART.returns;
+    this.nextLook = every;
+    const {at, town} = this;
+    const {x, z} = KART.parked;
+    if (
+      town.sees(at.x, at.y, at.z) ||
+      town.sees(x, town.floor(x, z, 1000), z)
+    ) {
+      this.unseen = 0;
+    } else if (this.unseen > after) {
+      this.park();
+      this.show();
+    }
+  }
+
   getIn(fly: FlyCamera): void {
     if (this.offered) {
       this.offered = this.leaving = this.asleep = false;
+      this.astray = true;
       fly.drive(this);
     }
   }
@@ -230,6 +286,7 @@ export class Kart implements Driven {
       this.asleep =
         !body.flying && body.vx === 0 && body.vz === 0 && body.lock === 0;
     }
+    this.goBack(dt);
     this.offered = false;
     const {doing} = fly;
     const level = Math.abs(doing.feet.y - at.y) < 1.2;

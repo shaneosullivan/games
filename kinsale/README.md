@@ -446,6 +446,9 @@ never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
 - **It cannot get into the water**, as it is put back if any of it is over some,
   to where it was a moment before, which was dry. That holds only for as long as
   it starts somewhere dry.
+- **Got out of and out of sight, it is back where it was parked**
+  (`KART.returns`): off the screen, behind a house or over a hill, and not right
+  beside them.
 - **It can be wedged**, on a steep bank mostly. When it has tried going forwards
   and back and got nowhere it is put where it last had room (`KART.trail`).
 - **There are three speeds to pick from** (`KART.speeds`), and it is remembered

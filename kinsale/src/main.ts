@@ -349,8 +349,10 @@ async function build(
   await arrival.step(DONE.streets);
   const streets = await buildStreets(map, roadHeights, stacks, quality.road);
   digCourt(map.ground, streets.mask);
+  digCourt(map.ground, streets.mown);
   clearDuggan(map, streets);
   sendNumbers(streets.mask);
+  sendNumbers(streets.mown);
   sendNumbers(shore.edge);
   await arrival.step(DONE.ground);
   const terrain = await buildTerrain(
@@ -577,7 +579,7 @@ async function build(
     heights,
     terrain.colour,
     terrain.made,
-    streets.mask,
+    streets.mown,
     shore.edge,
   );
   grass.mesh.layers.set(UNREFLECTED);
@@ -775,6 +777,47 @@ async function build(
   });
   scene.add(barrier.mesh);
   flyer.bounds = barrier.bounds;
+  const inView = new THREE.Frustum();
+  const ball = new THREE.Sphere();
+  /** Whether something the size of the kart there is in the picture, and not
+   *  behind a house or over a hill; or is right beside them. */
+  const sees = (x: number, y: number, z: number): boolean => {
+    const {near, high} = KART.returns;
+    const {feet} = flyer.doing;
+    if (Math.hypot(x - feet.x, z - feet.z) < near) {
+      return true;
+    }
+    const eye = camera.position;
+    const far = Math.hypot(x - eye.x, z - eye.z);
+    if (far > KART.seenFrom) {
+      return false;
+    }
+    ball.center.set(x, y + high / 2, z);
+    ball.radius = 1.6;
+    inView.setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(
+        camera.projectionMatrix,
+        camera.matrixWorldInverse,
+      ),
+    );
+    if (!inView.intersectsSphere(ball)) {
+      return false;
+    }
+    // A metre at a time, stopping short of what it is parked against.
+    for (let d = 1; d < far - 1.5; d++) {
+      const k = d / far;
+      const px = eye.x + (x - eye.x) * k;
+      const pz = eye.z + (z - eye.z) * k;
+      const py = eye.y + (y + high - eye.y) * k;
+      if (
+        heightAt(map.ground, px, pz) > py ||
+        solids.topNear(px, pz, 0.01) > py
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
   const kart = new Kart(
     {
       // It steps up a kerb, and not on to a table.
@@ -790,6 +833,7 @@ async function build(
         map.ponds.some(
           ({level, ring}) => floor < level + 0.02 && inRing(ring, x, z),
         ),
+      sees,
     },
     drops,
     barrier.bounds,
@@ -803,8 +847,9 @@ async function build(
   kart.onBump = hard => sound.bump(hard);
   const previews = new Previews(renderer, hud);
   goTry = what => {
-    // Wherever it was left, and not if they are on it already.
+    // Wherever it is, and not if they are on it already.
     if (what === "kart" && !flyer.driven) {
+      kart.waitFor(BESIDE.waits);
       flyer.flyBeside(kart, BESIDE.kart);
     } else if (what === "horse" && !flyer.riding) {
       const one = herd.call(flyer.position, BESIDE.waits);
@@ -925,7 +970,21 @@ async function build(
     camera.updateProjectionMatrix();
   };
   window.addEventListener("resize", resize);
-  resize();
+  // An iPad can change the size of the page without a word to it, while a
+  // picture is taken of the screen or somebody is away in another app: so what
+  // it is drawn in is watched itself, and looked at again when they are back.
+  let was = "";
+  const refit = (): void => {
+    const now = `${app.clientWidth} ${app.clientHeight}`;
+    if (now !== was && !document.hidden) {
+      was = now;
+      resize();
+    }
+  };
+  refit();
+  new ResizeObserver(refit).observe(app);
+  window.addEventListener("pageshow", refit);
+  document.addEventListener("visibilitychange", refit);
 
   let aloft = true;
   let skidding = false;

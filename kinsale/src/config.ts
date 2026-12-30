@@ -1170,6 +1170,9 @@ export const STREETS = {
   /** How far from a road's edge anything is worked out: a pavement and a
    *  square beyond it. */
   reach: 6,
+  /** The ground is let come this far short of a pavement, metres, before it
+   *  is put right: the ragged edge of the grass hides less. */
+  verge: 0.1,
   /** Width of pavement on a main road, a through road and a street. */
   pavement: [2, 1.8, 1.6] as const,
   /** Roads with a footpath down one side only, whatever is built along them,
@@ -7089,6 +7092,11 @@ export const KART = {
   /** Where it is parked: in the car park across the road from Perryville, with
    *  its nose to the way out. */
   parked: {x: 83.4, z: 33.6, yaw: -2.17},
+  /** Got out of, it is back there once nobody has been able to see it for so
+   *  many seconds. They can see it if they are this near, metres, whichever
+   *  way they look, or it would be gone whenever they turned round; and it is
+   *  looked for this often, seconds, as high up as this. */
+  returns: {after: 1, near: 20, every: 0.25, high: 0.9},
   /** It and whoever is in it; how hard that is to turn, kg m²; how high up the
    *  weight is, and how far forward of the middle of the wheels; and how much
    *  of its lean the front tyres take. */
@@ -7866,7 +7874,8 @@ export const BESIDE = {
    *  they would stand right in front of what they came for. */
   aside: 0.55,
   down: 0.24,
-  /** Seconds a horse stands and waits for whoever is on the way. */
+  /** Seconds a horse, or the kart, waits where it is for whoever is on the
+   *  way. */
   waits: 12,
 } as const;
 

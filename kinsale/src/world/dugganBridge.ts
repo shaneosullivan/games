@@ -131,10 +131,10 @@ function survey(map: MapData, streets: Streets): Array<Station> {
  *  the grass off. Before the ground is built, which reads the same picture. */
 export function clearDuggan(map: MapData, streets: Streets): void {
   const {ground} = map;
-  const {data, width} = streets.mask.image as unknown as {
-    data: Uint8Array;
-    width: number;
-  };
+  const {width} = streets.mask.image;
+  // For the ground, and for the blades of grass on it.
+  const pictures = [streets.mask, streets.mown];
+  const all = pictures.map(p => p.image.data as unknown as Uint8Array);
   const line = survey(map, streets);
   const s = maskCell();
   const reach = Math.ceil((DUGGAN.edge + 4) / s);
@@ -161,11 +161,15 @@ export function clearDuggan(map: MapData, streets: Streets): void {
         const out = Math.abs(dx * p.nx + dz * p.nz) - DUGGAN.edge + 0.15;
         const far = THREE.MathUtils.clamp((out + 2) / 6, 0, 1) * 255;
         const n = j * width + i;
-        data[n] = Math.min(data[n], Math.round(far));
+        for (const data of all) {
+          data[n] = Math.min(data[n], Math.round(far));
+        }
       }
     }
   }
-  streets.mask.needsUpdate = true;
+  for (const picture of pictures) {
+    picture.needsUpdate = true;
+  }
 }
 
 export interface DugganBridge {

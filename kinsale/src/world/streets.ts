@@ -91,11 +91,19 @@ export interface Streets {
   /** How far outside the road and its pavement each spot is, for cutting the
    *  ground away underneath them. See `cutAt` in STREETS. */
   mask: THREE.DataTexture;
+  /** The same, for the blades of grass: these do keep off the pavement, where
+   *  the ground may run in under it. */
+  mown: THREE.DataTexture;
   /** The stone of the kerbs, to be added to whatever else is stone. */
   kerbs: MeshBuilder;
 }
 
 const HASH = 8;
+/** From one spot of the mask to the next across, and the next down. */
+const ALONG = [
+  [1, 0],
+  [0, 1],
+] as const;
 
 /** All that a dropped kerb could be in. */
 const DROPPED = {
@@ -908,16 +916,73 @@ export async function buildStreets(
     ),
   );
 
-  const mask = new THREE.DataTexture(
-    far,
-    width,
-    height,
-    THREE.RedFormat,
-    THREE.UnsignedByteType,
-  );
-  mask.magFilter = mask.minFilter = THREE.LinearFilter;
-  mask.unpackAlignment = 1;
-  mask.needsUpdate = true;
+  // Between one spot of the picture and the next the ground is cut where a
+  // straight line between the two would have it, and the pavement ends where it
+  // really does. In the point between two streets that is not the same: the
+  // verge gets wider and then narrower again between two spots, and there was a
+  // hole in the ground beside the pavement. So a spot on the verge there is
+  // said to be as far out as puts the cut at the end of the pavement.
+  const bare = far.slice();
+  const outOf = (byte: number): number => (byte / 255) * 6 - 2;
+  const wider: Array<[number, number]> = [];
+  for (let j = 0; j + 1 < height; j++) {
+    if (j % 32 === 0) {
+      await breathe();
+    }
+    for (let i = 0; i + 1 < width; i++) {
+      const k = j * width + i;
+      for (const [di, dj] of ALONG) {
+        const n = k + dj * width + di;
+        const here = outOf(far[k]);
+        const there = outOf(far[n]);
+        if (here <= 0 === there <= 0) {
+          continue;
+        }
+        const back = here > 0;
+        const on = back ? there : here;
+        const off = back ? here : there;
+        /** What is really so, that share of the way from the pavement. */
+        const really = (t: number): number => {
+          const u = back ? 1 - t : t;
+          const x = ground.x0 + (i + di * u) * s;
+          const z = ground.z0 + (j + dj * u) * s;
+          return measure(x, z, asked) ? asked.d - asked.pave : STREETS.reach;
+        };
+        let hi = on / (on - off);
+        if (really(hi) < STREETS.verge) {
+          continue;
+        }
+        let lo = 0;
+        for (let again = 0; again < 5; again++) {
+          const t = (lo + hi) / 2;
+          if (really(t) > 0) {
+            hi = t;
+          } else {
+            lo = t;
+          }
+        }
+        wider.push([back ? k : n, (-on * (1 - hi)) / Math.max(hi, 0.05)]);
+      }
+    }
+  }
+  for (const [k, out] of wider) {
+    const byte = Math.round(THREE.MathUtils.clamp((out + 2) / 6, 0, 1) * 255);
+    far[k] = Math.max(far[k], byte);
+  }
+
+  const [mask, mown] = [far, bare].map(data => {
+    const texture = new THREE.DataTexture(
+      data,
+      width,
+      height,
+      THREE.RedFormat,
+      THREE.UnsignedByteType,
+    );
+    texture.magFilter = texture.minFilter = THREE.LinearFilter;
+    texture.unpackAlignment = 1;
+    texture.needsUpdate = true;
+    return texture;
+  });
 
   const streets: Streets = {
     group,
@@ -931,6 +996,7 @@ export async function buildStreets(
       return spot.y + (spot.d > 0 && spot.pave > 0.35 ? kerbAt(x, z) : 0);
     },
     mask,
+    mown,
     kerbs,
   };
   return streets;
