@@ -36,7 +36,7 @@ export class GardenSwing {
     this.axis.set(0, 0, Math.sign(x0 - x1));
     this.group.add(this.shape(long));
     this.seat = seats.add(
-      {x, y: floor + G.high, z},
+      {x: x + Math.sign(x0 - x1) * G.perch, y: floor + G.high, z},
       {x: x0 - x1, z: 0},
       G.long,
     );
