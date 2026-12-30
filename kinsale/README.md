@@ -214,6 +214,13 @@ src/
   kart/physics.ts    how the go-kart goes: its tyres, weight, engine and brakes
   kart/kart.ts       what it runs into and over, what it looks like, driving it
   kart/marks.ts      the black lines it leaves on the road
+  racing/track.ts    a track: the way round, the room each side, what is there
+  racing/course.ts   cones, tape, bales, tyres, barriers, the line and bunting
+  racing/rival.ts    the three to race against, and how fast each bend is taken
+  racing/kartRace.ts a race or a time trial from the grid to the skid at the end
+  racing/times.ts    the best times, kept on the device
+  racing/picture.ts  the picture of a time, for sharing
+  ui/karting.ts      Drive, Race or Time Trial; the line across the top; times
   horses/breeds.ts   takes each breed out of the model, with its gaits
   horses/coat.ts     colours and marks, worked out for each dot
   horses/horse.ts    how one stands, walks, trots, gallops and jumps
@@ -466,6 +473,18 @@ never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
 - **There are three speeds to pick from** (`KART.speeds`), and it is remembered
   which, apart from the horses' (`HORSES.speeds`). A slower one than it is doing
   holds it back, so it is kept to downhill as well.
+- **Racing it** is in `src/racing`, with its numbers in `RACING`. A track is a
+  name and a list of places to go by (`RACING.tracks`): the roads between them,
+  the room at each side and where the barriers go are all worked out from the
+  town, the first time that it is raced on. To add one, add it there, and its
+  name to `korean.ts`; there is no picking between them yet. Never change an
+  `id`, as the times are kept under it.
+- **The barriers stop nothing.** What does is `Track.fence`, a line all the way
+  round, so there are no gaps to find. They are only put where the town has
+  nothing of its own at the edge.
+- **The other karts do not use `physics.ts`.** They go along the track, as fast
+  as each bend allows, easing off when they are well ahead and hurrying a little
+  when they are behind. They do bump.
 - To try it out without waiting, in a dev build: `kinsale.kart.move(turn, go,
 false, 1 / 60, handbrake)` is one frame.
 

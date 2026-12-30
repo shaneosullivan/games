@@ -1790,6 +1790,17 @@ export class FlyCamera {
     this.standing = this.grounded = true;
   }
 
+  /** Puts whatever they are driving somewhere, with them still in it. */
+  restart(x: number, y: number, z: number, yaw: number): void {
+    const {driven} = this;
+    if (driven) {
+      driven.put(x, y, z, yaw);
+      this.standAt(x, z, yaw, y);
+      this.driven = driven;
+      this.lag.set(0, 0, 0);
+    }
+  }
+
   /** To look at a place from somewhere: from the air, or from the ground on
    *  that side of it if they cannot fly. A horse or the kart cannot either,
    *  whatever was chosen for them: whichever they are on goes there too. */

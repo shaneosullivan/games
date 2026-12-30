@@ -16,6 +16,7 @@ import {
   KART,
   OUTFIT,
   PERSON,
+  RACING,
   QUALITY,
   Quality,
   TRIM,
@@ -51,6 +52,7 @@ import {Burst} from "./play/burst";
 import {Drops} from "./play/drops";
 import {Gulls} from "./play/gulls";
 import {Race} from "./play/race";
+import {type Contest, KartRace} from "./racing/kartRace";
 import {Skid} from "./play/skid";
 import type {Loose} from "./play/skid";
 import {Beacon} from "./play/beacon";
@@ -66,6 +68,7 @@ import {Experience, buildHud} from "./ui/hud";
 import {Previews} from "./ui/previews";
 import {MiniMap} from "./ui/miniMap";
 import {Readout, keepDev, keptDev} from "./ui/readout";
+import {buildKarting} from "./ui/karting";
 import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
 import {Kart} from "./kart/kart";
@@ -869,11 +872,88 @@ async function build(
     barrier.bounds,
   );
   scene.add(kart.group);
+  const karting = new KartRace(
+    kart,
+    flyer,
+    map.roads,
+    streets,
+    (x, z, y) => Math.max(streets.top(x, z), decks.top(x, z, y + 0.45)),
+    {
+      count: n => {
+        contests.count(n);
+        if (n > 0) {
+          sound.tick(false);
+        } else {
+          sound.gun();
+          gulls.scare(flyer.position, GULLS.gun);
+        }
+      },
+      finish: result => {
+        contests.finish(result);
+        sound.home(result.kept === 0 || result.place === 1);
+      },
+      bump: hard => sound.bump(hard),
+    },
+  );
+  scene.add(karting.group);
+  /** Whether there is still time to pick what to do in the kart, which is until
+   *  they set off in it. */
+  let picking = false;
+  let aboard = false;
+  const enter = (contest: Contest): void => {
+    // They may have got out while the curtain was closing.
+    if (flyer.driven) {
+      picking = false;
+      karting.start(contest);
+      setSpeeds();
+      karting.update(camera.position, 0);
+    }
+  };
+  const leave = (): void => {
+    karting.stop();
+    setSpeeds();
+  };
+  const contests = buildKarting(
+    app,
+    {
+      choose: what => {
+        picking = false;
+        if (what !== "drive") {
+          enter(what);
+        }
+      },
+      exit: () => {
+        leave();
+        kart.hopOut();
+      },
+      done: leave,
+      again: enter,
+    },
+    RACING.home.waits,
+  );
+  const offerContests = (): void => {
+    if (flyer.driven && !aboard && !flyer.dressing) {
+      picking = !karting.on;
+    }
+    aboard = flyer.driven !== null || flyer.dressing;
+    const {x, z} = kart.velocity;
+    if (!flyer.driven || Math.hypot(x, z) > OUTFIT.moving) {
+      picking = false;
+    }
+    contests.offer(picking && !flyer.dressing);
+    const free = !flyer.dressing && !contests.reading;
+    if (stick.enabled !== free) {
+      stick.enabled = free;
+      stick.setVisible(free);
+    }
+  };
   const setSpeeds = (): void => {
     // With the buttons put away it is all they can do, or whoever had picked
     // slow would be left at it with nothing to say why.
     flyer.gait = speedsShown ? speeds.horse : "fast";
-    kart.body.top = KART.speeds[speedsShown ? speeds.kart : "fast"];
+    // And everybody in a race has the same kart.
+    kart.body.top =
+      KART.speeds[speedsShown && !karting.on ? speeds.kart : "fast"];
   };
   setSpeeds();
   kart.onBump = hard => sound.bump(hard);
@@ -974,8 +1054,6 @@ async function build(
         herd.backOn(flyer);
         kart.backIn(flyer);
       }
-      stick.enabled = !on;
-      stick.setVisible(!on);
     },
     wear: look => {
       person.wear(look);
@@ -1068,6 +1146,9 @@ async function build(
     flyer.update(dt);
     herd.update(flyer, camera.position, dt);
     kart.update(flyer, camera.position, dt);
+    karting.update(camera.position, dt);
+    contests.tick(karting);
+    offerContests();
     swing(dt);
     riding.show(
       flyer.dressing
@@ -1246,6 +1327,7 @@ async function build(
         barrier,
         herd,
         kart,
+        karting,
         doors,
         stems,
         greenery,

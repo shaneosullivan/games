@@ -1843,6 +1843,7 @@ export const HORSES = {
     },
     {
       // The Shetland, no higher than somebody's waist.
+      name: "Tyrion",
       breed: "shetland",
       coat: {body: 0x5f3720, mane: 0x17120f, legs: 0x16110f, mealy: true},
       scale: 1,
@@ -7855,6 +7856,138 @@ export const KART = {
   camera: {eyes: 1.12, back: 1.72, pitch: -0.2, turn: 3.6, wider: 12},
   /** Seconds to put the helmet on. */
   helmet: 0.45,
+};
+
+/** Racing the go-kart round the town: src/racing. */
+export const RACING = {
+  /** The tracks. Each is places to go by, x and z, round and back to the first,
+   *  which is where the line is; the roads between them are found on the map.
+   *  Its times are kept under its `id`, so that is never to change. */
+  tracks: [
+    {
+      id: "compass-hill",
+      name: "Compass Hill",
+      via: [
+        [120, 18],
+        [29, -2],
+        [145, 204],
+        [235, 380],
+        [283, 490],
+        [239, 536],
+        [60, 399],
+        [211, 659],
+        [-139, 967],
+        [-409, 1018],
+        [-512, 1040],
+        [-447, 869],
+        [-284, 758],
+        [-165, 390],
+        [-288, 22],
+        [-344, -164],
+        [-337, -329],
+        [-151, -417],
+        [5, -518],
+        [131, -779],
+        [-88, -832],
+        [87, -914],
+        [161, -948],
+        [358, -1001],
+        [587, -717],
+        [1242, -582],
+        [600, -238],
+      ],
+    },
+  ] as ReadonlyArray<{
+    id: string;
+    name: string;
+    via: ReadonlyArray<readonly [number, number]>;
+  }>,
+  /** The middle of the track is known this often, metres, and has its corners
+   *  rounded off by going over it so many times. */
+  step: 2,
+  rounds: 10,
+  /** How far each side is looked at for the edge of the road and for anything
+   *  that would stop a kart; the edge there is the middle one of so many, or a
+   *  side road would be taken for a wide bit; and the barriers stand this much
+   *  outside it. A wall no further than `near` beyond that will do instead. */
+  look: 7,
+  middling: 17,
+  outside: 0.75,
+  near: 1.1,
+  narrowest: 1.9,
+  /** The barriers: how far off they are drawn, and how far the camera goes
+   *  before that is looked at again, metres. A bend tighter than `bend`, a share
+   *  of a turn for each metre, has something solid on the outside of it. */
+  seenFrom: 280,
+  every: 14,
+  bend: 0.022,
+  cones: 4,
+  /** The grid: how far behind the line the first is, how far apart they are, and
+   *  how far to each side of the middle. */
+  grid: {from: 3.2, apart: 3.6, aside: 1.25},
+  /** Seconds between the numbers before the start. */
+  count: 0.9,
+  /** The other three: the colour of the kart, what whoever is in it has on, as
+   *  the places in the lists in person/look.ts, how good they are, of 1, and
+   *  where on the road they like to be, of 1 each way. */
+  rivals: [
+    {
+      paint: 0x1f6fe0,
+      look: {
+        ...{body: 0, skin: 5, hair: 0, hairColour: 0, eyes: 0, extra: 0},
+        ...{height: 2, top: 2, bottoms: 0, bottomsColour: 9, shoes: 8},
+      },
+      skill: 0.98,
+      likes: 0.25,
+    },
+    {
+      paint: 0x2faa4a,
+      look: {
+        ...{body: 1, skin: 0, hair: 7, hairColour: 3, eyes: 2, extra: 2},
+        ...{height: 0, top: 7, bottoms: 2, bottomsColour: 6, shoes: 2},
+      },
+      skill: 0.94,
+      likes: -0.3,
+    },
+    {
+      paint: 0xf4b71c,
+      look: {
+        ...{body: 0, skin: 3, hair: 2, hairColour: 1, eyes: 0, extra: 3},
+        ...{height: 1, top: 4, bottoms: 1, bottomsColour: 10, shoes: 0},
+      },
+      skill: 0.9,
+      likes: 0,
+    },
+  ],
+  /** The colour of the player's own, for the line at the top. */
+  own: 0xd8231f,
+  /** How the others drive: how hard they corner, brake and pull away, metres a
+   *  second every second; the fastest they go; and how quickly they cross the
+   *  road. */
+  drives: {corner: 8, brake: 6.5, pull: 5, top: 21.5, crosses: 2},
+  /** One that is ahead eases off, by up to `eases` once it is `over` metres in
+   *  front, and one that is behind hurries by up to `hurries`: or whoever is
+   *  playing is alone after the first minute, whichever way it goes. */
+  together: {over: 160, eases: 0.28, hurries: 0.1},
+  /** How big a kart is to another: a ball this big, so far to the front and the
+   *  back of the middle; and how much they bounce. */
+  bumps: {radius: 0.62, along: 0.42, bounce: 0.35},
+  /** Over the line they are taken over and skid to a stop, steering this much;
+   *  and seconds after that until there is anything to press. */
+  home: {turn: 0.75, waits: 1.1, most: 6},
+  /** How far past the line each of the others stops, metres. */
+  parks: [34, 42, 50, 58],
+  /** They are put back in the middle of it if they get this far off, metres, or
+   *  have had a foot down for so long, seconds, and got nowhere. */
+  rescue: {off: 2.5, tries: 2.5},
+  /** Nosing into the edge, with the middle of them this near it, turns them back
+   *  along the track this quickly: or a child has to find reverse at every bend
+   *  that they take too wide. */
+  glance: {near: 1.25, turn: 3.2},
+  /** Going back the way they came for so long, seconds, they are told. */
+  wrong: 1.5,
+  /** The best times that are kept. */
+  kept: 10,
 };
 
 /** Digging their heels in at the end of a long sprint: core/flyCamera.ts for

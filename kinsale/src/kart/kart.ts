@@ -55,6 +55,82 @@ const SPOTS = [
   [-KART.axles, -KART.track.back],
 ];
 
+/** The pieces of it that move. */
+export interface KartParts {
+  left: THREE.Object3D;
+  right: THREE.Object3D;
+  wheelLeft: THREE.Object3D;
+  wheelRight: THREE.Object3D;
+  axle: THREE.Object3D;
+  steering: THREE.Object3D;
+  upright: THREE.Quaternion;
+}
+
+/** Finds them in the model, or in a copy of it. */
+export function partsOf(root: THREE.Object3D): KartParts {
+  const part = (name: string): THREE.Object3D => {
+    const o = root.getObjectByName(name);
+    if (!o) {
+      throw new Error(`the kart has no "${name}"`);
+    }
+    return o;
+  };
+  const steering = part("steering");
+  return {
+    left: part("steer_L"),
+    right: part("steer_R"),
+    wheelLeft: part("wheel_FL"),
+    wheelRight: part("wheel_FR"),
+    axle: part("axle"),
+    steering,
+    upright: steering.quaternion.clone(),
+  };
+}
+
+const tilted = new THREE.Quaternion();
+const upwards = new THREE.Vector3(0, 1, 0);
+
+/** Puts a kart where its body is, with whoever is in it. */
+export function showKart(
+  body: KartBody,
+  model: THREE.Object3D,
+  shadow: THREE.Object3D,
+  mount: Mount,
+  parts: KartParts | null,
+): void {
+  model.position.set(body.x, body.y, body.z);
+  model.rotation.set(body.pitch, body.yaw, -body.roll, "YXZ");
+  shadow.position.set(body.x, body.y + 0.03, body.z);
+  shadow.quaternion.copy(model.quaternion);
+  const {seat, turns} = KART;
+  mount.seat.set(0, seat.high, seat.back).applyQuaternion(model.quaternion);
+  mount.seat.add(model.position);
+  mount.yaw = body.yaw;
+  mount.speed = Math.abs(body.speed);
+  const {kart} = mount;
+  if (kart) {
+    kart.steer = body.lock * turns;
+    kart.gas = Math.max(0, body.gas);
+    kart.brake = body.braking;
+  }
+  if (parts) {
+    parts.left.rotation.y = body.locks[0];
+    parts.right.rotation.y = body.locks[1];
+    parts.wheelLeft.rotation.x = -body.turnedFront;
+    parts.wheelRight.rotation.x = -body.turnedFront;
+    parts.axle.rotation.x = -body.turnedBack;
+    tilted.setFromAxisAngle(upwards, body.lock * turns);
+    parts.steering.quaternion.copy(parts.upright).multiply(tilted);
+  }
+}
+
+/** Something that keeps it in: how far a spot is outside, and the way back. */
+export interface Fence {
+  nx: number;
+  nz: number;
+  deep: number;
+}
+
 export class Kart implements Driven {
   readonly group = new THREE.Group();
   readonly body = new KartBody();
@@ -69,15 +145,11 @@ export class Kart implements Driven {
   private readonly model = new THREE.Group();
   private readonly marks = new Marks();
   private readonly shadow: THREE.Mesh;
-  private parts: {
-    left: THREE.Object3D;
-    right: THREE.Object3D;
-    wheelLeft: THREE.Object3D;
-    wheelRight: THREE.Object3D;
-    axle: THREE.Object3D;
-    steering: THREE.Object3D;
-    upright: THREE.Quaternion;
-  } | null = null;
+  private parts: KartParts | null = null;
+  /** In a race: what keeps it on the track; and somebody else's hands and feet
+   *  on it, before the start and after the end. */
+  fence: ((x: number, z: number) => Fence | null) | null = null;
+  robot: {turn: number; pedals: number; lever: boolean} | null = null;
   private offered = false;
   private leaving = false;
   private asleep = false;
@@ -103,7 +175,6 @@ export class Kart implements Driven {
   private readonly touch: Touch = {x: 0, z: 0, solid: null};
   private readonly found: InTheWay = {share: 0, top: 0};
   private readonly spare = new THREE.Vector3();
-  private readonly tilt = new THREE.Quaternion();
 
   constructor(
     private readonly town: Tarmac,
@@ -167,16 +238,7 @@ export class Kart implements Driven {
     hat.rotation.y = Math.PI;
     hat.add(part("helmet"), part("visor"));
     this.helmet = hat;
-    const steering = part("steering");
-    this.parts = {
-      left: part("steer_L"),
-      right: part("steer_R"),
-      wheelLeft: part("wheel_FL"),
-      wheelRight: part("wheel_FR"),
-      axle: part("axle"),
-      steering,
-      upright: steering.quaternion.clone(),
-    };
+    this.parts = partsOf(scene);
     this.model.add(part("kart"));
     this.show();
   }
@@ -184,6 +246,11 @@ export class Kart implements Driven {
   /** All that is to be seen of it, once that has been fetched. */
   get looks(): THREE.Object3D | null {
     return this.parts ? this.model : null;
+  }
+
+  /** How the steering wheel is when it is straight ahead. */
+  get upright(): THREE.Quaternion {
+    return this.parts?.upright ?? new THREE.Quaternion();
   }
 
   /** Whether it is near enough to get into. */
@@ -296,13 +363,24 @@ export class Kart implements Driven {
     this.leaving = true;
   }
 
+  /** Or there and then, wherever it was off to. */
+  hopOut(): void {
+    Object.assign(this.body, {vx: 0, vz: 0, spin: 0, drive: 0});
+    this.leaving = true;
+  }
+
   get yaw(): number {
     return this.body.yaw;
   }
 
   /** One frame of being driven. False once they are getting out. */
   go(turn: number, pedals: number, lever: boolean, dt: number): boolean {
-    this.move(turn, pedals, this.leaving, dt, lever);
+    const {robot} = this;
+    if (robot) {
+      this.move(robot.turn, robot.pedals, false, dt, robot.lever);
+    } else {
+      this.move(turn, pedals, this.leaving, dt, lever);
+    }
     return !(this.leaving && Math.hypot(this.body.vx, this.body.vz) < 0.7);
   }
 
@@ -464,6 +542,11 @@ export class Kart implements Driven {
       const x = body.x + fx * a + fz * b;
       const z = body.z + fz * a - fx * b;
       const top = body.y + step;
+      const kept = this.fence?.(x, z);
+      if (kept) {
+        hit(x, z, kept.nx, kept.nz, kept.deep);
+        continue;
+      }
       if (
         !body.flying &&
         lowWalls.crossed(body.x, body.z, x, z, top, found) &&
@@ -627,33 +710,10 @@ export class Kart implements Driven {
   }
 
   private show(): void {
-    const {body, at, model, mount, parts, tilt} = this;
+    const {body, at, model, shadow, mount, parts} = this;
     at.set(body.x, body.y, body.z);
     this.velocity.set(body.vx, body.vy, body.vz);
-    model.position.copy(at);
-    model.rotation.set(body.pitch, body.yaw, -body.roll, "YXZ");
-    this.shadow.position.set(at.x, at.y + 0.03, at.z);
-    this.shadow.quaternion.copy(model.quaternion);
-    const {seat, turns} = KART;
-    mount.seat.set(0, seat.high, seat.back).applyQuaternion(model.quaternion);
-    mount.seat.add(at);
-    mount.yaw = body.yaw;
-    mount.speed = Math.abs(body.speed);
-    const {kart} = mount;
-    if (kart) {
-      kart.steer = body.lock * turns;
-      kart.gas = Math.max(0, body.gas);
-      kart.brake = body.braking;
-    }
-    if (parts) {
-      parts.left.rotation.y = body.locks[0];
-      parts.right.rotation.y = body.locks[1];
-      parts.wheelLeft.rotation.x = -body.turnedFront;
-      parts.wheelRight.rotation.x = -body.turnedFront;
-      parts.axle.rotation.x = -body.turnedBack;
-      tilt.setFromAxisAngle(this.spare.set(0, 1, 0), body.lock * turns);
-      parts.steering.quaternion.copy(parts.upright).multiply(tilt);
-    }
+    showKart(body, model, shadow, mount, parts);
   }
 
   /** Smoke off the tyres, or whatever they are digging up. */
