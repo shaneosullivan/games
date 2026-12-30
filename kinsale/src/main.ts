@@ -78,6 +78,7 @@ import {Sun} from "./render/sun";
 import {Blinds, Unseen} from "./render/unseen";
 import {surfaces} from "./render/surfaces";
 import {buildDressing} from "./ui/dressing";
+import {buildThanks} from "./ui/thanks";
 import {Experience, HUD, buildHud} from "./ui/hud";
 import {Previews} from "./ui/previews";
 import {MiniMap} from "./ui/miniMap";
@@ -1287,6 +1288,7 @@ async function build(
   flyer.bare = person.bare;
   const readout = new Readout(hud);
   readout.show(keptDev());
+  buildThanks(app, hud);
   buildDressing(app, keptLook(), flyer.gravity, speedsShown, keptDev(), {
     speeds: shown => {
       speedsShown = shown;

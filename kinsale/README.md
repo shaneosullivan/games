@@ -207,6 +207,7 @@ src/
   ui/hud.ts          things to do and places to go, up and down, the map credit
   ui/previews.ts     the kart and the horse going along on their buttons
   ui/dressing.ts     the settings button, and the panel for choosing their looks
+  ui/thanks.ts       the hands along the top, and the logos of who is thanked
   ui/readout.ts      frames a second, where you are, which way you face and where
                      a double tap is taking you, for whoever is making it:
                      five quick taps on the word "Settings" bring out the switches

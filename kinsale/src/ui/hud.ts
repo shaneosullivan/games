@@ -112,8 +112,8 @@ const CSS = `
   .k-places { top: max(12px, env(safe-area-inset-top));
     padding-left: calc(max(12px, env(safe-area-inset-left)) + 62px +
       var(--home));
-    /* And the sound and the settings are at the other end. */
-    padding-right: calc(max(12px, env(safe-area-inset-right)) + 128px); }
+    /* And the thanks, the sound and the settings are at the other end. */
+    padding-right: calc(max(12px, env(safe-area-inset-right)) + 192px); }
   .k-doing { width: 150px; }
   .k-tries { gap: 8px; }
   /* All of them, however short the screen is. */

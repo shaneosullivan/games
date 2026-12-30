@@ -67,9 +67,9 @@ const CSS = `
   color: #fff; font: 600 14px/1.35 ui-monospace, Menlo, monospace;
   white-space: pre; }
 .k-readout[hidden] { display: none; }
-/* Nor is there room beside the way home on one held upright. */
+/* Nor is there room along the top of one held upright. */
 @media (max-width: 480px) {
-  .k-among .k-readout { top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  .k-readout { top: calc(max(12px, env(safe-area-inset-top)) + 62px);
     left: max(12px, env(safe-area-inset-left)); }
 }
 /* A phone on its side has the little map there. */

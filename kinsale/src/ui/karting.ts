@@ -27,7 +27,7 @@ const CSS = `
   pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .k-racing .k-toggle, .k-racing .k-places, .k-racing .k-home,
 .k-racing .k-sound, .k-racing .k-cog, .k-racing .k-map-button,
-.k-racing .k-map, .k-racing .k-speed, .k-racing .k-ride,
+.k-racing .k-thanks, .k-racing .k-map, .k-racing .k-speed, .k-racing .k-ride,
 .k-racing .k-race { display: none !important; }
 .k-cockpit { position: absolute; left: 0; right: 0; margin: auto;
   top: calc(max(12px, env(safe-area-inset-top)) + 288px); width: fit-content;
