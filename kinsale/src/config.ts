@@ -10750,9 +10750,10 @@ export const DIVE = {
 
 /** Going up off one knee: down is held on the ground, and then up. */
 export const LAUNCH = {
-  /** They have to have knelt for this long first, seconds: hardly at all. It
-   *  was four, and nobody wants to wait for a jump. */
-  charge: 0.12,
+  /** They have to have knelt for this long first, all in one go, seconds. By
+   *  then the ripples of TREMOR can be seen, which are what says so, and the
+   *  up button lights up with them. */
+  charge: 2,
   /** Up has to come within this long of letting go of down, seconds; and they
    *  stay on their knee for this much of it. */
   within: 0.9,
@@ -10784,9 +10785,9 @@ export const LAUNCH = {
  *  loose on it begins to jump. */
 export const TREMOR = {
   /** It begins after this long on the knee, seconds, and this long is all it
-   *  will be. They can go up long before that, with less of a bang; and it is
-   *  gone in
-   *  about a third of a second once they are, or have thought better of it. */
+   *  will be. They can go up before that, once it shows (LAUNCH.charge), with
+   *  less of a bang; and it is gone in about a third of a second once they
+   *  are, or have thought better of it. */
   from: 0.7,
   full: 4,
   stops: 6,

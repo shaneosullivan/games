@@ -1030,7 +1030,8 @@ export class FlyCamera {
         : this.knelt + dt;
     if (this.knelt === 0) {
       this.charged += dt;
-    } else if (this.knelt > LAUNCH.within) {
+    } else if (this.knelt > LAUNCH.within || this.charged < LAUNCH.charge) {
+      // Got up too soon, they have it all to do again.
       this.charged = 0;
     }
     const {x: px, y: py, z: pz} = this.position;
