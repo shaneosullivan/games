@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {HOP, HORSES} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
 import type {Landing} from "../person/person";
+import {Fidgets} from "./fidgets";
 import {Going, Horse} from "./horse";
 import type {Coat} from "./coat";
 
@@ -137,6 +138,8 @@ export class Herd {
   /** Told each time a hoof comes down of one that is ridden or galloping
    *  home: where, how fast it is going, and how much of it is heard. */
   onHoof: (at: THREE.Vector3, speed: number, loud: number) => void = () => {};
+  /** Told when the one that is ridden neighs, and how big it is. */
+  onNeigh: (size: number) => void = () => {};
   /** Where whoever hears them is. */
   private readonly ear = new THREE.Vector3();
   readonly mount: Mount = {
@@ -234,6 +237,10 @@ export class Herd {
     const one = this.offered;
     if (one && !fly.riding) {
       this.ridden = one;
+      const fidgets = new Fidgets();
+      fidgets.onNeigh = () => this.onNeigh(one.horse.size);
+      fidgets.onStamp = () => this.onHoof(one.at, 9, 1);
+      one.going.fidgets = fidgets;
       this.offered = null;
       one.left = one.to = one.homing = null;
       fly.mount(one.at.x, one.at.z, one.yaw);
@@ -276,6 +283,7 @@ export class Herd {
       one.homing = one.left && setOff(HORSES.homeward.waits);
       one.wait = 5;
       one.grazing = false;
+      one.going.fidgets = undefined;
       this.ridden = null;
     }
     const {doing} = fly;
@@ -360,6 +368,10 @@ export class Herd {
     going.look = ease(going.look, THREE.MathUtils.clamp(turn, -0.7, 0.7), 7);
     at.copy(doing.feet);
     at.y += HORSES.surge.lifts * doing.surge;
+    going.fidgets?.update(
+      doing.way === "foot" && !fly.airborne && fast < 0.1 && going.speed < 0.3,
+      dt,
+    );
     this.place(one, dt);
     one.horse.pose(going, dt);
     const {mount} = this;

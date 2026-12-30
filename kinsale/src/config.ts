@@ -546,11 +546,13 @@ export const FLY = {
    *  flatter a slant than this (the sine of it), or from low down one flick
    *  of the mouse would cross the harbour. */
   panSlant: 0.35,
-  /** Pinching brings whatever is between the fingers nearer by as much as
-   *  they part. It is taken to be no nearer or further than this, metres: so
-   *  you slow to a stop in front of a thing, and the sky can be pinched too. */
-  pinchNearest: 6,
-  pinchFurthest: 500,
+  /** What it takes hold of is no nearer or further than this, metres. */
+  panNearest: 6,
+  panFurthest: 500,
+  /** Pinching brings the camera to between these shares of how far behind it
+   *  usually is, and this quickly. */
+  zoom: [0.5, 4] as const,
+  zoomEase: 12,
   /** The same for a laptop's touchpad, for each notch it reports. */
   pinchPad: 0.01,
   /** Never closer to the ground than a person's eyes. */
@@ -1146,7 +1148,24 @@ export const SHORE = {
   wooded: [
     [398, -36, 445, 60],
     [318, 38, 400, 100],
+    // The narrow creek up from the bridge on the way to Sandycove. With a wall
+    // on one bank only, the ground behind it was carried out across the water
+    // to the other and stood up out of it in slabs.
+    [-760, 2165, -470, 2262],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** The farm track along the south bank of that creek is just above the tide,
+   *  and climbs to the bridge at the end; the elevation data has it up in the
+   *  treetops. Where, as x and z then x and z; how high at the water, how far
+   *  in that goes, and how steeply it may climb from there; and how far from
+   *  its middle the bank is brought up to it, which is as far as the bridge. */
+  track: {
+    box: [-760, 2205, -536, 2262] as const,
+    foot: 1.5,
+    level: 5,
+    climb: 0.45,
+    under: 5,
+    bridge: 12,
+  },
   /** Round the head of the creek the wall is thin slates laid flat, and a
    *  bit taller: x and z, then x and z. */
   slated: [
@@ -1675,6 +1694,26 @@ export const HORSES = {
     medium: {ride: 11, builds: 0.25},
     fast: {ride: 15, builds: 1},
   },
+  /** Sat on and going nowhere it fidgets: the first time after so many seconds,
+   *  and then this long between one thing and the next. For each thing there
+   *  is, how often it is that and not another, how long it lasts, seconds, and
+   *  how far through it hooves come down. */
+  fidgets: {
+    first: 2.5,
+    every: [2, 5.5] as const,
+    kinds: {
+      swish: {often: 4, lasts: 2.4, lands: []},
+      stamp: {often: 3.5, lasts: 1.7, lands: [0.42, 0.9]},
+      neigh: {often: 2, lasts: 2, lands: []},
+      rear: {often: 1.4, lasts: 3, lands: [0.86, 0.89]},
+    } as Record<
+      "swish" | "stamp" | "neigh" | "rear",
+      {often: number; lasts: number; lands: ReadonlyArray<number>}
+    >,
+    /** How far up it rears, radians, and how fast it paws the air there. */
+    rears: 0.85,
+    paws: 9,
+  },
   /** How far down the feet of a horse are when it swims, metres: smaller ones
    *  are held up by their share of it. */
   floats: 1.5,
@@ -1784,6 +1823,7 @@ export const HORSES = {
   } as Record<string, ReadonlyArray<readonly [number, number]>>,
   herd: [
     {
+      name: "Naria",
       coat: {
         body: 0x6b3419,
         mane: 0x14100e,
@@ -1804,6 +1844,7 @@ export const HORSES = {
       yaw: 2.2,
     },
     {
+      name: "Custard",
       coat: {
         body: 0xc48a45,
         mane: 0xf0e2c0,
@@ -1816,6 +1857,7 @@ export const HORSES = {
       yaw: -1.8,
     },
     {
+      name: "Tuff",
       coat: {
         body: 0x9a4a20,
         mane: 0xb26a34,
@@ -1828,6 +1870,7 @@ export const HORSES = {
       yaw: 0.3,
     },
     {
+      name: "Oreo",
       coat: {body: 0x3a1d12, mane: 0xe9e4d8, patches: true, blaze: 0.05},
       scale: 0.92,
       ground: "yard",
@@ -1869,6 +1912,53 @@ export const HORSES = {
     at: readonly [number, number];
     yaw: number;
   }>,
+};
+
+/** The ginger cat at the stables: horses/cat.ts. */
+export const CAT = {
+  /** Next to a real one: a bit bigger, or nobody would find it. */
+  size: 1.3,
+  ginger: 0xd98a3d,
+  stripe: 0xc06f28,
+  white: 0xf6f1e8,
+  cream: 0xe6cfae,
+  pink: 0xe09a8c,
+  /** How long each half of a leg is, and where it starts from the middle of the
+   *  body, metres; and the tail, a joint at a time. */
+  legs: {
+    front: {top: 0.085, foot: 0.092, at: [0.045, -0.045, 0.135]},
+    hind: {top: 0.095, foot: 0.105, at: [0.05, -0.03, -0.14]},
+  } as Record<
+    "front" | "hind",
+    {top: number; foot: number; at: readonly [number, number, number]}
+  >,
+  tail: {joints: 5, long: 0.062},
+  /** Its heap of hay, in the sun beside the barn: how far across, each way, and
+   *  how high; and the way it lies on it. */
+  bed: {
+    at: [-477.3, 1912.6] as readonly [number, number],
+    wide: 0.95,
+    high: 0.2,
+    stalks: 1500,
+    yaw: 2.3,
+  },
+  /** Where it goes and sits, and for how long, seconds; and sleeps. */
+  haunts: [
+    [-474.6, 1913.4],
+    [-479.6, 1915.8],
+    [-485, 1919.6],
+    [-470.6, 1917],
+    [-476.4, 1917.6],
+  ] as ReadonlyArray<readonly [number, number]>,
+  sits: [5, 11] as const,
+  sleeps: [45, 90] as const,
+  /** Metres a second, and to a stride. */
+  walks: 0.65,
+  stride: 0.42,
+  /** It looks up at somebody this near, metres, and miaows this often. */
+  meets: 2.6,
+  miaows: 7,
+  seenFrom: 90,
 };
 
 /** The stables they belong to: see world/stables.ts. */
@@ -3265,6 +3355,10 @@ export const BACK_GARDENS = {
   offRoad: 0.5,
   /** One this near another is the same fence. */
   same: 0.9,
+  /** Smaller than this, square metres, and it is not fenced at all; and how
+   *  far a shed stands from the fences, metres. */
+  least: 9,
+  clear: 0.22,
   panel: 1.83,
   tall: 1.75,
   post: 0xb3aea3,
@@ -6674,6 +6768,8 @@ export const STEPPED = {
 };
 
 export const GREEN = {
+  /** A stream this near the tide, metres, and going along it, is left out. */
+  streamClear: 16,
   /** Copper maples, which are nothing like green: x and z. */
   copper: [[-11.6, -193.4]] as ReadonlyArray<readonly [number, number]>,
   copperColor: 0x4a2430,
@@ -7437,7 +7533,7 @@ export const CLIMB = {
     steer: 6,
     /** But not off a chimney: which is anywhere this near to one, metres,
      *  with their feet more than so much over the top of the roof. */
-    chimney: {round: 0.75, over: 0.12},
+    chimney: {round: 0.85, over: 0},
     /** And the ground, which is felt for this far each way, metres, and which
      *  they can run up as ever. Let go of on any as steep as `from` they
      *  slide; with down held it need only be as steep as `held`, which is

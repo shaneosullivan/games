@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import {STABLES} from "../config";
+import {CAT, STABLES} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {decks} from "./decks";
-import type {Frame} from "./frame";
+import {Frame} from "./frame";
 import {wallBetween} from "./openings";
 import {lowWalls} from "./lowWalls";
 import {solids} from "./solids";
@@ -45,6 +45,10 @@ export function buildStables(streets: Streets): Stables {
     }
     range(b, r, foot + 0.03, random, doors, streets.top);
   }
+  // And a heap out in the sun, which is the cat's.
+  const {at, wide, high, stalks} = CAT.bed;
+  const bed = new Frame(b, at, [0, 1], streets.top(...at));
+  hay(b, bed, 0, 0, wide, random, () => true, high, stalks);
   const group = b.tiles(townMaterial());
   group.add(doors.group);
   return {group, doors};
@@ -290,13 +294,14 @@ function hay(
   wide: number,
   random: () => number,
   fits: (u: number, d: number) => boolean,
+  tall = wide * 0.5,
+  stalks: number = STABLES.stalks,
 ): void {
   const S = STABLES;
   const straw = S.hay.map(c => new THREE.Color(c));
   const pick = (): THREE.Color =>
     vary(straw[Math.floor(random() * straw.length)], random, 0.14);
   const lumps = Array.from({length: 24}, () => 0.8 + random() * 0.4);
-  const tall = wide * 0.5;
   const around = 12;
   const rings = 4;
   const heap = (j: number, i: number): THREE.Vector3 => {
@@ -323,9 +328,9 @@ function hay(
     }
   }
   // Stalks: sticking out of the heap, and lying about.
-  for (let k = 0; k < S.stalks; k++) {
+  for (let k = 0; k < stalks; k++) {
     const a = random() * Math.PI * 2;
-    const loose = k > S.stalks * 0.62;
+    const loose = k > stalks * 0.62;
     const out = loose ? 0.8 + random() ** 1.6 * 2.6 : Math.sqrt(random());
     const cu = u + Math.cos(a) * out * wide;
     const cd = d + Math.sin(a) * out * wide;

@@ -187,6 +187,8 @@ export function shapeShore(map: MapData): Shaping {
   const ledges = foot.piece.map(n =>
     n < 0 ? 0 : bankAt(banks[n].ax, banks[n].az),
   );
+  // Which piece is nearest each post, and how far inland of it the post is.
+  const near = nearestPiece(pieces, g.x0, g.z0, g.cell, g.width, g.height, 26);
   /** Holds the ground down along those banks. The roads' own smoothed
    *  heights need it too, or the walk is lifted straight back up. */
   const hold = (grid: Grid): void => {
@@ -196,6 +198,21 @@ export function shapeShore(map: MapData): Shaping {
         const most =
           SHORE.bankFoot + Math.max(0, d - ledges[k]) * SHORE.bankClimb;
         grid.h[k] = Math.min(grid.h[k], most);
+      }
+      const {box, foot: low, level, climb} = SHORE.track;
+      if (
+        near.piece[k] >= 0 &&
+        near.d[k] > 0 &&
+        within(
+          box,
+          grid.x0 + (k % grid.width) * grid.cell,
+          grid.z0 + Math.floor(k / grid.width) * grid.cell,
+        )
+      ) {
+        grid.h[k] = Math.min(
+          grid.h[k],
+          low + Math.max(0, near.d[k] - level) * climb,
+        );
       }
       const n = back.piece[k];
       if (
@@ -220,8 +237,6 @@ export function shapeShore(map: MapData): Shaping {
   };
   hold(g);
 
-  // Which piece is nearest each post, and how far inland of it the post is.
-  const near = nearestPiece(pieces, g.x0, g.z0, g.cell, g.width, g.height, 26);
   const before = {...g, h: g.h.slice()};
   /** The height the land gets to once it is clear of the shore. */
   const inland = (p: ShorePiece, x: number, z: number, d: number): number => {

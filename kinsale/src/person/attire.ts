@@ -186,8 +186,7 @@ function jumping(): Attire {
 
 /** Silks, in hoops of two colours, with thin white breeches and light boots. */
 function racing(): Attire {
-  const purple = paint(0x6a2fc4);
-  const yellow = paint(0xffd23a);
+  const amber = paint(0xffab12);
   const white = paint(0xf4f4f2);
   const black = paint(0x17181d);
   return {
@@ -198,18 +197,18 @@ function racing(): Attire {
     sole: paint(0x2c2d33),
     jacket: (t, round) => {
       if (t < 0.075) {
-        return yellow;
+        return amber;
       }
       if (t > 0.93) {
         return white;
       }
       const at = t + 0.03 * Math.cos(round * 2);
-      return (at * 4.4) % 1 > 0.5 ? yellow : purple;
+      return (at * 4.4) % 1 > 0.5 ? amber : black;
     },
     zip: null,
-    sleeve: () => t => (t > 0.5 && t < 0.72 ? yellow : purple),
-    lower: purple,
-    cuff: yellow,
+    sleeve: () => t => (t > 0.5 && t < 0.72 ? amber : black),
+    lower: black,
+    cuff: amber,
     glove: null,
     boot: {colour: black, cuff: paint(0xa8652f), top: -0.06},
     front: () => [],

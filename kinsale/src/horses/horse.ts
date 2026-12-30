@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {HORSES} from "../config";
 import {Breed, Made, Move, breeds} from "./breeds";
 import {Coat, coated} from "./coat";
+import type {Fidgets} from "./fidgets";
 
 // One horse, and how it moves. Each way of going was worked out beforehand, in
 // models/horse_gaits.py, from where its feet have to be. Here they are mixed:
@@ -24,6 +25,8 @@ export interface Going {
   look: number;
   /** The slope it is stood on, nose up, radians. */
   slope: number;
+  /** What it is doing to pass the time, with somebody sat on it. */
+  fidgets?: Fidgets;
 }
 
 /** Everything there is to have once the model has come. */
@@ -189,6 +192,7 @@ export class Horse {
 
     const [root] = bones;
     root.position.y = made.joints[0].at.y + turns[n];
+    root.position.z = made.joints[0].at.z;
     root.rotation.z = turns[n + 1];
     root.rotation.x += -slope * land - clamp(climb * 0.085, -0.5, 0.5) * air;
 
@@ -206,6 +210,22 @@ export class Horse {
       joint(name).rotation.y = look * share * (1 - 0.7 * graze);
     }
     joint("head").rotation.z = 0.12 * look;
+
+    const {fidgets} = going;
+    const at = fidgets && fidgets.part < 1 ? fidgets.part : null;
+    const much = fidgets && at !== null ? fidgets.much * still : 0;
+    let swish = 0;
+    if (fidgets && at !== null && much > 0.001) {
+      if (fidgets.kind === "swish") {
+        swish = much * Math.sin(Math.PI * at) ** 0.6;
+      } else if (fidgets.kind === "stamp") {
+        this.stamp(at, much, fidgets.side);
+      } else if (fidgets.kind === "neigh") {
+        this.neigh(at, much);
+      } else {
+        this.rear(at, much);
+      }
+    }
 
     // Its ears turn to whatever there is to hear, and lie back at a gallop.
     const fast = trot * canter * land;
@@ -243,9 +263,99 @@ export class Horse {
           (k === 1 ? turns[1] : 0),
         0,
         flies * (0.18 + k * 0.1) * Math.sin(time * 5.5 - late) +
+          swish * (0.34 + k * 0.13) * Math.sin(time * 7.5 - late) +
           steps * land * 0.05 * Math.sin(stride * Math.PI * 2 - late) +
           0.02 * Math.sin(time * 0.9 - late),
       );
     }
+  }
+
+  /** A front foot picked up and put down hard, twice. */
+  private stamp(at: number, much: number, side: "L" | "R"): void {
+    const {joint} = this.body!;
+    const lift = (from: number, to: number): number => {
+      const t = clamp((at - from) / (to - from), 0, 1);
+      // Up slowly, and down all at once.
+      return smoothstep(t, 0, 0.6) * (1 - smoothstep(t, 0.78, 1));
+    };
+    const up = much * (lift(0, 0.42) + lift(0.48, 0.9));
+    joint(`shoulder${side}`).rotation.x -= 0.22 * up;
+    joint(`elbow${side}`).rotation.x -= 0.62 * up;
+    joint(`knee${side}`).rotation.x += 1.35 * up;
+    joint(`fetlock${side}`).rotation.x += 0.7 * up;
+    joint("neck1").rotation.x += 0.08 * up;
+  }
+
+  /** Its head up, and shaking with it. */
+  private neigh(at: number, much: number): void {
+    const {joint} = this.body!;
+    const up = much * smoothstep(at, 0, 0.16) * (1 - smoothstep(at, 0.75, 1));
+    joint("neck1").rotation.x -= 0.2 * up;
+    joint("neck2").rotation.x -= 0.12 * up;
+    joint("head").rotation.x -= up * (0.3 + 0.045 * Math.sin(this.time * 46));
+  }
+
+  /** Up on its hind legs, pawing the air, and down again. */
+  private rear(at: number, much: number): void {
+    const {bones, joint} = this.body!;
+    const {rears, paws} = HORSES.fidgets;
+    // It sinks back on to its hocks before it goes up.
+    const up =
+      much *
+      smoothstep(at, 0.08, 0.34) *
+      (1 - smoothstep(at, 0.64, 0.88) ** 1.4);
+    const [y, z, turned] = this.toe();
+    const turn = (name: string, by: number): void => {
+      joint(name).rotation.x += by * up;
+    };
+    bones[0].rotation.x -= rears * 0.86 * up;
+    turn("croup", -rears * 0.14);
+    for (const [s, late] of [
+      ["L", 0],
+      ["R", 2.4],
+    ] as const) {
+      // The hind legs stay under it, bent.
+      turn(`hip${s}`, rears - 0.42);
+      turn(`stifle${s}`, 0.5);
+      turn(`hock${s}`, -0.36);
+      const paw = Math.sin(this.time * paws + late);
+      turn(`shoulder${s}`, -0.25 - 0.12 * paw);
+      turn(`elbow${s}`, -0.45 - 0.3 * paw);
+      turn(`knee${s}`, 1.35 + 0.35 * paw);
+      turn(`fetlock${s}`, 0.7);
+    }
+    turn("neck1", 0.24);
+    turn("neck2", 0.12);
+    turn("head", 0.34);
+    // And its hind feet are flat, just where they were.
+    const [, , now] = this.toe();
+    joint("pasternL").rotation.x += turned - now;
+    joint("pasternR").rotation.x += turned - now;
+    const [ny, nz] = this.toe();
+    bones[0].position.y += y - ny;
+    bones[0].position.z = z - nz;
+  }
+
+  /** Where its left hind toe is: how high, how far forward, and how far it is
+   *  turned. */
+  private toe(): [number, number, number] {
+    const {joint, bones} = this.body!;
+    let y = bones[0].position.y;
+    let z = bones[0].position.z;
+    let turn = bones[0].rotation.x;
+    for (const name of [
+      "croup",
+      "hipL",
+      "stifleL",
+      "hockL",
+      "pasternL",
+      "toeL",
+    ]) {
+      const {position, rotation} = joint(name);
+      y += position.y * Math.cos(turn) - position.z * Math.sin(turn);
+      z += position.y * Math.sin(turn) + position.z * Math.cos(turn);
+      turn += rotation.x;
+    }
+    return [y, z, turn];
   }
 }

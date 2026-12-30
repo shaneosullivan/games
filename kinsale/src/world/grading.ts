@@ -2,6 +2,7 @@ import {EASTERN_ROAD, ROADS, SHORE, STEEL_UNITS, TERRACE} from "../config";
 import {BUILDING_KINDS, Grid, MapData, heightAt} from "./mapData";
 import {doorPaths} from "./paths";
 import {ringDistance} from "./ring";
+import {within} from "./shore";
 
 /**
  * Levels the ground for the roads, the way the people who built them did.
@@ -94,10 +95,21 @@ export function gradeRoads(
     }
   }
 
+  const trackHalf = ROADS.widths[5] / 2 + ROADS.gradeShoulder;
   for (let n = 0; n < nearest.length; n++) {
     // The shore keeps its shape: the tide line is traced to a couple of
     // metres and a road must not move it.
-    if (nearest[n] === Infinity || g.h[n] < ROADS.gradeAbove) {
+    // But a track on the very edge of it is stood on something.
+    const wet = g.h[n] < ROADS.gradeAbove;
+    const [x0, z0, x1, z1] = SHORE.track.box;
+    const held =
+      nearest[n] + trackHalf < SHORE.track.under &&
+      within(
+        [x0, z0, x1 + SHORE.track.bridge, z1],
+        g.x0 + (n % width) * cell,
+        g.z0 + Math.floor(n / width) * cell,
+      );
+    if (nearest[n] === Infinity || (wet && !held)) {
       continue;
     }
     const t = Math.min(1, Math.max(0, nearest[n] / level[n]));
