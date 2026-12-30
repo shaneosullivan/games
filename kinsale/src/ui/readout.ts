@@ -3,6 +3,8 @@ import {t} from "../core/words";
 
 // What the hidden settings for whoever is making the game can put in the top
 // corner: how many pictures a second there are, and where on the Earth this is.
+// With either of them go the way they are looking, and the place a double tap is
+// taking them to, for as long as it is.
 // ui/dressing.ts has the switches, and the way in to them.
 
 /** `on` is whether the switches are to be seen in the settings at all. */
@@ -44,6 +46,16 @@ const PER_LAT =
 const PER_LON = 111412.84 * Math.cos(PHI) - 93.5 * Math.cos(3 * PHI);
 const latOf = (z: number): number => ARRIVAL.lat - z / PER_LAT;
 const lonOf = (x: number): number => ARRIVAL.lon + x / PER_LON;
+
+const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
+
+/** As a compass has it: 0 is north, and 90 is east. */
+function facing(yaw: number): string {
+  const turned = Math.round((-yaw * 180) / Math.PI) % 360;
+  const degrees = (turned + 360) % 360;
+  const point = POINTS[Math.round(degrees / 45) % POINTS.length];
+  return `${point} ${degrees}°`;
+}
 
 // It is still to be seen with the settings open, unlike the rest of what is up
 // there, or a switch would seem to have done nothing.
@@ -94,7 +106,12 @@ export class Readout {
 
   /** Once for every picture, with the time as the browser has it: the game's
    *  own is held back when a picture is very late, and would flatter it. */
-  frame(now: number, at: {x: number; z: number}): void {
+  frame(
+    now: number,
+    at: {x: number; z: number},
+    yaw: number,
+    goal: {x: number; z: number} | null,
+  ): void {
     if (this.box.hidden) {
       return;
     }
@@ -121,6 +138,13 @@ export class Readout {
       lines.push(
         latOf(at.z).toFixed(DEV.places),
         lonOf(at.x).toFixed(DEV.places),
+      );
+    }
+    lines.push(facing(yaw));
+    if (goal) {
+      lines.push(
+        `→ ${latOf(goal.z).toFixed(DEV.places)}`,
+        `  ${lonOf(goal.x).toFixed(DEV.places)}`,
       );
     }
     this.box.textContent = lines.join("\n");

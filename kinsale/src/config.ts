@@ -1253,7 +1253,17 @@ export const STREETS = {
    *  this many metres from the kerb, and then less and less. Ground further
    *  below than `deep` is a real drop, and is left: a little less than that is
    *  brought up some of the way. */
-  behind: {under: 0.02, level: 7, fade: 6, near: 1.4, deep: 2},
+  behind: {
+    under: 0.02,
+    level: 7,
+    fade: 6,
+    near: 2.2,
+    deep: 3,
+    /** Then it is gone over so many times more, at these distances behind the
+     *  pavement, metres. */
+    strip: [0.3, 1.5] as const,
+    passes: 12,
+  },
   /** How near a kerb has to be found to where it is, metres. */
   cutSlack: 0.01,
   /** The yellow lines: world/yellowLines.ts. Metres, all of it. */
@@ -1575,6 +1585,14 @@ export const HORSES = {
   walk: 1.25,
   trot: 3.2,
   ride: 15,
+  /** And after so many seconds of that: twice as fast as anybody can run, which
+   *  is PERSON.fastest. It is lost again as soon as the stick is let go, or a
+   *  wall is in the way, or no corner in the town could be got round. */
+  fastest: 50,
+  builds: 4,
+  loses: 5,
+  /** How far over the stick has to be for it. */
+  flatOut: 0.92,
   /** How often one that has stood long enough goes for a walk, not a graze. */
   restless: 0.7,
   /** How quickly one answers the stick; it is a lot to get moving. */
@@ -3228,6 +3246,37 @@ export const BLACKS = {
   frame: 0x17181a,
   concrete: 0xc4c0b5,
   green: 0x1f4a38,
+};
+
+/** The stone walls wherever there is a drop behind a pavement: see
+ *  world/dropWalls.ts. Metres. */
+export const DROP_WALLS = {
+  /** How far down it has to be, looked for so far out from the pavement. Less
+   *  is a step anybody would take without looking. */
+  least: 0.4,
+  look: [0.25, 0.6, 1] as const,
+  /** One spot to every so much of the street, and how many of them it goes on
+   *  past each end of the drop; and no wall is of fewer than this. */
+  step: 1.5,
+  past: 2,
+  fewest: 3,
+  /** How far out from the middle of the road a pavement may end. */
+  reach: 9,
+  /** Its middle is this far behind the pavement, so that its face is flush. */
+  behind: 0.2,
+  thick: 0.4,
+  /** Up from the pavement, as high as most of the real ones; and down from it,
+   *  into the ground at the foot of the deepest of them, at the Mall. */
+  tall: 1,
+  deep: 4.5,
+  /** Room left beside a lane or a path that goes through; how far it keeps
+   *  from a house; and from a wall or hedge on the map, which stands on the
+   *  ground below and so is no use to anyone up on the pavement. */
+  clear: 0.5,
+  offHouse: 0.4,
+  offLine: 0.2,
+  square: 8,
+  color: 0x8b867a,
 };
 
 /** The walls along Compass Hill and Winter's Hill: see world/roadWalls.ts.
@@ -7031,7 +7080,8 @@ export const ROAD_GRAPH = {
    *  any time and finds every short cut. */
   from: 160,
   /** The way by road may be this many times as far as it is straight there,
-   *  and so much more. If not, there may be a better way that is no road. */
+   *  and so much more. If not, there may be a better way that is no road, or
+   *  they fly; but not on a horse, or with gravity, when any way will do. */
   detour: 1.35,
   detourMore: 40,
   /** How many times further than it is each kind of road seems, as ROAD: a
@@ -7082,6 +7132,32 @@ export const SHORT_CUTS = {
    *  all of them together, as a share of it: they are run round. */
   house: 12,
   houses: 0.15,
+};
+
+/** The ways across the water that are added to it as well: for a horse, and
+ *  for anybody who cannot fly. */
+export const SWIMS = {
+  /** A road to start from in each square this big; no further off the water
+   *  than this; and no further across than this, metres. */
+  every: 50,
+  land: 45,
+  longest: 750,
+  /** A metre of it seems like so many of road to a horse, and to somebody on
+   *  foot: how much slower they are at it. The bake leaves out what is no
+   *  quicker than the road even for the slower of them. */
+  horse: 9,
+  foot: 5,
+  slower: 5,
+  /** It is looked at this often. The banks are no steeper than this, and a quay
+   *  no higher: what they can climb out on is PERSON.climbOut, from as far
+   *  under as they float. */
+  step: 2.5,
+  dry: 0.4,
+  steepest: 0.8,
+  quay: 2.72,
+  /** Once they are in the water, feeling out the way: how much further that
+   *  seems, so that they do not swim along beside a path. */
+  rough: 1.5,
 };
 
 /** Going to a place that was double-tapped from the ground: at a sprint if

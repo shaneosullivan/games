@@ -1,7 +1,8 @@
-import {FARM_GATE, GREEN, ROAD_WALLS, ROADSIDE} from "../config";
+import {DROP_WALLS, FARM_GATE, GREEN, ROAD_WALLS, ROADSIDE} from "../config";
 import {breathe} from "../core/breathe";
 import {MeshBuilder, Paint, rng} from "../render/builder";
 import {LAYER} from "../render/surfaces";
+import {lowWalls} from "./lowWalls";
 import {MapData, ROAD, heightAt} from "./mapData";
 import {railing, wallAlong} from "./planting";
 import type {Streets} from "./streets";
@@ -13,6 +14,12 @@ import {BUSH, Plant} from "./trees";
 // stops by itself for a house on the line of it, a side road or a drive.
 
 type Pair = readonly [number, number];
+
+/** Where a pavement beside a wall is looked for, metres from the line of it. */
+const BESIDE = [-0.6, 0.6].flatMap((d): Array<Pair> => [
+  [d, 0],
+  [0, d],
+]);
 
 export interface RoadWall {
   /** Where it starts and stops, on the road or near it, x and z; and which
@@ -218,8 +225,18 @@ export async function drawRoadWalls(
   const found: Array<Plant> = [];
   const leaf = new Paint(GREEN.hedge.color, LAYER.foliage);
   const ivy = new Paint(W.ivy, LAYER.foliage);
-  const lie = (x: number, z: number): number =>
-    Math.max(heightAt(map.ground, x, z), streets.top(x, z));
+  // One at the top of a drop goes by the pavement it is beside. Stood on the
+  // ground at its own foot, it would be down there with its top at your shoes.
+  const lie = (x: number, z: number): number => {
+    let y = Math.max(heightAt(map.ground, x, z), streets.top(x, z));
+    for (const [dx, dz] of BESIDE) {
+      const at = streets.at(x + dx, z + dz);
+      if (at && at.d < at.pave) {
+        y = Math.max(y, streets.top(x + dx, z + dz));
+      }
+    }
+    return y;
+  };
   for (const {wall, line} of runs) {
     if (!wall) {
       continue;
@@ -234,7 +251,16 @@ export async function drawRoadWalls(
       f.thick,
       new Paint(f.color, f.layer),
       f.coping === null ? null : new Paint(f.coping, LAYER.concrete),
+      DROP_WALLS.deep,
     );
+    for (let k = 0; k + 1 < line.length; k++) {
+      // The deepest are too tall, from below, to be found as walls.
+      const [[ax, az], [bx, bz]] = [line[k], line[k + 1]];
+      const y = Math.max(lie(ax, az), lie(bx, bz));
+      if (y - heightAt(map.ground, ax, az) > 1) {
+        lowWalls.add(ax, az, bx, bz, y + wall.tall);
+      }
+    }
     const above =
       (up: number) =>
       (x: number, z: number): number =>

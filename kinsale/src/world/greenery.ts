@@ -14,6 +14,7 @@ import {greenBushes, inGreen} from "./bowlingGreen";
 import {inCourt} from "./friaryCourt";
 import {gardenBushes, inLane} from "./frontGardens";
 import {buildHedgerows} from "./hedgerows";
+import {Drop, drawDropWalls} from "./dropWalls";
 import {drawRoadWalls, roadWallRuns} from "./roadWalls";
 import {type Shore, offShore} from "./shore";
 import {bushes, stems} from "./stems";
@@ -201,6 +202,7 @@ export async function buildGreenery(
   streets: Streets,
   shore: Shore,
   hedges: Uint8Array,
+  drops: ReadonlyArray<Drop>,
   renderer: THREE.WebGLRenderer,
   hedge: number,
   quality: Quality,
@@ -520,6 +522,7 @@ export async function buildGreenery(
   await breathe();
   const walled = roadWallRuns(map, streets);
   hedging.push(...(await drawRoadWalls(map, streets, walled, b)));
+  drawDropWalls(drops, b);
   const roadside = await buildHedgerows(map, streets, b, hedges, hedge);
   hedging.push(...gardenBushes(streets));
   hedging.push(

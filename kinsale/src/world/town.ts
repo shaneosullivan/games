@@ -1,4 +1,5 @@
 import type {Cut} from "../core/roadGraph";
+import type {Drop} from "./dropWalls";
 import {Land, besideRoads} from "./land";
 import {breathe} from "../core/breathe";
 import {Grid, MapData, readMap} from "./mapData";
@@ -17,6 +18,8 @@ export interface Town {
   hedges: Uint8Array;
   /** Ways over open ground, for going far on foot: world/shortCuts.ts. */
   cuts: Array<Cut>;
+  /** Where a pavement has a drop behind it, and so a wall. */
+  drops: Array<Drop>;
 }
 
 interface Notes {
@@ -30,7 +33,7 @@ const CM = 100;
 /** `rest` is the map file without its two grids of heights, which are in here
  *  as they ended up instead. */
 export function packTown(town: Town, rest: Uint8Array): Uint8Array {
-  const {map, land, hedges, cuts} = town;
+  const {map, land, hedges, cuts, drops} = town;
   const bare = ({h: _, ...g}: Grid): Omit<Grid, "h"> => g;
   const notes: Notes = {
     ground: bare(map.ground),
@@ -53,7 +56,15 @@ export function packTown(town: Town, rest: Uint8Array): Uint8Array {
       ["shore", packRows(land.pieces.map(pieceRow))],
       ["ways", packWays(map)],
       ["hedges", hedges],
-      ["cuts", packRows(cuts)],
+      ["cuts", packRows(cuts.map(([a, b, wet]) => [a, b, wet ? 1 : 0]))],
+      [
+        "drops",
+        packRows(
+          drops.flatMap((d, k) =>
+            d.map(at => [k, ...at.map(v => Math.round(v * CM))]),
+          ),
+        ),
+      ],
     ]),
   );
 }
@@ -88,6 +99,10 @@ export async function readTown(buffer: ArrayBuffer): Promise<Town> {
   await breathe();
   knowWays(map, part("ways"));
   await breathe();
+  const drops: Array<Drop> = [];
+  for (const [k, x, y, z] of unpackRows(part("drops"))) {
+    (drops[k] ??= []).push([x / CM, y / CM, z / CM]);
+  }
   return {
     map,
     land: {
@@ -96,7 +111,8 @@ export async function readTown(buffer: ArrayBuffer): Promise<Town> {
       field: {y: notes.field},
     },
     hedges: part("hedges").slice(),
-    cuts: unpackRows(part("cuts")).map(([a, b]): Cut => [a, b]),
+    cuts: unpackRows(part("cuts")).map(([a, b, wet]): Cut => [a, b, wet === 1]),
+    drops,
   };
 }
 

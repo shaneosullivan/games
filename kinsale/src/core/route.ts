@@ -1,4 +1,4 @@
-import {ERRAND, ROAD_GRAPH} from "../config";
+import {ERRAND, PERSON, ROAD_GRAPH} from "../config";
 import {alongWay} from "./roadGraph";
 import type {RoadGraph} from "./roadGraph";
 
@@ -28,6 +28,9 @@ export type Rough = (x: number, z: number, y: number) => number;
  *  low wall that has to be jumped; or Infinity if there is no way between. A
  *  wall may be no more than a line, with room to stand on both sides of it. */
 export type Open = (a: Spot, b: Spot) => number;
+
+/** Whether whoever is there is in the water. */
+export const afloat = ({y}: Spot): boolean => y < -0.3;
 
 const AROUND = [
   [1, 0],
@@ -106,10 +109,12 @@ class Search {
       const dx = there.x - here.x;
       const dz = there.z - here.z;
       const long = Math.sqrt(dx * dx + dz * dz);
-      if (
-        long > ERRAND.widest ||
-        Math.abs(there.y - here.y) > ERRAND.steepest * Math.max(cell, long)
-      ) {
+      // In and out of the water, up the side of a quay.
+      const most =
+        afloat(here) || afloat(there)
+          ? PERSON.climbOut
+          : ERRAND.steepest * Math.max(cell, long);
+      if (long > ERRAND.widest || Math.abs(there.y - here.y) > most) {
         // Too much of a step from here, or on the other side of a wall. There
         // may be another way to it.
         continue;
@@ -270,6 +275,11 @@ export function* findRoute(
  * them, which is a moment's work. That only says roughly where to go: the map
  * has gates and walls missing, and nobody runs along the white line. So each
  * stretch of it is felt out like any short trip.
+ *
+ * Anybody who can fly is better off doing that than going miles round the
+ * harbour. For the rest, and for a horse, it is the long way or a swim: a metre
+ * of `water` counts as `swim` metres of road, and whichever is the quicker is
+ * what they do.
  */
 export function* longRoute(
   from: Spot,
@@ -278,23 +288,46 @@ export function* longRoute(
   walk: Walk,
   rough: Rough,
   open: Open,
+  water: {swim: number; walk: Walk; rough: Rough} | null,
 ): Generator<Array<Spot> | undefined, boolean> {
   const G = ROAD_GRAPH;
   const shut = new Set<number>();
   let here = from;
+  // From here to the end, on foot or through the water if it is in that.
+  const direct = (): ReturnType<typeof findRoute> => {
+    const wet = water && (afloat(here) || afloat(to)) ? water : null;
+    return findRoute(here, to, wet?.walk ?? walk, wet?.rough ?? rough, open);
+  };
   for (let again = 0; graph && again < G.tries; again++) {
     const straight = Math.hypot(to.x - here.x, to.z - here.z);
-    if (straight < G.from) {
+    if (!water && straight < G.from) {
       break;
     }
-    const roads = graph.between(here, to, shut);
-    if (!roads || roads.long > straight * G.detour + G.detourMore) {
+    const roads = graph.between(here, to, shut, water?.swim);
+    if (!roads || (!water && roads.long > straight * G.detour + G.detourMore)) {
       break;
+    }
+    if (straight < G.from && !roads.links.some(l => graph.wet(l))) {
+      // Near, and no swim is any quicker: there may be a short cut.
+      const near = yield* direct();
+      if (near) {
+        yield near;
+        return true;
+      }
     }
     let d = 0;
     let blocked = -1;
     while (blocked < 0 && roads.long - d > G.leg + 15) {
       const long = d === 0 ? G.first : G.leg;
+      const wet =
+        water &&
+        roads.links.some(
+          (l, k) =>
+            graph.wet(l) &&
+            roads.at[k] > d - 1 &&
+            (roads.at[k - 1] ?? 0) < d + long + 14,
+        );
+      const go = wet ? water : {walk, rough};
       let aim: Spot | null = null;
       let at = d;
       // Not just there if that is somebody's wall: a little further on, or a
@@ -303,7 +336,7 @@ export function* longRoute(
         const p = alongWay(roads, d + long + by);
         // A bridge may be well over the ground here; but an arch over the
         // road, or a roof, is only looked for if there is nothing below.
-        aim = walk(p.x, p.z, here.y + 2) ?? walk(p.x, p.z, here.y + 12);
+        aim = go.walk(p.x, p.z, here.y + 2) ?? go.walk(p.x, p.z, here.y + 12);
         if (aim) {
           at = d + long + by;
           break;
@@ -313,10 +346,10 @@ export function* longRoute(
         ? yield* findRoute(
             here,
             aim,
-            walk,
-            rough,
+            go.walk,
+            go.rough,
             open,
-            d === 0 ? undefined : G.legMore,
+            d === 0 || wet ? undefined : G.legMore,
           )
         : null;
       if (next) {
@@ -332,7 +365,7 @@ export function* longRoute(
     }
     shut.add(blocked);
   }
-  const rest = yield* findRoute(here, to, walk, rough, open);
+  const rest = yield* direct();
   if (rest) {
     yield rest;
   }

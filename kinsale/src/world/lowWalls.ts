@@ -101,7 +101,8 @@ class LowWalls {
     }
   }
 
-  private add(ax: number, az: number, bx: number, bz: number, top: number) {
+  /** Takes note of one by itself, that `find` would not know for one. */
+  add(ax: number, az: number, bx: number, bz: number, top: number): void {
     const {all, used} = this;
     // A flat face is two triangles, one after the other, with the same ends.
     const k = used - EACH;

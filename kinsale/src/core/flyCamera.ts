@@ -18,6 +18,7 @@ import {
   ROAD_GRAPH,
   SKID,
   SKIM,
+  SWIMS,
   TREMOR,
   VIEW,
 } from "../config";
@@ -28,7 +29,7 @@ import {Glider, Solids} from "../world/solids";
 import {InTheWay, lowWalls} from "../world/lowWalls";
 import {bushes, stems} from "../world/stems";
 import {Climber} from "./climber";
-import {findRoute, longRoute} from "./route";
+import {afloat, findRoute, longRoute} from "./route";
 import type {RoadGraph} from "./roadGraph";
 import type {Spot} from "./route";
 import type {StickInput} from "../../../shared/touchControls";
@@ -822,11 +823,20 @@ export class FlyCamera {
       (this.standing &&
         ((doing.landed >= 0 && doing.landed < DIVE.stuck) || doing.ready));
     const really = this.velocity.x ** 2 + this.velocity.z ** 2;
+    const pushed =
+      riding &&
+      doing.way === "foot" &&
+      Math.hypot(this.stick.x, this.stick.y) > HORSES.flatOut;
+    const {builds, loses} = riding ? HORSES : PERSON;
+    // Held up by something, it has to begin again.
+    const least = riding
+      ? 0.6 * THREE.MathUtils.lerp(HORSES.ride, HORSES.fastest, doing.pace)
+      : PERSON.run * 0.8;
     doing.pace = THREE.MathUtils.clamp(
       doing.pace +
-        (flatOut && !stuck && really > (PERSON.run * 0.8) ** 2
-          ? dt / PERSON.builds
-          : (-dt * PERSON.loses) / PERSON.builds),
+        ((flatOut || pushed) && !stuck && really > least ** 2
+          ? dt / builds
+          : (-dt * loses) / builds),
       0,
       1,
     );
@@ -834,11 +844,13 @@ export class FlyCamera {
       ? Math.max(this.speed(), SKIM.speed * doing.skim)
       : this.doing.way === "swim"
         ? PERSON.swim
-        : THREE.MathUtils.lerp(
-            riding ? HORSES.ride : this.hero ? CLIMB.hero.across : PERSON.run,
-            THREE.MathUtils.lerp(PERSON.sprint, PERSON.fastest, doing.pace),
-            doing.sprint,
-          );
+        : riding
+          ? THREE.MathUtils.lerp(HORSES.ride, HORSES.fastest, doing.pace)
+          : THREE.MathUtils.lerp(
+              this.hero ? CLIMB.hero.across : PERSON.run,
+              THREE.MathUtils.lerp(PERSON.sprint, PERSON.fastest, doing.pace),
+              doing.sprint,
+            );
     this.perched &&= Math.hypot(this.stick.x, this.stick.y) > 0.15;
     const still = dressing || stuck || this.perched;
     // The stick's y is positive downward: pulling it back is backwards.
@@ -2175,7 +2187,21 @@ export class FlyCamera {
   }
 
   /** Where somebody could stand, or null: for the way to be felt out with. */
-  private readonly walk = (x: number, z: number, from: number): Spot | null => {
+  private readonly walk = (x: number, z: number, from: number): Spot | null =>
+    this.roomAt(x, z, from, false);
+
+  /** The same with the water as good as the land. */
+  private readonly wade = (x: number, z: number, from: number): Spot | null =>
+    this.roomAt(x, z, from, true);
+  private readonly wash = (x: number, z: number, y: number): number =>
+    afloat({x, y, z}) ? SWIMS.rough : this.rough(x, z, y);
+
+  private roomAt(
+    x: number,
+    z: number,
+    from: number,
+    swims: boolean,
+  ): Spot | null {
     const {x0, z0, x1, z1} = this.bounds;
     const edge = BARRIER.short;
     if (
@@ -2189,7 +2215,7 @@ export class FlyCamera {
     }
     const eyes = from + FLY.eyeHeight;
     const y = this.under(x, z, eyes);
-    if (y < -0.3) {
+    if (!swims && y < -0.3) {
       return null;
     }
     const {probe, solids} = this;
@@ -2208,10 +2234,10 @@ export class FlyCamera {
       return null;
     }
     const over = this.under(probe.x, probe.z, eyes);
-    return over < -0.3 || stems.near(probe.x, probe.z, ERRAND.stem)
+    return (!swims && over < -0.3) || stems.near(probe.x, probe.z, ERRAND.stem)
       ? null
       : {x: probe.x, y: over, z: probe.z};
-  };
+  }
   private readonly nudge = {x: 0, z: 0, solid: null};
   private readonly probe = new THREE.Vector3();
   private readonly open = (a: Spot, b: Spot): number => {
@@ -2306,12 +2332,18 @@ export class FlyCamera {
       this.groundAt(target.x, target.z),
       this.footing.deck(target.x, target.z, target.y + 1),
     );
-    if (wall || roof < floor) {
-      const end = this.footOf(target);
+    // Whoever cannot fly there goes from wherever they are, in the water or
+    // halfway over a fence, and a tap on the water is somewhere to swim to.
+    const swims = this.riding || this.gravity;
+    const wet = swims && floor < -0.3;
+    if (wall || wet || roof < floor) {
+      const end = wet ? this.wade(target.x, target.z, 0) : this.footOf(target);
       if (end) {
         to.set(end.x, end.y, end.z);
-        if (this.doing.way === "foot") {
-          const feet = position.y - FLY.eyeHeight;
+        if (this.doing.way === "foot" || swims) {
+          const feet = swims
+            ? this.under(position.x, position.z, position.y)
+            : position.y - FLY.eyeHeight;
           this.errand = {
             to,
             search: this.longWay({x: position.x, y: feet, z: position.z}, end),
@@ -2359,7 +2391,21 @@ export class FlyCamera {
     from: Spot,
     to: Spot,
   ): Generator<Array<Spot> | undefined, boolean> {
-    return longRoute(from, to, this.roads, this.walk, this.rough, this.open);
+    return longRoute(
+      from,
+      to,
+      this.roads,
+      this.walk,
+      this.rough,
+      this.open,
+      this.riding || this.gravity
+        ? {
+            swim: this.riding ? SWIMS.horse : SWIMS.foot,
+            walk: this.wade,
+            rough: this.wash,
+          }
+        : null,
+    );
   }
 
   /** Spends a little of this frame looking for the way, if there is not much

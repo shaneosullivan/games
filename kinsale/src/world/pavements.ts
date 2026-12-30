@@ -5,6 +5,9 @@ import {builtUpness, kerbAt} from "./streets";
 
 const {smoothstep} = THREE.MathUtils;
 
+/** Wider than half of any road and its pavement, metres. */
+const BIN = 10;
+
 /**
  * Brings the ground behind every pavement up to the top of it.
  *
@@ -15,8 +18,15 @@ const {smoothstep} = THREE.MathUtils;
  */
 export function meetPavements(map: MapData, smooth: Grid): void {
   const {roads, ground: g} = map;
-  const {under, level, fade, near, deep} = STREETS.behind;
+  const {under, level, fade, near, deep, strip, passes} = STREETS.behind;
   const builtUp = builtUpness(map);
+  const was = g.h.slice();
+  /** What the ground is to come up to, and where: x, z and the height, all the
+   *  way along the back of every pavement. */
+  const backs: Array<number> = [];
+  /** Every metre of every road, filed by where it is: x, z and half its width. */
+  const middles = new Map<string, Array<readonly [number, number, number]>>();
+  const square = (v: number): number => Math.floor(v / BIN);
   /** How far off the edge of the nearest road each post is, and what height it
    *  is to come up to. */
   const off = new Float32Array(g.h.length).fill(Infinity);
@@ -55,8 +65,25 @@ export function meetPavements(map: MapData, smooth: Grid): void {
         const bare = only
           ? (bx - ax) * (only.away[1] - az) - (bz - az) * (only.away[0] - ax)
           : 0;
+        const key = `${square(x)},${square(z)}`;
+        const filed = middles.get(key) ?? [];
+        filed.push([x, z, half]);
+        middles.set(key, filed);
         const kerb = only ? STREETS.kerb : paves ? built * kerbAt(x, z) : 0;
         const y = heightAt(smooth, x, z) + ROADS.lift - under;
+        if (paves && kerb > 0.05) {
+          const long = Math.hypot(bx - ax, bz - az) || 1;
+          for (const s of [-1, 1]) {
+            const [nx, nz] = [(-(bz - az) / long) * s, ((bx - ax) / long) * s];
+            if (only && s * bare > 0) {
+              continue;
+            }
+            for (const more of strip) {
+              const far = half + STREETS.pavement[kind] + more;
+              backs.push(x + nx * far, z + nz * far, y + kerb, far - half);
+            }
+          }
+        }
         const ci = Math.round((x - g.x0) / g.cell);
         const cj = Math.round((z - g.z0) / g.cell);
         for (
@@ -95,5 +122,73 @@ export function meetPavements(map: MapData, smooth: Grid): void {
     }
     const out = 1 - smoothstep(off[n], level, level + fade);
     g.h[n] += low * out * (1 - smoothstep(low, near, deep));
+  }
+
+  // The posts are five metres apart, and each has only gone by the one road it
+  // is nearest to. On a hill, or by a corner, the ground between them could
+  // still be a hand or two down. So it is looked at just where it matters, and
+  // the posts round there are moved until it is right.
+  //
+  // None goes over the highest pavement near it, or the ground would stand up
+  // over one path to be level with another; nor under where it was to start with.
+  const own = backs.length / 4;
+  let kept = 0;
+  for (let k = 0; k < own; k++) {
+    const [x, z, y, far] = backs.slice(k * 4, k * 4 + 4);
+    // At a corner the back of one pavement is out in the other street.
+    let nearest = Infinity;
+    for (let i = square(x) - 1; i <= square(x) + 1; i++) {
+      for (let j = square(z) - 1; j <= square(z) + 1; j++) {
+        for (const [mx, mz, half] of middles.get(`${i},${j}`) ?? []) {
+          const [dx, dz] = [mx - x, mz - z];
+          nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz) - half);
+        }
+      }
+    }
+    if (nearest > far - 0.3) {
+      backs[kept++] = x;
+      backs[kept++] = z;
+      backs[kept++] = y;
+    }
+  }
+  backs.length = kept;
+  const most = new Float32Array(g.h.length).fill(-Infinity);
+  const corners = (x: number, z: number): [Array<number>, Array<number>] => {
+    const u = THREE.MathUtils.clamp((x - g.x0) / g.cell, 0, g.width - 1.001);
+    const v = THREE.MathUtils.clamp((z - g.z0) / g.cell, 0, g.height - 1.001);
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const [s, t] = [u - i, v - j];
+    const n = j * g.width + i;
+    return [
+      [n, n + 1, n + g.width, n + g.width + 1],
+      [(1 - s) * (1 - t), s * (1 - t), (1 - s) * t, s * t],
+    ];
+  };
+  for (let k = 0; k < backs.length; k += 3) {
+    for (const p of corners(backs[k], backs[k + 1])[0]) {
+      most[p] = Math.max(most[p], backs[k + 2]);
+    }
+  }
+  const begun = g.h.slice();
+  for (let pass = 0; pass < passes; pass++) {
+    for (let k = 0; k < backs.length; k += 3) {
+      const low = backs[k + 2] - heightAt(g, backs[k], backs[k + 1]);
+      if (Math.abs(low) < 0.03 || low > near) {
+        continue;
+      }
+      const [posts, shares] = corners(backs[k], backs[k + 1]);
+      if (posts.some(p => was[p] < ROADS.gradeAbove)) {
+        continue;
+      }
+      const sum = shares.reduce((a, b) => a + b * b, 0);
+      posts.forEach((p, c) => {
+        const to = g.h[p] + (low * shares[c] * 0.6) / sum;
+        g.h[p] = THREE.MathUtils.clamp(
+          to,
+          begun[p],
+          Math.max(begun[p], Math.min(most[p], was[p] + deep)),
+        );
+      });
+    }
   }
 }
