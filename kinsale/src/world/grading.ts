@@ -1,5 +1,6 @@
 import {
   BRICK_LANE,
+  EASTERN_KERB,
   EASTERN_ROAD,
   ROADS,
   SETTLE,
@@ -463,6 +464,21 @@ export function levelBrickLane(map: MapData, smooth: Grid): void {
 /** Levels the yard at the end of the lane off Farm Lane: the two sheds stand on
  *  one floor of concrete, and the survey has a hillside going through them. */
 export function levelYard(map: MapData, smooth: Grid): void {
+  // The road beside these stays where it is, so only the ground is moved.
+  const {ground} = map;
+  const shelves = EASTERN_KERB.shelves.map(({ring: r, height: y}) => ({
+    round: r.flat(),
+    y,
+  }));
+  for (let k = 0; k < ground.h.length; k++) {
+    const x = ground.x0 + (k % ground.width) * ground.cell;
+    const z = ground.z0 + Math.floor(k / ground.width) * ground.cell;
+    for (const {round, y} of shelves) {
+      if (ringDistance(round, x, z) < 0.01) {
+        ground.h[k] = y;
+      }
+    }
+  }
   const {ring, height, ease} = STEEL_UNITS.level;
   const edge = ring.flat();
   for (const g of [map.ground, smooth]) {

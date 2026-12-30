@@ -281,8 +281,10 @@ src/
   world/dropWalls.ts a stone wall wherever a pavement has a drop behind it
   world/easternKerb.ts the Eastern Road from the fork to Featherbed Lane:
                      gates, posts, signs, poles and what is painted on it
-  world/roadWalls.ts the stone walls along Compass Hill, Winter's Hill
-                     and the Low Road
+  world/fillingStation.ts the filling station there, and the Spar behind it
+  world/ringcurran.ts the old church on Ardbrack road, and its graveyard
+  world/roadWalls.ts the stone walls along Compass Hill, Winter's Hill,
+                     the Low Road and Ardbrack road
   world/farmGate.ts  the farm gate on Compass Hill, and the barn behind it
   world/steps.ts     flights of steps, wherever the map has one
   world/glenHouse.ts the stone and slate house by the steps to Cork Street

@@ -1365,10 +1365,39 @@ const REPLACED = new Set([
   // The parking place under the terrace on the Eastern Road, which has no
   // bays painted in it: EXTRA_AREAS has it as plain tarmac.
   705832212,
+  // The ways in and out of the filling station: all of it is tarmac.
+  879771335,
 ]);
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
 const EXTRA_AREAS = [
+  // The filling station on the Eastern Road, and the yard behind it.
+  {
+    kind: "tarmac",
+    ring: [
+      [532, -216.2],
+      [528.8, -226],
+      [530.8, -229.5],
+      [549.6, -237.5],
+      [563.4, -242.4],
+      [564, -236],
+      [562.8, -231.6],
+      [559.6, -228.6],
+      [554.6, -226],
+      [541.6, -220.2],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [526.8, -239.5],
+      [540.4, -245.4],
+      [541, -262],
+      [534, -266],
+      [526.6, -261],
+      [534, -243.4],
+    ],
+  },
   // The parking place under the terrace, from the path back to its hedge.
   {
     kind: "tarmac",
@@ -3873,6 +3902,56 @@ for (const way of ways.values()) {
     streets.push({name: way.tags.name ?? "", pts: pointsOf(way)});
   }
 }
+// What was seen of each building from the street (tools/survey/*.json), by the
+// map's own number for it.
+const seen = new Map();
+const surveyDir = new URL("./survey/", import.meta.url);
+for (const name of existsSync(surveyDir) ? readdirSync(surveyDir).sort() : []) {
+  if (!name.endsWith(".json")) {
+    continue;
+  }
+  let records;
+  try {
+    records = JSON.parse(readFileSync(new URL(name, surveyDir), "utf8"));
+  } catch {
+    // Half-written by whoever is filling it in: next time.
+    console.warn(`survey     ${name} does not parse yet, left out`);
+    continue;
+  }
+  for (const r of records) {
+    if (r && r.seen) {
+      seen.set(r.id, r);
+    }
+  }
+}
+
+/** The wall that looks the way given, by the compass. For a house too far back
+ *  for frontOf(), or with its back to the nearest street. */
+function wallFacing(pts, degrees) {
+  const r = ring(pts);
+  const [x, z] = [0, 1].map(i => r.reduce((s, p) => s + p[i], 0) / r.length);
+  const a = (degrees * Math.PI) / 180;
+  let best = null;
+  r.forEach((p, k) => {
+    const q = r[(k + 1) % r.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 2.5) {
+      return;
+    }
+    const [mx, mz] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    let [nx, nz] = [(q[1] - p[1]) / len, -(q[0] - p[0]) / len];
+    if (nx * (mx - x) + nz * (mz - z) < 0) {
+      [nx, nz] = [-nx, -nz];
+    }
+    // Of walls that look the same way, the longer.
+    const good = nx * Math.sin(a) - nz * Math.cos(a) + len / 200;
+    if (!best || good > best.good) {
+      best = {good, mx, mz};
+    }
+  });
+  return best;
+}
+
 /** For each building, in order: the middle of its front wall, or 0. */
 const fronts = [];
 /** For each building, in order: the map's own number for it. */
@@ -3894,6 +3973,10 @@ const SPLITS = {
   // one roof, that hung out over the lane. This is the deep end of it, and
   // the rest is in LATER_BUILDINGS, so no other house changes its number.
   824694763: [[0, 1, [340, -85.2], 7]],
+  // In the terrace over the Eastern Road, two with a room built on behind:
+  // the roof goes over the house alone, in a line with the rest of the row.
+  886705439: [[0, 1, 2, 3]],
+  886705437: [[0, 3, 4, 5]],
   // The convent on Winter's Hill: two long ranges end to end with a bit out to
   // the court, and a third beside them, joined across.
   780032233: [
@@ -4139,7 +4222,9 @@ function addBuilding(pts, t, id) {
   if (r.length < 3 || !r.every(inside)) {
     return;
   }
-  const front = frontOf(pts, streets);
+  const {faces} = seen.get(id) ?? {};
+  const front =
+    faces === undefined ? frontOf(pts, streets) : wallFacing(pts, faces);
   fronts.push(
     front
       ? [Math.round(front.mx * 10) / 10, Math.round(front.mz * 10) / 10]
@@ -5491,6 +5576,27 @@ const LATER_BUILDINGS = [
       [348.1, -96.1],
     ],
   },
+  // The rooms behind two of the terrace over the Eastern Road: see SPLITS.
+  {
+    id: 8867054391,
+    tags: {building: "shed"},
+    ring: [
+      [452, -202.4],
+      [447.8, -199.9],
+      [445.5, -203.8],
+      [449.8, -206.3],
+    ],
+  },
+  {
+    id: 8867054371,
+    tags: {building: "shed"},
+    ring: [
+      [452, -202.4],
+      [449.8, -206.3],
+      [454, -208.7],
+      [456.3, -204.8],
+    ],
+  },
 ];
 for (const {ring, tags, id} of LATER_BUILDINGS) {
   addBuilding(ring, tags, id);
@@ -5815,40 +5921,19 @@ put("trees", Int32Array.from(trees));
 // What was seen of each building from the street (tools/survey/*.json), by
 // the building's place in the list. Only what the game uses travels.
 const survey = {};
-const surveyDir = new URL("./survey/", import.meta.url);
 let surveyed = 0;
-if (existsSync(surveyDir)) {
-  const seen = new Map();
-  for (const name of readdirSync(surveyDir).sort()) {
-    if (!name.endsWith(".json")) {
-      continue;
-    }
-    let records;
-    try {
-      records = JSON.parse(readFileSync(new URL(name, surveyDir), "utf8"));
-    } catch {
-      // Half-written by whoever is filling it in: next time.
-      console.warn(`survey     ${name} does not parse yet, left out`);
-      continue;
-    }
-    for (const r of records) {
-      if (r && r.seen) {
-        seen.set(r.id, r);
-      }
-    }
+buildingIds.forEach((id, index) => {
+  const r = seen.get(id);
+  if (r) {
+    const rest = {...r};
+    delete rest.id;
+    delete rest.seen;
+    delete rest.notes;
+    delete rest.faces;
+    survey[index] = rest;
+    surveyed++;
   }
-  buildingIds.forEach((id, index) => {
-    const r = seen.get(id);
-    if (r) {
-      const rest = {...r};
-      delete rest.id;
-      delete rest.seen;
-      delete rest.notes;
-      survey[index] = rest;
-      surveyed++;
-    }
-  });
-}
+});
 
 const header = {
   origin: {lat: 51.7058, lon: -8.5225},

@@ -46,6 +46,9 @@ export interface Survey {
   attic?: boolean;
   /** Windows across an upper floor of the front. */
   bays?: number;
+  /** The door and windows of its ground floor, where they are not under those
+   *  above: a letter for each from the left, "d" or "w". */
+  below?: string;
   /** Colours are "#rrggbb". */
   wall?: string;
   finish?: string;

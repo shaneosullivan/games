@@ -1351,10 +1351,10 @@ export const STREETS = {
     // filling station. Across from it the wood comes down to the road.
     {
       road: "Eastern Road",
-      box: [374, -213, 526, -98],
+      box: [374, -232, 570, -98],
       away: [470, -120],
       wide: 1.9,
-      brick: false,
+      brick: true,
     },
     // By the river to the bridge: on the side of the water, and nothing under
     // the rocks. The hill goes up from the edge of the road.
@@ -4104,6 +4104,163 @@ export const ROAD_WALLS = {
     {color: number; layer: number; thick: number; coping: number | null}
   >,
   list: [
+    // ---- Ardbrack road, down from the crossroads on the Belgooly road ----
+    // Three bungalows with a low wall and a tall clipped hedge, and a guest
+    // house with a wall of its own across from the graveyard.
+    {
+      from: [1363, -430],
+      to: [1465, -383],
+      side: "right",
+      face: "rubble",
+      tall: 0.8,
+      hedge: 1.2,
+    },
+    {
+      from: [1655, -285],
+      to: [1695, -252],
+      side: "left",
+      face: "rubble",
+      tall: 0.8,
+    },
+    // Round the corner, the old stone wall of the Georgian house, all ivy.
+    {
+      from: [1650, -120],
+      to: [1590, -55],
+      side: "right",
+      face: "rubble",
+      tall: 1.4,
+      ivy: 0.7,
+    },
+    {
+      from: [1583, -47],
+      to: [1564, -15],
+      side: "right",
+      face: "rubble",
+      tall: 1.1,
+      hedge: 1,
+    },
+    {
+      from: [1562, -11],
+      to: [1552, 6],
+      side: "right",
+      face: "rubble",
+      tall: 1,
+      hedge: 1.3,
+    },
+    {
+      from: [1560, -8],
+      to: [1547, 13],
+      side: "left",
+      face: "white",
+      tall: 1.2,
+    },
+    // Bungalows, each with a front wall that matches it.
+    {
+      from: [1549, 9],
+      to: [1530, 33],
+      side: "right",
+      face: "white",
+      tall: 1,
+    },
+    {
+      from: [1529, 35],
+      to: [1517, 54],
+      side: "right",
+      face: "cement",
+      tall: 1.1,
+    },
+    {
+      from: [1516, 56],
+      to: [1505, 73],
+      side: "right",
+      face: "rubble",
+      tall: 1.3,
+    },
+    {
+      from: [1503, 77],
+      to: [1496, 89],
+      side: "right",
+      face: "capped",
+      tall: 0.7,
+      rail: 0.6,
+    },
+    // Ringcurran churchyard, either side of its gate; and the bank across the
+    // road from it, faced with stone.
+    {
+      from: [1464, 142],
+      to: [1453.2, 159],
+      side: "left",
+      face: "slate",
+      tall: 1.7,
+      ivy: 0.12,
+      cover: 1,
+      leaf: 0.55,
+    },
+    {
+      from: [1450.2, 164],
+      to: [1438, 188],
+      side: "left",
+      face: "slate",
+      tall: 1.7,
+      ivy: 0.12,
+      cover: 1,
+      leaf: 0.55,
+    },
+    {
+      from: [1461, 146],
+      to: [1441, 182],
+      side: "right",
+      face: "slate",
+      tall: 0.9,
+      hedge: 0.35,
+    },
+    {
+      from: [1439, 186],
+      to: [1429, 208],
+      side: "right",
+      face: "rubble",
+      tall: 1,
+      hedge: 0.9,
+    },
+    // Down past Fort View to the school.
+    {
+      from: [1427, 213],
+      to: [1414, 239],
+      side: "right",
+      face: "sand",
+      tall: 1.2,
+      hedge: 0.5,
+    },
+    {
+      from: [1412, 243],
+      to: [1401, 264],
+      side: "right",
+      face: "cement",
+      tall: 0.6,
+      hedge: 1,
+    },
+    {
+      from: [1396, 275],
+      to: [1376, 313],
+      side: "right",
+      face: "cement",
+      tall: 1,
+      rail: 0.6,
+    },
+    {
+      from: [1388, 291],
+      to: [1374, 316],
+      side: "left",
+      face: "rubble",
+      tall: 1.3,
+    },
+    {
+      from: [1372, 319],
+      to: [1361, 336],
+      side: "right",
+      face: "slate",
+      tall: 1.2,
+    },
     // ---- Lower Catholic Walk, past the Friary ----
     // One holding up the field, rendered, with a round top to it.
     {
@@ -4653,12 +4810,25 @@ export const ROAD_WALLS = {
       near: true,
     },
     {
-      from: [380, -106],
+      from: [374.6, -100.2],
+      to: [380.2, -106.2],
+      side: "left",
+      face: "rubble",
+      tall: 0.6,
+      hedge: 1.7,
+      cover: 1,
+      leaf: 0.6,
+    },
+    // Then the brick steps up to Collins Terrace, in EASTERN_KERB, and ivy.
+    {
+      from: [385.2, -110.9],
       to: [403, -126.8],
       side: "left",
       face: "rubble",
       tall: 0.5,
-      hedge: 1.8,
+      hedge: 1.9,
+      cover: 2,
+      leaf: 0.6,
     },
     // Under the terrace: concrete, holding the gardens up, with a hedge along
     // the top; the parking place; then more of it, a hedge, and more again.
@@ -4693,10 +4863,13 @@ export const ROAD_WALLS = {
     },
     {
       from: [513, -202.6],
-      to: [524, -208.2],
+      to: [530.6, -210.8],
       side: "left",
       face: "cement",
-      tall: 1.6,
+      tall: 1.5,
+      cover: 1,
+      leaf: 0.6,
+      ivy: 0.3,
     },
     // And the edge of the wood, all ivy.
     {
@@ -4809,6 +4982,236 @@ export const MODERN_HOUSES = {
   ] as ReadonlyArray<ModernHouse>,
 };
 
+/** The church on Ardbrack road: world/ringcurran.ts. The plan is the map's own
+ *  outline; the heights are off Street View, against how far off it was. */
+export const RINGCURRAN = {
+  /** The middle of the tower's west wall, and the way the church points. */
+  middle: [1454.3, 173.35] as const,
+  east: [0.896, -0.443] as const,
+  floor: 61.6,
+  /** How far its walls go down, as the ground falls away under it. */
+  deep: 1.8,
+  tower: {
+    half: 1.84,
+    step: 0.12,
+    string: 9.4,
+    top: 13,
+    bell: {half: 0.34, sill: 10, tall: 1.9, slats: 8},
+    teeth: {wide: 0.78, gap: 0.5, tall: 0.62, thick: 0.34, corner: 0.22},
+    door: {half: 0.62, tall: 2.6},
+  },
+  nave: {
+    u: [-4.1, 4.5] as const,
+    end: 23.65,
+    eave: 3.8,
+    ridge: 8.1,
+    lancet: {sill: 1, wide: 0.9, tall: 2.5},
+    north: [6.4, 10] as ReadonlyArray<number>,
+    south: [6.6, 10.4, 14.2, 18, 21.4] as ReadonlyArray<number>,
+    east: {half: 1.1, sill: 1.6, tall: 4},
+  },
+  wing: {
+    out: -7.3,
+    d: [12.6, 20.9] as const,
+    eave: 3.7,
+    ridge: 8.05,
+    window: {half: 1.1, sill: 1.1, tall: 4.4},
+  },
+  gateway: {
+    at: [1455.3, 163.4] as const,
+    into: [0.86, 0.51] as const,
+    wide: 3.2,
+    thick: 0.6,
+    half: 0.75,
+    /** Of the arch; and the wall over it, in the middle and at the sides. */
+    tall: 2.5,
+    spring: 1.2,
+    apex: 4.3,
+    shoulder: 2.5,
+    buttress: 0.9,
+  },
+  graves: {
+    /** Where they are: inside the line of trees, and either side of the path. */
+    plots: [
+      [
+        [1463, 150],
+        [1476, 151.5],
+        [1500, 164],
+        [1520, 180],
+        [1507, 182],
+        [1480, 172],
+        [1480, 164],
+        [1474, 155],
+      ],
+      [
+        [1476, 174.5],
+        [1500, 186.5],
+        [1498, 193],
+        [1474, 181],
+      ],
+    ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+    /** The rows are laid out over this much, in the church's own metres. */
+    over: {u: [-20, 26], d: [8, 76]},
+    apart: 2.3,
+    rows: 4.2,
+    taken: 0.7,
+    kerbed: 0.4,
+    colors: [0x8f8f88, 0xa5a39a, 0x77776f, 0xc6c5be, 0x4b4d50],
+  },
+  render: 0x978f7b,
+  rubble: 0xa39a86,
+  dressed: 0xb9b3a2,
+  slate: 0x67605c,
+  wingSlate: 0x504c4a,
+  lead: 0x596360,
+  slats: 0x6a675e,
+  door: 0x6d2f26,
+  dark: 0x2a2624,
+  iron: 0x1d2022,
+} as const;
+
+/** The filling station on the Eastern Road: world/fillingStation.ts. Metres,
+ *  measured off the map and Street View. */
+export const FILLING_STATION = {
+  /** The front of the shop, as you face it; and how high its floor is. The
+   *  hill behind is two metres higher, and it is dug into that. */
+  left: [530.8, -228.4] as const,
+  right: [549.4, -236.3] as const,
+  floor: 25.62,
+  white: 0xf1f1ed,
+  frame: 0xf6f6f3,
+  red: 0xd3202c,
+  green: 0x0f7d4b,
+  blue: 0x3f9fd0,
+  dark: 0x23282c,
+  tin: 0x4a4f54,
+  ceiling: 0xd9dcda,
+  lamp: 0xfdf6e0,
+  steel: 0x8e9498,
+  kerb: 0x9d9a92,
+  stone: 0x8f8673,
+  /** Up to `split` along it is a white front of two floors; after that the
+   *  wall stands back by `recess`, under the canopy. */
+  shop: {eave: 5.6, split: 10.6, recess: 2.5, deep: 11, rise: 1.7},
+  /** How high its underside and its top are, how far out it comes and where
+   *  it starts; how high the round roof on it is; and the round signs. */
+  canopy: {under: 4.55, top: 5.75, out: 8.9, from: 11, rise: 1.75, disc: 1.75},
+  /** Each one along the front: how far out, its columns, and its pumps. */
+  islands: [
+    {
+      d: -2.4,
+      middle: 15.6,
+      long: 6.6,
+      columns: [13.4, 17.8],
+      pumps: [15.6],
+      numbers: [
+        [1, 2],
+        [3, 4],
+      ],
+    },
+    {
+      d: -6.7,
+      middle: 15.6,
+      long: 6.6,
+      columns: [13.4, 17.8],
+      pumps: [15.6],
+      numbers: [
+        [5, 6],
+        [7, 8],
+      ],
+    },
+  ],
+  /** The setts under it, from and to along and out; the brick round them and
+   *  the white line round that. */
+  apron: {
+    ring: [11.6, 19.6, -8.4, 2.4] as const,
+    edge: 0.3,
+    line: 0.12,
+    setts: 0x6b6c6d,
+    brick: 0xa65b44,
+    white: 0xdedcd4,
+    proud: 0.04,
+  },
+  walls: [
+    // Along the path, between the way in and the way out.
+    {
+      points: [
+        [540.4, -221.7],
+        [545, -223.6],
+        [549.6, -225.5],
+      ],
+      tall: 0.65,
+      face: "stone",
+    },
+    // From the way out, round into the lane.
+    {
+      points: [
+        [555.8, -228.2],
+        [559.6, -230],
+        [562.4, -232.6],
+        [563.8, -235.8],
+        [563.6, -239.4],
+      ],
+      tall: 0.95,
+      face: "stone",
+    },
+    // Between it and the last garden of the terrace.
+    {
+      points: [
+        [531.4, -218.3],
+        [529.8, -222],
+        [528.6, -226],
+        [529.6, -228.4],
+      ],
+      tall: 1.35,
+      face: "stone",
+    },
+    // White blocks, holding up the garden of the house over it.
+    {
+      points: [
+        [549.9, -238],
+        [556.4, -240.6],
+        [563.6, -243],
+      ],
+      tall: 2.1,
+      face: "block",
+    },
+  ] as ReadonlyArray<{
+    points: ReadonlyArray<readonly [number, number]>;
+    tall: number;
+    face: string;
+  }>,
+  /** Signs on a post: how high their middle is, and which way they look. */
+  plates: [
+    {
+      at: [549.9, -225.1],
+      up: 0.75,
+      faces: 157,
+      size: [0.5, 0.65],
+      ground: "#f1f0ea",
+      ink: "#b3282d",
+      lines: ["EXIT", "ONLY"],
+    },
+    {
+      at: [560.6, -232.6],
+      up: 2.5,
+      faces: 140,
+      size: [1.9, 0.75],
+      ground: "#2c62b8",
+      ink: "#f4f4f0",
+      lines: ["Dempsey's", "Hostel"],
+    },
+  ] as ReadonlyArray<{
+    at: readonly [number, number];
+    up: number;
+    faces: number;
+    size: readonly [number, number];
+    ground: string;
+    ink: string;
+    lines: ReadonlyArray<string>;
+  }>,
+};
+
 /** The business park off Farm Lane: world/steelUnits.ts. */
 export const STEEL_UNITS = {
   /** How far the walls go down under the floor, as the yards are on a hill;
@@ -4914,6 +5317,24 @@ export const STEEL_UNITS = {
       trim: 0x7d8488,
       lights: 0,
       doors: [["far", 6, 3, 2.4]],
+    },
+    // The garage behind the filling station on the Eastern Road.
+    {
+      corners: [
+        [519.3, -258],
+        [526.5, -240.4],
+        [526, -260.7],
+      ],
+      eave: 3.4,
+      ridge: 4.3,
+      wall: 0xe2dfd2,
+      roof: 0xd6d0bf,
+      trim: 0x8b9196,
+      lights: 3,
+      doors: [
+        ["far", 5, 3.4, 2.9],
+        ["far", 12, 3.4, 2.9],
+      ],
     },
     // The big one in the middle, with offices along the car park.
     {
@@ -5092,6 +5513,75 @@ export const EASTERN_KERB = {
   /** Laid in the yards off it: loose stones, and tarmac. */
   stones: 0x8f8b84,
   tarmac: 0x6f6d69,
+  /** Ground that somebody has levelled, where the survey has one slope from
+   *  the kerb up: under Collins Terrace, which is on a shelf well back from
+   *  the road, and under the filling station, which is dug into the hill. */
+  shelves: [
+    {
+      ring: [
+        [361, -109.5],
+        [382.5, -127.6],
+        [395, -138],
+        [410, -151],
+        [400, -156],
+        [386, -152],
+        [370, -138],
+        [356, -118],
+      ],
+      height: 16.9,
+    },
+    {
+      ring: [
+        [529.6, -223.5],
+        [541, -224.5],
+        [556, -230],
+        [563, -234],
+        [563, -242],
+        [547.5, -241],
+        [528, -233.5],
+      ],
+      height: 25.55,
+    },
+  ] as ReadonlyArray<{
+    ring: ReadonlyArray<readonly [number, number]>;
+    height: number;
+  }>,
+  /** The brick steps up to it: along the back of the path, then in. From the
+   *  one end to the other as you face them; how high the wall is and how low
+   *  it starts; and the plate with the name. */
+  climb: {
+    left: [377.7, -109.9] as const,
+    right: [382.9, -114.8] as const,
+    tall: 2.45,
+    starts: 1.1,
+    flat: 4.1,
+    deep: 1.35,
+    brick: 0x8d6650,
+    step: 0x8a867d,
+    plate: 0x3f7fb0,
+  },
+  /** Hedges between the gardens of the terrace, down from the houses toward
+   *  the road: the two ends of a row of fronts, how many houses are in it, how
+   *  far the gardens come, and how high the wall across the end is. */
+  gardens: {
+    tall: 0.95,
+    thick: 0.45,
+    wall: 0x9b978c,
+    rows: [
+      {from: [402.9, -161.7], to: [428, -176.4], houses: 6, deep: 13, end: 0},
+      {from: [430.7, -180.6], to: [464.5, -200.2], houses: 8, deep: 5, end: 1},
+      {from: [467.9, -200.3], to: [493.4, -215], houses: 6, deep: 9, end: 0},
+      {from: [496.8, -214.1], to: [522.4, -228.7], houses: 6, deep: 9, end: 0},
+    ] as ReadonlyArray<{
+      from: readonly [number, number];
+      to: readonly [number, number];
+      houses: number;
+      deep: number;
+      end: number;
+    }>,
+  },
+  /** The big round bush at the back of the parking place, and how big. */
+  bush: [460.5, -183.6, 2.1] as const,
   /** Walls that are not along the road but turn in from it. */
   walls: [
     // The white one at the drive beside the blue-grey house.
@@ -5281,6 +5771,7 @@ export const EASTERN_KERB = {
     [416, -144.1, false],
     [442.7, -165.8, true],
     [471.8, -185.3, false],
+    [553.2, -226.6, true],
   ] as ReadonlyArray<readonly [number, number, boolean]>,
   pole: {tall: 8.2, foot: 0.15, head: 0.1, color: 0x6b5646, arm: 1.5},
   /** Painted on the road: what, where, and the way somebody reading it is

@@ -3,7 +3,9 @@ import {EASTERN_KERB, EASTERN_ROAD, GARDEN, ROAD_WALLS} from "../config";
 import {MeshBuilder, Paint, UP, rng, sendPicture} from "../render/builder";
 import {dress, townMaterial, townPaint} from "../render/lit";
 import {LAYER} from "../render/surfaces";
-import {railing, wallAlong} from "./planting";
+import {wallBetween} from "./openings";
+import {clipped, railing, wallAlong} from "./planting";
+import {placard} from "./signs";
 import {stems} from "./stems";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
@@ -133,9 +135,158 @@ export function buildEasternKerb(lie: Lie, streets: Streets): THREE.Group {
   drawGates(b, lie, streets, paints);
   drawStepsFoot(b, lie, streets, paints);
   drawPoles(b, lie);
+  drawGardens(b, lie, paints);
+  const plate = drawClimb(b, lie);
   const group = b.tiles(townMaterial());
-  group.add(paintRoad(streets), lettered(lie, streets));
+  group.add(paintRoad(streets), lettered(lie, streets), plate);
   return group;
+}
+
+/** The hedges between the gardens of the terrace, and the bush below it. */
+function drawGardens(b: MeshBuilder, lie: Lie, {cap}: Paints): void {
+  const {gardens, bush} = EASTERN_KERB;
+  const {tall, thick, rows} = gardens;
+  const leaf = new Paint(GARDEN.hedge, LAYER.foliage);
+  const cement = new Paint(gardens.wall, LAYER.pebbledash);
+  for (const {from, to, houses, deep, end} of rows) {
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const len = Math.hypot(dx, dz);
+    // Down toward the road, which is on the right going this way.
+    const [ox, oz] = [-dz / len, dx / len];
+    const spot = (k: number, out: number): Pair => [
+      from[0] + (dx * k) / houses + ox * out,
+      from[1] + (dz * k) / houses + oz * out,
+    ];
+    for (let k = 0; k <= houses; k++) {
+      const line = [spot(k, 1.6), spot(k, deep)];
+      wallAlong(b, line, lie, tall, thick, leaf, null, 0.8);
+    }
+    if (end) {
+      const line = [spot(0, deep), spot(houses, deep)];
+      wallAlong(b, line, lie, end, 0.25, cement, cap, 1.6);
+    }
+  }
+  const [x, z, size] = bush;
+  clipped(b, x, lie(x, z) - 0.2, z, size, GARDEN.hedge, false);
+}
+
+/** The brick steps up to Collins Terrace: in at the low end behind a wall, up
+ *  along it, then in toward the houses. */
+function drawClimb(b: MeshBuilder, lie: Lie): THREE.Mesh {
+  const C = EASTERN_KERB.climb;
+  const foot = lie(...C.left);
+  const {f, wide} = wallBetween(b, C.left, C.right, foot);
+  const brick = new Paint(C.brick, LAYER.brick);
+  const stone = new Paint(C.step, LAYER.concrete);
+  const low = -1.2;
+  const way = 1.45;
+  /** A brick wall along it, as high at each end as it is told, and coped. */
+  const wall = (
+    u0: number,
+    u1: number,
+    d: number,
+    y0: number,
+    y1: number,
+  ): void => {
+    for (const [n, s] of [
+      [f.front, -0.15],
+      [f.back, 0.15],
+    ] as const) {
+      b.quad(
+        f.at(u0, d + s, low),
+        f.at(u1, d + s, low),
+        f.at(u1, d + s, y1),
+        f.at(u0, d + s, y0),
+        n,
+        brick,
+      );
+    }
+    for (const [u, y, n] of [
+      [u0, y0, f.left],
+      [u1, y1, f.right],
+    ] as const) {
+      b.quad(
+        f.at(u, d - 0.15, low),
+        f.at(u, d + 0.15, low),
+        f.at(u, d + 0.15, y),
+        f.at(u, d - 0.15, y),
+        n,
+        brick,
+      );
+    }
+    for (const [s, t, n] of [
+      [-0.2, 0.2, {x: 0, y: 1, z: 0}],
+      [-0.2, -0.2, f.front],
+      [0.2, 0.2, f.back],
+    ] as const) {
+      const up = s === t ? 0 : 0.1;
+      b.quad(
+        f.at(u0, d + s, y0 + up),
+        f.at(u1, d + s, y1 + up),
+        f.at(u1, d + t, y1 + 0.1),
+        f.at(u0, d + t, y0 + 0.1),
+        n,
+        stone,
+      );
+    }
+  };
+  wall(way, C.flat, 0.15, C.starts, C.tall);
+  wall(C.flat, wide, 0.15, C.tall, C.tall);
+  wall(0, C.flat, C.deep + 0.3, C.tall, C.tall);
+  f.box(0.15, 0.7, low, 0.32, 1.7, C.tall - low, brick);
+  // Up along the wall, then in between two low ones.
+  const most = 12;
+  const up = (C.tall - 0.35) / most;
+  const run = (C.flat - way) / most;
+  for (let k = 0; k < most; k++) {
+    const u = way + run * k;
+    const mid = (u + wide) / 2;
+    f.box(
+      mid,
+      0.3 + C.deep / 2,
+      up * k - 0.6,
+      wide - u,
+      C.deep,
+      up + 0.6,
+      stone,
+    );
+  }
+  const top = up * most;
+  const across = (C.flat + wide) / 2;
+  for (let k = 0; k < 5; k++) {
+    const d = 0.3 + C.deep + 0.3 * k;
+    f.box(
+      across,
+      d + 1.2,
+      top - 1.2,
+      wide - C.flat - 0.3,
+      2.4,
+      1.2 + up * k,
+      stone,
+    );
+  }
+  for (const u of [C.flat + 0.05, wide - 0.1]) {
+    f.box(u, C.deep + 1.7, top - 2, 0.22, 2.8, 3.2, stone);
+  }
+  const face = f.face("front", 0);
+  return placard(
+    face.at((C.flat + wide) / 2 - 0.15, C.tall - 0.42, 0.03),
+    face.out,
+    1.25,
+    0.4,
+    [500, 160],
+    (c, w, h) => {
+      c.fillStyle = `#${C.plate.toString(16)}`;
+      c.fillRect(0, 0, w, h);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = "#e9e4c8";
+      c.font = "600 52px Georgia, serif";
+      c.fillText("Ardán Uí Choileáin", w / 2, h * 0.3, w * 0.9);
+      c.font = "700 50px Arial, sans-serif";
+      c.fillText("COLLINS TERRACE", w / 2, h * 0.72, w * 0.9);
+    },
+  );
 }
 
 interface Paints {

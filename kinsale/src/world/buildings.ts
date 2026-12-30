@@ -188,6 +188,8 @@ interface Style {
   signColor: THREE.Color;
   /** Windows across the front upstairs: 0 leaves it to the wall's length. */
   bays: number;
+  /** What is along the ground floor of the front, or null: as above. */
+  below: string | null;
   attic: boolean;
   chimneys: boolean;
   /** Roofless: the walls and the gable ends stand, and nothing else. */
@@ -267,6 +269,7 @@ function styleOf(
     sign: null,
     signColor: new THREE.Color(0xf3ead2),
     bays: 0,
+    below: null,
     attic: false,
     peak: null,
     bayWindow: false,
@@ -549,6 +552,7 @@ function applySurvey(s: Style, seen: Survey, random: () => number): void {
   if (seen.bays && seen.bays >= 1 && seen.bays <= 16) {
     s.bays = Math.round(seen.bays);
   }
+  s.below = seen.below ?? null;
   s.attic = seen.attic === true;
   if (seen.upper === "wide") {
     s.windowWidth = 2.5;
@@ -645,12 +649,6 @@ const NAMED: Record<string, (s: Style) => void> = {
     s.wallColor = new THREE.Color(0xd9d2c0);
     churchWindows(s);
     s.chimneys = false;
-  },
-  // Ruins in the real sense: a few walls.
-  "Ringcurran Church": s => {
-    stoneBuilt(s);
-    s.wall = 4;
-    s.roof = "none";
   },
 };
 
@@ -1801,9 +1799,19 @@ export async function buildBuildings(
           shopFront(f, len, y0, height, style, edgeColor, finish, signs);
           continue;
         }
-        for (let bay = 0; bay < bays; bay++) {
-          const a0 = (len * bay) / bays;
-          const a1 = (len * (bay + 1)) / bays;
+        const below = isFront && level === 0 && !blocked ? style.below : null;
+        const across = below?.length ?? bays;
+        // The wall runs one way or the other, and it is told from the left.
+        const fromLeft = dx * f.nz - dz * f.nx > 0;
+        const letter = below?.indexOf("d") ?? -1;
+        const entry = !below
+          ? doorBay
+          : fromLeft
+            ? letter
+            : across - 1 - letter;
+        for (let bay = 0; bay < across; bay++) {
+          const a0 = (len * bay) / across;
+          const a1 = (len * (bay + 1)) / across;
           const centre = (a0 + a1) / 2;
           const room = a1 - a0;
           const color = rear
@@ -1829,7 +1837,7 @@ export async function buildBuildings(
           const streetDoor = isFront && level === 0 && !blocked;
           const isDoor =
             streetDoor &&
-            (bay === doorBay || (houses > 1 && bay % perHouse === 0));
+            (bay === entry || (houses > 1 && bay % perHouse === 0));
           if (viewed && (level > 0 || !isDoor)) {
             // Glass from the floor to nearly the ceiling.
             hole = windowIn(
@@ -1844,7 +1852,7 @@ export async function buildBuildings(
               false,
             );
           } else if (streetDoor && style.ground === "garage") {
-            if (bay === Math.floor(bays / 2)) {
+            if (bay === Math.floor(across / 2)) {
               hole = garageDoor(f, centre, room, y0, height, style, color);
               if (hole) {
                 doors.push([hole.a0, hole.a1]);

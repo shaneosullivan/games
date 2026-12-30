@@ -87,6 +87,8 @@ import {buildBuildings} from "./world/buildings";
 import {buildEasternRoad} from "./world/easternRoad";
 import {buildModernHouses} from "./world/modernHouses";
 import {buildSteelUnits} from "./world/steelUnits";
+import {buildFillingStation} from "./world/fillingStation";
+import {buildRingcurran} from "./world/ringcurran";
 import {buildFarmGate} from "./world/farmGate";
 import {buildFriaryChurch} from "./world/friaryChurch";
 import {buildFriaryCourt, courtFloor, digCourt} from "./world/friaryCourt";
@@ -497,6 +499,8 @@ async function build(
     () => buildFarmGate(map, streets),
     () => buildEasternRoad(map, streets),
     () => buildSteelUnits(map, streets),
+    () => buildFillingStation(map, streets),
+    () => buildRingcurran(streets),
     () => buildModernHouses(map, streets),
     () => buildFriaryCourt(map, streets),
     () => buildFriaryChurch(streets),
