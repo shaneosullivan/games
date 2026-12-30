@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {KART, RACING} from "../config";
+import {RACING, UNREFLECTED} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
 import type {Kart} from "../kart/kart";
 import type {Shapes} from "../world/mapData";
@@ -114,6 +114,8 @@ export class KartRace {
       );
       this.rivals.forEach(r => this.group.add(r.group));
     }
+    // Not worth drawing over again in the water: see UNREFLECTED.
+    this.group.traverse(o => o.layers.set(UNREFLECTED));
     this.racing = contest === "race" ? this.rivals : [];
     this.rivals.forEach(r => (r.group.visible = contest === "race"));
 
@@ -339,6 +341,3 @@ export class KartRace {
     }
   }
 }
-
-/** The fastest anybody goes in one, whatever was picked for driving about. */
-export const RACE_SPEED = KART.speeds.fast;

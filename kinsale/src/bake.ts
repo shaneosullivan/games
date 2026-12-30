@@ -1,6 +1,7 @@
 import {Surfaces} from "./render/surfaces";
 import {dropRuns, findDrops} from "./world/dropWalls";
 import {hedgeSpots} from "./world/hedgerows";
+import {settleUnder} from "./world/grading";
 import {layLand} from "./world/land";
 import {mapWithoutHeights, readMap} from "./world/mapData";
 import {roadWallRuns} from "./world/roadWalls";
@@ -28,6 +29,7 @@ export async function bake(file: ArrayBuffer): Promise<Uint8Array> {
   const first = packTown({map, land, hedges: none, cuts: [], drops: []}, rest);
   const town = await readTown(first.buffer as ArrayBuffer);
   const streets = await buildStreets(town.map, town.land.roads, {} as Surfaces);
+  settleUnder(town.map.ground, streets.at);
   const walled = roadWallRuns(town.map, streets);
   const drops = findDrops(town.map, streets, walled);
   const hedges = hedgeSpots(town.map, streets, [...walled, ...dropRuns(drops)]);

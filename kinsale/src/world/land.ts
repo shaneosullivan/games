@@ -6,6 +6,7 @@ import {levelCarPark} from "./carParks";
 import {
   dryUnder,
   gradeRoads,
+  levelBrickLane,
   levelDisc,
   levelDrive,
   levelYard,
@@ -58,6 +59,8 @@ export function layLand(map: MapData): Land {
   levelMarsh(map);
   levelGreen(map, roads);
   bankField(map, field, besideRoads(map));
+  // After the pavements, which would lift the ground between it and the hill.
+  levelBrickLane(map, roads);
   return {roads, pieces: shore.pieces, field};
 }
 

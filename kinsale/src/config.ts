@@ -546,11 +546,13 @@ export const FLY = {
    *  flatter a slant than this (the sine of it), or from low down one flick
    *  of the mouse would cross the harbour. */
   panSlant: 0.35,
-  /** Pinching brings whatever is between the fingers nearer by as much as
-   *  they part. It is taken to be no nearer or further than this, metres: so
-   *  you slow to a stop in front of a thing, and the sky can be pinched too. */
-  pinchNearest: 6,
-  pinchFurthest: 500,
+  /** What it takes hold of is no nearer or further than this, metres. */
+  panNearest: 6,
+  panFurthest: 500,
+  /** Pinching brings the camera to between these shares of how far behind it
+   *  usually is, and this quickly. */
+  zoom: [0.5, 4] as const,
+  zoomEase: 12,
   /** The same for a laptop's touchpad, for each notch it reports. */
   pinchPad: 0.01,
   /** Never closer to the ground than a person's eyes. */
@@ -647,6 +649,53 @@ export const TERRACE = {
   floor: 2.8,
   /** No house stands lower than this over the tide. */
   least: 1.7,
+};
+
+/** The brick lane off Saint John's Hill: down the middle of it, x, z and the
+ *  height, climbing at one rate from the hill to the car park. The survey has
+ *  it going down into a hole between the two. And the hill it comes off. */
+export const BRICK_LANE = {
+  way: [
+    [94.1, 385.7, 22.9],
+    [98.3, 392.6, 22.2],
+    [103.8, 402.2, 21.2],
+    [109, 411.7, 20.2],
+    [114.2, 420.6, 19.2],
+    [118.6, 425.9, 18.5],
+    [124.7, 430.1, 17.45],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  hill: [
+    [172.7, 455.3, 8.4],
+    [124.7, 430.1, 17.45],
+    [106.8, 421.1, 21],
+    [76.2, 405.8, 26.3],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  /** The ground is level with the lane this far each side of it, which is up
+   *  to the walls, and then eased into what is there. */
+  flat: 3.6,
+  ease: 3.4,
+  /** The hill is put right as well, as far as this from the lane, and across
+   *  to this far each side of its middle. */
+  near: 16,
+  half: 3.4,
+  /** The ground is this much lower than the road is laid by. */
+  under: 0.1,
+  /** How many times over the posts of the ground are moved to fit, and how
+   *  much of the way each time. More only sets them swinging. */
+  passes: 5,
+  give: 0.15,
+};
+
+/** Ground that stands up through a road is let down until it is under it. */
+export const SETTLE = {
+  /** Metres from one place it is looked for to the next. */
+  every: 1,
+  /** How far under the top of the road it is to be. */
+  under: 0.04,
+  /** Any more than this over the road, and it is not the ground of that road
+   *  but the top of a bank that it goes along the foot of. */
+  most: 1.2,
+  passes: 25,
 };
 
 /** The ways from the road to the front doors: see world/paths.ts. */
@@ -1146,7 +1195,24 @@ export const SHORE = {
   wooded: [
     [398, -36, 445, 60],
     [318, 38, 400, 100],
+    // The narrow creek up from the bridge on the way to Sandycove. With a wall
+    // on one bank only, the ground behind it was carried out across the water
+    // to the other and stood up out of it in slabs.
+    [-760, 2165, -470, 2262],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** The farm track along the south bank of that creek is just above the tide,
+   *  and climbs to the bridge at the end; the elevation data has it up in the
+   *  treetops. Where, as x and z then x and z; how high at the water, how far
+   *  in that goes, and how steeply it may climb from there; and how far from
+   *  its middle the bank is brought up to it, which is as far as the bridge. */
+  track: {
+    box: [-760, 2205, -536, 2262] as const,
+    foot: 1.5,
+    level: 5,
+    climb: 0.45,
+    under: 5,
+    bridge: 12,
+  },
   /** Round the head of the creek the wall is thin slates laid flat, and a
    *  bit taller: x and z, then x and z. */
   slated: [
@@ -1201,6 +1267,9 @@ export const STREETS = {
     [113, 424, 13],
   ] as ReadonlyArray<readonly [number, number, number]>,
   laneGap: 0.12,
+  /** Of those, the ones that are brick all the way across and have no yellow
+   *  lines: where each begins. */
+  bricked: [[94.1, 385.7]] as ReadonlyArray<readonly [number, number]>,
   /** Longest stretch of a road taken as straight in height, metres. */
   step: 4,
   /** The squares the surface is worked out in, metres, unless QUALITY says
@@ -1208,9 +1277,11 @@ export const STREETS = {
    *  straight runs come out straight whatever the size; this only sets how
    *  round a corner is. */
   cell: 1.5,
-  /** Half of any road is at least this share of one of those. At just over a
-   *  half there is always a corner of a square somewhere across it. */
-  leastOfCell: 0.6,
+  /** Half of any road is at least this share of one of those. The squares are
+   *  cut in two from corner to corner, and a road has to be as wide as that is
+   *  long: any less, and a lane that crosses them on the slant slips between
+   *  the corners, and has a hole from one side of it to the other. */
+  leastOfCell: 0.71,
   /** How far from a road's edge anything is worked out: a pavement and a
    *  square beyond it. */
   reach: 6,
@@ -1675,6 +1746,26 @@ export const HORSES = {
     medium: {ride: 11, builds: 0.25},
     fast: {ride: 15, builds: 1},
   },
+  /** Sat on and going nowhere it fidgets: the first time after so many seconds,
+   *  and then this long between one thing and the next. For each thing there
+   *  is, how often it is that and not another, how long it lasts, seconds, and
+   *  how far through it hooves come down. */
+  fidgets: {
+    first: 2.5,
+    every: [2, 5.5] as const,
+    kinds: {
+      swish: {often: 4, lasts: 2.4, lands: []},
+      stamp: {often: 3.5, lasts: 1.7, lands: [0.42, 0.9]},
+      neigh: {often: 2, lasts: 2, lands: []},
+      rear: {often: 1.4, lasts: 3, lands: [0.86, 0.89]},
+    } as Record<
+      "swish" | "stamp" | "neigh" | "rear",
+      {often: number; lasts: number; lands: ReadonlyArray<number>}
+    >,
+    /** How far up it rears, radians, and how fast it paws the air there. */
+    rears: 0.85,
+    paws: 9,
+  },
   /** How far down the feet of a horse are when it swims, metres: smaller ones
    *  are held up by their share of it. */
   floats: 1.5,
@@ -1784,6 +1875,7 @@ export const HORSES = {
   } as Record<string, ReadonlyArray<readonly [number, number]>>,
   herd: [
     {
+      name: "Naria",
       coat: {
         body: 0x6b3419,
         mane: 0x14100e,
@@ -1804,6 +1896,7 @@ export const HORSES = {
       yaw: 2.2,
     },
     {
+      name: "Custard",
       coat: {
         body: 0xc48a45,
         mane: 0xf0e2c0,
@@ -1816,6 +1909,7 @@ export const HORSES = {
       yaw: -1.8,
     },
     {
+      name: "Tuff",
       coat: {
         body: 0x9a4a20,
         mane: 0xb26a34,
@@ -1828,6 +1922,7 @@ export const HORSES = {
       yaw: 0.3,
     },
     {
+      name: "Oreo",
       coat: {body: 0x3a1d12, mane: 0xe9e4d8, patches: true, blaze: 0.05},
       scale: 0.92,
       ground: "yard",
@@ -1870,6 +1965,53 @@ export const HORSES = {
     at: readonly [number, number];
     yaw: number;
   }>,
+};
+
+/** The ginger cat at the stables: horses/cat.ts. */
+export const CAT = {
+  /** Next to a real one: a bit bigger, or nobody would find it. */
+  size: 1.3,
+  ginger: 0xd98a3d,
+  stripe: 0xc06f28,
+  white: 0xf6f1e8,
+  cream: 0xe6cfae,
+  pink: 0xe09a8c,
+  /** How long each half of a leg is, and where it starts from the middle of the
+   *  body, metres; and the tail, a joint at a time. */
+  legs: {
+    front: {top: 0.085, foot: 0.092, at: [0.045, -0.045, 0.135]},
+    hind: {top: 0.095, foot: 0.105, at: [0.05, -0.03, -0.14]},
+  } as Record<
+    "front" | "hind",
+    {top: number; foot: number; at: readonly [number, number, number]}
+  >,
+  tail: {joints: 5, long: 0.062},
+  /** Its heap of hay, in the sun beside the barn: how far across, each way, and
+   *  how high; and the way it lies on it. */
+  bed: {
+    at: [-477.3, 1912.6] as readonly [number, number],
+    wide: 0.95,
+    high: 0.2,
+    stalks: 1500,
+    yaw: 2.3,
+  },
+  /** Where it goes and sits, and for how long, seconds; and sleeps. */
+  haunts: [
+    [-474.6, 1913.4],
+    [-479.6, 1915.8],
+    [-485, 1919.6],
+    [-470.6, 1917],
+    [-476.4, 1917.6],
+  ] as ReadonlyArray<readonly [number, number]>,
+  sits: [5, 11] as const,
+  sleeps: [45, 90] as const,
+  /** Metres a second, and to a stride. */
+  walks: 0.65,
+  stride: 0.42,
+  /** It looks up at somebody this near, metres, and miaows this often. */
+  meets: 2.6,
+  miaows: 7,
+  seenFrom: 90,
 };
 
 /** The stables they belong to: see world/stables.ts. */
@@ -3126,6 +3268,217 @@ export const TOWN_LANDMARKS = {
   blueHaven: {left: [-48.33, -74.95], right: [-16.83, -49.18]},
 } as const;
 
+/** Pier Road from the coach bay to the playground: the wide footpath along
+ *  the front of the Town Car Park with its three stone sails, and the Town
+ *  Park beyond Crowley's Quay. See world/townPark.ts. Everything on the
+ *  footpath is placed by how far along the road it is, in metres from the
+ *  first spot in `quay`, and how far out from the middle of the road, to the
+ *  side of the town. From Street View, October 2025, and from the air. */
+export const TOWN_PARK = {
+  /** The middle of Pier Road past the car park, going south-east. */
+  quay: [
+    [72, 116],
+    [83.8, 127.6],
+    [109.4, 152.6],
+    [125.6, 171.3],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Out from the middle of the road: its edge, the kerb behind the coach
+   *  bay, and the back of the footpath, where the low wall is. */
+  edge: 3.6,
+  kerb: 6.3,
+  back: 12.6,
+  /** The coach bay, of red tarmac: from where to where along the road. */
+  bay: [6, 60] as const,
+  /** The paving stops on a slant at Crowley's Quay: how far along at the
+   *  edge of the road, and at the wall. */
+  ends: [73, 68.5] as const,
+  /** The kerb's height over the road, how far over it the bay stands so that
+   *  the two are not one surface, and how far over the ground the paving is
+   *  where the ground behind is higher than the kerb. */
+  kerbTall: 0.14,
+  bayProud: 0.03,
+  proud: 0.06,
+  setts: 0x6f6c68,
+  red: 0x8a4b3d,
+  kerbStone: 0x9a968c,
+  /** The low rendered wall the seats back on to, with the hedge behind it. */
+  wall: {from: 1, to: 62.5, out: 12.85, tall: 0.45, thick: 0.4},
+  render: 0x8e8f8d,
+  cope: 0x77756f,
+  /** The rubble wall that ends it, round behind the memorial. */
+  rubble: [
+    [62.5, 12.85],
+    [66.2, 12.8],
+    [68.6, 9.8],
+  ] as ReadonlyArray<readonly [number, number]>,
+  rubbleTall: 0.8,
+  stone: 0x7d7a72,
+  /** The McCarthy brothers' memorial: a pillar of cut stone with their two
+   *  heads in bronze on it. */
+  memorial: [66.6, 10.6] as const,
+  /**
+   * The three sails, of grey stone. Each is two slabs leaning together: where
+   * its middle is, which way the first slab leans (degrees round from north),
+   * and for each slab how far along that way its foot and its head are, how
+   * tall, how much it bellies (1 is straight), how thick, and how wide at the
+   * foot and at the head. Children climb the low ones.
+   */
+  sails: [
+    {
+      at: [26.8, 8.9],
+      heading: 165,
+      slabs: [
+        {foot: 0, head: 3.3, tall: 2.5, bow: 1, thick: 0.36, wide: [3, 2.8]},
+        {foot: 4, head: 3.35, tall: 2.5, bow: 1, thick: 0.3, wide: [2.6, 2.6]},
+      ],
+    },
+    {
+      at: [45.1, 9],
+      heading: 15,
+      slabs: [
+        {
+          foot: 0,
+          head: 2.8,
+          tall: 5.6,
+          bow: 1.8,
+          thick: 0.32,
+          wide: [2.6, 0.45],
+        },
+        {
+          foot: 4.4,
+          head: 2.95,
+          tall: 5.6,
+          bow: 0.8,
+          thick: 0.28,
+          wide: [1.7, 0.4],
+        },
+      ],
+    },
+    {
+      at: [59.6, 10.9],
+      heading: 229,
+      slabs: [
+        {foot: 0, head: 0.9, tall: 2.4, bow: 1, thick: 0.28, wide: [3.2, 2.5]},
+        {
+          foot: 2.1,
+          head: 1.15,
+          tall: 2.4,
+          bow: 1,
+          thick: 0.25,
+          wide: [2.9, 2.4],
+        },
+      ],
+    },
+  ] as ReadonlyArray<{
+    at: readonly [number, number];
+    heading: number;
+    slabs: ReadonlyArray<{
+      foot: number;
+      head: number;
+      tall: number;
+      bow: number;
+      thick: number;
+      wide: readonly [number, number];
+    }>;
+  }>,
+  /** The face of a sail, and the darker slab propping it. */
+  granite: [0x8d8f91, 0x5f6266] as const,
+  /** Seats with their backs to the wall, a tub of flowers, bins, the hoops
+   *  for bicycles, lamps and a sign: along, and out. */
+  seats: [
+    [22, 12],
+    [53.3, 12],
+    [56.1, 12],
+  ] as ReadonlyArray<readonly [number, number]>,
+  seatWood: 0x8a5a36,
+  tubs: [[24.6, 11.7]] as ReadonlyArray<readonly [number, number]>,
+  bins: [
+    [30.4, 10.2],
+    [50.2, 10.6],
+    [63.5, 9.2],
+  ] as ReadonlyArray<readonly [number, number]>,
+  hoops: [
+    [29.2, 7.4],
+    [31, 7.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  lamps: [
+    [10, 6.9],
+    [36, 6.9],
+    [62, 6.9],
+  ] as ReadonlyArray<readonly [number, number]>,
+  lampTall: 7,
+  signs: [[51.2, 10.9]] as ReadonlyArray<readonly [number, number]>,
+
+  /** Pier Road again, past the park: the same way of placing things. */
+  parkRoad: [
+    [129, 175.5],
+    [139.6, 188.7],
+    [153, 212.3],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Its footpath, between the road and the park's wall. */
+  path: {from: 0, to: 44, out: 5.65, flags: 0x8f8b84},
+  /** The rubble wall, with a white pier at each end of it. */
+  parkWall: {from: 3, to: 43.6, out: 5.95, tall: 0.9, thick: 0.45},
+  pier: {wide: 0.5, tall: 1.2, white: 0xe9e8e2, cap: 0x3a3b3d},
+  /** Inside it: seats with their backs to the wall, cabbage palms, the row
+   *  of flagpoles and a lamp. */
+  parkSeats: [
+    [6.4, 6.9],
+    [10.7, 6.9],
+    [15.1, 6.9],
+    [22.1, 6.9],
+    [24.9, 6.9],
+    [29.9, 6.9],
+  ] as ReadonlyArray<readonly [number, number]>,
+  palms: [
+    [4.5, 10],
+    [9, 10.4],
+    [13.5, 10],
+  ] as ReadonlyArray<readonly [number, number]>,
+  palm: 0x5d7d3a,
+  poles: {
+    from: 24,
+    every: 3,
+    out: 9.7,
+    tall: 7.5,
+    flags: [0x1f8a4c, 0xf2f0ea, 0xe8862a, 0x23408f, 0xc4161f, 0xf0c21c],
+  },
+  parkLamps: [
+    [19.5, 9.8],
+    [37, 12],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** White stone stumps along Crowley's Quay: from, to, and how far apart. */
+  stumps: {from: [89, 193.9], to: [120.5, 178], every: 3.5},
+  /** The fountain where the paths meet, with its white sails. */
+  fountain: {at: [115.1, 206.1], apron: 3.4, pool: 2.2, sails: 3},
+  /** The playground: its corners, the gap for the gate along its north
+   *  side, and what is in it, each so far along its south side and so far
+   *  in from it. */
+  playground: {
+    ring: [
+      [117.2, 231],
+      [135.7, 221.6],
+      [130.4, 211.3],
+      [112, 220.6],
+    ] as ReadonlyArray<readonly [number, number]>,
+    gate: 1.6,
+    rail: 1.1,
+    pad: 0x4c9a5e,
+    proud: 0.04,
+    tower: [5.5, 6],
+    swings: [13, 5],
+    roundabout: [9, 2.6],
+    rocker: [17.6, 8.2],
+    seesaw: [17, 3.2],
+    seat: [2.4, 9],
+    timber: 0x9a6b3f,
+    roof: 0x3f8f4a,
+    slide: 0xe8b820,
+    red: 0xc8322c,
+    blue: 0x2f68b4,
+  },
+} as const;
+
 /** The Bowling Green, the level garden in front of the Municipal Hall:
  *  world/bowlingGreen.ts. Its outline and its path are the map's; what is on
  *  it was placed from the air. */
@@ -3266,6 +3619,10 @@ export const BACK_GARDENS = {
   offRoad: 0.5,
   /** One this near another is the same fence. */
   same: 0.9,
+  /** Smaller than this, square metres, and it is not fenced at all; and how
+   *  far a shed stands from the fences, metres. */
+  least: 9,
+  clear: 0.22,
   panel: 1.83,
   tall: 1.75,
   post: 0xb3aea3,
@@ -6675,6 +7032,8 @@ export const STEPPED = {
 };
 
 export const GREEN = {
+  /** A stream this near the tide, metres, and going along it, is left out. */
+  streamClear: 16,
   /** Copper maples, which are nothing like green: x and z. */
   copper: [[-11.6, -193.4]] as ReadonlyArray<readonly [number, number]>,
   copperColor: 0x4a2430,
@@ -7438,7 +7797,7 @@ export const CLIMB = {
     steer: 6,
     /** But not off a chimney: which is anywhere this near to one, metres,
      *  with their feet more than so much over the top of the roof. */
-    chimney: {round: 0.75, over: 0.12},
+    chimney: {round: 0.85, over: 0},
     /** And the ground, which is felt for this far each way, metres, and which
      *  they can run up as ever. Let go of on any as steep as `from` they
      *  slide; with down held it need only be as steep as `held`, which is
@@ -7918,7 +8277,9 @@ export const RACING = {
   /** The barriers: how far off they are drawn, and how far the camera goes
    *  before that is looked at again, metres. A bend tighter than `bend`, a share
    *  of a turn for each metre, has something solid on the outside of it. */
-  seenFrom: 280,
+  seenFrom: 170,
+  /** And the other karts, which are far more to draw than the bales are. */
+  rivalSeenFrom: 150,
   every: 14,
   bend: 0.022,
   cones: 4,

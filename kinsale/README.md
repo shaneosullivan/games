@@ -7,8 +7,8 @@ island and slip. About 5 km across and 6 km down in full detail, with the hills 
 
 This is the first step of a Kinsale game — the place itself. For now you fly
 round it: the stick moves, a drag anywhere off it turns your head (or, with Shift
-held on a keyboard, slides you sideways and up), a pinch goes
-nearer or further, ▲ and ▼ go up and down, and the buttons along the top jump to
+held on a keyboard, slides you sideways and up), a pinch brings
+the camera nearer or further, ▲ and ▼ go up and down, and the buttons along the top jump to
 the sights. On a phone those are behind the pin in the corner.
 
 ```bash
@@ -225,6 +225,8 @@ src/
   horses/coat.ts     colours and marks, worked out for each dot
   horses/horse.ts    how one stands, walks, trots, gallops and jumps
   horses/herd.ts     the horses at the stables: where they go, and riding them
+  horses/cat.ts      the stable cat, and what it does all day; catShape.ts is
+                     what it is made of
   ui/race.ts         the race button, the countdown and the clock
   bake.ts            what is worked out before publishing; not in the game
   world/town.ts      reads and writes the file the game loads
@@ -309,6 +311,9 @@ src/
   world/municipalHall.ts the Municipal Hall and its terrace
   world/townHotels.ts Perryville House, Long Quay House, the Blue Haven
   world/bowlingGreen.ts the level garden in front of the Municipal Hall
+  world/townPark.ts  Pier Road by the Town Car Park: the coach bay, the wide
+                     footpath and its three stone sails; and the Town Park,
+                     with its wall, flagpoles, fountain and playground
   world/frame.ts     walls, roofs and windows for buildings built by hand
   world/frontGardens.ts gardens of Cork Street and Barrack Street, and the lane
   world/planting.ts  garden walls, railings and clipped bushes for all of those
@@ -513,6 +518,12 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   `person/attire.ts` and the hats in `person/hats.ts`. Hair is pressed flat under
   a hat, down to its `edge`. The picture on each card is of the person themselves,
   taken the first time it is wanted: `ui/portraits.ts`.
+- **Sat on and going nowhere it fidgets** (`HORSES.fidgets`): `horses/fidgets.ts`
+  picks whether it swishes its tail, stamps, neighs or rears, and `horse.ts`
+  does it on top of standing still.
+- **The stable cat** (`CAT`, `horses/cat.ts`) sleeps on its own hay beside the
+  barn, and gets up now and then to walk about the yard. It is built in code,
+  each part with a coat of single hairs, and is off a photograph of a real one.
 - **Got down from away from home it gallops back** (`HORSES.homeward`), by the way
   `core/route.ts` finds. Once nobody can see it, it is there.
 - **The stables are gone into**, so their walls are thin solids and are kept out

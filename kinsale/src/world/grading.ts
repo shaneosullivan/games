@@ -1,7 +1,16 @@
-import {EASTERN_ROAD, ROADS, SHORE, STEEL_UNITS, TERRACE} from "../config";
+import {
+  BRICK_LANE,
+  EASTERN_ROAD,
+  ROADS,
+  SETTLE,
+  SHORE,
+  STEEL_UNITS,
+  TERRACE,
+} from "../config";
 import {BUILDING_KINDS, Grid, MapData, heightAt} from "./mapData";
 import {doorPaths} from "./paths";
 import {ringDistance} from "./ring";
+import {within} from "./shore";
 
 /**
  * Levels the ground for the roads, the way the people who built them did.
@@ -51,7 +60,7 @@ export function gradeRoads(
       : {shoulder: ROADS.gradeShoulder, verge: ROADS.gradeVerge};
     const full = ROADS.widths[kind] / 2 + shoulder;
     const fade = full + verge;
-    const reach = Math.ceil(fade / cell);
+    const reach = Math.ceil((fade + ROADS.gradeStep / 2) / cell);
     const start = roads.starts[i];
     for (let k = 0; k + 1 < roads.counts[i]; k++) {
       const ax = roads.coords[(start + k) * 2];
@@ -60,12 +69,18 @@ export function gradeRoads(
       const bz = roads.coords[(start + k + 1) * 2 + 1];
       const len = Math.hypot(bx - ax, bz - az);
       const pieces = Math.max(1, Math.ceil(len / ROADS.gradeStep));
-      for (let s = 0; s <= pieces; s++) {
+      let px = ax;
+      let pz = az;
+      let py = heightAt(smooth, ax, az);
+      for (let s = 1; s <= pieces; s++) {
         const x = ax + ((bx - ax) * s) / pieces;
         const z = az + ((bz - az) * s) / pieces;
         const y = heightAt(smooth, x, z);
-        const ci = Math.round((x - g.x0) / cell);
-        const cj = Math.round((z - g.z0) / cell);
+        const ex = x - px;
+        const ez = z - pz;
+        const square = ex * ex + ez * ez || 1;
+        const ci = Math.round(((x + px) / 2 - g.x0) / cell);
+        const cj = Math.round(((z + pz) / 2 - g.z0) / cell);
         for (let dj = -reach; dj <= reach; dj++) {
           const j = cj + dj;
           if (j < 0 || j >= height) {
@@ -76,8 +91,14 @@ export function gradeRoads(
             if (ii < 0 || ii >= width) {
               continue;
             }
-            const dx = g.x0 + ii * cell - x;
-            const dz = g.z0 + j * cell - z;
+            const wx = g.x0 + ii * cell - px;
+            const wz = g.z0 + j * cell - pz;
+            // The height of the road right beside it, and not of the end of
+            // this piece: up a steep hill that is a step every few metres, and
+            // the road goes in under each of them.
+            const t = Math.min(1, Math.max(0, (wx * ex + wz * ez) / square));
+            const dx = wx - ex * t;
+            const dz = wz - ez * t;
             const d = Math.sqrt(dx * dx + dz * dz);
             const n = j * width + ii;
             // The nearest road wins a post, but measured from the edge of
@@ -85,19 +106,33 @@ export function gradeRoads(
             // roadway to the main road it runs beside.
             if (d - full < nearest[n]) {
               nearest[n] = d - full;
-              target[n] = y;
+              target[n] = py + (y - py) * t;
               level[n] = verge;
             }
           }
         }
+        px = x;
+        pz = z;
+        py = y;
       }
     }
   }
 
+  const trackHalf = ROADS.widths[5] / 2 + ROADS.gradeShoulder;
   for (let n = 0; n < nearest.length; n++) {
     // The shore keeps its shape: the tide line is traced to a couple of
     // metres and a road must not move it.
-    if (nearest[n] === Infinity || g.h[n] < ROADS.gradeAbove) {
+    // But a track on the very edge of it is stood on something.
+    const wet = g.h[n] < ROADS.gradeAbove;
+    const [x0, z0, x1, z1] = SHORE.track.box;
+    const held =
+      nearest[n] + trackHalf < SHORE.track.under &&
+      within(
+        [x0, z0, x1 + SHORE.track.bridge, z1],
+        g.x0 + (n % width) * cell,
+        g.z0 + Math.floor(n / width) * cell,
+      );
+    if (nearest[n] === Infinity || (wet && !held)) {
       continue;
     }
     const t = Math.min(1, Math.max(0, nearest[n] / level[n]));
@@ -289,6 +324,137 @@ export function levelDrive(map: MapData, smooth: Grid): void {
       if (near < flat + ease) {
         const keep = Math.max(0, near - flat) / ease;
         g.h[k] = y + (g.h[k] - y) * keep;
+      }
+    }
+  }
+}
+
+/** Moves the ground at a spot by so much, by moving the three posts that it hangs
+ *  from, each as much as it hangs from it: the same two triangles to a square
+ *  as `heightAt`. */
+function nudge(g: Grid, x: number, z: number, by: number): void {
+  const u = (x - g.x0) / g.cell;
+  const v = (z - g.z0) / g.cell;
+  const k = Math.floor(v) * g.width + Math.floor(u);
+  const [fu, fv] = [u % 1, v % 1];
+  const low = fu + fv <= 1;
+  const [n, a] = low ? [k, 1 - fu - fv] : [k + g.width + 1, fu + fv - 1];
+  const b = low ? fu : 1 - fv;
+  const c = low ? fv : 1 - fu;
+  const each = by / (a * a + b * b + c * c);
+  g.h[n] += each * a;
+  g.h[k + 1] += each * b;
+  g.h[k + g.width] += each * c;
+}
+
+/** Lets the ground down wherever it stands up through a road. It is only known
+ *  every five metres, so on a hill, or between two roads, what is right at each
+ *  post is not right for all that hangs between them; and the edge of the road
+ *  is then ragged, with a face of bare earth along it. */
+export function settleUnder(
+  g: Grid,
+  road: (x: number, z: number) => {d: number; y: number} | null,
+): void {
+  const {every, under, most, passes} = SETTLE;
+  const over: Array<readonly [number, number, number]> = [];
+  const x1 = g.x0 + (g.width - 2) * g.cell;
+  const z1 = g.z0 + (g.height - 2) * g.cell;
+  for (let z = g.z0; z < z1; z += every) {
+    for (let x = g.x0; x < x1; x += every) {
+      const spot = road(x, z);
+      if (spot && spot.d < 0 && heightAt(g, x, z) < spot.y + most) {
+        over.push([x, z, spot.y - under]);
+      }
+    }
+  }
+  for (let pass = 0; pass < passes; pass++) {
+    for (const [x, z, y] of over) {
+      const out = heightAt(g, x, z) - y;
+      if (out > 0) {
+        nudge(g, x, z, -out);
+      }
+    }
+  }
+}
+
+/** How far a spot is from a line, and how high the line is there. */
+export function lineAt(
+  line: ReadonlyArray<readonly [number, number, number]>,
+  x: number,
+  z: number,
+): {d: number; y: number} {
+  let d = Infinity;
+  let y = 0;
+  for (let n = 0; n + 1 < line.length; n++) {
+    const [ax, az, ay] = line[n];
+    const [bx, bz, by] = line[n + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.min(
+      1,
+      Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)),
+    );
+    const off = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (off < d) {
+      d = off;
+      y = ay + (by - ay) * t;
+    }
+  }
+  return {d, y};
+}
+
+/** Lays the brick lane at one steady climb, and the hill it comes off, with the
+ *  ground between the two: see BRICK_LANE.
+ *
+ *  They climb at different rates a few metres apart, and the ground is only
+ *  known every five. With each post at the height of whichever is nearest, the
+ *  ground between them stood out of both. So the posts are moved, a little at a
+ *  time, until the ground that hangs from them is where it should be. */
+export function levelBrickLane(map: MapData, smooth: Grid): void {
+  const {way, hill, flat, ease, near, half, under, passes, give} = BRICK_LANE;
+  const xs = way.map(p => p[0]);
+  const zs = way.map(p => p[1]);
+  const [x0, x1] = [Math.min(...xs) - near, Math.max(...xs) + near];
+  const [z0, z1] = [Math.min(...zs) - near, Math.max(...zs) + near];
+  /** How high it should be at a spot, going by both. */
+  const height = (x: number, z: number): number => {
+    const lane = lineAt(way, x, z);
+    const up = lineAt(hill, x, z);
+    const a = 1 / (0.3 + lane.d) ** 2;
+    const b = 1 / (0.3 + up.d) ** 2;
+    return (lane.y * a + up.y * b) / (a + b);
+  };
+  /** And where that matters: x, z, and how high. */
+  const wanted: Array<readonly [number, number, number]> = [];
+  for (let z = z0; z <= z1; z++) {
+    for (let x = x0; x <= x1; x++) {
+      const {d} = lineAt(way, x, z);
+      if (d < flat - 1 || (d < near && lineAt(hill, x, z).d < half)) {
+        wanted.push([x, z, height(x, z)]);
+      }
+    }
+  }
+  for (const g of [map.ground, smooth]) {
+    for (let j = 0; j < g.height; j++) {
+      const z = g.z0 + j * g.cell;
+      if (z < z0 || z > z1) {
+        continue;
+      }
+      for (let i = 0; i < g.width; i++) {
+        const x = g.x0 + i * g.cell;
+        const {d} = lineAt(way, x, z);
+        const n = j * g.width + i;
+        if (d < flat + ease) {
+          const y = height(x, z);
+          g.h[n] = y + (g.h[n] - y) * (Math.max(0, d - flat) / ease);
+        }
+      }
+    }
+    const sunk = g === smooth ? 0 : under;
+    for (let pass = 0; pass < passes; pass++) {
+      for (const [x, z, y] of wanted) {
+        const out = y - sunk - heightAt(g, x, z);
+        nudge(g, x, z, give * out);
       }
     }
   }

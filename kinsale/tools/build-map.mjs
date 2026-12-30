@@ -383,6 +383,13 @@ for (const id of [
 /** The bits of a road's flags: 2 is a tunnel. */
 const BRIDGE = 1;
 const CAUSEWAY = 4;
+/** Tarmac where the brick lane leaves Saint John's Hill, from the hill to the
+ *  gable of the house between the two. */
+const GABLE_APRON = [
+  [105.6, 415],
+  [113.6, 423.4],
+];
+
 /** The wall at the bottom of Chairman's Lane with The White House's back door
  *  in it, that is built by hand: src/world/whiteHouseYard.ts. */
 const WALLS_BY_HAND = new Set([885538908, 885538910]);
@@ -3782,6 +3789,23 @@ EXTRA_AREAS.push(
     ],
   },
 );
+// Pier Road, along the front of the Town Car Park: a coach bay and a wide
+// footpath of setts, which the map has as nothing at all, so that it was
+// grass. Paved here so that none grows up through it; the setts themselves
+// are laid in src/world/townPark.ts. From Street View and from the air.
+EXTRA_AREAS.push({
+  kind: "yard",
+  ring: [
+    [69.4, 118.5],
+    [81.3, 130.1],
+    [106.8, 155.1],
+    [120.4, 170.8],
+    [108.7, 171.5],
+    [100.0, 161.4],
+    [74.8, 136.8],
+    [62.9, 125.1],
+  ],
+});
 for (const extra of EXTRA_AREAS) {
   areas.add(extra.ring, {kind: AREA_KINDS.indexOf(extra.kind)});
 }
@@ -5090,6 +5114,26 @@ EXTRA_LINES.push(
     ],
   },
 );
+// The clipped hedge behind the low wall between that footpath and the car
+// park, and the one along the lane into Actons' by the playground.
+EXTRA_LINES.push(
+  {
+    kind: "hedge",
+    pts: [
+      [69.2, 133.9],
+      [73.5, 138.1],
+      [99.1, 163.1],
+      [101.2, 165.2],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [145.5, 217.4],
+      [107.8, 236.6],
+    ],
+  },
+);
 for (const extra of EXTRA_LINES) {
   lines.add(extra.pts, {kind: LINE_KINDS[extra.kind]});
 }
@@ -5168,6 +5212,27 @@ for (const way of ways.values()) {
   // should be down the middle between them and the wall across from them.
   if (way.id === 34290144) {
     pts.splice(2, 1, [-104, -130.6], [-95.1, -125.1], [-82.4, -117.1]);
+  }
+  // The brick lane off Saint John's Hill: the map takes it through the wall of
+  // the house on its left, and on to the hill too far up. It leaves the hill at
+  // Burke's Lane and goes up the middle between the houses.
+  if (way.id === 634700039) {
+    pts.splice(
+      1,
+      pts.length - 1,
+      [98.3, 392.6],
+      [103.8, 402.2],
+      [109, 411.7],
+      [114.2, 420.6],
+      [118.6, 425.9],
+      [124.7, 430.1],
+    );
+    t.name = "Saint John's Hill";
+    roads.add(GABLE_APRON, {
+      kind: ROAD_KINDS.service,
+      flags: 0,
+      name: nameIndex(),
+    });
   }
   if (t.highway in ROAD_KINDS && !REPLACED.has(way.id)) {
     if (t.tunnel === "yes" || t.area === "yes") {
@@ -5488,6 +5553,28 @@ const EXTRA_TREES = [
   [-425, 420],
   [-394, 384],
   [-384, 381],
+  // The Town Car Park: the row behind the hedge along Pier Road, both sides
+  // of Crowley's Quay, and the corners at the back. From the air.
+  [70.0, 136.0],
+  [75.0, 140.8],
+  [80.1, 145.7],
+  [85.1, 150.6],
+  [90.1, 155.5],
+  [95.1, 160.4],
+  [99.4, 164.6],
+  [97, 178.5],
+  [89, 182],
+  [81, 185.5],
+  [91.5, 194.6],
+  [100.5, 190.1],
+  [109.4, 185.6],
+  [118.3, 181.1],
+  [50, 160],
+  [53, 170],
+  [53, 146.5],
+  [60, 142.5],
+  [60, 180],
+  [68, 184],
 ];
 // Single trees, and the places with names worth a label one day.
 const trees = EXTRA_TREES.flat().map(v => Math.round(v * Q));

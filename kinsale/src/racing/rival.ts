@@ -258,7 +258,8 @@ export class Rival implements Racer {
   /** Not drawn from too far off to be made out. */
   seen(eye: THREE.Vector3): void {
     const {x, z} = this.body;
-    this.group.visible = Math.hypot(x - eye.x, z - eye.z) < KART.seenFrom;
+    this.group.visible =
+      Math.hypot(x - eye.x, z - eye.z) < RACING.rivalSeenFrom;
   }
 }
 

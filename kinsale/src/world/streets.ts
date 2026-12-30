@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
 import {ringDistance} from "./ring";
-import {PARKING, ROADS, STREETS} from "../config";
+import {lineAt} from "./grading";
+import {BRICK_LANE, PARKING, ROADS, STREETS} from "../config";
 import {MeshBuilder, UP} from "../render/builder";
 import {SURFACE_GLSL, dress} from "../render/lit";
 import {LAYER, Surfaces, TILE} from "../render/surfaces";
@@ -206,6 +207,16 @@ export async function buildStreets(
     const called = roads.meta.name[i];
     const name = called === NO_NAME ? "" : map.names[called];
     const lane = STREETS.lanes.includes(name);
+    const [first] = line;
+    const bricked =
+      lane &&
+      STREETS.bricked.some(
+        ([x, z]) => Math.hypot(first.x - x, first.z - z) < 1,
+      );
+    if (bricked) {
+      // It is known to the metre, and the ground only every five.
+      line.forEach(p => (p.y = lineAt(BRICK_LANE.way, p.x, p.z).y));
+    }
     const width = STREETS.pavement[Math.min(2, kind)];
     // How wide the road is at each point, and its pavement.
     const full = ROADS.widths[kind] / 2;
@@ -360,11 +371,13 @@ export async function buildStreets(
         hb: half[k + 1],
         pa: [paving[0][k], paving[1][k]],
         pb: [paving[0][k + 1], paving[1][k + 1]],
-        paved: kind === 3 ? 1 : 0,
-        track: kind === 5 ? 1 : 0,
+        // Both at once is brick: see the shader.
+        paved: kind === 3 || bricked ? 1 : 0,
+        track: kind === 5 || bricked ? 1 : 0,
         // Yellow lines belong to the old streets, not to housing estates.
         lines:
           yellow &&
+          !bricked &&
           (lane
             ? STREETS.laneLines.some(
                 ([x, z, r]) =>
@@ -416,6 +429,9 @@ export async function buildStreets(
     let brown = 0;
     let paths = 0;
     let sides = 0;
+    /** How far it is to the nearest that is brick, and that is not. */
+    let laid = Infinity;
+    let other = Infinity;
     let flush = false;
     for (const p of bin) {
       const dx = p.bx - p.ax;
@@ -462,6 +478,11 @@ export async function buildStreets(
       brown += path * p.brick;
       paved += w * p.paved;
       track += w * p.track;
+      if (p.paved && p.track) {
+        laid = Math.min(laid, away);
+      } else {
+        other = Math.min(other, away);
+      }
       lines += w * p.lines;
     }
     if (d > STREETS.reach) {
@@ -483,6 +504,13 @@ export async function buildStreets(
     out.pave = pave;
     out.paved = paved / sum;
     out.track = track / sum;
+    // Brick and tarmac meet where it is as far to the one as the other. Said
+    // as a distance, so that it is a straight line across the squares of the
+    // sheet: as one or the other at each corner it came out in teeth.
+    if (laid < Infinity) {
+      const share = 0.5 + (other - laid) / 5;
+      out.paved = out.track = Math.min(1, Math.max(0, share));
+    }
     out.lines = lines / sum;
     out.brown = paths > 0 ? brown / paths : 0;
     return true;
@@ -1288,9 +1316,12 @@ function streetMaterial(stacks: Surfaces): THREE.MeshStandardMaterial {
         float inside = -vEdge.x;
         vec3 kind = vColor.rgb * vColor.rgb;
         float path = step(0.5, kind.g);
-        float setts = smoothstep(0.4, 0.6, kind.r) * (1.0 - path);
-        float brick = step(0.5, kind.b) * path;
-        float dirt = smoothstep(0.35, 0.65, kind.b) * (1.0 - path);
+        float both = step(0.01, min(kind.r, kind.b)) * (1.0 - path);
+        // From a half, which has been squared twice by now.
+        float laid = both * step(0.0625, kind.r);
+        float setts = smoothstep(0.4, 0.6, kind.r) * (1.0 - path) * (1.0 - both);
+        float brick = max(step(0.5, kind.b) * path, laid);
+        float dirt = smoothstep(0.35, 0.65, kind.b) * (1.0 - path) * (1.0 - both);
         vec2 w = vWorld.xz;
         vec3 big = texture(surfaceColour, vec3(w * 0.031, ${LAYER.noise}.0)).rgb;
         vec3 mid = texture(surfaceColour, vec3(w * 0.13, ${LAYER.noise}.0)).rgb;
@@ -1301,11 +1332,11 @@ function streetMaterial(stacks: Surfaces): THREE.MeshStandardMaterial {
         vec2 at = w / tile;
         vec4 surfC = surfColour(at, layer);
         vec4 surfR = texture(surfaceRelief, vec3(at, layer));
-        vec3 base = brick > 0.5 ? vec3(0.2, 0.155, 0.135) : path > 0.5 ? vec3(0.36, 0.35, 0.33) : setts > 0.5 ? vec3(0.33, 0.31, 0.28) : dirt > 0.5 ? vec3(0.34, 0.29, 0.21) : vec3(0.135, 0.138, 0.145);
+        vec3 base = laid > 0.5 ? vec3(0.25, 0.15, 0.125) : brick > 0.5 ? vec3(0.2, 0.155, 0.135) : path > 0.5 ? vec3(0.36, 0.35, 0.33) : setts > 0.5 ? vec3(0.33, 0.31, 0.28) : dirt > 0.5 ? vec3(0.34, 0.29, 0.21) : vec3(0.135, 0.138, 0.145);
         vec3 c = base * surfC.rgb * 1.35;
         float rough = surfR.b;
         c *= 0.78 + 0.44 * big.r;
-        if (path < 0.5 && setts < 0.5 && dirt < 0.5) {
+        if (path < 0.5 && setts < 0.5 && dirt < 0.5 && laid < 0.5) {
           // Patches, where the road has been opened and closed again.
           vec2 plot = floor(w / 9.0);
           vec2 q = fract(w / 9.0) - 0.2 - 0.5 * vec2(h21(plot), h21(plot + 7.0));

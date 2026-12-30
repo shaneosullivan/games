@@ -352,6 +352,79 @@ export class Sound {
     }
   }
 
+  /** A horse neighing: high and shaking, sliding down to a rumble. A small one
+   *  is higher. */
+  neigh(size: number): void {
+    if (!this.ready) {
+      return;
+    }
+    const c = this.context!;
+    const t = c.currentTime;
+    const long = 1.35 + Math.random() * 0.35;
+    const high = (780 + Math.random() * 120) / size;
+    const voice = c.createOscillator();
+    voice.type = "sawtooth";
+    voice.frequency.setValueAtTime(high * 0.7, t);
+    voice.frequency.exponentialRampToValueAtTime(high, t + 0.14);
+    voice.frequency.setValueAtTime(high, t + long * 0.35);
+    voice.frequency.exponentialRampToValueAtTime(high * 0.36, t + long);
+    // The shake in it, in how high it is and in how loud.
+    const shake = c.createOscillator();
+    shake.frequency.setValueAtTime(13, t);
+    shake.frequency.linearRampToValueAtTime(8.5, t + long);
+    const bends = c.createGain();
+    bends.gain.value = high * 0.09;
+    shake.connect(bends).connect(voice.frequency);
+    const beats = c.createGain();
+    beats.gain.value = 0.65;
+    const throbs = c.createGain();
+    throbs.gain.value = 0.35;
+    shake.connect(throbs).connect(beats.gain);
+    // Through its nose.
+    const nose = c.createBiquadFilter();
+    nose.type = "bandpass";
+    nose.frequency.setValueAtTime(1700 / size, t);
+    nose.frequency.exponentialRampToValueAtTime(800 / size, t + long);
+    nose.Q.value = 0.9;
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.2, t + 0.09);
+    gain.gain.setValueAtTime(0.2, t + long * 0.55);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + long);
+    voice.connect(nose).connect(beats).connect(gain).connect(this.out!);
+    for (const o of [voice, shake]) {
+      o.start(t);
+      o.stop(t + long + 0.05);
+    }
+    const breath = this.hiss(1500, 0.6, false);
+    this.fade(breath.gain.gain, 0.07, 0.1, long * 0.9);
+  }
+
+  /** The cat, pleased to see somebody. */
+  miaow(): void {
+    if (!this.ready) {
+      return;
+    }
+    const p = 560 + Math.random() * 90;
+    for (const [times, loud] of [
+      [1, 0.09],
+      [2, 0.05],
+      [3, 0.022],
+    ]) {
+      this.note(
+        "triangle",
+        [
+          [0, p * times],
+          [0.14, p * 1.5 * times],
+          [0.3, p * 1.42 * times],
+          [0.6, p * 0.85 * times],
+        ],
+        loud,
+        0.62,
+      );
+    }
+  }
+
   /** The hinge of a stable door; and the door swinging past its frame. */
   creak(): void {
     if (!this.ready) {

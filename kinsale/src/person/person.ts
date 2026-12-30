@@ -683,6 +683,15 @@ export class Person {
     w.armRz = -0.1;
     w.elbowL = w.elbowR = -0.62 + 0.15 * fast;
     w.rise = 0.02 * fast + 0.012 * Math.sin(this.time * 1.9);
+    // Reared up under them, they lean in to its neck and hold on.
+    const up = THREE.MathUtils.smoothstep(-tip, 0.35, 0.7);
+    if (up > 0 && mount.speed < 1) {
+      w.lean = lerp(w.lean, 0.3, up);
+      w.spine = lerp(w.spine, 0.12, up);
+      w.headX = lerp(w.headX, -0.15, up);
+      w.armLx = w.armRx = lerp(w.armLx, -1.25, up);
+      w.elbowL = w.elbowR = lerp(w.elbowL, -0.35, up);
+    }
   }
 
   /** Flat out, as sprinters go: bent forward from the ankles, the knees driven

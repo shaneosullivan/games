@@ -5,6 +5,7 @@ import {type Arrival, arrive} from "./arrival/arrival";
 import townUrl from "./assets/kinsale-town.bin";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
+import {Cat} from "./horses/cat";
 import {Herd} from "./horses/herd";
 import {
   BESIDE,
@@ -158,6 +159,7 @@ import {buildSky, skyLight} from "./world/sky";
 import {buildStreets} from "./world/streets";
 import {buildTerrain} from "./world/terrain";
 import {fetchTown, readTown} from "./world/town";
+import {buildTownPark} from "./world/townPark";
 import {buildWater, heightTexture} from "./world/water";
 
 // Kinsale: the town, its harbour and the two forts, built from the map.
@@ -525,6 +527,7 @@ async function build(
     () => buildMethodist(streets),
     () => buildMunicipalHall(streets),
     () => buildBowlingGreen(streets),
+    () => buildTownPark(streets),
     () => buildConvent(streets),
     () => buildLongQuayHouse(streets),
     () => buildRobinRise(streets),
@@ -723,6 +726,10 @@ async function build(
     way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
   });
   scene.add(herd.group);
+  const cat = new Cat((x, z) => under(x, z, 1000));
+  cat.onMiaow = () => sound.miaow();
+  scene.add(cat.mesh);
+  herd.onNeigh = size => sound.neigh(size);
   herd.onHoof = (at, speed, loud) => {
     const hard = Math.min(1, 0.35 + speed * 0.05) * loud;
     sound.hoof(loose(at.x, at.z, at.y), hard);
@@ -1145,6 +1152,7 @@ async function build(
   const draw = (dt: number): void => {
     flyer.update(dt);
     herd.update(flyer, camera.position, dt);
+    cat.update(flyer.doing.feet, dt);
     kart.update(flyer, camera.position, dt);
     karting.update(camera.position, dt);
     contests.tick(karting);
@@ -1326,6 +1334,7 @@ async function build(
         lowWalls,
         barrier,
         herd,
+        cat,
         kart,
         karting,
         doors,
