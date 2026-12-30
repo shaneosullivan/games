@@ -477,8 +477,13 @@ function shell(j: Joinery): void {
     j.box("paint", [w - 0.028, y, 0], [0.008, 0.012, d * 2], 0x7a5a1c);
   }
   j.box("wood", [0, h / 2, -d - 0.06], [w * 2, h, 0.12], DARK);
-  for (let x = -w + 0.1; x < bar.left - 0.05; x += 0.13) {
-    j.box("wood", [x, 1.1, -d + 0.012], [0.11, 2.2, 0.024], MAHOGANY);
+  for (const [from, to] of [
+    [-w + 0.1, bar.left - 0.05],
+    [bar.shelved + 0.1, w],
+  ]) {
+    for (let x = from; x < to; x += 0.13) {
+      j.box("wood", [x, 1.1, -d + 0.012], [0.11, 2.2, 0.024], MAHOGANY);
+    }
   }
   for (let k = 0; k < 15; k++) {
     j.box(
@@ -488,12 +493,14 @@ function shell(j: Joinery): void {
       MAHOGANY,
     );
   }
-  // The way through to the back.
-  j.box("wood", [3.35, 1.02, -d + 0.03], [0.86, 2.04, 0.06], MAHOGANY);
-  panel(j, 3.35, 1.45, -d + 0.07, 0.62, 0.86, MAHOGANY);
-  panel(j, 3.35, 0.5, -d + 0.07, 0.62, 0.78, MAHOGANY);
+  // The way through to the back, by the gap in the bar.
+  const out = -2.98;
+  j.box("wood", [out, 1.02, -d + 0.03], [0.86, 2.04, 0.06], MAHOGANY);
+  panel(j, out, 1.45, -d + 0.07, 0.62, 0.86, MAHOGANY);
+  panel(j, out, 0.5, -d + 0.07, 0.62, 0.78, MAHOGANY);
+  j.box("metal", [out - 0.37, 1, -d + 0.075], [0.035, 0.16, 0.03], BRASS);
   j.picture(
-    [3.35, 2.16, -d + 0.06],
+    [out, 2.16, -d + 0.06],
     [0.7, 0.16],
     0,
     words(["Beer Garden"], "#1c3a2c", "#e9d9a8"),
@@ -918,7 +925,7 @@ function session(j: Joinery): void {
   for (const [k, z] of [-1.75, -2.2, -2.7].entries()) {
     j.picture([-w + 0.03, 1.66, z], [0.34, 0.42], HALF, racing(40 + k));
   }
-  j.picture([-3.4, 1.55, -d + 0.03], [0.6, 0.8], 0, notices, {sharp: 300});
+  j.picture([-3.85, 1.55, -d + 0.03], [0.6, 0.8], 0, notices, {sharp: 300});
 }
 
 /** Black iron, with a door in it. */
