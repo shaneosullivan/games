@@ -121,6 +121,8 @@ export interface Mount {
   seat: THREE.Vector3;
   yaw: number;
   tip: number;
+  /** How far over to its left it leans, radians, if it does. */
+  lean?: number;
   /** Metres a second. */
   speed: number;
   /** Set for the go-kart, which is sat in and not on: how it lies and where,
@@ -187,6 +189,7 @@ export class Herd {
             swim: 0,
             graze: 0,
             look: 0,
+            lean: 0,
             slope: 0,
           },
           ground: HORSES.grounds[ground],
@@ -373,7 +376,13 @@ export class Herd {
     going.swim = ease(going.swim, doing.way === "swim" ? 1 : 0, 5);
     going.graze = ease(going.graze, 0, 5);
     const turn = turnTo(one.yaw, doing.yaw);
-    one.yaw += turn * (1 - Math.exp(-HORSES.turn * dt));
+    const {body, leans, over, ease: tilts} = HORSES.corner;
+    const turned = turn * (1 - Math.exp(-body * dt));
+    one.yaw += turned;
+    // Into the corner, as far as it is fast and the corner is tight.
+    const pull = dt > 0 ? (fast * turned) / dt / 9.8 : 0;
+    const lean = THREE.MathUtils.clamp(Math.atan(pull) * leans, -over, over);
+    going.lean = ease(going.lean, doing.way === "swim" ? 0 : lean, tilts);
     // It looks where it is about to go.
     going.look = ease(going.look, THREE.MathUtils.clamp(turn, -0.7, 0.7), 7);
     at.copy(doing.feet);
@@ -387,6 +396,7 @@ export class Herd {
     const {mount} = this;
     mount.tip = one.horse.seat(mount.seat);
     mount.yaw = one.yaw;
+    mount.lean = going.lean;
     mount.speed = going.speed;
   }
 
@@ -399,6 +409,7 @@ export class Herd {
     going.climb *= calm;
     going.air *= calm;
     going.look *= calm;
+    going.lean *= calm;
     if (going.swim < 0.5) {
       const floor = this.town.floor(at.x, at.z, at.y);
       at.y = floor + (at.y - floor) * calm;
@@ -424,7 +435,9 @@ export class Herd {
     // Everything floats with its feet as far down, and a pony that far down is
     // under the water.
     horse.mesh.position.y += (1 - horse.size) * HORSES.floats * going.swim;
-    horse.mesh.rotation.y = yaw + Math.PI;
+    horse.mesh.position.y +=
+      HORSES.corner.lifts * Math.abs(Math.sin(going.lean));
+    horse.mesh.rotation.set(0, yaw + Math.PI, -going.lean);
     shadow.position.set(
       at.x + HORSES.shade[0],
       at.y + 0.05,
@@ -514,6 +527,7 @@ export class Herd {
     going.air = ease(going.air, homing.hop ? 1 : 0, 13);
     going.swim = ease(going.swim, floor < -0.8 ? 1 : 0, 5);
     going.graze = ease(going.graze, 0, 5);
+    going.lean = ease(going.lean, 0, 5);
     going.look = ease(going.look, THREE.MathUtils.clamp(turn, -0.7, 0.7), 7);
     return true;
   }
@@ -651,6 +665,7 @@ export class Herd {
     going.speed = ease(going.speed, want, want > 3 ? 3 : 2.2);
     going.climb = ease(going.climb, 0, 8);
     going.air = ease(going.air, 0, 8);
+    going.lean = ease(going.lean, 0, 5);
     going.look = ease(going.look, look, 2.5);
     going.graze = ease(
       going.graze,

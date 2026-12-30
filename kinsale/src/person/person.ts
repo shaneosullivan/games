@@ -644,8 +644,10 @@ export class Person {
         this.sitIn(mount, on, tall);
         return;
       }
-      spare.copy(this.seat);
-      spare.y -= (BONES.hip - 0.085) * tall;
+      // Over into a corner with it, from where they sit.
+      this.group.rotation.z = -(mount?.lean ?? 0) * on;
+      spare.set(0, -(BONES.hip - 0.085) * tall, 0);
+      spare.applyQuaternion(this.group.quaternion).add(this.seat);
       position.lerp(spare, on);
       position.y += 0.5 * Math.sin(Math.PI * on);
       this.knees.forEach((knee, n) => {

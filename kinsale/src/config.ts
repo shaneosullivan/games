@@ -1928,6 +1928,24 @@ export const HORSES = {
    *  a second. */
   turn: 5,
   turns: 1.5,
+  /** Ridden into a corner. The way it is going comes round to the stick this
+   *  quickly, and no faster than `most`, radians a second: flat out, which is
+   *  50 metres a second, that is round in under 6 metres, which is one side of
+   *  a street. `slows` is how much of its speed a turn of one radian costs it, and
+   *  `body` how quickly it faces the new way. It leans in by `leans` of what
+   *  would balance it, but no further than `over`, radians, and goes over and
+   *  comes up again at `ease`; its feet are lifted by `lifts`, metres, or the
+   *  inside ones would be in the ground. */
+  corner: {
+    sharp: 13,
+    most: 8.5,
+    slows: 0.25,
+    body: 9,
+    leans: 0.6,
+    over: 0.42,
+    ease: 7,
+    lifts: 0.16,
+  },
   /** The up button makes it jump, this high, metres. It goes over fences and
    *  hedges without being asked. */
   jump: 1.35,

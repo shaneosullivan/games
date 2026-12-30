@@ -629,6 +629,9 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   `flyCamera.wayTo`, and rubs round their legs. Down is then to sit cross-legged
   with the cat on their lap, until up or the stick. `flyCamera.sitDown` keeps
   those presses from the kneeling and jumping they are for otherwise.
+- **Its path is turned and not eased round** (`HORSES.corner`,
+  `flyCamera.corner()`), or it went wide of every corner at a gallop. It leans
+  in, and so does its rider (`Mount.lean`).
 - **Got down from away from home it gallops back** (`HORSES.homeward`), by the way
   `core/route.ts` finds. Once nobody can see it, it is there.
 - **The stables are gone into**, so their walls are thin solids and are kept out

@@ -271,6 +271,7 @@ function horseScene(): Scene {
     swim: 0,
     graze: 0,
     look: 0,
+    lean: 0,
     slope: 0,
   };
   return new Scene(
