@@ -13494,7 +13494,9 @@ export const PUB = {
   } as const,
   /** The stout. Everything is in glasses full, and glasses a second. */
   stout: {
-    flow: 0.135,
+    /** Four seconds for the lot with the tap wide open. A real one takes about
+     *  twice that, which is a long time to hold a finger still. */
+    flow: 0.25,
     /** The tap does nothing until it is this far down, and is wide open at
      *  this. */
     opens: [0.1, 0.8] as const,

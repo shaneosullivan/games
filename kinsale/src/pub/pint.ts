@@ -66,6 +66,10 @@ vec3 creamColour(vec2 p, float rough) {
 `;
 
 const PROFILE = 40;
+/** How far a head can stand up over the brim, metres. */
+const DOME = 0.009;
+/** How many widths of the glass, bottom to top, the shader is told. */
+const WIDTHS = 21;
 
 function lathe(
   radius: (y: number) => number,
@@ -88,7 +92,7 @@ function lathe(
       rows.push(
         new THREE.Vector2(
           Math.max(0.0001, radius(to) * Math.cos(a)),
-          to + 0.009 * Math.sin(a),
+          to + DOME * Math.sin(a),
         ),
       );
     }
@@ -173,11 +177,19 @@ export class Pint {
 
   constructor(readonly brand: Brand) {
     const {tall, base} = PUB.glass;
+    const brim = tall - 0.0005;
+    const within = (y: number): number => inside(brand, y) - 0.0002;
     this.stout = new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       uniforms: {
         foot: {value: new THREE.Vector3()},
         up: {value: new THREE.Vector3(0, 1, 0)},
+        own: {value: new THREE.Matrix4()},
+        wide: {
+          value: Array.from({length: WIDTHS}, (_, k) =>
+            within(base + ((brim - base) * k) / (WIDTHS - 1)),
+          ),
+        },
         top: {value: -1},
         under: {value: -1},
         bottom: {value: 0},
@@ -200,10 +212,19 @@ export class Pint {
       fragmentShader: /* glsl */ `
         uniform float top, under, bottom, cloud, stir, coarse, time;
         uniform vec3 lamp, foot, up;
+        uniform mat4 projectionMatrix, own;
+        uniform float wide[${WIDTHS}];
         varying vec3 vWorld;
         varying vec3 vOwn;
         varying vec3 vN;
         ${STOUT_GLSL}
+        /** How far it is from the middle of the glass to the inside of it. */
+        float wideAt(float y) {
+          float over = max(0.0, y - ${brim.toFixed(4)}) / ${DOME.toFixed(4)};
+          float k = clamp((y - ${base.toFixed(4)}) / ${(brim - base).toFixed(4)}, 0.0, 1.0) * ${(WIDTHS - 1).toFixed(1)};
+          int low = min(int(k), ${WIDTHS - 2});
+          return mix(wide[low], wide[low + 1], k - float(low)) * sqrt(max(0.0, 1.0 - over * over));
+        }
         void main() {
           // How far this is up from the foot of the glass, square to the top of
           // the stout: which swings about, and is not always level.
@@ -217,11 +238,23 @@ export class Pint {
           vec3 eye = normalize(cameraPosition - vWorld);
           float thick = max(0.0, top - under);
           vec3 c;
+          gl_FragDepth = gl_FragCoord.z;
           if (!gl_FrontFacing) {
             // Looking down through the cut: this is the top of it.
             vec3 way = vWorld - cameraPosition;
             float t = (top - dot(cameraPosition - foot, up)) / min(-1e-4, dot(way, up));
             vec2 p = cameraPosition.xz + way.xz * t;
+            // What is drawn here is the far side of the glass, but the top of
+            // the stout is nearer than that: without saying so, the tips of the
+            // fingers round the back of the glass came up through the head. Only
+            // where it is in the glass, though: seen through the front of it,
+            // that is out in the air, and would hide the front.
+            vec3 hit = cameraPosition + way * t;
+            vec3 within = (own * vec4(hit, 1.0)).xyz;
+            if (t < 1.0 && length(within.xz) < wideAt(within.y) - 0.0003) {
+              vec4 cut = projectionMatrix * viewMatrix * vec4(hit, 1.0);
+              gl_FragDepth = 0.5 * cut.z / cut.w + 0.5;
+            }
             float swirl = noise(p * 90.0 + vec2(time * 0.25 * stir));
             vec3 cream = creamColour(p, stir) * (0.93 + 0.12 * swirl);
             vec3 dark = stoutColour(p.x * 40.0, 1.0, p.y, cloud, time);
@@ -248,10 +281,7 @@ export class Pint {
           #include <colorspace_fragment>
         }`,
     });
-    const liquid = new THREE.Mesh(
-      lathe(y => inside(brand, y) - 0.0002, base, tall - 0.0005, true),
-      this.stout,
-    );
+    const liquid = new THREE.Mesh(lathe(within, base, brim, true), this.stout);
     liquid.castShadow = true;
     const glass = new THREE.ShaderMaterial({
       transparent: true,
@@ -326,6 +356,7 @@ export class Pint {
     this.group.updateWorldMatrix(true, false);
     const u = this.stout.uniforms;
     u.foot.value.setFromMatrixPosition(this.group.matrixWorld);
+    u.own.value.copy(this.group.matrixWorld).invert();
     u.up.value
       .set(0, Math.cos(c.swing), Math.sin(c.swing))
       .transformDirection(
