@@ -12,6 +12,7 @@ export class Sound {
   private context: AudioContext | null = null;
   private out: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private purrs: {all: AudioParam; beat: AudioParam} | null = null;
   private rush: GainNode | null = null;
   private quiet: boolean;
   private lastCry = 0;
@@ -423,6 +424,45 @@ export class Sound {
         0.62,
       );
     }
+  }
+
+  /** The cat, very pleased indeed: all the time that it is told how much, from
+   *  0 to 1. A tablet cannot sound a note as low as a purr is, so it is a
+   *  higher one that is chopped up as fast as that. */
+  purr(much: number): void {
+    const c = this.context;
+    if (!c || c.state !== "running" || (much === 0 && !this.purrs)) {
+      return;
+    }
+    if (!this.purrs) {
+      const chop = c.createGain();
+      chop.gain.value = 0.5;
+      const beat = c.createOscillator();
+      beat.type = "sawtooth";
+      beat.frequency.value = 25;
+      const deep = c.createGain();
+      deep.gain.value = 0.5;
+      beat.connect(deep).connect(chop.gain);
+      beat.start();
+      const all = c.createGain();
+      all.gain.value = 0;
+      for (const [pitch, narrow, loud] of [
+        [170, 1.2, 1],
+        [420, 1.4, 0.45],
+      ]) {
+        const {gain} = this.hiss(pitch, narrow, true);
+        gain.disconnect();
+        gain.gain.value = loud;
+        gain.connect(chop);
+      }
+      chop.connect(all).connect(this.out!);
+      this.purrs = {all: all.gain, beat: beat.frequency};
+    }
+    // In, and then out, which is a little lower.
+    const {all, beat} = this.purrs;
+    const breath = Math.sin(c.currentTime * 3.6);
+    all.setTargetAtTime(much * (0.75 + 0.25 * breath), c.currentTime, 0.12);
+    beat.setTargetAtTime(24 + 2.5 * breath, c.currentTime, 0.12);
   }
 
   /** The hinge of a stable door; and the door swinging past its frame. */

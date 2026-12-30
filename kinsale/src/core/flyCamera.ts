@@ -5,6 +5,7 @@ import {
   BUMP,
   CANNON,
   CLIMB,
+  CUDDLE,
   DIVE,
   ERRAND,
   FLY,
@@ -186,6 +187,7 @@ export class FlyCamera {
     slip: 0,
     slope: 0,
     falls: false,
+    cuddle: false,
     tremor: {
       at: new THREE.Vector3(),
       lean: new THREE.Vector2(),
@@ -265,6 +267,12 @@ export class FlyCamera {
    *  enough; how far over them the camera has come for it, 0 to 1; and
    *  seconds since they hit the water, if they did. */
   private sinking = 0;
+  /** The cat is at their legs, so down is to sit with it; seconds that the
+   *  camera has been going round to see; and up is still held from getting up. */
+  wanted = false;
+  private turning = 0;
+  private gettingUp = false;
+  private seated = 0;
   private diving = false;
   private overhead = 0;
   private wet = Infinity;
@@ -684,7 +692,63 @@ export class FlyCamera {
     return Math.max(BUMP.closest, near * BUMP.clear);
   }
 
+  /** Down with the cat, or up again. What is pressed for that is not also to
+   *  kneel, or to jump, so it is kept from the rest of them: this gives back
+   *  what is left. */
+  private sitDown(asked: number, dt: number): number {
+    const {doing} = this;
+    if (this.gettingUp) {
+      this.gettingUp = asked > 0;
+      return this.gettingUp ? 0 : asked;
+    }
+    if (!doing.cuddle) {
+      if (!this.wanted || asked >= 0 || !this.idle) {
+        return asked;
+      }
+      doing.cuddle = true;
+      this.turning = 0;
+      this.velocity.set(0, 0, 0);
+    } else if (asked > 0) {
+      doing.cuddle = false;
+      this.gettingUp = true;
+      return 0;
+    } else if (Math.hypot(this.stick.x, this.stick.y) > 0.2) {
+      doing.cuddle = false;
+      return asked;
+    }
+    // Round to the front of them, or all there is to see of it is their back.
+    const {round, pitch, lasts} = CUDDLE.camera;
+    this.turning += dt;
+    if (this.fingers.size > 0) {
+      this.turning = Infinity;
+    } else if (this.turning < lasts) {
+      const k = 1 - Math.exp(-2.6 * dt);
+      this.yaw += angle(doing.yaw + round - this.yaw) * k;
+      this.pitch += (pitch - this.pitch) * k;
+    }
+    return 0;
+  }
+
+  /** On their own two feet on something, and not on their way anywhere. */
+  get idle(): boolean {
+    return (
+      this.standing &&
+      this.grounded &&
+      this.doing.way === "foot" &&
+      !this.riding &&
+      !this.driven &&
+      !this.dressing &&
+      !this.errand &&
+      !this.swoop &&
+      !this.slip &&
+      !this.bare
+    );
+  }
+
   update(dt: number): void {
+    if (this.doing.cuddle && !this.idle) {
+      this.doing.cuddle = false;
+    }
     const {dressing, from} = this;
     from.copy(this.was);
     this.dressed +=
@@ -706,13 +770,15 @@ export class FlyCamera {
     ) {
       this.stopErrand();
     }
-    const drawn = this.skimming
-      ? ERRAND.skim.back
-      : this.errand?.way.length
-        ? ERRAND.back
-        : this.aloft()
-          ? CLIMB.back
-          : 1;
+    const drawn = this.doing.cuddle
+      ? CUDDLE.camera.near
+      : this.skimming
+        ? ERRAND.skim.back
+        : this.errand?.way.length
+          ? ERRAND.back
+          : this.aloft()
+            ? CLIMB.back
+            : 1;
     this.drawn +=
       (drawn - 1 - this.drawn) * (1 - Math.exp(-ERRAND.skim.ease * dt));
     const left = this.stepHalt(dt);
@@ -750,12 +816,13 @@ export class FlyCamera {
     }
     this.roll *= Math.exp(-4 * dt);
     const keys = this.held;
-    const asked =
+    const pressed =
       dressing || this.hold
         ? 0
         : this.lift +
           (keys.has("e") || keys.has(" ") ? 1 : 0) -
           (keys.has("q") ? 1 : 0);
+    const asked = this.sitDown(pressed, dt);
     const {doing, riding, gravity} = this;
     if (gravity && !dressing && !this.standing) {
       // Let go of in the air, they fall.
@@ -2063,10 +2130,15 @@ export class FlyCamera {
     const dy = -Math.sin(pitch);
     const dz = Math.cos(this.yaw) * cos;
     // They are looked at in the middle and not over the top of their head.
-    const y =
+    this.seated +=
+      ((this.doing.cuddle ? 1 : 0) - this.seated) * (1 - Math.exp(-3 * dt));
+    const y = mix(
       this.eased +
-      (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size +
-      H.up * this.high;
+        (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size +
+        H.up * this.high,
+      this.eased + (CUDDLE.camera.high - FLY.eyeHeight) * size,
+      this.seated,
+    );
     const ox = position.x + this.lag.x;
     const oz = position.z + this.lag.z;
     const at = camera.position;
@@ -3133,6 +3205,32 @@ export class FlyCamera {
       this.swoop.lifted = 1;
     }
     this.velocity.set(0, 0, 0);
+  }
+
+  /** Off to a place on the map. A horse or the kart cannot fly, so on either of
+   *  those they are put there with it, as they are for the names of places;
+   *  or if there is nowhere there for it to stand, they go without. */
+  flyOver(x: number, z: number): void {
+    if (this.dressing || this.hold) {
+      return;
+    }
+    const inner = this.within(BARRIER.short * this.size() + 0.5);
+    const at = new THREE.Vector3(
+      THREE.MathUtils.clamp(x, inner.x0, inner.x1),
+      0,
+      THREE.MathUtils.clamp(z, inner.z0, inner.z1),
+    );
+    at.y = this.surfaceAt(at.x, at.z);
+    if (this.riding || this.driven) {
+      const {x: px, z: pz} = this.position;
+      const to = [at.x, at.y, at.z] as const;
+      const spot = this.footNear([px, 0, pz], to, true);
+      if (spot) {
+        this.putAt(spot, Math.atan2(spot.x - at.x, spot.z - at.z));
+        return;
+      }
+    }
+    this.flyTo(at);
   }
 
   /** Swoop to something and come down on their feet beside it, `off` metres

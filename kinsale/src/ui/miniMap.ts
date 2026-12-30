@@ -1,4 +1,4 @@
-import {MINI_MAP} from "../config";
+import {FLY, MINI_MAP} from "../config";
 import {t} from "../core/words";
 import {
   AREA_KINDS,
@@ -12,6 +12,7 @@ import {
 // shows and hides, with a red dot for where they are. The map is drawn from
 // the same file as the town is, the first time it is asked for. The dot is on
 // a sheet of its own over it, so that only that is drawn again as they move.
+// Tapped twice, it takes them to wherever that was.
 
 /** A sheet of paper that has been folded in three. */
 const ICON = `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"
@@ -25,7 +26,8 @@ const CSS = `
   left: calc(max(12px, env(safe-area-inset-left)) + var(--home) + 62px);
   width: 52px; height: 52px; padding: 0; }
 .k-hud .k-map-button[aria-pressed="true"] { background: #fff; color: #1f5c86; }
-.k-map { position: absolute; pointer-events: none; overflow: hidden;
+.k-map { position: absolute; pointer-events: auto; touch-action: none;
+  overflow: hidden;
   top: calc(max(12px, env(safe-area-inset-top)) + 62px);
   left: max(12px, env(safe-area-inset-left)); box-sizing: content-box;
   height: min(${MINI_MAP.tall}px, ${MINI_MAP.share * 100}vh);
@@ -67,6 +69,10 @@ export class MiniMap {
   private tailY = 0;
   /** What was last drawn, so as not to draw the same again. */
   private last = "";
+  /** Where the map was last tapped, and when. */
+  private tapped: {x: number; y: number; t: number} | null = null;
+  /** Told where on the map they tapped twice, metres. */
+  onPick: (x: number, z: number) => void = () => {};
 
   constructor(
     hud: HTMLElement,
@@ -94,7 +100,13 @@ export class MiniMap {
     });
 
     const {width, height} = map.ground;
-    this.frame.className = "k-map shut";
+    this.frame.className = "k-map shut ui-interactive";
+    this.frame.addEventListener("pointerdown", e => {
+      // Or it would be to look round, or a tap on what is behind the map.
+      e.stopPropagation();
+      e.preventDefault();
+      this.tap(e);
+    });
     this.frame.style.aspectRatio = `${width - 1} / ${height - 1}`;
     for (const sheet of [this.paper, this.over]) {
       sheet.height = MINI_MAP.tall * SHARP;
@@ -102,6 +114,28 @@ export class MiniMap {
       this.frame.append(sheet);
     }
     hud.append(button, this.frame);
+  }
+
+  private tap(e: PointerEvent): void {
+    const {tapped: was} = this;
+    const twice =
+      was !== null &&
+      e.timeStamp - was.t < FLY.doubleTapMs &&
+      Math.hypot(e.clientX - was.x, e.clientY - was.y) < FLY.doubleTapPixels;
+    this.tapped = twice ? null : {x: e.clientX, y: e.clientY, t: e.timeStamp};
+    if (twice) {
+      const {
+        left,
+        top,
+        width: wide,
+        height: tall,
+      } = this.paper.getBoundingClientRect();
+      const {x0, z0, width, height, cell} = this.map.ground;
+      this.onPick(
+        x0 + ((e.clientX - left) / wide) * (width - 1) * cell,
+        z0 + ((e.clientY - top) / tall) * (height - 1) * cell,
+      );
+    }
   }
 
   /** Once a frame, open or not: the tail has to know which way they came. */

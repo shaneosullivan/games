@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {CLIMB, DIVE, DRIP, KART, PERSON, SKID} from "../config";
+import {CLIMB, CUDDLE, DIVE, DRIP, KART, PERSON, SKID} from "../config";
 import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
 import {Curtain, HEAD_SCALE, clearOf, innerSide, rootOf} from "./hang";
@@ -54,6 +54,8 @@ export interface Doing {
   /** How steep that is, radians. */
   slope: number;
   falls: boolean;
+  /** Sat down cross-legged with the cat on their lap. */
+  cuddle: boolean;
   /** What that is doing to the ground, the longer they wait. */
   tremor: Tremor;
 }
@@ -111,6 +113,8 @@ const still = (): Pose =>
 
 const spare = new THREE.Vector3();
 const target = new THREE.Vector3();
+const was = new THREE.Quaternion();
+const spareTurn = new THREE.Quaternion();
 /** They are made facing the other way from whatever they sit in. */
 const HALF_TURN = new THREE.Quaternion(0, 1, 0, 0);
 
@@ -165,6 +169,8 @@ export class Person {
   private slide = 0;
   /** How far down they have sat to slide down something, 0..1. */
   private sat = 0;
+  /** And how far to sit cross-legged. */
+  private crossed = 0;
   private stride = 0;
   private speed = 0;
   /** How far back their hair is blown, and how fast that is changing. */
@@ -454,6 +460,12 @@ export class Person {
       ((doing.skid ? 1 : 0) - this.slide) *
       (1 - Math.exp(-(doing.skid ? SKID.into : SKID.out) * dt));
     const riding = mount !== null;
+    const sits = doing.cuddle && !riding && way === "foot";
+    this.crossed = THREE.MathUtils.clamp(
+      this.crossed + (sits ? dt : -dt) / CUDDLE.sits,
+      0,
+      1,
+    );
     const kneeling = (down || doing.ready) && way !== "swim" && !riding;
     if (mount) {
       this.driving = mount.kart !== undefined;
@@ -476,6 +488,9 @@ export class Person {
       }
       if (doing.slip > 0.01) {
         this.slipping(w, doing.slip, doing.slope);
+      }
+      if (this.crossed > 0) {
+        this.cuddling(w, this.crossed);
       }
     } else if (way === "climb") {
       this.climbing(w, doing.climbed);
@@ -532,6 +547,9 @@ export class Person {
       this.yaw = this.group.rotation.y = mount.yaw;
       this.group.rotation.y += Math.PI;
     }
+    if (this.crossed > 0 && !riding) {
+      this.crossLegs();
+    }
     if (this.astride > 0) {
       // Swung up on to it, or down, over the top of its back.
       const on = THREE.MathUtils.smoothstep(this.astride, 0, 1);
@@ -548,6 +566,90 @@ export class Person {
       this.knees.forEach((knee, n) => {
         // In against its sides.
         knee.rotation.z = (n ? 1 : -1) * 0.62 * on;
+      });
+    }
+  }
+
+  /** Where the cat goes, in the world. */
+  lap(out: THREE.Vector3): THREE.Vector3 {
+    const {high, front} = CUDDLE.lap;
+    return this.group.localToWorld(out.set(0, high, front));
+  }
+
+  /** Looking down at what they have on their lap. */
+  private cuddling(w: Pose, much: number): void {
+    const to = (joint: Joint, angle: number): void => {
+      w[joint] = lerp(w[joint], angle, much);
+    };
+    to("lean", 0);
+    to("rise", 0);
+    to("twist", 0);
+    to("spine", 0.16 + 0.012 * Math.sin(this.time * 1.9));
+    to("headX", 0.34 + 0.05 * Math.sin(this.time * 0.7));
+    to("headY", 0.22 + 0.12 * Math.sin(this.time * 0.45));
+    to("thighL", -1.3);
+    to("thighR", -1.3);
+    to("legsZ", 0.8);
+    to("kneeL", 1.8);
+    to("kneeR", 1.8);
+    to("footL", 0.5);
+    to("footR", 0.5);
+  }
+
+  /** Each ankle over in front of the other leg, one arm round the cat, and the
+   *  other hand going along its back from its head to its tail. */
+  private crossLegs(): void {
+    const {group, arms, elbows, thighs, knees} = this;
+    const much = THREE.MathUtils.smoothstep(this.crossed, 0, 1);
+    group.updateMatrixWorld(true);
+    /** As far that way as they are down. */
+    const put = (
+      root: THREE.Group,
+      joint: THREE.Group,
+      limb: Parameters<typeof reach>[3],
+    ): void => {
+      was.copy(root.quaternion);
+      const bent = joint.rotation.x;
+      reach(root, joint, target, limb);
+      root.quaternion.slerpQuaternions(
+        was,
+        spareTurn.copy(root.quaternion),
+        much,
+      );
+      joint.rotation.x = lerp(bent, joint.rotation.x, much);
+    };
+    const [across, up, front] = CUDDLE.ankle;
+    // Down the length of it slowly, and back to its head up off its fur.
+    const round = (this.time * CUDDLE.strokes) % 1;
+    const down = Math.min(1, round / 0.68);
+    const back = Math.max(0, (round - 0.68) / 0.32);
+    const ease = THREE.MathUtils.smoothstep;
+    const along = ease(down, 0, 1) - ease(back, 0, 1);
+    const lift = 0.07 * Math.sin(Math.PI * back);
+    for (const n of [0, 1]) {
+      const side = n ? -1 : 1;
+      target.set(-side * across, up, front - 0.045 * n);
+      group.localToWorld(target);
+      put(thighs[n], knees[n], {
+        upper: BONES.thigh,
+        lower: BONES.shin,
+        knee: true,
+        pole: [side, 0.12, 0.35],
+      });
+      this.lap(target);
+      // The cat is as big as it is, however tall they are.
+      if (n) {
+        spare.set(lerp(0.17, -0.2, along), 0.245 + lift, 0);
+      } else {
+        spare.set(0.2, 0.13, 0.17);
+      }
+      spare.applyQuaternion(group.quaternion);
+      target.add(spare);
+      put(arms[n], elbows[n], {
+        upper: BONES.upperArm,
+        lower: 0.24,
+        knee: false,
+        pole: [side * 0.9, -0.6, -0.5],
       });
     }
   }
@@ -1095,7 +1197,7 @@ export class Person {
       BONES.thigh * Math.cos(thigh) +
       BONES.shin * Math.cos(thigh + knee) +
       BONES.foot;
-    const high = standing
+    const stands = standing
       ? lerp(
           Math.max(
             leg(p.thighL + p.lean, p.kneeL),
@@ -1106,6 +1208,8 @@ export class Person {
           this.sat,
         )
       : BONES.hip;
+    const down = THREE.MathUtils.smoothstep(this.crossed, 0, 1);
+    const high = lerp(stands, CUDDLE.seat, standing ? down : 0);
     // Leaning turns them about their middle, which would swing their hips
     // back and up; a runner's stay over their feet.
     const below = MIDDLE - high;

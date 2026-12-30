@@ -395,6 +395,7 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   that has room and a view (`LUCKY`, `FlyCamera.lucky()`), on whatever they ride.
 - **The map in the corner** (`MINI_MAP`, `ui/miniMap.ts`) is drawn from the map
   file the first time it is opened, and never again: only the dot is.
+  Tapped twice it flies them there; a horse or the kart is put there with them.
 - **Boats are solid**, and can be stood on: `solidify` in `world/boats.ts`.
 - **Hair that hangs is kept out of their back** by `person/hang.ts`, which goes
   by the rings of the torso in `person/body.ts`: change one, change the other.
@@ -524,9 +525,13 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
 - **Sat on and going nowhere it fidgets** (`HORSES.fidgets`): `horses/fidgets.ts`
   picks whether it swishes its tail, stamps, neighs or rears, and `horse.ts`
   does it on top of standing still.
-- **The stable cat** (`CAT`, `horses/cat.ts`) sleeps on its own hay beside the
+- **Biscuit, the stable cat** (`CAT`, `horses/cat.ts`), sleeps on its own hay beside the
   barn, and gets up now and then to walk about the yard. It is built in code,
   each part with a coat of single hairs, and is off a photograph of a real one.
+- **Stand still in the yard and Biscuit comes over** (`CUDDLE`), by way of
+  `flyCamera.wayTo`, and rubs round their legs. Down is then to sit cross-legged
+  with the cat on their lap, until up or the stick. `flyCamera.sitDown` keeps
+  those presses from the kneeling and jumping they are for otherwise.
 - **Got down from away from home it gallops back** (`HORSES.homeward`), by the way
   `core/route.ts` finds. Once nobody can see it, it is there.
 - **The stables are gone into**, so their walls are thin solids and are kept out

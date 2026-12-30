@@ -1971,8 +1971,45 @@ export const HORSES = {
  *  many times running it asks to be laid out again: see core/turned.ts. */
 export const FIT = {every: 500, nudges: 6};
 
+/** Somebody who stands still beside the stables has the cat come to them; and
+ *  if they sit down, it gets up on their lap. */
+export const CUDDLE = {
+  /** Seconds of standing still, and how near to its bed that is to be. */
+  after: 5,
+  within: 24,
+  /** How fast it comes, metres a second; how far from them it goes round their
+   *  legs, how much nearer and further it weaves, and how fast. */
+  comes: 1.5,
+  round: 0.33,
+  weaves: 0.04,
+  rubs: 0.42,
+  /** Milliseconds of each picture for finding its way to them, and how long it
+   *  leaves it if there is none. */
+  slice: 2,
+  again: 6,
+  /** Seconds to climb up or down, and how high it jumps to. */
+  climbs: 0.9,
+  jumps: 0.22,
+  /** How high somebody's hips are when they sit cross-legged, where the lap is
+   *  from their feet, up and in front, and where each ankle goes: across,
+   *  up and in front. All for somebody of the size they were made. */
+  seat: 0.12,
+  lap: {high: 0.135, front: 0.235},
+  ankle: [0.1, 0.075, 0.25] as const,
+  /** Seconds to sit down; and how often they stroke it. */
+  sits: 0.55,
+  strokes: 0.42,
+  /** Where the camera goes to see it: how far round from behind them and how
+   *  far down it looks, radians, how much nearer it is, for how many seconds
+   *  it is on its way, and how far over their feet it looks. */
+  camera: {round: 2.55, pitch: -0.32, near: 0.55, lasts: 2.5, high: 0.42},
+};
+
 /** The ginger cat at the stables: horses/cat.ts. */
 export const CAT = {
+  name: "Biscuit",
+  /** How far over its feet its name is, metres. */
+  tag: 0.72,
   /** Next to a real one: a bit bigger, or nobody would find it. */
   size: 1.3,
   ginger: 0xd98a3d,

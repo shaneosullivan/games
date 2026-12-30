@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {CAT} from "../config";
+import {CAT, CUDDLE} from "../config";
 import {dress} from "../render/lit";
 import {catShape} from "./catShape";
 import {shadowPicture} from "./herd";
@@ -30,7 +30,24 @@ interface Pose {
   sweep: number;
 }
 
-const POSES: Record<"walk" | "sit" | "sleep", Pose> = {
+/** Whoever it might come to. */
+export interface Guest {
+  feet: THREE.Vector3;
+  yaw: number;
+  /** Standing still; and sat down for it, with their lap just there. */
+  still: boolean;
+  sat: boolean;
+  lap: THREE.Vector3;
+}
+
+type Way = Generator<
+  void,
+  ReadonlyArray<{readonly x: number; readonly z: number}> | null
+>;
+
+type Does = "walk" | "sit" | "sleep" | "rub" | "lap";
+
+const POSES: Record<Does, Pose> = {
   walk: {
     ...{roll: 0, pitch: 0, high: 0.222, nod: 0, look: 0},
     ...{front: 0.05, knee: 0, hind: -0.2, hock: 0.35, apart: 0},
@@ -46,6 +63,18 @@ const POSES: Record<"walk" | "sit" | "sleep", Pose> = {
     ...{front: -0.75, knee: 0.55, hind: 0.42, hock: 0.12, apart: 0.34},
     ...{tail: 0.15, curl: 0.06, sweep: 0.12},
   },
+  // Leaning on them, with its tail straight up.
+  rub: {
+    ...{roll: 0.24, pitch: 0, high: 0.215, nod: 0.12, look: -0.5},
+    ...{front: 0.05, knee: 0, hind: -0.2, hock: 0.35, apart: 0},
+    ...{tail: 1.25, curl: -0.04, sweep: -0.12},
+  },
+  // All its feet tucked in under it.
+  lap: {
+    ...{roll: 0, pitch: 0, high: 0.088, nod: 0.12, look: 0.35},
+    ...{front: -1.45, knee: 0.1, hind: -1.35, hock: 2.5, apart: 0},
+    ...{tail: 0.05, curl: 0.02, sweep: 0.42},
+  },
 };
 
 const turnTo = (from: number, to: number): number =>
@@ -55,6 +84,9 @@ export class Cat {
   readonly mesh = new THREE.Group();
   /** Told when it miaows. */
   onMiaow: () => void = () => {};
+  /** Where its name goes, while somebody is beside it; asleep or not. */
+  tag: THREE.Vector3 | null = null;
+  private readonly over = new THREE.Vector3();
   private readonly trunk = new THREE.Group();
   private readonly head = new THREE.Group();
   private readonly shadow: THREE.Mesh;
@@ -68,8 +100,8 @@ export class Cat {
   }> = [];
   private readonly tail: Array<THREE.Group> = [];
   private readonly pose: Pose = {...POSES.sleep};
-  private doing: "walk" | "sit" | "sleep" = "sleep";
-  private readonly at = new THREE.Vector3(CAT.bed.at[0], 0, CAT.bed.at[1]);
+  private doing: Does = "sleep";
+  private readonly at = new THREE.Vector3(CAT.bed.at[0], 1000, CAT.bed.at[1]);
   private yaw: number = CAT.bed.yaw;
   private to: readonly [number, number] | null = null;
   private wait: number = CAT.sleeps[0];
@@ -79,7 +111,28 @@ export class Cat {
   private time = 0;
   private quiet = 0;
 
-  constructor(private readonly floor: (x: number, z: number) => number) {
+  /** What it is about with whoever is there; how long they have stood still;
+   *  its way to them; how far round them it is; and how far up or down it has
+   *  climbed, and from where. */
+  private about: "come" | "rub" | "lap" | "down" | null = null;
+  private stood = 0;
+  private search: Way | null = null;
+  private path: Array<{readonly x: number; readonly z: number}> = [];
+  private round = 0;
+  private climbed = 0;
+  private readonly from = new THREE.Vector3();
+  /** How loudly it is purring, from 0 to 1. */
+  purrs = 0;
+
+  /** It is at their legs, and would get up on their lap. */
+  get rubs(): boolean {
+    return this.about === "rub";
+  }
+
+  constructor(
+    private readonly floor: (x: number, z: number, y: number) => number,
+    private readonly way: (from: THREE.Vector3, x: number, z: number) => Way,
+  ) {
     const fur = dress(
       new THREE.MeshStandardMaterial({
         vertexColors: true,
@@ -134,25 +187,161 @@ export class Cat {
   private ground(): number {
     const {at, wide, high} = CAT.bed;
     const far = Math.hypot(this.at.x - at[0], this.at.z - at[1]) / wide;
-    return this.floor(this.at.x, this.at.z) + high * Math.max(0, 1 - far ** 2);
+    return (
+      this.floor(this.at.x, this.at.z, this.at.y) +
+      high * Math.max(0, 1 - far ** 2)
+    );
   }
 
-  update(person: THREE.Vector3, dt: number): void {
+  /** Whether it has somebody to see to, and how fast it went for them. */
+  private tend(guest: Guest, far: number, dt: number): number | null {
+    const C = CUDDLE;
+    const {at, from} = this;
+    const {feet} = guest;
+    if (guest.sat && this.about !== "lap") {
+      this.about = "lap";
+      this.climbed = 0;
+      from.copy(at);
+    } else if (!guest.sat && this.about === "lap") {
+      this.about = "down";
+      this.climbed = 0;
+      from.copy(at);
+    }
+    if (this.about === "lap" || this.about === "down") {
+      const up = this.about === "lap";
+      this.climbed = Math.min(1, this.climbed + dt / C.climbs);
+      const k = THREE.MathUtils.smoothstep(this.climbed, 0, 1);
+      // Its head to their left; and down again, it is off in front of them.
+      const across = guest.yaw + Math.PI * 1.5;
+      if (up) {
+        at.lerpVectors(from, guest.lap, k);
+      } else {
+        const x = from.x - Math.sin(guest.yaw) * 0.45;
+        const z = from.z - Math.cos(guest.yaw) * 0.45;
+        at.set(x, this.floor(x, z, feet.y), z).lerpVectors(from, at.clone(), k);
+      }
+      at.y += C.jumps * Math.sin(Math.PI * k);
+      this.yaw += turnTo(this.yaw, across) * (1 - Math.exp(-7 * dt));
+      this.doing = up && k > 0.5 ? "lap" : "walk";
+      if (!up && this.climbed === 1) {
+        this.leave();
+      }
+      return 0;
+    }
+    const near =
+      Math.hypot(feet.x - CAT.bed.at[0], feet.z - CAT.bed.at[1]) < C.within;
+    this.stood =
+      guest.still && near ? this.stood + dt : Math.min(this.stood, 0);
+    if (this.stood <= 0 && this.about) {
+      this.leave();
+    }
+    if (this.stood > C.after && !this.about) {
+      this.about = "come";
+      this.to = null;
+      this.path = [];
+      this.search = far > 1.2 ? this.way(at, feet.x, feet.z) : null;
+    }
+    if (this.about === "come") {
+      return this.come(feet, far, dt);
+    }
+    if (this.about === "rub") {
+      // Round and round, in close and then out a bit.
+      this.round += (C.rubs / C.round) * dt;
+      const a = this.round;
+      const r = C.round + C.weaves * Math.sin(a * 2.3);
+      const ease = 1 - Math.exp(-5 * dt);
+      at.x += (feet.x + Math.cos(a) * r - at.x) * ease;
+      at.z += (feet.z + Math.sin(a) * r - at.z) * ease;
+      this.yaw += turnTo(this.yaw, -a) * ease;
+      this.doing = "rub";
+      return C.rubs;
+    }
+    return null;
+  }
+
+  /** On its way to them, round whatever is between. */
+  private come(feet: THREE.Vector3, far: number, dt: number): number {
+    const C = CUDDLE;
+    const {at} = this;
+    if (this.search) {
+      const until = performance.now() + C.slice;
+      let step = this.search.next();
+      while (!step.done && performance.now() < until) {
+        step = this.search.next();
+      }
+      if (!step.done) {
+        return 0;
+      }
+      this.search = null;
+      if (!step.value) {
+        this.leave();
+        this.stood = -C.again;
+        return 0;
+      }
+      this.path = step.value.slice(1);
+    }
+    if (far < C.round + 0.12) {
+      this.about = "rub";
+      this.round = Math.atan2(at.z - feet.z, at.x - feet.x);
+      return 0;
+    }
+    if (far < 1) {
+      this.path = [];
+    }
+    const next = this.path[0] ?? feet;
+    const dx = next.x - at.x;
+    const dz = next.z - at.z;
+    const off = Math.hypot(dx, dz) || 1;
+    if (off < 0.25 && this.path.length > 0) {
+      this.path.shift();
+    }
+    const turn = turnTo(this.yaw, Math.atan2(dx, dz));
+    this.yaw += turn * (1 - Math.exp(-7 * dt));
+    const speed = C.comes * Math.max(0, Math.cos(turn));
+    const by = Math.min(off, speed * dt) / off;
+    at.x += dx * by;
+    at.z += dz * by;
+    this.doing = "walk";
+    return speed;
+  }
+
+  /** Sits where it is, and is its own cat again. */
+  private leave(): void {
+    this.about = this.search = this.to = null;
+    this.stood = Math.min(this.stood, 0);
+    this.doing = "sit";
+    this.left = 0;
+    this.wait = CAT.sits[0];
+  }
+
+  update(guest: Guest, dt: number): void {
+    const person = guest.feet;
     const far = Math.hypot(person.x - this.at.x, person.z - this.at.z);
     this.mesh.visible = far < CAT.seenFrom;
+    this.tag = null;
     if (!this.mesh.visible) {
+      this.purrs = 0;
       return;
     }
     this.time += dt;
     this.quiet -= dt;
     this.wait -= dt;
-    const met = far < CAT.meets && this.doing !== "sleep";
+    const tended = this.tend(guest, far, dt);
+    const busy = tended !== null;
+    const loud = this.about === "lap" ? 1 : this.about === "rub" ? 0.5 : 0;
+    this.purrs += (loud - this.purrs) * (1 - Math.exp(-2 * dt));
+    if (this.purrs < 0.01 && loud === 0) {
+      this.purrs = 0;
+    }
+    const met = !busy && far < CAT.meets && this.doing !== "sleep";
     if (met && this.quiet < 0) {
       this.quiet = CAT.miaows;
       this.onMiaow();
     }
-    let speed = 0;
-    if (this.to) {
+    let speed = tended ?? 0;
+    if (busy) {
+      // It has better things to do.
+    } else if (this.to) {
       const dx = this.to[0] - this.at.x;
       const dz = this.to[1] - this.at.z;
       const off = Math.hypot(dx, dz);
@@ -174,8 +363,22 @@ export class Cat {
       this.setOff();
     }
     this.stride += (speed / CAT.stride) * Math.PI * 2 * dt;
-    this.at.y = this.ground();
+    // In the air on the way up, and on a lap, that is where it is.
+    const held = this.about === "lap" || this.about === "down";
+    if (!held) {
+      this.at.y = this.ground();
+    }
+    this.shadow.visible = !held;
     this.mesh.position.copy(this.at);
+    // Not for somebody going by high over it.
+    if (
+      !held &&
+      far < CAT.meets &&
+      Math.abs(person.y - this.at.y) < CAT.meets
+    ) {
+      this.tag = this.over.copy(this.at);
+      this.tag.y += CAT.tag;
+    }
     if (this.doing === "sleep") {
       this.yaw += turnTo(this.yaw, CAT.bed.yaw) * (1 - Math.exp(-3 * dt));
     }
@@ -214,7 +417,15 @@ export class Cat {
   ): void {
     const {pose, time} = this;
     const want = {...POSES[this.doing]};
-    const asleep = this.doing === "sleep";
+    const asleep = this.doing === "sleep" || this.doing === "lap";
+    if (this.doing === "rub") {
+      // Its cheek, and then its side.
+      want.nod += 0.16 * Math.sin(time * 2.1);
+      want.roll += 0.06 * Math.sin(time * 1.3);
+    } else if (this.doing === "lap") {
+      want.nod += 0.09 * Math.sin(time * 1.1);
+      want.look += 0.15 * Math.sin(time * 0.6);
+    }
     if (met) {
       const way = Math.atan2(person.x - this.at.x, person.z - this.at.z);
       want.look = THREE.MathUtils.clamp(turnTo(this.yaw, way), -1.2, 1.2);

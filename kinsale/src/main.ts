@@ -5,6 +5,7 @@ import {type Arrival, arrive} from "./arrival/arrival";
 import townUrl from "./assets/kinsale-town.bin";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
+import {t} from "./core/words";
 import {layOutAgain, outOfDate} from "./core/turned";
 import {Cat} from "./horses/cat";
 import {Herd} from "./horses/herd";
@@ -27,6 +28,7 @@ import {
   UNSEEN,
   VIEW,
   PEEPHOLE,
+  CAT,
   FIT,
 } from "./config";
 import {noBubble} from "./core/noBubble";
@@ -75,6 +77,7 @@ import {buildKarting} from "./ui/karting";
 import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
 import {Kart} from "./kart/kart";
+import {NameTag} from "./ui/nameTag";
 import {buildRiding} from "./ui/riding";
 import {buildSpeed} from "./ui/speed";
 import {buildOutfits} from "./ui/outfits";
@@ -683,6 +686,7 @@ async function build(
   const spray = new Spray(drops, out => person.wetPart(out));
   const beacon = new Beacon();
   const miniMap = new MiniMap(hud, map);
+  miniMap.onPick = (x, z) => flyer.flyOver(x, z);
   const burst = new Burst(cloudOver, drops);
   const gulls = new Gulls((x, z) => {
     const ground = heightAt(map.ground, x, z);
@@ -730,9 +734,19 @@ async function build(
     way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
   });
   scene.add(herd.group);
-  const cat = new Cat((x, z) => under(x, z, 1000));
+  const cat = new Cat(under, (from, x, z) =>
+    flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
+  );
+  const guest = {
+    feet: flyer.doing.feet,
+    yaw: 0,
+    still: false,
+    sat: false,
+    lap: new THREE.Vector3(),
+  };
   cat.onMiaow = () => sound.miaow();
   scene.add(cat.mesh);
+  const catName = new NameTag(app);
   herd.onNeigh = size => sound.neigh(size);
   herd.onHoof = (at, speed, loud) => {
     const hard = Math.min(1, 0.35 + speed * 0.05) * loud;
@@ -1179,12 +1193,25 @@ async function build(
   const draw = (dt: number): void => {
     flyer.update(dt);
     herd.update(flyer, camera.position, dt);
-    cat.update(flyer.doing.feet, dt);
+    const {doing} = flyer;
+    guest.yaw = doing.yaw;
+    guest.sat = doing.cuddle;
+    guest.still =
+      flyer.idle && !doing.ready && doing.velocity.lengthSq() < 0.05;
+    person.lap(guest.lap);
+    cat.update(guest, dt);
+    flyer.wanted = cat.rubs;
+    sound.purr(cat.purrs);
     kart.update(flyer, camera.position, dt);
     karting.update(camera.position, dt);
     contests.tick(karting);
     offerContests();
     swing(dt);
+    catName.show(
+      cat.rubs ? `▼ ${t(`Cuddle ${CAT.name}`)}` : t(CAT.name),
+      flyer.dressing ? null : cat.tag,
+      camera,
+    );
     riding.show(
       flyer.dressing
         ? null
@@ -1284,7 +1311,6 @@ async function build(
     if (!sun.lights.some(l => l.shadow.needsUpdate)) {
       unseen.hide(camera, above, [solidParts, greenery.planted.children]);
     }
-    const {doing} = flyer;
     const hole = flyer.driven
       ? PEEPHOLE.kart
       : flyer.riding

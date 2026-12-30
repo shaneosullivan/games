@@ -17,6 +17,8 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "The Bridge": "다리",
   "The Stables": "마구간",
   Ride: "말 타기",
+  Biscuit: "비스킷",
+  "Cuddle Biscuit": "비스킷 안아 주기",
   "Ride Peanutella": "피넛텔라 타기",
   "Ride Tyrion": "티리온 타기",
   "Ride Naria": "나리아 타기",
