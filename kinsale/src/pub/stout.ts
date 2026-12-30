@@ -180,11 +180,20 @@ export class Slosh {
 
 export interface Mark {
   id: keyof typeof PUB.marks;
+  /** Less than nothing, if a lot was spilt. */
   got: number;
   out: number;
   /** What went wrong and the reason that it matters, if anything did. */
   why: string | null;
 }
+/** How it is written, and how much of its bar is filled in. Marks taken away
+ *  fill it up again, in red. */
+export function shown({got, out}: Mark): {words: string; part: number} {
+  return got < 0
+    ? {words: `−${-got}`, part: Math.min(1, got / PUB.marks.spill.worst)}
+    : {words: `${got}/${out}`, part: got / out};
+}
+
 export interface Score {
   marks: ReadonlyArray<Mark>;
   /** Out of ten, to one place. */
@@ -241,7 +250,8 @@ const WHY = {
   thin: "Hardly any gas came out of the stout, so there is not enough to make a head.",
   uneven:
     "Air folded in makes big bubbles among the small ones. Gas leaks from the small into the big, so the head turns lumpy.",
-  spilt: "Some of it went over the side.",
+  spilt:
+    "Some of it was spilt. That is good stout wasted, and it costs you a lot of marks.",
 } as const;
 
 export class Stout {
@@ -395,7 +405,10 @@ export class Stout {
       full: band(this.full, M.full.band),
       head: band(headMetres, M.head.band),
       even: 1 - smooth(this.coarse, ...M.even.coarse),
-      spill: clamp(1 - Math.max(0, this.spilt - 0.01) / M.spill.most),
+      spill:
+        1 -
+        clamp((this.spilt - M.spill.drip) / M.spill.most) *
+          (1 - M.spill.worst / M.spill.out),
     };
     const why: Record<Mark["id"], string> = {
       tilt: tilt < 45 ? WHY.upright : WHY.flat,
@@ -412,7 +425,7 @@ export class Stout {
       out: M[id].out,
       why: got[id] < 0.8 ? why[id] : null,
     }));
-    const total = marks.reduce((sum, m) => sum + m.got, 0) / 10;
+    const total = Math.max(0, marks.reduce((sum, m) => sum + m.got, 0) / 10);
     return {marks, total};
   }
 }

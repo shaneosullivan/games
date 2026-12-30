@@ -276,5 +276,6 @@ export const KOREAN: Readonly<Record<string, string>> = {
     "기체가 거의 나오지 않아 거품이 모자라요.",
   "Air folded in makes big bubbles among the small ones. Gas leaks from the small into the big, so the head turns lumpy.":
     "섞인 공기가 작은 기포 사이에 큰 기포를 만들어요. 기체가 작은 기포에서 큰 기포로 옮겨 가 거품이 울퉁불퉁해져요.",
-  "Some of it went over the side.": "조금 흘렸어요.",
+  "Some of it was spilt. That is good stout wasted, and it costs you a lot of marks.":
+    "흘렸어요. 아까운 맥주를 버린 셈이라 점수가 많이 깎여요.",
 };

@@ -592,7 +592,8 @@ the town is neither drawn nor moved on. All the numbers are `PUB` in
   the bubbles rise in the middle and the stout they push up comes down the
   sides, and takes the small ones there with it. That takes about two minutes
   in a pub, and never more than `PUB.stout.longest` here.
-- **The marks** are `PUB.marks`, and each that is lost says why.
+- **The marks** are `PUB.marks`, and each that is lost says why. Spilling some
+  takes marks off the rest as well: a fifth of a glass gone is half of them.
 - **It swings** when the glass is moved (`Slosh`), and goes over the lip if that
   is quick and it is nearly full. A head on it stills it.
 - **The arms** are `models/barman.py`, and the hands are `models/hand.py`: bones

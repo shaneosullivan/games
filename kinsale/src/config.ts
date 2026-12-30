@@ -13530,7 +13530,10 @@ export const PUB = {
     head: {out: 15, band: [0.003, 0.009, 0.021, 0.042]},
     /** How much of the head may be big bubbles: all the marks, and none. */
     even: {out: 10, coarse: [0.1, 0.55]},
-    spill: {out: 10, most: 0.35},
+    /** Marks are taken away for this one, off the rest as well: from all ten of
+     *  them down to `worst`, once this much of a glass is gone. A drip is let
+     *  off. */
+    spill: {out: 10, drip: 0.01, most: 0.2, worst: -50},
   },
   spill: {
     drops: 320,
