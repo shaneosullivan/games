@@ -2164,6 +2164,9 @@ export const BENCH = {
    *  they sit. */
   reach: 1.25,
   behind: 0.3,
+  /** Or this far, for a chair at a table: the front of it is under that, and
+   *  whoever comes to it comes from behind. */
+  tucked: 1,
   high: [-0.6, 0.9] as const,
   elbow: 0.3,
   /** Seconds to sit down or get up, and how high they are lifted on the way. */
@@ -8476,8 +8479,16 @@ export const ROBIN_RISE = {
     tall: 2.4,
     leaves: 130,
     /** The round table at the west end of it, across from the swing: how far in
-     *  from that end, how wide and how high, metres. */
-    table: {in: 1.4, r: 0.66, high: 0.74, wood: 0x9a6f45},
+     *  from that end, how wide and how high, metres; and how many chairs there
+     *  are about it, and how far from the middle of it they stand. */
+    table: {
+      in: 1.4,
+      r: 0.66,
+      high: 0.74,
+      wood: 0x9a6f45,
+      chairs: 4,
+      out: 0.92,
+    },
   },
   chimneys: [
     [4.7, 0.6, 5.4],

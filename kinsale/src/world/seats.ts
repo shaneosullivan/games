@@ -12,6 +12,8 @@ export interface Seat {
   /** Which way somebody on it looks, as the camera's yaw is measured. */
   yaw: number;
   long: number;
+  /** Set for a chair at a table, which is come to from behind. */
+  tucked?: boolean;
   /** Set for one that swings: where it hangs from, how it is turned about that
    *  just now, and how far forwards that is, radians. */
   hung?: {from: THREE.Vector3; turned: THREE.Quaternion; angle: number};
@@ -52,7 +54,7 @@ class Seats {
       const [low, high] = BENCH.high;
       if (
         far < least &&
-        out > -BENCH.behind &&
+        out > -(s.tucked ? BENCH.tucked : BENCH.behind) &&
         s.y - feet > low &&
         s.y - feet < high
       ) {
