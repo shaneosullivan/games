@@ -13417,7 +13417,9 @@ export const SAMS = {
  *  the wall at +z, the bar across the back of it facing that, and metres for
  *  everything. */
 export const PUB = {
-  wide: 8.6,
+  /** The walls at either end. The left one is two metres past the window. */
+  left: -5.55,
+  right: 4.3,
   deep: 6.8,
   high: 2.5,
   /** Where the counter is: its two sides, its ends, how high it is; how far
@@ -13579,8 +13581,34 @@ export const PUB = {
   drink: {
     /** Glasses a second, at the most, and seconds from one swallow to the
      *  next. */
-    gulp: 0.2,
+    gulp: 0.17,
     swallow: 0.52,
+    /** Seconds the screen has to have been upright before it is believed. */
+    stood: 0.35,
+    /** Seconds at the start when nothing is drunk, while the glass is lifted.
+     *  However the device is held at the end of them counts as upright. */
+    ready: 1.1,
+    /** How far it can be leant before any comes out, radians. A screen on its
+     *  side is a wide glass, and one filled to the brim would spill at a
+     *  wobble: so it is filled less, but never to less than `least`. */
+    steady: 0.2,
+    least: 0.8,
+    /** Leant this far it starts to run out altogether, and this far it has.
+     *  Any further and an iPad turns the picture round. */
+    runs: [0.5, 0.95] as const,
+    /** Tipped towards them: how far before any comes out, and how fast after
+     *  that. It is all gone about 40 degrees later. */
+    nod: 0.3,
+    nods: 1.2,
+    /** Somebody lying back has the screen tipped away from them to begin with.
+     *  No more than this much of that is let count, either way. */
+    back: [-0.35, 0.2] as const,
+    /** How far a finger dragged right across the screen tips it, and how soon it
+     *  stands up again when they let go. */
+    drag: 2.4,
+    rights: 3.5,
+    /** Seconds of nothing being drunk before they are told how. */
+    waits: 2.5,
     /** How it swings after the glass, and how fast that dies down. */
     swing: 10,
     calms: 2.6,
