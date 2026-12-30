@@ -8102,6 +8102,32 @@ export const MULTOSE = {
   },
 };
 
+/** The seat for four that hangs from the pergola at Robin Rise: see
+ *  world/gardenSwing.ts. */
+export const GARDEN_SWING = {
+  /** Its length, 60 cm to each of them; how high the seat is; how far in it
+   *  hangs from the east end, which leaves room for it to swing back; and how
+   *  far over the height of the posts the ropes are tied. */
+  long: 2.4,
+  high: 0.48,
+  in: 1.15,
+  over: 0.12,
+  /** How far it goes each way with somebody on it, radians: about 40 cm. */
+  sways: 0.2,
+  /** How quickly it gets up to that; how fast it sets off, radians a second;
+   *  and how quickly it comes to rest once they are off it. */
+  push: 0.5,
+  start: 0.16,
+  drag: 0.45,
+  /** Gravity over the length of the ropes, 9.8 / 2: about 2.8 seconds there and
+   *  back. */
+  pull: 4.9,
+  /** How much their knees go with it. */
+  legs: 2,
+  wood: 0xa9794a,
+  rope: 0xd8c9a4,
+};
+
 /** Robin Rise: see world/robinRise.ts. Off its owners' photographs, and the
  *  satellite picture for where things stand. In the house's own metres `u`
  *  is west of its middle and `d` south of it. */
@@ -8132,6 +8158,9 @@ export const ROBIN_RISE = {
     at: [-310, -2545.6, -304.4, -2541.9] as const,
     tall: 2.4,
     leaves: 130,
+    /** The round table at the west end of it, across from the swing: how far in
+     *  from that end, how wide and how high, metres. */
+    table: {in: 1.4, r: 0.66, high: 0.74, wood: 0x9a6f45},
   },
   chimneys: [
     [4.7, 0.6, 5.4],
@@ -9995,6 +10024,18 @@ export const SHADOW = {
 
 /** The person you are, in front of the camera: src/person. Metres, seconds and
  *  radians. */
+/** Stood on the grain in the hopper they go slowly down into it: how deep,
+ *  metres, which is up to their chest and never their face; metres a second;
+ *  and how deep they are while they wade, how quickly they come up to that, and
+ *  how much slower they are for being right in it. */
+export const GRAIN = {
+  deep: 0.85,
+  sinks: 0.09,
+  wades: 0.2,
+  rises: 0.5,
+  slows: 0.65,
+};
+
 /** With gravity, which is a choice in the settings: nobody flies, and they
  *  climb instead. See core/climber.ts. */
 export const CLIMB = {
@@ -10036,8 +10077,15 @@ export const CLIMB = {
    *  this far in over the edge of it at the most. */
   deck: 4.2,
   inward: 1.3,
-  /** As deep as this, something is only a ledge on the way up, metres. */
+  /** As deep as this, something is only a ledge on the way up, metres; and no
+   *  further out than this over their heads they can get round the edge of
+   *  what juts out, like the rim of the grain hopper. */
   ledge: 1.7,
+  round: 1.6,
+  /** A ladder: how far to the side of it they can be, metres, how near in
+   *  front, and how straight at it they have to go; how far off the rungs
+   *  their middle is; and how fast they go up it, metres a second. */
+  ladder: {aside: 0.7, reach: 0.8, square: 0.6, off: 0.3, up: 2.6},
   /** The camera is this many times as far back from a tree or a post. */
   back: 1.6,
   /** And there are no leaves between it and this far beyond them, metres. */

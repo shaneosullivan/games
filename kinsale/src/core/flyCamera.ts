@@ -11,6 +11,7 @@ import {
   ERRAND,
   FLY,
   FOLLOW,
+  GRAIN,
   HALT,
   HOP,
   HORSES,
@@ -37,7 +38,7 @@ import {chimneys} from "../world/chimneys";
 import {bars} from "../world/bars";
 import {InTheWay, lowWalls} from "../world/lowWalls";
 import {seats} from "../world/seats";
-import {slides} from "../world/slides";
+import {slides, soft} from "../world/slides";
 import {bushes, stems} from "../world/stems";
 import {Climber} from "./climber";
 import {afloat, findRoute, longRoute} from "./route";
@@ -291,6 +292,8 @@ export class FlyCamera {
    *  enough; how far over them the camera has come for it, 0 to 1; and
    *  seconds since they hit the water, if they did. */
   private sinking = 0;
+  /** How far down in the grain they are, metres: see GRAIN. */
+  sunk = 0;
   /** The cat is at their legs, so down is to sit with it; seconds that the
    *  camera has been going round to see; and up is still held from getting up. */
   wanted = false;
@@ -1052,7 +1055,7 @@ export class FlyCamera {
     doing.surge +=
       ((riding && doing.way === "swim" ? doing.pace : 0) - doing.surge) *
       (1 - Math.exp(-HORSES.surge.ease * dt));
-    const speed = !this.standing
+    const free = !this.standing
       ? Math.max(this.speed(), SKIM.speed * doing.skim)
       : riding
         ? THREE.MathUtils.lerp(slowest, HORSES.fastest, doing.pace)
@@ -1063,6 +1066,7 @@ export class FlyCamera {
               THREE.MathUtils.lerp(PERSON.sprint, PERSON.fastest, doing.pace),
               doing.sprint,
             );
+    const speed = free * (1 - (GRAIN.slows * this.sunk) / GRAIN.deep);
     this.perched &&= Math.hypot(this.stick.x, this.stick.y) > 0.15;
     const still = dressing || stuck || this.perched;
     // The stick's y is positive downward: pulling it back is backwards.
@@ -1367,6 +1371,9 @@ export class FlyCamera {
     }
     const dx = wx / push;
     const dz = wz / push;
+    if (this.climber.grabLadder(position, dx, dz)) {
+      return true;
+    }
     const far = CLIMB.reach + 0.2;
     if (
       bars.between(
@@ -1648,6 +1655,24 @@ export class FlyCamera {
     this.swung += this.swinging * dt;
   }
 
+  /** Slowly down into soft grain while they stand on it, and up again as they
+   *  wade. Only what is drawn goes down: their feet are still on top of it. */
+  private sink(along: number, climbing: boolean, dt: number): void {
+    const {x, y, z} = this.position;
+    const on =
+      this.grounded &&
+      !climbing &&
+      !this.riding &&
+      !this.driven &&
+      soft.under(x, y - FLY.eyeHeight, z);
+    const to = !on ? 0 : along > 0.5 ? GRAIN.wades : GRAIN.deep;
+    this.sunk =
+      this.sunk < to
+        ? Math.min(to, this.sunk + GRAIN.sinks * dt)
+        : // Out of it altogether, there is nothing to hold them down.
+          Math.max(to, this.sunk - GRAIN.rises * (on ? 1 : 4) * dt);
+  }
+
   /** Stand them on whatever is under them, or let them fall to it, and put
    *  the camera behind them. */
   private place(dt: number): void {
@@ -1751,9 +1776,12 @@ export class FlyCamera {
     }
     this.was.copy(position);
 
+    this.sink(along, climbing, dt);
+
     const size = this.size();
     doing.size = size;
     doing.feet.copy(position);
+    doing.feet.y -= this.sunk;
     // What is drawn bigger is drawn bigger from the eyes down.
     doing.feet.y -= FLY.eyeHeight * size;
     // Falling any distance looks like flying: only right by it is it a floor.
@@ -2270,7 +2298,8 @@ export class FlyCamera {
       this.lookUp = CUDDLE.camera.high;
     }
     const y = mix(
-      this.eased +
+      this.eased -
+        this.sunk +
         (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size +
         H.up * this.high,
       this.eased + (this.lookUp - FLY.eyeHeight) * size,

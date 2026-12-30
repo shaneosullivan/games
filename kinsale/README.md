@@ -471,6 +471,9 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   garden walls too high to jump, and whatever `stems` knows the top of. A new
   lamp post or mast can be climbed once it is added there with its height.
   At a slant they still slide along a wall, as they do when flying.
+  A ladder goes in `ladders` (`world/ladders.ts`): the hopper's is there.
+  Where something juts out over them they go out round the edge of it
+  (`CLIMB.round`), if that is not too far.
 - **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel for four
   seconds (`LAUNCH.charge`) and then up. It ends on one knee.
 - **The top of a garden wall is walked along** (`HOP.top`, `lowWalls.topAt()`) by
@@ -480,6 +483,10 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   put in `seats` (`world/seats.ts`).
 - **The stone sails on the Pier Road are slides** (`world/slides.ts`), with gravity
   or without: run up one and let go.
+- **The seat under the pergola at Robin Rise swings** (`world/gardenSwing.ts`). A
+  seat with `hung` set takes whoever is on it along with it.
+- **They sink in the grain in the hopper** (`GRAIN`, and `soft` in
+  `world/slides.ts`), as far as their chest, until they wade or jump out.
 - **Down lets them slide, and up while pulling away jumps off.**
 - **The place buttons put them on the ground** near the place, and a double tap
   that cannot be run to does nothing.
