@@ -19,6 +19,10 @@ const EACH = 7;
  *  for each to have a list of its own. A power of two. */
 const LISTS = 1 << 18;
 
+/** How far up the face of a wall looks, of 127; and that of a bank. */
+const UPRIGHT = 40;
+const LEANING = 60;
+
 /** The first wall in the way: what share of the way there it is, and the
  *  height of its top. */
 export interface InTheWay {
@@ -32,6 +36,10 @@ export interface InTheWay {
 }
 
 class LowWalls {
+  /** Where to put what leans back too far to be a wall and is still too steep
+   *  to be driven up: the sides of the hedges along the roads. */
+  constructor(private readonly leaning: LowWalls | null = null) {}
+
   /** The height of the ground, as soon as that is known. Nothing is a low
    *  wall until then. */
   ground: ((x: number, z: number) => number) | null = null;
@@ -67,7 +75,8 @@ class LowWalls {
     for (let t = 0; t < index.length; t += 3) {
       // Only what is upright: 127 is straight up.
       const up = normals[index[t] * 4 + 1];
-      if (up > 40 || up < -40) {
+      const into = up > UPRIGHT ? this.leaning : this;
+      if (!into || up > LEANING || up < -UPRIGHT) {
         continue;
       }
       // The two corners furthest apart, seen from above, are the ends of it.
@@ -125,7 +134,7 @@ class LowWalls {
       // Whichever end the third corner is over is as high as that.
       const [up0, up1] = [at[a + 1], at[b + 1]];
       const tall = at[c + 1];
-      this.add(
+      into.add(
         at[a],
         at[a + 2],
         at[b],
@@ -241,5 +250,8 @@ class LowWalls {
   }
 }
 
-/** The ones in Kinsale. */
-export const lowWalls = new LowWalls();
+/** The banks and hedges in Kinsale that lean, which stop whatever has wheels.
+ *  Anybody on foot goes through them. */
+export const banks = new LowWalls();
+/** The walls. */
+export const lowWalls = new LowWalls(banks);

@@ -10483,7 +10483,12 @@ export const KART = {
   /** Places it had room, so far apart, metres, and how many are kept; and the
    *  seconds of trying forwards and back with it going nowhere before it is
    *  put back at one, which is to be so far off. */
-  trail: {every: 1, off: 2.6, most: 40, on: 0.5, back: 1},
+  trail: {
+    ...{every: 1, off: 2.6, most: 40, on: 0.5, back: 1},
+    /** So far from where it was, or turned by so much, is getting somewhere. */
+    gets: 0.6,
+    turns: 0.35,
+  },
   /** Where whoever drives it sits; how many times further the steering wheel
    *  goes round than the road wheels do; and the middle of the steering wheel,
    *  half its width, how far it leans back, radians, how far up
@@ -10723,7 +10728,12 @@ const CAR = {
   long: 1.3,
   shade: [2.7, 5] as [number, number],
   shine: 0.75,
-  trail: {every: 1.5, off: 4.5, most: 40, on: 0.5, back: 1},
+  /** Jammed across a lane it can still rock a good way to and fro. */
+  trail: {
+    ...{every: 1.5, off: 4.5, most: 40, on: 1, back: 1.2},
+    gets: 2,
+    turns: 0.35,
+  },
   camera: {eyes: 1.62, back: 1.85, pitch: -0.19, turn: 3.3, wider: 13},
 };
 
