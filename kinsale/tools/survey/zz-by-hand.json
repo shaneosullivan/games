@@ -809,5 +809,52 @@
     "ground": "blank",
     "byHand": true,
     "notes": "The Old Fish Shed: built in src/world/emmetPlace.ts."
+  },
+  {
+    "id": 706932373,
+    "seen": true,
+    "storeys": 1,
+    "attic": false,
+    "wall": "#2f9fc0",
+    "finish": "render",
+    "roof": "gable",
+    "roofColour": "#3c3c3c",
+    "ground": "house",
+    "chimneys": false,
+    "notes": "One storey and a loft, down behind the stone wall: only its slates, its rooflights and a band of blue show from the road. Street View and satellite.",
+    "stands": 5.4,
+    "pitch": 0.6
+  },
+  {
+    "id": 1305571046,
+    "seen": true,
+    "storeys": 1,
+    "attic": false,
+    "bays": 0,
+    "ground": "blank",
+    "door": "#2f4a45",
+    "wall": "#c9c6cf",
+    "finish": "render",
+    "roof": "hip",
+    "roofColour": "#3d342f",
+    "chimneys": false,
+    "notes": "The lilac-grey bungalow, all on one floor with no chimneys. Street View and satellite."
+  },
+  {
+    "id": 706932368,
+    "seen": true,
+    "storeys": 1,
+    "attic": false,
+    "bays": 3,
+    "trim": "#ffffff",
+    "upper": "plain",
+    "ground": "house",
+    "door": "#2f3438",
+    "wall": "#c9c6cf",
+    "finish": "render",
+    "roof": "hip",
+    "roofColour": "#3d342f",
+    "chimneys": false,
+    "notes": "The lilac-grey bungalow, all on one floor with no chimneys. Street View and satellite."
   }
 ]

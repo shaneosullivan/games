@@ -392,8 +392,17 @@ export class KartBody {
     // At full speed it runs on down a hill as it likes, and only a slower one
     // that was asked for is kept to.
     const over = most < this.spec.speeds.fast ? going - most : 0;
+    // Through whichever wheels it drives: the back ones, but for some cars.
+    const pulls = (a: number, b: number): number => {
+      const {ground} = this.spec;
+      return (
+        (ground[this.wheels[a].on].pull + ground[this.wheels[b].on].pull) / 2
+      );
+    };
+    const front = gearbox?.front ?? 0;
+    const through = front * pulls(0, 1) + (1 - front) * pulls(2, 3);
     return (
-      this.gas * pull * clamp((most - v) / 2, 0, 1) -
+      this.gas * pull * through * clamp((most - v) / 2, 0, 1) -
       this.spec.holds * clamp(over / 2, 0, 1)
     );
   }

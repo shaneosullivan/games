@@ -733,6 +733,9 @@ export const PATHS = {
     [-728, -530, -563, -444],
     // Blacks Distillery: world/blacks.ts.
     [-1185, 570, -1060, 700],
+    // The terrace over the Eastern Road: it is reached from the lane behind,
+    // and there is a wall as high as a man between its gardens and the road.
+    [372, -240, 535, -128],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
 };
 
@@ -1321,10 +1324,39 @@ export const STREETS = {
     // Under the bank; the garden walls opposite are right on the road.
     {
       road: "Eastern Road",
-      box: [262, -98, 373, -13],
+      box: [263, -98, 373, -11],
       away: [345, -45],
       wide: 1.8,
       brick: true,
+      yellow: true,
+    },
+    // And the first of it, from the fork: brick without a break past the
+    // houses, up to them where they stand back, and nothing by the park wall.
+    {
+      road: "Eastern Road",
+      box: [118, -17, 263, 30],
+      away: [230, 60],
+      wide: 1.8,
+      brick: true,
+      yellow: true,
+      snug: true,
+    },
+    // Round the corner from it, up the one side of Featherbed Lane.
+    {
+      road: "Featherbed Lane",
+      box: [322, -118, 372, -94],
+      away: [345, -130],
+      wide: 1.6,
+      brick: true,
+    },
+    // On past the crossroads, under the gardens of the terrace, as far as the
+    // filling station. Across from it the wood comes down to the road.
+    {
+      road: "Eastern Road",
+      box: [374, -213, 526, -98],
+      away: [470, -120],
+      wide: 1.9,
+      brick: false,
     },
     // By the river to the bridge: on the side of the water, and nothing under
     // the rocks. The hill goes up from the edge of the road.
@@ -1349,6 +1381,10 @@ export const STREETS = {
     away: readonly [number, number];
     wide: number;
     brick: boolean;
+    /** Yellow lines all the way along it, and none on the other side. */
+    yellow?: boolean;
+    /** Wider wherever a house stands a little back from it. */
+    snug?: boolean;
   }>,
   /** Where walls pinch a street it narrows to fit between them, this far off
    *  each, but never to less than this half-width. */
@@ -4026,6 +4062,8 @@ export const ROAD_WALLS = {
   furthest: 6.6,
   clear: 0.3,
   offHouse: 0.5,
+  /** One that stands on the path is this far in from the back of it. */
+  onPath: 0.55,
   /** On a wall lower than this the ivy keeps to the top, or it would cover
    *  the whole face of it. */
   low: 1.3,
@@ -4051,8 +4089,20 @@ export const ROAD_WALLS = {
       thick: 0.34,
       coping: 0x8d8a82,
     },
+    pink: {
+      color: 0xe6b3a2,
+      layer: LAYER.render,
+      thick: 0.28,
+      coping: 0xe9dfc2,
+    },
+    capped: {
+      color: 0x8b867a,
+      layer: LAYER.stone,
+      thick: 0.42,
+      coping: 0x9a968b,
+    },
   } as Record<
-    "rubble" | "slate" | "sand" | "white" | "cement",
+    "rubble" | "slate" | "sand" | "white" | "cement" | "pink" | "capped",
     {color: number; layer: number; thick: number; coping: number | null}
   >,
   list: [
@@ -4466,6 +4516,210 @@ export const ROAD_WALLS = {
       face: "slate",
       tall: 1.1,
     },
+    // ---- the Eastern Road, up from the fork to Featherbed Lane ----
+    // Beside Perryville House: its garden wall, then a gate (world/easternRoad.ts),
+    // then the high wall round the yard behind.
+    {
+      from: [132.6, 16.8],
+      to: [137.4, 16],
+      side: "left",
+      face: "pink",
+      tall: 1.5,
+      hedge: 0.7,
+      near: true,
+    },
+    {
+      from: [141.2, 15.5],
+      to: [144.2, 15.1],
+      side: "left",
+      face: "pink",
+      tall: 1.8,
+      near: true,
+    },
+    {
+      from: [144.2, 15.1],
+      to: [150.2, 14.2],
+      side: "left",
+      face: "cement",
+      tall: 2.3,
+      near: true,
+    },
+    // Up from the white gate post: stone, all but lost under ivy, and higher as
+    // the bank behind it is. The gap is for the steps to Sleaveen Park.
+    {
+      from: [215.5, 3.2],
+      to: [236, -2.4],
+      side: "left",
+      face: "rubble",
+      tall: 1.3,
+      cover: 2,
+      leaf: 0.6,
+      ivy: 0.8,
+    },
+    {
+      from: [236, -2.4],
+      to: [256.8, -9.5],
+      side: "left",
+      face: "rubble",
+      tall: 1.8,
+      cover: 3,
+      leaf: 0.6,
+      ivy: 0.8,
+    },
+    {
+      from: [265.9, -13.4],
+      to: [343, -70.4],
+      side: "left",
+      face: "rubble",
+      tall: 2,
+      cover: 3,
+      leaf: 0.6,
+      ivy: 0.8,
+    },
+    {
+      from: [343, -70.4],
+      to: [360.5, -86.3],
+      side: "left",
+      face: "rubble",
+      tall: 2.5,
+      cover: 3,
+      leaf: 0.6,
+      ivy: 0.8,
+      onPath: true,
+    },
+    // Across the road, over the park: low, with a hedge, then with a stone cap
+    // and flowers (world/easternRoad.ts).
+    {
+      from: [168.5, 11.7],
+      to: [205, 5.4],
+      side: "right",
+      face: "rubble",
+      tall: 0.75,
+      hedge: 0.4,
+      near: true,
+    },
+    {
+      from: [205, 5.4],
+      to: [227.5, 0.2],
+      side: "right",
+      face: "capped",
+      tall: 0.8,
+      near: true,
+    },
+    // Then as high as the eaves of the blue house that is down behind it.
+    {
+      from: [231.5, -0.9],
+      to: [266, -13.4],
+      side: "right",
+      face: "rubble",
+      tall: 1.9,
+      hedge: 0.16,
+      near: true,
+    },
+    // From its gate to the next: more ivy and trees than wall.
+    {
+      from: [285.2, -24.4],
+      to: [318.5, -49.9],
+      side: "right",
+      face: "rubble",
+      tall: 1.8,
+      hedge: 0.7,
+      cover: 4,
+      leaf: 0.6,
+      ivy: 0.8,
+      near: true,
+    },
+    // Over the steps down to the Low Road, both sides of the top of them.
+    {
+      from: [366.2, -91.9],
+      to: [369.6, -95.3],
+      side: "right",
+      face: "rubble",
+      tall: 1.7,
+      hedge: 0.9,
+      cover: 4,
+      leaf: 0.6,
+      ivy: 0.8,
+      near: true,
+    },
+    {
+      from: [370.4, -96.1],
+      to: [374, -99.4],
+      side: "right",
+      face: "rubble",
+      tall: 1.7,
+      hedge: 0.9,
+      cover: 4,
+      leaf: 0.6,
+      ivy: 0.8,
+      near: true,
+    },
+    {
+      from: [380, -106],
+      to: [403, -126.8],
+      side: "left",
+      face: "rubble",
+      tall: 0.5,
+      hedge: 1.8,
+    },
+    // Under the terrace: concrete, holding the gardens up, with a hedge along
+    // the top; the parking place; then more of it, a hedge, and more again.
+    {
+      from: [403, -126.8],
+      to: [444, -159.9],
+      side: "left",
+      face: "cement",
+      tall: 2.2,
+      hedge: 0.45,
+      cover: 1,
+      leaf: 0.6,
+      ivy: 0.3,
+    },
+    {
+      from: [473.5, -179.4],
+      to: [494, -191.9],
+      side: "left",
+      face: "cement",
+      tall: 1.9,
+      cover: 1,
+      leaf: 0.6,
+      ivy: 0.3,
+    },
+    {
+      from: [494, -191.9],
+      to: [513, -202.6],
+      side: "left",
+      face: "rubble",
+      tall: 0.4,
+      hedge: 1.3,
+    },
+    {
+      from: [513, -202.6],
+      to: [524, -208.2],
+      side: "left",
+      face: "cement",
+      tall: 1.6,
+    },
+    // And the edge of the wood, all ivy.
+    {
+      from: [401, -124],
+      to: [517, -205],
+      side: "right",
+      face: "rubble",
+      tall: 0.6,
+      hedge: 1.6,
+      near: true,
+    },
+    {
+      from: [380.5, -105.5],
+      to: [401, -124],
+      side: "right",
+      face: "rubble",
+      tall: 0.9,
+      cover: 2,
+      leaf: 0.6,
+      ivy: 0.8,
+    },
   ] as ReadonlyArray<RoadWall>,
 };
 
@@ -4780,6 +5034,327 @@ export const STEEL_UNITS = {
       doors: [["start", 8, 4.4, 4.4]],
     },
   ] as ReadonlyArray<SteelUnit>,
+};
+
+/** What else is along the Eastern Road from the fork by the park up to
+ *  Featherbed Lane, walked in Street View (October 2025) and measured from
+ *  overhead: see world/easternRoad.ts. Metres. */
+export const EASTERN_KERB = {
+  /** The middle of the road, as the map has it. */
+  way: [
+    [118.6, 18.3],
+    [132.6, 16.8],
+    [147.2, 14.7],
+    [164.2, 12.3],
+    [194.2, 7.7],
+    [212.1, 3.9],
+    [220.1, 2.3],
+    [247.9, -5.8],
+    [262.1, -11.6],
+    [271.6, -16.1],
+    [281.2, -21.8],
+    [306.1, -39.4],
+    [331.2, -60.3],
+    [343.9, -71.1],
+    [353.9, -79.8],
+    [369.8, -95.5],
+    [373, -98.5],
+    [392.9, -117.2],
+    [404.5, -127.2],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** The stone posts at the fork, where they are on the road and how far apart;
+   *  the low wall they stand on; and the bars between, in red and black. */
+  posts: {
+    from: [138.5, 15.9] as const,
+    to: [168, 11.8] as const,
+    every: 3.3,
+    wide: 0.62,
+    tall: 0.95,
+    wall: 0.35,
+    bars: [0.5, 0.78],
+    bar: 0.045,
+    band: 0.42,
+    /** A trough of flowers in every other gap. */
+    trough: {long: 1.5, deep: 0.3, high: 0.24, color: 0x24463a},
+  },
+  /** Stone blocks with baskets of flowers, on the capped wall. */
+  baskets: {
+    from: [206, 5.2] as const,
+    to: [226.5, 0.5] as const,
+    every: 6.8,
+    wide: 0.6,
+    tall: 1.05,
+  },
+  red: 0xb3222a,
+  black: 0x1b1c1e,
+  stone: 0x8b867a,
+  cap: 0x9a968b,
+  white: 0xe6e5df,
+  steel: 0x8e9498,
+  /** Laid in the yards off it: loose stones, and tarmac. */
+  stones: 0x8f8b84,
+  tarmac: 0x6f6d69,
+  /** Walls that are not along the road but turn in from it. */
+  walls: [
+    // The white one at the drive beside the blue-grey house.
+    {
+      line: [
+        [214.6, -4.2],
+        [214.9, -2.6],
+        [215.4, -1.6],
+        [216.6, -1.6],
+      ],
+      tall: 1.25,
+      face: "white",
+      hedge: 0,
+    },
+    // To each side of the gate of the blue house.
+    {
+      line: [
+        [266.6, -10],
+        [268.9, -8.4],
+        [270.6, -6.8],
+        [271.6, -5.2],
+      ],
+      tall: 1.9,
+      face: "rubble",
+      hedge: 0,
+    },
+    {
+      line: [
+        [277.6, -9.4],
+        [279, -13],
+        [281.4, -16.8],
+        [284.2, -19.6],
+        [287.4, -22.2],
+      ],
+      tall: 1.9,
+      face: "rubble",
+      hedge: 0.9,
+    },
+    // In front of the bungalow: a hedge on stones, then its yard, then white.
+    {
+      line: [
+        [357.1, -76],
+        [358.7, -77.6],
+        [360.2, -79.1],
+      ],
+      tall: 0.5,
+      face: "rubble",
+      hedge: 0.75,
+    },
+    {
+      line: [
+        [365.4, -83.8],
+        [367.6, -86.2],
+        [369.4, -88.2],
+      ],
+      tall: 1.05,
+      face: "white",
+      hedge: 0,
+    },
+    // Ochre, bending round into Featherbed Lane.
+    {
+      line: [
+        [357, -90.2],
+        [358.6, -91.7],
+        [359.4, -93],
+        [359.5, -94.2],
+        [358.7, -95.4],
+        [356.2, -97.1],
+        [352, -99],
+      ],
+      tall: 2.1,
+      face: "ochre",
+      hedge: 0.5,
+    },
+    // Round the back of the parking place under the terrace.
+    {
+      line: [
+        [443.4, -166],
+        [444.6, -169],
+        [445.8, -173],
+        [447.6, -177],
+        [450.2, -180.8],
+        [453.8, -184.2],
+        [458, -186.8],
+        [462.4, -188.2],
+        [466.8, -187.8],
+        [470.2, -185.4],
+      ],
+      tall: 0.5,
+      face: "rubble",
+      hedge: 1.5,
+    },
+  ] as ReadonlyArray<{
+    line: ReadonlyArray<readonly [number, number]>;
+    tall: number;
+    face: "white" | "rubble" | "ochre";
+    hedge: number;
+  }>,
+  ochre: 0xd2ab63,
+  /** Square posts: x, z, how tall, how wide, and the colour. */
+  piers: [
+    [214.5, -4.6, 1.75, 0.45, 0xe6e5df],
+    [207.6, -0.4, 1.5, 0.4, 0x5f7390],
+    [271.7, -4.8, 2.1, 0.6, 0x3fa9c9],
+    [277.4, -9, 2.1, 0.6, 0x3fa9c9],
+    [365.1, -83.4, 1.5, 0.5, 0xe6e5df],
+    [320.6, -45.9, 1.7, 0.45, 0xe0dfd8],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+  /** Iron gates: the little one beside the blue-grey house, and the two leaves
+   *  at the blue one, which stand open. */
+  gates: [
+    [
+      [205.4, 0],
+      [207.4, -0.4],
+    ],
+    [
+      [272, -4.6],
+      [274, -1.8],
+    ],
+    [
+      [277.6, -8.7],
+      [279.6, -6],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  gate: 1.6,
+  /** Perryville's yard gates, of black boards. */
+  boards: {
+    from: [137.4, 16] as const,
+    to: [141.2, 15.5] as const,
+    tall: 1.75,
+    thick: 0.08,
+    color: 0x1f2022,
+  },
+  /** At the foot of the steps: the rail along the kerb, on the edge of the
+   *  path, that stops anybody running out; and the two white boards. */
+  rail: {
+    from: [256.5, -9.3] as const,
+    to: [265.5, -13.4] as const,
+    in: 0.3,
+    tall: 1.05,
+    every: 0.16,
+    perRail: 7,
+  },
+  whites: [
+    [
+      [258.9, -16.1],
+      [259.5, -18.2],
+    ],
+    [
+      [262.9, -17.8],
+      [263.6, -19.8],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  /** Loose stone and tarmac laid in from the road, as the two sides of each
+   *  from one end to the other, like the drive's above. */
+  chippings: [
+    // Each side is under the wall on that side, or grass shows along the foot.
+    [266.6, -10.2, 286.8, -22.2],
+    [268.9, -8.5, 281.4, -16.9],
+    [270.6, -6.9, 279, -13.1],
+    [271.6, -5.2, 277.6, -9.4],
+    [275, -1.4, 280, -5.6],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** In smaller pieces than the drive's: the bank folds sharply here, and grass
+   *  came up through the middle of anything that lay across a fold. */
+  piece: 0.3,
+  /** And this much over the ground, where the sharpest fold still showed. */
+  proud: 0.09,
+  yard: [
+    [356.3, -78.6, 357.2, -76.2],
+    [359, -80.6, 361.6, -72.6],
+    [361.4, -82.8, 365.2, -76],
+    [364.2, -85.6, 370, -78.6],
+    [367.4, -88.9, 371.4, -81.2],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** Telegraph poles: x, z, and whether there is a street light on it, over
+   *  the road. */
+  poles: [
+    [136.6, 20.4, true],
+    [217, -6.2, false],
+    [243.5, -0.4, false],
+    [260.1, -21.8, false],
+    [291.5, -36.9, true],
+    [322, -60.6, true],
+    [346.4, -80.2, true],
+    [372.1, -91.9, false],
+    [416, -144.1, false],
+    [442.7, -165.8, true],
+    [471.8, -185.3, false],
+  ] as ReadonlyArray<readonly [number, number, boolean]>,
+  pole: {tall: 8.2, foot: 0.15, head: 0.1, color: 0x6b5646, arm: 1.5},
+  /** Painted on the road: what, where, and the way somebody reading it is
+   *  going, as a heading. Letters are drawn out along the road, as they are
+   *  read from low down. */
+  painted: [
+    {what: "slow", at: [142.5, 13.7], facing: 82, wide: 2.1, long: 2.6},
+    {what: "fifty", at: [146.4, 13.1], facing: 82, wide: 1.5, long: 2.6},
+    {what: "slow", at: [152.5, 15.7], facing: 262, wide: 2.1, long: 2.6},
+    {what: "slow", at: [362.3, -100.6], facing: 115.5, wide: 1.9, long: 2.6},
+  ] as ReadonlyArray<{
+    what: "slow" | "fifty";
+    at: readonly [number, number];
+    facing: number;
+    wide: number;
+    long: number;
+  }>,
+  /** The yellow bars across the lane before the first of them: along the road
+   *  from here, so many, so far apart. */
+  bars: {
+    from: [136, 16.4] as const,
+    to: [140.4, 15.8] as const,
+    every: 1,
+    thick: 0.13,
+    in: 0.65,
+  },
+  /** Where Featherbed Lane gives way: across the half of it that comes down,
+   *  and up the middle. */
+  give: [
+    {from: [365.3, -97.6] as const, to: [366.9, -99.2] as const, thick: 0.25},
+    {from: [365.3, -97.6] as const, to: [356.6, -101.8] as const, thick: 0.12},
+  ],
+  /** The dashes along the edge of the road on the side with no path. */
+  edge: {
+    from: [172, 11.1] as const,
+    to: [350, -76.7] as const,
+    in: 0.35,
+    dash: 1.5,
+    gap: 3,
+    thick: 0.1,
+    skip: [
+      [266, 288],
+      [320, 352],
+    ],
+  },
+  paint: {white: 0xd9d8d2, yellow: 0xd9b13b, proud: 0.022},
+  /** Signs on posts: what, where, how high, how big, and the way it faces. */
+  signs: [
+    {
+      what: "warning",
+      at: [325.9, -62.4],
+      up: 2.1,
+      wide: 0.85,
+      tall: 0.85,
+      facing: 230,
+    },
+    {
+      what: "lodgings",
+      at: [361.4, -93.7],
+      up: 2.35,
+      wide: 1.25,
+      tall: 0.62,
+      facing: 140,
+    },
+  ] as ReadonlyArray<{
+    what: "warning" | "lodgings";
+    at: readonly [number, number];
+    up: number;
+    wide: number;
+    tall: number;
+    facing: number;
+  }>,
 };
 
 /** The way in to a house on the Eastern Road: see world/easternRoad.ts. Set out
@@ -7130,6 +7705,8 @@ export const GREEN = {
   darkTrees: [
     [-222.5, -288, 3, 4.4, 7, 4.1, 1],
     [-240, -238.5, 8, 3.6, 2, 5, 0.62],
+    // The firs at the bend of the Eastern Road, over its wall.
+    [232, -12, 4, 5.2, 1, 5, 0.8],
   ] as ReadonlyArray<
     readonly [number, number, number, number, number, number, number]
   >,
@@ -7187,6 +7764,10 @@ export const GREEN = {
    *  a bush of size 1, metres: for going round them. */
   trunkThick: 0.5,
   bushThick: 1.7,
+  /** How near a bush may come to a road: how far one of size 1 spreads, the
+   *  room left between it and the kerb, how far it may be moved to leave that,
+   *  and how small it may be made. */
+  cutBack: {reach: 2.6, clear: 0.2, most: 0.8, least: 0.16},
   /** How far from the middle of its top a climber can stand, for its size. */
   perch: 1,
 };
@@ -8168,13 +8749,16 @@ export const KART = {
    *  a sixth of the speed it is going, and then less: `shape` is how much. The back ones are
    *  wider, and hold on that much better. */
   tyre: {stiff: 10.5, shape: 1.42, least: 1.6, leastAlong: 4, wider: 1.1},
-  /** What it is on: the grip, as a share of the weight; and what holds it
-   *  back, as a share of the weight, and for each metre a second. On grass it
-   *  gets to about a third of what it does on the road. */
+  /** What it is on: the grip, as a share of the weight; what holds it back, as
+   *  a share of the weight, and for each metre a second; and how much of the
+   *  engine gets through. Grass is slow, not slippery: it holds on as the road
+   *  does, and gets to about a third of the speed. That is from the engine
+   *  giving less as well as from the drag, as flat out against drag alone the
+   *  back tyres have nothing left to hold on with, and it spins round. */
   ground: {
-    road: {grip: 1.3, drag: 0.02, thick: 2},
-    grass: {grip: 0.72, drag: 0.07, thick: 64},
-    sand: {grip: 0.55, drag: 0.13, thick: 50},
+    road: {grip: 1.3, drag: 0.02, thick: 2, pull: 1},
+    grass: {grip: 1.3, drag: 0.07, thick: 45, pull: 0.5},
+    sand: {grip: 0.55, drag: 0.13, thick: 50, pull: 1},
   },
   /** The engine: the most it pulls, its power in watts, how fast it can turn
    *  the wheels, how much it holds back with a foot off, and what there is to
@@ -8447,9 +9031,9 @@ const CAR = {
    *  the slide starts and stops more gently. */
   tyre: {stiff: 9.5, shape: 1.38, least: 1.6, leastAlong: 4, wider: 1.06},
   ground: {
-    road: {grip: 1.16, drag: 0.014, thick: 4},
-    grass: {grip: 0.78, drag: 0.05, thick: 190},
-    sand: {grip: 0.62, drag: 0.1, thick: 200},
+    road: {grip: 1.16, drag: 0.014, thick: 4, pull: 1},
+    grass: {grip: 1.16, drag: 0.05, thick: 190, pull: 0.5},
+    sand: {grip: 0.62, drag: 0.1, thick: 200, pull: 1},
   },
   holds: 3600,
   air: 0.46,

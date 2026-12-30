@@ -1,5 +1,12 @@
 import * as THREE from "three";
-import {DROP_WALLS, FARM_GATE, GREEN, ROAD_WALLS, ROADSIDE} from "../config";
+import {
+  DROP_WALLS,
+  EASTERN_KERB,
+  FARM_GATE,
+  GREEN,
+  ROAD_WALLS,
+  ROADSIDE,
+} from "../config";
 import {breathe} from "../core/breathe";
 import {MeshBuilder, Paint, rng} from "../render/builder";
 import {LAYER} from "../render/surfaces";
@@ -28,7 +35,7 @@ export interface RoadWall {
   from: Pair;
   to: Pair;
   side: "left" | "right";
-  face: "rubble" | "slate" | "sand" | "white" | "cement";
+  face: "rubble" | "slate" | "sand" | "white" | "cement" | "pink" | "capped";
   tall: number;
   /** Metres back from the edge of the road, if it is not right on it. */
   back?: number;
@@ -39,8 +46,15 @@ export interface RoadWall {
   /** Ivy down the whole front of it and heaped along the top: how many rows
    *  of it, one over the other. */
   cover?: number;
+  /** How big that ivy is, against what is on the other walls: 1 if not said. */
+  leaf?: number;
+  /** It stands on the back of the path itself, to face a bank that comes
+   *  straight down to it, and goes by the height of the path. */
+  onPath?: boolean;
   /** Iron railings on top, this tall. */
   rail?: number;
+  /** It goes on past the houses that it is right in front of. */
+  near?: boolean;
   /** A door of boards, shut, and how big it is. */
   door?: {at: Pair; wide: number; tall: number; color: number};
 }
@@ -191,17 +205,23 @@ export function roadWallRuns(map: MapData, streets: Streets): Array<WallRun> {
         done();
         continue;
       }
-      off += wall.back ?? 0;
+      off += (wall.back ?? 0) - (wall.onPath ? W.onPath : 0);
       const x = p.x + ox * off;
       const z = p.z + oz * off;
       const s = streets.at(x, z);
-      if ((s && s.d < s.pave) || blocked(x, z)) {
+      if (
+        (!wall.onPath && s && s.d < s.pave) ||
+        (!wall.near && blocked(x, z))
+      ) {
         done();
         continue;
       }
       line.push([x, z]);
     }
     done();
+  }
+  for (const {line} of EASTERN_KERB.walls) {
+    runs.push({wall: null, line: line.map(([x, z]) => [x, z])});
   }
   for (const line of FARM_GATE.walls) {
     runs.push({wall: null, line: line.map(([x, z]) => [x, z])});
@@ -299,7 +319,7 @@ export async function drawRoadWalls(
   const ivy = new Paint(W.ivy, LAYER.foliage);
   // One at the top of a drop goes by the pavement it is beside. Stood on the
   // ground at its own foot, it would be down there with its top at your shoes.
-  const lie = (x: number, z: number): number => {
+  const higher = (x: number, z: number): number => {
     let y = Math.max(heightAt(map.ground, x, z), streets.top(x, z));
     for (const [dx, dz] of BESIDE) {
       const at = streets.at(x + dx, z + dz);
@@ -310,11 +330,14 @@ export async function drawRoadWalls(
     return y;
   };
   const parts = runs.flatMap(({wall, line}) =>
-    wall ? hangDoor(b, wall, line, lie).map(part => ({wall, line: part})) : [],
+    wall
+      ? hangDoor(b, wall, line, higher).map(part => ({wall, line: part}))
+      : [],
   );
   for (const {wall, line} of parts) {
     await breathe();
     const f = W.faces[wall.face];
+    const lie = wall.onPath ? streets.top : higher;
     wallAlong(
       b,
       line,
@@ -372,7 +395,8 @@ export async function drawRoadWalls(
             x: x + ox * out,
             y: lie(x, z) + (wall.tall * r) / rows - 0.15,
             z: z + oz * out,
-            size: (r === rows ? 0.55 : 0.32) + random() * 0.2,
+            size:
+              ((r === rows ? 0.55 : 0.32) + random() * 0.2) * (wall.leaf ?? 1),
             shape: BUSH,
           });
         }

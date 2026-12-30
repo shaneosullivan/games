@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
 import type {Streets} from "./streets";
-import {DUGGAN, GREEN, Quality, WATER} from "../config";
+import {DUGGAN, GREEN, STREETS, Quality, WATER} from "../config";
 import {atBlacks} from "./blacks";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
@@ -195,6 +195,39 @@ function outOfTown(shapes: MapData["areas"], i: number): number {
     z += shapes.coords[(shapes.starts[i] + k) * 2 + 1] / n;
   }
   return Math.hypot(x, z);
+}
+
+/**
+ * Cuts a bush back from the road, as the council does every autumn: moved in
+ * behind the verge as far as it may be, and then made smaller. They are set out
+ * by where their middles are, and a big one reached a metre and more over the
+ * tarmac. On a lane with one down each side there was hardly a way through.
+ */
+function cutBack(p: Plant, streets: Streets): Plant {
+  const {reach, clear, most, least} = GREEN.cutBack;
+  /** Metres from the edge of the road, or from the back of its path. */
+  const room = (x: number, z: number): number => {
+    const s = streets.at(x, z);
+    return s ? s.d - s.pave : Infinity;
+  };
+  const here = room(p.x, p.z);
+  const over = p.size * reach + clear - here;
+  if (!(over > 0)) {
+    return p;
+  }
+  // Straight away from it: whichever way the room grows.
+  const slope = (dx: number, dz: number): number => {
+    const [a, b] = [room(p.x + dx, p.z + dz), room(p.x - dx, p.z - dz)];
+    return Math.min(a, STREETS.reach) - Math.min(b, STREETS.reach);
+  };
+  const [gx, gz] = [slope(0.3, 0), slope(0, 0.3)];
+  const steep = Math.sqrt(gx * gx + gz * gz) || 1;
+  const by = Math.min(over, most);
+  const x = p.x + (gx / steep) * by;
+  const z = p.z + (gz / steep) * by;
+  const fits = (Math.max(room(x, z), here) - clear) / reach;
+  const size = Math.min(p.size, Math.max(least, fits));
+  return {...p, x, z, size};
 }
 
 export async function buildGreenery(
@@ -636,19 +669,20 @@ export async function buildGreenery(
   for (const p of spots) {
     await breathe();
     if (!overWater(p)) {
-      plants.push(p);
+      plants.push(p.shape === BUSH ? cutBack(p, streets) : p);
     }
   }
   for (const p of hedging) {
     await breathe();
     if (p.shape === BUSH ? !onFootpath(p) : !overWater(p)) {
-      plants.push(p);
+      plants.push(p.shape === BUSH ? cutBack(p, streets) : p);
     }
   }
   // One at a time: there are more than can be handed over all at once, and how
   // many can be is fewer on some phones.
   for (const p of roadside.bushes) {
-    plants.push(p);
+    await breathe();
+    plants.push(cutBack(p, streets));
   }
   for (const {x, y, z, size, shape} of plants) {
     if (shape === BUSH) {
