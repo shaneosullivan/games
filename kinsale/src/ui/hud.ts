@@ -15,7 +15,7 @@ const STAGGER = 28;
 
 /** For ui/previews.ts, which draws the pictures on the big buttons: the mark
  *  that they are out, and how round their corners are. */
-export const HUD = {open: "k-choosing", round: 20} as const;
+export const HUD = {open: "k-choosing", primed: "k-primed", round: 20} as const;
 
 /** A pin on a map. */
 const PIN = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
@@ -137,6 +137,10 @@ const CSS = `
   bottom: max(26px, env(safe-area-inset-bottom)); display: flex;
   flex-direction: column; gap: 14px; }
 .k-lift button { width: 76px; height: 76px; padding: 0; font-size: 30px; }
+/* They have knelt for long enough: up. */
+.k-hud.k-primed .k-lift button:first-child { color: #3a2600;
+  background: #ffc83a; border-color: #fff3c4; transform: scale(1.1);
+  box-shadow: 0 0 22px 6px rgba(255,205,70,0.75); }
 .k-hud.driving .k-lift, .k-hud:not(.driving) .k-brake { display: none; }
 /* As big as the stick's ring, being the other half of it. */
 .k-hud .k-brake { position: absolute; width: 136px; height: 136px; padding: 0;

@@ -2010,6 +2010,7 @@ export const HORSES = {
       yaw: -2.4,
     },
     {
+      name: "Beauty",
       coat: {body: 0x1b1817, mane: 0x0e0d0d, blaze: 0.014},
       scale: 1.08,
       ground: "field",
@@ -2083,6 +2084,26 @@ export const CUDDLE = {
    *  far down it looks, radians, how much nearer it is, for how many seconds
    *  it is on its way, and how far over their feet it looks. */
   camera: {round: 2.55, pitch: -0.32, near: 0.55, lasts: 2.5, high: 0.42},
+};
+
+/** Sitting down on a bench: world/seats.ts. */
+export const BENCH = {
+  /** Seconds of standing by one. */
+  after: 2,
+  /** How near to one that is, metres, and how far behind the middle of it they
+   *  can be; how high it can be over their feet; and how near to the end of it
+   *  they sit. */
+  reach: 1.25,
+  behind: 0.3,
+  high: [-0.6, 0.9] as const,
+  elbow: 0.3,
+  /** Seconds to sit down or get up, and how high they are lifted on the way. */
+  sits: 0.6,
+  up: 0.12,
+  /** How far their hips are over what they sit on, metres. */
+  hips: 0.075,
+  /** As for CUDDLE.camera: from in front and to one side. */
+  camera: {round: 2.3, pitch: -0.2, near: 0.75, lasts: 2.5},
 };
 
 /** Biscuit, the ginger cat at the stables: horses/cat.ts. How he looks is in
@@ -3445,11 +3466,13 @@ export const TOWN_PARK = {
    */
   sails: [
     {
+      // The low one by the seats is the same on both sides.
       at: [26.8, 8.9],
       heading: 165,
+      twin: true,
       slabs: [
         {foot: 0, head: 3.3, tall: 2.5, bow: 1, thick: 0.36, wide: [3, 2.8]},
-        {foot: 4, head: 3.35, tall: 2.5, bow: 1, thick: 0.3, wide: [2.6, 2.6]},
+        {foot: 6.6, head: 3.3, tall: 2.5, bow: 1, thick: 0.36, wide: [3, 2.8]},
       ],
     },
     {
@@ -3492,6 +3515,8 @@ export const TOWN_PARK = {
   ] as ReadonlyArray<{
     at: readonly [number, number];
     heading: number;
+    /** The second slab is as pale as the first. */
+    twin?: boolean;
     slabs: ReadonlyArray<{
       foot: number;
       head: number;
@@ -3513,13 +3538,13 @@ export const TOWN_PARK = {
   seatWood: 0x8a5a36,
   tubs: [[24.6, 11.7]] as ReadonlyArray<readonly [number, number]>,
   bins: [
-    [30.4, 10.2],
+    [32.4, 10.4],
     [50.2, 10.6],
     [63.5, 9.2],
   ] as ReadonlyArray<readonly [number, number]>,
   hoops: [
-    [29.2, 7.4],
-    [31, 7.4],
+    [31.6, 7.4],
+    [33.4, 7.4],
   ] as ReadonlyArray<readonly [number, number]>,
   lamps: [
     [10, 6.9],
@@ -10013,27 +10038,23 @@ export const CLIMB = {
   hard: 13,
   /** In the air they are only steered this quickly. */
   drift: 1.4,
-  /** Up off one knee they go this high, metres, from hardly down on it to
-   *  `full` seconds of it; or this high for up pressed twice. How fast they can be
+  /** Up off one knee they go this high, metres. How fast they can be
    *  steered up there, metres a second; the launch is over once they are going
    *  up no faster than `slows`; and how big the bang is when they land. */
   hero: {
-    high: [20, 48] as const,
-    full: 1.5,
-    twice: 32,
+    high: 48,
     across: 15,
     slows: 9,
     bang: 1.25,
   },
-  /** A roof steeper than this is slid down, unless they are going up it,
-   *  which is slow, metres a second. It is felt for this far either side.
+  /** A roof steeper than this is slid down when the stick is let go of; and run
+   *  up, along or down when it is not. It is felt for this far either side.
    *  They are let stand on one for so long, seconds. */
   slip: {
     from: 0.3,
     most: 2.4,
     feel: 0.8,
     after: 0.2,
-    up: 3.4,
     faster: 13,
     rubs: 0.35,
     stops: 14,
@@ -10041,6 +10062,9 @@ export const CLIMB = {
     /** But not off a chimney: which is anywhere this near to one, metres,
      *  with their feet more than so much over the top of the roof. */
     chimney: {round: 0.85, over: 0},
+    /** The same for what is made to be slid down, which is steeper and
+     *  smaller: world/slides.ts. */
+    chute: {feel: 0.3, most: 6},
     /** And the ground, which is felt for this far each way, metres, and which
      *  they can run up as ever. Let go of on any as steep as `from` they
      *  slide; with down held it need only be as steep as `held`, which is
@@ -10077,6 +10101,9 @@ export const CLIMB = {
 };
 
 export const PERSON = {
+  /** How far through a reach with each hand they get for each metre climbed,
+   *  radians: all the way round is one of each. */
+  climbs: 2.8,
   /** Metres a second with the stick pushed all the way. Quicker than anyone
    *  runs, as the town is half a kilometre across; but not so quick that
    *  their legs are a blur. */
@@ -10195,6 +10222,9 @@ export const DIVE = {
 
 /** Going up off one knee: down is held on the ground, and then up. */
 export const LAUNCH = {
+  /** They have to have knelt for this long first, seconds. Up any sooner only
+   *  gets them up again. */
+  charge: 4,
   /** Up has to come within this long of letting go of down, seconds; and they
    *  stay on their knee for this much of it. */
   within: 0.9,
@@ -10205,11 +10235,6 @@ export const LAUNCH = {
   /** How long it lasts with the button held, and for only a tap of it. */
   lasts: 2.4,
   tap: 0.55,
-  /** Up pressed twice, the second within this long of the first, seconds, does
-   *  it with no kneeling, from the ground or the air, and lasts as if held.
-   *  Nearer the ground than this, metres, the ground feels it too. */
-  twice: 0.4,
-  near: 6,
   /** The camera goes up with them, tilted down so as to see what they have
    *  left on the ground: how far it tilts, how far it is left below them,
    *  metres, how much further off it is, and how much wider, degrees. */
@@ -10223,11 +10248,11 @@ export const LAUNCH = {
 /** What the ground does while down is held on one knee: it ripples, and what is
  *  loose on it begins to jump. */
 export const TREMOR = {
-  /** It begins after this long on the knee, seconds, so that a quick launch is
-   *  without it, and is all it will be after this long; and it is gone in
+  /** It begins after this long on the knee, seconds, and is all it will
+   *  be once they can go up from it: LAUNCH.charge; and it is gone in
    *  about a third of a second once they are, or have thought better of it. */
   from: 0.7,
-  full: 3.5,
+  full: 4,
   stops: 6,
   /** How far from them it reaches, metres, at first and in the end. */
   near: 1.6,
@@ -10296,6 +10321,9 @@ export const HOP = {
   short: 0.3,
   /** Their feet clear the top by this much. */
   clear: 0.18,
+  /** Come down on the top, they stand on it: this far either side of a face of
+   *  it, and if their feet are no further under it than that, metres. */
+  top: {wide: 0.24, under: 0.2},
   /** How fast they come down, faster every second: brisker than falling off
    *  something, so that it is over quickly. */
   gravity: 24,

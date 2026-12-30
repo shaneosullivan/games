@@ -13,6 +13,7 @@ import {stems} from "./stems";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
+import {bench} from "./outside";
 
 // New Road from SuperValu to the fire station: the shop, the car park behind
 // its stone wall, and the station with its two red doors. From Street View,
@@ -576,7 +577,8 @@ function drawStation(b: MeshBuilder, lie: Lie, show: Show): void {
   // Red benches behind it, under the trees.
   for (const u of [101, 107, 113, 120]) {
     const [x, z] = spot(u, 35);
-    b.box(x, lie(x, z) + 0.55, z, N.along[0], N.along[1], 1.5, 0.4, 0.4, red);
+    const p = new THREE.Vector3(x, lie(x, z), z);
+    bench(b, p, Math.atan2(RIGHT.x, -RIGHT.z), red);
   }
 
   for (const [k, [u, v]] of F.poles.entries()) {

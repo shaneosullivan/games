@@ -10,6 +10,7 @@ import {bunch, trail} from "./outside";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
+import {seats} from "./seats";
 
 // The Municipal Hall over the Bowling Green, from a photograph taken square to
 // it: two broad towers with a pair of windows between them, on a terrace with
@@ -243,6 +244,8 @@ export function buildMunicipalHall(streets: Streets): THREE.Group {
     for (const out of [0.1, 0.28, 0.46]) {
       f.box(u, edge - out, 0.42, 3.3, 0.14, 0.06, red);
     }
+    const seat = f.at(u, edge - 0.28, 0.48);
+    seats.add(seat, f.at(u, edge - 1.28, 0.48).sub(seat), 3.3);
     slab(b, wall, u - 1.65, 0.62, u + 1.65, 0.8, 0.1, red);
   }
   // Half-barrels in red with black hoops, full of pink.

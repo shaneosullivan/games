@@ -13,6 +13,7 @@ import {stems} from "./stems";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
+import {seats} from "./seats";
 
 // The Dock, the pub at Castlepark with its name across the slates for the
 // whole harbour to read, and what stands round it: the walled terrace in
@@ -397,6 +398,9 @@ function terrace(kit: Kit, lie: (x: number, z: number) => number): void {
   drum(b, px, y0 + 3.32, pz, 0.23, 0.05, 0.2, 6, black);
   // A bench under the shop window.
   f.box((D.shop[0] + D.shop[1]) / 2, -0.42, 0.42, wide * 0.3, 0.4, 0.05, oak);
+  const by = (d: number): THREE.Vector3 =>
+    f.at((D.shop[0] + D.shop[1]) / 2, d, 0.47);
+  seats.add(by(-0.42), by(-1.42).sub(by(-0.42)), wide * 0.3);
 }
 
 /** One of the marina's pair: rubble below, slates hung above a little proud

@@ -11,6 +11,7 @@ import {barrel, bench, bunch, lampPost, pot} from "./outside";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
+import {seats} from "./seats";
 
 // The Spaniard, in the fork of the two roads at the top of Scilly: hung with
 // black slates to the High Road, yellow everywhere else, and painted from
@@ -587,6 +588,8 @@ export function buildSpaniard(streets: Streets): {
     }
     for (const s of [-1, 1]) {
       f.box(u, d + s * 0.62, y + 0.43, 1.6, 0.24, 0.05, tone);
+      const seat = f.at(u, d + s * 0.62, y + 0.48);
+      seats.add(seat, f.at(u, d, y).sub(seat), 1.6);
       const w = u + s * 0.6;
       f.box(w, d, y + 0.38, 0.06, 1.4, 0.08, tone);
       for (const t of [-1, 1]) {

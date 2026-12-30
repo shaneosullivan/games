@@ -8,6 +8,7 @@ import {pipe} from "./steps";
 import {stems} from "./stems";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
+import {seats} from "./seats";
 
 // What stands on the pavement outside a pub: tables and chairs, kegs and
 // barrels, benches, tubs of flowers. All of it is placed by where it stands on
@@ -220,6 +221,7 @@ export function bench(
   long = 1.8,
 ): void {
   const {c, s, at} = placing(p, turn);
+  seats.add(at(0, 0.475, 0), {x: -s, z: c}, long);
   for (let k = 0; k < 4; k++) {
     const q = at(0, 0.44, -0.16 + k * 0.12);
     b.box(q.x, q.y, q.z, c, s, long, 0.09, 0.035, wood);

@@ -376,10 +376,11 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   track. On that they sprint: `onTrack` in `world/school.ts`, `PERSON.sprint`.
 - **Down, held from high up, is a dive** (`DIVE`): faster and faster, seen from
   above, on to one knee with a puff of whatever is there. **Down on the ground is
-  one knee, and up from that a launch** (`LAUNCH`). Held there, **the ground
+  one knee, and up from that a launch**, once they have been down for four
+  seconds (`LAUNCH.charge`) and the up button has lit up. All that while **the ground
   trembles** (`TREMOR`): every lit material ripples near `quake`, in
-  `render/air.ts`, and grit or grass jumps about on it. **Up,
-  tapped twice, is the same launch** without the wait.
+  `render/air.ts`, and grit or grass jumps about on it. Up any sooner is
+  only up.
 - **The camera swings round behind them as they go** (`FOLLOW.swing`). While the
   stick is held they keep to the way they set off, whatever the camera does: if
   the stick went by the view as it turned, they would circle for ever.
@@ -464,8 +465,15 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   garden walls too high to jump, and whatever `stems` knows the top of. A new
   lamp post or mast can be climbed once it is added there with its height.
   At a slant they still slide along a wall, as they do when flying.
-- **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel and then up,
-  or up twice. The longer they kneel the higher it is, and it ends on one knee.
+- **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel for four
+  seconds (`LAUNCH.charge`) and then up. It ends on one knee.
+- **The top of a garden wall is walked along** (`HOP.top`, `lowWalls.topAt()`) by
+  whoever comes down on it.
+- **Whoever stands by a bench for two seconds sits down on it** (`BENCH`), until they
+  move. A bench made by `bench()` is one already; anything else to sit on has to be
+  put in `seats` (`world/seats.ts`).
+- **The stone sails on the Pier Road are slides** (`world/slides.ts`), with gravity
+  or without: run up one and let go.
 - **Down lets them slide, and up while pulling away jumps off.**
 - **The place buttons put them on the ground** near the place, and a double tap
   that cannot be run to does nothing.

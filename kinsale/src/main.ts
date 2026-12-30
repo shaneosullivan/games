@@ -71,7 +71,7 @@ import {Sun} from "./render/sun";
 import {Blinds, Unseen} from "./render/unseen";
 import {surfaces} from "./render/surfaces";
 import {buildDressing} from "./ui/dressing";
-import {Experience, buildHud} from "./ui/hud";
+import {Experience, HUD, buildHud} from "./ui/hud";
 import {Previews} from "./ui/previews";
 import {MiniMap} from "./ui/miniMap";
 import {Readout, keepDev, keptDev} from "./ui/readout";
@@ -1306,6 +1306,7 @@ async function build(
       flyer.driven ? garage.now.mount : flyer.riding ? herd.mount : null,
     );
     hud.classList.toggle("driving", flyer.driven !== null);
+    hud.classList.toggle(HUD.primed, flyer.primed);
     const {car, body, squeal, spec} = garage.now;
     sound.car(flyer.driven && car ? car.voice : null, {
       rpm: body.rpm,
