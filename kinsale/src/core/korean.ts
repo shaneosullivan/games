@@ -224,9 +224,18 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Pour another": "한 잔 더 따르기",
   "Back to the bar": "바로 돌아가기",
   "Not a drop left.": "한 방울도 안 남았어요.",
-  "Tip it up and drink!": "기울여서 마셔요!",
-  "Drag to one side to tip the glass and drink":
-    "옆으로 끌어 잔을 기울여 마셔요",
+  "Stand it up tall, like a pint glass": "맥주잔처럼 똑바로 세워 주세요",
+  "Then turn on Rotation Lock, so it stays that way":
+    "그다음 화면 회전 잠금을 켜면 그대로 있어요",
+  "Turn on Rotation Lock, so the screen stays still as you tip it":
+    "화면 회전 잠금을 켜면 기울여도 화면이 돌아가지 않아요",
+  "Drink it sideways": "옆으로 든 채 마시기",
+  "Slowly tip the top of the screen towards you to drink":
+    "화면 위쪽을 천천히 몸 쪽으로 기울여 마셔요",
+  "Put a finger on the glass and slide it down to drink":
+    "잔에 손가락을 대고 아래로 밀어 마셔요",
+  "There is more in it. Tip it a bit further":
+    "아직 남았어요. 조금 더 기울여 보세요",
   "It is going everywhere! Get the glass under the tap":
     "다 흘러요! 잔을 꼭지 밑에 대세요",
   "Steady! It is slopping about": "천천히! 맥주가 출렁거려요",

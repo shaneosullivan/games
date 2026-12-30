@@ -82,6 +82,26 @@ const CSS = `
   min-height: 56px; padding: 0 28px; border-radius: 999px;
   background: #e2552f; font-size: 20px; }
 
+.k-pub-turn { position: absolute; inset: 0; margin: auto; width: fit-content;
+  height: fit-content; max-width: min(400px, calc(100% - 40px));
+  box-sizing: border-box; padding: 22px 28px; border-radius: 28px;
+  display: grid; justify-items: center; gap: 12px; text-align: center;
+  background: rgba(20,12,8,0.86); font-size: 24px; text-wrap: balance; }
+.k-pub-turn[hidden] { display: none; }
+.k-pub-turn small { font-size: 18px; font-weight: 600; color: #e9dcc4; }
+.k-pub-lock { position: absolute; left: 0; right: 0; margin: auto;
+  width: fit-content; max-width: min(430px, calc(100% - 40px));
+  bottom: max(6%, calc(env(safe-area-inset-bottom) + 16px));
+  box-sizing: border-box; padding: 11px 22px; border-radius: 22px;
+  text-align: center; text-wrap: balance; font-size: 17px;
+  background: rgba(20,12,8,0.72); }
+.k-pub-turn svg { display: block; width: 96px; height: 96px; fill: none;
+  stroke: #ffd23a; stroke-width: 5; stroke-linecap: round;
+  animation: k-pub-stand 2.6s ease-in-out infinite; }
+.k-pub .k-pub-turn button { min-height: 50px; padding: 0 22px;
+  border-radius: 999px; background: #6b4a30; font-size: 18px; }
+@keyframes k-pub-stand { 0%, 20% { transform: rotate(-90deg); }
+  55%, 100% { transform: none; } }
 .k-pub-card { position: absolute; inset: 0; display: grid;
   place-items: center; pointer-events: auto; background: rgba(12,6,3,0.42);
   padding: max(12px, env(safe-area-inset-top)) 12px
@@ -142,11 +162,13 @@ const CSS = `
 }
 @keyframes k-pub-in { from { transform: scale(0.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .k-pub-ask, .k-pub-card > div { animation: none; } }
+  .k-pub-ask, .k-pub-card > div, .k-pub-turn svg { animation: none; } }
 `;
 
 const GLASS = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 5h18l-3 30H14zM12 12h16"/></svg>`;
 const TAP = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4v13M15 4h10M8 17h20q5 0 5 6v4M8 12v11M33 32v4"/></svg>`;
+
+const STAND = `<svg viewBox="0 0 80 80" aria-hidden="true"><rect x="22" y="8" width="36" height="64" rx="6"/><path d="M37 64h6"/></svg>`;
 
 export interface PubDoes {
   enter(): void;
@@ -157,6 +179,8 @@ export interface PubDoes {
   brand(which: Brand): void;
   serve(): void;
   drink(): void;
+  /** They would sooner drink it with the screen on its side. */
+  sideways(): void;
   again(): void;
   /** A finger moved on nothing in particular, this many points. */
   look(x: number, y: number): void;
@@ -337,6 +361,27 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
   const drinking = make("div", "", indoors);
   button("k-pub-out", t("Put it down"), drinking, () => does.back());
 
+  const lock = make(
+    "div",
+    "k-pub-lock",
+    drinking,
+    `🔒 ${t("Turn on Rotation Lock, so the screen stays still as you tip it")}`,
+  );
+  lock.hidden = true;
+  const turn = make("div", "k-pub-turn", drinking);
+  turn.setAttribute("role", "status");
+  turn.hidden = true;
+  make("i", "", turn).innerHTML = STAND;
+  make("b", "", turn, t("Stand it up tall, like a pint glass"));
+  // In that order: locked while it is on its side, it would stay on its side.
+  make(
+    "small",
+    "",
+    turn,
+    t("Then turn on Rotation Lock, so it stays that way"),
+  );
+  button("", t("Drink it sideways"), turn, () => does.sideways());
+
   const card = make("div", "k-pub-card ui-interactive", indoors);
   card.setAttribute("role", "dialog");
   card.hidden = true;
@@ -375,6 +420,10 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
     stick,
     tilt,
     pull,
+    /** Whether there is a finger on nothing in particular. */
+    get held(): boolean {
+      return fingers.size > 0;
+    },
     /** Behind a curtain, as they are about to be somewhere else. */
     async behind(go: () => void | Promise<void>): Promise<void> {
       if (closing) {
@@ -441,6 +490,16 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
       if (done !== null) {
         bar.style.setProperty("--done", done.toFixed(3));
       }
+    },
+    /** A tip, for whoever has it upright already. */
+    lockTip(on: boolean): void {
+      if (lock.hidden === on) {
+        lock.hidden = !on;
+      }
+    },
+    /** Asks for the screen to be stood upright. */
+    standUp(on: boolean): void {
+      turn.hidden = !on;
     },
     serve(on: boolean): void {
       if (serve.hidden === on) {

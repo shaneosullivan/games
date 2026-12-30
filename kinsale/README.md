@@ -603,6 +603,11 @@ the town is neither drawn nor moved on. All the numbers are `PUB` in
   in a pub, and never more than `PUB.stout.longest` here.
 - **The marks** are `PUB.marks`, and each that is lost says why. Spilling some
   takes marks off the rest as well: a fifth of a glass gone is half of them.
+- **Drinking it** (`pub/drink.ts`) goes by how the device is tilted, or by a
+  finger, or both. On its side, they are asked to stand it up first. However it is held to begin with counts as upright. Which way
+  round the screen is comes from `window.orientation`: an iPad's
+  `screen.orientation.angle` is a quarter turn out from what its tilt is
+  measured from.
 - **It swings** when the glass is moved (`Slosh`), and goes over the lip if that
   is quick and it is nearly full. A head on it stills it.
 - **The arms** are `models/barman.py`, and the hands are `models/hand.py`: bones

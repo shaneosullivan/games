@@ -384,20 +384,22 @@ export function standing(
 }
 
 function shell(j: Joinery): void {
-  const [w, d, h] = [PUB.wide / 2, PUB.deep / 2, PUB.high];
+  const {left, right, high: h} = PUB;
+  const d = PUB.deep / 2;
+  const [all, mid] = [right - left, (left + right) / 2];
   const {bar} = PUB;
   // Red tiles about the bar and speckled carpet everywhere else, with a black
   // strip where one meets the other.
   const edge = bar.front + 1.15;
-  j.box("tiles", [0, -0.05, (edge - d) / 2], [w * 2, 0.1, edge + d], 0xffffff);
-  j.box("carpet", [0, -0.05, (edge + d) / 2], [w * 2, 0.1, d - edge], 0xffffff);
-  j.box("paint", [0, 0.001, edge], [w * 2, 0.012, 0.05], BLACK);
+  j.box("tiles", [mid, -0.05, (edge - d) / 2], [all, 0.1, edge + d], 0xffffff);
+  j.box("carpet", [mid, -0.05, (edge + d) / 2], [all, 0.1, d - edge], 0xffffff);
+  j.box("paint", [mid, 0.001, edge], [all, 0.012, 0.05], BLACK);
   j.box("carpet", [0, 0.004, d - 0.55], [1.5, 0.012, 0.9], 0x55504c);
-  j.box("ceiling", [0, h + 0.05, 0], [w * 2, 0.1, d * 2], 0xffffff);
+  j.box("ceiling", [mid, h + 0.05, 0], [all, 0.1, d * 2], 0xffffff);
   for (const z of [-2.2, -0.35, 1.15, 2.6]) {
-    j.box("wood", [0, h - 0.06, z], [w * 2, 0.13, 0.14], BLACK);
+    j.box("wood", [mid, h - 0.06, z], [all, 0.13, 0.14], BLACK);
   }
-  for (const x of [-2.55, 0.75, 2.75]) {
+  for (const x of [-4.2, -2.55, 0.75, 2.75]) {
     j.box("wood", [x, h - 0.05, 0], [0.13, 0.1, d * 2], BLACK);
   }
 
@@ -407,9 +409,15 @@ function shell(j: Joinery): void {
   const [a, c, sill, head] = [1.15, 3.55, 0.92, 2.2];
   j.box("paint", [0, h - (h - 2.12) / 2, z], [1.5, h - 2.12, wall], CREAM);
   for (const s of [-1, 1]) {
+    const end = s < 0 ? left : right;
     const tint = s < 0 ? 0xdcb866 : MUSTARD;
     j.box("paint", [(s * (0.72 + a)) / 2, h / 2, z], [a - 0.72, h, wall], tint);
-    j.box("paint", [(s * (w + c)) / 2, h / 2, z], [w - c, h, wall], tint);
+    j.box(
+      "paint",
+      [(end + s * c) / 2, h / 2, z],
+      [Math.abs(end) - c, h, wall],
+      tint,
+    );
     j.box("paint", [(s * (a + c)) / 2, sill / 2, z], [c - a, sill, wall], tint);
     j.box(
       "paint",
@@ -469,17 +477,17 @@ function shell(j: Joinery): void {
 
   // The stone wall on the left, and yellow boards with white over them round on
   // the right. Behind, dark panels.
-  j.box("stone", [-w - 0.06, h / 2, 1.05], [0.12, h, d * 2 - 2.1], 0xffffff);
-  j.box("wood", [-w - 0.06, h / 2, -2.4], [0.12, h, 2.2], MAHOGANY);
-  j.box("paint", [w + 0.06, h / 2, 0], [0.12, h, d * 2], CREAM);
-  j.box("paint", [w - 0.01, 0.62, 0], [0.03, 1.24, d * 2], MUSTARD);
+  j.box("stone", [left - 0.06, h / 2, 1.05], [0.12, h, d * 2 - 2.1], 0xffffff);
+  j.box("wood", [left - 0.06, h / 2, -2.4], [0.12, h, 2.2], MAHOGANY);
+  j.box("paint", [right + 0.06, h / 2, 0], [0.12, h, d * 2], CREAM);
+  j.box("paint", [right - 0.01, 0.62, 0], [0.03, 1.24, d * 2], MUSTARD);
   for (const y of [0.3, 0.6, 0.9, 1.235]) {
-    j.box("paint", [w - 0.028, y, 0], [0.008, 0.012, d * 2], 0x7a5a1c);
+    j.box("paint", [right - 0.028, y, 0], [0.008, 0.012, d * 2], 0x7a5a1c);
   }
-  j.box("wood", [0, h / 2, -d - 0.06], [w * 2, h, 0.12], DARK);
+  j.box("wood", [mid, h / 2, -d - 0.06], [all, h, 0.12], DARK);
   for (const [from, to] of [
-    [-w + 0.1, bar.left - 0.05],
-    [bar.shelved + 0.1, w],
+    [left + 0.1, bar.left - 0.05],
+    [bar.shelved + 0.1, right],
   ]) {
     for (let x = from; x < to; x += 0.13) {
       j.box("wood", [x, 1.1, -d + 0.012], [0.11, 2.2, 0.024], MAHOGANY);
@@ -488,7 +496,7 @@ function shell(j: Joinery): void {
   for (let k = 0; k < 15; k++) {
     j.box(
       "wood",
-      [-w + 0.012, 1.1, -d + 0.1 + k * 0.13],
+      [left + 0.012, 1.1, -d + 0.1 + k * 0.13],
       [0.024, 2.2, 0.11],
       MAHOGANY,
     );
@@ -822,15 +830,18 @@ function counter(j: Joinery): void {
 
 /** Left of the door: where they play. */
 function session(j: Joinery): void {
-  const [w, d] = [PUB.wide / 2, PUB.deep / 2];
+  const {left} = PUB;
+  const d = PUB.deep / 2;
   // The screen between it and the door, with turned spindles along the top, and
   // the noticeboard.
   screen(j, -1.0, 1.75, d - 0.02);
   j.picture([-0.95, 1.58, 2.75], [0.62, 0.44], HALF, notices, {sharp: 420});
   // A bench along under the window, and another with its back to the panels.
-  bench(j, -2.6, d - 0.25, 2.9, Math.PI);
+  bench(j, (left - 1.05) / 2, d - 0.25, -1.15 - left, Math.PI);
   j.at(-3.05, 0, 2.25, 0, () => table(j, 0.36));
   j.at(-1.75, 0, 2.3, 0, () => table(j, 0.36));
+  j.at(-4.45, 0, 2.25, 0, () => table(j, 0.36));
+  standing(j, -4.58, 0.733, 2.36, 0.6);
   standing(j, -3.18, 0.733, 2.3, 0.72);
   standing(j, -2.92, 0.733, 2.12, 0.4);
   standing(j, -1.68, 0.733, 2.42, 0.93);
@@ -838,10 +849,12 @@ function session(j: Joinery): void {
     [-3.35, 1.6, Math.PI * 0.94],
     [-2.5, 1.62, Math.PI * 1.1],
     [-1.75, 1.6, Math.PI],
+    [-4.72, 1.6, Math.PI * 0.95],
+    [-4.1, 1.66, Math.PI * 1.12],
   ]) {
-    j.at(x, 0, z, yaw + Math.PI, () => chair(j, 0x5a2413, null));
+    j.at(x, 0, z, yaw, () => chair(j, 0x5a2413, null));
   }
-  guitar(j, -3.86, 0.02, 2.86);
+  guitar(j, left + 0.44, 0.02, 2.75);
   // Curtains, tied back.
   for (const x of [-3.72, -1.24]) {
     for (let k = 0; k < 6; k++) {
@@ -864,9 +877,27 @@ function session(j: Joinery): void {
     BRASS,
   );
 
+  // Past the window there are two metres of wall, with photographs on it, and
+  // the oval mirror.
+  for (const [x, y, wide, tall, k] of [
+    [-4.72, 1.86, 0.44, 0.34, 50],
+    [-4.72, 1.46, 0.44, 0.34, 51],
+    [-5.2, 1.86, 0.3, 0.38, 52],
+    [-5.2, 1.44, 0.3, 0.34, 53],
+  ]) {
+    j.picture([x, y, d - 0.012], [wide, tall], Math.PI, racing(k));
+  }
+  // The back corner, by the way out: a small table for two.
+  j.at(-4.75, 0, -2.45, 0, () => table(j, 0.32));
+  standing(j, -4.66, 0.733, -2.36, 0.8);
+  j.at(-4.8, 0, -1.82, 0.1, () => chair(j, 0x5a2413, null));
+  for (const [k, x] of [-4.55, -5.05].entries()) {
+    j.picture([x, 1.62, -d + 0.03], [0.36, 0.46], 0, racing(60 + k));
+  }
+
   // The fire: a black surround let into the stone, a stove in it, an oval mirror
   // over it, and photographs along the shelf.
-  j.at(-w, 0, 0.55, HALF, () => {
+  j.at(left, 0, 0.55, HALF, () => {
     const black = 0x1b1a1b;
     j.box("gloss", [0, 0.55, 0.05], [1.3, 1.1, 0.1], black);
     j.box("gloss", [0, 1.13, 0.12], [1.5, 0.06, 0.28], black);
@@ -918,12 +949,12 @@ function session(j: Joinery): void {
     });
   });
   for (const [k, z] of [2.35, 2.75, 3.12].entries()) {
-    j.picture([-w + 0.012, 1.72, z], [0.27, 0.36], HALF, racing(20 + k));
-    j.picture([-w + 0.012, 1.3, z], [0.27, 0.34], HALF, racing(30 + k));
+    j.picture([left + 0.012, 1.72, z], [0.27, 0.36], HALF, racing(20 + k));
+    j.picture([left + 0.012, 1.3, z], [0.27, 0.34], HALF, racing(30 + k));
   }
   // Round the corner, by the green stool.
   for (const [k, z] of [-1.75, -2.2, -2.7].entries()) {
-    j.picture([-w + 0.03, 1.66, z], [0.34, 0.42], HALF, racing(40 + k));
+    j.picture([left + 0.03, 1.66, z], [0.34, 0.42], HALF, racing(40 + k));
   }
   j.picture([-3.85, 1.55, -d + 0.03], [0.6, 0.8], 0, notices, {sharp: 300});
 }
@@ -1122,7 +1153,7 @@ function guitar(j: Joinery, x: number, y: number, z: number): void {
 
 /** Right of the door: the snug, and the wall past it. */
 function snug(j: Joinery): void {
-  const [w, d] = [PUB.wide / 2, PUB.deep / 2];
+  const [w, d] = [PUB.right, PUB.deep / 2];
   screen(j, 1.0, 1.75, d - 0.02);
   bench(j, 2.65, d - 0.25, 2.9, Math.PI);
   bench(j, w - 0.25, 1.9, 2.3, -HALF);
@@ -1319,7 +1350,7 @@ function motorbike(j: Joinery, x: number, y: number, z: number): void {
 
 export function buildRoom(): Room {
   const j = new Joinery();
-  const [w, d] = [PUB.wide / 2, PUB.deep / 2];
+  const [w, d] = [PUB.right, PUB.deep / 2];
   const {bar} = PUB;
   shell(j);
   counter(j);
@@ -1327,7 +1358,7 @@ export function buildRoom(): Room {
   snug(j);
   // The oval mirror by the window, over where they play.
   j.picture(
-    [-3.93, 1.72, d - 0.012],
+    [-4.15, 1.72, d - 0.012],
     [0.36, 0.5],
     Math.PI,
     mirror("Ale", "#b3262c"),
@@ -1340,14 +1371,16 @@ export function buildRoom(): Room {
     // The screens, the benches, the tables, the stoves and the fire.
     [-1.06, 1.7, -0.94, d],
     [0.94, 1.7, 1.06, d],
-    [-4.2, d - 0.5, -1.1, d],
+    [PUB.left, d - 0.5, -1.1, d],
     [1.1, d - 0.5, w, d],
     [w - 0.5, 0.75, w, d],
     [-3.38, 1.95, -2.72, 2.55],
     [-2.05, 2.0, -1.45, 2.6],
     [2.45, 2.0, 3.05, 2.6],
     [1.06, 0.94, 1.54, 1.42],
-    [-w, -0.15, -w + 0.55, 1.25],
+    [-4.78, 1.95, -4.12, 2.55],
+    [-5.07, -2.77, -4.43, -2.13],
+    [PUB.left, -0.15, PUB.left + 0.55, 1.25],
     [3.39, bar.front + 0.24, 3.71, bar.front + 0.6],
   ];
   // The white stools along the long side, and a dark one with a green seat at the
@@ -1363,7 +1396,7 @@ export function buildRoom(): Room {
   solids.push([x - 0.18, z - 0.16, x + 0.18, z + 0.16]);
   for (const [from, to] of [
     [
-      [-w, 2.36, 0.9],
+      [PUB.left, 2.36, 0.9],
       [-1.05, 2.36, 1.75],
     ],
     [
@@ -1379,7 +1412,7 @@ export function buildRoom(): Room {
       [w - 0.06, 2.36, bar.front + 0.15],
     ],
     [
-      [-4.2, 2.3, d - 0.12],
+      [PUB.left + 0.1, 2.3, d - 0.12],
       [-1.1, 2.3, d - 0.12],
     ],
     [

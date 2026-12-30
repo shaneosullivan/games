@@ -78,6 +78,11 @@ export class Pub {
   private glanceY = 0;
   private swallow = 0;
   private finished = 0;
+  /** Seconds the screen has been upright, while they are being asked to stand
+   *  it up; null if they are not. */
+  private standing: number | null = null;
+  /** Whether they have had any of this one. */
+  private drank = false;
   private marked = false;
 
   constructor(
@@ -97,6 +102,7 @@ export class Pub {
       brand: which => this.pick(which),
       serve: () => this.stout.serve(),
       drink: () => void this.drink(),
+      sideways: () => this.stood(),
       again: () => void this.glass.behind(() => this.start()),
       look: (x, y) => this.turn(x, y),
     });
@@ -169,9 +175,9 @@ export class Pub {
     day.position.set(0.6, 1.6, 4);
     scene.add(new THREE.HemisphereLight(0xffeedb, 0x6b4a38, 2.3), day);
     for (const [lx, ly, lz, colour, power, far] of [
-      [-2.7, 1.9, 2.7, 0xffe0b0, 3.4, 4.5],
+      [-3.3, 1.9, 2.6, 0xffe0b0, 4.2, 5.4],
       [2.7, 1.9, 2.6, 0xffe0b0, 3.4, 4.5],
-      [-3.7, 1.35, -0.45, 0xffa04a, 2.6, 3.4],
+      [PUB.left + 0.6, 1.35, -0.45, 0xffa04a, 3, 4],
       [0.2, 1.85, -2.75, 0xffe6c0, 3, 3.6],
     ]) {
       const one = new THREE.PointLight(colour, power, far, 1.5);
@@ -301,23 +307,21 @@ export class Pub {
     // Asked for at once, while it still counts as their tap.
     const told = this.tilt.start();
     await this.glass.behind(async () => {
-      const live = await told;
+      await told;
       const {clientWidth, clientHeight} = this.host;
       this.stage.mode = "drink";
       this.stream.visible = false;
       this.noises.quiet();
-      this.drinking.fill(
-        clientWidth,
-        clientHeight,
-        this.stout.head / Math.max(0.3, this.stout.full),
-      );
+      this.fill();
+      // A screen stood up is the shape of a pint glass, and one on its side is
+      // not. A computer cannot be stood up, so is not asked.
+      this.standing =
+        clientWidth > clientHeight && navigator.maxTouchPoints > 0 ? 0 : null;
       this.finished = 0;
+      this.drank = false;
       this.glass.show("drink");
-      this.glass.hint(
-        live
-          ? "Tip it up and drink!"
-          : "Drag to one side to tip the glass and drink",
-      );
+      this.glass.standUp(this.standing !== null);
+      this.glass.lockTip(false);
     });
   }
 
@@ -330,13 +334,10 @@ export class Pub {
       const [a, b] = PUB.pour.glance;
       this.glanceX = clamp(this.glanceX + x * turn * 0.6, -a, a);
       this.glanceY = clamp(this.glanceY + y * turn * 0.6, -b, b);
-    } else if (!this.tilt.live) {
-      const wide = Math.max(200, this.host.clientWidth);
-      this.drinking.byHand = clamp(
-        this.drinking.byHand - (x / wide) * 3,
-        -2.6,
-        2.6,
-      );
+    } else {
+      const {clientWidth, clientHeight} = this.host;
+      const across = Math.max(200, Math.min(clientWidth, clientHeight));
+      this.drinking.drag(x / across, y / across);
     }
   }
 
@@ -345,14 +346,10 @@ export class Pub {
     const aspect = host.clientWidth / Math.max(1, host.clientHeight);
     const keys = glass.keyed(dt);
     if (this.stage.mode === "drink") {
-      if (keys && !this.tilt.live) {
-        this.drinking.byHand = clamp(
-          this.drinking.byHand - keys * dt * 1.4,
-          -2.6,
-          2.6,
-        );
+      if (keys) {
+        this.drinking.drag(keys * dt * 0.6, 0);
       }
-      this.sup(dt);
+      this.sup(keys !== 0 || glass.held, dt);
       return;
     }
     const sees = this.stage.mode === "pour" ? PUB.pour : PUB;
@@ -417,8 +414,8 @@ export class Pub {
   }
 
   private blocked(x: number, z: number, r: number): boolean {
-    const [w, d] = [PUB.wide / 2 - r, PUB.deep / 2 - r];
-    if (Math.abs(x) > w || Math.abs(z) > d) {
+    const d = PUB.deep / 2 - r;
+    if (x < PUB.left + r || x > PUB.right - r || Math.abs(z) > d) {
       return true;
     }
     return (this.room?.solids ?? []).some(([x0, z0, x1, z1]) => {
@@ -762,15 +759,54 @@ export class Pub {
     this.glass.score(score, best, picture);
   }
 
-  private sup(dt: number): void {
-    const {drinking, noises} = this;
-    drinking.step(this.tilt, dt);
+  private fill(): void {
+    const {clientWidth, clientHeight} = this.host;
+    const {head, full} = this.stout;
+    this.drinking.fill(clientWidth, clientHeight, head / Math.max(0.3, full));
+  }
+
+  /** It is upright, or it is not going to be: off they go. */
+  private stood(): void {
+    this.standing = null;
+    this.glass.standUp(false);
+  }
+
+  private sup(held: boolean, dt: number): void {
+    const {drinking, noises, glass, tilt} = this;
+    if (this.standing !== null) {
+      // Poured afresh for every picture until it is the right way up, so it
+      // stands there level and full, however it is turned.
+      const {clientWidth, clientHeight} = this.host;
+      this.standing = clientWidth > clientHeight ? 0 : this.standing + dt;
+      this.fill();
+      drinking.step(tilt, false, dt);
+      drinking.draw(this.renderer);
+      if (this.standing > PUB.drink.stood) {
+        this.stood();
+      }
+      return;
+    }
+    drinking.step(tilt, held, dt);
     this.swallow -= dt;
     if (drinking.gulping) {
-      this.glass.hint("");
+      this.drank = true;
+      glass.hint("");
       if (this.swallow <= 0) {
         this.swallow = PUB.drink.swallow;
         noises.gulp();
+      }
+    }
+    const {clientWidth, clientHeight} = this.host;
+    glass.lockTip(tilt.live && !this.drank && clientHeight > clientWidth);
+    if (drinking.left > 0) {
+      if (!this.drank) {
+        glass.hint(
+          tilt.live
+            ? "Slowly tip the top of the screen towards you to drink"
+            : "Put a finger on the glass and slide it down to drink",
+        );
+      } else if (drinking.idle > PUB.drink.waits) {
+        glass.hint("There is more in it. Tip it a bit further");
       }
     }
     if (drinking.left === 0 && this.finished === 0) {

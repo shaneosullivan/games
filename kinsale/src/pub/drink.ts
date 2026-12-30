@@ -69,12 +69,17 @@ export class Tilt {
   };
 }
 
+// The old way of asking comes first. An iPad counts the new one from lying on its
+// side, and says how it is tilted from standing up: a quarter turn out, so every
+// pint was poured down the side of the screen.
 const angleNow = (): number =>
   THREE.MathUtils.degToRad(
-    screen.orientation?.angle ??
-      (window as unknown as {orientation?: number}).orientation ??
+    (window as unknown as {orientation?: number}).orientation ??
+      screen.orientation?.angle ??
       0,
   );
+
+const between = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 const MANY = 44;
 
@@ -82,9 +87,16 @@ export class Drinking {
   /** What is left, and whether any is going down just now. */
   left = 1;
   gulping = false;
-  /** With no way to tell how the device is held: how far they have tipped it by
-   *  hand, radians. */
-  byHand = 0;
+  /** Seconds since any was drunk. */
+  idle = 0;
+  /** How far they have tipped it with a finger: over to the side, and towards
+   *  them, radians. */
+  private readonly byHand = {lean: 0, nod: 0};
+  /** How the device was held to begin with, which is what counts as upright. */
+  private lean0: number | null = null;
+  private nod0 = 0;
+  private ready = 0;
+  private near = 0;
   private readonly scene = new THREE.Scene();
   private readonly lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly glass: THREE.ShaderMaterial;
@@ -185,30 +197,66 @@ export class Drinking {
 
   /** A new one, with the top of it wherever the top of the screen is now. */
   fill(wide: number, tall: number, head: number): void {
-    this.left = 0.93;
+    const {steady, least, ready} = PUB.drink;
+    this.left = THREE.MathUtils.clamp(
+      1 - ((wide / tall) * Math.tan(steady)) / 2,
+      least,
+      0.93,
+    );
+    this.ready = ready;
+    this.lean0 = null;
+    this.nod0 = this.near = this.idle = 0;
+    this.byHand.lean = this.byHand.nod = 0;
     this.head = THREE.MathUtils.clamp(head * 0.9, 0.05, 0.4);
     this.turn0 = angleNow();
     this.wide = wide / tall;
     this.tall = 1;
-    this.lean = this.swing = this.wave = this.byHand = 0;
+    this.lean = this.swing = this.wave = 0;
     this.lace = -1;
   }
 
-  step(tilt: Tilt, dt: number): void {
+  /** A finger has moved this far, in screens: to a side tips it that way, and
+   *  down brings the top of it towards them. */
+  drag(x: number, y: number): void {
+    const {drag} = PUB.drink;
+    const {byHand} = this;
+    byHand.lean = THREE.MathUtils.clamp(byHand.lean - x * drag, -1.3, 1.3);
+    byHand.nod = THREE.MathUtils.clamp(byHand.nod + y * drag, 0, 1.5);
+  }
+
+  /** `held` is whether there is a finger on it: let go, it stands up again. */
+  step(tilt: Tilt, held: boolean, dt: number): void {
     const D = PUB.drink;
     const {up} = tilt;
-    let to = this.byHand;
-    let nod = 0;
+    const {byHand} = this;
+    this.ready = Math.max(0, this.ready - dt);
+    if (!held) {
+      const stays = Math.exp(-dt * D.rights);
+      byHand.lean *= stays;
+      byHand.nod *= stays;
+    }
+    let to = byHand.lean;
+    let nod = byHand.nod;
     if (tilt.live) {
       // As it is on the screen the way that was when they started.
       const [c, s] = [Math.cos(this.turn0), Math.sin(this.turn0)];
       const x = up.x * c - up.y * s;
       const y = up.x * s + up.y * c;
       // Lying flat there is no telling which way it leans.
-      to = Math.hypot(x, y) > 0.22 ? Math.atan2(x, y) : this.lean;
-      nod = Math.asin(THREE.MathUtils.clamp(-up.z, 0, 1));
+      const tipped = Math.asin(THREE.MathUtils.clamp(-up.z, -1, 1));
+      if (Math.hypot(x, y) > 0.3) {
+        const leans = Math.atan2(x, y);
+        if (this.lean0 === null || this.ready > 0) {
+          this.lean0 = leans;
+        }
+        to += between(leans - this.lean0);
+      }
+      if (this.ready > 0) {
+        this.nod0 = THREE.MathUtils.clamp(tipped, D.back[0], D.back[1]);
+      }
+      nod += Math.max(0, tipped - this.nod0);
     }
-    const gap = Math.atan2(Math.sin(to - this.lean), Math.cos(to - this.lean));
+    const gap = between(to - this.lean);
     this.swing += (gap * D.swing * D.swing - this.swing * D.calms * 2) * dt;
     this.lean += this.swing * dt;
     this.wave = Math.max(
@@ -232,16 +280,30 @@ export class Drinking {
       room++;
     }
     // Or tipped up towards them, over the top edge.
-    const over = Math.max(0, nod - 0.3);
-    const nods = over < 1.45 ? Math.max(0, 1 - 0.85 * Math.tan(over)) : 0;
-    const holds = Math.min(room / along.length, nods);
+    const over = Math.max(0, nod - D.nod);
+    const nods = over < 1.45 ? Math.max(0, 1 - D.nods * Math.tan(over)) : 0;
+    const runs = THREE.MathUtils.smoothstep(
+      Math.abs(this.lean),
+      D.runs[0],
+      D.runs[1],
+    );
+    const holds = Math.min((room / along.length) * (1 - runs), nods);
     const spare = this.left - holds;
-    this.gulping = spare > 0.002 && this.left > 0;
+    this.gulping = spare > 0.002 && this.left > 0 && this.ready === 0;
+    this.idle = this.gulping ? 0 : this.idle + dt;
+    // Tipped towards them, it comes up the glass to meet them.
+    const comes = THREE.MathUtils.smoothstep(
+      nod,
+      0,
+      D.nod + Math.atan((1 - this.left) / D.nods),
+    );
+    this.near += (comes - this.near) * Math.min(1, dt * 8);
     if (this.gulping) {
       this.left = Math.max(
         0,
         this.left -
-          Math.min(spare, D.gulp * dt * (0.5 + Math.min(1, spare * 6))),
+          // A sip to begin with, and more the further it is tipped.
+          Math.min(spare, D.gulp * dt * (0.25 + Math.min(1, spare * 3))),
       );
       if (this.left < 0.012) {
         this.left = 0;
@@ -249,12 +311,16 @@ export class Drinking {
     }
     const at = this.left * (along.length - 1);
     const low = Math.floor(at);
-    const top =
+    let top =
       this.left === 0
         ? along[0] - 0.2
         : along[low] +
           (along[Math.min(along.length - 1, low + 1)] - along[low]) *
             (at - low);
+    top +=
+      Math.max(0, Math.min(0.3, lip - top)) *
+      this.near *
+      Math.min(1, this.left * 4);
     this.lace = Math.max(this.lace, Math.min(tall, top * uy));
     const u = this.glass.uniforms;
     u.half_.value.set(wide, tall);
