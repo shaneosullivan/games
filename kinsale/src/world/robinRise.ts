@@ -7,7 +7,6 @@ import {fit} from "./facades";
 import {Face, Frame, arched, bar, casement, glaze} from "./frame";
 import {along, wallAlong} from "./planting";
 import {foldingChair} from "./outside";
-import {seats} from "./seats";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
 import {BUSH, Plant} from "./trees";
@@ -409,7 +408,6 @@ export function buildRobinRise(streets: Streets): THREE.Group {
     const z = tz + oz * table.out;
     const y = lie(x, z) + (z > R.court.z0 ? 0.05 : 0);
     foldingChair(b, new THREE.Vector3(x, y, z), a, oak);
-    seats.add({x, y: y + 0.465, z}, {x: -ox, z: -oz}, 0.4).tucked = true;
   }
   const random = rng(17);
   for (const [u, d, y] of R.chimneys) {

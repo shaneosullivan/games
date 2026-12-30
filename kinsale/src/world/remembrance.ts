@@ -7,9 +7,10 @@ import {lay} from "./easternKerb";
 import {bench} from "./outside";
 import {along} from "./planting";
 import {Lie, Pair, grassBanks, harden, strip, taper} from "./plot";
-import {plaques} from "./plaques";
+import {glowRound, plaques} from "./plaques";
 import {planted} from "./remembrancePlan";
 import {roses} from "./roses";
+import {seats} from "./seats";
 import {placard} from "./signs";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
@@ -188,13 +189,19 @@ function drawGates(b: MeshBuilder, lie: Lie): Array<THREE.Mesh> {
       // On the road's side of it.
       const back = nx * ix + nz * iz > 0 ? -1 : 1;
       const [sx, sz] = spot(long / 2, back * 0.035);
-      plaques.add({
-        what: "remembrance",
+      const board = {
         middle: new THREE.Vector3(sx, low + up, sz),
         out: {x: nx * back, z: nz * back},
         wide,
         tall,
-      });
+      };
+      // The two boards that neverForget() draws.
+      const glow = glowRound(board, [
+        [0, 0, 1, 0.365],
+        [0.09, 0.365, 0.925, 1],
+      ]);
+      plaques.add({what: "remembrance", ...board, glow});
+      out.push(glow);
       out.push(
         placard(
           new THREE.Vector3(sx, low + up, sz),
@@ -1305,6 +1312,7 @@ function seat(
     put(s, 0, -0.1, [0.15, 0.42, 0.5]);
   }
   harden(x, z, u, 1.75, 0.55, y + 0.95);
+  seats.add({x, y: y + (which === 2 ? 0.51 : 0.49), z}, {x: ox, z: oz}, 1.5);
   if (which === 2) {
     // A plain slab between two square ends.
     put(0, 0, 0.38, [1.6, 0.44, 0.13]);

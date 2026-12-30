@@ -192,6 +192,8 @@ import {leafGap} from "./world/trees";
 import {buildStreet} from "./world/street";
 import {buildSky, skyLight} from "./world/sky";
 import {buildStreets} from "./world/streets";
+import {plaques} from "./world/plaques";
+import {seats} from "./world/seats";
 import {buildTerrain} from "./world/terrain";
 import {fetchTown, readTown} from "./world/town";
 import {buildTownPark} from "./world/townPark";
@@ -362,7 +364,7 @@ async function build(
   let goAnywhere: () => void = () => {};
   const hud = buildHud(
     app,
-    place => fly?.visit(place.from, place.at),
+    place => fly?.visit(place.from, place.at, place.stand),
     what => goTry(what),
     () => goAnywhere(),
     lift => {
@@ -1545,6 +1547,7 @@ async function build(
     );
     dressToRide();
     gardenSwing.update(doing.bench, dt);
+    plaques.update(doing.feet, dt);
     person.update(
       flyer.doing,
       dt,
@@ -1706,6 +1709,7 @@ async function build(
         buildings,
         audit: () => audit(map, buildings, streets, greenery),
         lowWalls,
+        seats,
         barrier,
         herd,
         cat: cats[0].cat,

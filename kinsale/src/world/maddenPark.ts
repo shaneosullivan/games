@@ -8,6 +8,7 @@ import {Frame, bar, casement, glaze} from "./frame";
 import {houseKit} from "./houseKit";
 import {slab, wallBetween} from "./openings";
 import {along} from "./planting";
+import {seats} from "./seats";
 import {stems} from "./stems";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
@@ -312,6 +313,8 @@ function dugouts({b, white}: Kit, lie: Lie): void {
     }
     f.box(0, -0.1, 2, 5.6, 2.2, 0.1, white);
     f.box(0, 0.55, 0.35, 5, 0.45, 0.1, seat);
+    const on = f.at(0, 0.55, 0.45);
+    seats.add(on, f.at(0, -1, 0.45).sub(on), 5);
   }
 }
 

@@ -2349,8 +2349,8 @@ export const CUDDLE = {
 
 /** Sitting down on a bench: world/seats.ts. */
 export const BENCH = {
-  /** Seconds of standing by one. */
-  after: 2,
+  /** Seconds of standing by one: only so long that nobody going past sits. */
+  after: 0.6,
   /** How near to one that is, metres, and how far behind the middle of it they
    *  can be; how high it can be over their feet; and how near to the end of it
    *  they sit. */
@@ -2359,7 +2359,7 @@ export const BENCH = {
   /** Or this far, for a chair at a table: the front of it is under that, and
    *  whoever comes to it comes from behind. */
   tucked: 1,
-  high: [-0.6, 0.9] as const,
+  high: [-0.6, 1.2] as const,
   elbow: 0.3,
   /** Seconds to sit down or get up, and how high they are lifted on the way. */
   sits: 0.6,
@@ -11380,10 +11380,10 @@ export const DIVE = {
 
 /** Going up off one knee: down is held on the ground, and then up. */
 export const LAUNCH = {
-  /** They have to have knelt for this long first, all in one go, seconds. By
-   *  then the ripples of TREMOR can be seen, which are what says so, and the
-   *  up button lights up with them. */
-  charge: 2,
+  /** They have to have knelt for this long first, seconds: hardly at all, and
+   *  not until the ripples of TREMOR show. It has been four, and two, and a
+   *  child who wants to jump does not want to wait for it. */
+  charge: 0.12,
   /** Up has to come within this long of letting go of down, seconds; and they
    *  stay on their knee for this much of it. */
   within: 0.9,
@@ -11415,7 +11415,7 @@ export const LAUNCH = {
  *  loose on it begins to jump. */
 export const TREMOR = {
   /** It begins after this long on the knee, seconds, and this long is all it
-   *  will be. They can go up before that, once it shows (LAUNCH.charge), with
+   *  will be. They can go up long before that (LAUNCH.charge), with
    *  less of a bang; and it is gone in about a third of a second once they
    *  are, or have thought better of it. */
   from: 0.7,
@@ -13140,10 +13140,34 @@ export const FIRST_LOOK = {
 
 /** Somewhere to jump to: where the camera goes, and what it looks at. Each is
  *  x, y, z in metres — east, up, SOUTH of the middle of town. */
+export interface Stand {
+  at: readonly [number, number];
+  yaw: number;
+}
+
+/** Stood in front of something to read: the camera comes in to this much of the
+ *  way it would be back, and looks this much down, until they move. */
+export const READS = {near: 0.36, pitch: -0.09};
+
+/** A sign that can be tapped has a glow round it for whoever is by it: from how
+ *  near, metres, it begins and is all there; how bright, from and to, as it
+ *  comes and goes, and the seconds that takes; and what is drawn round it,
+ *  metres. */
+export const BECKONS = {
+  from: 9,
+  full: 5.5,
+  bright: [0.35, 1] as const,
+  every: 1.9,
+  round: 0.2,
+  colour: "#ffc53d",
+};
+
 export const PLACES: ReadonlyArray<{
   name: string;
   from: readonly [number, number, number];
   at: readonly [number, number, number];
+  /** Where they are stood to read something, if there is something. */
+  stand?: Stand;
 }> = [
   {name: "Town", from: [330, 110, 330], at: [-150, 10, -40]},
   {name: "Scilly", from: [200, 60, 330], at: [450, 10, 120]},
@@ -13162,8 +13186,10 @@ export const PLACES: ReadonlyArray<{
   {name: "The Stables", from: [-497, 45, 1890], at: [-476, 35, 1921]},
   {
     name: "9/11 Garden",
-    from: [-1727, 104, 1829],
-    at: [-1745, 85, 1791],
+    // In front of the gate, to one side of the sign that is on it.
+    from: [-1776, 95, 1868],
+    at: [-1778.5, 85, 1851.9],
+    stand: {at: [-1777.9, 1854.9], yaw: 0.34},
   },
   {name: "Sandycove", from: [-10, 48, 3270], at: [-70, 2, 3165]},
 ];

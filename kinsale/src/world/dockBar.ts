@@ -368,6 +368,8 @@ function terrace(kit: Kit, lie: (x: number, z: number) => number): void {
     f.box(u, d, 0.72, 0.8, 1.8, 0.05, oak);
     for (const s of [-1, 1]) {
       f.box(u + s * 0.68, d, 0.42, 0.28, 1.8, 0.05, oak);
+      const on = f.at(u + s * 0.68, d, 0.47);
+      seats.add(on, f.at(u, d, 0.47).sub(on), 1.8).tucked = true;
       for (const e of [-0.62, 0.62]) {
         pipe(
           b,
