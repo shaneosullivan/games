@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {Reading, plaques} from "../world/plaques";
 import {
   BENCH,
+  READS,
   BESIDE,
   BARRIER,
   BUMP,
@@ -30,6 +31,7 @@ import {
   TREMOR,
   VIEW,
 } from "../config";
+import type {Stand} from "../config";
 import type {Machine} from "../kart/physics";
 import type {Doing, Landing} from "../person/person";
 import {hollowAt} from "../render/air";
@@ -395,6 +397,8 @@ export class FlyCamera {
   private roll = 0;
   /** The touch that is down, if it might yet be a tap; and the last tap. */
   private pressed: {id: number; x: number; y: number} | null = null;
+  /** Stood in front of something to read it, and not moved yet. */
+  private reads = false;
   /** Told when a plaque is tapped. */
   onRead: ((what: Reading) => void) | null = null;
   private lastTap: {x: number; y: number; t: number} | null = null;
@@ -929,17 +933,23 @@ export class FlyCamera {
     ) {
       this.stopErrand();
     }
+    this.reads &&=
+      this.idle &&
+      this.lift === 0 &&
+      Math.hypot(this.stick.x, this.stick.y) < 0.2;
     const drawn = this.doing.cuddle
       ? CUDDLE.camera.near
       : this.doing.bench
         ? BENCH.camera.near
-        : this.skimming
-          ? ERRAND.skim.back
-          : this.errand?.way.length
-            ? ERRAND.back
-            : this.aloft()
-              ? CLIMB.back
-              : 1;
+        : this.reads
+          ? READS.near
+          : this.skimming
+            ? ERRAND.skim.back
+            : this.errand?.way.length
+              ? ERRAND.back
+              : this.aloft()
+                ? CLIMB.back
+                : 1;
     this.drawn +=
       (drawn - 1 - this.drawn) * (1 - Math.exp(-ERRAND.skim.ease * dt));
     const left = this.stepHalt(dt);
@@ -2345,9 +2355,17 @@ export class FlyCamera {
   visit(
     from: readonly [number, number, number],
     at: readonly [number, number, number],
+    stand?: Stand,
   ): void {
     const {riding, driven} = this;
     const up = riding || driven !== null;
+    if (stand && !up) {
+      this.standAt(...stand.at, stand.yaw);
+      this.pitch = READS.pitch;
+      this.reads = true;
+      this.drawn = READS.near - 1;
+      return;
+    }
     const spot =
       (up && this.footNear(from, at, true)) ||
       (up || this.gravity ? this.footNear(from, at) : null);

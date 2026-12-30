@@ -414,8 +414,8 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   track. On that they sprint: `onTrack` in `world/school.ts`, `PERSON.sprint`.
 - **Down, held from high up, is a dive** (`DIVE`): faster and faster, seen from
   above, on to one knee with a puff of whatever is there. **Down on the ground is
-  one knee, and up from that a launch**, but only once the ground is seen to
-  ripple, which is when the up button lights up (`LAUNCH.charge`). For as long as they stay down **the ground
+  one knee, and up from that a launch**, with no
+  waiting: the up button lights up at once (`LAUNCH.charge`). For as long as they stay down **the ground
   trembles** (`TREMOR`): every lit material ripples near `quake`, in
   `render/air.ts`, and grit or grass jumps about on it, and the bang is bigger.
   **Up, tapped twice, is the same launch** (`LAUNCH.twice`), from the ground or
@@ -516,9 +516,12 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   on a place, in place of up**, and they come down there (`leapTo()`).
 - **The top of a garden wall is walked along** (`HOP.top`, `lowWalls.topAt()`) by
   whoever comes down on it.
-- **Whoever stands by a bench for two seconds sits down on it** (`BENCH`), until they
-  move. A bench made by `bench()` is one already; anything else to sit on has to be
+- **Whoever stops by a bench or a chair sits down on it** (`BENCH`), until they
+  move. One made by `bench()` or `foldingChair()` is a seat already; anything else to sit on has to be
   put in `seats` (`world/seats.ts`).
+- **A sign that can be tapped glows round its edge** for whoever is near
+  (`BECKONS`, `world/plaques.ts`). The shortcut to the 9/11 Garden stands them in
+  front of the one on its gate (`stand` in `PLACES`), with the camera in close.
 - **The stone sails on the Pier Road are slides** (`world/slides.ts`), with gravity
   or without: run up one and let go.
 - **The seat under the pergola at Robin Rise swings** (`world/gardenSwing.ts`). A

@@ -198,6 +198,8 @@ export function foldingChair(
   wood: THREE.Color,
 ): void {
   const {c, s, at} = placing(p, turn);
+  // They are mostly at a table, with no room to come to it from in front.
+  seats.add(at(0, 0.465, 0), {x: -s, z: c}, 0.4).tucked = true;
   for (let k = 0; k < 4; k++) {
     const q = at(0, 0.44, -0.15 + k * 0.1);
     b.box(q.x, q.y, q.z, c, s, 0.4, 0.075, 0.025, wood);

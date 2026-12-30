@@ -4,6 +4,7 @@ import {Paint} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import type {SignSpot} from "./buildings";
+import {decks} from "./decks";
 import {Face, bar, glaze} from "./frame";
 import {Draw, banner, houseKit} from "./houseKit";
 import {battenLights, block, slab, wallBetween} from "./openings";
@@ -589,7 +590,7 @@ export function buildSpaniard(streets: Streets): {
     for (const s of [-1, 1]) {
       f.box(u, d + s * 0.62, y + 0.43, 1.6, 0.24, 0.05, tone);
       const seat = f.at(u, d + s * 0.62, y + 0.48);
-      seats.add(seat, f.at(u, d, y).sub(seat), 1.6);
+      seats.add(seat, f.at(u, d, y).sub(seat), 1.6).tucked = true;
       const w = u + s * 0.6;
       f.box(w, d, y + 0.38, 0.06, 1.4, 0.08, tone);
       for (const t of [-1, 1]) {
@@ -643,6 +644,13 @@ export function buildSpaniard(streets: Streets): {
     new Paint(0x9b968b, LAYER.flags),
   );
   f.box((from + to) / 2, out - 0.15, top, to - from, 0.35, 0.12, rubble);
+  // It is somewhere to stand, and to get to the benches on it.
+  decks.quad(
+    f.at(from, deep, top),
+    f.at(to, deep, top),
+    f.at(to, out, top),
+    f.at(from, out, top),
+  );
   // Iron railings with a row of rings along the top.
   const posts = Math.round((to - from - 2.5) / 0.16);
   for (let k = 0; k <= posts; k++) {
