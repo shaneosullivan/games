@@ -115,7 +115,9 @@ const CSS = `
     /* And the sound and the settings are at the other end. */
     padding-right: calc(max(12px, env(safe-area-inset-right)) + 128px); }
   .k-doing { width: 150px; }
-  .k-hud .k-tries button { height: 104px; }
+  .k-tries { gap: 8px; }
+  /* All of them, however short the screen is. */
+  .k-hud .k-tries button { height: min(104px, calc((100vh - 74px) / 3)); }
   .k-going { flex-basis: 460px; }
   .k-spots { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     max-height: min(248px, calc(100vh - 118px)); }

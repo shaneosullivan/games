@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import {EXPERIENCES, HORSES, KART, PREVIEW} from "../config";
+import {EXPERIENCES, HORSES, KART, PREVIEW, RALLY} from "../config";
 import {shadowPicture} from "../horses/herd";
 import {Horse} from "../horses/horse";
 import type {Coat} from "../horses/coat";
 import {Experience, HUD} from "./hud";
 
-// The moving pictures on the buttons for the go-kart and the horses: the real
-// ones, going along with the dust flying up behind.
+// The moving pictures on the buttons for the go-kart, the horses and the rally
+// car: the real ones, going along with the dust flying up behind.
 //
 // Each is a small scene of its own, drawn to one side and then laid on the
 // screen right where its button is, so the button itself has nothing on it but
@@ -52,18 +52,21 @@ const backdrop = (low: number): THREE.Texture =>
     }
   });
 
-/** What is under them, `PREVIEW.tile` metres each way: a road, or a field. */
-const floor = (road: boolean): THREE.Texture => {
+const GROUND = {road: "#a2a3a4", field: "#79a24c", gravel: "#b79f7a"};
+type Ground = keyof typeof GROUND;
+
+/** What is under them, `PREVIEW.tile` metres each way. */
+const floor = (kind: Ground): THREE.Texture => {
   const made = painted(256, 256, g => {
-    g.fillStyle = road ? "#a2a3a4" : "#79a24c";
+    g.fillStyle = GROUND[kind];
     g.fillRect(0, 0, 256, 256);
     for (let k = 0; k < 900; k++) {
       const pale = Math.random() < 0.5;
       g.fillStyle = pale ? "rgba(255,255,220,0.13)" : "rgba(10,30,0,0.13)";
-      const long = road ? 3 : 4 + Math.random() * 12;
+      const long = kind === "road" ? 3 : 4 + Math.random() * 12;
       g.fillRect(Math.random() * 256, Math.random() * 256, long, 3);
     }
-    if (road) {
+    if (kind === "road") {
       g.fillStyle = "#eceae0";
       g.fillRect(20, 22, 110, 8);
     }
@@ -98,7 +101,7 @@ class Scene {
   private time = 0;
 
   constructor(
-    road: boolean,
+    kind: Ground,
     private readonly speed: number,
     private readonly dust: {
       from: readonly [number, number];
@@ -116,7 +119,7 @@ class Scene {
   ) {
     const {scene, camera} = this;
     scene.fog = new THREE.Fog(PREVIEW.haze, 9, 26);
-    this.ground = floor(road);
+    this.ground = floor(kind);
     const flat = new THREE.Mesh(
       new THREE.PlaneGeometry(PREVIEW.floor, PREVIEW.floor).rotateX(
         -Math.PI / 2,
@@ -202,10 +205,16 @@ class Scene {
   }
 }
 
-/** The kart from the car park, driving; nothing that is done to it here is seen
- *  out there. */
-function kartScene(kart: THREE.Object3D): Scene {
-  const model = kart.clone(true);
+/** The kart from the car park or one of the cars, driving; nothing that is done
+ *  to it here is seen out there. */
+function drivingScene(
+  what: THREE.Object3D,
+  look: typeof PREVIEW.kart | typeof PREVIEW.rally,
+  kind: Ground,
+  wheels: {front: number; back: number},
+  shade: readonly [number, number],
+): Scene {
+  const model = what.clone(true);
   // Not from where it is parked.
   model.position.set(0, 0, 0);
   model.rotation.set(0, 0, 0);
@@ -228,35 +237,27 @@ function kartScene(kart: THREE.Object3D): Scene {
   });
   const holder = new THREE.Group();
   holder.add(model);
-  const {speed} = PREVIEW.kart;
+  const {speed} = look;
   const part = (name: string): THREE.Object3D | undefined =>
     model.getObjectByName(name);
   const steers = [part("steer_L"), part("steer_R")];
   const front = [part("wheel_FL"), part("wheel_FR")];
   const axle = part("axle");
-  return new Scene(
-    true,
-    speed,
-    PREVIEW.kart.dust,
-    PREVIEW.kart,
-    [2.5, 1.9],
-    holder,
-    (dt, time) => {
-      // A little from side to side, as nobody drives dead straight.
-      const sway = Math.sin(time * 1.7);
-      holder.rotation.y = -Math.PI / 2 + 0.09 * sway;
-      holder.rotation.x = 0.012 * Math.sin(time * 9);
-      holder.position.set(0, 0.008 * Math.abs(Math.sin(time * 23)), 0);
-      holder.position.z = 0.12 * Math.sin(time * 1.7 - 1);
-      for (const s of steers) {
-        s?.rotation.set(0, 0.16 * Math.cos(time * 1.7), 0);
-      }
-      for (const w of front) {
-        w?.rotateX((-speed * dt) / KART.wheels.front);
-      }
-      axle?.rotateX((-speed * dt) / KART.wheels.back);
-    },
-  );
+  return new Scene(kind, speed, look.dust, look, shade, holder, (dt, time) => {
+    // A little from side to side, as nobody drives dead straight.
+    const sway = Math.sin(time * 1.7);
+    holder.rotation.y = -Math.PI / 2 + 0.09 * sway;
+    holder.rotation.x = 0.012 * Math.sin(time * 9);
+    holder.position.set(0, 0.008 * Math.abs(Math.sin(time * 23)), 0);
+    holder.position.z = 0.12 * Math.sin(time * 1.7 - 1);
+    for (const s of steers) {
+      s?.rotation.set(0, 0.16 * Math.cos(time * 1.7), 0);
+    }
+    for (const w of front) {
+      w?.rotateX((-speed * dt) / wheels.front);
+    }
+    axle?.rotateX((-speed * dt) / wheels.back);
+  });
 }
 
 function horseScene(): Scene {
@@ -273,7 +274,7 @@ function horseScene(): Scene {
     slope: 0,
   };
   return new Scene(
-    false,
+    "field",
     speed,
     PREVIEW.horse.dust,
     PREVIEW.horse,
@@ -345,7 +346,21 @@ export class Previews {
 
   /** Once it is known what the kart looks like. Its button comes with it. */
   kart(model: THREE.Object3D): void {
-    this.add("kart", kartScene(model));
+    const {kart} = PREVIEW;
+    this.add(
+      "kart",
+      drivingScene(model, kart, "road", KART.wheels, [2.5, 1.9]),
+    );
+  }
+
+  /** The same for the rally car that is on its button. */
+  rally(model: THREE.Object3D): void {
+    const {rally} = PREVIEW;
+    const {spec} = RALLY.cars.find(c => c.id === rally.which)!;
+    this.add(
+      "rally",
+      drivingScene(model, rally, "gravel", spec.wheels, [5, 2.9]),
+    );
   }
 
   private add(id: Experience, scene: Scene): void {

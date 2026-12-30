@@ -19,6 +19,7 @@ import {
   KART,
   OUTFIT,
   PERSON,
+  PREVIEW,
   RACING,
   RALLY,
   QUALITY,
@@ -1019,6 +1020,10 @@ async function build(
     } else if (what === "horse" && !flyer.riding) {
       const one = herd.call(flyer.position, BESIDE.waits);
       flyer.flyBeside(one, BESIDE.horse);
+    } else if (what === "rally" && !flyer.driven) {
+      const car = garage.all.find(k => k.car?.id === PREVIEW.rally.which)!;
+      car.waitFor(BESIDE.waits);
+      flyer.flyBeside(car, BESIDE.rally);
     }
   };
   goAnywhere = () => {
@@ -1042,7 +1047,14 @@ async function build(
     });
   // And as quietly for each of the cars.
   garage.all.slice(1).forEach(one => {
-    void one.load().catch(() => {});
+    void one
+      .load()
+      .then(() => {
+        if (one.looks && one.car?.id === PREVIEW.rally.which) {
+          previews.rally(one.looks);
+        }
+      })
+      .catch(() => {});
   });
   flyer.onEdge = at => barrier.strike(at, camera.position);
   flyer.onSplash = (at, power) => {
