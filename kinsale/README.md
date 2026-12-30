@@ -196,6 +196,7 @@ src/
   core/noBubble.ts   stops the bubble an iPad puts round a finger tapping quickly
   core/turned.ts     notices an iPad that was turned and never told the page
   core/route.ts      finds the way somewhere on foot, for a double tap
+  core/placeLink.ts  a link to a spot in the town, after a #, and back again
   core/roadGraph.ts  every junction and the roads between, for going far
   play/drops.ts      anything thrown up that comes down: water, mist, fluff
   play/spray.ts      wake, spray, cannonballs, and being wet

@@ -53,6 +53,7 @@ import {Peephole} from "./render/peephole";
 import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {keepGravity, keptGravity} from "./core/gravity";
+import {linkTo, placeIn} from "./core/placeLink";
 import {
   keepSpeeds,
   keepSpeedsShown,
@@ -369,6 +370,7 @@ async function build(
     place => fly?.visit(place.from, place.at, place.stand),
     what => goTry(what),
     () => goAnywhere(),
+    () => (fly ? linkTo(fly.whereabouts) : location.href),
     lift => {
       if (fly) {
         fly.lift = lift;
@@ -1704,13 +1706,26 @@ async function build(
   // Asking for a dot of it back waits until the card is really done, or the
   // way through the cloud would stick while it caught up.
   await arrival.step(DONE.drawn);
+  // Or straight to where a link says: see core/placeLink.ts.
+  const sentTo = placeIn(location.hash);
+  if (sentTo) {
+    flyer.goBack(sentTo);
+  }
+  window.addEventListener("hashchange", () => {
+    const next = placeIn(location.hash);
+    if (next && !flyer.hold && !flyer.dressing) {
+      flyer.goBack(next);
+    }
+  });
   // Not for ever: some never say that they are ready.
   await Promise.race([
     picture.prepare(scene, camera),
     new Promise(done => setTimeout(done, ARRIVAL.prepare * 1000)),
   ]);
   draw(0);
-  if (!arrival.still) {
+  if (sentTo) {
+    flyer.goBack(sentTo);
+  } else if (!arrival.still) {
     flyer.comeIn(new THREE.Vector3(...firstAt), ARRIVAL.swoop);
   }
   draw(0);

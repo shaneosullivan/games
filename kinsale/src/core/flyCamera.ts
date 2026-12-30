@@ -1,3 +1,4 @@
+import type {Whereabouts} from "./placeLink";
 import * as THREE from "three";
 import {Reading, plaques} from "../world/plaques";
 import {
@@ -2357,6 +2358,49 @@ export class FlyCamera {
     this.eased = this.position.y;
     this.falling = 0;
     this.standing = this.grounded = true;
+  }
+
+  /** Where they are, for a link to it. */
+  get whereabouts(): Whereabouts {
+    const {x, y, z} = this.position;
+    const flies = !this.standing;
+    return {
+      x,
+      z,
+      yaw: this.yaw,
+      y: flies ? y : this.doing.feet.y,
+      pitch: flies ? this.pitch : null,
+    };
+  }
+
+  /** To where a link says: in the air if it was made there, unless there is
+   *  gravity, and otherwise on their feet. */
+  goBack({x: wantX, y, z: wantZ, yaw, pitch}: Whereabouts): void {
+    const {x0, z0, x1, z1} = this.within(BARRIER.short + 0.5);
+    const x = THREE.MathUtils.clamp(wantX, x0, x1);
+    const z = THREE.MathUtils.clamp(wantZ, z0, z1);
+    if (y !== null && pitch !== null && !this.gravity) {
+      this.standAt(x, z, yaw);
+      this.standing = this.grounded = false;
+      this.pitch = pitch;
+      this.position.y = Math.max(y, this.surfaceAt(x, z) + FLY.eyeHeight);
+      this.glider.settle(this.position, this.radius());
+      this.was.copy(this.position);
+      this.from.copy(this.position);
+      this.eased = this.position.y;
+      return;
+    }
+    const high = pitch === null ? y : null;
+    const ground = this.groundAt(x, z);
+    if (high === null && !this.walk(x, z, ground)) {
+      // Only roughly where, and that is in a house or in the sea.
+      const spot = this.footNear([x, 0, z + 1], [x, ground, z]);
+      if (spot) {
+        this.putAt(spot, yaw);
+        return;
+      }
+    }
+    this.standAt(x, z, yaw, high === null ? undefined : high + 0.2);
   }
 
   /** Puts whatever they are driving or riding somewhere, with them still on

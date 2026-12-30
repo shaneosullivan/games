@@ -2,6 +2,7 @@ import {EXPERIENCES, PLACES} from "../config";
 import chofterUrl from "../assets/chofter.png";
 import {amongOthers} from "../core/home";
 import {t} from "../core/words";
+import {copyText} from "./sharing";
 import {tapAnyway} from "../../../shared/tapAnyway";
 
 // What is on the glass besides the town: things to do and places to jump to, two
@@ -26,6 +27,20 @@ const PIN = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
   <path fill="currentColor" fill-rule="evenodd" d="M12 2a7.5 7.5 0 0 0-7.5 7.5
   C4.5 15 12 22 12 22s7.5-7 7.5-12.5A7.5 7.5 0 0 0 12 2Zm0 4.7a2.8 2.8 0 1 1 0
   5.6 2.8 2.8 0 0 1 0-5.6Z"/></svg>`;
+
+/** Two links of a chain, and a tick. */
+const LINK = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+  stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
+  stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.6.4
+  l3-3a4.6 4.6 0 0 0-6.5-6.5L11.6 6.4M14 10a4.5 4.5 0 0 0-6.6-.4l-3 3a4.6
+  4.6 0 0 0 6.5 6.5l1.5-1.5"/></svg>`;
+const TICK = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+  stroke="currentColor" stroke-width="3.4" stroke-linecap="round"
+  stroke-linejoin="round" aria-hidden="true"><path
+  d="M4.5 12.5l5 5 10-11"/></svg>`;
+
+/** How long it says that it is copied, milliseconds. */
+const TOLD = 2000;
 
 const CSS = `
 /* --home is the room that the way back to the other games takes up. */
@@ -75,7 +90,8 @@ const CSS = `
    is more; the room under the last one is for it to come clear of that. */
 .k-spots { display: grid; gap: 8px; align-content: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  box-sizing: border-box; max-height: 324px; margin: -6px; padding: 6px 6px 40px;
+  box-sizing: border-box; margin: -6px;
+  max-height: min(324px, calc(100vh - 238px)); padding: 6px 6px 40px;
   overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y;
   -webkit-overflow-scrolling: touch; scrollbar-width: none;
   pointer-events: none;
@@ -87,6 +103,19 @@ const CSS = `
   color: #3a2600; background: linear-gradient(#ffe27a, #ffb921);
   border-color: #fff3c4; box-shadow: 0 6px 20px rgba(0,20,40,0.3); }
 .k-hud .k-lucky:active { background: #ffb921; }
+/* It has two faces, and the one that says it is done comes up from below. */
+.k-hud .k-share { display: grid; width: 100%; min-height: 46px; padding: 0;
+  margin-bottom: 14px; overflow: hidden; white-space: nowrap;
+  background: rgba(20,40,60,0.72); }
+.k-share span { grid-area: 1 / 1; display: flex; align-items: center;
+  justify-content: center; gap: 8px; border-radius: 999px;
+  transition: transform 340ms cubic-bezier(0.34,1.4,0.64,1), opacity 200ms; }
+.k-share .k-told { background: #1f9d55; transform: translateY(105%);
+  opacity: 0; }
+.k-share.no .k-told { background: #b3402e; }
+.k-share.told .k-told { transform: none; opacity: 1; }
+.k-share.told .k-ask { transform: translateY(-105%); opacity: 0; }
+.k-share.no svg { display: none; }
 .k-spots::-webkit-scrollbar { display: none; }
 .k-choosing .k-spots { pointer-events: auto; }
 .k-hud .k-spots button { padding: 12px 8px; white-space: nowrap;
@@ -107,7 +136,8 @@ const CSS = `
   .k-hud .k-tries button { height: min(108px, var(--each)); }
   .k-tries span { left: 11px; bottom: 10px; font-size: 15px; }
   .k-hud .k-lucky { font-size: 14px; padding: 0 2px; }
-  .k-spots { gap: 7px; max-height: 300px; }
+  .k-spots { gap: 7px; max-height: min(300px, calc(100vh - 238px)); }
+  .k-hud .k-share { font-size: 14px; }
   .k-hud .k-spots button { font-size: 13px; padding: 12px 2px; }
 }
 /* Getting on and off has the same bit of the screen, and waits its turn. */
@@ -135,7 +165,8 @@ const CSS = `
   .k-tries span { bottom: 9px; font-size: 16px; }
   .k-going { flex-basis: 460px; }
   .k-spots { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-    max-height: min(248px, calc(100vh - 118px)); }
+    max-height: min(248px, calc(100vh - 170px)); }
+  .k-hud .k-share { min-height: 40px; margin-bottom: 10px; font-size: 15px; }
   .k-hud .k-lucky { min-height: 44px; }
   .k-hud .k-spots button { font-size: 14px; padding: 11px 4px; }
 }
@@ -148,7 +179,7 @@ const CSS = `
   .k-hud .k-lucky { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .k-hud .k-pop, .k-hud .k-toggle svg { transition: none !important; }
+  .k-hud .k-pop, .k-hud .k-toggle svg, .k-hud .k-share * { transition: none !important; }
 }
 /* The switch all the games have, beside the settings. */
 .k-sound { position: absolute; width: 52px; height: 52px;
@@ -211,6 +242,8 @@ export function buildHud(
   goTo: (place: Place) => void,
   goTry: (what: Experience) => void,
   goAnywhere: () => void,
+  /** The address of where they are. */
+  linkHere: () => string,
   setLift: (lift: number) => void,
   setBrake: (pulled: boolean) => void,
 ): HTMLElement {
@@ -267,7 +300,7 @@ export function buildHud(
     return inner;
   };
   // Once the finger is up again: it may only be there to push the list.
-  const choice = (go: () => void): HTMLButtonElement => {
+  const choice = (go: () => void, stays = false): HTMLButtonElement => {
     const button = document.createElement("button");
     // The stick leaves alone anything marked as a control of its own.
     button.className = "k-pop ui-interactive";
@@ -290,7 +323,9 @@ export function buildHud(
         return;
       }
       go();
-      show(false);
+      if (!stays) {
+        show(false);
+      }
     });
     tapAnyway(button);
     return button;
@@ -308,6 +343,30 @@ export function buildHud(
   }
   const spots = column("Places", "k-going", "k-spots");
   spots.classList.add("ui-interactive");
+  const share = choice(() => {
+    void copyText(linkHere()).then(done => {
+      told.innerHTML = TICK;
+      told.append(t(done ? "Copied!" : "Could not copy"));
+      share.classList.toggle("no", !done);
+      share.classList.remove("told");
+      // Again from the start, if it is pressed twice.
+      void share.offsetWidth;
+      share.classList.add("told");
+      clearTimeout(untold);
+      untold = window.setTimeout(() => share.classList.remove("told"), TOLD);
+    });
+  }, true);
+  share.classList.add("k-share");
+  const ask = document.createElement("span");
+  ask.className = "k-ask";
+  ask.innerHTML = LINK;
+  ask.append(t("Share this place"));
+  const told = document.createElement("span");
+  told.className = "k-told";
+  told.setAttribute("role", "status");
+  share.append(ask, told);
+  let untold = 0;
+  spots.parentElement?.prepend(share);
   // Over the list and not in it, so that it is there however far down that is.
   const lucky = choice(goAnywhere);
   lucky.classList.add("k-lucky");
