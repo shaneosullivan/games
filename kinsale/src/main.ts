@@ -324,7 +324,7 @@ async function build(
   buildFor(renderer);
   letterAt(quality.lettering);
   potsWith(quality.pots);
-  const {map, land, hedges, cuts} = await readTown(packed);
+  const {map, land, hedges, cuts, drops: falls} = await readTown(packed);
   const {roads: roadHeights, field} = land;
   const shore = await standShore(map.ground, land.pieces);
   lowWalls.ground = (x, z) => heightAt(map.ground, x, z);
@@ -366,6 +366,7 @@ async function build(
     streets,
     shore,
     hedges,
+    falls,
     renderer,
     quality.hedge,
     quality,
@@ -1030,7 +1031,7 @@ async function build(
     last = now;
     draw(dt);
     sharpness.frame(now);
-    readout.frame(now, flyer.position);
+    readout.frame(now, flyer.position, flyer.yaw, flyer.goal());
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

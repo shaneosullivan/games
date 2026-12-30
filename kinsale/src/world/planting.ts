@@ -59,17 +59,36 @@ export function wallAlong(
     const u = {x: (q.x - p.x) / len, z: (q.z - p.z) / len};
     b.box(p.x, p.y - deep, p.z, u.x, u.z, 0.02, thick, tall + deep, face);
   };
+  const pieces: Array<{p: THREE.Vector3; q: THREE.Vector3; n: THREE.Vector3}> =
+    [];
   along(line, 1.5, lie, (p, q) => {
-    if (!last || last.distanceTo(p) > 0.01) {
+    const len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+    const n = new THREE.Vector3(-(q.z - p.z) / len, 0, (q.x - p.x) / len);
+    pieces.push({p, q, n});
+  });
+  /** Which way is out at a joint: half way between the two that meet there, or
+   *  light shows through on the outside of every bend. */
+  const mitre = (n: THREE.Vector3, other?: THREE.Vector3): THREE.Vector3 => {
+    const share = other ? 1 + n.dot(other) : 0;
+    // Round a sharp corner it would be a spike.
+    return other && share > 0.6 ? n.clone().add(other).divideScalar(share) : n;
+  };
+  pieces.forEach(({p, q, n}, k) => {
+    const [was, next] = [pieces[k - 1], pieces[k + 1]];
+    const joins = was && was.q.distanceTo(p) <= 0.01;
+    if (!joins) {
       end(p, q);
     }
     last = q;
-    const len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
-    const n = new THREE.Vector3(-(q.z - p.z) / len, 0, (q.x - p.x) / len);
+    const atP = mitre(n, joins ? was.n : undefined);
+    const atQ = mitre(
+      n,
+      next && next.p.distanceTo(q) <= 0.01 ? next.n : undefined,
+    );
     const to = (e: THREE.Vector3, o: number, up: number): THREE.Vector3 =>
       e
         .clone()
-        .addScaledVector(n, o)
+        .addScaledVector(e === p ? atP : atQ, o)
         .setY(e.y + up);
     const w = thick / 2;
     for (const s of [-1, 1]) {

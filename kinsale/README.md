@@ -203,7 +203,8 @@ src/
   ui/hud.ts          things to do and places to go, up and down, the map credit
   ui/previews.ts     the kart and the horse going along on their buttons
   ui/dressing.ts     the settings button, and the panel for choosing their looks
-  ui/readout.ts      frames a second and where you are, for whoever is making it:
+  ui/readout.ts      frames a second, where you are, which way you face and where
+                     a double tap is taking you, for whoever is making it:
                      five quick taps on the word "Settings" bring out the switches
   ui/riding.ts       the button for getting on a horse or into the kart
   kart/physics.ts    how the go-kart goes: its tyres, weight, engine and brakes
@@ -261,6 +262,7 @@ src/
   world/whiteHouseYard.ts the White House's back door, and the rusty shed by it
   world/tennisClub.ts the tennis club, and the rugby club's pitches
   world/hedgerows.ts hedges and field gates along the country roads
+  world/dropWalls.ts a stone wall wherever a pavement has a drop behind it
   world/roadWalls.ts the stone walls along Compass Hill, Winter's Hill
                      and the Low Road
   world/farmGate.ts  the farm gate on Compass Hill, and the barn behind it
@@ -356,6 +358,9 @@ choose their features; what was chosen is kept on the device.
   out 45 m at a time as they run, and a road that turns out to be shut is left
   out and the way found again. If it is a long way round by road, the whole way
   is felt out instead.
+  Whoever cannot fly there, on a horse or with gravity on, goes however far round
+  it is. **Horses swim, and so do people**: `shortCuts.ts` finds the narrow
+  crossings too, and one is taken if it is quicker than the ride (`SWIMS`).
   The way goes round houses, trees and posts (`world/stems.ts`), and by a gate
   if one is handy.
 - **A tap while they are flying somewhere stops them** (`HALT`): legs swung out in

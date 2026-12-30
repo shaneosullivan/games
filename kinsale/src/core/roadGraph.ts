@@ -9,8 +9,9 @@ import type {Shapes} from "../world/mapData";
 // The graph is quicker made than fetched, so only the short cuts across open
 // ground are in the bake: see world/shortCuts.ts.
 
-/** A short cut from one junction to another, by their places in `nodes`. */
-export type Cut = [number, number];
+/** A short cut from one junction to another, by their places in `nodes`; and
+ *  whether it is a swim. */
+export type Cut = [number, number, boolean];
 
 /** A road from one junction to the next, with no other joining it between. */
 interface Link {
@@ -22,6 +23,8 @@ interface Link {
   long: number;
   /** How many times further than it is it seems. */
   drag: number;
+  /** Over the water. How much further that seems is for whoever asks. */
+  wet: boolean;
 }
 
 /** Where somebody could get on to a link. */
@@ -105,20 +108,25 @@ export class RoadGraph {
         }
       }
     }
-    for (const [a, b] of cuts) {
-      this.cut(a, b);
+    for (const [a, b, wet] of cuts) {
+      this.cut(a, b, wet);
     }
   }
 
   /** Adds the way straight across from one junction to another. */
-  cut(a: number, b: number): void {
+  cut(a: number, b: number, wet = false): void {
     const [p, q] = [this.nodes[a], this.nodes[b]];
-    this.link(a, b, [p.x, p.z, q.x, q.z], ROAD_GRAPH.across);
+    this.link(a, b, [p.x, p.z, q.x, q.z], ROAD_GRAPH.across, wet);
+  }
+
+  /** Whether a link is a swim. */
+  wet(link: number): boolean {
+    return this.links[link]?.wet ?? false;
   }
 
   /** Whether one junction can be got to from another in no more than so many
-   *  metres. */
-  within(a: number, b: number, most: number): boolean {
+   *  metres, with each of a swim counted as so many. */
+  within(a: number, b: number, most: number, swim = 1): boolean {
     const {nodes, links} = this;
     const goal = nodes[b];
     const cost = new Map<number, number>([[a, 0]]);
@@ -131,7 +139,7 @@ export class RoadGraph {
       const here = cost.get(n) ?? 0;
       for (const l of nodes[n].links) {
         const other = links[l].a === n ? links[l].b : links[l].a;
-        const d = here + links[l].long;
+        const d = here + links[l].long * (links[l].wet ? swim : 1);
         const [dx, dz] = [nodes[other].x - goal.x, nodes[other].z - goal.z];
         const whole = d + Math.sqrt(dx * dx + dz * dz);
         if (whole <= most && d < (cost.get(other) ?? Infinity)) {
@@ -147,7 +155,13 @@ export class RoadGraph {
     return {junctions: this.nodes.length, links: this.links.length};
   }
 
-  private link(a: number, b: number, line: Array<number>, drag: number): void {
+  private link(
+    a: number,
+    b: number,
+    line: Array<number>,
+    drag: number,
+    wet = false,
+  ): void {
     const at = [0];
     const {bin} = ROAD_GRAPH;
     const n = this.links.length;
@@ -172,7 +186,7 @@ export class RoadGraph {
     if (long < 0.05) {
       return;
     }
-    this.links.push({a, b, line, at, long, drag});
+    this.links.push({a, b, line, at, long, drag, wet});
     this.nodes[a].links.push(n);
     this.nodes[b].links.push(n);
   }
@@ -190,7 +204,8 @@ export class RoadGraph {
     for (let i = ci - r; i <= ci + r; i++) {
       for (let j = cj - r; j <= cj + r; j++) {
         for (const n of this.bins.get(this.key(i, j)) ?? []) {
-          if (!found.has(n) && !shut.has(n)) {
+          // Nobody gets on to a swim halfway: they come to it by the road.
+          if (!found.has(n) && !shut.has(n) && !this.links[n].wet) {
             found.set(n, this.nearest(n, x, z));
           }
         }
@@ -228,11 +243,13 @@ export class RoadGraph {
   }
 
   /** The shortest way by road from near one place to near another, keeping off
-   *  the links that are `shut`; or null if there is none. */
+   *  the links that are `shut`; or null if there is none. Every metre of a swim
+   *  seems like `swim` of road; with Infinity they do not swim at all. */
   between(
     from: {x: number; z: number},
     to: {x: number; z: number},
     shut: ReadonlySet<number>,
+    swim = Infinity,
   ): RoadWay | null {
     const {astray} = ROAD_GRAPH;
     const starts = this.near(from.x, from.z, shut);
@@ -308,7 +325,8 @@ export class RoadGraph {
         }
       }
       for (const l of nodes[n].links) {
-        const {a, b, long, drag} = links[l];
+        const {a, b, long, wet} = links[l];
+        const drag = wet ? swim : links[l].drag;
         const other = a === n ? b : a;
         if (
           !shut.has(l) &&

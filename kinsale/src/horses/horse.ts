@@ -98,7 +98,9 @@ export class Horse {
     const gallop = smoothstep(speed, 6, 8.5);
     const mix = (walk: number, jog: number, run: number): number =>
       lerp(lerp(walk, jog, trot), run, gallop);
-    const long = mix(1.5, 1.2 + speed * 0.32, 4 + speed * 0.16) * this.scale;
+    // Longer and longer strides flat out, or its legs would be a blur.
+    const run = 4 + speed * 0.16 + Math.max(0, speed - HORSES.ride) * 0.2;
+    const long = mix(1.5, 1.2 + speed * 0.32, run) * this.scale;
     const was = this.stride;
     this.stride += (speed / long) * dt + swim * 0.9 * dt;
     const moving = Math.max(smoothstep(speed, 0.05, 0.9), swim);

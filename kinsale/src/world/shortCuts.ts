@@ -1,7 +1,7 @@
 import {RoadGraph} from "../core/roadGraph";
 import type {Cut} from "../core/roadGraph";
 import {breathe} from "../core/breathe";
-import {SHORT_CUTS} from "../config";
+import {SHORT_CUTS, SWIMS} from "../config";
 import {MapData, heightAt, inGround} from "./mapData";
 
 // Where the road goes a long way round and there is open ground between, the
@@ -52,14 +52,112 @@ export async function findShortCuts(map: MapData): Promise<Array<Cut>> {
       continue;
     }
     if (clear(map, built, graph.nodes[a], graph.nodes[b], d)) {
-      cuts.push([a, b]);
+      cuts.push([a, b, false]);
       graph.cut(a, b);
     }
     if (k % 500 === 0) {
       await breathe();
     }
   }
+  await findSwims(map, graph, built, cuts);
   return cuts;
+}
+
+/** Adds the ways over the water, for a horse and for anybody who cannot fly:
+ *  only those that are a good deal quicker than going round by the bridge. */
+async function findSwims(
+  map: MapData,
+  graph: RoadGraph,
+  built: (x: number, z: number) => boolean,
+  cuts: Array<Cut>,
+): Promise<void> {
+  const S = SWIMS;
+  const squares = new Map<string, number>();
+  graph.nodes.forEach(({x, z}, n) => {
+    if (!inGround(map.ground, x, z) || heightAt(map.ground, x, z) < S.dry) {
+      return;
+    }
+    // Somewhere with the water in reach.
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const [wx, wz] = [x + Math.cos(a) * S.land, z + Math.sin(a) * S.land];
+      if (inGround(map.ground, wx, wz) && heightAt(map.ground, wx, wz) < 0) {
+        const key = `${Math.floor(x / S.every)},${Math.floor(z / S.every)}`;
+        if (!squares.has(key)) {
+          squares.set(key, n);
+        }
+        return;
+      }
+    }
+  });
+  const from = [...squares.values()];
+  const pairs: Array<[number, number, number]> = [];
+  for (let i = 0; i < from.length; i++) {
+    const p = graph.nodes[from[i]];
+    for (let j = i + 1; j < from.length; j++) {
+      const q = graph.nodes[from[j]];
+      const d = Math.sqrt((q.x - p.x) ** 2 + (q.z - p.z) ** 2);
+      if (d <= S.longest && swimmable(map, built, p, q, d)) {
+        pairs.push([from[i], from[j], d]);
+      }
+    }
+    await breathe();
+  }
+  pairs.sort((p, q) => p[2] - q[2] || p[0] - q[0] || p[1] - q[1]);
+  for (let k = 0; k < pairs.length; k++) {
+    const [a, b, d] = pairs[k];
+    if (!graph.within(a, b, d * S.slower, S.slower)) {
+      cuts.push([a, b, true]);
+      graph.cut(a, b, true);
+    }
+    if (k % 50 === 0) {
+      await breathe();
+    }
+  }
+}
+
+/** Whether it is down one bank, across one piece of water and up the other,
+ *  and neither bank is a cliff. */
+function swimmable(
+  map: MapData,
+  built: (x: number, z: number) => boolean,
+  p: {x: number; z: number},
+  q: {x: number; z: number},
+  d: number,
+): boolean {
+  const S = SWIMS;
+  const n = Math.ceil(d / S.step);
+  let was = heightAt(map.ground, p.x, p.z);
+  let crossings = 0;
+  let land = 0;
+  for (let k = 1; k <= n; k++) {
+    const x = p.x + ((q.x - p.x) * k) / n;
+    const z = p.z + ((q.z - p.z) * k) / n;
+    const y = heightAt(map.ground, x, z);
+    const wet = y < 0;
+    if (wet !== was < 0) {
+      crossings++;
+      land = 0;
+    }
+    if (!wet) {
+      land += d / n;
+      if (land > S.land * 1.5 || built(x, z)) {
+        return false;
+      }
+      const from = Math.max(was, 0);
+      const most = was < 0 ? S.quay : S.steepest * (d / n);
+      if (Math.abs(y - from) > Math.max(most, from < S.quay ? S.quay : 0)) {
+        return false;
+      }
+    } else if (was > S.quay) {
+      return false;
+    }
+    if (crossings > 2) {
+      return false;
+    }
+    was = y;
+  }
+  return crossings === 2;
 }
 
 /** Whether it is dry all the way, not too steep, and not through more than
