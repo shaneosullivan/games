@@ -205,6 +205,7 @@ src/
   ui/dressing.ts     the settings button, and the panel for choosing their looks
   ui/readout.ts      frames a second and where you are, for whoever is making it:
                      five quick taps on the word "Settings" bring out the switches
+  ui/outfits.ts      the clothes to pick from on a horse
   ui/riding.ts       the button for getting on a horse or into the kart
   kart/physics.ts    how the go-kart goes: its tyres, weight, engine and brakes
   kart/kart.ts       what it runs into and over, what it looks like, driving it
@@ -453,6 +454,11 @@ anyone who walks up, and can be ridden with nothing on their backs.
   is worked out from its speed: `pose` in `horses/horse.ts`.
 - **Riding is still `flyCamera.ts` steering**, faster, with no flying: the up
   button jumps. The horse is put under whoever is on it, not the other way round.
+- **Up on one they have a helmet, and three outfits to pick from** (`OUTFIT`),
+  until they set off; it all comes off when they get down. The clothes are in
+  `person/attire.ts` and the hats in `person/hats.ts`. Hair is pressed flat under
+  a hat, down to its `edge`. The picture on each card is of the person themselves,
+  taken the first time it is wanted: `ui/portraits.ts`.
 - **Got down from away from home it gallops back** (`HORSES.homeward`), by the way
   `core/route.ts` finds. Once nobody can see it, it is there.
 - **The stables are gone into**, so their walls are thin solids and are kept out

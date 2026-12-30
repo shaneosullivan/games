@@ -13,6 +13,7 @@ import {
   CLOUDS,
   FIRST_LOOK,
   GULLS,
+  OUTFIT,
   PERSON,
   QUALITY,
   Quality,
@@ -33,7 +34,7 @@ import {air, paintCover, quake} from "./render/air";
 import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {keepGravity, keptGravity} from "./core/gravity";
-import {keepLook, keptLook} from "./person/look";
+import {Kit, keepLook, keptLook} from "./person/look";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
 import {Person} from "./person/person";
@@ -60,6 +61,8 @@ import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
 import {Kart} from "./kart/kart";
 import {buildRiding} from "./ui/riding";
+import {buildOutfits} from "./ui/outfits";
+import {Portraits} from "./ui/portraits";
 import {sayTrouble} from "./ui/trouble";
 import {buildBuildings} from "./world/buildings";
 import {buildFarmGate} from "./world/farmGate";
@@ -707,6 +710,34 @@ async function build(
       sound.snort();
     }
   });
+  /** What they have on to ride in, and whether there is still time to pick
+   *  something else, which is until they set off. */
+  let kit: Kit = "helmet";
+  let choosing = false;
+  let mounted = false;
+  const portraits = new Portraits(renderer);
+  const outfits = buildOutfits(app, outfit => {
+    // The same one again is back to their own clothes.
+    kit = kit === outfit ? "helmet" : outfit;
+    sound.clap(0.3);
+  });
+  const dressToRide = (): void => {
+    if (flyer.riding && !mounted) {
+      kit = "helmet";
+      choosing = true;
+    }
+    mounted = flyer.riding;
+    const {x, z} = flyer.doing.velocity;
+    if (!mounted || flyer.airborne || Math.hypot(x, z) > OUTFIT.moving) {
+      choosing = false;
+    }
+    person.dressFor(mounted ? kit : null);
+    outfits.show(
+      choosing && !person.bare ? portraits.of(person.wears, flyer.doing) : null,
+      person.wears.body,
+      kit,
+    );
+  };
   const yard = doors.about;
   /** The doors, and whoever is leaning on them. */
   const swing = (dt: number): void => {
@@ -924,6 +955,7 @@ async function build(
                 ? "up"
                 : null,
     );
+    dressToRide();
     person.update(
       flyer.doing,
       dt,

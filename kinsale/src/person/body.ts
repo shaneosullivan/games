@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import {BODIES, BOTTOMS, CLOTHES, Look, SKINS} from "./look";
+import {Attire, attireOf} from "./attire";
+import {BODIES, Look, SKINS} from "./look";
+import type {Kit} from "./look";
 import {Colour, ball, join, paint, tube} from "./shapes";
 
 // Everything below the neck, a piece for each part that moves. Each is made
@@ -37,36 +39,33 @@ export interface Body {
 /** For each of a pair: the first is on the +x side, which is their left. */
 const both = <T>(make: (side: number) => T): [T, T] => [make(1), make(-1)];
 
-export function bodyOf(look: Look): Body {
+/** The shaft of a boot, up the shin from the ankle. */
+const bootOf = ({colour, cuff, top}: NonNullable<Attire["boot"]>) =>
+  tube(
+    [
+      {y: top - 0.012, rx: 0.045, rz: 0.048},
+      {y: top, rx: 0.06, rz: 0.063},
+      {y: top - 0.04, z: -0.003, rx: 0.058, rz: 0.062},
+      {y: -0.2, z: -0.004, rx: 0.052, rz: 0.056},
+      {y: -0.3, rx: 0.046, rz: 0.052},
+      {y: -0.335, rx: 0.044, rz: 0.054},
+    ],
+    t => (t < 0.38 ? cuff : colour),
+    22,
+  );
+
+export function bodyOf(look: Look, kit: Kit | null = null): Body {
   const skin = paint(SKINS[look.skin]);
-  const top = paint(CLOTHES[look.top]);
-  const bottom = paint(CLOTHES[look.bottomsColour]);
-  const shoe = paint(CLOTHES[look.shoes]);
-  // White goes with everything, but for white.
-  const pale = (c: THREE.Color): boolean => c.r + c.g + c.b > 2;
-  const trim = paint(pale(top) ? 0x2b74e0 : 0xf4f4f2);
-  const dark = paint(0x23262f);
-  const stripe = paint(pale(bottom) ? 0x23262f : 0xf4f4f2);
-  const sole = paint(pale(shoe) ? 0x9aa0ab : 0xf4f4f2);
+  const worn = attireOf(look, kit);
+  const {bottom, shoe, stripe, sole, kind, boot} = worn;
+  const hand = worn.glove ?? skin;
   const sock = paint(0xf4f4f2);
-  const kind = BOTTOMS[look.bottoms];
   const male = BODIES[look.body] === "Male";
   // Broad at the shoulder and straight down from there, or in at the waist.
   const [neck, slope, shoulder, ribs, waist, belt, hem] = male
     ? [0.054, 0.12, 0.17, 0.168, 0.15, 0.147, 0.152]
     : [0.046, 0.112, 0.152, 0.152, 0.125, 0.146, 0.163];
 
-  const jacket: Colour = (t, round) => {
-    if (t < 0.075) {
-      return trim;
-    }
-    if (t > 0.93) {
-      return dark;
-    }
-    // A band across the chest, a point lower in the middle.
-    const dip = 0.035 * Math.cos(round * 2);
-    return t > 0.4 + dip && t < 0.5 + dip ? trim : top;
-  };
   const torso = join([
     tube(
       [
@@ -80,12 +79,12 @@ export function bodyOf(look: Look): Body {
         {y: -0.07, z: 0, rx: hem, rz: 0.125},
         {y: -0.085, z: 0, rx: hem - 0.008, rz: 0.117},
       ],
-      jacket,
+      worn.jacket,
       // Fine enough that the edges of the band are lines and not steps.
       48,
       22,
     ),
-    // Neck, and the zip.
+    // Neck, and the zip or whatever else is down the front.
     tube(
       [
         {y: 0.53, z: 0.004, rx: 0.05, rz: 0.05},
@@ -94,20 +93,25 @@ export function bodyOf(look: Look): Body {
       ],
       skin,
     ),
-    tube(
-      [
-        {y: 0.448, z: 0.049, rx: 0.005, rz: 0.004},
-        {y: 0.415, z: 0.062, rx: 0.005, rz: 0.005},
-        {y: 0.385, z: 0.078, rx: 0.005, rz: 0.005},
-        {y: 0.335, z: 0.1, rx: 0.005, rz: 0.005},
-        {y: 0.24, z: 0.114, rx: 0.005, rz: 0.005},
-        {y: 0.12, z: 0.099, rx: 0.005, rz: 0.005},
-        {y: 0.02, z: 0.11, rx: 0.005, rz: 0.005},
-        {y: -0.07, z: 0.125, rx: 0.005, rz: 0.005},
-      ],
-      dark,
-      8,
-    ),
+    ...worn.front(),
+    ...(worn.zip
+      ? [
+          tube(
+            [
+              {y: 0.448, z: 0.049, rx: 0.005, rz: 0.004},
+              {y: 0.415, z: 0.062, rx: 0.005, rz: 0.005},
+              {y: 0.385, z: 0.078, rx: 0.005, rz: 0.005},
+              {y: 0.335, z: 0.1, rx: 0.005, rz: 0.005},
+              {y: 0.24, z: 0.114, rx: 0.005, rz: 0.005},
+              {y: 0.12, z: 0.099, rx: 0.005, rz: 0.005},
+              {y: 0.02, z: 0.11, rx: 0.005, rz: 0.005},
+              {y: -0.07, z: 0.125, rx: 0.005, rz: 0.005},
+            ],
+            worn.zip,
+            8,
+          ),
+        ]
+      : []),
   ]);
 
   const hips = [
@@ -146,11 +150,7 @@ export function bodyOf(look: Look): Body {
     );
   }
 
-  const sleeve = (side: number) => {
-    // A stripe down the outside.
-    return (_: number, round: number): THREE.Color =>
-      Math.abs(round - side * 1.57) < 0.3 ? trim : top;
-  };
+  const {sleeve} = worn;
   const upperArm = both(side =>
     tube(
       [
@@ -176,7 +176,7 @@ export function bodyOf(look: Look): Body {
           {x: -side * 0.012, y: -0.314, z: n * 0.0168, rx: 0.0095, rz: 0.0095},
           {x: -side * 0.018, y: -0.324, z: n * 0.0165, rx: 0.003, rz: 0.003},
         ],
-        skin,
+        hand,
         8,
         3,
       ),
@@ -191,7 +191,7 @@ export function bodyOf(look: Look): Body {
           {y: -0.205, rx: 0.036, rz: 0.038},
           {y: -0.208, rx: 0.028, rz: 0.03},
         ],
-        t => (t > 0.72 ? dark : top),
+        t => (t > 0.72 ? worn.cuff : worn.lower),
         20,
       ),
       tube(
@@ -201,7 +201,7 @@ export function bodyOf(look: Look): Body {
           {y: -0.25, rx: 0.021, rz: 0.038},
           {y: -0.272, rx: 0.014, rz: 0.034},
         ],
-        skin,
+        hand,
         14,
       ),
       tube(
@@ -211,7 +211,7 @@ export function bodyOf(look: Look): Body {
           {x: -side * 0.008, y: -0.272, z: 0.05, rx: 0.01, rz: 0.01},
           {x: -side * 0.009, y: -0.28, z: 0.05, rx: 0.003, rz: 0.003},
         ],
-        skin,
+        hand,
         8,
         4,
       ),
@@ -261,6 +261,8 @@ export function bodyOf(look: Look): Body {
       ),
     ]);
   });
+  // Tucked into a boot they are no wider than a leg.
+  const loose = long && !boot;
   const shin = join([
     tube(
       [
@@ -270,10 +272,10 @@ export function bodyOf(look: Look): Body {
         {
           y: -0.22,
           z: -0.003,
-          rx: long ? 0.046 : 0.037,
-          rz: long ? 0.049 : 0.04,
+          rx: loose ? 0.046 : 0.037,
+          rz: loose ? 0.049 : 0.04,
         },
-        {y: -0.285, rx: long ? 0.047 : 0.033, rz: long ? 0.05 : 0.035},
+        {y: -0.285, rx: loose ? 0.047 : 0.033, rz: loose ? 0.05 : 0.035},
         {y: -0.29, rx: 0.028, rz: 0.03},
       ],
       long ? bottom : skin,
@@ -289,6 +291,7 @@ export function bodyOf(look: Look): Body {
       sock,
       18,
     ),
+    ...(boot ? [bootOf(boot)] : []),
   ]);
   // A shoe is a tube too, from heel to toe, laid on its side.
   const lying = (g: THREE.BufferGeometry): THREE.BufferGeometry =>
@@ -324,7 +327,7 @@ export function bodyOf(look: Look): Body {
       ),
     ),
     // Laces.
-    ...[0, 1, 2].map(k =>
+    ...(boot ? [] : [0, 1, 2]).map(k =>
       ball(
         0,
         0.018 - k * 0.012,

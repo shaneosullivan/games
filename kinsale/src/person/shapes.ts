@@ -175,6 +175,36 @@ export function shell(
   return finish(at, col, index);
 }
 
+/** A sheet that goes all the way round, wherever it is told to be: which way
+ *  round from straight ahead, from -PI to PI, and how far along, 0 to 1, from
+ *  the top of it out and down. */
+export function sheet(
+  where: (round: number, t: number) => readonly [number, number, number],
+  colour: Colour,
+  around: number,
+  along: number,
+): THREE.BufferGeometry {
+  const at: Array<number> = [];
+  const col: Array<number> = [];
+  const index: Array<number> = [];
+  for (let j = 0; j <= along; j++) {
+    for (let i = 0; i < around; i++) {
+      const a = (i / around) * Math.PI * 2;
+      const round = a > Math.PI ? a - Math.PI * 2 : a;
+      at.push(...where(round, j / along));
+      const c =
+        typeof colour === "function" ? colour(j / along, round) : colour;
+      col.push(c.r, c.g, c.b);
+      if (j < along) {
+        const n = j * around + i;
+        const m = j * around + ((i + 1) % around);
+        index.push(n, n + around, m, m, n + around, m + around);
+      }
+    }
+  }
+  return finish(at, col, index);
+}
+
 export function join(
   parts: ReadonlyArray<THREE.BufferGeometry>,
 ): THREE.BufferGeometry {

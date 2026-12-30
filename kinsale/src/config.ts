@@ -7523,6 +7523,21 @@ export const EXPERIENCES = [
   {id: "horse", name: "Horse riding"},
 ] as const;
 
+/** The clothes to pick from once they are up on a horse. */
+export const OUTFIT = {
+  /** Going faster than this, metres a second, they have set off. */
+  moving: 0.4,
+  /** The picture of each: pixels, and the camera it is taken with. */
+  picture: [208, 256] as const,
+  fov: 22,
+  from: [0.6, 1.25, 4.6] as const,
+  at: [0, 0.83, 0] as const,
+  /** Turned this much to one side, radians. */
+  turned: 0.32,
+  sun: 2.6,
+  sky: 1.9,
+};
+
 /** The moving pictures on those buttons: ui/previews.ts. */
 export const PREVIEW = {
   fov: 30,

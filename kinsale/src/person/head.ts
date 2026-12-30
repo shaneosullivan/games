@@ -382,7 +382,34 @@ export interface Tail {
   shape: THREE.BufferGeometry;
 }
 
-export function hairOf(look: Look): {
+/** Pressed down by a hat, wherever that comes down over it. */
+function press(shape: THREE.BufferGeometry, edge: Edge): void {
+  const at = shape.attributes.position;
+  const way = new THREE.Vector3();
+  for (let k = 0; k < at.count; k++) {
+    way.fromBufferAttribute(at, k);
+    const far = way.length();
+    way.divideScalar(far || 1);
+    const over = Math.asin(way.y) - edge(Math.atan2(way.x, way.z));
+    // Not all at once at the edge, or it would stick out below like a shelf.
+    const most = lerp(0.045, 0.008, smoothstep(over, -0.25, 0.02));
+    const flat = Math.min(far, headAt(way) + most);
+    if (over > -0.25 && flat < far) {
+      way.multiplyScalar(flat);
+      at.setXYZ(k, way.x, way.y, way.z);
+    }
+  }
+  shape.computeVertexNormals();
+}
+
+/** How far up from the middle of the head the edge of a hat is, in radians, at
+ *  each part of the way round. */
+export type Edge = (round: number) => number;
+
+export function hairOf(
+  look: Look,
+  under: Edge | null = null,
+): {
   cap: THREE.BufferGeometry | null;
   /** The same, where it hangs past the chin and has to give. */
   curtain: THREE.BufferGeometry | null;
@@ -393,10 +420,11 @@ export function hairOf(look: Look): {
   const colour = paint(HAIR_COLOURS[look.hairColour]);
   const tie = paint(0xf4f4f2);
   const parts: Array<THREE.BufferGeometry> = [];
+  const hair: Array<THREE.BufferGeometry> = [];
   const tails: Array<Tail> = [];
   const curtain = style?.hangs ? cap(style, colour) : null;
   if (style && !curtain) {
-    parts.push(cap(style, colour));
+    hair.push(cap(style, colour));
   }
   if (style && name === "Curly") {
     // A heap of balls, spread evenly over wherever there is hair.
@@ -413,11 +441,11 @@ export function hairOf(look: Look): {
       }
       const r = 0.036 + 0.009 * Math.sin(k * 5.1);
       way.multiplyScalar(headAt(way) + 0.014);
-      parts.push(ball(way.x, way.y, way.z, [r, r, r], colour, 11));
+      hair.push(ball(way.x, way.y, way.z, [r, r, r], colour, 11));
     }
   }
   if (name === "Bun") {
-    parts.push(
+    hair.push(
       ball(0, 0.19, -0.12, [0.045, 0.03, 0.045], tie, 14),
       ball(0, 0.235, -0.135, [0.075, 0.065, 0.075], colour, 20),
     );
@@ -502,6 +530,17 @@ export function hairOf(look: Look): {
   if (EXTRAS[look.extra] === "Glasses") {
     parts.push(glasses());
   }
+  if (under) {
+    // The hat is over the hair and not the other way round, so whatever is
+    // tied up where it goes is tied lower down.
+    [...hair, ...(curtain ? [curtain] : [])].forEach(p => press(p, under));
+    for (const {at} of tails) {
+      const round = Math.atan2(at.x, at.z);
+      const most = headAt(at.clone().normalize()) * Math.sin(under(round));
+      at.y = Math.min(at.y, most - 0.045);
+    }
+  }
+  parts.unshift(...hair);
   return {cap: parts.length ? join(parts) : null, curtain, tails};
 }
 

@@ -3,8 +3,9 @@ import {DIVE, DRIP, KART, PERSON, SKID} from "../config";
 import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
 import {Curtain, HEAD_SCALE, clearOf, innerSide, rootOf} from "./hang";
+import {hatOf} from "./hats";
 import {drawFace, hairOf, headBits, headShape} from "./head";
-import {BODIES, CLOTHES, HEIGHTS, Look, SKINS, bodiless} from "./look";
+import {BODIES, CLOTHES, HEIGHTS, Kit, Look, SKINS, bodiless} from "./look";
 import {reach} from "./reach";
 import {paint} from "./shapes";
 import type {Mount} from "../horses/herd";
@@ -173,10 +174,18 @@ export class Person {
   private hatted = 0;
   private hair: Array<THREE.Object3D> = [];
   private topColour = 0xffffff;
+  /** What they have on for riding, if anything; its hat, on its way down on to
+   *  their head from 0 to 1; and whether it is all coming off. */
+  private kit: Kit | null = null;
+  private lid: THREE.Object3D | null = null;
+  private lidded = 0;
+  private changing = false;
+  private look: Look;
   /** In the kart, or on the way out of it. */
   private driving = false;
 
   constructor(look: Look) {
+    this.look = look;
     const own = {NO_FIGURE: ""};
     this.cloth = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -228,6 +237,8 @@ export class Person {
 
   /** Makes them over. Quick enough to be done at every press of a button. */
   wear(look: Look): void {
+    this.look = look;
+    this.lid = null;
     this.group.traverse(o => {
       if (o instanceof THREE.Mesh) {
         (o.geometry as THREE.BufferGeometry).dispose();
@@ -272,7 +283,7 @@ export class Person {
       mesh.receiveShadow = true;
       on.add(mesh);
     };
-    const body: Body = bodyOf(look);
+    const body: Body = bodyOf(look, this.kit);
     const broader = BODIES[look.body] === "Male" ? BONES.broader : 0;
     this.arms.forEach((arm, n) => {
       arm.position.x = (n ? -1 : 1) * (BONES.shoulders + broader);
@@ -290,7 +301,8 @@ export class Person {
     this.picture.needsUpdate = true;
     put(this.head, headShape(), this.face);
     put(this.head, headBits(paint(SKINS[look.skin])));
-    const hair = hairOf(look);
+    const hat = this.kit && hatOf(this.kit, look);
+    const hair = hairOf(look, hat?.edge);
     const bald = this.head.children.length;
     if (hair.cap) {
       put(this.head, hair.cap);
@@ -307,9 +319,56 @@ export class Person {
       return {joint, lean, at, inner: innerSide(shape)};
     });
     this.hair = this.head.children.slice(bald);
+    if (hat) {
+      put(this.head, hat.shape);
+      this.lid = this.head.children[this.head.children.length - 1];
+      this.setLid();
+    }
     this.height = PERSON.heights[look.height] ?? 1;
     if (!HEIGHTS[look.height]) {
       this.height = 1;
+    }
+  }
+
+  /** What was chosen for them, whatever they have on over it. */
+  get wears(): Look {
+    return this.look;
+  }
+
+  /** Puts on what there is to wear for riding, or takes it off again: at once,
+   *  or with the hat coming down on to their head. */
+  dressFor(kit: Kit | null, atOnce = false): void {
+    const off = kit === null && !atOnce && !this.bare;
+    if (off || kit === this.kit) {
+      // It is all taken off when the hat is: see `wearLid`.
+      this.changing = off && this.kit !== null;
+      return;
+    }
+    this.changing = false;
+    this.kit = kit;
+    this.lidded = atOnce ? 1 : 0;
+    this.wear(this.look);
+  }
+
+  private wearLid(dt: number): void {
+    if (!this.lid) {
+      return;
+    }
+    const by = (this.changing ? -dt : dt) / KART.helmet;
+    this.lidded = THREE.MathUtils.clamp(this.lidded + by, 0, 1);
+    if (this.changing && this.lidded === 0) {
+      this.dressFor(null, true);
+      return;
+    }
+    this.setLid();
+  }
+
+  private setLid(): void {
+    if (this.lid) {
+      const k = THREE.MathUtils.smoothstep(this.lidded, 0, 1);
+      this.lid.visible = k > 0;
+      this.lid.position.y = (1 - k) * 0.42;
+      this.lid.scale.setScalar(0.7 + 0.3 * k);
     }
   }
 
@@ -394,6 +453,7 @@ export class Person {
       this.driving = mount.kart !== undefined;
     }
     this.wearHat(mount?.kart !== undefined, dt);
+    this.wearLid(dt);
     if (mount?.kart) {
       this.atTheWheel(w, mount.kart);
     } else if (mount) {

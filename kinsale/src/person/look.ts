@@ -34,6 +34,12 @@ export const CLOTHES = [
   0xee5fa7, 0xf4f4f2, 0x2a2d36, 0x7a4a28,
 ];
 
+/** What there is to put on for riding: only a helmet to begin with, over their
+ *  own clothes, and then whichever of the rest is picked. */
+export const OUTFITS = ["western", "jumping", "racing"] as const;
+export type Outfit = (typeof OUTFITS)[number];
+export type Kit = "helmet" | Outfit;
+
 /** Each is a place in the list of the same sort of thing above. */
 export interface Look {
   body: number;
