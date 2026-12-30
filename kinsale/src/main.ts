@@ -322,10 +322,12 @@ async function build(
   let fly: FlyCamera | null = null;
   /** Off to the go-kart or a horse. There is neither yet. */
   let goTry: (what: Experience) => void = () => {};
+  let goAnywhere: () => void = () => {};
   const hud = buildHud(
     app,
     place => fly?.visit(place.from, place.at),
     what => goTry(what),
+    () => goAnywhere(),
     lift => {
       if (fly) {
         fly.lift = lift;
@@ -893,6 +895,11 @@ async function build(
     } else if (what === "horse" && !flyer.riding) {
       const one = herd.call(flyer.position, BESIDE.waits);
       flyer.flyBeside(one, BESIDE.horse);
+    }
+  };
+  goAnywhere = () => {
+    if (flyer.lucky(map.roads.coords)) {
+      sound.puff();
     }
   };
   // Nobody waits for it: it is there by the time they have walked over.

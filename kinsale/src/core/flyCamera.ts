@@ -14,6 +14,7 @@ import {
   HORSES,
   KART,
   LAUNCH,
+  LUCKY,
   MOUNTED,
   PERSON,
   ROAD_GRAPH,
@@ -1789,6 +1790,94 @@ export class FlyCamera {
     this.standing = this.grounded = true;
   }
 
+  /** The same, with whatever they are on. */
+  private putAt({x, y, z}: Spot, yaw: number): void {
+    const {riding, driven} = this;
+    driven?.put(x, y, z, yaw);
+    this.standAt(x, z, yaw, y);
+    this.riding = riding;
+    this.driven = driven;
+  }
+
+  /** Puts them down anywhere at all that has room for them and something to
+   *  look at. `roads` is x and z, over and over, of places along the roads.
+   *  False if nowhere was found, and they are where they were. */
+  lucky(roads: ArrayLike<number>): boolean {
+    const {position, bounds, probe} = this;
+    const mounted = this.riding || this.driven !== null;
+    const between = (a: number, b: number): number =>
+      a + Math.random() * (b - a);
+    for (let k = 0; k < LUCKY.tries; k++) {
+      let x = between(bounds.x0, bounds.x1);
+      let z = between(bounds.z0, bounds.z1);
+      if (Math.random() < LUCKY.byRoad) {
+        const n = Math.floor((Math.random() * roads.length) / 2) * 2;
+        x = roads[n] + between(-LUCKY.aside, LUCKY.aside);
+        z = roads[n + 1] + between(-LUCKY.aside, LUCKY.aside);
+      }
+      if (Math.hypot(x - position.x, z - position.z) < LUCKY.away) {
+        continue;
+      }
+      const spot = this.walk(x, z, this.footing.ground(x, z));
+      if (!spot || spot.y < 0.5 || bushes.near(spot.x, spot.z, 0.6)) {
+        continue;
+      }
+      if (mounted && !this.roomy(spot)) {
+        continue;
+      }
+      // They face whichever way they can see the furthest, of a few.
+      let [best, yaw] = [0, 0];
+      const turn = Math.random() * Math.PI * 2;
+      for (let w = 0; w < 8; w++) {
+        const a = turn + (w / 8) * Math.PI * 2;
+        let far = 0;
+        while (far < LUCKY.sees * 2) {
+          const px = spot.x - Math.sin(a) * (far + 2);
+          const pz = spot.z - Math.cos(a) * (far + 2);
+          const eyes = spot.y + FLY.eyeHeight + 0.4;
+          probe.set(px, eyes, pz);
+          if (
+            this.footing.ground(px, pz) > eyes ||
+            stems.near(px, pz, 0.6) ||
+            bushes.near(px, pz, 0) ||
+            !this.solids.free(probe, 0.4)
+          ) {
+            break;
+          }
+          far += 2;
+        }
+        if (far > best && this.roomBehind(spot, a)) {
+          [best, yaw] = [far, a];
+        }
+      }
+      if (best >= LUCKY.sees) {
+        this.putAt(spot, yaw);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Whether the camera has room behind somebody facing that way, with no wall
+   *  or bank at their back and no leaves in front of it. */
+  private roomBehind({x, y, z}: Spot, yaw: number): boolean {
+    const {probe} = this;
+    for (const share of [0.5, 1, 1.3]) {
+      const px = x + Math.sin(yaw) * FOLLOW.back * share;
+      const pz = z + Math.cos(yaw) * FOLLOW.back * share;
+      probe.set(px, y + FLY.eyeHeight + FOLLOW.up, pz);
+      if (
+        this.footing.ground(px, pz) > y + 1 ||
+        stems.near(px, pz, LUCKY.leaves) ||
+        bushes.near(px, pz, 0.8) ||
+        !this.solids.free(probe, FOLLOW.clear)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /** To look at a place from somewhere: from the air, or from the ground on
    *  that side of it if they cannot fly. A horse or the kart cannot either,
    *  whatever was chosen for them: whichever they are on goes there too. */
@@ -1802,11 +1891,7 @@ export class FlyCamera {
       (up && this.footNear(from, at, true)) ||
       (up || this.gravity ? this.footNear(from, at) : null);
     if (spot) {
-      const yaw = Math.atan2(spot.x - at[0], spot.z - at[2]);
-      driven?.put(spot.x, spot.y, spot.z, yaw);
-      this.standAt(spot.x, spot.z, yaw, spot.y);
-      this.riding = riding;
-      this.driven = driven;
+      this.putAt(spot, Math.atan2(spot.x - at[0], spot.z - at[2]));
       return;
     }
     this.lookFrom(...from, ...at);

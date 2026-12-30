@@ -35,6 +35,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Sandycove: "샌디코브",
   Map: "지도",
   Places: "장소",
+  "I'M FEELING LUCKY": "운 좋은 예감",
   Experiences: "체험",
   "Go-kart": "고카트",
   "Horse riding": "승마",
