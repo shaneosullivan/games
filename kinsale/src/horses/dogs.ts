@@ -36,6 +36,9 @@ class Dog {
   readonly at = new THREE.Vector3();
   /** Told each time it barks. */
   onBark: () => void = () => {};
+  /** Where its name goes, while somebody is beside it. */
+  tag: THREE.Vector3 | null = null;
+  private readonly over = new THREE.Vector3();
   private yaw = Math.random() * 6;
   private mood: Mood = "stand";
   private wait = Math.random() * 3;
@@ -216,6 +219,10 @@ class Dog {
       keep(thing.x, thing.z, DOGS.car);
     }
     at.y = this.yard.floor(at.x, at.z, at.y);
+    const {high, near} = DOGS.tag;
+    const beside = far < near && Math.abs(feet.y - at.y) < near;
+    this.tag = beside ? this.over.copy(at) : null;
+    this.over.y += high * who.size;
     this.group.position.copy(at);
     this.group.rotation.y = this.yaw;
     this.pose(feet, dt);
@@ -374,6 +381,12 @@ export class Dogs {
       this.all.push(dog);
       this.group.add(dog.group);
     }
+  }
+
+  /** Where the name of one goes, while somebody is beside it. */
+  tag(k: number): THREE.Vector3 | null {
+    const dog = this.all[k];
+    return this.group.visible && dog?.tag ? dog.tag : null;
   }
 
   update(feet: THREE.Vector3, still: boolean, dt: number): void {

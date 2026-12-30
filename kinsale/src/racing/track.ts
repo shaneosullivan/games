@@ -113,11 +113,22 @@ export class Track {
 
   /** Bales along a straight. The room there is simply comes in round each. */
   private putBales(from: number, to: number): void {
-    const {row, apart, gap, past, slope, flat, moves} = RACING.bales;
+    const {row, apart, gap, past, slope, flat, moves, leaves} = RACING.bales;
     const {step, room, edge, baled, bales} = this;
     const long = this.wrap(to - from) * step;
     const reach = Math.ceil((slope + flat) / step);
-    const clear = (k: number): boolean => {
+    /** The least room there is on a side all the way by one, and before it. */
+    const least = (k: number, side: 0 | 1): number => {
+      let much = Infinity;
+      for (let m = -2 * reach; m <= 2 * reach; m++) {
+        much = Math.min(much, room[side][this.wrap(k + m)]);
+      }
+      return much;
+    };
+    const clear = (k: number, side: 0 | 1): boolean => {
+      if (least(k, side === 0 ? 1 : 0) < leaves) {
+        return false;
+      }
       for (let m = -reach - 1; m <= reach + 1; m++) {
         const i = this.wrap(k + m);
         if (edge[0][i] === EDGE.mouth || edge[1][i] === EDGE.mouth) {
@@ -127,13 +138,22 @@ export class Track {
       return true;
     };
     let side: 0 | 1 = 0;
-    for (let s = 0, nth = 0; s < long; nth++) {
+    let first = true;
+    for (let s = 0, nth = 0; s < long;) {
       let k = this.wrap(from + Math.round(s / step));
-      for (let on = 0; on < moves && !clear(k); on += step) {
+      for (let on = 0; on < moves && !clear(k, side); on += step) {
         k = this.wrap(k + 1);
         s += step;
       }
-      bales.push({s: k * step, side, first: nth % row === 0});
+      if (!clear(k, side)) {
+        // Too narrow for one all along there.
+        s += apart;
+        continue;
+      }
+      // Not so far out on a narrow road that a car could not get by.
+      const tip = Math.min(past, least(k, side === 0 ? 1 : 0) - leaves);
+      bales.push({s: k * step, side, first});
+      first = false;
       for (let m = -reach; m <= reach; m++) {
         const i = this.wrap(k + m);
         const out = Math.min(
@@ -141,13 +161,15 @@ export class Track {
           Math.max(0, (slope + flat - Math.abs(m) * step) / slope),
         );
         if (out > 0) {
-          room[side][i] += (-past - room[side][i]) * out;
+          room[side][i] += (-tip - room[side][i]) * out;
           baled[i] = 1;
           edge[side][i] = EDGE.open;
         }
       }
       side = side === 0 ? 1 : 0;
-      s += (nth + 1) % row === 0 ? gap : apart;
+      nth++;
+      first = nth % row === 0;
+      s += first ? gap : apart;
     }
   }
 

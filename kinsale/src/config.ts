@@ -2181,24 +2181,29 @@ export const DOGS = {
    *  and run, metres a second; and how far they go in a stride of each. */
   all: [
     {
+      name: "Monty",
       breed: "curly",
       at: [-302, -2568.5],
-      size: 1.25,
+      size: 1.3,
       walks: 1.1,
       runs: 5.2,
       stride: 0.52,
       bounds: 1.15,
     },
     {
+      name: "Harry",
       breed: "yorkie",
       at: [-289, -2567],
-      size: 1.25,
+      size: 1.08,
       walks: 0.95,
       runs: 4.6,
       stride: 0.4,
       bounds: 0.85,
     },
   ] as const,
+  /** How far over its feet the name of one is, for its size, metres; and how
+   *  near somebody has to be to see it. */
+  tag: {high: 0.78, near: 5},
   /** They are there for whoever is within `seenFrom` of the yard. */
   middle: [-293, -2566] as const,
   seenFrom: 110,
@@ -8242,6 +8247,19 @@ export const MULTOSE = {
   },
 };
 
+/** The name on a wall at the way in to Eltin's Wood: world/estateSign.ts. Where
+ *  it is and which way it faces, as a yaw; how big it is, metres. */
+export const ELTINS_WOOD = {
+  name: "Eltin’s Wood",
+  at: [-717.4, 463.5] as const,
+  faces: 1.1,
+  wide: 2.5,
+  deep: 0.4,
+  tall: 1.25,
+  slab: "#efe9da",
+  ink: "#1d4a2e",
+};
+
 /** Robin Rise: see world/robinRise.ts. Off its owners' photographs, and the
  *  satellite picture for where things stand. In the house's own metres `u`
  *  is west of its middle and `d` south of it. */
@@ -9401,6 +9419,8 @@ export const ROADSIDE = {
   gateGap: 6,
   gateWide: 3.7,
   gateBack: 0.9,
+  /** How high up the rails either side of one are, metres. */
+  rails: [0.3, 0.65, 1],
   bars: 6,
   steel: 0xa7aeb2,
   timber: 0x6b5b48,
@@ -10575,8 +10595,9 @@ export const KART = {
    *  round in a bend, radians a second; and how much more it throws up, and how much bigger the bits are. */
   lever: {front: 0.55, steady: 7, whirl: 2.8, throws: 4, clods: 1.6},
   /** There is no reverse on a real one: they get out and push. This is that
-   *  fast. It waits so long after stopping. */
-  reverse: {speed: 3, force: 420, after: 0.3},
+   *  fast. It waits so long after stopping; and it is kept `steady`, or with
+   *  the wheels that steer behind it would whirl round at a touch. */
+  reverse: {speed: 8, force: 900, after: 0.12, steady: 9},
   /** How quickly a foot goes down, a second. */
   foot: 5,
   /** The furthest the wheels turn, radians, and how much more than the tyres
@@ -10657,7 +10678,12 @@ export const KART = {
   /** Places it had room, so far apart, metres, and how many are kept; and the
    *  seconds of trying forwards and back with it going nowhere before it is
    *  put back at one, which is to be so far off. */
-  trail: {every: 1, off: 2.6, most: 40, on: 0.5, back: 1},
+  trail: {
+    ...{every: 1, off: 2.6, most: 40, on: 0.5, back: 1},
+    /** So far from where it was, or turned by so much, is getting somewhere. */
+    gets: 0.6,
+    turns: 0.35,
+  },
   /** Where whoever drives it sits; how many times further the steering wheel
    *  goes round than the road wheels do; and the middle of the steering wheel,
    *  half its width, how far it leans back, radians, how far up
@@ -10757,7 +10783,8 @@ export const RACING = {
   /** The bales along a straight: so many in turn from one side and the other,
    *  this far apart, and then this far to the next of them, metres. Each comes
    *  out from the edge to `past` beyond the middle of the road, over `slope`
-   *  metres, and is `flat` long there. One may be moved on by up to `moves` to
+   *  metres, and is `flat` long there; or not so far, to leave as much as
+   *  `leaves` to go by in. One may be moved on by up to `moves` to
    *  be clear of a side road. The others take them at `pace`, metres a second,
    *  going over by up to `crosses` a second, and look this far ahead. */
   bales: {
@@ -10765,6 +10792,7 @@ export const RACING = {
     apart: 38,
     gap: 95,
     past: 0.8,
+    leaves: 3.3,
     slope: 4,
     flat: 1,
     moves: 20,
@@ -10880,7 +10908,7 @@ const CAR = {
   air: 0.46,
   brake: {force: 11500, front: 0.6},
   lever: {front: 0.45, steady: 6, whirl: 2.3, throws: 5, clods: 1.9},
-  reverse: {speed: 4.5, force: 3400, after: 0.3},
+  reverse: {speed: 12, force: 6500, after: 0.12, steady: 9},
   foot: 6,
   steer: {...KART.steer, most: 0.56, quick: 1.9, catches: 4.5},
   /** From a run up to a bend at nearly 150 km/h: a kart does half that. */
@@ -10897,9 +10925,54 @@ const CAR = {
   long: 1.3,
   shade: [2.7, 5] as [number, number],
   shine: 0.75,
-  trail: {every: 1.5, off: 4.5, most: 40, on: 0.5, back: 1},
+  /** Jammed across a lane it can still rock a good way to and fro. */
+  trail: {
+    ...{every: 1.5, off: 4.5, most: 40, on: 1, back: 1.2},
+    gets: 2,
+    turns: 0.35,
+  },
   camera: {eyes: 1.62, back: 1.85, pitch: -0.19, turn: 3.3, wider: 13},
 };
+
+/** The rally's own tracks, as RACING.tracks. */
+const STAGES: typeof RACING.tracks = [
+  {
+    // From the ranch house on the Cork road up to Farranamoy, over to the old
+    // station at Farrangalway, down to the Bandon road and in along that to
+    // the hospital, and out the Cork road again.
+    id: "farrangalway",
+    name: "Farrangalway",
+    via: [
+      [-262, -2550],
+      [-276, -3222],
+      [-689, -3327],
+      [-1777, -2225],
+      [-688, -1270],
+      [-90, -836],
+      [-249, -2487],
+    ],
+    bales: [
+      // Up to Farranamoy; along from Farrangalway; the Bandon road; and the
+      // straight past the Mill Wheel.
+      [
+        [-284, -2688],
+        [-282, -3219],
+      ],
+      [
+        [-855, -2515],
+        [-1735, -2237],
+      ],
+      [
+        [-1604, -2054],
+        [-622, -1185],
+      ],
+      [
+        [170, -1014],
+        [168, -1283],
+      ],
+    ],
+  },
+];
 
 /** The rally cars, and the time trial in them. The sizes are the models':
  *  models/rally.py. They are parked in a row at Robin Rise, the yellow house by
@@ -10928,9 +11001,8 @@ export const RALLY = {
      *  and not stuck out, or the wrists would be bent double. */
     elbow: [0.45, -0.7, -1] as const,
   },
-  /** Its tracks, as RACING.tracks. TODO(track): this is the kart's, until the
-   *  rally has one of its own. Times are kept for each car apart. */
-  tracks: RACING.tracks,
+  /** Its tracks. Times are kept for each car apart. */
+  tracks: STAGES,
   /** The co-driver's notes, which are made from the track: racing/paceNotes.ts.
    *  All metres and radians. */
   notes: {

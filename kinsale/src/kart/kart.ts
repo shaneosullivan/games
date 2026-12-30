@@ -12,7 +12,7 @@ import type {Drops} from "../play/drops";
 import type {Loose} from "../play/skid";
 import {dress} from "../render/lit";
 import type {Bounds} from "../world/forceField";
-import {InTheWay, lowWalls} from "../world/lowWalls";
+import {InTheWay, banks, lowWalls} from "../world/lowWalls";
 import {Touch, solids} from "../world/solids";
 import {stems} from "../world/stems";
 import {Marks} from "./marks";
@@ -181,7 +181,11 @@ export class Kart implements Driven {
   /** The last few places where it was touching nothing at all, and what it has
    *  tried since it last got anywhere: seconds of forwards, and of back. */
   private readonly trail: Array<Spot> = [];
-  private readonly tried = {x: 0, z: 0, on: 0, back: 0};
+  private readonly tried = {
+    ...{x: 0, z: 0, yaw: 0, on: 0, back: 0},
+    /** Whether it has touched anything since. */
+    met: false,
+  };
   private readonly ball = new THREE.Vector3();
   private readonly touch: Touch = {x: 0, z: 0, solid: null};
   private readonly found: InTheWay = {share: 0, top: 0};
@@ -388,7 +392,7 @@ export class Kart implements Driven {
       w.scrub = 0;
     }
     Object.assign(this.good, {x, z, yaw});
-    Object.assign(this.tried, {x, z, on: 0, back: 0});
+    this.anew();
     this.trail.length = 0;
   }
 
@@ -644,9 +648,11 @@ export class Kart implements Driven {
         hit(x, z, kept.nx, kept.nz, kept.deep);
         continue;
       }
+      // Off the ground as well, or it would hop into the middle of a hedge
+      // off a bump, and there would be no way on out of it.
       if (
-        !body.flying &&
-        lowWalls.crossed(body.x, body.z, x, z, top, found) &&
+        (lowWalls.crossed(body.x, body.z, x, z, top, found) ||
+          banks.crossed(body.x, body.z, x, z, top, found)) &&
         found.x !== undefined &&
         found.z !== undefined
       ) {
@@ -712,6 +718,7 @@ export class Kart implements Driven {
     const {x, z, yaw} = body;
     const floor = town.floor(x, z, body.y);
     const shoved = Math.max(Math.abs(x - cameX), Math.abs(z - cameZ));
+    this.touching = hits > 0 || stuck;
     if (
       stuck ||
       shoved > this.spec.bumpers.shove ||
@@ -721,6 +728,7 @@ export class Kart implements Driven {
       // Nothing for it but back to where it was all right. As that was dry,
       // and wherever it is next is dry or it is put back again, there is no way
       // into the water at all, by speed or by luck.
+      this.touching = true;
       Object.assign(body, good);
       body.vx *= -0.2;
       body.vz *= -0.2;
@@ -728,10 +736,15 @@ export class Kart implements Driven {
     } else {
       Object.assign(good, {x, z, yaw});
     }
-    this.touching = hits > 0;
     if (hard > 0.8) {
       this.onBump(hard);
     }
+  }
+
+  /** It has got somewhere: whatever it has tried was before that. */
+  private anew(): void {
+    const {x, z, yaw} = this.body;
+    Object.assign(this.tried, {x, z, yaw, on: 0, back: 0, met: false});
   }
 
   /** Between a bank and the water there are corners that it can be driven into
@@ -739,7 +752,7 @@ export class Kart implements Driven {
    *  put where it last had room; and if that is no good, further back. */
   private unwedge(pedals: number, dt: number): void {
     const {body, trail, tried, good} = this;
-    const {every, most, on, back} = this.spec.trail;
+    const {every, most, on, back, gets, turns} = this.spec.trail;
     const {x, z, yaw} = body;
     const last = trail[trail.length - 1];
     if (
@@ -752,13 +765,17 @@ export class Kart implements Driven {
         trail.shift();
       }
     }
-    if (Math.hypot(x - tried.x, z - tried.z) > 0.6) {
-      Object.assign(tried, {x, z, on: 0, back: 0});
+    if (
+      Math.hypot(x - tried.x, z - tried.z) > gets ||
+      Math.abs(yaw - tried.yaw) > turns
+    ) {
+      this.anew();
     }
+    tried.met = tried.met || this.touching;
     tried.on += pedals > 0.3 ? dt : 0;
     tried.back += pedals < -0.3 ? dt : 0;
     let spot: Spot | undefined;
-    if (tried.on > on && tried.back > back && this.touching) {
+    if (tried.on > on && tried.back > back && tried.met) {
       do {
         spot = trail.pop();
       } while (
@@ -770,10 +787,10 @@ export class Kart implements Driven {
     if (spot) {
       Object.assign(body, spot, {vx: 0, vz: 0, spin: 0, drive: 0});
       Object.assign(good, spot);
-      Object.assign(tried, {x: spot.x, z: spot.z, on: 0, back: 0});
       body.y = this.town.floor(spot.x, spot.z, body.y + 1);
       this.feel();
       body.put(spot.x, spot.z, spot.yaw);
+      this.anew();
     }
   }
 

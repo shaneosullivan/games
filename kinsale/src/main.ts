@@ -32,6 +32,7 @@ import {
   VIEW,
   PEEPHOLE,
   CAT,
+  DOGS,
   FIT,
 } from "./config";
 import {noBubble} from "./core/noBubble";
@@ -158,6 +159,7 @@ import {buildParishChurch} from "./world/parishChurch";
 import {buildPonds} from "./world/ponds";
 import {buildRathbeg} from "./world/rathbeg";
 import {buildSandycove} from "./world/sandycove";
+import {buildEstateSign} from "./world/estateSign";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
 import {buildSchoolRoofs, buildSports, onTrack} from "./world/school";
@@ -440,6 +442,7 @@ async function build(
   await breathe();
   const creekHead = buildCreekHead(streets);
   await breathe();
+  const estateSign = buildEstateSign(streets);
   const dockBar = buildDockBar(streets);
   await breathe();
   const dockBeach = buildDockBeach(streets);
@@ -530,6 +533,7 @@ async function build(
     manFriday.group,
     emmetPlace.group,
     creekHead,
+    estateSign,
     dockBar.group,
     dockBeach,
     havenHill,
@@ -775,6 +779,7 @@ async function build(
   dogs.onBark = size => sound.bark(size);
   scene.add(dogs.group);
   const catName = new NameTag(app);
+  const dogNames = DOGS.all.map(({name}) => ({name, tag: new NameTag(app)}));
   herd.onNeigh = size => sound.neigh(size);
   herd.onHoof = (at, speed, loud) => {
     const hard = Math.min(1, 0.35 + speed * 0.05) * loud;
@@ -1283,6 +1288,9 @@ async function build(
     showNotes(navigator);
     offerContests();
     swing(dt);
+    dogNames.forEach(({name, tag}, k) =>
+      tag.show(t(name), flyer.dressing ? null : dogs.tag(k), camera),
+    );
     catName.show(
       cat.rubs ? `▼ ${t(`Cuddle ${CAT.name}`)}` : t(CAT.name),
       flyer.dressing ? null : cat.tag,

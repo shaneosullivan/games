@@ -246,6 +246,9 @@ function elevation(zoom) {
 // ---- the map ----------------------------------------------------------------
 
 const osm = JSON.parse(readFileSync(join(cache, "osm.json"), "utf8"));
+if ((osm.north ?? 0) < CORE_BBOX.n) {
+  throw new Error("no map that far north: run `node tools/fetch.mjs grow`");
+}
 const nodes = new Map();
 const ways = new Map();
 const relations = [];

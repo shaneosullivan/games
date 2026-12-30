@@ -32,6 +32,7 @@ Three scripts turn that into the one file the game loads:
 
 ```bash
 node kinsale/tools/fetch.mjs       # downloads into kinsale/.cache (gitignored)
+node kinsale/tools/fetch.mjs grow  # or only what CORE_BBOX has grown by, northward
 node kinsale/tools/build-map.mjs   # writes src/assets/kinsale-map.bin, ~1.8 MB
 node kinsale/tools/bake.mjs        # writes src/assets/kinsale-town.bin, the one loaded
 ```
@@ -560,9 +561,11 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
 - **Hard over, the tyres hold on more than they should** (`steer.bites`), and
   the engine is let off (`gentle.lifts`), or no corner could be got round at any
   speed. A nudge has none of that. The kart is the same.
-- **The track is the kart's for now** (`RALLY.tracks`). To give the rally its
-  own, put a plan there in place of it, as in `RACING.tracks`. Times are kept
-  for each car, under the track's `id` and the car's.
+- **The rally has its own track** (`RALLY.tracks`, as `RACING.tracks`): 7.6 km by
+  Farranamoy, the old station at Farrangalway and the Bandon road. Times are
+  kept for each car, under the track's `id` and the car's.
+- **Hedges stop whatever has wheels**: their sides lean, so `world/lowWalls.ts`
+  keeps them apart, in `banks`. Nobody on foot is stopped by them.
 
 ## The horses
 

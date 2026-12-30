@@ -368,7 +368,7 @@ export async function buildHedgerows(
         for (let c = k; c < k + wide; c++) {
           up[c] = 0;
         }
-        gate(m);
+        gate(m, at[k - 1], at[k + wide]);
         since = -random() * R.gateEvery * 0.6;
       }
     }
@@ -506,8 +506,9 @@ export async function buildHedgerows(
   }
 
   /** A barred steel gate between two posts, set back from the road, with the
-   *  ground in front of it worn to gravel. */
-  function gate(m: Spot): void {
+   *  ground in front of it worn to gravel, and rails from the posts over to
+   *  where the hedge ends each side, or a car could be driven in beside it. */
+  function gate(m: Spot, before: Spot, after: Spot): void {
     const x = m.x + m.ox * R.gateBack;
     const z = m.z + m.oz * R.gateBack;
     const y = heightAt(g, x, z);
@@ -528,6 +529,23 @@ export async function buildHedgerows(
         1.12,
         steel,
       );
+    }
+    for (const [e, end] of [
+      [-1, before],
+      [1, after],
+    ] as const) {
+      const px = x + m.dx * e * (half + 0.14);
+      const pz = z + m.dz * e * (half + 0.14);
+      const long = Math.hypot(end.x - px, end.z - pz);
+      if (long < 0.35) {
+        continue;
+      }
+      const [mx, mz] = [(px + end.x) / 2, (pz + end.z) / 2];
+      const my = heightAt(g, mx, mz);
+      const [ux, uz] = [(end.x - px) / long, (end.z - pz) / long];
+      for (const up of R.rails) {
+        b.box(mx, my + up, mz, ux, uz, long, 0.05, 0.12, timber);
+      }
     }
     for (let k = 0; k < R.bars; k++) {
       // Closer together at the bottom, where the lambs are.
