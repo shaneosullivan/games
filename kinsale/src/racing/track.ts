@@ -50,6 +50,11 @@ export class Track {
   /** The room to the left and the right of the middle, and what is there. */
   readonly room: readonly [Float32Array, Float32Array];
   readonly edge: readonly [Uint8Array, Uint8Array];
+  /** The bales to be driven round: how far from the line each is, which side it
+   *  comes out from, and whether it is the first of a row; and whether there is
+   *  one at each point. */
+  readonly bales: Array<{s: number; side: 0 | 1; first: boolean}> = [];
+  readonly baled: Uint8Array;
   private readonly out: Fence = {nx: 0, nz: 0, deep: 0};
   private readonly spot: Mark = {i: 0, on: 0, off: 0};
 
@@ -86,7 +91,73 @@ export class Track {
     }
     this.room = [new Float32Array(n), new Float32Array(n)];
     this.edge = [new Uint8Array(n), new Uint8Array(n)];
+    this.baled = new Uint8Array(n);
     this.measure(streets);
+    for (const [from, to] of plan.bales ?? []) {
+      this.putBales(this.nearest(...from), this.nearest(...to));
+    }
+  }
+
+  private nearest(x: number, z: number): number {
+    let best = 0;
+    let least = Infinity;
+    for (let k = 0; k < this.count; k++) {
+      const far = Math.hypot(this.x[k] - x, this.z[k] - z);
+      if (far < least) {
+        least = far;
+        best = k;
+      }
+    }
+    return best;
+  }
+
+  /** Bales along a straight. The room there is simply comes in round each. */
+  private putBales(from: number, to: number): void {
+    const {row, apart, gap, past, slope, flat, moves} = RACING.bales;
+    const {step, room, edge, baled, bales} = this;
+    const long = this.wrap(to - from) * step;
+    const reach = Math.ceil((slope + flat) / step);
+    const clear = (k: number): boolean => {
+      for (let m = -reach - 1; m <= reach + 1; m++) {
+        const i = this.wrap(k + m);
+        if (edge[0][i] === EDGE.mouth || edge[1][i] === EDGE.mouth) {
+          return false;
+        }
+      }
+      return true;
+    };
+    let side: 0 | 1 = 0;
+    for (let s = 0, nth = 0; s < long; nth++) {
+      let k = this.wrap(from + Math.round(s / step));
+      for (let on = 0; on < moves && !clear(k); on += step) {
+        k = this.wrap(k + 1);
+        s += step;
+      }
+      bales.push({s: k * step, side, first: nth % row === 0});
+      for (let m = -reach; m <= reach; m++) {
+        const i = this.wrap(k + m);
+        const out = Math.min(
+          1,
+          Math.max(0, (slope + flat - Math.abs(m) * step) / slope),
+        );
+        if (out > 0) {
+          room[side][i] += (-past - room[side][i]) * out;
+          baled[i] = 1;
+          edge[side][i] = EDGE.open;
+        }
+      }
+      side = side === 0 ? 1 : 0;
+      s += (nth + 1) % row === 0 ? gap : apart;
+    }
+  }
+
+  /** How far inside the nearer edge a place is, less than nothing being over
+   *  it; and which edge that is, 1 for the left. */
+  spare(mark: Mark): {far: number; hand: 1 | -1} {
+    const {i, on, off} = mark;
+    const left = this.roomAt(i, on, 0) - off;
+    const right = this.roomAt(i, on, 1) + off;
+    return left < right ? {far: left, hand: 1} : {far: right, hand: -1};
   }
 
   /** How much room there is each side, and what is at the end of it. */
@@ -164,6 +235,19 @@ export class Track {
     return ((k % this.count) + this.count) % this.count;
   }
 
+  /** The most room there is to be had each side all the way from here to so many
+   *  metres on. */
+  through(i: number, metres: number): [number, number] {
+    const [left, right] = this.room;
+    const out: [number, number] = [left[i], right[i]];
+    for (let k = 1; k <= metres / this.step; k++) {
+      const m = this.wrap(i + k);
+      out[0] = Math.min(out[0], left[m]);
+      out[1] = Math.min(out[1], right[m]);
+    }
+    return out;
+  }
+
   /** The place so many metres from the line and so far to the left. */
   at(s: number, off: number): {x: number; z: number; yaw: number; i: number} {
     const {step, x, z, dx, dz} = this;
@@ -233,15 +317,23 @@ export class Track {
   fence(near: Mark, x: number, z: number): Fence | null {
     const {spot, out} = this;
     this.find(near, x, z, 5, spot);
-    const {i, on, off} = spot;
-    const deep = Math.abs(off) - this.roomAt(i, on, off > 0 ? 0 : 1);
-    if (deep <= 0) {
+    const {i} = spot;
+    const {far, hand} = this.spare(spot);
+    if (far >= 0) {
       return null;
     }
-    const hand = off > 0 ? -1 : 1;
-    out.nx = this.dz[i] * hand;
-    out.nz = -this.dx[i] * hand;
-    out.deep = Math.min(deep, 0.6);
+    out.nx = -this.dz[i] * hand;
+    out.nz = this.dx[i] * hand;
+    out.deep = Math.min(-far, 0.6);
+    if (this.baled[i]) {
+      // Square on to the bales, which come out across the road.
+      const edge = this.room[hand > 0 ? 0 : 1];
+      const lean = (edge[this.wrap(i + 1)] - edge[i]) / this.step;
+      const size = Math.hypot(1, lean);
+      out.nx = (out.nx + this.dx[i] * lean) / size;
+      out.nz = (out.nz + this.dz[i] * lean) / size;
+      out.deep = Math.min(-far / size, 0.6);
+    }
     return out;
   }
 }

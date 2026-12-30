@@ -33,6 +33,7 @@ const CSS = `
 const LOOKS: Record<Corner["kind"], readonly [string, number]> = {
   hairpin: ["#8a1f9c", 180],
   square: ["#b3172b", 90],
+  bales: ["#b8860b", 40],
   1: ["#cf2323", 125],
   2: ["#dd4a12", 100],
   3: ["#d97706", 78],
@@ -112,6 +113,7 @@ export function buildNoteCards(host: HTMLElement): (from: Navigator) => void {
           : corner.long
             ? t("Long")
             : "",
+        corner.kind === "bales" ? t("Bales") : "",
         then === "opens" ? t("Opens") : then ? `${t("Tightens")} ${then}` : "",
         corner.crest ? t("Crest") : "",
       ];

@@ -9670,12 +9670,46 @@ export const RACING = {
         [1242, -582],
         [600, -238],
       ],
+      bales: [
+        // Down the pier; and the R600 in from the crossroads over Ardbrack.
+        [
+          [36, 83],
+          [262, 430],
+        ],
+        [
+          [1118, -486],
+          [285, -26],
+        ],
+      ],
     },
   ] as ReadonlyArray<{
     id: string;
     name: string;
     via: ReadonlyArray<readonly [number, number]>;
+    /** The straights with straw bales to be driven round, from where to where:
+     *  see `bales`. */
+    bales?: ReadonlyArray<
+      readonly [readonly [number, number], readonly [number, number]]
+    >;
   }>,
+  /** The bales along a straight: so many in turn from one side and the other,
+   *  this far apart, and then this far to the next of them, metres. Each comes
+   *  out from the edge to `past` beyond the middle of the road, over `slope`
+   *  metres, and is `flat` long there. One may be moved on by up to `moves` to
+   *  be clear of a side road. The others take them at `pace`, metres a second,
+   *  going over by up to `crosses` a second, and look this far ahead. */
+  bales: {
+    row: 3,
+    apart: 38,
+    gap: 95,
+    past: 0.8,
+    slope: 4,
+    flat: 1,
+    moves: 20,
+    pace: 16,
+    crosses: 4.2,
+    sees: 17,
+  },
   /** The middle of the track is known this often, metres, and has its corners
    *  rounded off by going over it so many times. */
   step: 2,
@@ -9854,6 +9888,8 @@ export const RALLY = {
     car: 1.3,
     room: [0.5, 1.2] as const,
     hairpin: {radius: 18, angle: 2.35},
+    /** What a row of bales is as slow as. */
+    bales: 28,
     square: {radius: 15, from: 1.22, to: 1.95},
     /** Longer than these it is "long", and may tighten or open. */
     long: 60,

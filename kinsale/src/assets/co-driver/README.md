@@ -42,6 +42,8 @@ else has to be changed.
 | `right-6.mp3`       | "right six"       |
 | `right-hairpin.mp3` | "hairpin right"   |
 | `right-square.mp3`  | "square right"    |
+| `left-bales.mp3`    | "bales, go left"  |
+| `right-bales.mp3`   | "bales, go right" |
 | `long.mp3`          | "long"            |
 | `tightens-1.mp3`    | "tightens, one"   |
 | `tightens-2.mp3`    | "tightens, two"   |

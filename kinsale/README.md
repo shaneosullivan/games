@@ -527,6 +527,10 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
 - **Cockpit** is there whenever a car is standing still, and looks out from the
   driver's seat (`FlyCamera.cockpit`, `eyes`). The left hand goes down to the
   gear lever at each change (`RALLY.shift`), and the two needles are real.
+- **Straw bales break up the long straights** in the race and both time trials:
+  `bales` in a track says from where to where, and `RACING.bales` how many, how
+  far apart and how far out. The room on the track comes in round each, so the
+  bales, the fence and the other karts all go by the one thing.
 - **A co-driver calls the corners** in a time trial, in the voice of whatever
   device it is on until there are recordings: put them in
   `src/assets/co-driver`, where the README says what each is to be called.

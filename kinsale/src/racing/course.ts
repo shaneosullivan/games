@@ -347,7 +347,7 @@ export class Course {
   /** What goes where along one side. */
   private layOut(side: 0 | 1): void {
     const {track} = this;
-    const {count: n, x, z, dx, dz, bend} = track;
+    const {count: n, x, z, dx, dz, bend, baled} = track;
     const hand = side === 0 ? 1 : -1;
     const room = track.room[side];
     const edge = track.edge[side];
@@ -362,6 +362,9 @@ export class Course {
     const kindAt = (k: number): Kind | null => {
       if (edge[k] === EDGE.wall) {
         return null;
+      }
+      if (baled[k] && room[k] < track.room[1 - side][k]) {
+        return "bale";
       }
       // Whichever it is stays the same for a good stretch.
       const patch = Math.floor((k * track.step) / 46) % 5;
@@ -449,7 +452,10 @@ export class Course {
   ): void {
     const {streets} = this;
     const y = streets.top(px, pz);
-    if (solids.topNear(px, pz, 0.05) > y + 0.4 || this.inTheWay(px, pz, k)) {
+    if (
+      solids.topNear(px, pz, 0.05) > y + 0.4 ||
+      this.inTheWay(px, pz, k, hand > 0 ? 0 : 1)
+    ) {
       return;
     }
     // It lies as the ground does, along the edge.
@@ -486,7 +492,7 @@ export class Course {
   }
 
   /** Whether another part of the track goes by there. */
-  private inTheWay(px: number, pz: number, k: number): boolean {
+  private inTheWay(px: number, pz: number, k: number, side: 0 | 1): boolean {
     const {track} = this;
     const {count: n, x, z, room} = track;
     for (let m = 0; m < n; m++) {
@@ -500,6 +506,11 @@ export class Course {
       }
       const apart = Math.abs(m - k);
       if (Math.min(apart, n - apart) < 12) {
+        // On the inside of a hairpin what is off the edge of one half of it is
+        // in the middle of the other.
+        if (!track.baled[k] && far < (room[side][m] - 0.6) ** 2) {
+          return true;
+        }
         continue;
       }
       const most = Math.max(room[0][m], room[1][m]);

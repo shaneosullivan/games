@@ -29,6 +29,13 @@ export function pace(track: Track): Float32Array {
     // Some of a bend is straightened out by going across the road in it.
     fast[k] = Math.min(top, Math.sqrt(corner / Math.max(1e-4, tight * 0.85)));
   }
+  for (const {s} of track.bales) {
+    const {pace: most, sees} = RACING.bales;
+    for (let m = -sees; m <= 6; m += step) {
+      const k = track.wrap(Math.round((s + m) / step));
+      fast[k] = Math.min(fast[k], most);
+    }
+  }
   for (let k = 2 * n - 1; k >= 0; k--) {
     const next = fast[(k + 1) % n];
     const here = k % n;
@@ -158,8 +165,12 @@ export class Rival implements Racer {
     for (let k = 2; k < 12; k++) {
       coming += track.bend[track.wrap(i + k)] / 10;
     }
-    const left = Math.max(0, track.room[0][i] - 1.25);
-    const right = Math.max(0, track.room[1][i] - 1.25);
+    // Round any bales as well, from a good way before them.
+    const {bales} = RACING;
+    const [wideLeft, wideRight] = track.through(i, bales.sees);
+    const weaving = Math.min(wideLeft, wideRight) < 0.5;
+    const left = weaving ? wideLeft - 1.25 : Math.max(0, wideLeft - 1.25);
+    const right = weaving ? wideRight - 1.25 : Math.max(0, wideRight - 1.25);
     const lean = THREE.MathUtils.clamp(coming * 32 + likes, -0.85, 0.85);
     let goal = lean > 0 ? lean * left : lean * right;
     for (const o of others) {
@@ -177,8 +188,12 @@ export class Rival implements Racer {
       }
     }
     goal = THREE.MathUtils.clamp(goal, -right, left);
-    const most = crosses * Math.min(1, this.v / 5);
-    const rate = THREE.MathUtils.clamp((goal - this.off) * 1.6, -most, most);
+    const most = (weaving ? bales.crosses : crosses) * Math.min(1, this.v / 5);
+    const rate = THREE.MathUtils.clamp(
+      (goal - this.off) * (weaving ? 2.6 : 1.6),
+      -most,
+      most,
+    );
     this.aside += (rate - this.aside) * (1 - Math.exp(-4 * dt));
     this.off += this.aside * dt;
 

@@ -44,6 +44,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Horse riding": "승마",
   Rally: "랠리",
   Opens: "넓어짐",
+  Bales: "건초 더미",
   Tightens: "좁아짐",
   Crest: "언덕 꼭대기",
   Up: "위로",
