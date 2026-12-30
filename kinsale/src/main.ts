@@ -1524,12 +1524,10 @@ async function build(
     );
     hud.classList.toggle("driving", flyer.driven !== null);
     hud.classList.toggle(HUD.primed, flyer.primed);
-    const {car, body, squeal, spec} = garage.now;
+    const {car, body, squeal, spec, heard} = garage.now;
     sound.car(flyer.driven && car ? car.voice : null, {
-      rpm: body.rpm,
+      ...heard,
       limit: spec.gearbox?.limit ?? 1,
-      gas: Math.max(0, body.gas),
-      boost: body.boost,
       squeal,
       speed: Math.abs(body.speed),
       changing: body.changing > 0,

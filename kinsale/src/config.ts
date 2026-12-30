@@ -11553,6 +11553,10 @@ export const RALLY = {
   /** Seconds that a hand takes to go down to the gear lever, that it is there,
    *  and to come back up to the wheel. */
   shift: {down: 0.15, there: 0.17, up: 0.24},
+  /** The one good rev there is on getting in: seconds until it has started, that
+   *  the foot is down, and to die away again; and how far up it goes, as a
+   *  share of all it will do. */
+  blip: {after: 0.45, up: 0.42, down: 0.38, lasts: 2.6, most: 0.86},
   /** Looking out from the driver's seat: degrees from top to bottom, how near
    *  is drawn, how far down they look, and how far a drag can turn their head. */
   cockpit: {fov: 60, near: 0.1, pitch: -0.13, turns: 1.5},
