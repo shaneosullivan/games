@@ -220,6 +220,10 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Back to the bar": "바로 돌아가기",
   "Not a drop left.": "한 방울도 안 남았어요.",
   "Stand it up tall, like a pint glass": "맥주잔처럼 똑바로 세워 주세요",
+  "Then turn on Rotation Lock, so it stays that way":
+    "그다음 화면 회전 잠금을 켜면 그대로 있어요",
+  "Turn on Rotation Lock, so the screen stays still as you tip it":
+    "화면 회전 잠금을 켜면 기울여도 화면이 돌아가지 않아요",
   "Drink it sideways": "옆으로 든 채 마시기",
   "Slowly tip the top of the screen towards you to drink":
     "화면 위쪽을 천천히 몸 쪽으로 기울여 마셔요",

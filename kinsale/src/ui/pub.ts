@@ -88,6 +88,13 @@ const CSS = `
   display: grid; justify-items: center; gap: 12px; text-align: center;
   background: rgba(20,12,8,0.86); font-size: 24px; text-wrap: balance; }
 .k-pub-turn[hidden] { display: none; }
+.k-pub-turn small { font-size: 18px; font-weight: 600; color: #e9dcc4; }
+.k-pub-lock { position: absolute; left: 0; right: 0; margin: auto;
+  width: fit-content; max-width: min(430px, calc(100% - 40px));
+  bottom: max(6%, calc(env(safe-area-inset-bottom) + 16px));
+  box-sizing: border-box; padding: 11px 22px; border-radius: 22px;
+  text-align: center; text-wrap: balance; font-size: 17px;
+  background: rgba(20,12,8,0.72); }
 .k-pub-turn svg { display: block; width: 96px; height: 96px; fill: none;
   stroke: #ffd23a; stroke-width: 5; stroke-linecap: round;
   animation: k-pub-stand 2.6s ease-in-out infinite; }
@@ -354,11 +361,25 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
   const drinking = make("div", "", indoors);
   button("k-pub-out", t("Put it down"), drinking, () => does.back());
 
+  const lock = make(
+    "div",
+    "k-pub-lock",
+    drinking,
+    `🔒 ${t("Turn on Rotation Lock, so the screen stays still as you tip it")}`,
+  );
+  lock.hidden = true;
   const turn = make("div", "k-pub-turn", drinking);
   turn.setAttribute("role", "status");
   turn.hidden = true;
   make("i", "", turn).innerHTML = STAND;
   make("b", "", turn, t("Stand it up tall, like a pint glass"));
+  // In that order: locked while it is on its side, it would stay on its side.
+  make(
+    "small",
+    "",
+    turn,
+    t("Then turn on Rotation Lock, so it stays that way"),
+  );
   button("", t("Drink it sideways"), turn, () => does.sideways());
 
   const card = make("div", "k-pub-card ui-interactive", indoors);
@@ -468,6 +489,12 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
       bar.hidden = done === null;
       if (done !== null) {
         bar.style.setProperty("--done", done.toFixed(3));
+      }
+    },
+    /** A tip, for whoever has it upright already. */
+    lockTip(on: boolean): void {
+      if (lock.hidden === on) {
+        lock.hidden = !on;
       }
     },
     /** Asks for the screen to be stood upright. */

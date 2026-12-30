@@ -321,6 +321,7 @@ export class Pub {
       this.drank = false;
       this.glass.show("drink");
       this.glass.standUp(this.standing !== null);
+      this.glass.lockTip(false);
     });
   }
 
@@ -795,6 +796,8 @@ export class Pub {
         noises.gulp();
       }
     }
+    const {clientWidth, clientHeight} = this.host;
+    glass.lockTip(tilt.live && !this.drank && clientHeight > clientWidth);
     if (drinking.left > 0) {
       if (!this.drank) {
         glass.hint(
