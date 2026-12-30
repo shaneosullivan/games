@@ -139,6 +139,8 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Share: "공유하기",
   Kinsale: "킨세일",
   "Compass Hill": "컴퍼스 힐",
+  "Country Lap": "시골길 한 바퀴",
+  "Where to race": "달릴 코스",
   "Picture copied! Now paste it anywhere to share it.":
     "그림을 복사했어요! 원하는 곳에 붙여넣어 공유해요.",
   "Hold your finger on the picture to copy it.":

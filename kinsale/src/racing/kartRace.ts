@@ -47,6 +47,10 @@ export interface Standing {
   own: boolean;
 }
 
+/** The course for what they are in, unless they pick another. */
+export const usualCourse = (rally: unknown): string =>
+  (rally ? RALLY : RACING).usual;
+
 export class KartRace {
   readonly group = new THREE.Group();
   stage: RaceStage = "off";
@@ -92,11 +96,12 @@ export class KartRace {
     return this.stage !== "off";
   }
 
-  /** Everybody to the line. */
-  start(contest: Contest, kart: Kart): void {
+  /** Everybody to the line, of the course with this `id`. */
+  start(contest: Contest, kart: Kart, course = usualCourse(kart.car)): void {
     this.stop();
     this.kart = kart;
-    const plan = (kart.car ? RALLY : RACING).tracks[0];
+    const {tracks} = RACING;
+    const plan = tracks.find(({id}) => id === course) ?? tracks[0];
     let made = this.made.get(plan.id);
     if (!made) {
       const track = new Track(plan, this.roads, this.streets);

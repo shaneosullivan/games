@@ -10724,7 +10724,8 @@ export const KART = {
 export const RACING = {
   /** The tracks. Each is places to go by, x and z, round and back to the first,
    *  which is where the line is; the roads between them are found on the map.
-   *  Its times are kept under its `id`, so that is never to change. */
+   *  Its times are kept under its `id`, so that is never to change. They are
+   *  offered to whoever gets into the kart or a rally car, in this order. */
   tracks: [
     {
       id: "compass-hill",
@@ -10770,6 +10771,62 @@ export const RACING = {
         ],
       ],
     },
+    {
+      // From the ranch house on the Cork road up to Farranamoy, over to the
+      // old station at Farrangalway, down to the Bandon road and in along that
+      // to the hospital, and out the Cork road again.
+      id: "farrangalway",
+      name: "Country Lap",
+      via: [
+        [-262, -2550],
+        [-326, -2943],
+        [-276, -3222],
+        [-574, -3294],
+        [-689, -3327],
+        [-736, -3056],
+        [-795, -2866],
+        [-836, -2519],
+        [-1233, -2477],
+        [-1597, -2317],
+        [-1777, -2225],
+        [-1460, -1985],
+        [-1133, -1757],
+        [-825, -1505],
+        [-688, -1270],
+        [-515, -998],
+        [-412, -849],
+        [-90, -836],
+        [148, -939],
+        [160, -1332],
+        [4, -1453],
+        [-180, -1503],
+        [-308, -1647],
+        [-214, -1820],
+        [-335, -2147],
+        [-236, -2315],
+        [-249, -2487],
+      ],
+      bales: [
+        // Up to Farranamoy; along from Farrangalway; the Bandon road; and the
+        // straight north from the top of the town.
+        [
+          [-284, -2688],
+          [-282, -3219],
+        ],
+        [
+          [-855, -2515],
+          [-1735, -2237],
+        ],
+        [
+          [-1604, -2054],
+          [-622, -1185],
+        ],
+        [
+          [170, -1014],
+          [168, -1283],
+        ],
+      ],
+    },
   ] as ReadonlyArray<{
     id: string;
     name: string;
@@ -10780,6 +10837,8 @@ export const RACING = {
       readonly [readonly [number, number], readonly [number, number]]
     >;
   }>,
+  /** The one that is picked in the go-kart unless they pick another. */
+  usual: "compass-hill",
   /** The bales along a straight: so many in turn from one side and the other,
    *  this far apart, and then this far to the next of them, metres. Each comes
    *  out from the edge to `past` beyond the middle of the road, over `slope`
@@ -10813,6 +10872,9 @@ export const RACING = {
   outside: 0.75,
   near: 1.1,
   narrowest: 1.9,
+  /** How fast it comes in to go round the end of a wall that comes out to the
+   *  road, for each metre along. */
+  round: 0.3,
   /** The barriers: how far off they are drawn, and how far the camera goes
    *  before that is looked at again, metres. A bend tighter than `bend`, a share
    *  of a turn for each metre, has something solid on the outside of it. */
@@ -10934,46 +10996,6 @@ const CAR = {
   camera: {eyes: 1.62, back: 1.85, pitch: -0.19, turn: 3.3, wider: 13},
 };
 
-/** The rally's own tracks, as RACING.tracks. */
-const STAGES: typeof RACING.tracks = [
-  {
-    // From the ranch house on the Cork road up to Farranamoy, over to the old
-    // station at Farrangalway, down to the Bandon road and in along that to
-    // the hospital, and out the Cork road again.
-    id: "farrangalway",
-    name: "Farrangalway",
-    via: [
-      [-262, -2550],
-      [-276, -3222],
-      [-689, -3327],
-      [-1777, -2225],
-      [-688, -1270],
-      [-90, -836],
-      [-249, -2487],
-    ],
-    bales: [
-      // Up to Farranamoy; along from Farrangalway; the Bandon road; and the
-      // straight past the Mill Wheel.
-      [
-        [-284, -2688],
-        [-282, -3219],
-      ],
-      [
-        [-855, -2515],
-        [-1735, -2237],
-      ],
-      [
-        [-1604, -2054],
-        [-622, -1185],
-      ],
-      [
-        [170, -1014],
-        [168, -1283],
-      ],
-    ],
-  },
-];
-
 /** The rally cars, and the time trial in them. The sizes are the models':
  *  models/rally.py. They are parked in a row at Robin Rise, the yellow house by
  *  The Mill Wheel, with their tails half a metre from the long shed at the top
@@ -11001,8 +11023,9 @@ export const RALLY = {
      *  and not stuck out, or the wrists would be bent double. */
     elbow: [0.45, -0.7, -1] as const,
   },
-  /** Its tracks. Times are kept for each car apart. */
-  tracks: STAGES,
+  /** Which of RACING.tracks is picked in one of them unless they pick another.
+   *  Times are kept for each car apart. */
+  usual: "farrangalway",
   /** The co-driver's notes, which are made from the track: racing/paceNotes.ts.
    *  All metres and radians. */
   notes: {
