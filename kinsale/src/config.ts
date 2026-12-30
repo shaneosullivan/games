@@ -1165,8 +1165,10 @@ export const SHORE = {
   } as const,
   dockRocks: [-125, 1219, 440, 1480] as const,
   /** The cobbled walk by the marina, with its bollards and chains, runs
-   *  through this rectangle: x and z, then x and z. */
-  promenade: [110, 70, 345, 520] as const,
+   *  through this rectangle: x and z, then x and z. It begins past the
+   *  slip by the Town Park: north of that, cars are parked nose-in to a low
+   *  rubble wall, which is in world/townPark.ts. */
+  promenade: [110, 245, 345, 520] as const,
   /** Gaps shorter than this in a wall are walled too; walls shorter than
    *  this are left out; and one is never moved out further than this. */
   gapClosed: 26,
@@ -3449,6 +3451,30 @@ export const TOWN_PARK = {
   ] as ReadonlyArray<readonly [number, number]>,
   lampTall: 7,
   signs: [[51.2, 10.9]] as ReadonlyArray<readonly [number, number]>,
+
+  /**
+   * The other side of the road, by the water: tarmac out to the low rubble
+   * wall on the quay, with bays for cars parked nose-in to it. How far out
+   * from the middle of the road it starts, which is over the yellow lines, as
+   * there are none here; how far out it is still level with the road; how
+   * near the water's edge it stops, which is the back of the wall; the
+   * furthest out a wall is looked for; the least room worth paving; how far
+   * along the first road it goes; metres between one row of it and the next,
+   * how many rows to a bay, and how long a bay is.
+   */
+  quaySide: {
+    from: 3.15,
+    level: 3.8,
+    wall: 0.55,
+    furthest: 14,
+    least: 2,
+    to: 77,
+    step: 1.25,
+    every: 2,
+    bay: 4.8,
+    proud: 0.03,
+    tarmac: 0x6a6a6b,
+  },
 
   /** Pier Road again, past the park: the same way of placing things. */
   parkRoad: [

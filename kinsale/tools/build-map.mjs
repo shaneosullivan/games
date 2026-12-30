@@ -383,11 +383,23 @@ for (const id of [
 /** The bits of a road's flags: 2 is a tunnel. */
 const BRIDGE = 1;
 const CAUSEWAY = 4;
-/** Tarmac where the brick lane leaves Saint John's Hill, from the hill to the
- *  gable of the house between the two. */
+/** Tarmac where the brick lane leaves Saint John's Hill: along the foot of the
+ *  gable of the house between the two, and down beside the lane to the hill. */
 const GABLE_APRON = [
-  [105.6, 415],
-  [113.6, 423.4],
+  [102.7, 416.5],
+  [106.2, 414.5],
+  [112.4, 422.2],
+  [116.2, 425.8],
+];
+/** And between that and the hill, at the top of it. */
+const GABLE_APRON_TOP = [
+  [101.6, 416.4],
+  [107.6, 418.6],
+];
+/** And into the corner by the lane. */
+const GABLE_APRON_CORNER = [
+  [107.1, 412.9],
+  [108.8, 417.4],
 ];
 
 /** The wall at the bottom of Chairman's Lane with The White House's back door
@@ -5156,6 +5168,19 @@ for (const way of ways.values()) {
       ]),
     });
   }
+  // The white house at the fork of Saint John's Hill and its brick lane: only
+  // the front of it, which has a roof of its own. The back is 9960001.
+  if (way.id === 878171485) {
+    pts.splice(
+      0,
+      pts.length,
+      [101.6, 402],
+      [96, 405.4],
+      [101.7, 414.9],
+      [107.3, 411.6],
+      [101.6, 402],
+    );
+  }
   if (t.building && closed) {
     const parts = SPLITS[way.id];
     if (parts) {
@@ -5228,11 +5253,13 @@ for (const way of ways.values()) {
       [124.7, 430.1],
     );
     t.name = "Saint John's Hill";
-    roads.add(GABLE_APRON, {
-      kind: ROAD_KINDS.service,
-      flags: 0,
-      name: nameIndex(),
-    });
+    for (const apron of [GABLE_APRON, GABLE_APRON_TOP, GABLE_APRON_CORNER]) {
+      roads.add(apron, {
+        kind: ROAD_KINDS.service,
+        flags: 0,
+        name: nameIndex(),
+      });
+    }
   }
   if (t.highway in ROAD_KINDS && !REPLACED.has(way.id)) {
     if (t.tunnel === "yes" || t.area === "yes") {
@@ -5365,6 +5392,27 @@ for (const rel of relations) {
       }
     }
   }
+}
+
+/** The same as EXTRA_BUILDINGS, but after all the rest. What is not known of a
+ *  house is made up from its place in the list, so one put in further up makes
+ *  every house after it a little different. New ones go here, at the end. */
+const LATER_BUILDINGS = [
+  // The back of the white house where the brick lane leaves Saint John's Hill:
+  // lower than the front of it, with its own gable to the hill.
+  {
+    id: 9960001,
+    tags: {building: "house"},
+    ring: [
+      [96, 405.4],
+      [93.1, 407.1],
+      [96.3, 412.6],
+      [99.2, 410.8],
+    ],
+  },
+];
+for (const {ring, tags, id} of LATER_BUILDINGS) {
+  addBuilding(ring, tags, id);
 }
 
 /** Single trees the open map has not got, seen in Street View. */

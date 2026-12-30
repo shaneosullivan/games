@@ -81,6 +81,9 @@ export interface Spot {
   lines: number;
   /** Footpath of brown brick, not flags. */
   brown: number;
+  /** Metres from where a brick road meets one that is not: less than 0 is on
+   *  the brick. */
+  join: number;
 }
 
 export interface Streets {
@@ -143,6 +146,7 @@ const nowhere = (): Spot => ({
   track: 0,
   lines: 0,
   brown: 0,
+  join: 0,
 });
 
 export async function buildStreets(
@@ -431,6 +435,7 @@ export async function buildStreets(
     let sides = 0;
     /** How far it is to the nearest that is brick, and that is not. */
     let laid = Infinity;
+    let plain = 0;
     let other = Infinity;
     let flush = false;
     for (const p of bin) {
@@ -476,12 +481,13 @@ export async function buildStreets(
       const path = Math.max(p.pa[0], p.pa[1], p.pb[0], p.pb[1]) > 0 ? w : 0;
       paths += path;
       brown += path * p.brick;
-      paved += w * p.paved;
-      track += w * p.track;
       if (p.paved && p.track) {
         laid = Math.min(laid, away);
       } else {
         other = Math.min(other, away);
+        plain += w;
+        paved += w * p.paved;
+        track += w * p.track;
       }
       lines += w * p.lines;
     }
@@ -502,15 +508,11 @@ export async function buildStreets(
       out.y = level + (out.y - level) * parked(x, z);
     }
     out.pave = pave;
-    out.paved = paved / sum;
-    out.track = track / sum;
-    // Brick and tarmac meet where it is as far to the one as the other. Said
-    // as a distance, so that it is a straight line across the squares of the
-    // sheet: as one or the other at each corner it came out in teeth.
-    if (laid < Infinity) {
-      const share = 0.5 + (other - laid) / 5;
-      out.paved = out.track = Math.min(1, Math.max(0, share));
-    }
+    // What the rest of the road is made of is nothing to do with the brick.
+    out.paved = plain ? paved / plain : 0;
+    out.track = plain ? track / plain : 0;
+    out.join =
+      Math.min(laid, STREETS.reach + 1) - Math.min(other, STREETS.reach + 1);
     out.lines = lines / sum;
     out.brown = paths > 0 ? brown / paths : 0;
     return true;
@@ -575,6 +577,7 @@ export async function buildStreets(
     c.paved = p.paved + (q.paved - p.paved) * t;
     c.track = p.track + (q.track - p.track) * t;
     c.brown = p.brown + (q.brown - p.brown) * t;
+    c.join = p.join + (q.join - p.join) * t;
     c.lines = p.lines + (q.lines - p.lines) * t;
     return c;
   };
@@ -603,7 +606,7 @@ export async function buildStreets(
     // Two triangles meet at each side of a square, and the road and what is
     // beside it are both cut at the same place: so it is asked four times.
     const side =
-      f !== inPath && p.grid >= 0 && q.grid >= 0
+      f !== inPath && f !== onBrick && p.grid >= 0 && q.grid >= 0
         ? p.grid * 3 +
           (q.grid === p.grid + PER + 1 ? 1 : q.grid > p.grid ? 0 : 2)
         : -1;
@@ -638,6 +641,10 @@ export async function buildStreets(
     }
     const c = between(p, q, t);
     // Its height is left as it was, to lie in the same plane as its triangle.
+    if (f === onBrick) {
+      c.join = 0;
+      return c;
+    }
     c.pave = pave ?? c.pave;
     c.d = f === inPath ? c.pave : 0;
     if (side >= 0) {
@@ -683,23 +690,29 @@ export async function buildStreets(
   const onRoad: Clipped = {kept: [], cut: []};
   const offRoad: Clipped = {kept: [], cut: []};
   const onPath: Clipped = {kept: [], cut: []};
+  const brickPart: Clipped = {kept: [], cut: []};
+  const plainPart: Clipped = {kept: [], cut: []};
   const inRoad = (c: Spot): number => c.d;
+  const onBrick = (c: Spot): number => c.join;
+  const offBrick = (c: Spot): number => -c.join;
   const outOfRoad = (c: Spot): number => -c.d;
   const inPath = (c: Spot): number => c.d - c.pave;
   const kerbOf = (c: Corner): number => kerbAt(c.x, c.z);
   const spot = {x: 0, y: 0, z: 0};
   const across: [number, number] = [0, 0];
-  const lay = (c: Corner, pavement: boolean): number => {
-    if (!pavement && c.grid >= 0 && made[c.grid] >= 0) {
+  const lay = (c: Corner, pavement: boolean, brick: boolean): number => {
+    // One right on the join is in both, and is not the same in each.
+    const whole = !pavement && c.grid >= 0 && c.join !== 0;
+    if (whole && made[c.grid] >= 0) {
       return made[c.grid];
     }
     // What the corner is, for the shader: how far in from the edge, and
     // which of the kinds of surface.
     // A pavement is never a track, so there the third says it is brick.
     colour.setRGB(
-      c.paved ** 2,
+      brick ? 1 : c.paved ** 2,
       pavement ? 1 : 0,
-      (pavement ? c.brown : c.track) ** 2,
+      brick ? 1 : (pavement ? c.brown : c.track) ** 2,
     );
     b.wall(c.y + c.d, 0, c.lines, pavement ? 1 : 0);
     spot.x = c.x;
@@ -708,19 +721,23 @@ export async function buildStreets(
     across[0] = c.d;
     across[1] = pavement ? c.pave : 0;
     const n = b.point(spot, UP, colour, across);
-    if (!pavement && c.grid >= 0) {
+    if (whole) {
       made[c.grid] = n;
     }
     return n;
   };
-  const fan = (shape: ReadonlyArray<Corner>, pavement: boolean): void => {
+  const fan = (
+    shape: ReadonlyArray<Corner>,
+    pavement: boolean,
+    brick = false,
+  ): void => {
     if (shape.length < 3) {
       return;
     }
-    const first = lay(shape[0], pavement);
-    let last = lay(shape[1], pavement);
+    const first = lay(shape[0], pavement, brick);
+    let last = lay(shape[1], pavement, brick);
     for (let k = 2; k < shape.length; k++) {
-      const next = lay(shape[k], pavement);
+      const next = lay(shape[k], pavement, brick);
       b.face(first, next, last);
       last = next;
     }
@@ -882,7 +899,14 @@ export async function buildStreets(
         for (const three of halves) {
           cutsUsed = 0;
           const road = clip(three, inRoad, onRoad);
-          fan(road.kept, false);
+          if (road.kept.some(c => c.join < 0)) {
+            // Cut along the join as well, so that it is a clean line however
+            // big the squares are.
+            fan(clip(road.kept, onBrick, brickPart).kept, false, true);
+            fan(clip(road.kept, offBrick, plainPart).kept, false);
+          } else {
+            fan(road.kept, false);
+          }
           const rest = clip(three, outOfRoad, offRoad);
           const path = clip(rest.kept, inPath, onPath);
           const paved = three.some(c => c.pave > 0.35);
