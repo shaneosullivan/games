@@ -90,8 +90,13 @@ export interface Survey {
   view?: number;
   /** The band of paint along the foot of the walls. */
   band?: string;
-  /** Its ground floor is level with the lowest ground round it. */
-  low?: boolean;
+  /** The boards along the edges of the roof. */
+  verge?: string;
+  /** Its gable ends have as many windows as the other walls. */
+  gableWindows?: boolean;
+  /** Its ground floor is level with the lowest ground round it, or this many
+   *  metres over it. */
+  low?: boolean | number;
   /** Lettered straight on to the wall, not on a board. */
   wallSign?: string;
   /** The parts an estate house comes with. A small gable over the front,

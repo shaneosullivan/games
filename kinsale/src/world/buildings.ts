@@ -202,12 +202,15 @@ interface Style {
   strip: THREE.Color | null;
   fascia: THREE.Color | null;
   fasciaDeep: number;
+  verge: THREE.Color | null;
+  gableWindows: boolean;
   metalRoof: boolean;
   /** Compass bearing the big windows face, or null. */
   view: number | null;
   band: THREE.Color | null;
   wallSign: string | null;
-  low: boolean;
+  /** How far the ground floor is over the lowest ground, if that is known. */
+  low: number | null;
   peak: "timber" | "plain" | null;
   bayWindow: boolean;
   porch: boolean;
@@ -281,11 +284,13 @@ function styleOf(
     strip: null,
     fascia: null,
     fasciaDeep: 1,
+    verge: null,
+    gableWindows: false,
     metalRoof: false,
     view: null,
     band: null,
     wallSign: null,
-    low: false,
+    low: null,
   };
   s.lower = s.upper;
   const bare = (): void => {
@@ -438,6 +443,8 @@ const FINISHES: Record<string, number> = {
 const WINDOWS: Record<string, number> = {
   none: -1,
   sash: LAYER.sash,
+  /** Sashes that are known to be of small panes. */
+  georgian: LAYER.georgian,
   plain: LAYER.casement,
   bay: LAYER.sash,
   wide: LAYER.casement,
@@ -561,11 +568,13 @@ function applySurvey(s: Style, seen: Survey, random: () => number): void {
   s.strip = hex(seen.strip);
   s.fascia = hex(seen.fascia);
   s.fasciaDeep = seen.fasciaDeep ?? s.fasciaDeep;
+  s.verge = hex(seen.verge);
+  s.gableWindows = seen.gableWindows === true;
   s.metalRoof = seen.roofFinish === "metal";
   s.view = seen.view ?? null;
   s.band = hex(seen.band);
   s.wallSign = seen.wallSign ?? null;
-  s.low = seen.low === true;
+  s.low = seen.low === true ? 0.15 : seen.low || null;
   s.peak = seen.peak ?? null;
   s.bayWindow = seen.bayWindow === true;
   s.porch = seen.porch === true;
@@ -1445,8 +1454,8 @@ export async function buildBuildings(
         Math.max(lo + 0.2, hi - (style.levels - 1) * upperFloor),
       );
     }
-    if (style.low) {
-      floor = lo + 0.15;
+    if (style.low !== null) {
+      floor = lo + style.low;
     }
     const seed = trim();
     const weather =
@@ -1700,7 +1709,9 @@ export async function buildBuildings(
       const glazed =
         !blocked &&
         len >= 2.2 &&
-        (isFront || !(style.roof === "gable" && !alongRidge && random() < 0.7));
+        (isFront ||
+          style.gableWindows ||
+          !(style.roof === "gable" && !alongRidge && random() < 0.7));
       const perHouse = Math.max(1, Math.round(bays / houses));
       const doorBay =
         bays >= 3 ? Math.floor(random() * bays) : random() < 0.5 ? 0 : bays - 1;
@@ -2179,7 +2190,8 @@ export async function buildBuildings(
           v(p.x, p.y - TRIM.roofThick, p.z);
         const a = corner(-1, sv, eave - drop, o);
         const c = corner(1, sv, eave - drop, o);
-        const edge = style.trim ?? (seed < 0.6 ? frameWhite : gutter);
+        const edge =
+          style.verge ?? style.trim ?? (seed < 0.6 ? frameWhite : gutter);
         b.quad(
           under(a),
           under(c),
@@ -2581,7 +2593,7 @@ export async function buildBuildings(
       houses,
       home: style.ground === "house" || shopfront,
       seen: style.surveyed,
-      view: style.view !== null || style.low,
+      view: style.view !== null || style.low !== null,
     });
   }
 
