@@ -471,7 +471,8 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   lamp post or mast can be climbed once it is added there with its height.
   At a slant they still slide along a wall, as they do when flying.
 - **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel for four
-  seconds (`LAUNCH.charge`) and then up. It ends on one knee.
+  seconds (`LAUNCH.charge`) and then up. It ends on one knee. **Or a double tap
+  on a place, in place of up**, and they come down there (`leapTo()`).
 - **The top of a garden wall is walked along** (`HOP.top`, `lowWalls.topAt()`) by
   whoever comes down on it.
 - **Whoever stands by a bench for two seconds sits down on it** (`BENCH`), until they
@@ -610,6 +611,9 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
 
 ## What would make it better
 
+- **Two shelves too close together** make a cliff, or a row of peaks, as every
+  house has level ground banked up round it. Where that shows, the place goes in
+  `HANGS`, and the ground hangs from the one to the other.
 - **Finer ground.** The elevation data is about 30 m, with the quays and the
   streets behind them set by hand (`KNOWN_LEVELS` in `build-map.mjs`). Ireland's open LiDAR
   (GSI / OPW, 2 m, CC BY 4.0) would give the real streets their real slopes;

@@ -46,6 +46,13 @@ import type {Spot} from "./route";
 import type {StickInput} from "../../../shared/touchControls";
 import type {Speed} from "./speeds";
 
+/** How long a hop takes to come down, going up at `up` and with this far to
+ *  fall, metres. */
+function fallTime(up: number, high: number): number {
+  const pull = HOP.gravity;
+  return (up + Math.sqrt(Math.max(0, up * up + 2 * pull * high))) / pull;
+}
+
 /** A flight to a place that was tapped. */
 interface Swoop {
   from: THREE.Vector3;
@@ -275,6 +282,12 @@ export class FlyCamera {
   private hero = false;
   /** Seconds they knelt for it. */
   private charged = 0;
+  /** Where that is to come down, if a place was tapped for it: from where, to
+   *  where, and how far through its time in the air it is. */
+  private aimed: {from: THREE.Vector3; to: THREE.Vector3; t: number} | null =
+    null;
+  /** Seconds since they were last ready to go up off one knee. */
+  private readied = Infinity;
   /** They have knelt for long enough, and up is all it waits for. */
   get primed(): boolean {
     return this.knelt < LAUNCH.within && this.charged >= LAUNCH.charge;
@@ -1004,6 +1017,7 @@ export class FlyCamera {
       this.hop = null;
     }
     this.shake(dt);
+    this.readied = this.primed ? 0 : this.readied + dt;
     const course = this.stepErrand(dt);
     const flatOut =
       this.standing &&
@@ -1095,6 +1109,7 @@ export class FlyCamera {
     );
     this.brake();
     this.leap();
+    this.steerLeap(Math.hypot(fwd, side) > 0.3, dt);
     this.stepSlide(!course && Math.hypot(fwd, side) < 0.15, lift, dt);
     // Without gravity it is only down what is made for it, and on to the end.
     const slips = gravity || (this.standing && (chute || this.slip !== null));
@@ -1870,6 +1885,74 @@ export class FlyCamera {
     this.knelt = doing.landed = Infinity;
   }
 
+  /** The same to a place that was tapped: high enough to go over whatever is on
+   *  the way, and higher the further it is. False if they are not ready to. */
+  private leapTo(target: THREE.Vector3): boolean {
+    const {position, footing, solids} = this;
+    if (
+      !this.gravity ||
+      this.riding ||
+      this.dressing ||
+      this.hold ||
+      this.readied > LAUNCH.taps ||
+      !this.grounded
+    ) {
+      return false;
+    }
+    const {high, aimed} = CLIMB.hero;
+    const {x, z} = target;
+    const roof = solids.topNear(x, z, 0.01);
+    const floor = Math.max(
+      this.groundAt(x, z),
+      footing.deck(x, z, target.y + 1),
+    );
+    const to = new THREE.Vector3(x, Math.max(PERSON.floats, floor, roof), z);
+    // A tap on a wall is for the foot of it, and one on a roof is for the roof.
+    const foot =
+      roof > target.y + 1 || (roof < floor && floor > 0)
+        ? this.footOf(target)
+        : null;
+    if (foot) {
+      to.set(foot.x, foot.y, foot.z);
+    }
+    to.y += FLY.eyeHeight;
+    const far = Math.hypot(to.x - position.x, to.z - position.z);
+    const over = Math.max(0, to.y - position.y) + aimed.over;
+    const up = Math.min(aimed.most, Math.max(high, far * aimed.rises, over));
+    this.stopErrand();
+    this.launch();
+    const pull = HOP.gravity;
+    this.hop = {up: Math.sqrt(2 * pull * Math.max(up, over)), pull};
+    this.slip = null;
+    this.hero = true;
+    this.knelt = this.readied = this.doing.landed = Infinity;
+    this.aimed = {from: position.clone(), to, t: 0};
+    return true;
+  }
+
+  /** Keeps a leap on its way to where it was sent, until it is down or they
+   *  steer it themselves. */
+  private steerLeap(pushed: boolean, dt: number): void {
+    const {aimed, hop, position, velocity} = this;
+    if (!aimed || dt <= 0) {
+      return;
+    }
+    if (!this.hero || pushed) {
+      this.aimed = null;
+      return;
+    }
+    // How long there is left of it: up, over, and down to that height.
+    const up = hop ? hop.up : -this.falling;
+    const left = fallTime(up, position.y - aimed.to.y);
+    aimed.t = Math.min(1, aimed.t + ((1 - aimed.t) * dt) / Math.max(dt, left));
+    // Most of the way is gone up high, so that it goes up from beside a house
+    // and comes down beside one, and through neither.
+    const k = THREE.MathUtils.smootherstep(aimed.t, 0, 1);
+    const {from, to} = aimed;
+    velocity.x = (from.x + (to.x - from.x) * k - position.x) / dt;
+    velocity.z = (from.z + (to.z - from.z) * k - position.z) / dt;
+  }
+
   /** Up off one knee, and gone. */
   private launch(): void {
     this.launched = 0;
@@ -1970,6 +2053,8 @@ export class FlyCamera {
     this.doing.cuddle = false;
     this.waits = 0;
     this.hero = false;
+    this.aimed = null;
+    this.readied = Infinity;
     this.velocity.set(0, 0, 0);
     this.hop = null;
     this.letGo();
@@ -2637,7 +2722,13 @@ export class FlyCamera {
     }
     if (this.halting !== null) {
       this.instead = at;
-    } else if (this.standing) {
+    } else if (this.leapt || !this.leapTo(at)) {
+      this.goOn(at);
+    }
+  }
+
+  private goOn(at: THREE.Vector3): void {
+    if (this.standing) {
       this.runTo(at);
     } else {
       this.flyTo(at);

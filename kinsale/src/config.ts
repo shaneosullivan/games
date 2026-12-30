@@ -620,6 +620,9 @@ export const BUILD = {
   /** How much of its bounding rectangle an outline must fill to get a plain
    *  ridged roof. Below this it is an L or a T. */
   gableFill: 0.76,
+  /** One roof that would hang out over this much that is not house, square
+   *  metres, is cut to the shape of the walls instead. */
+  hangs: 20,
   /** Half-width past which a building is flat-roofed: sheds, supermarkets. */
   flatBeyond: 12.5,
   /** Width of one house in a painted terrace, metres. */
@@ -656,6 +659,59 @@ export const TERRACE = {
   floor: 2.8,
   /** No house stands lower than this over the tide. */
   least: 1.7,
+};
+
+/** Places where the level ground round what is up the hill and the level ground
+ *  round what is down it nearly meet, with a cliff or a row of peaks between.
+ *  There the ground is let hang from the one to the other: see `hangGround` in
+ *  world/grading.ts. What is within `clear` metres of a house stays as it is.
+ *  `through` is a spot in a building that goes down to the ground at its back,
+ *  however low that is, and has none banked up to its floor. */
+export const HANGS = {
+  clear: 2.5,
+  passes: 400,
+  places: [
+    {
+      // Under the Bowling Green, down to the backs of Lower O'Connell Street.
+      ring: [
+        [92, 325],
+        [118.5, 382],
+        [110, 388],
+        [113, 398],
+        [119, 407],
+        [126, 420],
+        [138, 414],
+        [128, 402],
+        [124, 396],
+        [134, 388],
+        [130, 372],
+        [118, 356],
+        [106, 330],
+      ],
+      through: null,
+    },
+    {
+      // Behind SuperValu, which is a floor and more taller there.
+      ring: [
+        [30, -202],
+        [48, -203],
+        [66, -205],
+        [80, -215],
+        [100, -228],
+        [114, -236],
+        [114, -276],
+        [102, -282],
+        [80, -262],
+        [66, -242],
+        [50, -234],
+        [38, -238],
+      ],
+      through: [80, -262],
+    },
+  ] as ReadonlyArray<{
+    ring: ReadonlyArray<readonly [number, number]>;
+    through: readonly [number, number] | null;
+  }>,
 };
 
 /** The brick lane off Saint John's Hill: down the middle of it, x, z and the
@@ -5563,9 +5619,10 @@ export const NEW_ROAD = {
     left: [-9.9, 3.9],
     right: [-82.4, -1],
     /** How high its floor is over the car park, and how far down its walls
-     *  go: the road falls away along it. */
+     *  go: the road falls away along it, and the lane at the back is a good
+     *  ten metres under it. */
     floor: 0.14,
-    deep: 6,
+    deep: 15,
     /** The red part is this much in front of the rest. */
     proud: 0.18,
     /** How far along that wall each part of it ends: the white corner, plain
@@ -5588,6 +5645,19 @@ export const NEW_ROAD = {
       size: 0.22,
     },
     canopy: {from: 5.8, to: 20, out: 3, low: 2.85, high: 3.95},
+    /** The end and the back: how high the block wall under it all comes, the
+     *  window strips' foot and top, how far apart the seams of the panels are;
+     *  and the doors for lorries, by how far from the road, how wide and how
+     *  high. */
+    rear: {
+      end: -0.4,
+      rows: [3.6, 4.8],
+      seams: 6,
+      doors: [
+        [33.1, 3.6, 3.7],
+        [28.6, 3.6, 3.7],
+      ] as ReadonlyArray<readonly [number, number, number]>,
+    },
   },
   totem: {at: [41.6, 7.4] as const, wide: 1.25, deep: 0.3, tall: 5.2},
   /** Lamps by the road, then those in the car park, some with two heads. */
@@ -10059,6 +10129,10 @@ export const CLIMB = {
     across: 15,
     slows: 9,
     bang: 1.25,
+    /** Sent to a place with a double tap it goes as high as that, or this share
+     *  of how far off it is if that is more, but no higher than `most`; and
+     *  always this far over where it comes down, metres. */
+    aimed: {rises: 0.22, most: 190, over: 14},
   },
   /** A roof steeper than this is slid down when the stick is let go of; and run
    *  up, along or down when it is not. It is felt for this far either side.
@@ -10242,6 +10316,8 @@ export const LAUNCH = {
    *  stay on their knee for this much of it. */
   within: 0.9,
   waits: 0.35,
+  /** A double tap on a place has this long, as it takes two of them. */
+  taps: 2.5,
   /** Metres a second straight up at first, and how quickly that is lost. */
   speed: 75,
   fades: 1.25,
