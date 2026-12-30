@@ -11275,6 +11275,31 @@ export const RACING = {
     crosses: 4.2,
     sees: 17,
   },
+  /** The line of light through each corner for a kart: racing/guideLine.ts. All
+   *  metres. It is for those that are a `grade` or slower, as RALLY.notes has
+   *  them, and starts and ends so far outside of one. They see it from so far
+   *  off, or so many seconds, whichever is more; and it comes and goes this
+   *  quickly. Light runs along it, in so many waves a metre and so fast. It
+   *  goes by a bale at up to `past`, for `flat` each side of it, and swings over
+   *  and back in `swings`. */
+  guide: {
+    grade: 5,
+    before: 20,
+    after: 10,
+    sees: 30,
+    early: 2.6,
+    comes: 5,
+    goes: 6,
+    wide: 1.9,
+    high: 0.04,
+    step: 0.8,
+    clear: 1.4,
+    eases: 3,
+    colour: 0x38b6ff,
+    waves: 0.7,
+    runs: 9,
+    bales: {before: 24, after: 16, past: 1.9, flat: 2.5, swings: 15},
+  },
   /** The middle of the track is known this often, metres, and has its corners
    *  rounded off by going over it so many times. */
   step: 2,

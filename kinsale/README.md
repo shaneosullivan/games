@@ -227,6 +227,7 @@ src/
   person/gloves.ts   the driver's arms, seen from the driver's seat
   racing/track.ts    a track: the way round, the room each side, what is there
   racing/course.ts   cones, tape, bales, tyres, barriers, the line and bunting
+  racing/guideLine.ts blue light through corners and round bales, for the kart
   racing/rival.ts    the three to race against, and how fast each bend is taken
   racing/kartRace.ts a race or a time trial from the grid to the skid at the end
   racing/times.ts    the best times, kept on the device

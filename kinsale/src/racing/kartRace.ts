@@ -5,6 +5,7 @@ import type {Car, Kart} from "../kart/kart";
 import type {Shapes} from "../world/mapData";
 import type {Streets} from "../world/streets";
 import {Course} from "./course";
+import {GuideLine} from "./guideLine";
 import {Racer, Rival, pace, rulesOf} from "./rival";
 import {Time, keepTime, keptTimes} from "./times";
 import {Mark, Track} from "./track";
@@ -71,6 +72,9 @@ export class KartRace {
   lost = false;
   track: Track | null = null;
   private course: Course | null = null;
+  /** The light through the corners, which is only for the kart. */
+  private guide: GuideLine | null = null;
+  private readonly guides = new Map<Track, GuideLine>();
   private fast: ReturnType<typeof pace> = new Float32Array(0);
   /** The others in karts, and the others on bicycles, once they are wanted. */
   private readonly others = new Map<Ride, Array<Rival>>();
@@ -126,6 +130,18 @@ export class KartRace {
     }
     const {track} = made;
     this.track = track;
+    if (this.guide) {
+      this.guide.group.visible = false;
+    }
+    this.guide = null;
+    if (rideOf(kart) === "kart") {
+      this.guide =
+        this.guides.get(track) ??
+        new GuideLine(track, this.streets, this.floor);
+      this.guides.set(track, this.guide);
+      this.group.add(this.guide.group);
+      this.guide.group.visible = true;
+    }
     this.course = made.course;
     this.contest = contest;
     this.fast = pace(track, rulesOf(kart));
@@ -242,6 +258,7 @@ export class KartRace {
       this.time += stage === "run" ? dt : 0;
       this.keepUp(track, dt);
     }
+    this.guide?.update(this.me.gone, this.me.v, this.stage !== "home", dt);
     if (stage !== "grid") {
       this.drive(track, eye, dt);
     } else {
