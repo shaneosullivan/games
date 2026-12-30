@@ -40,6 +40,8 @@ export interface Doing {
   /** How much they are skimming the water, and how far they are tucked up into
    *  a ball, each from 0 to 1. */
   skim: number;
+  /** How nearly flat out the horse under them is going through the water. */
+  surge: number;
   tuck: number;
   /** How far their legs have swung out in front as they stop in the air: 1 is
    *  all the way, and less than nothing is on the way back. */

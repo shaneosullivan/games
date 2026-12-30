@@ -148,6 +148,7 @@ export async function buildTerrain(
     surfaceRelief: {value: stacks.relief},
   };
   const material = dress(new THREE.MeshStandardMaterial({map: colour}), {
+    whole: true,
     uniforms: {
       ...stacked,
       madeOf: {value: made},
@@ -286,6 +287,7 @@ export async function buildTerrain(
     dress(
       new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.95}),
       {
+        whole: true,
         uniforms: stacked,
         fragmentPars: `${SURFACE_GLSL}\n${NOISE_GLSL}`,
         colour: /* glsl */ `

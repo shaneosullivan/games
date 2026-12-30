@@ -1275,7 +1275,8 @@ const landmarks = [];
  *  Compass Hill, and a thicket in Roseabbey Park with a house in it now.
  *  What is there instead is in EXTRA_AREAS. */
 const REPLACED = new Set([
-  1163073550, 759856430,
+  // The way through the yard off Farm Lane, which is one floor of concrete.
+  772563290, 1163073550, 759856430,
   // Blacks Distillery's car park, drawn over its own flower beds: the bays
   // are painted in src/world/blacks.ts.
   1388728320,
@@ -2265,6 +2266,70 @@ EXTRA_AREAS.push(
       [-13.3, -199.3],
       [-13.6, -194.3],
       [-24.2, -188.7],
+    ],
+  },
+  // Round the two white sheds in the business park off Farm Lane, with what is
+  // beside them: trees all down the hill to New Road but for one clearing, and
+  // the bare ground over the lane where steel is kept.
+  {
+    kind: "yard",
+    ring: [
+      [268.5, -796],
+      [318, -795],
+      [319, -758],
+      [322, -723],
+      [329, -719.3],
+      [329, -712],
+      [304, -712],
+      [294, -727],
+      [281, -738],
+      [282, -757],
+      [280, -759],
+      [267.5, -789],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [306, -711],
+      [326, -713],
+      [398, -714],
+      [409, -700],
+      [408, -668],
+      [385, -660],
+      [350, -645],
+      [318, -655],
+      [312, -680],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [218, -775],
+      [240, -795],
+      [265, -797],
+      [277, -757],
+      [277, -737],
+      [291, -722],
+      [300, -712],
+      [284, -712],
+      [255, -718],
+      [252, -690],
+      [250, -650],
+      [238, -650],
+      [231, -690],
+      [221, -735],
+    ],
+  },
+  {
+    kind: "wood",
+    ring: [
+      [284, -712],
+      [302, -710],
+      [310, -680],
+      [316, -655],
+      [306, -650],
+      [290, -690],
     ],
   },
   // The yard between the green sheds south of the Mill Wheel, and the paved
@@ -3720,6 +3785,17 @@ const EXTRA_BUILDINGS = [
       [528.8, 995.6],
       [529.9, 1003.7],
       [524.3, 1004.4],
+    ],
+  },
+  // The second shed in the yard off Farm Lane: src/world/steelUnits.ts.
+  {
+    id: 9953002,
+    tags: {building: "industrial"},
+    ring: [
+      [270, -788],
+      [284.5, -791.4],
+      [294, -762.2],
+      [279.5, -758.8],
     ],
   },
   // Ringrone: the shed behind the stables.

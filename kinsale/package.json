@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "models": "blender -b --factory-startup --python-exit-code 1 -P models/kart.py"
+    "models": "blender -b --factory-startup --python-exit-code 1 -P models/kart.py && blender -b --factory-startup --python-exit-code 1 -P models/horse.py"
   },
   "dependencies": {
     "three": "^0.169.0"

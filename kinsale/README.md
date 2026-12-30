@@ -188,6 +188,7 @@ src/
   core/breathe.ts    lets the screen be drawn in the middle of long work
   render/ease.ts     gives things up, a step at a time, where it is still slow
   render/unseen.ts   does not draw what is behind the houses and hills
+  render/peephole.ts the round hole in whatever is in front of the person
   ui/trouble.ts      says so when the town cannot be shown
   core/noBubble.ts   stops the bubble an iPad puts round a finger tapping quickly
   core/route.ts      finds the way somewhere on foot, for a double tap
@@ -208,11 +209,13 @@ src/
                      five quick taps on the word "Settings" bring out the switches
   ui/outfits.ts      the clothes to pick from on a horse
   ui/riding.ts       the button for getting on a horse or into the kart
-  ui/speed.ts        slow, medium or fast, while they are on or in one
+  ui/speed.ts        slow, medium or fast, while they are on or in one: not
+                     there until it is asked for in the settings
   kart/physics.ts    how the go-kart goes: its tyres, weight, engine and brakes
   kart/kart.ts       what it runs into and over, what it looks like, driving it
   kart/marks.ts      the black lines it leaves on the road
-  horses/shape.ts    what a horse is made of, and its joints
+  horses/breeds.ts   takes each breed out of the model, with its gaits
+  horses/coat.ts     colours and marks, worked out for each dot
   horses/horse.ts    how one stands, walks, trots, gallops and jumps
   horses/herd.ts     the horses at the stables: where they go, and riding them
   ui/race.ts         the race button, the countdown and the clock
@@ -432,8 +435,8 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
 
 ## The go-kart
 
-It is parked across the road from Perryville (`KART.parked`), and is one of the
-few things that is a model: `models/kart.py` makes `src/assets/kart.glb` with
+It is parked across the road from Perryville (`KART.parked`). It and the horses
+are the only things that are models: `models/kart.py` makes `src/assets/kart.glb` with
 `npm --prefix kinsale run models`, which needs Blender. Change the Python and
 never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
 
@@ -463,10 +466,19 @@ There are seven at the stables, nearly two kilometres south of the town. They
 wander and graze in the ground each is given (`HORSES.grounds`), stop to watch
 anyone who walks up, and can be ridden with nothing on their backs.
 
-- **A horse is one skinned mesh**, made in code like the person, and how it moves
-  is worked out from its speed: `pose` in `horses/horse.ts`.
+- **A horse is one skinned mesh**, so there is no seam at any joint. Both kinds,
+  horse and Shetland pony, are made by `models/horse.py` with their bones and
+  their ways of going, into `src/assets/horse.glb`: `npm --prefix kinsale run
+models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
+  really going, so its feet do not slide.
 - **Riding is still `flyCamera.ts` steering**, faster, with no flying: the up
-  button jumps, out of the water too (`SWIM.jump`). The horse is put under whoever is on it, not the other way round.
+  button jumps, out of the water too (`SWIM.jump`). The horse is put under
+  whoever is on it, not the other way round.
+- **Sent across the water with a double tap it goes as fast as it gallops**
+  (`HORSES.surge`), with a wake and the camera further back. With the stick it
+  only swims, or nobody could keep it off the boats.
+- **Slow and medium only count while the buttons for them are shown**, which they
+  are not to begin with. Hidden, everything goes as fast as it can.
 - **Up on one they have a helmet, and three outfits to pick from** (`OUTFIT`),
   until they set off; it all comes off when they get down. The clothes are in
   `person/attire.ts` and the hats in `person/hats.ts`. Hair is pressed flat under

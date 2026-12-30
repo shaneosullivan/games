@@ -2,13 +2,16 @@ import * as THREE from "three";
 import {breathe} from "../core/breathe";
 import {ROADS, STICK} from "../config";
 import {MeshBuilder, Paint} from "../render/builder";
-import {townMaterial} from "../render/lit";
+import {townMaterial, townPaint} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {decks} from "./decks";
 import {isDuggan} from "./dugganBridge";
 import {Grid, MapData, ROAD, heightAt} from "./mapData";
 import {solids} from "./solids";
 import {Streets} from "./streets";
+
+/** From one white dash to the next. */
+const PERIOD = ROADS.dash + ROADS.gap;
 
 /**
  * What is not a street: footpaths and bridges, as ribbons laid along the lines
@@ -24,6 +27,8 @@ export async function buildRoads(
 ): Promise<THREE.Group> {
   const b = new MeshBuilder({cell: 450, castShadow: false});
   b.bare(0.4);
+  const paint = new MeshBuilder({cell: 450, castShadow: false});
+  paint.bare(0.4);
   const {roads, ground} = map;
   const white = new THREE.Color(0xe9e6da);
   const up = {x: 0, y: 1, z: 0};
@@ -224,44 +229,53 @@ export async function buildRoads(
         line[0].x > x0 && line[0].x < x1 && line[0].z > z0 && line[0].z < z1,
     );
     if (kind <= 1 && run > 12 && lined) {
-      const period = ROADS.dash + ROADS.gap;
-      for (let k = 0; k + 1 < line.length; k++) {
-        if (line[k].d % period > ROADS.dash) {
-          continue;
+      /** The middle of the road so far along it, or null across a junction. */
+      const on = (d: number): THREE.Vector3 | null => {
+        let k = 0;
+        while (k + 2 < line.length && line[k + 1].d < d) {
+          k++;
         }
-        const p = centre[k];
-        const q = centre[k + 1];
+        const t = (d - line[k].d) / (line[k + 1].d - line[k].d || 1);
+        const p = centre[k].clone().lerp(centre[k + 1], t);
         if (!bridge) {
-          // On the road as it was laid, and not across a junction: there the
-          // edge is further off than half this road's own width.
-          const sp = streets.at(p.x, p.z);
-          const sq = streets.at(q.x, q.z);
-          if (!sp || !sq || sp.d < -half - 0.25 || sq.d < -half - 0.25) {
+          // As the road was laid; and at a junction the edge of it is further
+          // off than half this road's own width.
+          const spot = streets.at(p.x, p.z);
+          if (!spot || spot.d < -half - 0.25) {
+            return null;
+          }
+          p.y = spot.y;
+        }
+        return p;
+      };
+      // Each in two halves, or over the brow of a hill its middle would be
+      // under the road.
+      const part = ROADS.dash / 2;
+      for (let d = ROADS.gap / 2; d + ROADS.dash < run; d += PERIOD) {
+        const dots = [on(d), on(d + part), on(d + part * 2)];
+        for (let k = 0; k < 2; k++) {
+          const p = dots[k];
+          const q = dots[k + 1];
+          if (!p || !q) {
             continue;
           }
-          p.y = sp.y;
-          q.y = sq.y;
+          const len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+          const nx = (-(q.z - p.z) / len) * (ROADS.lineWidth / 2);
+          const nz = ((q.x - p.x) / len) * (ROADS.lineWidth / 2);
+          paint.quad(
+            new THREE.Vector3(p.x + nx, p.y + 0.03, p.z + nz),
+            new THREE.Vector3(q.x + nx, q.y + 0.03, q.z + nz),
+            new THREE.Vector3(q.x - nx, q.y + 0.03, q.z - nz),
+            new THREE.Vector3(p.x - nx, p.y + 0.03, p.z - nz),
+            up,
+            white,
+          );
         }
-        const len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
-        const t = Math.min(1, ROADS.dash / len);
-        const ex = p.x + (q.x - p.x) * t;
-        const ez = p.z + (q.z - p.z) * t;
-        const ey = p.y + (q.y - p.y) * t;
-        const nx = (-(q.z - p.z) / len) * (ROADS.lineWidth / 2);
-        const nz = ((q.x - p.x) / len) * (ROADS.lineWidth / 2);
-        b.quad(
-          new THREE.Vector3(p.x + nx, p.y + 0.03, p.z + nz),
-          new THREE.Vector3(ex + nx, ey + 0.03, ez + nz),
-          new THREE.Vector3(ex - nx, ey + 0.03, ez - nz),
-          new THREE.Vector3(p.x - nx, p.y + 0.03, p.z - nz),
-          up,
-          white,
-        );
       }
     }
   }
 
-  return b.tiles(townMaterial());
+  return b.tiles(townMaterial()).add(paint.tiles(townPaint()));
 }
 
 /** Keeps whoever is on a bridge from walking off the side of it. */

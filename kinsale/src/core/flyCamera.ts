@@ -172,6 +172,7 @@ export class FlyCamera {
     pace: 0,
     skid: false,
     skim: 0,
+    surge: 0,
     tuck: 0,
     brake: 0,
     climbed: 0,
@@ -566,6 +567,7 @@ export class FlyCamera {
       "sprint",
       "pace",
       "skim",
+      "surge",
       "tuck",
       "brake",
       "slip",
@@ -845,31 +847,40 @@ export class FlyCamera {
     const really = this.velocity.x ** 2 + this.velocity.z ** 2;
     const pushed =
       riding &&
+      !this.leapt &&
       doing.way === "foot" &&
       Math.hypot(this.stick.x, this.stick.y) > HORSES.flatOut;
+    // Sent somewhere across the water, a horse gets up speed as it does on
+    // land. With the stick it only swims, or nobody could keep it off the boats.
+    const surges = riding && doing.way === "swim" && course !== null;
     const {builds, loses} = riding ? HORSES : PERSON;
     const gait = HORSES.speeds[this.gait];
+    // No quicker through the air than they swam, or to jump all the way across
+    // the harbour would be the way to go.
+    const wet = doing.way === "swim" || (this.leapt && !this.hero);
+    const slowest = wet ? PERSON.swim : gait.ride;
     const most = riding ? gait.builds : 1;
     // Held up by something, it has to begin again.
     const least = riding
-      ? 0.6 * THREE.MathUtils.lerp(gait.ride, HORSES.fastest, doing.pace)
+      ? 0.6 * THREE.MathUtils.lerp(slowest, HORSES.fastest, doing.pace)
       : PERSON.run * 0.8;
     // Towards what it can be, and not cut off there: a slower speed may have
     // been picked at a gallop.
     const pace =
-      (flatOut || pushed) && !stuck && really > least ** 2 ? most : 0;
+      (flatOut || pushed || surges) && !stuck && really > least ** 2 ? most : 0;
     doing.pace =
       doing.pace < pace
         ? Math.min(pace, doing.pace + dt / builds)
         : Math.max(pace, doing.pace - (dt * loses) / builds);
+    doing.surge +=
+      ((riding && doing.way === "swim" ? doing.pace : 0) - doing.surge) *
+      (1 - Math.exp(-HORSES.surge.ease * dt));
     const speed = !this.standing
       ? Math.max(this.speed(), SKIM.speed * doing.skim)
-      : // No quicker through the air than they swam, or to jump all the way
-        // across the harbour would be the way to go.
-        this.doing.way === "swim" || (this.leapt && !this.hero)
-        ? PERSON.swim
-        : riding
-          ? THREE.MathUtils.lerp(gait.ride, HORSES.fastest, doing.pace)
+      : riding
+        ? THREE.MathUtils.lerp(slowest, HORSES.fastest, doing.pace)
+        : wet
+          ? PERSON.swim
           : THREE.MathUtils.lerp(
               this.hero ? CLIMB.hero.across : PERSON.run,
               THREE.MathUtils.lerp(PERSON.sprint, PERSON.fastest, doing.pace),
@@ -1769,7 +1780,10 @@ export class FlyCamera {
     const pitch = mix(
       mix(
         mix(
-          this.pitch + LAUNCH.pitch * up + SKID.camera.pitch * this.lowered,
+          this.pitch +
+            LAUNCH.pitch * up +
+            SKID.camera.pitch * this.lowered +
+            HORSES.surge.pitch * this.doing.surge,
           Math.min(this.pitch, SKID.camera.over),
           this.raised,
         ),
@@ -1784,6 +1798,7 @@ export class FlyCamera {
       size *
       (1 + this.drawn) *
       mix(1, H.back, this.high) *
+      mix(1, HORSES.surge.back, this.doing.surge) *
       mix(1, K.back, this.driving) *
       mix(1, SKID.camera.off, this.lowered) *
       mix(1, DIVE.off, over) *

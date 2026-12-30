@@ -2,7 +2,7 @@ import * as THREE from "three";
 import {EXPERIENCES, HORSES, KART, PREVIEW} from "../config";
 import {shadowPicture} from "../horses/herd";
 import {Horse} from "../horses/horse";
-import type {Coat} from "../horses/shape";
+import type {Coat} from "../horses/coat";
 import {Experience, HUD} from "./hud";
 
 // The moving pictures on the buttons for the go-kart and the horses: the real
@@ -261,11 +261,7 @@ function kartScene(kart: THREE.Object3D): Scene {
 
 function horseScene(): Scene {
   const {speed, which} = PREVIEW.horse;
-  const horse = new Horse(HORSES.herd[which].coat as Coat, 1);
-  horse.mesh.material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.58,
-  });
+  const horse = new Horse(HORSES.herd[which].coat as Coat, 1, "horse", false);
   horse.mesh.rotation.y = Math.PI / 2;
   const going = {
     speed,

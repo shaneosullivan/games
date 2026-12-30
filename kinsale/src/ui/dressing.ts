@@ -115,12 +115,15 @@ export function buildDressing(
   host: HTMLElement,
   first: Look,
   heavy: boolean,
+  speeds: boolean,
   firstDev: Dev,
   on: {
     open(open: boolean): void;
     wear(look: Look): void;
     /** Whether there is to be gravity. */
     weigh(heavy: boolean): void;
+    /** Whether the buttons for how fast to go are to be on the screen. */
+    speeds(shown: boolean): void;
     /** What is wanted of the settings for whoever is making the game. */
     dev(dev: Dev): void;
   },
@@ -207,21 +210,44 @@ export function buildDressing(
     on.dev(dev);
   });
 
-  let weighs = heavy;
-  const gravity = ask("Gravity");
-  for (const [name, is] of [
-    ["Off: I can fly", false],
-    ["On: I can climb", true],
-  ] as const) {
-    const b = button(t(name), "");
-    b.addEventListener("click", () => {
-      weighs = is;
-      mark();
-      on.weigh(is);
-    });
-    marks.push(() => b.setAttribute("aria-pressed", String(weighs === is)));
-    gravity.append(b);
-  }
+  /** Something that is one way or the other. */
+  const either = (
+    name: string,
+    first: boolean,
+    ways: ReadonlyArray<readonly [string, boolean]>,
+    pick: (is: boolean) => void,
+  ): void => {
+    let now = first;
+    const row = ask(name);
+    for (const [way, is] of ways) {
+      const b = button(t(way), "");
+      b.addEventListener("click", () => {
+        now = is;
+        mark();
+        pick(is);
+      });
+      marks.push(() => b.setAttribute("aria-pressed", String(now === is)));
+      row.append(b);
+    }
+  };
+  either(
+    "Gravity",
+    heavy,
+    [
+      ["Off: I can fly", false],
+      ["On: I can climb", true],
+    ],
+    is => on.weigh(is),
+  );
+  either(
+    "Speed buttons",
+    speeds,
+    [
+      ["Hide", false],
+      ["Show", true],
+    ],
+    is => on.speeds(is),
+  );
   for (const [name, key, options] of CHOICES) {
     const row = ask(name);
     if (key !== "body") {
