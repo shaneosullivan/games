@@ -13,6 +13,7 @@ import {
   heightAt,
   inGround,
 } from "./mapData";
+import {byNewRoad} from "./newRoadPlan";
 import {doorPaths} from "./paths";
 import {WallRun, openRoad} from "./roadWalls";
 import {within} from "./shore";
@@ -254,6 +255,10 @@ export function hedgeSpots(
     }
     // There is only the wall on that side of the road to the Dock.
     if (ox < 0 && within(SHORE.dockWall, x, z)) {
+      return false;
+    }
+    // Stone walls down one side of this and only grass down the other.
+    if (byNewRoad(x, z)) {
       return false;
     }
     // And by the river, rock and ivy on the other one.

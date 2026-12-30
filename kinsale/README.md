@@ -285,6 +285,8 @@ src/
   world/easternKerb.ts the Eastern Road from the fork to Featherbed Lane:
                      gates, posts, signs, poles and what is painted on it
   world/fillingStation.ts the filling station there, and the Spar behind it
+  world/newRoad.ts       SuperValu, its car park and walls, and the fire station
+  world/newRoadPlan.ts   where all that is, its level ground and its trees
   world/ringcurran.ts the old church on Ardbrack road, and its graveyard
   world/roadWalls.ts the stone walls along Compass Hill, Winter's Hill,
                      the Low Road and Ardbrack road

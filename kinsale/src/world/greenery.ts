@@ -7,6 +7,7 @@ import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {churchyardTrees, inChurchyard} from "./multose";
+import {newRoadPlants} from "./newRoadPlan";
 import {robinBushes} from "./robinRise";
 import {limeHeads} from "./friaryChurch";
 import {inTennisClub} from "./tennisClub";
@@ -572,7 +573,7 @@ export async function buildGreenery(
     ...greenBushes(streets),
     ...robinBushes(streets),
   );
-  hedging.push(...churchyardTrees(streets));
+  hedging.push(...churchyardTrees(streets), ...newRoadPlants(streets));
   for (const [x, z] of GREEN.copper) {
     hedging.push({
       x,
