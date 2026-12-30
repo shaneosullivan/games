@@ -1,10 +1,18 @@
 import {tapAnyway} from "../../../shared/tapAnyway";
 import {t} from "../core/words";
-import type {Contest, KartRace, RaceResult, Standing} from "../racing/kartRace";
+import {RACING} from "../config";
+import {
+  type Contest,
+  type KartRace,
+  type RaceResult,
+  type Standing,
+  usualCourse,
+} from "../racing/kartRace";
 import {drawTimes} from "../racing/picture";
 import {clockOf, dayOf} from "../racing/times";
 
 // Racing the go-kart, on the glass: the three cards that come up on getting in,
+// with the courses there are to pick from under them,
 // what is across the top while it is on, and what there is to be told at the
 // end. The class k-racing on whatever everything is in puts the rest away.
 
@@ -19,7 +27,7 @@ const CSS = `
 .k-racing .k-map, .k-racing .k-speed, .k-racing .k-ride,
 .k-racing .k-race { display: none !important; }
 .k-cockpit { position: absolute; left: 0; right: 0; margin: auto;
-  top: calc(max(12px, env(safe-area-inset-top)) + 212px); width: fit-content;
+  top: calc(max(12px, env(safe-area-inset-top)) + 288px); width: fit-content;
   min-height: 56px; padding: 0 28px; border-radius: 999px; font-size: 20px;
   background: rgba(16,38,60,0.82);
   box-shadow: 0 0 0 2px rgba(255,255,255,0.7), 0 6px 20px rgba(0,20,40,0.35);
@@ -40,7 +48,22 @@ const CSS = `
   margin: auto; width: 72px; height: 72px; }
 .k-contests span { position: absolute; left: 0; right: 0; bottom: 13px;
   text-shadow: 0 1px 3px rgba(0,0,0,0.45); }
-.k-choosing ~ .k-karting .k-contests { visibility: hidden; }
+.k-choosing ~ .k-karting .k-contests,
+.k-choosing ~ .k-karting .k-courses { visibility: hidden; }
+
+.k-courses { position: absolute; left: 0; right: 0; margin: auto;
+  top: calc(max(12px, env(safe-area-inset-top)) + 208px);
+  width: fit-content; display: flex; gap: 6px; padding: 5px;
+  border-radius: 20px; background: rgba(16,38,60,0.82);
+  box-shadow: 0 0 0 2px rgba(255,255,255,0.7), 0 6px 20px rgba(0,20,40,0.35);
+  animation: k-card 420ms cubic-bezier(0.34,1.56,0.64,1) 270ms both; }
+.k-karting .k-courses button { display: flex; align-items: center; gap: 9px;
+  min-height: 54px; padding: 0 16px 0 10px; border-radius: 15px;
+  background: none; font-size: 18px; white-space: nowrap; }
+.k-courses svg { width: 40px; height: 40px; flex: none; fill: none;
+  stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
+.k-karting .k-courses button[aria-checked="true"] { background: #ffd23a;
+  color: #10263c; }
 
 .k-top { position: absolute; left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
@@ -132,7 +155,11 @@ const CSS = `
   .k-contests button { width: 106px; height: 112px; font-size: 16px; }
   .k-contests.rally button { width: 146px; }
   .k-contests svg { width: 58px; height: 58px; top: 12px; }
-  .k-cockpit { top: calc(max(12px, env(safe-area-inset-top)) + 252px); }
+  .k-courses { top: calc(max(12px, env(safe-area-inset-top)) + 251px); }
+  .k-karting .k-courses button { gap: 6px; padding: 0 12px 0 7px;
+    font-size: 16px; }
+  .k-courses svg { width: 34px; height: 34px; }
+  .k-cockpit { top: calc(max(12px, env(safe-area-inset-top)) + 329px); }
   .k-top { gap: 14px; }
   .k-top .k-exit { padding: 0 17px; }
   .k-place { min-width: 54px; font-size: 30px; }
@@ -142,7 +169,10 @@ const CSS = `
 @media (max-height: 480px) {
   .k-contests button { width: 112px; height: 100px; font-size: 16px; }
   .k-contests svg { width: 52px; height: 52px; top: 10px; }
-  .k-cockpit { top: calc(max(12px, env(safe-area-inset-top)) + 174px);
+  .k-courses { top: calc(max(12px, env(safe-area-inset-top)) + 173px); }
+  .k-karting .k-courses button { min-height: 44px; }
+  .k-courses svg { width: 32px; height: 32px; }
+  .k-cockpit { top: calc(max(12px, env(safe-area-inset-top)) + 238px);
     min-height: 46px; }
   .k-contests span { bottom: 9px; }
   .k-times > div { padding: 12px 18px; }
@@ -208,6 +238,19 @@ const SHUT = 240;
 /** The least there is between two dots on the line, pixels. */
 const APART = 24;
 
+/** The way a course goes, seen from above, to fill a square of 40. */
+function outline(via: ReadonlyArray<readonly [number, number]>): string {
+  const [xs, zs] = [via.map(([x]) => x), via.map(([, z]) => z)];
+  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+  const [z0, z1] = [Math.min(...zs), Math.max(...zs)];
+  const scale = 34 / Math.max(x1 - x0, z1 - z0);
+  const put = (v: number, a: number, b: number): string =>
+    (20 + (v - (a + b) / 2) * scale).toFixed(1);
+  const line = via.map(([x, z]) => `${put(x, x0, x1)} ${put(z, z0, z1)}`);
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><path
+    d="M${line.join("L")}Z"/></svg>`;
+}
+
 export interface KartingUi {
   /** Whether the cards are up, and whether they are the ones for the rally. */
   offer(on: boolean, rally: boolean): void;
@@ -224,7 +267,8 @@ export interface KartingUi {
 export function buildKarting(
   host: HTMLElement,
   does: {
-    choose(what: Choice): void;
+    /** One of the cards, with the `id` of the course that is picked. */
+    choose(what: Choice, course: string): void;
     /** Out of the race, and out of the kart. */
     exit(): void;
     /** Out of the race, and still in it. */
@@ -289,9 +333,9 @@ export function buildKarting(
   CARDS.forEach(({what, name, back, art}, n) => {
     const card = button("", "", cards, () => {
       if (what === "drive") {
-        does.choose(what);
+        does.choose(what, course);
       } else {
-        behind(() => does.choose(what));
+        behind(() => does.choose(what, course));
       }
     });
     card.style.background = back;
@@ -304,6 +348,24 @@ export function buildKarting(
       says.textContent = t(rally && other ? other : name);
     });
   });
+  let course = usualCourse(false);
+  const courses = make("div", "k-courses", root);
+  courses.setAttribute("role", "radiogroup");
+  courses.setAttribute("aria-label", t("Where to race"));
+  courses.hidden = true;
+  const ways = RACING.tracks.map(({id, name, via}) => {
+    const one = button("", "", courses, () => pick(id));
+    one.setAttribute("role", "radio");
+    one.innerHTML = outline(via);
+    make("span", "", one, t(name));
+    return {id, one};
+  });
+  const pick = (id: string): void => {
+    course = id;
+    ways.forEach(way =>
+      way.one.setAttribute("aria-checked", String(way.id === id)),
+    );
+  };
   const cockpit = button("k-cockpit", "", root, does.look);
   cockpit.hidden = true;
   let looking: boolean | null = null;
@@ -406,7 +468,10 @@ export function buildKarting(
           "aria-label",
           t(rally ? "What to do in the car" : "What to do in the go-kart"),
         );
-        cards.hidden = !on;
+        cards.hidden = courses.hidden = !on;
+        if (on) {
+          pick(usualCourse(rally));
+        }
       }
     },
     count(n) {

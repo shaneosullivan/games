@@ -953,11 +953,11 @@ async function build(
    *  they set off in it. */
   let picking = false;
   let aboard = false;
-  const enter = (contest: Contest): void => {
+  const enter = (contest: Contest, course?: string): void => {
     // They may have got out while the curtain was closing.
     if (flyer.driven) {
       picking = false;
-      karting.start(contest, garage.now);
+      karting.start(contest, garage.now, course);
       setSpeeds();
       karting.update(camera.position, 0);
     }
@@ -969,10 +969,10 @@ async function build(
   const contests = buildKarting(
     app,
     {
-      choose: what => {
+      choose: (what, course) => {
         picking = false;
         if (what !== "drive") {
-          enter(what);
+          enter(what, course);
         }
       },
       exit: () => {
@@ -980,7 +980,7 @@ async function build(
         garage.now.hopOut();
       },
       done: leave,
-      again: enter,
+      again: contest => enter(contest, karting.track?.plan.id),
       look: () => {
         flyer.cockpit = !flyer.cockpit;
       },

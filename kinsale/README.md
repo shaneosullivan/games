@@ -514,8 +514,9 @@ never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
   name and a list of places to go by (`RACING.tracks`): the roads between them,
   the room at each side and where the barriers go are all worked out from the
   town, the first time that it is raced on. To add one, add it there, and its
-  name to `korean.ts`; there is no picking between them yet. Never change an
-  `id`, as the times are kept under it.
+  name to `korean.ts`, and it is offered with the others in the kart and in the
+  rally cars. `RACING.usual` and `RALLY.usual` are the ones picked to begin with.
+  Never change an `id`, as the times are kept under it.
 - **The barriers stop nothing.** What does is `Track.fence`, a line all the way
   round, so there are no gaps to find. They are only put where the town has
   nothing of its own at the edge.
@@ -560,9 +561,10 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
 - **Hard over, the tyres hold on more than they should** (`steer.bites`), and
   the engine is let off (`gentle.lifts`), or no corner could be got round at any
   speed. A nudge has none of that. The kart is the same.
-- **The rally has its own track** (`RALLY.tracks`, as `RACING.tracks`): 7.6 km by
-  Farranamoy, the old station at Farrangalway and the Bandon road. Times are
-  kept for each car, under the track's `id` and the car's.
+- **Country Lap is the usual course in one** (`RALLY.usual`): 7.6 km by
+  Farranamoy, the old station at Farrangalway and the Bandon road. Compass Hill
+  is there to be picked as well, as they both are in the kart. Times are kept
+  for each car, under the track's `id` and the car's.
 - **Hedges stop whatever has wheels**: their sides lean, so `world/lowWalls.ts`
   keeps them apart, in `banks`. Nobody on foot is stopped by them.
 

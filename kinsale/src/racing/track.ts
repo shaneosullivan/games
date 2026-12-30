@@ -185,7 +185,7 @@ export class Track {
   /** How much room there is each side, and what is at the end of it. */
   private measure(streets: Streets): void {
     const {count: n, x, z, dx, dz} = this;
-    const {look, middling, outside, near, narrowest} = RACING;
+    const {look, middling, outside, near, narrowest, round} = RACING;
     const found: InTheWay = {share: 0, top: 0};
     for (const side of [0, 1] as const) {
       const hand = side === 0 ? 1 : -1;
@@ -222,6 +222,32 @@ export class Track {
           }
         }
       }
+      // One that comes at the road end on is between two of those looks as
+      // often as not, so along the road as well.
+      const ends = new Float32Array(n).fill(Infinity);
+      for (let k = 0; k < n; k++) {
+        const j = this.wrap(k + 1);
+        const above = Math.max(
+          streets.top(x[k], z[k]),
+          streets.top(x[j], z[j]),
+        );
+        for (let o = narrowest; o < Math.min(wall[k], look); o += 0.25) {
+          if (
+            lowWalls.crossed(
+              x[k] + dz[k] * hand * o,
+              z[k] - dx[k] * hand * o,
+              x[j] + dz[j] * hand * o,
+              z[j] - dx[j] * hand * o,
+              above + 0.5,
+              found,
+            )
+          ) {
+            ends[k] = Math.min(ends[k], o);
+            ends[j] = Math.min(ends[j], o);
+            break;
+          }
+        }
+      }
       const half = (middling - 1) / 2;
       const room = this.room[side];
       const limits = new Float32Array(n);
@@ -248,6 +274,18 @@ export class Track {
           this.edge[side][k] === EDGE.wall
             ? limits[k]
             : (a + 2 * limits[k] + b) / 4;
+      }
+      // In round the end of each, and out again.
+      const reach = Math.ceil(look / round / this.step);
+      for (let k = 0; k < n; k++) {
+        const tip = Math.max(narrowest, ends[k] - 0.25);
+        if (tip < room[k]) {
+          for (let m = -reach; m <= reach; m++) {
+            const i = this.wrap(k + m);
+            const most = tip + Math.max(0, Math.abs(m) - 1) * this.step * round;
+            room[i] = Math.min(room[i], most);
+          }
+        }
       }
     }
   }
