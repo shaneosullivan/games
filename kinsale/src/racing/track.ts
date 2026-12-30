@@ -55,6 +55,8 @@ export class Track {
    *  one at each point. */
   readonly bales: Array<{s: number; side: 0 | 1; first: boolean}> = [];
   readonly baled: Uint8Array;
+  /** Where there are tyres right along the edge of the road, on each side. */
+  readonly tight: readonly [Uint8Array, Uint8Array];
   private readonly out: Fence = {nx: 0, nz: 0, deep: 0};
   private readonly spot: Mark = {i: 0, on: 0, off: 0};
 
@@ -92,6 +94,7 @@ export class Track {
     this.room = [new Float32Array(n), new Float32Array(n)];
     this.edge = [new Uint8Array(n), new Uint8Array(n)];
     this.baled = new Uint8Array(n);
+    this.tight = [this.tightOn(0), this.tightOn(1)];
     this.measure(streets);
     for (const [from, to] of plan.bales ?? []) {
       this.putBales(this.nearest(...from), this.nearest(...to));
@@ -182,6 +185,20 @@ export class Track {
     return left < right ? {far: left, hand: 1} : {far: right, hand: -1};
   }
 
+  private tightOn(side: 0 | 1): Uint8Array {
+    const tight = new Uint8Array(this.count);
+    for (const one of this.plan.tight ?? []) {
+      if (one.side === (side === 0 ? "left" : "right")) {
+        const from = this.nearest(...one.from);
+        const long = this.wrap(this.nearest(...one.to) - from);
+        for (let k = 0; k <= long; k++) {
+          tight[this.wrap(from + k)] = 1;
+        }
+      }
+    }
+    return tight;
+  }
+
   /** How much room there is each side, and what is at the end of it. */
   private measure(streets: Streets): void {
     const {count: n, x, z, dx, dz} = this;
@@ -248,6 +265,7 @@ export class Track {
           }
         }
       }
+      const tight = this.tight[side];
       const half = (middling - 1) / 2;
       const room = this.room[side];
       const limits = new Float32Array(n);
@@ -257,11 +275,12 @@ export class Track {
           (_, m) => kerb[(k + m - half + n) % n],
         ).sort((a, b) => a - b);
         const edge = Math.max(narrowest, about[half]);
-        const limit = edge + outside;
-        const walled = wall[k] <= limit + near;
+        const close = tight[k] === 1;
+        const limit = edge + (close ? RACING.tight.outside : outside);
+        const walled = wall[k] <= limit + (close ? RACING.tight.near : near);
         this.edge[side][k] = walled
           ? EDGE.wall
-          : kerb[k] > edge + 1.5
+          : kerb[k] > edge + 1.5 && !close
             ? EDGE.mouth
             : EDGE.open;
         limits[k] = walled ? wall[k] + 0.3 : limit;

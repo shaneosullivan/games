@@ -335,7 +335,7 @@ export function levelDrive(map: MapData, smooth: Grid): void {
 /** Moves the ground at a spot by so much, by moving the three posts that it hangs
  *  from, each as much as it hangs from it: the same two triangles to a square
  *  as `heightAt`. */
-function nudge(g: Grid, x: number, z: number, by: number): void {
+export function nudge(g: Grid, x: number, z: number, by: number): void {
   const u = (x - g.x0) / g.cell;
   const v = (z - g.z0) / g.cell;
   const k = Math.floor(v) * g.width + Math.floor(u);
