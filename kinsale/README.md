@@ -618,7 +618,7 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
 - **Sat on and going nowhere it fidgets** (`HORSES.fidgets`): `horses/fidgets.ts`
   picks whether it swishes its tail, stamps, neighs or rears, and `horse.ts`
   does it on top of standing still.
-- **Biscuit** (`CAT`, `horses/cat.ts`) is the ginger cat, and a real one. He
+- **Biscuit** (`BISCUIT`, `CAT`, `horses/cat.ts`) is the ginger cat, and a real one. He
   sleeps on his own hay beside the barn, and gets up now and then to walk about
   the yard. `models/biscuit.py` makes `src/assets/biscuit.glb`, fur and all, off
   photographs of him: `biscuit_shape.py` is his shape and his markings, and
@@ -641,6 +641,11 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
 curly golden one and a Yorkshire terrier, off their owners' photographs. They are
 not models but round lumps run together, with strips of drawn hair laid on, made
 when somebody first comes near. Where they go is `DOGS.haunts`.
+
+Jaeger (`JAEGER`) is the black cat with white socks who has a cushion in the sunny
+corner by the sheds. He is Biscuit in another coat (`coloured` in
+`horses/cat.ts`), so there is one model for the two of them, and he can be
+cuddled the same way. The dogs keep off him.
 
 ## What would make it better
 

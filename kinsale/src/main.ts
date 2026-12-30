@@ -32,7 +32,8 @@ import {
   UNSEEN,
   VIEW,
   PEEPHOLE,
-  CAT,
+  BISCUIT,
+  JAEGER,
   DOGS,
   FIT,
 } from "./config";
@@ -759,11 +760,20 @@ async function build(
     way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
   });
   scene.add(herd.group);
-  const cat = new Cat(
-    under,
-    (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
-    quality.fur,
-  );
+  const cats = [BISCUIT, JAEGER].map(who => {
+    const cat = new Cat(
+      who,
+      under,
+      (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
+      quality.fur,
+    );
+    cat.onMiaow = () => sound.miaow();
+    scene.add(cat.mesh);
+    if (cat.cushion) {
+      scene.add(cat.cushion);
+    }
+    return {cat, name: new NameTag(app)};
+  });
   const guest = {
     feet: flyer.doing.feet,
     yaw: 0,
@@ -771,19 +781,17 @@ async function build(
     sat: false,
     lap: new THREE.Vector3(),
   };
-  cat.onMiaow = () => sound.miaow();
-  scene.add(cat.mesh);
   const dogs = new Dogs(
     {
       floor: under,
       way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
       things: () => garage.all,
+      cats: cats.map(({cat}) => cat.at),
     },
     quality.fur,
   );
   dogs.onBark = size => sound.bark(size);
   scene.add(dogs.group);
-  const catName = new NameTag(app);
   const dogNames = DOGS.all.map(({name}) => ({name, tag: new NameTag(app)}));
   herd.onNeigh = size => sound.neigh(size);
   herd.onHoof = (at, speed, loud) => {
@@ -1347,10 +1355,10 @@ async function build(
     guest.still =
       flyer.idle && !doing.ready && doing.velocity.lengthSq() < 0.05;
     person.lap(guest.lap);
-    cat.update(guest, dt);
-    flyer.wanted = cat.rubs;
+    cats.forEach(({cat}) => cat.update(guest, dt));
+    flyer.wanted = cats.some(({cat}) => cat.rubs);
     dogs.update(doing.feet, guest.still && !flyer.driven, dt);
-    sound.purr(cat.purrs);
+    sound.purr(Math.max(...cats.map(({cat}) => cat.purrs)));
     garage.all.forEach(one => one.update(flyer, camera.position, dt));
     const inside = flyer.driven !== null && flyer.cockpit;
     garage.now.look(inside);
@@ -1366,11 +1374,14 @@ async function build(
     dogNames.forEach(({name, tag}, k) =>
       tag.show(t(name), flyer.dressing ? null : dogs.tag(k), camera),
     );
-    catName.show(
-      cat.rubs ? `▼ ${t(`Cuddle ${CAT.name}`)}` : t(CAT.name),
-      flyer.dressing ? null : cat.tag,
-      camera,
-    );
+    for (const {cat, name} of cats) {
+      const called = cat.who.name;
+      name.show(
+        cat.rubs ? `▼ ${t(`Cuddle ${called}`)}` : t(called),
+        flyer.dressing ? null : cat.tag,
+        camera,
+      );
+    }
     riding.show(
       flyer.dressing
         ? null
@@ -1561,7 +1572,8 @@ async function build(
         lowWalls,
         barrier,
         herd,
-        cat,
+        cat: cats[0].cat,
+        jaeger: cats[1].cat,
         dogs,
         meeting,
         kart,

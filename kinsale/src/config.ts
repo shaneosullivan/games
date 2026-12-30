@@ -2376,7 +2376,6 @@ export const DOGS = {
 /** Biscuit, the ginger cat at the stables: horses/cat.ts. How he looks is in
  *  models/biscuit.py. */
 export const CAT = {
-  name: "Biscuit",
   /** How far over his feet his name is, metres. */
   tag: 0.72,
   /** Next to a real one: a bit bigger, or nobody would find him. */
@@ -2389,23 +2388,6 @@ export const CAT = {
   coat: {cut: 0.4, thick: 7, bare: 40, soft: 0.35, glows: 1.3},
   /** How far the end of his tail can be from his middle, metres. */
   reach: 0.75,
-  /** His heap of hay, in the sun beside the barn: how far across, each way, and
-   *  how high; and the way he lies on it. */
-  bed: {
-    at: [-477.3, 1912.6] as readonly [number, number],
-    wide: 0.95,
-    high: 0.2,
-    stalks: 1500,
-    yaw: 2.3,
-  },
-  /** Where he goes and sits, and for how long, seconds; and sleeps. */
-  haunts: [
-    [-474.6, 1913.4],
-    [-479.6, 1915.8],
-    [-485, 1919.6],
-    [-470.6, 1917],
-    [-476.4, 1917.6],
-  ] as ReadonlyArray<readonly [number, number]>,
   sits: [5, 11] as const,
   sleeps: [45, 90] as const,
   /** Metres a second, and to a stride; and how far each leg swings to cover
@@ -2417,6 +2399,60 @@ export const CAT = {
   meets: 2.6,
   miaows: 7,
   seenFrom: 90,
+};
+
+/** One cat, and where it lives. */
+export interface CatHome {
+  readonly name: string;
+  /** Its heap of hay or its cushion, in the sun: how far across, each way, and
+   *  how high; and the way it lies on it. */
+  readonly bed: {
+    readonly at: readonly [number, number];
+    readonly wide: number;
+    readonly high: number;
+    readonly yaw: number;
+  };
+  /** Where it goes and sits, with nothing between any two of them. */
+  readonly haunts: ReadonlyArray<readonly [number, number]>;
+  /** What colour it is, if it is not ginger; and the colour of its socks, with
+   *  how far up a front leg and a back one they go, metres. */
+  readonly coat?: {
+    readonly fur: number;
+    readonly socks: number;
+    readonly front: number;
+    readonly back: number;
+  };
+  readonly cushion?: number;
+}
+
+/** The ginger cat at the stables. His bed is a heap of so many stalks of hay
+ *  beside the barn: world/stables.ts. */
+export const BISCUIT = {
+  name: "Biscuit",
+  bed: {at: [-477.3, 1912.6], wide: 0.95, high: 0.2, stalks: 1500, yaw: 2.3},
+  haunts: [
+    [-474.6, 1913.4],
+    [-479.6, 1915.8],
+    [-485, 1919.6],
+    [-470.6, 1917],
+    [-476.4, 1917.6],
+  ],
+} as const;
+
+/** The black cat with white socks at Robin Rise, whose cushion is in the sunny
+ *  corner by the sheds. The cars are parked to the east of all of this. */
+export const JAEGER: CatHome = {
+  name: "Jaeger",
+  bed: {at: [-303.6, -2576.9], wide: 0.5, high: 0.09, yaw: 1.1},
+  haunts: [
+    [-305.4, -2574.4],
+    [-301.2, -2573.6],
+    [-303.6, -2570.6],
+    [-300.4, -2568.6],
+    [-305.4, -2568],
+  ],
+  coat: {fur: 0x0e0e14, socks: 0xf4f1ea, front: 0.062, back: 0.085},
+  cushion: 0xb5343a,
 };
 
 /** The stables they belong to: see world/stables.ts. */
