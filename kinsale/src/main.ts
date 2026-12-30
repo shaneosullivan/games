@@ -531,7 +531,7 @@ async function build(
     () => buildMethodist(streets),
     () => buildMunicipalHall(streets),
     () => buildBowlingGreen(streets),
-    () => buildTownPark(streets),
+    () => buildTownPark(streets, shore),
     () => buildConvent(streets),
     () => buildLongQuayHouse(streets),
     () => buildRobinRise(streets),

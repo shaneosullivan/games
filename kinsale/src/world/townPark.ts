@@ -9,6 +9,7 @@ import {railing, spiky, wallAlong} from "./planting";
 import {solids} from "./solids";
 import {stems} from "./stems";
 import {pipe} from "./steps";
+import type {Shore} from "./shore";
 import type {Streets} from "./streets";
 import {drum} from "./trimmings";
 
@@ -216,7 +217,83 @@ function gatePier(
   }
 }
 
-export function buildTownPark(streets: Streets): THREE.Group {
+/**
+ * The side of the water: tarmac from the road out to the low wall along the
+ * quay, with bays painted on it for cars to park nose-in. The wall is the
+ * shore's own, and is not straight, so it is felt for at every step. The
+ * ground at the foot of it is lower than the road, and the tarmac falls to it.
+ */
+function quaySide(
+  b: MeshBuilder,
+  line: Ruler,
+  from: number,
+  to: number,
+  road: number,
+  lie: Lie,
+  shore: Shore,
+): void {
+  const Q = TOWN_PARK.quaySide;
+  const tarmac = new Paint(Q.tarmac, LAYER.tarmac);
+  const row = (s: number) => {
+    let wide = 0;
+    for (let o = Q.from; o < Q.furthest; o += 0.25) {
+      if (shore.inland(...line.at(s, -o)) < Q.wall) {
+        break;
+      }
+      wide = o;
+    }
+    const [bx, bz] = line.at(s, -Math.max(Q.from, wide - 1));
+    const low = Math.min(road, lie(bx, bz)) + Q.proud;
+    const high = road + Q.proud;
+    /** A spot on it so far out, and so far above it. */
+    const at = (o: number, up = 0): THREE.Vector3 => {
+      const [x, z] = line.at(s, -o);
+      const t = Math.min(1, Math.max(0, (o - Q.level) / (wide - Q.level)));
+      return new THREE.Vector3(x, high + (low - high) * t + up, z);
+    };
+    return {wide, at};
+  };
+  let last = row(from);
+  let n = 0;
+  for (let s = from + Q.step; s <= to; s += Q.step) {
+    const next = row(s);
+    n++;
+    if (Math.min(last.wide, next.wide) - Q.from >= Q.least) {
+      for (const [o0, o1] of [
+        [Q.from, Q.level],
+        [Q.level, 1],
+      ]) {
+        // The second of them goes out to the wall, wherever that is.
+        const far = (r: typeof last): number => (o1 === 1 ? r.wide : o1);
+        const corners = [
+          last.at(o0),
+          next.at(o0),
+          next.at(far(next)),
+          last.at(far(last)),
+        ] as const;
+        b.quad(...corners, UP, tarmac);
+        decks.quad(...corners);
+      }
+      if (n % Q.every === 0) {
+        const head = Math.max(Q.level, next.wide - Q.bay);
+        const [dx, dz] = line.way(s);
+        const side = new THREE.Vector3(dx * 0.05, 0, dz * 0.05);
+        const [p, q] = [next.at(head, 0.012), next.at(next.wide - 0.15, 0.012)];
+        b.quad(
+          p.clone().sub(side),
+          p.clone().add(side),
+          q.clone().add(side),
+          q.clone().sub(side),
+          UP,
+          WHITE,
+        );
+      }
+    }
+    last = next;
+  }
+}
+
+export function buildTownPark(streets: Streets, shore: Shore): THREE.Group {
   const G = TOWN_PARK;
   const lie: Lie = streets.top;
   const b = new MeshBuilder();
@@ -488,6 +565,8 @@ export function buildTownPark(streets: Streets): THREE.Group {
     stems.add(at[0], at[1], 0.05);
   }
 
+  quaySide(b, quay, 0, G.quaySide.to, road, lie, shore);
+
   // ---- the park -----------------------------------------------------------
   const park = ruler(G.parkRoad);
   let street = -Infinity;
@@ -514,6 +593,8 @@ export function buildTownPark(streets: Streets): THREE.Group {
       kerb,
     );
   }
+
+  quaySide(b, park, 0, G.path.to, street, lie, shore);
 
   // The wall stands on the footpath's side of the drop into the park, level
   // with that along its top, and goes down far enough to hide the drop.
