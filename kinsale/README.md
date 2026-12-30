@@ -380,11 +380,10 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   track. On that they sprint: `onTrack` in `world/school.ts`, `PERSON.sprint`.
 - **Down, held from high up, is a dive** (`DIVE`): faster and faster, seen from
   above, on to one knee with a puff of whatever is there. **Down on the ground is
-  one knee, and up from that a launch**, once they have been down for four
-  seconds (`LAUNCH.charge`) and the up button has lit up. All that while **the ground
+  one knee, and up from that a launch**, as soon
+  as the up button has lit up (`LAUNCH.charge`). For as long as they stay down **the ground
   trembles** (`TREMOR`): every lit material ripples near `quake`, in
-  `render/air.ts`, and grit or grass jumps about on it. Up any sooner is
-  only up.
+  `render/air.ts`, and grit or grass jumps about on it, and the bang is bigger.
 - **The camera swings round behind them as they go** (`FOLLOW.swing`). While the
   stick is held they keep to the way they set off, whatever the camera does: if
   the stick went by the view as it turned, they would circle for ever.
@@ -476,8 +475,8 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   A ladder goes in `ladders` (`world/ladders.ts`): the hopper's is there.
   Where something juts out over them they go out round the edge of it
   (`CLIMB.round`), if that is not too far.
-- **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel for four
-  seconds (`LAUNCH.charge`) and then up. It ends on one knee. **Or a double tap
+- **The hero's jump is a leap** there (`CLIMB.hero`): down to kneel
+  (`LAUNCH.charge`) and then up. It ends on one knee. **Or a double tap
   on a place, in place of up**, and they come down there (`leapTo()`).
 - **The top of a garden wall is walked along** (`HOP.top`, `lowWalls.topAt()`) by
   whoever comes down on it.
