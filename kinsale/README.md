@@ -191,6 +191,7 @@ src/
   render/peephole.ts the round hole in whatever is in front of the person
   ui/trouble.ts      says so when the town cannot be shown
   core/noBubble.ts   stops the bubble an iPad puts round a finger tapping quickly
+  core/turned.ts     notices an iPad that was turned and never told the page
   core/route.ts      finds the way somewhere on foot, for a double tap
   core/roadGraph.ts  every junction and the roads between, for going far
   play/drops.ts      anything thrown up that comes down: water, mist, fluff

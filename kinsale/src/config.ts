@@ -1914,6 +1914,10 @@ export const HORSES = {
   }>,
 };
 
+/** How often it looks whether it still fits the screen, milliseconds, and how
+ *  many times running it asks to be laid out again: see core/turned.ts. */
+export const FIT = {every: 500, nudges: 6};
+
 /** The ginger cat at the stables: horses/cat.ts. */
 export const CAT = {
   /** Next to a real one: a bit bigger, or nobody would find it. */

@@ -896,11 +896,23 @@ export async function buildStreets(
     const v = (z - ground.z0) / s;
     const [i, j] = [Math.floor(u), Math.floor(v)];
     const [fu, fv] = [u - i, v - j];
-    const [p, q] = [cornerAt(i + 1, j), cornerAt(i, j + 1)];
+    let o = cornerAt(i, j);
+    let p = cornerAt(i + 1, j);
+    let q = cornerAt(i, j + 1);
+    let r = cornerAt(i + 1, j + 1);
+    // One too far from any road borrows a height, as it does where it is drawn.
+    // Asked for every wheel and foot, many times a frame: so no lists here.
+    if (o !== o || p !== p || q !== q || r !== r) {
+      const known = o === o ? o : p === p ? p : q === q ? q : r;
+      o = o === o ? o : known;
+      p = p === p ? p : known;
+      q = q === q ? q : known;
+      r = r === r ? r : known;
+    }
     const y =
       fu + fv < 1
-        ? cornerAt(i, j) * (1 - fu - fv) + p * fu + q * fv
-        : cornerAt(i + 1, j + 1) * (fu + fv - 1) + p * (1 - fv) + q * (1 - fu);
+        ? o * (1 - fu - fv) + p * fu + q * fv
+        : r * (fu + fv - 1) + p * (1 - fv) + q * (1 - fu);
     return Number.isNaN(y) ? (at(x, z)?.y ?? heightAt(ground, x, z)) : y;
   };
   group.add(
@@ -996,7 +1008,10 @@ export async function buildStreets(
       if (!spot || spot.d > spot.pave) {
         return g;
       }
-      return spot.y + (spot.d > 0 && spot.pave > 0.35 ? kerbAt(x, z) : 0);
+      // As high as it is drawn and not as it was worked out just here. On a
+      // steep corner the two are far enough apart to sink a kart in the
+      // pavement up to its driver's neck.
+      return lie(x, z) + (spot.d > 0 && spot.pave > 0.35 ? kerbAt(x, z) : 0);
     },
     mask,
     mown,
