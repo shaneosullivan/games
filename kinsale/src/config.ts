@@ -10980,6 +10980,9 @@ export const KART = {
     back: 3.4,
     trails: 0.75,
     catches: 5,
+    /** How soon it turns as the front wheels say, a second, whatever the tyres
+     *  make of it. A kart is so light that it needs none. */
+    sure: 0,
   },
   /** The faster it goes, the gentler all of that is: from the one speed, metres
    *  a second, until by the other it is as gentle as this. A thumb a little way
@@ -11482,9 +11485,22 @@ const CAR = {
   lever: {front: 0.45, steady: 6, whirl: 2.3, throws: 5, clods: 1.9},
   reverse: {speed: 12, force: 6500, after: 0.12, steady: 9},
   foot: 6,
-  steer: {...KART.steer, most: 0.56, quick: 1.9, catches: 4.5},
+  /** Six times the weight of a kart, on the same thumb and up to twice as fast.
+   *  Left to the tyres it was late into every bend, went on turning once the
+   *  stick was let go, and wove from verge to verge: it has to answer as soon
+   *  as a kart does. Any further over than `most`, and it is thrown about in
+   *  the slow corners. */
+  steer: {
+    ...KART.steer,
+    ...{most: 0.46, quick: 3.5, back: 6, bites: 1.05},
+    ...{trails: 0, catches: 4.5, sure: 12},
+  },
   /** From a run up to a bend at nearly 150 km/h: a kart does half that. */
-  gentle: {...KART.gentle, from: 6, to: 26, little: 0.36, steady: 5.5},
+  gentle: {
+    ...KART.gentle,
+    ...{from: 6, to: 26, steady: 5.5},
+    ...{little: 0.75, quick: 1.6, sharp: 3.5},
+  },
   walls: {bounce: 0.2, rub: 0.25},
   settle: 13,
   hill: 3.4,

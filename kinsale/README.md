@@ -521,6 +521,11 @@ cars, the horses and the cat are the only things that are models: `models/kart.p
 `npm --prefix kinsale run models`, which needs Blender. Change the Python and
 never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
 
+- **A rally car is helped to turn; the kart is not.** By its tyres alone
+  something six times the weight answers a thumb half as fast, and goes on
+  turning after it is let go. `steer.sure` turns it as its front wheels say.
+  Change either and drive a lap with a driver who is a fifth of a second late:
+  one who is perfect gets round in anything.
 - **Nothing in `physics.ts` says "drift".** Each tyre is pushed by how fast it is
   dragged over the ground, and has only so much grip for its weight, between
   speeding up, slowing down and cornering. The handbrake stops the back wheels
