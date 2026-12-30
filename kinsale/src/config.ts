@@ -12603,14 +12603,19 @@ export const PUB = {
   wide: 8.6,
   deep: 6.8,
   high: 2.5,
-  /** Where the counter is: its two sides, its ends, how high it is; and how far
-   *  in the short arm of it comes, which goes back to the wall. */
+  /** Where the counter is: its two sides, its ends, how high it is; how far
+   *  in the short arm of it comes, and where that ends, which is short of the
+   *  wall so that there is a way in; and where the shelves behind it start and
+   *  stop. The right end of it goes all the way to the wall. */
   bar: {
     back: -1.45,
     front: -0.85,
     left: -2.5,
-    right: 2.3,
+    right: 4.3,
     arm: -1.9,
+    ends: -2.35,
+    shelf: -1.5,
+    shelved: 2.3,
     top: 1.06,
   },
   fov: 62,

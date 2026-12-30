@@ -503,7 +503,7 @@ function shell(j: Joinery): void {
 /** The counter, what is over it and what is behind. */
 function counter(j: Joinery): void {
   const {bar} = PUB;
-  const {back, front, left, right, arm, top} = bar;
+  const {back, front, left, right, arm, ends, shelf, shelved, top} = bar;
   const d = PUB.deep / 2;
   const deep = front - back;
   const mid = (front + back) / 2;
@@ -522,7 +522,7 @@ function counter(j: Joinery): void {
     [wide - 0.12, 0.14, 0.03],
     CREAM,
   );
-  const n = 8;
+  const n = 11;
   for (let k = 0; k < n; k++) {
     const w = (wide - 0.14) / n;
     panel(
@@ -535,24 +535,34 @@ function counter(j: Joinery): void {
       MAHOGANY,
     );
   }
-  const armDeep = back + d;
+  // The short side stops before the wall, for whoever works there to get in and
+  // out.
+  const armDeep = back - ends;
+  const base = armDeep - 0.08;
+  // Its boards go on round to the front corner.
+  const side = base + deep - 0.08;
+  const along = back - base + side / 2;
   j.box(
     "wood",
-    [(left + arm) / 2, top / 2, back - armDeep / 2],
-    [arm - left - 0.16, top - 0.06, armDeep],
+    [(left + arm) / 2, top / 2, back - base / 2],
+    [arm - left - 0.16, top - 0.06, base],
     DARK,
   );
+  j.box("paint", [left + 0.06, 0.07, along], [0.03, 0.14, side], CREAM);
   j.box(
     "paint",
-    [left + 0.06, 0.07, back - armDeep / 2],
-    [0.03, 0.14, armDeep],
+    [(left + arm) / 2, 0.07, back - base - 0.01],
+    [arm - left - 0.1, 0.14, 0.03],
     CREAM,
   );
-  j.at(left + 0.075, 0, back - armDeep / 2, -HALF, () => {
-    for (let k = 0; k < 9; k++) {
-      j.box("wood", [(k - 4) * 0.21, 0.56, 0], [0.17, 0.82, 0.03], MAHOGANY);
+  j.at(left + 0.075, 0, along, -HALF, () => {
+    for (let k = 0; k < 7; k++) {
+      j.box("wood", [(k - 3) * 0.19, 0.56, 0], [0.155, 0.82, 0.03], MAHOGANY);
     }
   });
+  j.at((left + arm) / 2, 0, back - base - 0.005, Math.PI, () =>
+    panel(j, 0, 0.57, 0, arm - left - 0.2, 0.8, MAHOGANY),
+  );
   // The top: polished, and a white edge under it all the way round.
   j.box("wood", [middle, top - 0.02, mid], [wide + 0.06, 0.04, deep], MAHOGANY);
   j.box(
@@ -571,6 +581,12 @@ function counter(j: Joinery): void {
     "gloss",
     [left - 0.01, top - 0.075, mid - armDeep / 2],
     [0.03, 0.07, armDeep + deep - 0.02],
+    0xf3efe4,
+  );
+  j.box(
+    "gloss",
+    [(left + arm) / 2 - 0.01, top - 0.075, ends + 0.005],
+    [arm - left + 0.03, 0.07, 0.03],
     0xf3efe4,
   );
   // A brass rail for the feet.
@@ -593,8 +609,8 @@ function counter(j: Joinery): void {
   j.box("wood", [middle, (low + high) / 2, cz], [wide, high - low, cd], DARK);
   j.box(
     "wood",
-    [left + 0.25, (low + high) / 2, back - armDeep / 2 + 0.1],
-    [0.5, high - low, armDeep + 0.2],
+    [left + 0.25, (low + high) / 2, (back - d) / 2 + 0.1],
+    [0.5, high - low, back + d + 0.2],
     DARK,
   );
   j.box(
@@ -603,8 +619,8 @@ function counter(j: Joinery): void {
     [wide - 0.04, 0.012, cd - 0.05],
     CREAM,
   );
-  for (let k = 0; k < 7; k++) {
-    const w = wide / 7;
+  for (let k = 0; k < 10; k++) {
+    const w = wide / 10;
     panel(
       j,
       left + (k + 0.5) * w,
@@ -623,10 +639,10 @@ function counter(j: Joinery): void {
       MAHOGANY,
     );
   }
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < 8; k++) {
     j.disc(
       "glow",
-      [left + 0.45 + k * 0.78, low - 0.018, cz],
+      [left + 0.45 + k * 0.84, low - 0.018, cz],
       0.045,
       0.008,
       0xffe3ae,
@@ -635,7 +651,7 @@ function counter(j: Joinery): void {
   for (const [x, z] of [
     [left + 0.06, front - 0.05],
     [left + 0.06, back + 0.05],
-    [right - 0.06, front - 0.05],
+    [shelved - 0.06, front - 0.05],
   ]) {
     j.rod("metal", [x, top, z], [x, low, z], 0.024, BRASS, 0.024, 14);
     j.disc("metal", [x, top, z], 0.05, 0.02, BRASS);
@@ -658,32 +674,37 @@ function counter(j: Joinery): void {
 
   // Behind: cupboards, a long shelf, and bottles in front of a mirror.
   const bz = -d + 0.28;
-  j.box("wood", [(arm + right) / 2, 0.45, bz], [right - arm, 0.9, 0.52], DARK);
   j.box(
     "wood",
-    [(arm + right) / 2, 0.92, bz + 0.01],
-    [right - arm, 0.04, 0.56],
+    [(shelf + shelved) / 2, 0.45, bz],
+    [shelved - shelf, 0.9, 0.52],
+    DARK,
+  );
+  j.box(
+    "wood",
+    [(shelf + shelved) / 2, 0.92, bz + 0.01],
+    [shelved - shelf, 0.04, 0.56],
     MAHOGANY,
   );
   for (let k = 0; k < 6; k++) {
-    const w = (right - arm) / 6;
+    const w = (shelved - shelf) / 6;
     j.box(
       "gloss",
-      [arm + (k + 0.5) * w, 0.47, bz + 0.265],
+      [shelf + (k + 0.5) * w, 0.47, bz + 0.265],
       [w - 0.06, 0.74, 0.02],
       k % 3 === 1 ? 0x10151a : MAHOGANY,
     );
   }
   j.box(
     "metal",
-    [(arm + right) / 2, 1.42, -d + 0.02],
-    [right - arm, 0.92, 0.02],
+    [(shelf + shelved) / 2, 1.42, -d + 0.02],
+    [shelved - shelf, 0.92, 0.02],
     0x6f7a7c,
   );
   j.box(
     "glow",
-    [(arm + right) / 2, 1.95, -d + 0.1],
-    [right - arm - 0.1, 0.09, 0.05],
+    [(shelf + shelved) / 2, 1.95, -d + 0.1],
+    [shelved - shelf - 0.1, 0.09, 0.05],
     0xf5ead0,
   );
   const drinks = [
@@ -694,13 +715,13 @@ function counter(j: Joinery): void {
     if (row) {
       j.box(
         "wood",
-        [(arm + right) / 2, y - 0.012, -d + 0.12],
-        [right - arm, 0.02, 0.19],
+        [(shelf + shelved) / 2, y - 0.012, -d + 0.12],
+        [shelved - shelf, 0.02, 0.19],
         MAHOGANY,
       );
     }
     for (let k = 0; k < 34; k++) {
-      const x = arm + 0.12 + k * ((right - arm - 0.24) / 33);
+      const x = shelf + 0.12 + k * ((shelved - shelf - 0.24) / 33);
       const kind = (k * 7 + row * 5) % 8;
       const tall = 0.24 + ((k * 5 + row) % 4) * 0.012;
       if (row === 0 && x > 0.1 && x < 0.95) {
@@ -735,7 +756,7 @@ function counter(j: Joinery): void {
   }
   // Spirits upside down in a row, and the till.
   for (let k = 0; k < 9; k++) {
-    const x = arm + 0.3 + k * 0.17;
+    const x = shelf + 0.3 + k * 0.17;
     j.turned(
       "gloss",
       [x, 1.73, -d + 0.16],
@@ -893,7 +914,7 @@ function session(j: Joinery): void {
     j.picture([-w + 0.012, 1.72, z], [0.27, 0.36], HALF, racing(20 + k));
     j.picture([-w + 0.012, 1.3, z], [0.27, 0.34], HALF, racing(30 + k));
   }
-  // Round the corner, by the green stools.
+  // Round the corner, by the green stool.
   for (const [k, z] of [-1.75, -2.2, -2.7].entries()) {
     j.picture([-w + 0.03, 1.66, z], [0.34, 0.42], HALF, racing(40 + k));
   }
@@ -1164,7 +1185,7 @@ function snug(j: Joinery): void {
   j.box("wood", [w - 0.05, PUB.high / 2, 0.68], [0.1, PUB.high, 0.1], BLACK);
   motorbike(j, w - 0.12, 1.72, -0.1);
   // A dark high chair under it.
-  j.at(3.75, 0, -0.15, -HALF, () => stool(j, 0x4a2012, 0x3a1410));
+  j.at(3.55, 0, PUB.bar.front + 0.42, 0.1, () => stool(j, 0x4a2012, 0x3a1410));
 }
 
 /** A little one, hung up on the wall. */
@@ -1307,7 +1328,8 @@ export function buildRoom(): Room {
   );
   const solids: Array<Solid> = [
     [bar.left - 0.02, bar.back, bar.right + 0.02, bar.front + 0.02],
-    [bar.left - 0.02, -d, bar.right + 0.02, bar.back],
+    [bar.left - 0.02, bar.ends - 0.02, bar.arm + 0.02, bar.back],
+    [bar.shelf - 0.02, -d, bar.shelved + 0.02, -d + 0.57],
     // The screens, the benches, the tables, the stoves and the fire.
     [-1.06, 1.7, -0.94, d],
     [0.94, 1.7, 1.06, d],
@@ -1319,9 +1341,9 @@ export function buildRoom(): Room {
     [2.45, 2.0, 3.05, 2.6],
     [1.06, 0.94, 1.54, 1.42],
     [-w, -0.15, -w + 0.55, 1.25],
-    [3.5, -0.4, w, 0.1],
+    [3.39, bar.front + 0.24, 3.71, bar.front + 0.6],
   ];
-  // The white stools along the long side, and dark ones with green seats at the
+  // The white stools along the long side, and a dark one with a green seat at the
   // short one. There is none by the corner, to leave Joe's pint in plain
   // sight.
   for (const [k, x] of [-0.85, 0.75, 1.65].entries()) {
@@ -1329,11 +1351,9 @@ export function buildRoom(): Room {
     j.at(x, 0, z, [-0.12, 0.05, -0.04][k], () => stool(j, 0xe9e4d6, 0x3a2620));
     solids.push([x - 0.16, z - 0.18, x + 0.16, z + 0.18]);
   }
-  for (const z of [-1.75, -2.55]) {
-    const x = bar.left - 0.42;
-    j.at(x, 0, z, -HALF, () => stool(j, 0x6a3218, GREEN));
-    solids.push([x - 0.18, z - 0.16, x + 0.18, z + 0.16]);
-  }
+  const [x, z] = [bar.left - 0.42, -1.72];
+  j.at(x, 0, z, -HALF, () => stool(j, 0x6a3218, GREEN));
+  solids.push([x - 0.18, z - 0.16, x + 0.18, z + 0.16]);
   for (const [from, to] of [
     [
       [-w, 2.36, 0.9],
@@ -1349,7 +1369,7 @@ export function buildRoom(): Room {
     ],
     [
       [w - 0.06, 2.36, 0.7],
-      [w - 0.06, 2.36, -2.4],
+      [w - 0.06, 2.36, bar.front + 0.15],
     ],
     [
       [-4.2, 2.3, d - 0.12],

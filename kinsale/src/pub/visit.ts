@@ -409,7 +409,8 @@ export class Pub {
       at.z > bar.front;
     const byArm =
       at.z <= bar.front && bar.left - at.x < asks && at.x < bar.left;
-    this.glass.counter(byFront || byArm);
+    const behind = at.z < bar.back && at.x > bar.arm && at.x < bar.right;
+    this.glass.counter(byFront || byArm || behind);
     this.glass.hint("");
     this.contents(dt, 0);
     this.noises.going({flow: 0, caught: true, full: 0, fizz: 0}, dt);
