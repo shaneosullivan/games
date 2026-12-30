@@ -1,4 +1,5 @@
-import {ARRIVAL, DEV} from "../config";
+import {DEV} from "../config";
+import {compass, latOf, lonOf} from "../core/placeLink";
 import {t} from "../core/words";
 
 // What the hidden settings for whoever is making the game can put in the top
@@ -38,21 +39,10 @@ export function keepDev(dev: Dev): void {
   }
 }
 
-/** Metres to a degree here, and from there to a place in the world: the same
- *  sums as `toLat` and `toLon` in tools/geo.mjs, which laid the map out. */
-const PHI = (ARRIVAL.lat * Math.PI) / 180;
-const PER_LAT =
-  111132.92 - 559.82 * Math.cos(2 * PHI) + 1.175 * Math.cos(4 * PHI);
-const PER_LON = 111412.84 * Math.cos(PHI) - 93.5 * Math.cos(3 * PHI);
-const latOf = (z: number): number => ARRIVAL.lat - z / PER_LAT;
-const lonOf = (x: number): number => ARRIVAL.lon + x / PER_LON;
-
 const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
 
-/** As a compass has it: 0 is north, and 90 is east. */
 function facing(yaw: number): string {
-  const turned = Math.round((-yaw * 180) / Math.PI) % 360;
-  const degrees = (turned + 360) % 360;
+  const degrees = compass(yaw);
   const point = POINTS[Math.round(degrees / 45) % POINTS.length];
   return `${point} ${degrees}°`;
 }

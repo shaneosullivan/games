@@ -1,5 +1,31 @@
 import {t} from "../core/words";
 
+/** Puts words where they can be pasted from. False if that is not allowed. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // An older browser, or a page that is not over https: the way it was done
+    // before there was one for it.
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.readOnly = true;
+    box.style.cssText = "position:fixed;top:0;opacity:0;font-size:16px";
+    document.body.append(box);
+    box.select();
+    box.setSelectionRange(0, text.length);
+    let done = false;
+    try {
+      done = document.execCommand("copy");
+    } catch {
+      // Not that way either.
+    }
+    box.remove();
+    return done;
+  }
+}
+
 /** Puts the picture where it can be pasted from, or failing that where it can be
  *  held down and saved: over what is told, and in place of `instead`, which says
  *  the same and would leave no room for it. */
