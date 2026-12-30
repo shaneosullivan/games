@@ -7,8 +7,8 @@ import {Levels} from "./stout";
 // A pint of Murphy's on the bar that is nobody's to drink but Joe's: full,
 // settled, and on a mat with his name along the edges of it.
 
-const WIDE = 0.36;
-const DEEP = 0.2;
+const WIDE = 0.4;
+const DEEP = 0.24;
 const THICK = 0.007;
 
 export function pintForJoe(): THREE.Group {
@@ -19,11 +19,11 @@ export function pintForJoe(): THREE.Group {
     color: 0x151316,
     roughness: 0.85,
   });
-  const top = canvas(1080, 600, (g, w, h) => {
+  const top = canvas(1200, 720, (g, w, h) => {
     g.fillStyle = "#1b181c";
     g.fillRect(0, 0, w, h);
     // Little studs, for what is spilt to run between.
-    const edge = 112;
+    const edge = 226;
     for (let k = 0; k * 24 < w - 90; k++) {
       for (let row = 0; row * 24 < h - edge * 2 - 20; row++) {
         g.fillStyle = "#2c282e";
@@ -36,7 +36,7 @@ export function pintForJoe(): THREE.Group {
     g.lineWidth = 12;
     g.strokeRect(12, 12, w - 24, h - 24);
     g.fillStyle = "#f3e6c4";
-    g.font = "bold 84px Georgia, serif";
+    g.font = "bold 220px Georgia, serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
     // Along both edges, to be read from both sides of the bar.
@@ -44,7 +44,7 @@ export function pintForJoe(): THREE.Group {
       g.save();
       g.translate(w / 2, h / 2);
       g.rotate(turn);
-      g.fillText("For Joe", 0, h / 2 - 66);
+      g.fillText("For Joe", 0, h / 2 - 118);
       g.restore();
     }
   });

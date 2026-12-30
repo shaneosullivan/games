@@ -1322,12 +1322,11 @@ export function buildRoom(): Room {
     [3.5, -0.4, w, 0.1],
   ];
   // The white stools along the long side, and dark ones with green seats at the
-  // short one.
-  for (const [k, x] of [-1.75, -0.85, 0.75, 1.65].entries()) {
+  // short one. There is none by the corner, to leave Joe's pint in plain
+  // sight.
+  for (const [k, x] of [-0.85, 0.75, 1.65].entries()) {
     const z = bar.front + 0.42;
-    j.at(x, 0, z, [0.08, -0.12, 0.05, -0.04][k], () =>
-      stool(j, 0xe9e4d6, 0x3a2620),
-    );
+    j.at(x, 0, z, [-0.12, 0.05, -0.04][k], () => stool(j, 0xe9e4d6, 0x3a2620));
     solids.push([x - 0.16, z - 0.18, x + 0.16, z + 0.18]);
   }
   for (const z of [-1.75, -2.55]) {

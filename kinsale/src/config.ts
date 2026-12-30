@@ -12617,7 +12617,7 @@ export const PUB = {
   /** Never less across than this, degrees: a phone is held upright. */
   across: 47,
   /** The middle of the mat that Joe's pint is on. */
-  joe: [0.62, -1.04] as const,
+  joe: [-2.1, -1.06] as const,
   walk: {
     speed: 2.1,
     eye: 1.62,
