@@ -10868,6 +10868,11 @@ export const HOP = {
   sees: 0.6,
   furthest: 10,
   soonest: 0.1,
+  /** A hedge is as thick as it is high. So a horse goes this much further over
+   *  it, metres, for what sticks up out of it; is highest this far past the
+   *  near side of it, which is the middle; and goes higher the slower it is,
+   *  to be up for long enough, but by no more than this. */
+  hedge: {over: 0.4, half: 0.65, most: 0.9},
   /** Finding a way somewhere, one seems this many metres further: they go by
    *  the gate if it is handy, and over the wall if it is not. */
   toll: 7,

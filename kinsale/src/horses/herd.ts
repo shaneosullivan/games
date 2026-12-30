@@ -7,6 +7,7 @@ import type {Landing} from "../person/person";
 import {Fidgets} from "./fidgets";
 import {Going, Horse} from "./horse";
 import type {Coat} from "./coat";
+import {overHedge} from "../world/lowWalls";
 import type {Stall} from "../world/stables";
 
 // The horses at Ringrone. Each has a piece of ground that is its own, and
@@ -36,7 +37,11 @@ export interface Underfoot {
     bx: number,
     bz: number,
     y: number,
-  ): {readonly share: number; readonly top: number} | null;
+  ): {
+    readonly share: number;
+    readonly top: number;
+    readonly hedge?: boolean;
+  } | null;
   /** Looks for a way by land, a bit at a time. */
   way(
     from: Place,
@@ -827,9 +832,13 @@ export class Herd {
     if (!wall) {
       return;
     }
-    const need = wall.top + HOP.clear - at.y;
-    const t = Math.max(HOP.soonest, (wall.share * reach) / pace);
     const {hop} = homing;
+    // In the air already, it has only the far side of it to clear.
+    const thick = wall.hedge && !hop;
+    const past = thick ? HOP.hedge.half : 0;
+    const more = thick ? overHedge(pace) : 0;
+    const need = wall.top + HOP.clear + more - at.y;
+    const t = Math.max(HOP.soonest, (wall.share * reach + past) / pace);
     const enough = hop && hop.up * t - (hop.pull * t * t) / 2 >= need - 0.1;
     if (need > 0 && !enough && t <= Math.sqrt((2 * need) / HOP.gravity)) {
       homing.hop = {up: (2 * need) / t, pull: (2 * need) / (t * t)};

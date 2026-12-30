@@ -13,6 +13,10 @@ import {tapAnyway} from "../../../shared/tapAnyway";
 /** Milliseconds between one place setting off and the next. */
 const STAGGER = 28;
 
+/** A finger that has gone further than this, pixels, was pushing the list and
+ *  not choosing from it. */
+const SLID = 12;
+
 /** For ui/previews.ts, which draws the pictures on the big buttons: the mark
  *  that they are out, and how round their corners are. */
 export const HUD = {open: "k-choosing", primed: "k-primed", round: 20} as const;
@@ -80,6 +84,7 @@ const CSS = `
   touch-action: pan-y; }
 /* The picture is behind it, on the canvas: see ui/previews.ts. */
 .k-hud .k-tries button { position: relative; height: 136px; padding: 0;
+  touch-action: pan-y;
   border-radius: ${HUD.round}px; background: none;
   box-shadow: 0 6px 20px rgba(0,20,40,0.3); }
 .k-hud .k-tries button:active { background: rgba(255,255,255,0.25); }
@@ -253,23 +258,38 @@ export function buildHud(
     places.appendChild(side);
     return inner;
   };
-  const choice = (
-    on: "pointerdown" | "click",
-    go: () => void,
-  ): HTMLButtonElement => {
+  // Once the finger is up again: it may only be there to push the list.
+  const choice = (go: () => void): HTMLButtonElement => {
     const button = document.createElement("button");
     // The stick leaves alone anything marked as a control of its own.
     button.className = "k-pop ui-interactive";
-    button.addEventListener(on, e => {
+    let [downX, downY] = [0, 0];
+    let slid = false;
+    button.addEventListener("pointerdown", e => {
       e.stopPropagation();
+      [downX, downY] = [e.clientX, e.clientY];
+      slid = false;
+    });
+    for (const kind of ["pointermove", "pointerup"] as const) {
+      button.addEventListener(kind, e => {
+        const [x, y] = [e.clientX - downX, e.clientY - downY];
+        slid ||= x * x + y * y > SLID * SLID;
+      });
+    }
+    button.addEventListener("click", e => {
+      e.stopPropagation();
+      if (slid) {
+        return;
+      }
       go();
       show(false);
     });
+    tapAnyway(button);
     return button;
   };
   const tries = column("Experiences", "k-doing", "k-tries");
   for (const {id, name} of EXPERIENCES) {
-    const button = choice("pointerdown", () => goTry(id));
+    const button = choice(() => goTry(id));
     button.dataset.try = id;
     // Until there is one, and a picture of it.
     button.hidden = true;
@@ -281,19 +301,16 @@ export function buildHud(
   const spots = column("Places", "k-going", "k-spots");
   spots.classList.add("ui-interactive");
   // Over the list and not in it, so that it is there however far down that is.
-  const lucky = choice("click", goAnywhere);
+  const lucky = choice(goAnywhere);
   lucky.classList.add("k-lucky");
   lucky.textContent = `🍀 ${t("I'M FEELING LUCKY")}`;
-  tapAnyway(lucky);
   spots.before(lucky);
   // Between them is still the list, and not the town behind it.
   for (const kind of ["pointerdown", "wheel"]) {
     spots.addEventListener(kind, e => e.stopPropagation(), {passive: true});
   }
   for (const place of PLACES) {
-    // Once the finger is up again: it may only be there to push the list.
-    const button = choice("click", () => goTo(place));
-    tapAnyway(button);
+    const button = choice(() => goTo(place));
     button.textContent = t(place.name);
     spots.append(button);
   }

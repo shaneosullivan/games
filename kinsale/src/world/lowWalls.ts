@@ -34,6 +34,8 @@ export interface InTheWay {
   z?: number;
   /** Whether it is one of the bars beside some steps. */
   bar?: boolean;
+  /** Whether it is the side of a hedge or a bank, from `jumpable`. */
+  hedge?: boolean;
 }
 
 class LowWalls {
@@ -289,7 +291,37 @@ class LowWalls {
 }
 
 /** The banks and hedges in Kinsale that lean, which stop whatever has wheels.
- *  Anybody on foot goes through them. */
+ *  Anybody on foot goes through them, and a horse jumps them. */
 export const banks = new LowWalls();
 /** The walls. */
 export const lowWalls = new LowWalls(banks);
+
+/** How much higher than the top of a hedge a horse goes, at that pace, so as to
+ *  be over the far side of it too. */
+export function overHedge(pace: number): number {
+  const {over, half, most} = HOP.hedge;
+  const long = half / pace;
+  return over + Math.min(most, (HOP.gravity * long * long) / 2);
+}
+
+const other: InTheWay = {share: 0, top: 0};
+/** The first of either that is in the way, for a horse. */
+export function jumpable(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  above: number,
+  out: InTheWay,
+): boolean {
+  const wall = lowWalls.crossed(ax, az, bx, bz, above, out);
+  out.hedge =
+    banks.crossed(ax, az, bx, bz, above, other) &&
+    (!wall || other.share < out.share);
+  if (out.hedge) {
+    out.share = other.share;
+    out.top = other.top;
+    out.bar = false;
+  }
+  return wall || out.hedge;
+}

@@ -630,7 +630,8 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
   is there to be picked as well, as they both are in the kart. Times are kept
   for each car, under the track's `id` and the car's.
 - **Hedges stop whatever has wheels**: their sides lean, so `world/lowWalls.ts`
-  keeps them apart, in `banks`. Nobody on foot is stopped by them.
+  keeps them apart, in `banks`. Nobody on foot is stopped by them, and a horse
+  jumps them (`jumpable()`).
 
 ## The horses
 

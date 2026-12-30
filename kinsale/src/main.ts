@@ -178,7 +178,7 @@ import {buildDugganBridge, clearDuggan} from "./world/dugganBridge";
 import {solids} from "./world/solids";
 import {buildSteps} from "./world/steps";
 import {buildStonySteps} from "./world/stonySteps";
-import {lowWalls} from "./world/lowWalls";
+import {InTheWay, jumpable, lowWalls} from "./world/lowWalls";
 import {stems} from "./world/stems";
 import {leafGap} from "./world/trees";
 import {buildStreet} from "./world/street";
@@ -745,7 +745,7 @@ async function build(
   const under = (x: number, z: number, y: number): number =>
     Math.max(PERSON.floats, landAt(x, z), decks.top(x, z, y + PERSON.step));
   const probe = new THREE.Vector3();
-  const found = {share: 0, top: 0};
+  const found: InTheWay = {share: 0, top: 0};
   const herd = new Herd(
     {
       floor: under,
@@ -759,11 +759,10 @@ async function build(
           !stems.near(x, z, 0.8)
         );
       },
-      fenced: (ax, az, bx, bz, y) =>
-        lowWalls.crossed(ax, az, bx, bz, y + 0.4, found),
+      fenced: (ax, az, bx, bz, y) => jumpable(ax, az, bx, bz, y + 0.4, found),
       grass: (x, z, y) => underfoot(x, z, y) === "grass",
       fence: (ax, az, bx, bz, y) =>
-        lowWalls.crossed(ax, az, bx, bz, y + 0.4, found) ? found : null,
+        jumpable(ax, az, bx, bz, y + 0.4, found) ? found : null,
       way: (from, x, z) => flyer.wayTo({x: from.x, y: from.y, z: from.z}, x, z),
     },
     stables.stalls,
@@ -831,7 +830,6 @@ async function build(
       flyer.dismount();
     } else {
       herd.getUp(flyer);
-      sound.snort();
     }
   });
   // The horse and the kart are each left at whatever was last picked for them.

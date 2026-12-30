@@ -36,7 +36,7 @@ import {Bounds, toEdge} from "../world/forceField";
 import {Glider, Solids} from "../world/solids";
 import {chimneys} from "../world/chimneys";
 import {bars} from "../world/bars";
-import {InTheWay, lowWalls} from "../world/lowWalls";
+import {InTheWay, jumpable, lowWalls, overHedge} from "../world/lowWalls";
 import {seats} from "../world/seats";
 import {slides, soft} from "../world/slides";
 import {bushes, stems} from "../world/stems";
@@ -1300,12 +1300,12 @@ export class FlyCamera {
     x: number,
     z: number,
     reach: number,
-  ): {far: number; top: number} | null {
+  ): {far: number; top: number; hedge: boolean} | null {
     const {position, found} = this;
     const feet = position.y - FLY.eyeHeight;
     const {x: ax, z: az} = position;
     // Mostly there is nothing at all, and that is soon seen.
-    if (!lowWalls.crossed(ax, az, ax + x * reach, az + z * reach, -99, found)) {
+    if (!this.meets(ax, az, ax + x * reach, az + z * reach, -99)) {
       return null;
     }
     const steps = Math.ceil(reach / 0.6);
@@ -1318,26 +1318,52 @@ export class FlyCamera {
       const pz = az + z * step * k;
       const qx = px + x * step;
       const qz = pz + z * step;
-      if (
-        lowWalls.crossed(px, pz, qx, qz, Math.max(y, least) + HOP.least, found)
-      ) {
+      if (this.meets(px, pz, qx, qz, Math.max(y, least) + HOP.least)) {
         if (found.bar && !this.overBars()) {
           // Not to be run over, and nor is anything on the far side of it.
           return null;
         }
-        const far = step * (k + found.share);
+        let far = step * (k + found.share);
+        let {top} = found;
+        const hedge = found.hedge === true;
+        if (hedge) {
+          // That may only be the foot of it, with the rest just behind.
+          const way = far + HOP.hedge.half;
+          const [hx, hz] = [ax + x * way, az + z * way];
+          while (this.meets(ax, az, hx, hz, top + 0.05) && found.hedge) {
+            ({top} = found);
+            far = Math.max(far, found.share * way);
+          }
+        }
         // The front of a house is no wall to be jumped: it stops them.
         const wall = this.solids.topNear(ax + x * far, az + z * far, 0.4);
-        if (wall > found.top + 0.3 && wall > feet + HOP.most) {
+        if (wall > top + 0.3 && wall > feet + HOP.most) {
           return null;
         }
-        return {far, top: found.top};
+        return {far, top, hedge};
       }
       y = this.under(qx, qz, y + FLY.eyeHeight);
     }
     return null;
   }
   private readonly found: InTheWay = {share: 0, top: 0};
+
+  /** Whether there is anything to jump between two places, put in `found`. A
+   *  hedge is only for a horse to: on foot they push through. */
+  private meets(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    above: number,
+  ): boolean {
+    const {found} = this;
+    if (this.riding) {
+      return jumpable(ax, az, bx, bz, above, found);
+    }
+    found.hedge = false;
+    return lowWalls.crossed(ax, az, bx, bz, above, found);
+  }
 
   /** Their feet are never lower than the top of a wall they are crossing.
    *  Round a corner, or in the thick of a garden, there may have been no time
@@ -1349,7 +1375,7 @@ export class FlyCamera {
     const most = Math.max(floor, was) - FLY.eyeHeight + HOP.least;
     if (
       (x !== from.x || z !== from.z) &&
-      lowWalls.crossed(from.x, from.z, x, z, most, found) &&
+      this.meets(from.x, from.z, x, z, most) &&
       !found.bar &&
       position.y - FLY.eyeHeight < found.top
     ) {
@@ -1385,7 +1411,11 @@ export class FlyCamera {
     if (!wall) {
       return;
     }
-    const need = wall.top + HOP.clear - (position.y - FLY.eyeHeight);
+    let need = wall.top + HOP.clear - (position.y - FLY.eyeHeight);
+    if (wall.hedge && !hop) {
+      need += overHedge(pace);
+      wall.far += HOP.hedge.half;
+    }
     if (this.climbs(need - HOP.clear)) {
       return;
     }

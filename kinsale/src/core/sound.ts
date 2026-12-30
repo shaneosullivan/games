@@ -450,17 +450,6 @@ export class Sound {
     source.start();
   }
 
-  /** Air blown out through a horse's lips, when it is got up on. */
-  snort(): void {
-    if (!this.ready) {
-      return;
-    }
-    for (let k = 0; k < 9; k++) {
-      const {gain} = this.hiss(520 - k * 22, 0.8, false);
-      this.fade(gain.gain, 0.3 * (1 - k / 11), 0.012, 0.045, k * 0.052);
-    }
-  }
-
   /** A horse neighing: high and shaking, sliding down to a rumble. A small one
    *  is higher. */
   neigh(size: number): void {
