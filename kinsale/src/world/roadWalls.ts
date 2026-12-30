@@ -14,6 +14,7 @@ import {lowWalls} from "./lowWalls";
 import {MapData, ROAD, heightAt} from "./mapData";
 import {railing, wallAlong} from "./planting";
 import {RoadFence, roadFence} from "./roadFences";
+import {wallGaps} from "./steps";
 import type {Streets} from "./streets";
 import {BUSH, Plant} from "./trees";
 
@@ -347,7 +348,30 @@ export async function drawRoadWalls(
       ? hangDoor(b, wall, line, higher).map(part => ({wall, line: part}))
       : [],
   );
-  for (const {wall, line} of parts) {
+  const gaps = wallGaps(map);
+  const cut = parts.flatMap(({wall, line}) => {
+    // In one piece still, but for where there are steps to go through it.
+    const left: Array<Array<[number, number]>> = [[]];
+    for (let k = 0; k + 1 < line.length; k++) {
+      const [p, q] = [line[k], line[k + 1]].map(([x, z]) => ({x, z}));
+      for (const [a, e] of gaps(p, q)) {
+        const now = left[left.length - 1];
+        const last = now[now.length - 1];
+        if (!last) {
+          now.push([a.x, a.z], [e.x, e.z]);
+        } else if (last[0] === a.x && last[1] === a.z) {
+          now.push([e.x, e.z]);
+        } else {
+          left.push([
+            [a.x, a.z],
+            [e.x, e.z],
+          ]);
+        }
+      }
+    }
+    return left.filter(l => l.length > 1).map(l => ({wall, line: l}));
+  });
+  for (const {wall, line} of cut) {
     await breathe();
     const f = W.faces[wall.face ?? "rubble"];
     const lie = wall.onPath ? streets.top : higher;

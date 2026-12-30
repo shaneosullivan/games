@@ -33,6 +33,7 @@ import {hollowAt} from "../render/air";
 import {Bounds, toEdge} from "../world/forceField";
 import {Glider, Solids} from "../world/solids";
 import {chimneys} from "../world/chimneys";
+import {bars} from "../world/bars";
 import {InTheWay, lowWalls} from "../world/lowWalls";
 import {bushes, stems} from "../world/stems";
 import {Climber} from "./climber";
@@ -1069,8 +1070,36 @@ export class FlyCamera {
     if (riding && !course) {
       this.noseOut();
     }
+    this.keepToSteps();
 
     this.place(dt);
+  }
+
+  /** Whether the way they have been given to somewhere goes over a bar here.
+   *  Mostly it does not, and they are only cutting the corner by one. */
+  private overBars(): boolean {
+    const {errand} = this;
+    const a = errand?.way[errand.next - 1];
+    const b = errand?.way[errand.next];
+    return !!a && !!b && bars.crossed(a, b);
+  }
+
+  /** Along the bars beside some steps, and not through them. */
+  private keepToSteps(): void {
+    const {position, was} = this;
+    if (
+      !this.standing ||
+      !bars.keep(was, position, position.y - FLY.eyeHeight)
+    ) {
+      return;
+    }
+    // Between a bar and a wall that are close together, the wall has it.
+    this.solids.clear(position, this.radius(), this.nudge);
+    const {x, z} = position;
+    if (bars.between(was.x, was.z, x, z, position.y - FLY.eyeHeight)) {
+      position.x = was.x;
+      position.z = was.z;
+    }
   }
 
   /** How far off the next thing to jump is, the way they are going, and the
@@ -1097,6 +1126,10 @@ export class FlyCamera {
       const qx = px + x * step;
       const qz = pz + z * step;
       if (lowWalls.crossed(px, pz, qx, qz, y + HOP.least, found)) {
+        if (found.bar && !this.overBars()) {
+          // Not to be run over, and nor is anything on the far side of it.
+          return null;
+        }
         const far = step * (k + found.share);
         // The front of a house is no wall to be jumped: it stops them.
         const wall = this.solids.topNear(ax + x * far, az + z * far, 0.4);
@@ -1122,6 +1155,7 @@ export class FlyCamera {
     if (
       (x !== from.x || z !== from.z) &&
       lowWalls.crossed(from.x, from.z, x, z, most, found) &&
+      !found.bar &&
       position.y - FLY.eyeHeight < found.top
     ) {
       position.y = found.top + FLY.eyeHeight + 0.05;
@@ -1251,6 +1285,19 @@ export class FlyCamera {
     }
     const dx = wx / push;
     const dz = wz / push;
+    const far = CLIMB.reach + 0.2;
+    if (
+      bars.between(
+        position.x,
+        position.z,
+        position.x + dx * far,
+        position.z + dz * far,
+        position.y - FLY.eyeHeight,
+      )
+    ) {
+      this.against = 0;
+      return false;
+    }
     if (climber.grabStem(position, dx, dz)) {
       return true;
     }
@@ -2608,6 +2655,10 @@ export class FlyCamera {
     probe.set(x, y + FLY.eyeHeight, z);
     // Up on a high wall or a pier they are kept further off things.
     const clear = Math.max(ERRAND.clear, this.radius(probe) + 0.02);
+    if (bars.keep(probe, probe, y) && solids.free(probe, clear)) {
+      return {x: probe.x, y: this.under(probe.x, probe.z, eyes), z: probe.z};
+    }
+    probe.set(x, y + FLY.eyeHeight, z);
     if (solids.free(probe, clear)) {
       return {x, y, z};
     }
@@ -2652,7 +2703,9 @@ export class FlyCamera {
     }
     const over = Math.max(a.y, b.y) + HOP.least;
     return lowWalls.crossed(a.x, a.z, b.x, b.z, over, this.found)
-      ? HOP.toll
+      ? this.found.bar
+        ? HOP.barToll
+        : HOP.toll
       : 0;
   };
   private readonly rough = (x: number, z: number, y: number): number =>

@@ -3,6 +3,7 @@ import {SUMMERCOVE} from "../config";
 import {MeshBuilder, Paint} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {bars} from "./bars";
 import {block, sash, slab, wallBetween} from "./openings";
 import {placard} from "./signs";
 import {decks} from "./decks";
@@ -186,6 +187,7 @@ function drawYard(b: MeshBuilder, streets: Streets): void {
         foot + ((S.floor - foot) * d) / long + up,
         from[1] + dz * d + (dx * o * (wide - 0.2)) / 2,
       );
+    bars.add(post(0.2, 0), post(long - 0.1, 0), 1);
     for (const d of [0.2, long / 2, long - 0.1]) {
       pipe(b, post(d, 0), post(d, 1), 0.03, steel);
     }
@@ -208,6 +210,14 @@ function drawYard(b: MeshBuilder, streets: Streets): void {
   }
   for (const line of S.rails) {
     railing(b, line, lie, "pipe", 1.05);
+    for (let k = 0; k + 1 < line.length; k++) {
+      const [p, q] = [line[k], line[k + 1]].map(([x, z]) => ({
+        x,
+        y: lie(x, z),
+        z,
+      }));
+      bars.add(p, q, 1.05);
+    }
   }
   for (const [x, z, color] of S.flags) {
     const y = lie(x, z);

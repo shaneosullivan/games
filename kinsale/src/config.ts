@@ -1251,6 +1251,8 @@ export const SHORE = {
    *  and metres each side of it. */
   openings: [
     [441.3, -94.9, 2.2],
+    // The steps down to the pier under James Fort.
+    [-27, 1005.1, 1.5],
     // Sandycove.
     [-89.8, 3184.2, 3.2],
     // Each end of the Duggan Bridge.
@@ -1544,6 +1546,17 @@ export const STAIR = {
   railIn: 0.1,
   postEvery: 1.76,
   steel: 0x9aa2a6,
+  /** A wall across the way of one stops this far short of it on each side; but
+   *  not a wall that goes along beside it, which is one less square to it than
+   *  this: 0 is square, and 1 is alongside. That one is only stopped if it
+   *  comes in over the treads, further than this share of the way across. */
+  gap: 0.15,
+  beside: 0.8,
+  inside: 0.85,
+  /** Where one ends higher than this over the pavement it has more steps, each
+   *  this deep, until it is down. No more than so many: any higher and it is
+   *  the map that is wrong. */
+  foot: {over: 0.2, deep: 0.3, most: 6},
 };
 
 /** Emmet Place, from the Stony Steps to the pier: world/emmetPlace.ts. Fronts
@@ -10307,6 +10320,25 @@ export const HOP = {
   /** Finding a way somewhere, one seems this many metres further: they go by
    *  the gate if it is handy, and over the wall if it is not. */
   toll: 7,
+  /** And the bars beside a flight of steps this many: see world/bars.ts. They
+   *  are only jumped if it is a long way round. */
+  barToll: 145,
+};
+
+/** The bars beside steps, which are to be jumped and not run over:
+ *  world/bars.ts. */
+export const BARS = {
+  /** How far off one their middle is kept, metres. Less than from a wall: up
+   *  the Stony Steps there is hardly a metre on each side of the rail. */
+  room: 0.28,
+  /** Feet this little below the top of it are over it; and this far below the
+   *  bottom of it they are underneath. */
+  over: 0.2,
+  under: 1.7,
+  /** What is drawn this near the line of one is part of it. */
+  same: 0.12,
+  /** The share of their speed that they go round the end of one with. */
+  slides: 0.8,
 };
 
 /** The go-kart: kart/physics.ts for how it goes, kart/kart.ts for the rest.
