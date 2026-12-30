@@ -8429,6 +8429,20 @@ export const PLACES: ReadonlyArray<{
   {name: "Sandycove", from: [-10, 48, 3270], at: [-70, 2, 3165]},
 ];
 
+/** Being put down anywhere at all: how often that is by a road or a path, where
+ *  there is more to see, and how far to the side of it; at least how far from
+ *  where they were, and how far they must be able to see one way or another,
+ *  metres; how far from a trunk the camera is put, to be out of the leaves; and
+ *  how many places are tried before it is given up. */
+export const LUCKY = {
+  byRoad: 0.65,
+  aside: 5,
+  away: 200,
+  sees: 30,
+  leaves: 3.8,
+  tries: 600,
+};
+
 /** Going to a place on a horse or in the kart. */
 export const MOUNTED = {
   /** What there has to be round where they are put: looked at this many metres

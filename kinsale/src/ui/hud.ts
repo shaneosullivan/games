@@ -68,6 +68,12 @@ const CSS = `
   pointer-events: none;
   -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
   mask-image: linear-gradient(#000 calc(100% - 40px), transparent); }
+/* Anywhere at all, for whoever cannot choose. */
+.k-hud .k-lucky { display: block; width: 100%; min-height: 50px;
+  margin-bottom: 14px; padding: 0 8px; font-weight: 800; white-space: nowrap;
+  color: #3a2600; background: linear-gradient(#ffe27a, #ffb921);
+  border-color: #fff3c4; box-shadow: 0 6px 20px rgba(0,20,40,0.3); }
+.k-hud .k-lucky:active { background: #ffb921; }
 .k-spots::-webkit-scrollbar { display: none; }
 .k-choosing .k-spots { pointer-events: auto; }
 .k-hud .k-spots button { padding: 12px 8px; white-space: nowrap;
@@ -85,6 +91,7 @@ const CSS = `
   .k-doing { width: 136px; }
   .k-hud .k-tries button { height: 108px; }
   .k-tries span { left: 11px; bottom: 10px; font-size: 15px; }
+  .k-hud .k-lucky { font-size: 14px; padding: 0 2px; }
   .k-spots { gap: 7px; max-height: 300px; }
   .k-hud .k-spots button { font-size: 13px; padding: 12px 2px; }
 }
@@ -111,7 +118,8 @@ const CSS = `
   .k-hud .k-tries button { height: 104px; }
   .k-going { flex-basis: 460px; }
   .k-spots { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-    max-height: min(248px, calc(100vh - 60px)); }
+    max-height: min(248px, calc(100vh - 118px)); }
+  .k-hud .k-lucky { min-height: 44px; }
   .k-hud .k-spots button { font-size: 14px; padding: 11px 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -171,6 +179,7 @@ export function buildHud(
   host: HTMLElement,
   goTo: (place: Place) => void,
   goTry: (what: Experience) => void,
+  goAnywhere: () => void,
   setLift: (lift: number) => void,
   setBrake: (pulled: boolean) => void,
 ): HTMLElement {
@@ -253,6 +262,12 @@ export function buildHud(
   }
   const spots = column("Places", "k-going", "k-spots");
   spots.classList.add("ui-interactive");
+  // Over the list and not in it, so that it is there however far down that is.
+  const lucky = choice("click", goAnywhere);
+  lucky.classList.add("k-lucky");
+  lucky.textContent = `🍀 ${t("I'M FEELING LUCKY")}`;
+  tapAnyway(lucky);
+  spots.before(lucky);
   // Between them is still the list, and not the town behind it.
   for (const kind of ["pointerdown", "wheel"]) {
     spots.addEventListener(kind, e => e.stopPropagation(), {passive: true});
