@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {Reading, plaques} from "../world/plaques";
 import {
   BENCH,
   BESIDE,
@@ -394,6 +395,8 @@ export class FlyCamera {
   private roll = 0;
   /** The touch that is down, if it might yet be a tap; and the last tap. */
   private pressed: {id: number; x: number; y: number} | null = null;
+  /** Told when a plaque is tapped. */
+  onRead: ((what: Reading) => void) | null = null;
   private lastTap: {x: number; y: number; t: number} | null = null;
   private swoop: Swoop | null = null;
   /** Just down from one that was to end on their feet: the way to face. */
@@ -2854,6 +2857,16 @@ export class FlyCamera {
       this.lastTap = null;
       this.goToScreen(e.clientX, e.clientY);
     } else {
+      const what =
+        this.halting === null && this.onRead
+          ? plaques.hit(this.camera.position, this.rayAt(e.clientX, e.clientY))
+          : null;
+      if (what) {
+        this.lastTap = null;
+        this.stopErrand();
+        this.onRead?.(what);
+        return;
+      }
       this.lastTap = {x: e.clientX, y: e.clientY, t: e.timeStamp};
       // Running somewhere, a drag looks round and only a tap says stop. Two
       // send them somewhere else.

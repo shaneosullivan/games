@@ -6092,6 +6092,36 @@ export const SAINT_ELTINS = {
     pots: [0xa4532f, 0x2d4f9c, 0x3a3d40, 0xe0ddd4],
   },
 
+  /** One grave that is as it really is: world/marbleGrave.ts. The sizes are off
+   *  a photograph, with the height of somebody's knee to go by. It has the plot
+   *  for one that is nearest to `near`. */
+  marble: {
+    near: [1493, -338] as const,
+    name: "HARE",
+    /** Down the grave from the head of it, and across. */
+    roses: [1.02, 0.14] as const,
+    colors: {
+      kerb: 0x74777a,
+      /** Light green, and the family can tell it by them from a way off. */
+      pebbles: 0xa6dba0,
+      bowl: 0x1d2f7a,
+      petals: [0xb3202c, 0xf1e6da, 0xc8323d],
+      leaf: 0x2f5a2b,
+    },
+    /** Across the two columns, and front to back. */
+    wide: 0.94,
+    deep: 0.16,
+    /** What it stands on: dark limestone, and marble on that. `out` is how far
+     *  in front of the columns each comes. */
+    base: {wide: 1.2, tall: 0.44, out: 0.17},
+    plinth: {wide: 1.1, tall: 0.155, out: 0.12},
+    /** How far in front of the columns the black stone is. */
+    panel: 0.046,
+    column: {wide: 0.135, tall: 1.2, flutes: 4, deep: 0.009},
+    gable: {rise: 0.4, rim: 0.052},
+    cross: {foot: 0.22, tall: 0.62, arms: 0.4, thick: 0.1},
+  },
+
   /** Its trees: x, z, size, shape and tint, as in FARM_LANE.trees. */
   trees: [
     // Down the hedge on the west side: a round dark one, and a pine that the
@@ -6123,6 +6153,245 @@ export const SAINT_ELTINS = {
     crown: 0.68,
     leaves: 0x2f4527,
     bark: 0x5a4c40,
+  },
+} as const;
+
+/** The 9/11 Garden of Remembrance at Ringfinnan, over the river from the town:
+ *  world/remembrance.ts. A tree was planted for each of the 343 firefighters who
+ *  died in New York, by a Kinsale nurse who had worked there. From people's
+ *  photographs, Street View, and from the air. */
+export const REMEMBRANCE = {
+  /** The field it is in, as it is on the map. */
+  yard: [
+    [-1784.4, 1852.6],
+    [-1785.4, 1781.4],
+    [-1711.3, 1781.5],
+    [-1711.6, 1846.8],
+    [-1749.8, 1847.6],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Its side of the road, where there is a bank of long grass and no hedge. */
+  front: [
+    [-1786, 1836],
+    [-1786, 1859.2],
+    [-1777.8, 1857.3],
+    [-1754.9, 1852.6],
+    [-1733.8, 1850.8],
+    [-1712, 1850.2],
+    [-1712, 1836],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Either side of the gate, and along to the neighbours'. */
+  banks: [
+    [
+      [-1786, 1855.6],
+      [-1782.6, 1854.7],
+    ],
+    [
+      [-1774.6, 1853.2],
+      [-1765, 1851.2],
+      [-1754.9, 1849],
+      [-1744, 1847.9],
+      [-1733.8, 1847.2],
+      [-1713, 1846.6],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  bank: {tall: 0.75, wide: 2.4, flat: 0.4, grass: 0x6a7c3f, straw: 0x7f8849},
+
+  /** Two red picket gates that stand open: the one on the left, going in, has
+   *  the big sign on it, and the other has badges from all over the world. */
+  gate: {
+    at: [-1778.5, 1851.9] as const,
+    /** To the right, going in. */
+    along: [0.979, -0.203] as const,
+    wide: 3.5,
+    tall: 1.72,
+    post: {wide: 0.24, tall: 2.05},
+    pickets: 10,
+    picket: 0.118,
+    /** How far open each is, radians. */
+    open: [0.5, 1.15] as const,
+    red: 0xb52a2f,
+    sign: {wide: 1.46, tall: 1.24, up: 0.98},
+    /** Rows of badges, and what colours the edge and the middle of one may be. */
+    badges: {rows: 12, size: 0.062},
+    edges: [0x1c2433, 0x8c1f26, 0xb9923c, 0x24508c, 0xd8d5cc, 0x2c2c2e],
+    middles: [0xc23034, 0xd9b04a, 0x2f5fa8, 0xe8e5dc, 0x2f7a46, 0x55585c],
+  },
+  /** Stakes and wire along the front, from the gate posts to the neighbours':
+   *  how tall, metres from one to the next, and how high each wire is. */
+  fence: {
+    lines: [
+      [
+        [-1780.3, 1852.3],
+        [-1783, 1853.2],
+        [-1786, 1854.2],
+      ],
+      [
+        [-1776.7, 1851.5],
+        [-1773.4, 1851.3],
+        [-1765, 1849.7],
+        [-1754.9, 1847.5],
+        [-1744, 1846.4],
+        [-1733.8, 1845.7],
+        [-1712, 1845.1],
+      ],
+    ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+    tall: 1.3,
+    every: 2.7,
+    stake: 0.055,
+    wires: [0.4, 0.75, 1.08],
+    wire: 0.007,
+    colors: {stake: 0x76695a, wire: 0x8c9294},
+  },
+  /** Gravel from the road in to the gate. */
+  drive: {
+    from: [-1778, 1854.6] as const,
+    to: [-1778.4, 1850.9] as const,
+    wide: 3.4,
+    tint: 0xa09684,
+  },
+  /** The white sign on a pole by the road. */
+  sign: {at: [-1774, 1852.9] as const, wide: 1.15, tall: 0.78, up: 2.35},
+  /** Everybody's picture, in a red frame on two white posts. */
+  board: {at: [-1781.4, 1845.6] as const, out: [0.42, 0.907] as const},
+
+  /** Its trees, in rows as they were planted: how far along each row is, from
+   *  and to, metres between two, then the kind, how big, and the colour or 0. */
+  rows: [
+    // The wood on the west side, with a way up through it from the gate.
+    [-1781.6, 1784.5, 1838, 2.65, 0, 0.5, 0],
+    [-1775.2, 1784, 1845, 2.82, 1, 0.62, 0],
+    [-1771.6, 1784, 1845, 2.91, 0, 0.6, 0x5f7f35],
+    [-1768, 1784, 1844, 2.82, 2, 0.6, 0],
+    [-1764.4, 1784, 1844, 2.91, 1, 0.58, 0],
+    [-1761, 1784, 1843, 2.74, 3, 0.5, 0x4a6a30],
+    // Some young ones by themselves.
+    [-1758.2, 1791, 1812, 2.65, 1, 0.34, 0],
+    // The maples in the middle, planted close.
+    [-1754.4, 1804, 1838, 2.91, 0, 0.56, 0x6c8d3c],
+    [-1750.9, 1805, 1838, 2.91, 1, 0.58, 0x668a3a],
+    [-1747.4, 1806, 1838, 2.91, 0, 0.6, 0x6c8d3c],
+    [-1743.9, 1806, 1838, 2.91, 1, 0.56, 0],
+    [-1740.4, 1809, 1838, 2.91, 0, 0.5, 0x668a3a],
+    // The open part, where they are small yet and held up between two posts.
+    [-1736.8, 1807, 1842, 2.99, 1, 0.22, 0],
+    [-1733.3, 1784, 1842, 2.99, 2, 0.21, 0],
+    [-1729.8, 1784, 1842, 2.99, 1, 0.19, 0x7f9a45],
+    [-1726.3, 1785, 1842, 2.99, 3, 0.16, 0x56783a],
+    [-1722.8, 1784, 1842, 2.99, 2, 0.22, 0],
+    [-1719.2, 1785, 1842, 2.99, 1, 0.21, 0],
+    // And down the east side, bigger again.
+    [-1715.6, 1785, 1844, 3.08, 0, 0.42, 0],
+    [-1712.6, 1785, 1844, 3.25, 3, 0.5, 0],
+  ] as ReadonlyArray<
+    readonly [number, number, number, number, number, number, number]
+  >,
+  /** One for each of them. Any left over from the rows are not planted. */
+  people: 343,
+  /** A tree smaller than this has two posts and a rail to hold it. */
+  held: 0.35,
+  /** The share of them with a name on a short stake, and not a cross. */
+  staked: 0.32,
+  /** Those that are for nobody: a big dark cypress inside the gate and more of
+   *  them by it, the pines at the top, and the neighbours' hedges. */
+  others: [
+    [-1784.6, 1843.5, 0.85, 3, 0x2d4630],
+    [-1772.6, 1848.2, 0.6, 3, 0x4b5f2c],
+    [-1769.4, 1847.6, 0.55, 3, 0x4b5f2c],
+    [-1757.5, 1785.2, 0.8, 3, 0x3b5736],
+    [-1759.8, 1788.4, 0.72, 3, 0x3b5736],
+    [-1707.8, 1789, 0.7, 0, 0],
+    [-1706.6, 1797, 0.8, 1, 0],
+    [-1708.4, 1805, 0.75, 2, 0],
+    [-1706.2, 1813, 0.8, 0, 0],
+    [-1707.6, 1822, 0.85, 1, 0],
+    [-1706, 1830, 0.75, 0, 0],
+    [-1708, 1838, 0.8, 2, 0],
+    [-1736.4, 1797.6, 0.34, 1, 0x71743a],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+  hedges: [
+    [-1786.8, 1784, -1786.2, 1851, 34, 0.75],
+    [-1709.4, 1784, -1709.8, 1845, 30, 0.7],
+  ] as ReadonlyArray<readonly [number, number, number, number, number, number]>,
+
+  /** A white cross and a flag by each tree. */
+  cross: {
+    tall: 1.12,
+    thick: 0.075,
+    arms: 0.34,
+    white: 0xeeeeea,
+    /** How far from its tree, and how far the flag hangs over. */
+    aside: 0.75,
+    flag: [0.46, 0.27] as const,
+    stick: 0.62,
+  },
+
+  /** The square of gravel with the memorials round it: its corners, from the
+   *  north west one round, and the old sleepers along the edges. */
+  square: [
+    [-1750.2, 1785.2],
+    [-1737.4, 1785.7],
+    [-1737.7, 1803.2],
+    [-1750, 1802.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  edging: {wide: 0.16, tall: 0.12, color: 0x4d4035},
+  gravel: 0x9aa0a4,
+  /** The badge of the New York firefighters, on a rock: how big, the hole in
+   *  it, and how thick. */
+  badge: {
+    at: [-1744.9, 1787.9] as const,
+    rock: {wide: 0.62, deep: 0.5, tall: 1.5, color: 0x8b8f92},
+    up: 1.98,
+    size: 0.44,
+    hole: 0.235,
+    thick: 0.03,
+    steel: 0x1b1f25,
+  },
+  /** Two towers cut from one stone, and the way they look. */
+  towers: {at: [-1749.5, 1793.4] as const, out: [1, 0] as const},
+  /** The rock with a piece of the real steel in it. */
+  steel: {at: [-1738.4, 1793.2] as const, out: [-0.96, 0.28] as const},
+  /** The stone about the garden, by the bed of purple flowers. */
+  lectern: {at: [-1738.6, 1797.7] as const, out: [-1, 0] as const},
+  bed: [-1737.9, 1796.9, -1735.4, 1800.6] as const,
+  /** Seats of pale granite, and then the wooden ones: where, and which way
+   *  whoever is on it looks. */
+  seats: [
+    [-1738.5, 1789.7, -1, 0.12],
+    [-1738.6, 1795.3, -1, 0],
+    [-1738.7, 1801.8, -1, -0.05],
+    [-1749.4, 1790.7, 1, 0],
+    [-1749.4, 1796.3, 1, 0],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  benches: [
+    [-1742, 1786.2, 0, 1],
+    [-1739.4, 1786.5, -0.35, 0.94],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** Beds of flowers along the edges, behind the seats: from and to. */
+  borders: [
+    [-1737.1, 1787.4, -1737.2, 1796.4],
+    [-1750.7, 1787.6, -1750.6, 1800.6],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** The fence along the top, woven of sticks. */
+  wicker: {
+    from: [-1784.6, 1782.2] as const,
+    to: [-1712, 1782.3] as const,
+    tall: 1.2,
+    post: 0.6,
+    rows: 10,
+    colors: [0x6d5743, 0x7c6650, 0x5b4838, 0x87725c],
+  },
+  colors: {
+    granite: 0xc4c6c6,
+    slate: 0x34383d,
+    mulch: 0x5a4030,
+    silver: 0xb4c0ba,
+    purple: 0x6b4fc0,
+    bloom: [0xc22a3a, 0xe48aa8, 0xf0ead8],
+    timber: 0x6e5b45,
+    wood: 0x5a3b2a,
+    sandstone: 0x9c8a6c,
+    rust: 0x3b2a24,
+    leaf: 0x46662f,
   },
 } as const;
 
@@ -12852,6 +13121,11 @@ export const PLACES: ReadonlyArray<{
   {name: "The Dock", from: [520, 45, 1290], at: [654, 2, 1129]},
   {name: "The Bridge", from: [-560, 60, 1130], at: [-254, 6, 1367]},
   {name: "The Stables", from: [-497, 45, 1890], at: [-476, 35, 1921]},
+  {
+    name: "9/11 Garden",
+    from: [-1727, 104, 1829],
+    at: [-1745, 85, 1791],
+  },
   {name: "Sandycove", from: [-10, 48, 3270], at: [-70, 2, 3165]},
 ];
 

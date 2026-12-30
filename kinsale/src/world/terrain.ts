@@ -5,6 +5,7 @@ import {
   GROUND,
   PATHS,
   Quality,
+  REMEMBRANCE,
   SAINT_ELTINS,
   SCILLY,
   TENNIS_CLUB,
@@ -795,6 +796,7 @@ async function paintGround(
     // came up through the chippings on the graves.
     ctx.fillStyle = "#00004f";
     fill(SAINT_ELTINS.graves.within);
+    fill(REMEMBRANCE.yard);
     // That went over its paths, which are as hard as they ever were.
     ctx.strokeStyle = ctx.fillStyle = AREA_MADE.tarmac ?? "#000000";
     for (let i = 0; i < areas.count; i++) {
@@ -813,6 +815,13 @@ async function paintGround(
     for (const [x, z] of line) {
       ctx.lineTo(px(x), pz(z));
     }
+    ctx.stroke();
+    // Nor on the gravel at the gate of the garden.
+    const {from, to, wide: across} = REMEMBRANCE.drive;
+    ctx.lineWidth = across * sx;
+    ctx.beginPath();
+    ctx.moveTo(px(from[0]), pz(from[1]));
+    ctx.lineTo(px(to[0]), pz(to[1]));
     ctx.stroke();
   }
 

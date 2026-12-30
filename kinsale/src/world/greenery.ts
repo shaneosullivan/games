@@ -16,6 +16,7 @@ import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {churchyardTrees, inChurchyard} from "./multose";
 import {wallGaps} from "./steps";
+import {inRemembrance, remembranceTrees} from "./remembrancePlan";
 import {inSaintEltins, saintEltinsTrees} from "./saintEltinsPlan";
 import {standing} from "./standing";
 import {newRoadPlants} from "./newRoadPlan";
@@ -289,7 +290,8 @@ export async function buildGreenery(
       inTennisClub(x, z) ||
       atBlacks(x, z) ||
       inChurchyard(x, z) ||
-      inSaintEltins(x, z)
+      inSaintEltins(x, z) ||
+      inRemembrance(x, z)
     ) {
       return;
     }
@@ -618,6 +620,7 @@ export async function buildGreenery(
   hedging.push(
     ...churchyardTrees(streets),
     ...saintEltinsTrees(streets),
+    ...remembranceTrees(streets),
     ...newRoadPlants(streets),
     ...standing(FARM_LANE.trees, streets),
     ...standing(SUMMERCOVE.trees, streets),

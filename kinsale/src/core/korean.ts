@@ -16,6 +16,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "The Dock": "독 해변",
   "The Bridge": "다리",
   "The Stables": "마구간",
+  "9/11 Garden": "9/11 추모 정원",
   Ride: "말 타기",
   Biscuit: "비스킷",
   Jaeger: "예거",
@@ -83,6 +84,21 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Go back in": "다시 들어가기",
   Settings: "설정",
   "With thanks to": "고마운 분들",
+  "The Garden of Remembrance": "추모 정원",
+  "The black plaque on the red gate of the garden":
+    "정원의 빨간 문에 걸린 검은 안내판",
+  "Picture: 9/11 Memorial & Museum": "사진: 9/11 추모 박물관",
+  "Kathleen Cait Murphy grew up in Kinsale, and was a nurse in New York for about forty years. She was a friend of Father Mychal Judge, the chaplain of the city's firefighters, and she admired them all.":
+    "캐슬린 케이트 머피는 킨세일에서 자랐고, 뉴욕에서 약 40년 동안 간호사로 일했어요. 뉴욕 소방관들의 신부님이었던 마이클 저지 신부님의 친구였고, 소방관들을 무척 존경했어요.",
+  "On the 11th of September 2001, 343 of them died. Kathleen wanted them to be remembered at home too. So in March 2002 this garden was begun, on her own land.":
+    "2001년 9월 11일, 소방관 343명이 세상을 떠났어요. 캐슬린은 고향에서도 그분들을 기억하고 싶었어요. 그래서 2002년 3월, 자기 땅에 이 정원을 만들기 시작했어요.",
+  "There is a tree here for every one of them, with a name beside it and a small American flag. Up at the top is a stone with the firefighters' badge on it, and their number: 343.":
+    "이곳에는 한 분 한 분을 위한 나무가 있고, 그 옆에는 이름과 작은 미국 국기가 있어요. 맨 위쪽에는 소방관 배지와 343이라는 숫자가 있는 돌이 서 있어요.",
+  "Kathleen died in March 2011. She has a plaque here now as well, and the garden remembers her along with them.":
+    "캐슬린은 2011년 3월에 세상을 떠났어요. 이제 이곳에는 캐슬린을 위한 명판도 있어서, 정원은 소방관들과 함께 캐슬린도 기억해요.",
+  "This is a short version of an article by Christine Murphy for the 9/11 Memorial & Museum.":
+    "이 글은 크리스틴 머피가 9/11 추모 박물관에 쓴 글을 짧게 줄인 것이에요.",
+  "Read the whole article": "전체 글 읽기",
   "Let young imaginations fly": "아이들의 상상력에 날개를",
   "The home dashboard for your entire family":
     "온 가족을 위한 우리 집 대시보드",

@@ -210,6 +210,8 @@ src/
   ui/hud.ts          things to do and places to go, up and down, the map credit
   ui/previews.ts     what there is to do, going along on its button
   ui/dressing.ts     the settings button, and the panel for choosing their looks
+  ui/dialog.ts       the card in the middle of the screen that the next two are on
+  ui/plaque.ts       what a plaque says once it is tapped
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
   ui/readout.ts      frames a second, where you are, which way you face and where
                      a double tap is taking you, for whoever is making it:
@@ -318,7 +320,14 @@ src/
   world/summercove.ts    the name, crest and tall windows of the national school
   world/saintEltins.ts   St Eltin's Cemetery: its gates, its graves, its cross
   world/saintEltinsPlan.ts   where that is, and its trees
+  world/marbleGrave.ts   one grave there, in white marble, as it really is
   world/headstones.ts    stones for there and for St Multose's
+  world/remembrance.ts   the 9/11 Garden of Remembrance: gates, crosses, flags
+                         and memorials
+  world/remembrancePlan.ts   where that is, and its 343 trees
+  world/plaques.ts       what can be tapped to read more; ui/plaque.ts says it
+  world/plot.ts          banks, strips and tapering stones for those two
+  world/roses.ts         a bowl of roses
   world/ringcurran.ts the old church on Ardbrack road, and its graveyard
   world/roadWalls.ts the stone walls along Compass Hill, Winter's Hill,
                      the Low Road and Ardbrack road

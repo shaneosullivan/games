@@ -14,6 +14,7 @@ import {
   inGround,
 } from "./mapData";
 import {byNewRoad} from "./newRoadPlan";
+import {byRemembrance} from "./remembrancePlan";
 import {bySaintEltins} from "./saintEltinsPlan";
 import {doorPaths} from "./paths";
 import {WallRun, openRoad} from "./roadWalls";
@@ -262,8 +263,8 @@ export function hedgeSpots(
     if (byNewRoad(x, z)) {
       return false;
     }
-    // A bank of grass, low enough to see the graves over.
-    if (bySaintEltins(x, z)) {
+    // Banks of grass, low enough to see the graves and the garden over.
+    if (bySaintEltins(x, z) || byRemembrance(x, z)) {
       return false;
     }
     // And by the river, rock and ivy on the other one.

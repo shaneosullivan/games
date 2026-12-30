@@ -79,6 +79,7 @@ import {Sun} from "./render/sun";
 import {Blinds, Unseen} from "./render/unseen";
 import {surfaces} from "./render/surfaces";
 import {buildDressing} from "./ui/dressing";
+import {buildPlaque} from "./ui/plaque";
 import {buildThanks} from "./ui/thanks";
 import {Experience, HUD, buildHud} from "./ui/hud";
 import {Previews} from "./ui/previews";
@@ -110,6 +111,7 @@ import {buildFillingStation} from "./world/fillingStation";
 import {buildNewRoad} from "./world/newRoad";
 import {buildFarmLane} from "./world/farmLane";
 import {buildSummercove} from "./world/summercove";
+import {buildRemembrance} from "./world/remembrance";
 import {buildRingcurran} from "./world/ringcurran";
 import {buildFarmGate} from "./world/farmGate";
 import {buildFriaryChurch} from "./world/friaryChurch";
@@ -537,6 +539,7 @@ async function build(
     () => buildFarmLane(streets),
     () => buildSummercove(streets),
     () => buildRingcurran(streets),
+    () => buildRemembrance(streets),
     () => buildSaintEltins(streets),
     () => buildModernHouses(map, streets),
     () => buildFriaryCourt(map, streets),
@@ -1330,6 +1333,7 @@ async function build(
   const readout = new Readout(hud);
   readout.show(keptDev());
   buildThanks(app, hud);
+  flyer.onRead = buildPlaque(app);
   buildDressing(app, keptLook(), flyer.gravity, speedsShown, keptDev(), {
     speeds: shown => {
       speedsShown = shown;
