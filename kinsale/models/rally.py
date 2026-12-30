@@ -959,8 +959,8 @@ def fulvia(k):
     for s in (-1, 1):
         parts.append(box((s * 0.4, 1.77, 0.822), (0.03, 0.14, 0.012), k.black, 0.003, Matrix.Rotation(-0.2, 3, "X")))
         parts.append(rod((s * 0.4, 1.8, 0.815), (s * 0.4, 1.8, 0.835), 0.012, k.chrome, 10))
-    parts.append(rod((0.22, -1.7, 0.27), (0.24, -2.08, 0.255), 0.027, k.steel, 14))
-    parts.append(rod((0.24, -2.05, 0.2565), (0.24, -2.085, 0.2548), 0.021, k.dark, 14))
+    parts.append(rod((0.235, -1.55, 0.31), (0.24, -1.93, 0.4), 0.024, k.steel, 14))
+    parts.append(rod((0.24, -1.905, 0.3941), (0.24, -1.934, 0.4009), 0.019, k.dark, 14))
     parts.append(box((0, 0.0, 0.25), (1.2, 3.0, 0.03), k.dark, 0))
     parts.append(box((0, -0.8, 0.5), (1.1, 0.45, 0.12), k.seat, 0.05))
     return car, parts + inside_of(k, car) + wells(k, car)

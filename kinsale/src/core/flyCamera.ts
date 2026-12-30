@@ -2160,30 +2160,49 @@ export class FlyCamera {
     const lowest = (): number =>
       Math.max(0, this.groundAt(at.x, at.z), this.footing.deck(at.x, at.z, y)) +
       FOLLOW.floor;
+    // Whether it can be so much of the way back, the ground before that being
+    // so high.
+    let before = 0;
+    let low = 0;
+    const fits = (share: number): boolean => {
+      const far = back * share;
+      at.set(ox + dx * far, y + dy * far, oz + dz * far);
+      low = lowest();
+      // Up over the edge of a pier it would see the pier, and not them.
+      if (low > at.y && low - before > FOLLOW.ledge) {
+        return false;
+      }
+      at.y = Math.max(at.y, low);
+      return solids.free(at, FOLLOW.clear, false) && !this.hidden(at);
+    };
     // Back from them a little at a time, until there is something there.
     const steps = 16;
     let room = 0;
     at.set(ox, y, oz);
-    let before = lowest();
+    before = lowest();
     for (let n = 1; n <= steps; n++) {
-      const far = (back * n) / steps;
-      at.set(ox + dx * far, y + dy * far, oz + dz * far);
-      const low = lowest();
-      // Up over the edge of a pier it would see the pier, and not them.
-      if (low > at.y && low - before > FOLLOW.ledge) {
+      if (!fits(n / steps)) {
+        // And then to just where it is, or it would go back by whole steps as
+        // they come slowly away from a wall.
+        for (let part = 0.5 / steps; part > 0.002; part /= 2) {
+          if (fits(room + part)) {
+            room += part;
+            before = low;
+          }
+        }
         break;
       }
       before = low;
-      at.y = Math.max(at.y, low);
-      if (!solids.free(at, FOLLOW.clear, false) || this.hidden(at)) {
-        break;
-      }
       room = n / steps;
     }
     this.reach =
       room < this.reach
         ? room
-        : Math.min(room, this.reach + (FOLLOW.out * dt) / FOLLOW.back);
+        : this.reach +
+          Math.min(
+            (room - this.reach) * (1 - Math.exp(-FOLLOW.outEase * dt)),
+            (FOLLOW.out * dt) / FOLLOW.back,
+          );
     const far = back * this.reach;
     at.set(ox + dx * far, y + dy * far, oz + dz * far);
     at.y = Math.max(at.y, lowest());

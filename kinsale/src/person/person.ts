@@ -161,6 +161,8 @@ export class Person {
   private readonly pose = still();
   private readonly want = still();
   private height = 1;
+  /** The tallest that what they are driving, or last drove, has room for. */
+  private fits = Infinity;
   private yaw = 0;
   /** How far over they are for the turn they are in, radians. */
   private bank = 0;
@@ -579,8 +581,18 @@ export class Person {
       // Swung up on to it, or down, over the top of its back.
       const on = THREE.MathUtils.smoothstep(this.astride, 0, 1);
       const {position} = this.group;
-      const tall = size * this.height;
+      let tall = size * this.height;
       if (this.driving) {
+        const fits = mount?.kart?.fit.seat.fits;
+        if (fits !== undefined) {
+          this.fits = fits;
+        }
+        // Not with their head out through the roof. Looked out of there is no
+        // head to hit it, and their arms are the length that they were.
+        if (this.head.visible && tall > this.fits) {
+          tall = lerp(tall, this.fits, on);
+          this.group.scale.setScalar(tall);
+        }
         this.sitIn(mount, on, tall);
         return;
       }
