@@ -2641,6 +2641,15 @@ export class FlyCamera {
     ) {
       return Infinity;
     }
+    if (afloat(a) !== afloat(b)) {
+      // Out of the water on to something they come at it from low down: up a
+      // slip or a quay they can, and the side of a boat stops them.
+      const dry = afloat(a) ? b : a;
+      this.probe.set(dry.x, Math.min(a.y, b.y) + FLY.eyeHeight, dry.z);
+      if (!this.solids.free(this.probe, ERRAND.between)) {
+        return Infinity;
+      }
+    }
     const over = Math.max(a.y, b.y) + HOP.least;
     return lowWalls.crossed(a.x, a.z, b.x, b.z, over, this.found)
       ? HOP.toll
@@ -3257,9 +3266,10 @@ export class FlyCamera {
     this.velocity.set(0, 0, 0);
   }
 
-  /** Off to a place on the map. A horse or the kart cannot fly, so on either of
-   *  those they are put there with it, as they are for the names of places;
-   *  or if there is nowhere there for it to stand, they go without. */
+  /** Off to a place on the map. A horse cannot fly, so it finds its own way and
+   *  gallops there. The kart has nobody to drive it but them, and is put there
+   *  with them in it, as it is for the names of places; or if there is nowhere
+   *  there for it to stand, they go without. */
   flyOver(x: number, z: number): void {
     if (this.dressing || this.hold) {
       return;
@@ -3271,7 +3281,19 @@ export class FlyCamera {
       THREE.MathUtils.clamp(z, inner.z0, inner.z1),
     );
     at.y = this.surfaceAt(at.x, at.z);
-    if (this.riding || this.driven) {
+    if (this.riding) {
+      this.runTo(at);
+      if (!this.errand) {
+        // Nowhere to stand just there: somewhere near it, then.
+        const {x: px, z: pz} = this.position;
+        const near = this.footNear([px, 0, pz], [at.x, at.y, at.z], true);
+        if (near) {
+          this.runTo(at.set(near.x, near.y, near.z));
+        }
+      }
+      return;
+    }
+    if (this.driven) {
       const {x: px, z: pz} = this.position;
       const to = [at.x, at.y, at.z] as const;
       const spot = this.footNear([px, 0, pz], to, true);

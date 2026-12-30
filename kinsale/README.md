@@ -400,7 +400,8 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   that has room and a view (`LUCKY`, `FlyCamera.lucky()`), on whatever they ride.
 - **The map in the corner** (`MINI_MAP`, `ui/miniMap.ts`) is drawn from the map
   file the first time it is opened, and never again: only the dot is.
-  Tapped twice it flies them there; a horse or the kart is put there with them.
+  Tapped twice it flies them there; on a horse it gallops
+  there by `runTo`, and the kart is put there with them.
 - **Boats are solid**, and can be stood on: `solidify` in `world/boats.ts`.
 - **Hair that hangs is kept out of their back** by `person/hang.ts`, which goes
   by the rings of the torso in `person/body.ts`: change one, change the other.
