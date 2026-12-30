@@ -118,6 +118,7 @@ export class Track {
   private putBales(from: number, to: number): void {
     const {row, apart, gap, past, slope, flat, moves, leaves} = RACING.bales;
     const {step, room, edge, baled, bales} = this;
+    const {short = 0} = this.plan;
     const long = this.wrap(to - from) * step;
     const reach = Math.ceil((slope + flat) / step);
     /** The least room there is on a side all the way by one, and before it. */
@@ -129,7 +130,7 @@ export class Track {
       return much;
     };
     const clear = (k: number, side: 0 | 1): boolean => {
-      if (least(k, side === 0 ? 1 : 0) < leaves) {
+      if (least(k, side === 0 ? 1 : 0) < leaves - short) {
         return false;
       }
       for (let m = -reach - 1; m <= reach + 1; m++) {

@@ -185,7 +185,7 @@ export class Rival implements Racer {
     // Round any bales as well, from a good way before them.
     const {bales} = RACING;
     const [wideLeft, wideRight] = track.through(i, bales.sees);
-    const weaving = Math.min(wideLeft, wideRight) < 0.5;
+    const weaving = Math.min(wideLeft, wideRight) < 1.5;
     const left = weaving ? wideLeft - 1.25 : Math.max(0, wideLeft - 1.25);
     const right = weaving ? wideRight - 1.25 : Math.max(0, wideRight - 1.25);
     const lean = THREE.MathUtils.clamp(coming * 32 + likes, -0.85, 0.85);

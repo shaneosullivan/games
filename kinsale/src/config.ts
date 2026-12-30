@@ -11785,16 +11785,52 @@ export const RACING = {
       // By the lay-by at the top of Saint John's Hill.
       tight: [{from: [92, 414], to: [64.5, 399.5], side: "right"}],
       bales: [
-        // Down the pier; and the R600 in from the crossroads over Ardbrack.
+        // Down the pier.
         [
           [36, 83],
           [262, 430],
         ],
+        // Up Compass Hill, round the top of it, and back along to the town.
+        [
+          [78, 437],
+          [197, 627],
+        ],
+        [
+          [184, 739],
+          [-451, 1042],
+        ],
+        [
+          [-534, 982],
+          [-177, 433],
+        ],
+        [
+          [-184, 366],
+          [-340, -281],
+        ],
+        [
+          [-299, -334],
+          [111, -613],
+        ],
+        // Either side of the hairpin, and the long way out over Ardbrack.
+        [
+          [99, -783],
+          [-53, -819],
+        ],
+        [
+          [-74, -859],
+          [132, -931],
+        ],
+        [
+          [409, -939],
+          [1209, -591],
+        ],
+        // The R600 in from the crossroads there.
         [
           [1118, -486],
           [285, -26],
         ],
       ],
+      short: 0.8,
     },
     {
       // From the ranch house on the Cork road up to Farranamoy, over to the
@@ -11861,6 +11897,9 @@ export const RACING = {
     bales?: ReadonlyArray<
       readonly [readonly [number, number], readonly [number, number]]
     >;
+    /** On a narrow road one may stop this far short of the middle, metres, for
+     *  there to be room to go by; or there is none if it cannot reach it. */
+    short?: number;
     /** Where there are tyres right along the edge of the road, and on
      *  which side of it: from where to where. */
     tight?: ReadonlyArray<{
