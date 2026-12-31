@@ -2206,6 +2206,7 @@ export const HORSES = {
     },
     {
       name: "Storm",
+      stable: 4,
       coat: {body: 0xa7a5a3, mane: 0xdad7d0, legs: 0x55524f, dapples: true},
       scale: 1.03,
       ground: "arena",
@@ -2228,7 +2229,7 @@ export const HORSES = {
     },
     {
       name: "Tuff",
-      stable: 4,
+      stable: 5,
       coat: {
         body: 0x9a4a20,
         mane: 0xb26a34,
@@ -2242,7 +2243,7 @@ export const HORSES = {
     },
     {
       name: "Oreo",
-      stable: 5,
+      stable: 6,
       coat: {body: 0x3a1d12, mane: 0xe9e4d8, patches: true, blaze: 0.05},
       scale: 0.92,
       ground: "yard",
@@ -2261,7 +2262,7 @@ export const HORSES = {
     {
       // The Shetland, no higher than somebody's waist.
       name: "Tyrion",
-      stable: 6,
+      stable: 7,
       breed: "shetland",
       coat: {body: 0x5f3720, mane: 0x17120f, legs: 0x16110f, mealy: true},
       scale: 1,
@@ -2689,11 +2690,12 @@ export const STABLES = {
       roof: 0x5c655f,
     },
     {
-      left: [-464.2, 1920.8],
+      // A room longer than the real one, at this end, for Storm.
+      left: [-461.17, 1919.93],
       right: [-473.3, 1923.4],
       deep: 4.4,
       eave: 2.7,
-      rooms: 3,
+      rooms: 4,
       tall: 2.35,
       roof: 0x6d7272,
     },
@@ -13318,6 +13320,29 @@ export const BALLOON = {
   trip: {high: 60, speed: 62, down: 90, end: 22, slows: 0.45},
   /** Put down somewhere by one of the shortcuts, it is this far up. */
   arrives: 14,
+  /** Into one another. Each is a few balls, by how high up and how wide: the
+   *  widest of it, the narrow end, and the basket. How much of the speed they
+   *  met at they part with, and the least of that, metres a second; how much of
+   *  it throws them up, and the most; and how far they wobble, as a share of
+   *  their size, how fast, radians a second, and how soon that stops. */
+  bumps: {
+    balls: [
+      [14.2, 6.2],
+      [8.5, 3.9],
+      [0.7, 1.1],
+    ] as ReadonlyArray<readonly [number, number]>,
+    bounce: 0.75,
+    least: 2.5,
+    lifts: 0.3,
+    mostUp: 4,
+    wobble: {most: 0.09, fast: 8, stops: 1.8},
+    /** One with nobody in it floats about for so long, seconds, and then goes
+     *  back to its own place, so fast and so high up. */
+    floats: 3.5,
+    home: {speed: 5, high: 2.5},
+    /** Nearer than this it lets itself down, metres. */
+    there: 0.5,
+  },
   /** How near is near enough to get in. */
   reach: 2.7,
   seenFrom: 3200,

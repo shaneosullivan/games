@@ -523,12 +523,14 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
 - **Four hot air balloons stand in a field to the north-west** (`BALLOON`,
   `balloon/`): walk up to one to get in. The stick is the wind, up is the burner
   and down lets it sink. It goes up over roofs by itself (`lowest()`), so nobody
-  can hit anything. **Look out** is through their own eyes (`lookOver()`),
-  leaning over the side to look down. A tap on the map takes it there, the settings and the
-  shortcuts leave them in it, and one that was left comes down and is back in
-  the field once it is out of sight. On the ground it crumples and lies in folds
-  (`balloon/cloth.ts`), and up fills it again; the strings are tied to its edge
-  every frame. A new one is a picture in `looks.ts`.
+  can hit anything but the other balloons, which bounce (`BALLOON.bumps`,
+  `Balloons.meet()`) and float back to their places. **Look out** is through
+  their own eyes (`lookOver()`), leaning over the side to look down. A tap on
+  the map takes it there, the settings and the shortcuts leave them in it, and
+  one that was left comes down and is back in the field once it is out of sight.
+  On the ground it crumples and lies in folds (`balloon/cloth.ts`), and up fills
+  it again; the strings are tied to its edge every frame.
+  A new one is a picture in `looks.ts`.
 - **A sign that can be tapped glows round its edge** for whoever is near
   (`BECKONS`, `world/plaques.ts`). The shortcut to the 9/11 Garden stands them in
   front of the one on its gate (`stand` in `PLACES`), with the camera in close.
@@ -735,11 +737,10 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   of `lowWalls`, or people indoors would jump at them. A door is pushed by whoever
   walks at it and swings on a spring: `SwingDoors` in `world/stables.ts`.
 
-- **Seven of them have a stable of their own**, with the name on the door
+- **Each has a stable of its own**, with the name on the door
   (`stable` in `HORSES.herd`). They go in for hay and a rest and come out again
   (`HORSES.stabled`): the way to the door is found as the way home is, and from
-  there it is straight in. There is no room for
-  Storm, the grey, who stays out.
+  there it is straight in.
 
 ## The dogs at Robin Rise
 

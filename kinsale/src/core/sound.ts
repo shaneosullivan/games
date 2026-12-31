@@ -449,6 +449,27 @@ export class Sound {
     );
   }
 
+  /** Two balloons meeting: big, soft and full of air. */
+  boing(hard: number): void {
+    if (!this.ready || hard <= 0) {
+      return;
+    }
+    const much = Math.min(1, hard / 12);
+    const {gain} = this.hiss(260, 0.7, false);
+    this.fade(gain.gain, 0.12 + 0.3 * much, 0.02, 0.35);
+    this.note(
+      "sine",
+      [
+        [0, 88],
+        [0.09, 175],
+        [0.24, 112],
+        [0.45, 78],
+      ],
+      0.22 + 0.4 * much,
+      0.5,
+    );
+  }
+
   /** One hoof coming down. */
   hoof(on: "stones" | "grass" | "sand" | "water" | "rock", hard: number): void {
     if (!this.ready) {

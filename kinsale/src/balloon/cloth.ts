@@ -181,11 +181,12 @@ export class Cloth {
     this.bed.choose(lie);
   }
 
-  /** `down` is how much of the air has gone out of it, and the others are how
-   *  it leans, radians. */
-  update(down: number, leanX: number, leanZ: number): void {
+  /** `down` is how much of the air has gone out of it, the next two are how it
+   *  leans, radians, and `wobble` is how far in at the sides it is. */
+  update(down: number, leanX: number, leanZ: number, wobble = 0): void {
     const held = 1 - smoothstep(down, 0, 0.4);
     this.over.rotation.set(leanX * held, 0, leanZ * held);
+    this.over.scale.set(1 - wobble, 1 + wobble * 0.6, 1 - wobble);
     this.over.updateMatrix();
     if (down !== this.down) {
       this.down = down;

@@ -259,6 +259,13 @@ export class Balloon {
   private flown = false;
   private landed = 0;
   private readonly spare = new THREE.Vector3();
+  /** Seconds it has yet to float about for, after a bump; and whether it has
+   *  then to go back to its own place in the field. */
+  private knocked = 0;
+  private returning = false;
+  /** How hard it was hit, for how it wobbles, and how long ago. */
+  private hit = 0;
+  private since = 0;
   private readonly model: BalloonModel;
   private readonly shade = new Shade();
   private readonly lean = new THREE.Vector2();
@@ -282,8 +289,40 @@ export class Balloon {
   goHome(): void {
     const [x, z] = this.spec.at;
     this.put(x, this.lowest(x, z), z);
-    this.astray = this.flown = false;
-    this.unseen = 0;
+    this.astray = this.returning = this.flown = false;
+    this.unseen = this.knocked = 0;
+  }
+
+  /** Another one has gone into it: which way that sends it, metres a second,
+   *  and how hard it was. */
+  knock(push: THREE.Vector3, hard: number, held: boolean): void {
+    const {lifts, mostUp, floats} = BALLOON.bumps;
+    this.velocity.add(push);
+    this.hit = Math.min(1, hard / 12);
+    this.since = 0;
+    if (!held) {
+      // Up off the grass, or it would only be dragged along it.
+      this.velocity.y = Math.max(
+        this.velocity.y,
+        Math.min(mostUp, 1 + hard * lifts),
+      );
+      this.knocked = floats;
+      this.returning = !this.astray;
+    }
+  }
+
+  /** Out of the way of another, but not into the ground. */
+  shove(x: number, y: number, z: number): void {
+    const {at} = this;
+    const {bounds} = this.sky;
+    const nx = clamp(at.x + x, bounds.x0 + 8, bounds.x1 - 8);
+    const nz = clamp(at.z + z, bounds.z0 + 8, bounds.z1 - 8);
+    // Nor through a wall.
+    if (this.lowest(nx, nz) < at.y + 0.6) {
+      at.x = nx;
+      at.z = nz;
+    }
+    at.y = Math.max(at.y + y, this.lowest(at.x, at.z));
   }
 
   put(x: number, y: number, z: number): void {
@@ -306,7 +345,8 @@ export class Balloon {
   /** Down it goes once it is on the ground, and up again before it leaves. */
   private fill(rises: boolean, dt: number): void {
     const {after, falls, fills} = BALLOON.crumple;
-    this.flown ||= this.above > 2;
+    // One that was only bumped goes back to its place, and stands ready there.
+    this.flown ||= this.above > 2 && !this.returning;
     const {at} = this;
     const lands =
       this.flown &&
@@ -354,13 +394,35 @@ export class Balloon {
     const {speed, rise, drift, bank, leans, cruise, trip} = BALLOON;
     const low = this.lowest(at.x, at.z);
     const above = (this.above = at.y - low);
-    if (!held) {
+    /** The fastest it goes by itself, back to where it was. */
+    let back = 0;
+    if (held) {
+      this.knocked = 0;
+      this.returning = false;
+    } else {
       this.goal = null;
       lift = above > 0.02 ? -0.5 : 0;
-    } else if (goal && (Math.hypot(x, z) > 0.2 || lift !== 0)) {
+      this.knocked = Math.max(0, this.knocked - dt);
+      if (this.knocked > 0) {
+        lift = 0.05;
+      } else if (this.returning) {
+        const {home, there} = BALLOON.bumps;
+        const [dx, dz] = [this.spec.at[0] - at.x, this.spec.at[1] - at.z];
+        const far = Math.hypot(dx, dz);
+        if (far > there) {
+          back = Math.min(home.speed, 0.3 + far * 0.5);
+          x = dx / far;
+          z = dz / far;
+          lift = clamp((home.high - above) / 3, -0.5, 1);
+        } else if (above < 0.05) {
+          this.returning = false;
+        }
+      }
+    }
+    if (held && goal && (Math.hypot(x, z) > 0.2 || lift !== 0)) {
       this.goal = null;
     }
-    let most = Math.min(speed.most, speed.least + above * speed.each);
+    let most = back || Math.min(speed.most, speed.least + above * speed.each);
     let over: number = cruise;
     if (this.goal) {
       // Up first, across, and then down again to have a look.
@@ -375,7 +437,7 @@ export class Balloon {
       if (far < 3) {
         this.goal = null;
       }
-    } else if (Math.hypot(x, z) > 0.2 && above < cruise && lift >= 0) {
+    } else if (held && Math.hypot(x, z) > 0.2 && above < cruise && lift >= 0) {
       // Dragged along the ground it would tip them all out.
       lift = Math.max(lift, 0.6);
     }
@@ -444,6 +506,7 @@ export class Balloon {
 
   private burn(held: boolean, lift: number, dt: number): void {
     this.time += dt;
+    this.since += dt;
     let to = held && lift > 0 ? 1 : 0;
     if (!held && !this.astray) {
       this.puff -= dt;
@@ -459,11 +522,19 @@ export class Balloon {
     const {at, lean, time, burning, model} = this;
     const {group, cloth, envelope, flame} = model;
     group.position.copy(at);
+    // In at the sides and up, and out again, like a jelly.
+    const {most, fast, stops} = BALLOON.bumps.wobble;
+    const wobble =
+      this.hit *
+      most *
+      Math.exp(-stops * this.since) *
+      Math.cos(fast * this.since);
     // The top is always a little behind, and it is never quite still.
     cloth.update(
       this.crumpled,
       -lean.y + Math.sin(time * 0.7) * 0.008,
       lean.x + Math.sin(time * 0.53 + 2) * 0.01,
+      wobble,
     );
     envelope.emissiveIntensity = lerp(...BALLOON.glow, burning);
     flame.visible = burning > 0.03;
