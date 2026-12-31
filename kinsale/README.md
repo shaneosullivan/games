@@ -523,7 +523,8 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
 - **Four hot air balloons stand in a field to the north-west** (`BALLOON`,
   `balloon/`): walk up to one to get in. The stick is the wind, up is the burner
   and down lets it sink. It goes up over roofs by itself (`lowest()`), so nobody
-  can hit anything. A tap on the map takes it there, the settings and the
+  can hit anything but the other balloons, which bounce (`BALLOON.bumps`,
+  `Balloons.meet()`) and float back to their places. A tap on the map takes it there, the settings and the
   shortcuts leave them in it, and one that was left comes down and is back in
   the field once it is out of sight. A new one is a picture in `looks.ts`.
 - **A sign that can be tapped glows round its edge** for whoever is near

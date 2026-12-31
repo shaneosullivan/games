@@ -13299,6 +13299,29 @@ export const BALLOON = {
   trip: {high: 60, speed: 62, down: 90, end: 22, slows: 0.45},
   /** Put down somewhere by one of the shortcuts, it is this far up. */
   arrives: 14,
+  /** Into one another. Each is a few balls, by how high up and how wide: the
+   *  widest of it, the narrow end, and the basket. How much of the speed they
+   *  met at they part with, and the least of that, metres a second; how much of
+   *  it throws them up, and the most; and how far they wobble, as a share of
+   *  their size, how fast, radians a second, and how soon that stops. */
+  bumps: {
+    balls: [
+      [14.2, 6.2],
+      [8.5, 3.9],
+      [0.7, 1.1],
+    ] as ReadonlyArray<readonly [number, number]>,
+    bounce: 0.75,
+    least: 2.5,
+    lifts: 0.3,
+    mostUp: 4,
+    wobble: {most: 0.09, fast: 8, stops: 1.8},
+    /** One with nobody in it floats about for so long, seconds, and then goes
+     *  back to its own place, so fast and so high up. */
+    floats: 3.5,
+    home: {speed: 5, high: 2.5},
+    /** Nearer than this it lets itself down, metres. */
+    there: 0.5,
+  },
   /** How near is near enough to get in. */
   reach: 2.7,
   seenFrom: 3200,

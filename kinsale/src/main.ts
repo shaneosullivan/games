@@ -868,6 +868,10 @@ async function build(
     (x, z) => Math.max(0, landAt(x, z)),
   );
   scene.add(balloons.group);
+  balloons.onBump = (hard, at) => {
+    const far = at.distanceTo(flyer.doing.feet);
+    sound.boing(hard * (1 - far / BALLOON.heard));
+  };
   const riding = buildRiding(app, () => {
     if (flyer.floats) {
       flyer.dismount();

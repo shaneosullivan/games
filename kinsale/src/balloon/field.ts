@@ -6,7 +6,8 @@ import type {Sky} from "./balloon";
 
 // The balloons in the field to the north-west, to pick one from. One that is
 // left somewhere comes down by itself, and is back in the field once nobody is
-// looking.
+// looking. Flown into one another they bounce, and those with nobody in them
+// float back to their places.
 
 export class Balloons {
   readonly group = new THREE.Group();
@@ -18,6 +19,12 @@ export class Balloons {
   private readonly view = new THREE.Frustum();
   private readonly seen = new THREE.Matrix4();
   private readonly ball = new THREE.Sphere();
+
+  /** Told when two of them meet, how fast they did, and where. */
+  onBump: (hard: number, at: THREE.Vector3) => void = () => {};
+  private readonly way = new THREE.Vector3();
+  private readonly apart = new THREE.Vector3();
+  private readonly push = new THREE.Vector3();
 
   constructor(sky: Sky, land: Sky["top"]) {
     this.all = BALLOON.all.map(spec => new Balloon(spec, sky, land));
@@ -73,6 +80,55 @@ export class Balloons {
           one.goHome();
         }
       }
+    }
+    if (dt > 0) {
+      this.all.forEach((one, n) => {
+        for (const other of this.all.slice(n + 1)) {
+          this.meet(one, other, fly.floats);
+        }
+      });
+    }
+  }
+
+  /** Puts two of them that are into each other apart, and sends them off. */
+  private meet(a: Balloon, b: Balloon, held: Balloon | null): void {
+    const {balls, bounce, least} = BALLOON.bumps;
+    const {way, apart, push} = this;
+    const reach = balls[0][1] * 2;
+    if (Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z) > reach) {
+      return;
+    }
+    let deep = 0;
+    for (const [ya, ra] of balls) {
+      for (const [yb, rb] of balls) {
+        apart.subVectors(b.at, a.at).y += yb - ya;
+        const far = apart.length();
+        if (ra + rb - far > deep) {
+          deep = ra + rb - far;
+          if (far < 0.1) {
+            // One was put right on top of the other: any way out will do.
+            apart.set(1, 0, 0);
+          }
+          way.copy(apart).normalize();
+        }
+      }
+    }
+    if (deep === 0) {
+      return;
+    }
+    const by = Math.min(deep, 0.6) / 2;
+    a.shove(-way.x * by, -way.y * by, -way.z * by);
+    b.shove(way.x * by, way.y * by, way.z * by);
+    const meeting = a.velocity.dot(way) - b.velocity.dot(way);
+    if (meeting <= 0.05) {
+      return;
+    }
+    const parts = Math.max(least, meeting * bounce);
+    push.copy(way).multiplyScalar((meeting + parts) / 2);
+    b.knock(push, meeting, b === held);
+    a.knock(push.negate(), meeting, a === held);
+    if (meeting > 0.8) {
+      this.onBump(meeting, a.at);
     }
   }
 }
