@@ -38,6 +38,7 @@ import {
   RALLY,
   REFLECTED,
   STABLES,
+  TOURS,
   TRIM,
   UNREFLECTED,
   SAMS,
@@ -57,6 +58,7 @@ import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {keepGravity, keptGravity} from "./core/gravity";
 import {type Whereabouts, linkTo, placeIn} from "./core/placeLink";
+import {tourIn} from "./core/tours";
 import {
   keepSpeeds,
   keepSpeedsShown,
@@ -90,13 +92,14 @@ import {Picture} from "./render/picture";
 import {Sharpness} from "./render/sharpness";
 import {Sun} from "./render/sun";
 import {daylight} from "./render/daylight";
-import {sunAt} from "./render/solar";
+import {type Bearing, type Moment, sunAt} from "./render/solar";
 import {keepMoment, keptMoment} from "./core/clock";
 import {Blinds, Unseen} from "./render/unseen";
 import {surfaces} from "./render/surfaces";
 import {buildDressing} from "./ui/dressing";
 import {buildPlaque} from "./ui/plaque";
 import {buildThanks} from "./ui/thanks";
+import {Tours} from "./ui/tours";
 import {Experience, HUD, buildHud} from "./ui/hud";
 import {Previews} from "./ui/previews";
 import {MiniMap} from "./ui/miniMap";
@@ -120,6 +123,7 @@ import {buildSpeed} from "./ui/speed";
 import {buildMeeting} from "./ui/meeting";
 import {buildOutfits} from "./ui/outfits";
 import {Portraits} from "./ui/portraits";
+import {drawAfresh} from "./ui/afresh";
 import {sayTrouble} from "./ui/trouble";
 import {buildBuildings} from "./world/buildings";
 import {buildEasternRoad} from "./world/easternRoad";
@@ -384,11 +388,13 @@ async function build(
   /** Off to the go-kart or a horse. There is neither yet. */
   let goTry: (what: Experience) => void = () => {};
   let goAnywhere: () => void = () => {};
+  let makeTour: () => void = () => {};
   const hud = buildHud(
     app,
     place => fly?.visit(place.from, place.at, place.stand),
     what => goTry(what),
     () => goAnywhere(),
+    () => makeTour(),
     () => (fly ? linkTo(fly.whereabouts) : location.href),
     lift => {
       if (fly) {
@@ -421,7 +427,7 @@ async function build(
   const sun = new Sun(scene, quality.shadow, quality.slack);
   const sky = buildSky(camera);
   scene.add(sky);
-  const moment = keptMoment();
+  let moment = keptMoment();
   let shade: THREE.WebGLRenderTarget | null = null;
   /** The light from the sky, now that it is another colour. */
   const relight = (): void => {
@@ -958,6 +964,59 @@ async function build(
   const pedalling = buildPedalling(app, hud, much => {
     garage.now.push = much;
   });
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  /** Where the sun is, and on its way to where: it goes across the sky to the
+   *  time that a tour has set, and does not jump. */
+  let shown = sunAt(moment);
+  let sweep: {from: Bearing; to: Bearing; t: number; drawn: number} | null =
+    null;
+  const turnTo = (when: Moment): void => {
+    const to = sunAt(when);
+    const now = sweep?.to ?? shown;
+    if (
+      Math.abs(to.azimuth - now.azimuth) < 0.01 &&
+      Math.abs(to.elevation - now.elevation) < 0.01
+    ) {
+      return;
+    }
+    sweep = {from: {...shown}, to, t: 0, drawn: 0};
+  };
+  const turnSun = (dt: number): void => {
+    if (!sweep) {
+      return;
+    }
+    const {seconds, times} = TOURS.sweep;
+    const {from, to} = sweep;
+    sweep.t = Math.min(1, sweep.t + dt / seconds);
+    // Every shadow in the town is drawn over for it, so not for each picture.
+    if (sweep.t < 1 && (sweep.t - sweep.drawn) * seconds < 1 / times) {
+      return;
+    }
+    sweep.drawn = sweep.t;
+    const k = THREE.MathUtils.smoothstep(sweep.t, 0, 1);
+    const round = ((to.azimuth - from.azimuth + 540) % 360) - 180;
+    shown = {
+      azimuth: from.azimuth + round * k,
+      elevation: from.elevation + (to.elevation - from.elevation) * k,
+    };
+    sun.shineFrom(daylight(shown));
+    if (sweep.t >= 1) {
+      sweep = null;
+      relight();
+    }
+  };
+  const tours = new Tours(
+    app,
+    flyer,
+    at => solids.free(at, 0.5),
+    under,
+    () => sound.clap(0.2),
+    when => turnTo({...moment, ...when}),
+    () => moment,
+  );
+  scene.add(tours.scrolls.group);
+  tours.scrolls.group.traverse(o => o.layers.set(UNREFLECTED));
+  makeTour = () => tours.create();
   /** What they have on to ride in, and whether there is still time to pick
    *  something else, which is until they set off. */
   let kit: Kit = "helmet";
@@ -1240,15 +1299,16 @@ async function build(
     contests.offer(picking && !flyer.dressing, rideOf(now));
     contests.cockpit(
       flyer.driven &&
-        now.car &&
-        still &&
+        // At any time on a bicycle, which has nothing else up there.
+        (now.bike || (now.car && still)) &&
         !flyer.dressing &&
         karting.stage !== "home"
         ? flyer.cockpit
         : flyer.floats && !flyer.dressing
           ? flyer.cockpit
           : null,
-      flyer.floats !== null,
+      flyer.floats ? "balloon" : rideOf(now),
+      flyer.floats !== null || (now.bike !== null && !picking),
     );
     // The things to do and the places to go are laid out right over it.
     const free =
@@ -1456,7 +1516,6 @@ async function build(
   readout.show(keptDev());
   buildThanks(app, hud);
   flyer.onRead = buildPlaque(app);
-  let settling: ReturnType<typeof setTimeout> | undefined;
   buildDressing(
     app,
     keptLook(),
@@ -1471,8 +1530,11 @@ async function build(
         setSpeeds();
       },
       time: when => {
+        moment = when;
         keepMoment(when);
-        sun.shineFrom(daylight(sunAt(when)));
+        sweep = null;
+        shown = sunAt(when);
+        sun.shineFrom(daylight(shown));
         // What takes longest is only done once the finger has stopped.
         clearTimeout(settling);
         settling = setTimeout(relight, 90);
@@ -1571,6 +1633,7 @@ async function build(
       resize();
     }
   };
+  drawAfresh(app);
   refit();
   new ResizeObserver(refit).observe(app);
   window.addEventListener("pageshow", refit);
@@ -1590,6 +1653,19 @@ async function build(
     board.tick();
     spray.update(doing, position, dt);
     beacon.update(flyer.goal(), dt);
+    turnSun(dt);
+    tours.update(
+      camera,
+      !flyer.dressing &&
+        !picking &&
+        !choosing &&
+        !karting.on &&
+        !meeting.on &&
+        race.news.stage !== "marks" &&
+        race.news.stage !== "set" &&
+        race.news.stage !== "run",
+      dt,
+    );
     miniMap.update(position, dt);
     sound.skim(Math.max(doing.skim, doing.surge));
     if (burst.update(position, doing, dt)) {
@@ -1747,6 +1823,9 @@ async function build(
       dt,
       flyer.driven ? garage.now.mount : flyer.riding ? herd.mount : null,
     );
+    if (flyer.driven && flyer.cockpit && garage.now.bike && !flyer.dressing) {
+      person.eyes(camera.position);
+    }
     hud.classList.toggle("driving", flyer.driven !== null);
     hud.classList.toggle(HUD.primed, flyer.primed);
     const {car, body, squeal, spec, heard} = garage.now;
@@ -1798,7 +1877,9 @@ async function build(
         Math.max(0, heightAt(map.ground, camera.position.x, camera.position.z)),
     );
     camera.near = inside
-      ? RALLY.cockpit.near
+      ? garage.now.bike
+        ? BIKES.eyes.near
+        : RALLY.cockpit.near
       : flyer.floats && flyer.cockpit && !flyer.dressing
         ? BALLOON.eyes.near
         : VIEW.near + above * VIEW.nearPerMetre;
@@ -1824,12 +1905,14 @@ async function build(
     greenery.update(camera.position);
     grass.update(camera.position, above);
     renderer.info.reset();
+    person.inFront(true);
     figure.draw(
       renderer,
       flyer.doing.size,
       under,
       !herd.under && garage.now.bike ? BIKES.shadow.ridden : undefined,
     );
+    person.inFront(!inside);
     // The ripples hide what is missing from it.
     thinOut(camera.position, quality.crumbs * detail * REFLECTED);
     water.reflect(renderer, scene, camera);
@@ -1866,6 +1949,15 @@ async function build(
   await arrival.step(DONE.drawn);
   // Or straight to where a link says: see core/placeLink.ts.
   const sentTo = placeIn(location.hash);
+  // Or on a tour, which is fetched while the last of this is done.
+  const tourCode = tourIn(location.hash);
+  let landed: () => void = () => {};
+  const onLanding = new Promise<void>(done => (landed = done));
+  if (tourCode) {
+    void tours.open(tourCode, onLanding);
+  } else {
+    tours.resume();
+  }
   const goBack = (to: Whereabouts): void => {
     if (to.unseen !== null) {
       const own = themselves ?? person.wears;
@@ -1880,6 +1972,11 @@ async function build(
     goBack(sentTo);
   }
   window.addEventListener("hashchange", () => {
+    const code = tourIn(location.hash);
+    if (code) {
+      void tours.open(code, Promise.resolve());
+      return;
+    }
     const next = placeIn(location.hash);
     if (next && !flyer.hold && !flyer.dressing) {
       goBack(next);
@@ -1913,6 +2010,10 @@ async function build(
   requestAnimationFrame(frame);
   void peephole.prepare(() => picture.prepare(scene, camera));
   requestAnimationFrame(() => requestAnimationFrame(() => arrival.leave()));
+  setTimeout(
+    landed,
+    sentTo || arrival.still ? 0 : ARRIVAL.swoop.seconds * 1000,
+  );
   // Not at once: the last of it is only drawn as the camera comes in.
   setTimeout(() => {
     steady = true;
@@ -1946,6 +2047,7 @@ async function build(
         jaeger: cats[1].cat,
         dogs,
         meeting,
+        tours,
         roger,
         kart,
         garage,

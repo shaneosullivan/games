@@ -30,6 +30,10 @@ const lastSunday = (year: number, month: number): number => {
 
 /** Minutes the clocks are ahead of Greenwich then. */
 function ahead({year, month, day, minutes}: Moment): number {
+  // Nobody had thought of changing them before that.
+  if (year < 1916) {
+    return 0;
+  }
   const at = Date.UTC(year, month - 1, day, 0, minutes);
   // An hour on in the spring, which they then are when it is time to go back.
   return at >= lastSunday(year, 3) && at < lastSunday(year, 10) + 3_600_000

@@ -31,6 +31,10 @@ export function noBubble(): void {
       if (!e.cancelable || !(e.target instanceof Element)) {
         return;
       }
+      // In a box for typing in, that glass is what it is for.
+      if (e.target.closest('textarea, select, input:not([type="range"])')) {
+        return;
+      }
       const button = e.target.closest<HTMLElement>("button, a");
       // A list that scrolls has to be let, so there it is only the second of
       // two quick ones; as it is for anything that has not said it is still.
