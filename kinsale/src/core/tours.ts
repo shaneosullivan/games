@@ -61,6 +61,7 @@ export interface Tour {
 const API = "/api/kinsale/tours";
 const KEPT = "kinsale.tour";
 const MADE = "kinsale.tours.made";
+const AUTHOR = "kinsale.tours.author";
 const HASH = /^#tour-([a-z0-9]{6})$/i;
 
 /** The code in an address, or null if it is not to a tour. */
@@ -161,6 +162,36 @@ export function keepTour(tour: Tour | null): void {
     // Not allowed to keep anything. It lasts until the page is closed.
   }
 }
+
+/** What they put for their own name the last time, which stays on the tablet:
+ *  so that it only has to be written once. */
+export function keptAuthor(): string {
+  try {
+    return (localStorage.getItem(AUTHOR) ?? "").slice(0, TOURS.author);
+  } catch {
+    return "";
+  }
+}
+
+export function keepAuthor(author: string): void {
+  try {
+    // Rubbed out, it is not to come back.
+    if (author.trim()) {
+      localStorage.setItem(AUTHOR, author.trim());
+    } else {
+      localStorage.removeItem(AUTHOR);
+    }
+  } catch {
+    // Not allowed to keep anything. They can write it again.
+  }
+}
+
+/** A tour with nowhere in it yet. */
+export const newTour = (): Tour => ({
+  name: "",
+  author: keptAuthor(),
+  places: [],
+});
 
 /** One that was made here: its code, and enough to know it by. */
 export interface MadeTour {
