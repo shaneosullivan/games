@@ -479,6 +479,8 @@ export const PEEPHOLE = {
    *  their feet: on foot, on a horse, and in the go-kart. */
   foot: {wide: 1.35, up: 0.95},
   horse: {wide: 2, up: 1.2},
+  /** So much of that width along a wall, or it would be cut from under it. */
+  wall: 0.5,
   kart: {wide: 1.7, up: 0.6},
   /** Nothing this near them is cut, metres, or a wall they lean on would be;
    *  nor any of what is under this height over their feet. */
@@ -3019,6 +3021,21 @@ export const WINGS = {
     room: 0.45,
     /** Its feet are drawn this much nearer than the wall is felt. */
     closer: 0.2,
+  },
+  /** ▲ held this long, seconds, turns its nose to the sky and it goes straight
+   *  up, and nowhere along, this many times as fast as it was climbing. */
+  soar: {
+    held: 2,
+    faster: 1.5,
+    /** Seconds to turn up, more or less, and to level out again; how far up
+     *  its nose goes, radians, a little short of standing on its tail; and how
+     *  much quicker it beats its wings. */
+    turns: 0.35,
+    tips: 1.35,
+    beats: 1.25,
+    /** How far up the camera looks, radians, and how much wider, degrees. */
+    pitch: 0.3,
+    wider: 8,
   },
   /** Got down from away from home it flies back by itself: how fast, metres a
    *  second, how high over the ground, and how steeply it comes down to it. */

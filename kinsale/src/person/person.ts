@@ -55,6 +55,8 @@ export interface Doing {
   /** Running along a wall, it has gone over on to its side: 1 with the wall on
    *  its right, -1 on its left. */
   wall: number;
+  /** And of going straight up: see WINGS.soar. */
+  soar: number;
   /** Seconds since they came down out of one on to their feet, or less than
    *  nothing if they are just about to. */
   landed: number;
@@ -1231,6 +1233,14 @@ export class Person {
       w.armLx = w.armRx = lerp(w.armLx, -1.25, up);
       w.elbowL = w.elbowR = lerp(w.elbowL, -0.35, up);
     }
+    // Straight up into the sky they go over backwards with it, off its neck,
+    // and hang on to its mane.
+    const sky = THREE.MathUtils.smoothstep(-tip, 0.9, 1.25);
+    w.lean = lerp(w.lean, -0.8, sky);
+    w.spine = lerp(w.spine, 0.1, sky);
+    w.headX = lerp(w.headX, 0.05, sky);
+    w.armLx = w.armRx = lerp(w.armLx, -1.25, sky);
+    w.elbowL = w.elbowR = lerp(w.elbowL, -0.35, sky);
   }
 
   /** Flat out, as sprinters go: bent forward from the ankles, the knees driven

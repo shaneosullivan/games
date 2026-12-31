@@ -319,10 +319,9 @@ export class Wings {
     });
   }
 
-  pose(
-    {fly = 0, ridden = 0, stoop = 0, folds = 0, climb, speed}: Going,
-    dt: number,
-  ): void {
+  pose(going: Going, dt: number): void {
+    const {climb, speed} = going;
+    const {fly = 0, ridden = 0, stoop = 0, soar = 0, folds = 0} = going;
     this.time += dt;
     const ease = (now: number, to: number, rate: number): number =>
       now + (to - now) * (1 - Math.exp(-rate * dt));
@@ -343,7 +342,9 @@ export class Wings {
       smoothstep(speed, 16, 26) * rests * (1 - smoothstep(climb, 0.5, 3)),
     );
     this.hard = ease(this.hard, airs * lerp(1, 0.1, glides) * (1 - stoop), 5);
-    const quick = lerp(beats.slow, beats.fast, smoothstep(climb, 0, 9));
+    const quick =
+      lerp(beats.slow, beats.fast, smoothstep(climb, 0, 9)) *
+      lerp(1, WINGS.soar.beats, soar);
     this.beat += quick * Math.PI * 2 * dt;
     const big = beats.big * this.hard;
     // Down hard, and up again a little slower.

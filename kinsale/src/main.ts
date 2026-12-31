@@ -1972,12 +1972,21 @@ async function build(
       : flyer.riding
         ? PEEPHOLE.horse
         : PEEPHOLE.foot;
+    // Along a wall, over their feet is out from it and not up.
+    const {wall, yaw} = doing;
+    const out = -wall * hole.up * doing.size;
+    watched.copy(doing.feet);
+    watched.x += Math.cos(yaw) * out;
+    watched.y += hole.up * doing.size * (1 - Math.abs(wall));
+    watched.z -= Math.sin(yaw) * out;
+    const wide =
+      hole.wide * doing.size * (1 - Math.abs(wall) * (1 - PEEPHOLE.wall));
     peephole.update(
       camera.position,
-      watched.copy(doing.feet).setY(doing.feet.y + hole.up * doing.size),
+      watched,
       // Up to their chest in grain, it is the top of that they are stood on.
       doing.feet.y + flyer.sunk,
-      flyer.tooClose || flyer.bare || inside ? 0 : hole.wide * doing.size,
+      flyer.tooClose || flyer.bare || inside ? 0 : wide,
     );
     picture.draw(scene, camera);
     peephole.close();
