@@ -471,10 +471,13 @@ export class Herd {
     going.climb += (velocity.y - going.climb) * (1 - Math.exp(-14 * dt));
     const ease = (now: number, to: number, rate: number): number =>
       now + (to - now) * (1 - Math.exp(-rate * dt));
-    going.air = ease(going.air, fly.airborne ? 1 : 0, 13);
+    // Along a wall it gallops, as it does along the ground.
+    const walled = Math.abs(doing.wall) > 0.3;
+    going.wall = doing.wall;
+    going.air = ease(going.air, fly.airborne && !walled ? 1 : 0, 13);
     going.swim = ease(going.swim, doing.way === "swim" ? 1 : 0, 5);
     going.ridden = ease(going.ridden ?? 0, 1, 4);
-    going.fly = ease(going.fly ?? 0, fly.winging ? 1 : 0, 6);
+    going.fly = ease(going.fly ?? 0, fly.winging && !walled ? 1 : 0, 6);
     going.stoop = doing.stoop;
     going.folds = ease(going.folds ?? 0, fly.paces ? 1 : 0, 5);
     // Ridden into its own stable, it has its dinner with them still up.
@@ -496,7 +499,11 @@ export class Herd {
     // Into the corner, as far as it is fast and the corner is tight.
     const pull = dt > 0 ? (fast * turned) / dt / 9.8 : 0;
     const lean = THREE.MathUtils.clamp(Math.atan(pull) * leans, -over, over);
-    going.lean = ease(going.lean, doing.way === "swim" ? 0 : lean, tilts);
+    going.lean = ease(
+      going.lean,
+      doing.way === "swim" || walled ? 0 : lean,
+      tilts,
+    );
     // It looks where it is about to go.
     going.look = ease(going.look, THREE.MathUtils.clamp(turn, -0.7, 0.7), 7);
     at.copy(doing.feet);
@@ -512,7 +519,7 @@ export class Herd {
     const {mount} = this;
     mount.tip = one.horse.seat(mount.seat);
     mount.yaw = one.yaw;
-    mount.lean = going.lean;
+    mount.lean = going.lean + (doing.wall * Math.PI) / 2;
     mount.speed = going.speed;
   }
 
@@ -523,6 +530,7 @@ export class Herd {
     going.fly = (going.fly ?? 0) * less;
     going.stoop = (going.stoop ?? 0) * less;
     going.folds = (going.folds ?? 0) * less;
+    going.wall = (going.wall ?? 0) * less;
   }
 
   /** The one with wings goes home over the top of everything. False when it is
@@ -601,7 +609,9 @@ export class Herd {
       this.town.floor(at.x - x, at.z - z, y);
     // Half over the edge of a wall is not a slope.
     const slope =
-      Math.abs(rise) < 1.1 && going.swim < 0.5 ? Math.atan(rise / 1.2) : 0;
+      Math.abs(rise) < 1.1 && going.swim < 0.5 && !going.wall
+        ? Math.atan(rise / 1.2)
+        : 0;
     going.slope += (slope - going.slope) * (1 - Math.exp(-8 * dt));
     horse.mesh.position.copy(at);
     // Everything floats with its feet as far down, and a pony that far down is
@@ -609,7 +619,8 @@ export class Herd {
     horse.mesh.position.y += (1 - horse.size) * HORSES.floats * going.swim;
     horse.mesh.position.y +=
       HORSES.corner.lifts * Math.abs(Math.sin(going.lean));
-    horse.mesh.rotation.set(0, yaw + Math.PI, -going.lean);
+    const wall = ((going.wall ?? 0) * Math.PI) / 2;
+    horse.mesh.rotation.set(0, yaw + Math.PI, -going.lean - wall);
     shadow.position.set(
       at.x + HORSES.shade[0],
       at.y + 0.05,

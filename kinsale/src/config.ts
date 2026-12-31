@@ -2989,6 +2989,37 @@ export const WINGS = {
     pitch: -0.3,
     wider: 14,
   },
+  /** Flown against a wall it runs along it, with its feet on it. */
+  wall: {
+    /** It has to be going at it this squarely, 1 being straight at it, and be
+     *  this far off the ground, metres. It goes up to the next on it, for its
+     *  wings to be clear; and brought down lower than the last it gets off. */
+    square: 0.3,
+    from: 0.5,
+    clear: 2.1,
+    least: 1.2,
+    /** Metres a second: along it, and up and down it. */
+    runs: 17,
+    up: 6,
+    /** Steered this much away from it, or back the way it came, it lets go, and
+     *  has nothing to do with walls for so many seconds. */
+    away: 0.4,
+    back: -0.3,
+    rests: 0.35,
+    /** How quickly it tips over on to it, and the view comes round to look along
+     *  it; how far down from the eyes its feet are then, and how far out from
+     *  the wall the camera goes, metres. */
+    tips: 9,
+    turns: 3.2,
+    down: 0.9,
+    out: 1.3,
+    /** There has to be room for whoever is on it, so many metres out from the
+     *  wall, and so much of it round them. */
+    head: 2.3,
+    room: 0.45,
+    /** Its feet are drawn this much nearer than the wall is felt. */
+    closer: 0.2,
+  },
   /** Got down from away from home it flies back by itself: how fast, metres a
    *  second, how high over the ground, and how steeply it comes down to it. */
   home: {speed: 36, high: 32, steep: 0.55, climbs: 10},

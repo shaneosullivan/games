@@ -171,6 +171,8 @@ export interface Driven {
   go(turn: number, pedals: number | null, lever: boolean, dt: number): boolean;
 }
 
+const probeTo = new THREE.Vector3();
+
 /** How much bigger than life somebody so far over the ground is drawn, and
  *  whatever they are riding: see FOLLOW.grow. */
 export function drawnSize(above: number): number {
@@ -227,6 +229,7 @@ export class FlyCamera {
     yaw: 0,
     dive: 0,
     stoop: 0,
+    wall: 0,
     landed: Infinity,
     ready: false,
     launch: 0,
@@ -661,6 +664,19 @@ export class FlyCamera {
    *  is a dive: see WINGS.dive. */
   private stoops = 0;
   private stooping = false;
+  /** The wall it is running along: which way is out from it, which way along it
+   *  is going, and whether the view is still coming round. */
+  private runs: {
+    x: number;
+    z: number;
+    way: 1 | -1;
+    turning: boolean;
+  } | null = null;
+  /** Seconds since it let go of one; and how far its feet, and then the
+   *  camera, are from where they would be. */
+  private ranFor = Infinity;
+  private readonly aside = new THREE.Vector3();
+  private readonly outward = new THREE.Vector2();
   /** Seconds since it dived into the water. */
   private ducked = Infinity;
   get winging(): boolean {
@@ -1299,6 +1315,7 @@ export class FlyCamera {
     const sea = this.position.y - over <= PERSON.floats + 0.12 + FLY.eyeHeight;
     this.stoops = flies && !this.standing && lift < 0 ? this.stoops + dt : 0;
     this.stooping =
+      !this.runs &&
       this.stoops > WINGS.dive.held &&
       over > (this.stooping ? (sea ? 0 : 0.5) : 1) * WINGS.dive.from;
     // Down on one knee, they stay there until it is over.
@@ -1397,7 +1414,23 @@ export class FlyCamera {
                 : FLY.response) * dt,
         ),
     );
-    if (flies && !this.standing && lift < 0) {
+    const runs = this.findWall(
+      course ? 0 : Math.hypot(fwd, side),
+      want,
+      over,
+      lift,
+    );
+    if (runs) {
+      const {way} = runs;
+      const fast = Math.min(WINGS.wall.runs, this.onWings());
+      const ease = 1 - Math.exp(-6 * dt);
+      const now = this.velocity;
+      now.x += (-runs.z * way * fast - now.x) * ease;
+      now.z += (runs.x * way * fast - now.z) * ease;
+      const {up, clear} = WINGS.wall;
+      const rises = lift || THREE.MathUtils.clamp(clear - over, 0, 1);
+      now.y += (rises * up - now.y) * ease;
+    } else if (flies && !this.standing && lift < 0) {
       // It has to be slowing down in time, and not only meaning to.
       const {gentle, eases, water} = WINGS.dive;
       const least = sea && this.stooping ? water.fast : gentle;
@@ -1454,16 +1487,139 @@ export class FlyCamera {
       this.position,
       by,
       this.radius(),
-      !course && !this.slide,
+      !course && !this.slide && !runs,
       dt,
     );
-    if (riding && !course) {
+    if (runs) {
+      this.keepToWall(runs, dt);
+    } else if (riding && !course) {
       this.noseOut();
     }
+    this.ranFor += dt;
     this.keepToSteps();
     this.rails?.(this.position);
 
     this.place(dt);
+  }
+
+  /** The wall that it is to run along, if it is flown at one or is on one
+   *  already. `pushed` is how far the stick is, and `want` where to. */
+  private findWall(
+    pushed: number,
+    want: THREE.Vector3,
+    over: number,
+    lift: number,
+  ): FlyCamera["runs"] {
+    const W = WINGS.wall;
+    const long = Math.hypot(want.x, want.z);
+    if (!this.winging || this.hold || pushed < 0.2 || long < 0.1) {
+      this.leaveWall();
+      return null;
+    }
+    const [dx, dz] = [want.x / long, want.z / long];
+    const {runs} = this;
+    if (runs) {
+      const off = dx * runs.x + dz * runs.z;
+      const along = (-dx * runs.z + dz * runs.x) * runs.way;
+      if ((lift < 0 && over < W.least) || off > W.away || along < W.back) {
+        this.leaveWall();
+      }
+      return this.runs;
+    }
+    if (over < W.from || this.ranFor < W.rests || this.doing.stoop > 0.5) {
+      return null;
+    }
+    this.probe.copy(this.position);
+    const n = this.climber.against(this.probe, -dx, -dz, this.radius());
+    if (!n || dx * n.x + dz * n.z > -W.square || !this.liesOver(n)) {
+      return null;
+    }
+    // On the way it was going already; or if that is straight at it, whichever
+    // way it is facing by a hair.
+    const {velocity} = this;
+    const tends = -(velocity.x + dx) * n.z + (velocity.z + dz) * n.x;
+    this.runs = {...n, way: tends < 0 ? -1 : 1, turning: true};
+    return this.runs;
+  }
+
+  /** Whether it can lie over sideways with its feet on a wall that is that way
+   *  out, and not have its rider in the house across the lane. */
+  private liesOver({x, z}: {x: number; z: number}): boolean {
+    const {head, room} = WINGS.wall;
+    const {position, probe, solids} = this;
+    for (const far of [head / 2, head]) {
+      const y = position.y - 0.3;
+      probe.set(position.x + x * far, y, position.z + z * far);
+      if (!solids.free(probe, room)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private leaveWall(): void {
+    if (this.runs) {
+      this.runs = null;
+      this.ranFor = 0;
+    }
+  }
+
+  /** Close in to the wall after a step along it, round its bends and in to its
+   *  corners, and off the end of it. */
+  private keepToWall(runs: NonNullable<FlyCamera["runs"]>, dt: number): void {
+    const {position, was, climber} = this;
+    const heading = (): number =>
+      Math.atan2(runs.z * runs.way, -runs.x * runs.way);
+    const before = heading();
+    const [tx, tz] = [-runs.z * runs.way, runs.x * runs.way];
+    const gone = (position.x - was.x) * tx + (position.z - was.z) * tz;
+    const meant = (this.velocity.x * tx + this.velocity.z * tz) * dt;
+    const radius = this.radius();
+    // Into a corner, it goes on along the wall that is in front of it.
+    const next =
+      gone < meant * 0.4 ? climber.against(position, -tx, -tz, radius) : null;
+    if (next && next.x * tx + next.z * tz < -0.6 && this.liesOver(next)) {
+      runs.way = -next.z * runs.x + next.x * runs.z > 0 ? 1 : -1;
+      Object.assign(runs, next, {turning: true});
+      this.velocity.x = this.velocity.z = 0;
+    } else {
+      const n = climber.against(position, runs.x, runs.z, radius);
+      if (!n || n.x * runs.x + n.z * runs.z < 0.3 || !this.liesOver(n)) {
+        this.leaveWall();
+        return;
+      }
+      Object.assign(runs, n);
+      this.yaw += angle(heading() - before);
+    }
+    if (runs.turning) {
+      const off = angle(heading() - this.yaw);
+      this.yaw += off * (1 - Math.exp(-WINGS.wall.turns * dt));
+      runs.turning = Math.abs(off) > 0.08;
+    }
+  }
+
+  /** Over on to its side, or back up again. */
+  private tipOver(dt: number): void {
+    const {doing, aside, outward} = this;
+    const W = WINGS.wall;
+    if (!this.winging) {
+      this.leaveWall();
+    }
+    const {runs} = this;
+    const ease = 1 - Math.exp(-W.tips * dt);
+    const over = runs ? runs.way : 0;
+    doing.wall += (over - doing.wall) * ease;
+    const r = this.radius();
+    probeTo.set(0, 0, 0);
+    if (runs) {
+      const near = r + W.closer;
+      probeTo.set(-runs.x * near, FLY.eyeHeight - W.down, -runs.z * near);
+    }
+    aside.lerp(probeTo, ease);
+    doing.feet.add(aside);
+    const {x, z} = runs ?? {x: 0, z: 0};
+    outward.x += (x * W.out - outward.x) * ease * 0.5;
+    outward.y += (z * W.out - outward.y) * ease * 0.5;
   }
 
   /** How fast something with wings goes, this high up and steered like this. */
@@ -2197,6 +2353,7 @@ export class FlyCamera {
     this.cling.y += (-(out?.z ?? 0) * near - this.cling.y) * ease;
     doing.feet.x += this.cling.x;
     doing.feet.z += this.cling.y;
+    this.tipOver(dt);
     doing.way = climbing
       ? "climb"
       : !this.standing || (position.y > floor + 1 && (!hop || this.hero))
@@ -2968,7 +3125,10 @@ export class FlyCamera {
     const y = mix(
       this.eased -
         this.sunk +
-        (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up + H.up * this.high) * size +
+        (mix(FOLLOW.up, -0.75, k) -
+          LAUNCH.lag * up +
+          H.up * this.high * (1 - 1.6 * Math.abs(this.doing.wall))) *
+          size +
         this.lookedUp(dt) *
           this.wide *
           (1 - k) *
@@ -2977,8 +3137,10 @@ export class FlyCamera {
       this.eased + (this.lookUp - FLY.eyeHeight) * size,
       this.seated,
     );
-    const ox = position.x + this.lag.x + this.lookAt.x * this.seated;
-    const oz = position.z + this.lag.z + this.lookAt.y * this.seated;
+    const ox =
+      position.x + this.lag.x + this.outward.x + this.lookAt.x * this.seated;
+    const oz =
+      position.z + this.lag.z + this.outward.y + this.lookAt.y * this.seated;
     const at = camera.position;
     const lowest = (): number =>
       Math.max(0, this.groundAt(at.x, at.z), this.footing.deck(at.x, at.z, y)) +

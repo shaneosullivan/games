@@ -125,6 +125,22 @@ export class Climber {
     this.take({x: -dx, z: -dz, stem: null, top});
   }
 
+  /** Up against a wall that is this way out or so, if there is one: which way is
+   *  out from it. `p` is moved close in to it. */
+  against(
+    p: THREE.Vector3,
+    nx: number,
+    nz: number,
+    radius: number,
+  ): {x: number; z: number} | null {
+    const n = this.feel(p, nx, nz, radius);
+    if (n) {
+      p.x = this.at.x;
+      p.z = this.at.z;
+    }
+    return n;
+  }
+
   private take(hold: Hold): void {
     this.hold = hold;
     this.haul = null;

@@ -52,6 +52,9 @@ export interface Doing {
   dive: number;
   /** The same for what they are riding, if it has wings. */
   stoop: number;
+  /** Running along a wall, it has gone over on to its side: 1 with the wall on
+   *  its right, -1 on its left. */
+  wall: number;
   /** Seconds since they came down out of one on to their feet, or less than
    *  nothing if they are just about to. */
   landed: number;

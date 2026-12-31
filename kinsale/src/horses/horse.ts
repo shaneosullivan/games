@@ -35,6 +35,8 @@ export interface Going {
   folds?: number;
   /** Diving, with its wings folded: 0 to 1. */
   stoop?: number;
+  /** Over on its side along a wall: see `wall` in Doing. */
+  wall?: number;
   /** What it is doing to pass the time, with somebody sat on it. */
   fidgets?: Fidgets;
 }
