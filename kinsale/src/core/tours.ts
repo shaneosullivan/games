@@ -56,6 +56,8 @@ export interface Tour {
   name: string;
   author: string;
   places: Array<TourPlace>;
+  /** The code of the one that it was made from, by changing that. */
+  parent_tour?: string;
 }
 
 const API = "/api/kinsale/tours";
@@ -116,13 +118,15 @@ export function stillAt(
 /** Just what a tour is made of, and nothing that would trip anything up later;
  *  or null. */
 function tourOf(said: Partial<Tour> | null): Tour | null {
-  const {name, author, places} = said ?? {};
+  const {name, author, places, parent_tour} = said ?? {};
   if (!Array.isArray(places)) {
     return null;
   }
+  const parent = tourIn(`#tour-${parent_tour}`);
   return {
     name: String(name ?? ""),
     author: String(author ?? ""),
+    ...(parent ? {parent_tour: parent} : {}),
     places: places
       .map(({title, note, at, date, minutes}) => {
         const [year, month, day] = String(date ?? "")
