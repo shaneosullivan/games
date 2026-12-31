@@ -130,6 +130,11 @@ Whatever takes long to build stops every so often for the screen to be drawn:
 `await breathe()` between one house and the next (`core/breathe.ts`, `PACE`).
 **Put one in any new long loop**, or a cheap phone locks up in it.
 
+At the top is a card for the Places button, going through what it does
+(`arrival/tips.ts`). It is all CSS that only changes `opacity` and `transform`,
+which the browser carries on with while the page is too busy to. Something new in
+`EXPERIENCES` needs a line in it, and will not compile without one.
+
 On a computer the Earth is drawn by a worker, which carries on regardless. It is plain WebGL, not three.js,
 to keep the worker small. `main.ts` calls `arrival.step()` before each piece of
 work with how far along the way it will be at the end of it; `ARRIVAL.done` in

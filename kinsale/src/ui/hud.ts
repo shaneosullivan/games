@@ -22,8 +22,8 @@ const SLID = 12;
  *  that they are out, and how round their corners are. */
 export const HUD = {open: "k-choosing", primed: "k-primed", round: 20} as const;
 
-/** A pin on a map. */
-const PIN = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+/** A pin on a map. It is on the card in arrival/tips.ts too. */
+export const PIN = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
   <path fill="currentColor" fill-rule="evenodd" d="M12 2a7.5 7.5 0 0 0-7.5 7.5
   C4.5 15 12 22 12 22s7.5-7 7.5-12.5A7.5 7.5 0 0 0 12 2Zm0 4.7a2.8 2.8 0 1 1 0
   5.6 2.8 2.8 0 0 1 0-5.6Z"/></svg>`;
