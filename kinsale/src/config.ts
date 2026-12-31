@@ -3506,6 +3506,14 @@ export const STABLES = {
   iron: 0x26282a,
   hay: [0xd9b95c, 0xc9a648, 0xe6cd7c, 0xb8963f],
   stalks: 260,
+  /** The unicorn has it in every colour, and more of it: the seven of them,
+   *  round from red, how strong, and how light. */
+  rainbow: {
+    stalks: 900,
+    hues: [0, 0.07, 0.14, 0.33, 0.52, 0.62, 0.78],
+    strong: 0.9,
+    light: 0.55,
+  },
   /** What each has its dinner in: how wide at the top and the bottom, how tall,
    *  and how high the oats come, metres, for a horse of full size. */
   tub: {

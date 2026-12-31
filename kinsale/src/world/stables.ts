@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BISCUIT, HORSES, STABLES} from "../config";
+import {BISCUIT, HORSES, STABLES, UNICORN} from "../config";
 import {t as say} from "../core/words";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
@@ -270,6 +270,9 @@ function range(
         u < room * (k + 1) - t &&
         d > t + 0.6 &&
         d < deep - t - 0.05,
+      undefined,
+      whose === UNICORN ? S.rainbow.stalks : undefined,
+      whose === UNICORN,
     );
   }
 
@@ -461,11 +464,20 @@ function hay(
   fits: (u: number, d: number) => boolean,
   tall = wide * 0.5,
   stalks: number = STABLES.stalks,
+  rainbow = false,
 ): void {
   const S = STABLES;
   const straw = S.hay.map(c => new THREE.Color(c));
-  const pick = (): THREE.Color =>
-    vary(straw[Math.floor(random() * straw.length)], random, 0.14);
+  /** `which` of the seven colours it is, if it is a rainbow. */
+  const pick = (which: number): THREE.Color => {
+    const one = straw[Math.floor(random() * straw.length)];
+    const {hues, strong, light} = S.rainbow;
+    return vary(
+      rainbow ? new THREE.Color().setHSL(hues[which % 7], strong, light) : one,
+      random,
+      0.14,
+    );
+  };
   const lumps = Array.from({length: 24}, () => 0.8 + random() * 0.4);
   const around = 12;
   const rings = 4;
@@ -489,7 +501,7 @@ function hay(
         heap(j + 1, i),
       ];
       const n = r.clone().sub(p).cross(q.clone().sub(s));
-      b.quad(p, q, r, s, n.y < 0 ? n.negate() : n, pick());
+      b.quad(p, q, r, s, n.y < 0 ? n.negate() : n, pick(6 - j * 2));
     }
   }
   // Stalks: sticking out of the heap, and lying about.
@@ -504,7 +516,9 @@ function hay(
     }
     const y = loose
       ? 0.015
-      : tall * Math.cos((Math.min(1, out) * Math.PI) / 2) ** 1.4 * 0.95;
+      : tall *
+        Math.cos((Math.min(1, out) * Math.PI) / 2) ** 1.4 *
+        (rainbow ? 1.06 : 0.95);
     const way = random() * Math.PI * 2;
     const long = 0.1 + random() * 0.14;
     const up = loose ? 0.01 : (random() - 0.25) * 0.14;
@@ -523,7 +537,7 @@ function hay(
       e.clone().sub(w),
       p.clone().sub(w),
       UP,
-      pick(),
+      pick(k),
     );
   }
 }
