@@ -2989,6 +2989,21 @@ export const WINGS = {
     pitch: -0.3,
     wider: 14,
   },
+  /** ▲ held this long, seconds, turns its nose to the sky and it goes straight
+   *  up, and nowhere along, this many times as fast as it was climbing. */
+  soar: {
+    held: 2,
+    faster: 1.5,
+    /** Seconds to turn up, more or less, and to level out again; how far up
+     *  its nose goes, radians, a little short of standing on its tail; and how
+     *  much quicker it beats its wings. */
+    turns: 0.35,
+    tips: 1.35,
+    beats: 1.25,
+    /** How far up the camera looks, radians, and how much wider, degrees. */
+    pitch: 0.3,
+    wider: 8,
+  },
   /** Got down from away from home it flies back by itself: how fast, metres a
    *  second, how high over the ground, and how steeply it comes down to it. */
   home: {speed: 36, high: 32, steep: 0.55, climbs: 10},

@@ -227,6 +227,7 @@ export class FlyCamera {
     yaw: 0,
     dive: 0,
     stoop: 0,
+    soar: 0,
     landed: Infinity,
     ready: false,
     launch: 0,
@@ -661,6 +662,8 @@ export class FlyCamera {
    *  is a dive: see WINGS.dive. */
   private stoops = 0;
   private stooping = false;
+  /** How long ▲ has been held up there, seconds: see WINGS.soar. */
+  private soars = 0;
   /** Seconds since it dived into the water. */
   private ducked = Infinity;
   get winging(): boolean {
@@ -1298,6 +1301,7 @@ export class FlyCamera {
     const over = this.position.y - FLY.eyeHeight - this.floor();
     const sea = this.position.y - over <= PERSON.floats + 0.12 + FLY.eyeHeight;
     this.stoops = flies && !this.standing && lift < 0 ? this.stoops + dt : 0;
+    this.soars = flies && !this.standing && lift > 0 ? this.soars + dt : 0;
     this.stooping =
       this.stoops > WINGS.dive.held &&
       over > (this.stooping ? (sea ? 0 : 0.5) : 1) * WINGS.dive.from;
@@ -1340,7 +1344,8 @@ export class FlyCamera {
     const free = !this.standing
       ? flies
         ? this.onWings() *
-          THREE.MathUtils.lerp(1, WINGS.dive.along, doing.stoop)
+          THREE.MathUtils.lerp(1, WINGS.dive.along, doing.stoop) *
+          (1 - doing.soar)
         : Math.max(this.speed(), SKIM.speed * doing.skim)
       : riding
         ? THREE.MathUtils.lerp(slowest, HORSES.fastest, doing.pace)
@@ -1489,7 +1494,9 @@ export class FlyCamera {
         this.speed()) /
       FLY.speed ** 2;
     if (!this.doing.stoop || lift > 0) {
-      return speed;
+      return (
+        speed * THREE.MathUtils.lerp(1, WINGS.soar.faster, this.doing.soar)
+      );
     }
     const dives = Math.min(most, more - speed * down);
     return -THREE.MathUtils.lerp(-speed, dives, this.doing.stoop);
@@ -2222,6 +2229,9 @@ export class FlyCamera {
     doing.stoop +=
       ((this.stooping && this.winging ? 1 : 0) - doing.stoop) *
       (1 - Math.exp(-dt / WINGS.dive.folds));
+    doing.soar +=
+      ((this.soars > WINGS.soar.held && this.winging ? 1 : 0) - doing.soar) *
+      (1 - Math.exp(-dt / WINGS.soar.turns));
     doing.hop += ((this.hop ? 1 : 0) - doing.hop) * (1 - Math.exp(-20 * dt));
     doing.launch +=
       ((this.launched < Infinity ? 1 : 0) - doing.launch) *
@@ -2890,6 +2900,7 @@ export class FlyCamera {
           this.pitch +
             LAUNCH.pitch * up +
             WINGS.dive.pitch * this.doing.stoop +
+            WINGS.soar.pitch * this.doing.soar +
             SKID.camera.pitch * this.lowered +
             HORSES.surge.pitch * this.doing.surge,
           Math.min(this.pitch, SKID.camera.over),
@@ -2931,6 +2942,7 @@ export class FlyCamera {
       DIVE.wider * over * hurry +
       LAUNCH.wider * up +
       WINGS.dive.wider * this.doing.stoop +
+      WINGS.soar.wider * this.doing.soar +
       PERSON.paceWider * this.doing.pace +
       K.wider * rush * rush * this.driving;
     // Nothing is jolted by a kerb, but a long way is not made up slowly.

@@ -476,6 +476,7 @@ export class Herd {
     going.ridden = ease(going.ridden ?? 0, 1, 4);
     going.fly = ease(going.fly ?? 0, fly.winging ? 1 : 0, 6);
     going.stoop = doing.stoop;
+    going.soar = doing.soar;
     going.folds = ease(going.folds ?? 0, fly.paces ? 1 : 0, 5);
     // Ridden into its own stable, it has its dinner with them still up.
     const {stall} = one;
@@ -522,6 +523,7 @@ export class Herd {
     going.ridden = (going.ridden ?? 0) * less;
     going.fly = (going.fly ?? 0) * less;
     going.stoop = (going.stoop ?? 0) * less;
+    going.soar = (going.soar ?? 0) * less;
     going.folds = (going.folds ?? 0) * less;
   }
 
