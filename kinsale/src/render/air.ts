@@ -47,11 +47,13 @@ export const air = {
   time: {value: 0},
 };
 
-/** The person's shadow, for everything it might fall on: person/figure.ts. */
+/** The person's shadow, for everything it might fall on: person/figure.ts. And
+ *  those of the bicycles that are stood somewhere, beside it in the picture. */
+export const FIGURES = 3;
 export const figure = {
   map: {value: null as THREE.Texture | null},
-  from: {value: new THREE.Matrix4()},
-  dark: {value: 0},
+  from: {value: Array.from({length: FIGURES}, () => new THREE.Matrix4())},
+  dark: {value: Array.from({length: FIGURES}, () => 0)},
 };
 
 /** Where the ground is shaking, and by how much: `Tremor` in person.ts. */

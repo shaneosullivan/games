@@ -46,6 +46,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Get in": "타기",
   "Get out": "내리기",
   Handbrake: "핸드브레이크",
+  Speed: "속도",
   "How fast to go": "빠르기",
   "Speed buttons": "빠르기 버튼",
   Hide: "숨기기",

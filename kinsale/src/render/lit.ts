@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {PEEP, PEEP_PARS, peepUniforms} from "./peephole";
-import {COVER_GLSL, QUAKE_GLSL, air, figure, quake} from "./air";
+import {COVER_GLSL, FIGURES, QUAKE_GLSL, air, figure, quake} from "./air";
 import {BEAMS, BEAMS_PARS, beams} from "./beams";
 import {LAYER, Surfaces} from "./surfaces";
 import {CLOUDS, LIGHT, PERSON, TREMOR} from "../config";
@@ -46,17 +46,23 @@ const ONE_SUN = /* glsl */ `
     directLight.color *= 1.0 - ${CLOUDS.shade.toFixed(2)} * cloudCover( under );
     // And the person's: see person/figure.ts. Not on themselves.
     #ifndef NO_FIGURE
-      vec3 inFigure = ( figureFrom * vec4( vWorld, 1.0 ) ).xyz;
-      if ( figureDark > 0.0 && inFigure.z > -1.0 && max( abs( inFigure.x ), abs( inFigure.y ) ) < 0.98 ) {
+      for ( int n = 0; n < ${FIGURES}; n ++ ) {
+        if ( figureDark[ n ] <= 0.0 ) continue;
+        vec3 inFigure = ( figureFrom[ n ] * vec4( vWorld, 1.0 ) ).xyz;
+        if ( inFigure.z <= -1.0 || max( abs( inFigure.x ), abs( inFigure.y ) ) >= 0.98 ) continue;
         // Softer the further it has come, as they are.
         float soft = 0.006 + 0.004 * max( 0.0, inFigure.z );
         vec2 f = inFigure.xy * 0.5 + 0.5;
-        float dark = textureLod( figureMap, f, 0.0 ).r * 0.28;
-        for ( int k = 0; k < 6; k ++ ) {
+        float dark = 0.0;
+        for ( int k = 0; k < 7; k ++ ) {
           float a = float( k ) * 1.0472;
-          dark += textureLod( figureMap, f + vec2( cos( a ), sin( a ) ) * soft, 0.0 ).r * 0.12;
+          vec2 at = k == 6 ? f : f + vec2( cos( a ), sin( a ) ) * soft;
+          // Each has its own part of the picture, side by side.
+          at = clamp( at, 0.004, 0.996 );
+          at.x = ( at.x + float( n ) ) / ${FIGURES}.0;
+          dark += textureLod( figureMap, at, 0.0 ).r * ( k == 6 ? 0.28 : 0.12 );
         }
-        directLight.color *= 1.0 - figureDark * dark * ( 1.0 - smoothstep( ${PERSON.shadow.fades[0].toFixed(1)}, ${PERSON.shadow.fades[1].toFixed(1)}, inFigure.z ) );
+        directLight.color *= 1.0 - figureDark[ n ] * dark * ( 1.0 - smoothstep( ${PERSON.shadow.fades[0].toFixed(1)}, ${PERSON.shadow.fades[1].toFixed(1)}, inFigure.z ) );
       }
     #endif
   #endif
@@ -166,8 +172,8 @@ export function dress<M extends THREE.MeshStandardMaterial>(
       uniform vec3 sunDir;
       uniform float airTime;
       uniform sampler2D figureMap;
-      uniform mat4 figureFrom;
-      uniform float figureDark;
+      uniform mat4 figureFrom[${FIGURES}];
+      uniform float figureDark[${FIGURES}];
       ${COVER_GLSL}
       ${QUAKE_GLSL}
       ${PEEP_PARS}

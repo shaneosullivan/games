@@ -197,6 +197,7 @@ export function showKart(
     kart.gas = Math.max(0, body.gas);
     kart.brake = body.braking;
     kart.cranks = body.cranks;
+    kart.tuck = body.tuck;
   }
   if (parts) {
     if (parts.left && parts.right) {
@@ -249,7 +250,7 @@ export class Kart implements Driven {
   private readonly spots: ReadonlyArray<readonly [number, number]>;
   /** Told when it hits something, how hard, metres a second. */
   onBump: (hard: number) => void = () => {};
-  private readonly model = new THREE.Group();
+  readonly model = new THREE.Group();
   private readonly marks = new Marks();
   private readonly shadow: THREE.Mesh;
   private parts: KartParts | null = null;
@@ -262,6 +263,11 @@ export class Kart implements Driven {
    *  on it, before the start and after the end. */
   fence: ((x: number, z: number) => Fence | null) | null = null;
   robot: {turn: number; pedals: number; lever: boolean} | null = null;
+  /** A bicycle: how far the bar for its speed is pushed, from 0 to 1, and
+   *  whether the stick is on its way to pushing it. */
+  private pushed = 0;
+  private setsOff = false;
+  private wasAhead = false;
   private offered = false;
   private leaving = false;
   private asleep = false;
@@ -331,6 +337,7 @@ export class Kart implements Driven {
         fit: this.spec,
         shift: 0,
         cranks: 0,
+        tuck: 0,
         foot: 0,
         frame: this.model.quaternion,
         at: this.model.position,
@@ -550,6 +557,11 @@ export class Kart implements Driven {
     };
   }
 
+  /** It is to have its shadow drawn without anybody on it. */
+  get casts(): boolean {
+    return this.model.visible && !this.driver;
+  }
+
   /** For whoever draws the shadow of the two of them. */
   get under(): THREE.Object3D | null {
     return this.driver ? this.model : null;
@@ -630,6 +642,7 @@ export class Kart implements Driven {
       // It is started, and not running already.
       this.body.rpm = 0;
       this.started = 0;
+      this.push = 0;
       fly.drive(this);
     }
   }
@@ -671,14 +684,64 @@ export class Kart implements Driven {
   }
 
   /** One frame of being driven. False once they are getting out. */
-  go(turn: number, pedals: number, lever: boolean, dt: number): boolean {
-    const {robot} = this;
+  go(turn: number, asked: number | null, lever: boolean, dt: number): boolean {
+    const {robot, body, bike} = this;
+    const pedals = asked ?? 0;
+    if (bike) {
+      body.tuck +=
+        (this.pushed - body.tuck) * (1 - Math.exp(-BIKES.bar.leans * dt));
+    }
     if (robot) {
+      if (Math.abs(body.speed) > 1) {
+        // Over the line, and somebody else has the brakes.
+        this.push = 0;
+      }
       this.move(robot.turn, robot.pedals, false, dt, robot.lever);
+    } else if (bike && asked !== null && !this.leaving) {
+      const go = this.byBar(turn, pedals, dt);
+      this.move(turn, go ?? 0, go === null, dt, lever);
     } else {
       this.move(turn, pedals, this.leaving, dt, lever);
     }
     return !(this.leaving && Math.hypot(this.body.vx, this.body.vz) < 0.7);
+  }
+
+  get push(): number {
+    return this.pushed;
+  }
+  set push(to: number) {
+    this.pushed = THREE.MathUtils.clamp(to, 0, 1);
+    this.setsOff = false;
+  }
+
+  /** What to do with the pedals to go as fast as the bar says, or null to stand
+   *  there. The stick is for steering. Pushed up from a standstill it sets off,
+   *  though, and pulled down it stops and then goes back, as whoever has just
+   *  got off a kart would try it. */
+  private byBar(turn: number, pedals: number, dt: number): number | null {
+    const {starts, rises, falls, full, chases, slows, stick} = BIKES.bar;
+    const ahead = pedals > stick && pedals > Math.abs(turn);
+    if (ahead && !this.wasAhead && this.pushed === 0) {
+      this.setsOff = true;
+    }
+    this.wasAhead = ahead;
+    this.setsOff &&= ahead && this.pushed < starts;
+    if (this.setsOff) {
+      this.pushed = Math.min(starts, this.pushed + dt / rises);
+    }
+    const back = pedals < -stick && -pedals > Math.abs(turn);
+    if (back) {
+      this.push = this.pushed - dt / falls;
+    }
+    const {speed, top} = this.body;
+    if (this.pushed === 0) {
+      return back ? pedals : speed > 0.8 ? -1 : null;
+    }
+    if (this.pushed > full) {
+      return 1;
+    }
+    const short = this.pushed * top - speed;
+    return THREE.MathUtils.clamp(short * (short > 0 ? chases : slows), -1, 1);
   }
 
   update(fly: FlyCamera, camera: THREE.Vector3, dt: number): void {
@@ -709,7 +772,8 @@ export class Kart implements Driven {
       Math.hypot(at.x - camera.x, at.z - camera.z) < this.spec.seenFrom &&
       this.parts !== null;
     this.model.visible = seen;
-    this.shadow.visible = seen && !this.driver && !body.flying;
+    // A bicycle has a real one, which is not round: person/figure.ts.
+    this.shadow.visible = seen && !this.driver && !body.flying && !this.bike;
     this.marks.update(body, dt);
     this.started += dt;
     this.changeGear(dt);

@@ -158,9 +158,10 @@ export interface Driven {
   readonly spec: Machine;
   readonly frame: THREE.Quaternion;
   /** One frame: the steering, left being more than nothing, and the pedals,
-   *  from -1 to 1, and whether the handbrake is pulled. False once they are to
+   *  from -1 to 1 or null if they are being kept where they are, and whether
+   *  the handbrake is pulled. False once they are to
    *  get out. */
-  go(turn: number, pedals: number, lever: boolean, dt: number): boolean;
+  go(turn: number, pedals: number | null, lever: boolean, dt: number): boolean;
 }
 
 /**
@@ -719,7 +720,7 @@ export class FlyCamera {
     const pedals = -stick.y + (held.has("e") ? 1 : 0) - (held.has("q") ? 1 : 0);
     const stays = what.go(
       -stick.x,
-      this.hold ? 0 : THREE.MathUtils.clamp(pedals, -1, 1),
+      this.hold ? null : THREE.MathUtils.clamp(pedals, -1, 1),
       this.handbrake || held.has(" "),
       dt,
     );

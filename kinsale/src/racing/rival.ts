@@ -123,6 +123,7 @@ export class Rival implements Racer {
         fit: spec,
         shift: 0,
         cranks: 0,
+        tuck: 0,
         foot: 0,
         frame: this.model.quaternion,
         at: this.model.position,

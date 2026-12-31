@@ -11930,7 +11930,9 @@ export const PERSON = {
   heights: [0.86, 1, 1.12] as const,
   /** Their shadow: pixels each way, metres from the middle of them to its
    *  edge, how dark, and how far it falls before it has faded away. */
-  shadow: {size: 256, reach: 1.7, dark: 0.92, fades: [5, 26] as const},
+  /** The picture of theirs is this many dots across: fewer, and the tubes of a
+   *  bicycle come out as crumbs. */
+  shadow: {size: 512, reach: 1.7, dark: 0.92, fades: [5, 26] as const},
 };
 
 /** Coming down from high up with the down button held: core/flyCamera.ts for
@@ -12765,6 +12767,9 @@ export const KARTS = [
 
 export const BIKES = {
   spec: BIKE,
+  /** Metres across half of its shadow's picture, with somebody on it and with
+   *  nobody, and how high up the middle of it is then. */
+  shadow: {ridden: 1.35, alone: 1.05, middle: 0.5},
   /** Each one, and where it leans: the wall is on the left of it. */
   all: [
     {
@@ -12791,6 +12796,18 @@ export const BIKES = {
     light: {colour: 0xfff3cf, rough: 0.3},
     red: {colour: 0xd01818, rough: 0.35},
     wicker: {colour: 0xb98a4e, rough: 0.9},
+  },
+  /** The bar for how fast to go. The stick pushed forward from a standstill
+   *  takes it up to `starts`, at a rate of all of it in `rises` seconds, and
+   *  pulled back takes it down at `falls`, once it is past `stick`; past `full`
+   *  it is as hard as they can pedal. How hard they pedal for each metre a
+   *  second they are short of what was asked, and brake for each over it; and
+   *  how quickly they lean, with how far the back is bent with the bar right
+   *  down and right up, radians. */
+  bar: {
+    ...{starts: 0.6, rises: 1, falls: 0.7, stick: 0.4, full: 0.97},
+    ...{chases: 0.6, slows: 0.35, leans: 5},
+    back: [0.1, 0.78] as const,
   },
   /** Which of RACING.tracks they are offered, the first being the one that is
    *  picked. The times are for either of them. */

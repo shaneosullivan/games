@@ -668,7 +668,11 @@ There are two outside Mylie Murphy's in Pearse Street, leaning on the wall
 (`BIKES`). They are the kart's own rules with other numbers, so all that is
 theirs is what they look like (`kart/bikeShape.ts`, tubes made in the browser),
 how they lean and are pedalled (`balance` in `kart/kart.ts`), and how they are
-sat on (`cycling` in `person/person.ts`). They have a race and a time trial as
+sat on (`cycling` in `person/person.ts`). How fast they go is a bar for the
+right thumb (`ui/pedalling.ts`, the same slide as in Sam's Bar), which stays
+where it is put: up is faster and they lean over the bars, down slows and stops
+(`BIKES.bar`). The stick steers, but sets off from a standstill as well, and
+stops and backs up. They have a race and a time trial as
 the kart has, against others on bicycles, and a short lap of their own, the Town
 Loop: the kart's take ten minutes at the speed of a bicycle.
 

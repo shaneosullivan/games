@@ -115,6 +115,7 @@ import type {Kart} from "./kart/kart";
 import {dim, shine} from "./kart/lamps";
 import {NameTag} from "./ui/nameTag";
 import {buildRiding} from "./ui/riding";
+import {buildPedalling} from "./ui/pedalling";
 import {buildSpeed} from "./ui/speed";
 import {buildMeeting} from "./ui/meeting";
 import {buildOutfits} from "./ui/outfits";
@@ -756,7 +757,6 @@ async function build(
 
   const person = new Person(keptLook());
   scene.add(person.group);
-  const figure = new Figure(person);
   const rush = new Rush();
   scene.add(rush.group);
   const drops = new Drops();
@@ -946,6 +946,9 @@ async function build(
     speeds[flyer.driven ? "kart" : "horse"] = speed;
     keepSpeeds(speeds);
     setSpeeds();
+  });
+  const pedalling = buildPedalling(app, hud, much => {
+    garage.now.push = much;
   });
   /** What they have on to ride in, and whether there is still time to pick
    *  something else, which is until they set off. */
@@ -1138,6 +1141,10 @@ async function build(
   );
   const {kart} = garage;
   scene.add(...garage.all.map(one => one.group));
+  const figure = new Figure(
+    person,
+    garage.all.filter(one => one.bike),
+  );
   scene.add(person.gloves.group);
   void person.loadGloves().catch(() => {
     // Then it is their own bare hands on the wheel.
@@ -1251,8 +1258,10 @@ async function build(
     // slow would be left at it with nothing to say why.
     flyer.gait = speedsShown ? speeds.horse : "fast";
     // And everybody in a race has the same kart.
-    for (const {body, spec} of garage.all) {
-      body.top = spec.speeds[speedsShown && !karting.on ? speeds.kart : "fast"];
+    // A bicycle has a bar of its own for that.
+    for (const {body, spec, bike} of garage.all) {
+      const picks = speedsShown && !karting.on && !bike;
+      body.top = spec.speeds[picks ? speeds.kart : "fast"];
     }
   };
   setSpeeds();
@@ -1691,10 +1700,15 @@ async function build(
       flyer.dressing || !speedsShown
         ? null
         : flyer.driven
-          ? speeds.kart
+          ? garage.now.bike
+            ? null
+            : speeds.kart
           : flyer.riding
             ? speeds.horse
             : null,
+    );
+    pedalling.show(
+      flyer.driven && garage.now.bike && stick.enabled ? garage.now.push : null,
     );
     dressToRide();
     gardenSwing.update(doing.bench, dt);
@@ -1781,7 +1795,12 @@ async function build(
     greenery.update(camera.position);
     grass.update(camera.position, above);
     renderer.info.reset();
-    figure.draw(renderer, flyer.doing.size, under);
+    figure.draw(
+      renderer,
+      flyer.doing.size,
+      under,
+      !herd.under && garage.now.bike ? BIKES.shadow.ridden : undefined,
+    );
     // The ripples hide what is missing from it.
     thinOut(camera.position, quality.crumbs * detail * REFLECTED);
     water.reflect(renderer, scene, camera);

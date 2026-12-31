@@ -190,6 +190,8 @@ export interface Mount {
     /** On a bicycle: how far round the pedals are, radians, and how far down a
      *  foot is to the ground, from 0 to 1. */
     cranks: number;
+    /** How low over the bars they are, from 0 to 1. */
+    tuck: number;
     foot: number;
   };
 }

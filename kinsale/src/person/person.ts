@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  BIKES,
   BENCH,
   CAPE,
   CLIMB,
@@ -984,8 +985,10 @@ export class Person {
     const pushes = Math.max(0, kart.gas);
     w.thighL = w.thighR = -1.2;
     w.kneeL = w.kneeR = 1;
-    w.spine = kart.fit.seat.lean + 0.1 * pushes;
-    w.headX = -0.2 - 0.1 * pushes;
+    // Low over the bars to go fast, and sat up to slow down, looking ahead.
+    w.spine =
+      lerp(BIKES.bar.back[0], BIKES.bar.back[1], kart.tuck) + 0.06 * pushes;
+    w.headX = 0.12 - w.spine * 0.85;
     w.headY = 0.5 * kart.steer;
     w.armLx = w.armRx = -0.9;
     w.elbowL = w.elbowR = -0.4;

@@ -109,6 +109,8 @@ export class KartBody {
   /** A bicycle: how far round the pedals are, and how far over to the left it
    *  leans, radians. The rest of this knows nothing of either. */
   cranks = 0;
+  /** And how low over the bars they are, from 0 to 1. */
+  tuck = 0.5;
   lean = 0;
   /** Set from outside: how high the ground is under the middle of it. */
   belly = -Infinity;
