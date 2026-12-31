@@ -243,7 +243,7 @@ export class Herd {
           winged: (coat as Coat).magic === true,
           shadow,
           at: new THREE.Vector3(x, town.floor(x, z, 1000), z),
-          yaw: stall && housed ? outward(stall) : yaw,
+          yaw: stall && housed ? outward(stall) + Math.PI : yaw,
           going: {
             speed: 0,
             climb: 0,
@@ -477,7 +477,18 @@ export class Herd {
     going.fly = ease(going.fly ?? 0, fly.winging ? 1 : 0, 6);
     going.stoop = doing.stoop;
     going.folds = ease(going.folds ?? 0, fly.paces ? 1 : 0, 5);
-    going.graze = ease(going.graze, 0, 5);
+    // Ridden into its own stable, it has its dinner with them still up.
+    const {stall} = one;
+    const feeds =
+      stall !== null &&
+      doing.way === "foot" &&
+      fast < 0.1 &&
+      within(stall, at) &&
+      Math.cos(turnTo(one.yaw, outward(stall))) < -0.7;
+    one.wait = feeds ? one.wait + dt : 0;
+    const {nods, waits} = HORSES.stabled;
+    const dines = one.wait > waits;
+    going.graze = ease(going.graze, dines ? nods : 0, dines ? 1.6 : 5);
     const turn = turnTo(one.yaw, doing.yaw);
     const {body, leans, over, ease: tilts} = HORSES.corner;
     const turned = turn * (1 - Math.exp(-body * dt));
@@ -678,19 +689,31 @@ export class Herd {
         one.homing = setOff(0, "out");
       }
     }
-    // Until it is time to turn round it faces however it came in.
-    const turn =
-      stall && one.due < S.inside[0] * (1 - S.eats)
-        ? turnTo(one.yaw, outward(stall))
-        : 0;
+    // Up to its dinner, and round to look out when it has had it.
+    const eats = stall !== null && one.due > S.inside[0] * (1 - S.eats);
+    let turn = 0;
+    let off = 0;
+    if (stall) {
+      turn = turnTo(one.yaw, outward(stall) + (eats ? Math.PI : 0));
+      if (eats) {
+        const [x, z] = rests(stall);
+        off = Math.hypot(x - at.x, z - at.z);
+        const by = Math.min(off, S.steps * dt);
+        if (off > 0.01) {
+          at.x += ((x - at.x) / off) * by;
+          at.z += ((z - at.z) / off) * by;
+        }
+      }
+    }
     const most = HORSES.turns * 0.7 * dt;
     one.yaw += THREE.MathUtils.clamp(turn, -most, most);
-    const facing = stall ? Math.cos(turnTo(one.yaw, outward(stall))) : 1;
+    const there = eats && off < 0.15 && Math.abs(turn) < 0.3;
     const seen = turnTo(one.yaw, Math.atan2(-dx, -dz));
-    const look = watching ? THREE.MathUtils.clamp(seen, -1.1, 1.1) : 0;
+    const look = watching && !eats ? THREE.MathUtils.clamp(seen, -1.1, 1.1) : 0;
     going.look = ease(going.look, look, 2.5);
-    going.graze = ease(going.graze, !watching && facing < -0.8 ? 1 : 0, 1.6);
-    going.speed = ease(going.speed, Math.abs(turn) > 0.1 ? 0.35 : 0, 3);
+    going.graze = ease(going.graze, there ? S.nods : 0, there ? 1.6 : 4);
+    const moves = off > 0.05 ? S.steps : Math.abs(turn) > 0.1 ? 0.35 : 0;
+    going.speed = ease(going.speed, moves, 3);
     going.climb = ease(going.climb, 0, 8);
     going.air = ease(going.air, 0, 8);
     going.lean = ease(going.lean, 0, 5);

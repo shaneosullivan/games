@@ -2732,13 +2732,20 @@ export const HORSES = {
   },
   /** Each that has a stable of its own goes in for a rest, and out again: how
    *  many of them are in to begin with, as a share; seconds in there, and out,
-   *  each time; and for what share of the time in there it has its nose in the
-   *  hay, before it turns round to look out. */
+   *  each time; and for what share of the time in there it has its nose in its
+   *  dinner, before it turns round to look out. */
   stabled: {
     first: 0.45,
     inside: [22, 55] as const,
     outside: [25, 80] as const,
-    eats: 0.45,
+    eats: 0.8,
+    /** How far down its head goes to the tub, next to grazing; how far in front
+     *  of it the tub is, for one of full size, metres; how fast it steps up to
+     *  it; and seconds stood still with somebody up before it starts. */
+    nods: 0.86,
+    ahead: 1.13,
+    steps: 0.6,
+    waits: 0.8,
     /** Metres a second: across the yard; at anything it has to jump; and
      *  through the door, from `front` metres outside it. */
     trots: 2.6,
@@ -3499,6 +3506,19 @@ export const STABLES = {
   iron: 0x26282a,
   hay: [0xd9b95c, 0xc9a648, 0xe6cd7c, 0xb8963f],
   stalks: 260,
+  /** What each has its dinner in: how wide at the top and the bottom, how tall,
+   *  and how high the oats come, metres, for a horse of full size. */
+  tub: {
+    top: 0.34,
+    foot: 0.27,
+    tall: 0.25,
+    full: 0.13,
+    colours: [0x2f6fb5, 0xc23b3b, 0x3f8f4e, 0x7a4fa3, 0xe08a2c],
+    oats: 0xc8a468,
+    carrot: 0xf07a1c,
+    leaf: 0x4f9a35,
+    apples: [0xc92a2a, 0x7fb23a],
+  },
   /** The name on a door: how wide and tall the board is, how far up the door the
    *  middle of it is, as a share, and its colours. */
   plate: {
