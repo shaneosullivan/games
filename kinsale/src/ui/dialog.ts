@@ -6,7 +6,10 @@ import {t} from "../core/words";
 
 const CSS = `
 /* Over the settings button too, which is put on the glass after it. */
-.k-thanking { position: absolute; inset: 0; z-index: 1; display: grid;
+.k-thanking { position: absolute; left: 0; right: 0; z-index: 1;
+  /* Less than all of it with a keyboard up: see ui/tours.ts. */
+  top: var(--from, 0px); height: var(--shown, 100%); box-sizing: border-box;
+  display: grid;
   place-items: center; grid-template-rows: minmax(0, 1fr); overflow: hidden;
   padding: max(12px, env(safe-area-inset-top)) 12px
     max(12px, env(safe-area-inset-bottom));
@@ -43,11 +46,20 @@ export interface Dialog {
   body: HTMLElement;
   /** Opens or shuts it; and out of what, if it is a button that opens it. */
   show(open: boolean, from?: HTMLElement): void;
+  /** The button in the corner. */
+  done: HTMLButtonElement;
+  readonly open: boolean;
 }
 
 let styled = false;
 
-export function buildDialog(host: HTMLElement, kind: string): Dialog {
+/** `shut` is told when it is put away by hand: with the button, or with a tap
+ *  beside it. It stays where it is if that says false. */
+export function buildDialog(
+  host: HTMLElement,
+  kind: string,
+  shut: (withButton: boolean) => boolean | void = () => {},
+): Dialog {
   if (!styled) {
     styled = true;
     const sheet = document.createElement("style");
@@ -87,12 +99,34 @@ export function buildDialog(host: HTMLElement, kind: string): Dialog {
       // So that it sets off from there, and not from where it last was.
       void card.offsetWidth;
     }
+    const typing = document.activeElement;
+    if (!open && typing instanceof HTMLElement && back.contains(typing)) {
+      typing.blur();
+    }
     back.classList.toggle("shut", !open);
   };
-  done.addEventListener("click", () => show(false));
-  back.addEventListener("click", e => {
-    if (e.target === back) {
+  const isOpen = (): boolean => !back.classList.contains("shut");
+  const away = (withButton: boolean): void => {
+    if (isOpen() && shut(withButton) !== false) {
       show(false);
+    }
+  };
+  done.addEventListener("click", () => away(true));
+  // With the keyboard up, a tap beside it only puts that away. It is gone from
+  // the box by the time there is a click.
+  let typed = false;
+  back.addEventListener("pointerdown", () => {
+    typed = document.activeElement?.matches("input, textarea, select") ?? false;
+  });
+  back.addEventListener("click", e => {
+    if (e.target === back && !typed) {
+      away(false);
+    }
+  });
+  // Letters are for what is being typed, and not for walking about with.
+  back.addEventListener("keydown", e => {
+    if (e.key !== "Escape") {
+      e.stopPropagation();
     }
   });
   // It is this that is being pushed about, and not the town behind it.
@@ -101,7 +135,7 @@ export function buildDialog(host: HTMLElement, kind: string): Dialog {
   }
   window.addEventListener("keydown", e => {
     if (e.key === "Escape") {
-      show(false);
+      away(false);
     }
   });
   host.append(back);
@@ -113,5 +147,9 @@ export function buildDialog(host: HTMLElement, kind: string): Dialog {
     },
     body,
     show,
+    done,
+    get open() {
+      return isOpen();
+    },
   };
 }

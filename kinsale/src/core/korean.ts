@@ -61,6 +61,78 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Copied!": "복사했어요!",
   "Could not copy": "복사하지 못했어요",
   "I'M FEELING LUCKY": "운 좋은 예감",
+  "Create a Tour": "투어 만들기",
+  Tour: "투어",
+  "Let's go!": "가자!",
+  "Go anywhere in Kinsale and look at something you like. Then tap “Add a point”, and write a note about it.":
+    "킨세일 어디든 가서 마음에 드는 것을 바라보세요. 그리고 “장소 추가”를 누르고 그곳에 대한 쪽지를 써 보세요.",
+  "Each note becomes a glowing scroll, floating in the air for people to find.":
+    "쪽지는 반짝이는 두루마리가 되어 공중에 떠 있어요. 사람들이 찾아볼 수 있어요.",
+  "Do that for as many places as you want, up to 100. To change one, tap its scroll, or tap “Add a point” again without moving.":
+    "원하는 만큼 장소를 추가하세요. 100곳까지 할 수 있어요. 고치려면 두루마리를 누르거나, 움직이지 말고 “장소 추가”를 다시 누르세요.",
+  "When you are done, tap “Finish Tour”. You get a link to send to your friends, and it takes them round every place in turn.":
+    "다 했으면 “투어 끝내기”를 누르세요. 친구에게 보낼 링크가 나와요. 그 링크를 열면 모든 장소를 차례로 구경할 수 있어요.",
+  "Add a point": "장소 추가",
+  "Finish Tour": "투어 끝내기",
+  Save: "저장",
+  Place: "장소",
+  "What is this place called?": "이곳의 이름은 무엇인가요?",
+  "Your note about it": "이곳에 대한 쪽지",
+  "Delete this place": "이 장소 지우기",
+  "Really delete it?": "정말 지울까요?",
+  "Don't add it": "추가하지 않기",
+  "That is 100 places, which is as many as there is room for.":
+    "벌써 100곳이에요. 더는 추가할 수 없어요.",
+  "There is nothing in your tour yet. Go somewhere you like, and tap “Add a point”.":
+    "아직 투어에 아무것도 없어요. 마음에 드는 곳에 가서 “장소 추가”를 누르세요.",
+  "Stop making a tour": "투어 만들기 그만하기",
+  "What is your tour called?": "투어의 이름은 무엇인가요?",
+  "Your name": "내 이름",
+  "(only if you want to: a first name or a nickname is best)":
+    "(쓰고 싶을 때만요. 이름만 쓰거나 별명이 좋아요)",
+  "Save my tour": "투어 저장하기",
+  "Saving…": "저장하고 있어요…",
+  "Give your tour a name first.": "먼저 투어의 이름을 지어 주세요.",
+  "It could not be saved just now. Your tour is still here, so try again in a little while.":
+    "지금은 저장하지 못했어요. 투어는 그대로 있으니 조금 뒤에 다시 해 보세요.",
+  "Tap a place to change it.": "고치고 싶은 장소를 누르세요.",
+  "Anybody with the link can read your tour, so don't put in anything private.":
+    "링크가 있으면 누구나 투어를 볼 수 있어요. 비밀스러운 것은 쓰지 마세요.",
+  "Throw it away": "버리기",
+  "Really throw all of it away?": "정말 모두 버릴까요?",
+  "Your tour is ready!": "투어가 완성됐어요!",
+  "Copy the link": "링크 복사하기",
+  "Send this link to anybody, and they can go on your tour:":
+    "이 링크를 보내면 누구든지 내 투어를 할 수 있어요:",
+  "Keep it somewhere safe, as it is the only way back to your tour.":
+    "링크를 잘 보관하세요. 투어로 돌아오는 길은 이것뿐이에요.",
+  "Go on the tour": "투어 하기",
+  "There is no tour with that code. Check the link, and try again.":
+    "그런 투어는 없어요. 링크를 확인하고 다시 해 보세요.",
+  "The tour could not be fetched. Check that you are on the internet, and try again.":
+    "투어를 가져오지 못했어요. 인터넷에 연결되어 있는지 확인하고 다시 해 보세요.",
+  By: "만든 사람:",
+  "Tap a glowing scroll to read it. “Next Spot” takes you on to the next place.":
+    "반짝이는 두루마리를 누르면 읽을 수 있어요. “다음 장소”를 누르면 다음 곳으로 가요.",
+  "Tap the glowing scroll to read it.":
+    "반짝이는 두루마리를 누르면 읽을 수 있어요.",
+  "If you change this tour, yours is saved with a new link. This one stays as it is.":
+    "이 투어를 고치면 새 링크로 저장돼요. 이 투어는 그대로 있어요.",
+  "Change this tour": "이 투어 고치기",
+  "Really? The one you were making will be lost.":
+    "정말요? 만들고 있던 투어가 사라져요.",
+  "Leave the tour": "투어 그만하기",
+  "Next Spot": "다음 장소",
+  "When is it there?": "그곳은 언제인가요?",
+  "Only if it matters: for a sunset, or for something that happened long ago.":
+    "필요할 때만 쓰세요. 노을을 보여 주거나, 옛날에 있었던 일을 이야기할 때 좋아요.",
+  Day: "일",
+  Month: "월",
+  Year: "년",
+  Clear: "비우기",
+  "There is no such day. Fill in the day, the month and the year, or leave all three empty.":
+    "그런 날은 없어요. 일, 월, 년을 모두 쓰거나 모두 비워 두세요.",
+  "Back to the start": "처음으로",
   Experiences: "체험",
   "Go-kart": "고카트",
   "Horse riding": "승마",

@@ -531,6 +531,36 @@ two. Sunlight goes red by how much air it has come through.
   have one each. They throw no shadows. `kart/lamps.ts` lights the glass, and says
   where the beams are.
 
+## Tours
+
+Anybody can make a tour: up to `TOURS.most` places, each with a name, a note,
+where they stood and which way they looked, and if they like what day and time
+it is to be there. It is saved under a code, and `kinsale.app/#tour-K7RM2X`
+flies whoever opens it from one place to the next.
+
+- `ui/tours.ts` is the two buttons on the glass and all the dialogs, for making
+  one and for going on one. `core/tours.ts` is what a tour is, the keeping of a
+  half-made one in the browser, and the talking to the server.
+  `play/scrolls.ts` draws the notes as scrolls in the air.
+- A place is kept as a link to it has it (`core/placeLink.ts`), so whatever a
+  link learns to say, a tour can too.
+- **A saved tour is never changed.** Changing one saves a new one with a new
+  code. There are no accounts, and nobody looks notes over first: whoever has the
+  code can read it. Notes are only ever put on the page as text.
+- The day and time of a place are on the button with its name, on its scroll
+  and in the list. The date can go back to `TOURS.since`, further than the settings' own, for
+  things that happened here. It moves the sun, and not the buildings; and the
+  day is by today's calendar. A tour never changes the time kept in the settings.
+- `api/kinsale/tours/` are two Vercel functions that keep them in R2, as
+  `kinsale-tours/<code>.json`. `api/_tours.js` checks what is sent, and its
+  `MOST` has to match `TOURS`. The Vercel project for Kinsale needs
+  `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` and `R2_SECRET`, and `R2_BUCKET` if it is not
+  `chofter-games`.
+- Inside Chofter Games the same address is passed on to Kinsale's own site, by
+  `rewrites` in the root `vercel.json`.
+- With none of those set, the dev server keeps tours in `.cache/r2/`
+  (`tools/devApi.mjs`).
+
 ## Gravity
 
 A choice in the settings, off to begin with (`gravity` in `core/flyCamera.ts`,
