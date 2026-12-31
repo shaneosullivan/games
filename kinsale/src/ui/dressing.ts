@@ -19,9 +19,11 @@ import {
 } from "../person/look";
 import type {Dev} from "./readout";
 
-// The settings button in the corner, and the panel it opens: whether there is
-// gravity, what the time is, and what the person looks like. They turn round and stand beside it while it is open, so that
-// everything pressed is seen on them at once.
+// The settings button in the corner, and the panel it opens. It has two tabs:
+// what the person looks like, and how the world is, which is the time there,
+// whether there is gravity, and the buttons for speed. They turn round and
+// stand beside it while it is open, so that everything pressed is seen on them
+// at once.
 
 const COG = `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
   <path fill="currentColor" fill-rule="evenodd" d="M10.2 2h3.6l.5 2.6 1.7.7
@@ -71,7 +73,13 @@ const CSS = `
   background: #fff; }
 .k-panel .k-any, .k-panel .k-done { border: 0; border-radius: 999px;
   min-height: 48px; padding: 0 20px; }
-.k-panel .k-any { background: #dfe8f1; }
+.k-panel .k-any { background: #dfe8f1; width: 100%; margin-top: 4px; }
+.k-tabs { display: flex; flex: none; margin: 0 16px 8px; padding: 4px;
+  border-radius: 26px; background: #dfe8f1; }
+.k-tabs button { flex: 1; min-height: 44px; border: 0; border-radius: 22px;
+  background: none; color: #4a5d70; touch-action: manipulation; }
+.k-tabs button[aria-selected="true"] { background: #fff; color: #1d2b3a;
+  box-shadow: 0 1px 5px rgba(0,20,40,0.22); }
 .k-panel .k-done { background: #1f7ae0; color: #fff; }
 .k-choices { flex: 1; overflow-y: auto; padding: 0 16px 16px;
   touch-action: pan-y; overscroll-behavior: contain;
@@ -93,6 +101,8 @@ const CSS = `
   accent-color: #f2a01f; touch-action: none; pointer-events: auto; }
 .k-when output { width: 58px; text-align: right; font-size: 20px;
   font-variant-numeric: tabular-nums; }
+.k-quick { flex-wrap: nowrap; gap: 6px; }
+.k-quick button { flex: 1 1 auto; padding: 0 4px; font-size: 16px; }
 .k-choices section p { margin: 10px 2px 0; font-size: 15px; font-weight: 500;
   color: #4a5d70; }
 .k-row input[type="date"] { font: inherit; color: inherit; height: 46px;
@@ -147,7 +157,7 @@ function askWhen(
   const says = document.createElement("output");
   row.append(slide, says);
   const quick = document.createElement("div");
-  quick.className = "k-row";
+  quick.className = "k-row k-quick";
   const times = document.createElement("p");
   row.after(quick, times);
 
@@ -253,11 +263,40 @@ export function buildDressing(
   title.textContent = t("Settings");
   const any = button(t("Surprise me"), "k-any");
   const done = button(t("Done"), "k-done");
-  header.append(title, any, done);
+  header.append(title, done);
 
-  const choices = document.createElement("div");
-  choices.className = "k-choices";
   const marks: Array<() => void> = [];
+  const tabs = document.createElement("div");
+  tabs.className = "k-tabs";
+  tabs.setAttribute("role", "tablist");
+  let shown = "Me";
+  /** One tab and what is under it, which scrolls by itself, so that each is
+   *  where it was left. */
+  const page = (name: string): HTMLElement => {
+    const tab = button(t(name), "");
+    tab.id = `k-tab-${name}`;
+    tab.setAttribute("role", "tab");
+    const under = document.createElement("div");
+    under.className = "k-choices";
+    under.id = `k-page-${name}`;
+    under.setAttribute("role", "tabpanel");
+    under.setAttribute("aria-labelledby", tab.id);
+    tab.setAttribute("aria-controls", under.id);
+    tab.addEventListener("click", () => {
+      shown = name;
+      mark();
+    });
+    marks.push(() => {
+      tab.setAttribute("aria-selected", String(shown === name));
+      under.hidden = shown !== name;
+    });
+    tabs.append(tab);
+    return under;
+  };
+  const me = page("Me");
+  const world = page("World");
+  /** The one that is being filled. */
+  let choices = me;
   /** A heading with a row under it to put buttons in. */
   const ask = (name: string): HTMLElement => {
     const section = document.createElement("section");
@@ -269,6 +308,7 @@ export function buildDressing(
     choices.append(section);
     return row;
   };
+  me.append(any);
   let dev = {...firstDev};
   const making = ask("Developer");
   marks.push(() => {
@@ -301,8 +341,10 @@ export function buildDressing(
     taps = 0;
     // Put away, they are off too, or there would be no seeing how to stop them.
     dev = {on: !dev.on, fps: false, spot: false};
+    // Where the switches for it are.
+    shown = "Me";
     mark();
-    choices.scrollTop = 0;
+    me.scrollTop = 0;
     on.dev(dev);
   });
 
@@ -354,7 +396,8 @@ export function buildDressing(
       }
     });
   }
-  // Last, as how they look is what everybody comes here for.
+  choices = world;
+  askWhen(ask, button, firstMoment, on.time);
   either(
     "Gravity",
     heavy,
@@ -373,8 +416,7 @@ export function buildDressing(
     ],
     is => on.speeds(is),
   );
-  askWhen(ask, button, firstMoment, on.time);
-  panel.append(header, choices);
+  panel.append(header, tabs, me, world);
 
   const mark = (): void => marks.forEach(m => m());
   const change = (): void => {

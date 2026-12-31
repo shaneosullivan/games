@@ -214,6 +214,7 @@ src/
   ui/hud.ts          things to do and places to go, up and down, the map credit
   ui/previews.ts     what there is to do, going along on its button
   ui/dressing.ts     the settings button, and the panel for choosing their looks
+                     and, on its other tab, how the world is
   ui/dialog.ts       the card in the middle of the screen that the next two are on
   ui/plaque.ts       what a plaque says once it is tapped
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
@@ -393,7 +394,8 @@ There is somebody in front of the camera, and it is them you steer. They walk
 and run on the ground, on roofs and on the piers, swim in the harbour, and fly
 once the up button has lifted them off, until the down button brings them back.
 The settings button at the top right turns them round to be looked at while you
-choose their features; what was chosen is kept on the device. On a horse or in
+choose their features, under **Me**; the time, gravity and the speed buttons
+are under **World**. What was chosen is kept on the device. On a horse or in
 the kart they get down for it, and are put back on when it is shut: `hold` in
 `horses/herd.ts` and `kart/kart.ts` keeps it waiting for them.
 Picking a place takes the horse or the kart there too (`visit`), down on the

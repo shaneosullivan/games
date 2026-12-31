@@ -93,6 +93,8 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Kinsale couldn't be opened this time.": "이번에는 킨세일을 열지 못했어요.",
   "Go back in": "다시 들어가기",
   Settings: "설정",
+  Me: "나",
+  World: "세상",
   "With thanks to": "고마운 분들",
   "The Garden of Remembrance": "추모 정원",
   "The black plaque on the red gate of the garden":
