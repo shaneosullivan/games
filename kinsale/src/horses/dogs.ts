@@ -8,8 +8,8 @@ import {type Coming, inWay, refuge} from "./shy";
 
 // The two dogs at Robin Rise, where the rally cars are kept. They potter about
 // the yard and the grass, sniffing at things, sit down for a while, and now and
-// then go tearing off one after the other. Whoever stops near them is run up to
-// and sat down in front of.
+// then go tearing off one after the other. Whoever stands still near them for a
+// while is trotted up to and jumped about in front of, and can pet them.
 
 type Way = Generator<
   void,
@@ -26,7 +26,7 @@ export interface Yard {
   things(): ReadonlyArray<Coming>;
 }
 
-type Mood = "stand" | "sit" | "sniff" | "go";
+type Mood = "stand" | "sit" | "sniff" | "go" | "jump";
 
 export const turnTo = (from: number, to: number): number =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -59,6 +59,13 @@ export class Dog {
   private path: Array<{readonly x: number; readonly z: number}> = [];
   private runs = false;
   private met = false;
+  /** Seconds that somebody has stood still near it; and which way they face, if
+   *  they are down on one knee petting it. */
+  private stood = 0;
+  petted: number | null = null;
+  private springs = 0;
+  private hop = 0;
+  private shade: THREE.Object3D | null = null;
   private barked = 0;
   private fled = 0;
   private speed = 0;
@@ -123,6 +130,7 @@ export class Dog {
     shadow.renderOrder = 1;
     shadow.position.y = 0.012;
     this.group.add(shadow);
+    this.shade = shadow;
     this.group.scale.setScalar(who.size);
   }
 
@@ -180,21 +188,29 @@ export class Dog {
   }
 
   /** Whoever is about, if they have stopped near enough to be gone and met. */
-  private greet(feet: THREE.Vector3, still: boolean, far: number): void {
-    const {meets, leaves, sits} = DOGS;
+  private greet(
+    feet: THREE.Vector3,
+    still: boolean,
+    far: number,
+    dt: number,
+  ): void {
+    const {meets, leaves, sits, after} = DOGS;
     const level = Math.abs(feet.y - this.at.y) < 2;
+    this.stood = still && level && far < meets ? this.stood + dt : 0;
     if (this.met && (far > leaves || !level)) {
       this.met = false;
       this.rest();
-    } else if (!this.met && still && level && far < meets) {
+    } else if (!this.met && this.stood > after) {
       this.met = true;
       this.search = null;
-      this.runs = true;
+      this.runs = false;
     }
     if (this.met) {
-      this.path = far > sits ? [feet] : [];
-      this.mood = far > sits ? "go" : "sit";
-      if (far < sits + 0.5 && this.time > this.barked) {
+      // Not off again after them for every shuffle of their feet.
+      const there = far < (this.mood === "go" ? sits : sits + 0.35);
+      this.path = there ? [] : [feet];
+      this.mood = !there ? "go" : still ? "jump" : "stand";
+      if (there && this.petted === null && this.time > this.barked) {
         this.barked = this.time + some(DOGS.barks);
         this.onBark();
       }
@@ -212,7 +228,10 @@ export class Dog {
     const {at, who} = this;
     this.time += dt;
     this.wait -= dt;
-    this.greet(feet, still, far);
+    this.greet(feet, still, far, dt);
+    if (this.petted !== null) {
+      this.beside(feet, this.petted, dt);
+    }
     if (this.search) {
       this.find();
     }
@@ -232,7 +251,8 @@ export class Dog {
       this.yaw += turn * (1 - Math.exp(-(this.runs ? 8 : 5) * dt));
       // Up to somebody, and not into them.
       const ease = this.met ? Math.min(1, (off - DOGS.sits + 0.5) / 2) : 1;
-      const top = (this.runs ? who.runs : who.walks) * ease;
+      const walks = who.walks * (this.met ? DOGS.trots : 1);
+      const top = (this.runs ? who.runs : walks) * ease;
       want = top * Math.max(0.05, Math.cos(turn));
     } else if (this.met) {
       const way = Math.atan2(feet.x - at.x, feet.z - at.z);
@@ -250,7 +270,9 @@ export class Dog {
       }
     };
     keep(other.at.x, other.at.z, DOGS.apart);
-    keep(feet.x, feet.z, DOGS.apart);
+    if (this.petted === null) {
+      keep(feet.x, feet.z, DOGS.apart);
+    }
     for (const {x, z} of this.yard.cats) {
       keep(x, z, DOGS.apart);
     }
@@ -274,6 +296,45 @@ export class Dog {
     this.group.position.copy(at);
     this.group.rotation.y = this.yaw;
     this.pose(feet, dt);
+  }
+
+  /** Jumping about at their feet, for them to pet it if they like. */
+  get eager(): boolean {
+    return this.met && (this.mood === "jump" || this.petted !== null);
+  }
+
+  /** Sat still in front of whoever is down there with it, who is facing `yaw`. */
+  private beside(feet: THREE.Vector3, yaw: number, dt: number): void {
+    const {at} = this;
+    const {side} = DOGS.pets;
+    const front = DOGS.pets.front * this.who.size;
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    const ease = 1 - Math.exp(-5 * dt);
+    at.x += (feet.x - sin * front + cos * side - at.x) * ease;
+    at.z += (feet.z - cos * front - sin * side - at.z) * ease;
+    this.path = [];
+    this.mood = "sit";
+  }
+
+  /** The top of its head and then the back of it, a share of the way along that
+   *  a hand goes. */
+  stroked(share: number, out: THREE.Vector3): THREE.Vector3 {
+    const {head, crown, who} = this;
+    const {along, sinks} = DOGS.pets;
+    const back = THREE.MathUtils.lerp(along[0], along[1], share);
+    out.set(0, crown[1] - sinks - 3 * back * back, crown[2] + back);
+    this.group.position.copy(this.at);
+    this.group.rotation.y = this.yaw;
+    this.group.scale.setScalar(who.size);
+    this.group.updateMatrixWorld(true);
+    return head.localToWorld(out);
+  }
+
+  /** Where that is, from where its head turns. */
+  private get crown(): readonly [number, number, number] {
+    const {at, lumps} = this.breed.pieces.find(p => p.name === "head")!;
+    const {a, r} = lumps[0];
+    return [0, a[1] + r[0] - at[1], a[2] - at[2]];
   }
 
   // What follows is for a dog that is told what to do: see roger.ts.
@@ -376,6 +437,19 @@ export class Dog {
         dt) /
       who.size;
 
+    // Up and down on its back legs, a few times and then a wriggle.
+    const J = DOGS.jumps;
+    this.springs = ease(this.springs, this.mood === "jump" ? 1 : 0, 7);
+    this.hop = this.springs > 0.02 ? this.hop + dt : 0;
+    const turn = this.hop % (J.many * J.each + J.rests);
+    const jumping = turn < J.many * J.each;
+    const air = jumping ? Math.sin((Math.PI * (turn % J.each)) / J.each) : 0;
+    const off = this.springs * air * J.high;
+    this.group.position.y += off * who.size;
+    if (this.shade) {
+      this.shade.position.y = 0.012 - off;
+    }
+
     const body = bit("body")!;
     const rest = body.userData.rest as THREE.Vector3;
     const bob = Math.sin(this.stride * (gallops > 0.5 ? 1 : 2));
@@ -386,8 +460,10 @@ export class Dog {
       going * bob * (0.006 + 0.03 * gallops) -
       down * 0.03 * tall;
     body.position.z = rest.z - sat * S.back * tall;
+    body.position.y -= this.springs * (1 - air) * 0.12 * tall;
     body.rotation.x =
-      -sat * S.pitch +
+      -sat * S.pitch -
+      this.springs * J.rears * (0.45 + 0.55 * air) +
       down * 0.1 +
       gallops * 0.16 * Math.sin(this.stride + 0.9);
     body.rotation.z = 0.05 * this.glad * Math.sin(time * 17) * (1 - gallops);
@@ -442,9 +518,15 @@ export class Dog {
         const [top, low] = hind ? ["thigh", "shank"] : ["arm", "fore"];
         const folds = hind ? S.hind : S.fore;
         bit(top + side)!.rotation.x =
-          -swing - lift * (hind ? 0.35 : 0.3) + sat * folds[0] - down * 0.1;
+          -swing -
+          lift * (hind ? 0.35 : 0.3) +
+          sat * folds[0] -
+          down * 0.1 +
+          this.springs * (hind ? 0.5 * J.rears : -0.5 - 0.4 * air);
         bit(low + side)!.rotation.x =
-          lift * (hind ? 0.8 : 0.95) + sat * folds[1];
+          lift * (hind ? 0.8 : 0.95) +
+          sat * folds[1] +
+          this.springs * (hind ? 0.25 * (1 - air) : 0.9);
       }
     }
   }
@@ -458,6 +540,7 @@ export class Dogs {
   private making: Generator<void, void> | null = null;
   private made = false;
   private was: Coming | null = null;
+  private pet: Dog | null = null;
 
   /** `fur` is how much of their coats this device can draw, up to 1. */
   constructor(
@@ -499,13 +582,26 @@ export class Dogs {
     return this.group.visible && dog?.tag ? dog.tag : null;
   }
 
-  /** `car` is one that they have got into. */
+  /** The one that they are petting, or would be if they knelt down. */
+  get eager(): Dog | null {
+    return this.group.visible
+      ? (this.pet ?? this.all.find(dog => dog.eager) ?? null)
+      : null;
+  }
+
+  /** `car` is one that they have got into, and `kneels` which way they face if
+   *  they are down petting one. */
   update(
     feet: THREE.Vector3,
     still: boolean,
     car: Coming | null,
+    kneels: number | null,
     dt: number,
   ): void {
+    this.pet = kneels === null ? null : this.eager;
+    for (const dog of this.all) {
+      dog.petted = dog === this.pet ? kneels : null;
+    }
     const {middle, seenFrom, haunts, chases} = DOGS;
     const near = Math.hypot(feet.x - middle[0], feet.z - middle[1]) < seenFrom;
     this.group.visible = near && this.made;

@@ -793,7 +793,10 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
 `horses/dogs.ts` is what the two of them do, and `horses/dogShape.ts` is them: a
 curly golden one and a Yorkshire terrier, off their owners' photographs. They are
 not models but round lumps run together, with strips of drawn hair laid on, made
-when somebody first comes near. Where they go is `DOGS.haunts`.
+when somebody first comes near. Where they go is `DOGS.haunts`. Whoever stands
+still near them for five seconds is trotted up to and jumped up and down at, and
+down is to kneel and pet the one that is at them (`doing.pets`); up or the stick
+gets them up again.
 
 Jaeger (`JAEGER`) is the black cat with white socks who has a cushion in the sunny
 corner by the sheds. He is Biscuit in another coat (`coloured` in

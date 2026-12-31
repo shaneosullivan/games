@@ -1623,7 +1623,16 @@ async function build(
     person.lap(guest.lap);
     cats.forEach(({cat}) => cat.update(guest, dt));
     flyer.wanted = cats.some(({cat}) => cat.rubs);
-    dogs.update(doing.feet, guest.still, guest.car, dt);
+    dogs.update(
+      doing.feet,
+      guest.still,
+      guest.car,
+      doing.pets ? doing.yaw : null,
+      dt,
+    );
+    const {eager} = dogs;
+    flyer.eager = eager?.at ?? null;
+    person.stroked = eager && ((share, out) => eager.stroked(share, out));
     roger?.update(
       doing.feet,
       doing.yaw,
@@ -1652,7 +1661,14 @@ async function build(
     offerContests();
     swing(dt);
     dogNames.forEach(({name, tag}, k) =>
-      tag.show(t(name), flyer.dressing ? null : dogs.tag(k), camera),
+      tag.show(
+        dogs.eager && dogs.eager === dogs.all[k]
+          ? `▼ ${t(`Pet ${name}`)}`
+          : t(name),
+        // Not over their face, down there with it.
+        flyer.dressing || flyer.doing.pets ? null : dogs.tag(k),
+        camera,
+      ),
     );
     rogerName.show(
       t(ROGER.name),

@@ -3118,13 +3118,34 @@ export const DOGS = {
   /** How long they stay in one place, seconds; and how often it is a chase. */
   rests: [2, 7] as const,
   chases: 0.22,
-  /** Whoever stops this near is run up to, metres, and sat down in front of
-   *  that near; until they are this far off again. */
+  /** Whoever has stood still this near, metres, for so many seconds is trotted
+   *  up to, at so many times a walk, and jumped up and down in front of that
+   *  near; until they are this far off again. */
   meets: 9,
-  sits: 1.35,
+  after: 5,
+  trots: 1.55,
+  sits: 1.05,
   leaves: 12,
-  /** Seconds from one bark to the next, sat there. */
-  barks: [5, 14] as const,
+  /** Seconds from one bark to the next, jumping about there. */
+  barks: [2, 5] as const,
+  /** So many jumps one after another, seconds for each, and seconds stood
+   *  wriggling before the next lot; how high, metres, for its size; and how far
+   *  up on its back legs it is, radians. */
+  jumps: {many: 5, each: 0.46, rests: 0.9, high: 0.26, rears: 0.55},
+  /** Down on one knee to pet one: seconds to get there; how far in front of
+   *  them it sits, for its size, and to their right, metres; how often they stroke it, from
+   *  how far in front of the top of its head to how far behind, and how far
+   *  into its fur; and where the camera goes, as CUDDLE.camera. */
+  pets: {
+    kneels: 0.5,
+    front: 0.58,
+    side: 0.1,
+    strokes: 0.75,
+    along: [0.03, -0.1] as const,
+    sinks: 0.01,
+    elbow: [0.8, -0.35, -0.3] as const,
+    camera: {round: 2.2, pitch: -0.2, near: 0.6, lasts: 2.5, high: 0.62},
+  },
   /** How far they keep from each other and from people, and from the sides of
    *  a car, metres. */
   apart: 0.75,

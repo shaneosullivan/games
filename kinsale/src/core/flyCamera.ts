@@ -32,6 +32,7 @@ import {
   SWIMS,
   TREMOR,
   VIEW,
+  DOGS,
 } from "../config";
 import type {Stand} from "../config";
 import type {Balloon} from "../balloon/balloon";
@@ -228,6 +229,7 @@ export class FlyCamera {
     slope: 0,
     falls: false,
     cuddle: false,
+    pets: false,
     bench: null,
     tremor: {
       at: new THREE.Vector3(),
@@ -350,6 +352,8 @@ export class FlyCamera {
   /** The cat is at their legs, so down is to sit with it; seconds that the
    *  camera has been going round to see; and up is still held from getting up. */
   wanted = false;
+  /** A dog is jumping about there, so down is to pet it: where it is. */
+  eager: THREE.Vector3 | null = null;
   private turning = 0;
   private gettingUp = false;
   /** Seconds they have stood by a bench; and they have only just got up. */
@@ -928,7 +932,9 @@ export class FlyCamera {
       !pushed &&
       !this.rested &&
       !this.wanted &&
+      !this.eager &&
       !doing.cuddle &&
+      !doing.pets &&
       Math.hypot(this.velocity.x, this.velocity.z) < 0.3;
     const {x, y, z} = position;
     const seat = still ? seats.near(x, y - FLY.eyeHeight, z) : null;
@@ -972,23 +978,30 @@ export class FlyCamera {
     if (this.stepBench(asked, dt)) {
       return 0;
     }
-    if (!doing.cuddle) {
-      if (!this.wanted || asked >= 0 || !this.idle) {
+    if (!doing.cuddle && !doing.pets) {
+      const {eager} = this;
+      if (!(this.wanted || eager) || asked >= 0 || !this.idle) {
         return asked;
       }
-      doing.cuddle = true;
+      doing.cuddle = this.wanted;
+      doing.pets = !this.wanted;
+      if (eager && doing.pets) {
+        const {x, z} = this.position;
+        doing.yaw = Math.atan2(x - eager.x, z - eager.z);
+      }
       this.turning = 0;
       this.velocity.set(0, 0, 0);
     } else if (asked > 0) {
-      doing.cuddle = false;
+      doing.cuddle = doing.pets = false;
       this.gettingUp = true;
       return 0;
     } else if (Math.hypot(this.stick.x, this.stick.y) > 0.2) {
-      doing.cuddle = false;
+      doing.cuddle = doing.pets = false;
       return asked;
     }
     // Round to the front of them, or all there is to see of it is their back.
-    this.comeRound(doing.yaw, CUDDLE.camera, dt);
+    const {camera} = doing.pets ? DOGS.pets : CUDDLE;
+    this.comeRound(doing.yaw, camera, dt);
     return 0;
   }
 
@@ -1021,7 +1034,7 @@ export class FlyCamera {
     const twice = this.twice;
     this.twice = false;
     if (!this.idle) {
-      this.doing.cuddle = false;
+      this.doing.cuddle = this.doing.pets = false;
       this.doing.bench = null;
     }
     const {dressing, from} = this;
@@ -1051,17 +1064,19 @@ export class FlyCamera {
       Math.hypot(this.stick.x, this.stick.y) < 0.2;
     const drawn = this.doing.cuddle
       ? CUDDLE.camera.near
-      : this.doing.bench
-        ? BENCH.camera.near
-        : this.reads
-          ? READS.near
-          : this.skimming
-            ? ERRAND.skim.back
-            : this.errand?.way.length
-              ? ERRAND.back
-              : this.aloft()
-                ? CLIMB.back
-                : 1;
+      : this.doing.pets
+        ? DOGS.pets.camera.near
+        : this.doing.bench
+          ? BENCH.camera.near
+          : this.reads
+            ? READS.near
+            : this.skimming
+              ? ERRAND.skim.back
+              : this.errand?.way.length
+                ? ERRAND.back
+                : this.aloft()
+                  ? CLIMB.back
+                  : 1;
     this.drawn +=
       (drawn - 1 - this.drawn) * (1 - Math.exp(-ERRAND.skim.ease * dt));
     const left = this.stepHalt(dt);
@@ -2347,7 +2362,7 @@ export class FlyCamera {
     this.climber.letGo();
     this.slip = null;
     this.doing.bench = null;
-    this.doing.cuddle = false;
+    this.doing.cuddle = this.doing.pets = false;
     this.waits = 0;
     this.hero = false;
     this.aimed = null;
@@ -2724,16 +2739,17 @@ export class FlyCamera {
     const dz = Math.cos(this.yaw) * cos;
     // They are looked at in the middle and not over the top of their head.
     this.seated +=
-      ((this.doing.cuddle || this.doing.bench ? 1 : 0) - this.seated) *
+      ((this.doing.cuddle || this.doing.pets || this.doing.bench ? 1 : 0) -
+        this.seated) *
       (1 - Math.exp(-3 * dt));
     // On a bench they are a step from where they stood.
     const {bench} = this.doing;
     if (bench) {
       this.lookAt.set(bench.x - position.x, bench.z - position.z);
       this.lookUp = bench.y - (position.y - FLY.eyeHeight) + 0.35;
-    } else if (this.doing.cuddle) {
+    } else if (this.doing.cuddle || this.doing.pets) {
       this.lookAt.set(0, 0);
-      this.lookUp = CUDDLE.camera.high;
+      this.lookUp = (this.doing.pets ? DOGS.pets : CUDDLE).camera.high;
     }
     const y = mix(
       this.eased -
