@@ -44,6 +44,10 @@ const CSS = `
     right: max(12px, env(safe-area-inset-right));
     top: calc(max(12px, env(safe-area-inset-top)) + 122px); }
 }
+/* Under the button to stop: the clock and the count are in the middle. */
+.k-racing .k-karting .k-cockpit.k-aloft { margin: 0; left: auto;
+  right: max(12px, env(safe-area-inset-right));
+  top: calc(max(12px, env(safe-area-inset-top)) + 64px); }
 .k-karting .k-cockpit:active { background: #0b1c2e; }
 .k-choosing ~ .k-karting .k-cockpit { visibility: hidden; }
 
@@ -270,12 +274,22 @@ function outline(via: ReadonlyArray<readonly [number, number]>): string {
     d="M${line.join("L")}Z"/></svg>`;
 }
 
+/** What is on the button to look out, by what they are in: a picture of it, to
+ *  see it from outside again, and what it says before. */
+const LOOKS: Readonly<Record<Ride | "balloon", readonly [string, string]>> = {
+  kart: ["🏎️", "Cockpit"],
+  rally: ["🏎️", "Cockpit"],
+  bike: ["🚲", "Rider's eyes"],
+  balloon: ["🎈", "Look out"],
+};
+
 export interface KartingUi {
   /** Whether the cards are up, and what they are for. */
   offer(on: boolean, ride: Ride): void;
-  /** The button to look out from the driver's seat, or from the basket of a
-   *  balloon, or to stop: whether they are, or nothing for no button. */
-  cockpit(inside: boolean | null, balloon: boolean): void;
+  /** The button to look out from the driver's seat, from the basket of a balloon
+   *  or from a bicycle, or to stop: whether they are, or nothing for no button.
+   *  `high` is that there is nothing else up at the top for it to be under. */
+  cockpit(inside: boolean | null, from: Ride | "balloon", high: boolean): void;
   count(n: number): void;
   finish(result: RaceResult): void;
   /** Whether there is something up that is to be read and not driven past. */
@@ -472,14 +486,15 @@ export function buildKarting(
     get reading() {
       return !times.hidden;
     },
-    cockpit(inside, balloon) {
+    cockpit(inside, from, high) {
+      cockpit.classList.toggle("k-aloft", high);
       if (inside !== looking) {
         looking = inside;
         cockpit.hidden = inside === null;
-        cockpit.classList.toggle("k-aloft", balloon);
+        const [picture, words] = LOOKS[from];
         cockpit.textContent = inside
-          ? `${balloon ? "🎈" : "🏎️"} ${t("Outside")}`
-          : `👀 ${t(balloon ? "Look out" : "Cockpit")}`;
+          ? `${picture} ${t("Outside")}`
+          : `👀 ${t(words)}`;
       }
     },
     offer(on, ride) {

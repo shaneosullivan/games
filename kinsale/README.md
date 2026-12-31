@@ -681,6 +681,10 @@ stops and backs up. They have a race and a time trial as
 the kart has, against others on bicycles, and a short lap of their own, the Town
 Loop: the kart's take ten minutes at the speed of a bicycle.
 
+**Rider's eyes** puts the camera where the rider's eyes are once they have been
+posed (`Person.eyes()`, `BIKES.eyes`), so it goes down over the bars with them.
+Only some of the leaning into a bend is seen, or it makes you dizzy.
+
 ## The rally cars
 
 A Lancia Stratos, a Fulvia and a Delta Integrale are parked outside the sheds at

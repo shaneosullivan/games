@@ -1241,15 +1241,16 @@ async function build(
     contests.offer(picking && !flyer.dressing, rideOf(now));
     contests.cockpit(
       flyer.driven &&
-        now.car &&
-        still &&
+        // At any time on a bicycle, which has nothing else up there.
+        (now.bike || (now.car && still)) &&
         !flyer.dressing &&
         karting.stage !== "home"
         ? flyer.cockpit
         : flyer.floats && !flyer.dressing
           ? flyer.cockpit
           : null,
-      flyer.floats !== null,
+      flyer.floats ? "balloon" : rideOf(now),
+      flyer.floats !== null || (now.bike !== null && !picking),
     );
     // The things to do and the places to go are laid out right over it.
     const free =
@@ -1749,6 +1750,9 @@ async function build(
       dt,
       flyer.driven ? garage.now.mount : flyer.riding ? herd.mount : null,
     );
+    if (flyer.driven && flyer.cockpit && garage.now.bike && !flyer.dressing) {
+      person.eyes(camera.position);
+    }
     hud.classList.toggle("driving", flyer.driven !== null);
     hud.classList.toggle(HUD.primed, flyer.primed);
     const {car, body, squeal, spec, heard} = garage.now;
@@ -1800,7 +1804,9 @@ async function build(
         Math.max(0, heightAt(map.ground, camera.position.x, camera.position.z)),
     );
     camera.near = inside
-      ? RALLY.cockpit.near
+      ? garage.now.bike
+        ? BIKES.eyes.near
+        : RALLY.cockpit.near
       : flyer.floats && flyer.cockpit && !flyer.dressing
         ? BALLOON.eyes.near
         : VIEW.near + above * VIEW.nearPerMetre;
@@ -1826,12 +1832,14 @@ async function build(
     greenery.update(camera.position);
     grass.update(camera.position, above);
     renderer.info.reset();
+    person.inFront(true);
     figure.draw(
       renderer,
       flyer.doing.size,
       under,
       !herd.under && garage.now.bike ? BIKES.shadow.ridden : undefined,
     );
+    person.inFront(!inside);
     // The ripples hide what is missing from it.
     thinOut(camera.position, quality.crumbs * detail * REFLECTED);
     water.reflect(renderer, scene, camera);

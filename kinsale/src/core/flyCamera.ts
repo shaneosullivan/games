@@ -3,6 +3,7 @@ import * as THREE from "three";
 import {Reading, plaques} from "../world/plaques";
 import {
   BALLOON,
+  BIKES,
   BENCH,
   READS,
   BESIDE,
@@ -145,6 +146,8 @@ export interface Footing {
 }
 
 const peek = new THREE.Euler();
+const lies = new THREE.Euler();
+const laid = new THREE.Quaternion();
 
 /** Something with a wheel and pedals, that somebody is sat in. */
 export interface Driven {
@@ -2876,11 +2879,11 @@ export class FlyCamera {
   /** Through the driver's own eyes, wherever a drag has turned their head. */
   private lookOut(what: Driven, dt: number): void {
     const {camera} = this;
-    const {seat, eyes} = what.spec;
-    if (!eyes) {
+    const {seat, eyes, bike} = what.spec;
+    if (!eyes && !bike) {
       return;
     }
-    const K = RALLY.cockpit;
+    const K = bike ? BIKES.eyes : RALLY.cockpit;
     const dragged = this.fingers.size > 0;
     if (!dragged) {
       // Straight ahead again as soon as it is let go of.
@@ -2890,17 +2893,25 @@ export class FlyCamera {
     const level = what.spec.camera.pitch;
     const nod = dragged ? this.pitch - level : 0;
     this.glance += (nod - this.glance) * (1 - Math.exp(-10 * dt));
-    camera.position
-      .set(seat.side, eyes.high, eyes.back)
-      .applyQuaternion(what.frame)
-      .add(what.at);
+    if (eyes) {
+      camera.position
+        .set(seat.side, eyes.high, eyes.back)
+        .applyQuaternion(what.frame)
+        .add(what.at);
+    }
+    // On a bicycle they lean about too much for that. Whoever has them pedal
+    // puts the camera at their eyes, once it is known where those are.
     peek.set(
       K.pitch + THREE.MathUtils.clamp(this.glance, -0.5, 0.4),
       THREE.MathUtils.clamp(aside, -K.turns, K.turns),
       0,
       "YXZ",
     );
-    camera.quaternion.setFromEuler(peek).premultiply(what.frame);
+    lies.setFromQuaternion(what.frame, "YXZ");
+    if (bike) {
+      lies.z *= BIKES.eyes.leans;
+    }
+    camera.quaternion.setFromEuler(peek).premultiply(laid.setFromEuler(lies));
     camera.fov = K.fov;
     this.tooClose = false;
   }

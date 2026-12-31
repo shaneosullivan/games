@@ -243,6 +243,7 @@ export class Person {
   /** What is on their hands when they are looked out of. */
   readonly gloves = new Gloves();
   private gloved = false;
+  private outOf = false;
   /** What they have on for riding, if anything; its hat, on its way down on to
    *  their head from 0 to 1; and whether it is all coming off. */
   private kit: Kit | null = null;
@@ -478,9 +479,10 @@ export class Person {
   /** Whether they are being looked out of, and not at: with no head in the
    *  way, and gloves on. */
   set inside(on: boolean) {
-    this.gloved = on && this.gloves.ready && !this.bare;
+    // Those are for the rally cars. On a bicycle it is their own two hands.
+    this.gloved = on && this.gloves.ready && !this.bare && !this.pedals;
     this.gloves.wear(this.gloved);
-    this.head.visible = !on;
+    this.inFront(!on);
     for (const {children} of [...this.arms, ...this.elbows]) {
       for (const own of children) {
         if (own instanceof THREE.Mesh) {
@@ -488,6 +490,28 @@ export class Person {
         }
       }
     }
+  }
+
+  /** What is in the way of looking out of them: their head, and on a bicycle
+   *  the front of them too. Their shadow has all of it. */
+  inFront(shown: boolean): void {
+    this.head.visible = shown;
+    this.outOf = !shown;
+    for (const o of this.chest.children) {
+      if (o instanceof THREE.Mesh && o !== this.cape?.mesh) {
+        o.visible = shown || !this.pedals;
+      }
+    }
+    if (this.cape && this.pedals) {
+      this.cape.mesh.visible = shown;
+    }
+  }
+
+  /** Where they look out from, in the world, as they are now. */
+  eyes(out: THREE.Vector3): THREE.Vector3 {
+    const [up, on] = BIKES.eyes.at;
+    this.head.updateWorldMatrix(true, false);
+    return this.head.localToWorld(out.set(0, up, on));
   }
 
   /** What they put on to be looked out of. */
@@ -1063,7 +1087,12 @@ export class Person {
     w.kneeL = w.kneeR = 1;
     // Low over the bars to go fast, and sat up to slow down, looking ahead.
     w.spine =
-      lerp(BIKES.bar.back[0], BIKES.bar.back[1], kart.tuck) + 0.06 * pushes;
+      lerp(
+        BIKES.bar.back[0],
+        BIKES.bar.back[1],
+        kart.tuck * (this.outOf ? BIKES.eyes.bends : 1),
+      ) +
+      0.06 * pushes;
     w.headX = 0.12 - w.spine * 0.85;
     w.headY = 0.5 * kart.steer;
     w.armLx = w.armRx = -0.9;

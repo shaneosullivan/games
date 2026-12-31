@@ -12924,6 +12924,18 @@ export const BIKES = {
     ...{chases: 0.6, slows: 0.35, leans: 5},
     back: [0.1, 0.78] as const,
   },
+  /** Out of the rider's own eyes: how wide, degrees; how near is drawn; how far
+   *  down they look, so as to have the bars in it, and how far a drag can turn
+   *  their head, radians; and how much of the leaning into a bend is seen, as
+   *  all of it would make anybody dizzy. Their head is so big that their eyes
+   *  are out over the bars. So they look from further back than that, up and
+   *  forward of where the head turns, metres, with nothing drawn of them but
+   *  their arms and legs; and only bend down that much of the way. */
+  eyes: {
+    ...{fov: 72, near: 0.06, pitch: -0.3, turns: 1.6, leans: 0.3},
+    at: [-0.02, -0.25] as const,
+    bends: 0.45,
+  },
   /** Which of RACING.tracks they are offered, the first being the one that is
    *  picked. The times are for either of them. */
   tracks: ["town-loop", "compass-hill"] as ReadonlyArray<string>,
