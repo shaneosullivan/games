@@ -2914,11 +2914,6 @@ export const WINGS = {
     wide: 0.021,
     gold: 0xf2cf6b,
   },
-  /** Down steeply it draws them in: from this many metres down for each one
-   *  along, and all the way at that many, so long as it is this fast, metres a
-   *  second. How far open they are then, how far they are held up, radians, and
-   *  how quickly they get there. */
-  dive: {from: 0.16, to: 0.31, fast: 5, open: 0.16, raised: 0.12, ease: 6},
   /** High up it is a good deal faster than a horse, and would go that much
    *  wider round a bend. So it slows to a horse's best: by this share of what
    *  it is over, a power of e, for each radian it turns; and the stick has it
@@ -2927,7 +2922,8 @@ export const WINGS = {
   /** Beats a second, on the level and going straight up; and how far up and
    *  down each goes, radians. */
   beats: {slow: 1.15, fast: 2.3, big: 0.62},
-  /** How far open they are with somebody up, stood on the ground. */
+  /** How far open they are with somebody up, once it is going along the
+   *  ground. Stood still it folds them. */
   open: 0.7,
   stretch: {often: 0.16},
   /** Metres a second near the ground, for each speed there is to pick. As for
@@ -2937,6 +2933,30 @@ export const WINGS = {
    *  down, next to somebody without one. */
   response: 3.4,
   climbs: 0.55,
+  /** ▼ held this long, seconds, with this many metres still to go, folds them
+   *  and it dives. */
+  dive: {
+    held: 0.25,
+    from: 9,
+    /** Down it goes this many times as fast as it would have, and so much on
+     *  top; along, this many times. Metres a second. */
+    down: 2.2,
+    more: 16,
+    along: 1.7,
+    most: 200,
+    /** It pulls out by going no faster than this near the ground, and this much
+     *  more for each metre over it. */
+    gentle: 5,
+    eases: 1.5,
+    /** Seconds to fold them, more or less; how far open they are left; and how
+     *  far its nose goes down, radians. */
+    folds: 0.22,
+    open: 0.1,
+    tips: 0.95,
+    /** How far down the camera looks, radians, and how much wider, degrees. */
+    pitch: -0.3,
+    wider: 14,
+  },
   /** Got down from away from home it flies back by itself: how fast, metres a
    *  second, how high over the ground, and how steeply it comes down to it. */
   home: {speed: 22, high: 32, steep: 0.55, climbs: 10},

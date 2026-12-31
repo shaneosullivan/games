@@ -790,7 +790,8 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   wings and horn, and `coat.ts` its rainbow mane and tail and gold hooves. In the air it goes by
   the same rules as somebody flying without one, ▲ and ▼ and a double tap, even
   with gravity on (`winging` in `flyCamera.ts`). Got down from, it flies home over
-  the roofs: `soar` in `herd.ts`. In a race it stays on the ground.
+  the roofs: `soar` in `herd.ts`. With ▼ held it folds its wings and dives, and
+  pulls out before the ground (`WINGS.dive`). In a race it stays on the ground.
 - **Slow and medium only count while the buttons for them are shown**, which they
   are not to begin with. Hidden, everything goes as fast as it can.
 - **Up on one they have a helmet, and three outfits to pick from** (`OUTFIT`),
