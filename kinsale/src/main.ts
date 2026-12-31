@@ -120,6 +120,7 @@ import {buildSpeed} from "./ui/speed";
 import {buildMeeting} from "./ui/meeting";
 import {buildOutfits} from "./ui/outfits";
 import {Portraits} from "./ui/portraits";
+import {drawAfresh} from "./ui/afresh";
 import {sayTrouble} from "./ui/trouble";
 import {buildBuildings} from "./world/buildings";
 import {buildEasternRoad} from "./world/easternRoad";
@@ -1571,6 +1572,7 @@ async function build(
       resize();
     }
   };
+  drawAfresh(app);
   refit();
   new ResizeObserver(refit).observe(app);
   window.addEventListener("pageshow", refit);
