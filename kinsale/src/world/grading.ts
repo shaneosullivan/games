@@ -3,13 +3,13 @@ import {
   EASTERN_KERB,
   EASTERN_ROAD,
   HAMLETS,
-  HANGS,
   ROADS,
   SETTLE,
   SHORE,
   STEEL_UNITS,
   SUMMERCOVE,
   TERRACE,
+  WALL_FOOT,
 } from "../config";
 import {BUILDING_KINDS, Grid, MapData, heightAt} from "./mapData";
 import {doorPaths} from "./paths";
@@ -47,12 +47,15 @@ export function gradeRoads(
   hold(smooth);
   const {roads} = map;
   const {width, height, cell} = g;
+  const was = g.h.slice();
 
   // For every post of the ground: how far the nearest road is, and how high.
   const nearest = new Float32Array(width * height).fill(Infinity);
   const target = new Float32Array(width * height);
   const level = new Float32Array(width * height);
   const flat = new Float32Array(width * height);
+  /** And whether that road was measured. */
+  const told = new Uint8Array(width * height);
 
   for (let i = 0; i < roads.count; i++) {
     const kind = roads.meta.kind[i];
@@ -93,6 +96,7 @@ export function gradeRoads(
           (ROADS.widths[kind] / 2 +
             most.shoulder +
             most.verge +
+            (known ? ROADS.brow : 0) +
             ROADS.gradeStep / 2) /
             cell,
         );
@@ -128,6 +132,7 @@ export function gradeRoads(
               target[n] = py + (y - py) * t;
               level[n] = verge;
               flat[n] = shoulder;
+              told[n] = known ? 1 : 0;
             }
           }
         }
@@ -138,6 +143,7 @@ export function gradeRoads(
     }
   }
 
+  const edge = nearest.map((d, n) => d + flat[n]);
   const trackHalf = ROADS.widths[5] / 2 + ROADS.gradeShoulder;
   for (let n = 0; n < nearest.length; n++) {
     // The shore keeps its shape: the tide line is traced to a couple of
@@ -152,8 +158,14 @@ export function gradeRoads(
         g.x0 + (n % width) * cell,
         g.z0 + Math.floor(n / width) * cell,
       );
-    if (nearest[n] === Infinity || (wet && !held)) {
+    if (nearest[n] === Infinity || (wet && !held && !sure[n])) {
       continue;
+    }
+    if (sure[n] || (told[n] && g.h[n] > 0)) {
+      // Over the edge of a cliff one post is on the shore and the next half
+      // way up, all along it, which is a row of peaks.
+      const out = Math.max(0, nearest[n]);
+      g.h[n] = Math.max(g.h[n], target[n] - out * ROADS.cliff);
     }
     const t = Math.min(1, Math.max(0, nearest[n] / level[n]));
     const w = 1 - t * t * (3 - 2 * t);
@@ -177,6 +189,7 @@ export function gradeRoads(
     }
   }
   terraces(map, smooth, nearest);
+  settleWalls(map, was, edge);
   return smooth;
 }
 
@@ -200,8 +213,6 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
   const best = new Float32Array(g.h.length).fill(Infinity);
   const shelf = new Float32Array(g.h.length);
   const upOnly = new Uint8Array(g.h.length);
-  /** Where the ground was measured round a house, how high its door is. */
-  const sill = new Float32Array(g.h.length);
   const {sure} = map;
   const {pad, bank} = TERRACE;
   for (let i = 0; i < buildings.count; i++) {
@@ -248,8 +259,6 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
       y = Math.min(from + climb, Math.max(from - climb, y));
     }
     y = Math.max(seen?.stands ?? y, TERRACE.least);
-    const step =
-      seen?.stands ?? (way ? heightAt(g, way.door[0], way.door[1]) : lo);
     const reach = pad + bank;
     const i0 = Math.max(0, Math.ceil((x0 - reach - g.x0) / g.cell));
     const i1 = Math.min(g.width - 1, Math.floor((x1 + reach - g.x0) / g.cell));
@@ -263,12 +272,15 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
           best[k] = d;
           shelf[k] = y;
           upOnly[k] = view ? 1 : 0;
-          sill[k] = step;
         }
       }
     }
   }
   for (let k = 0; k < best.length; k++) {
+    // The yard was dug before it was measured, and is as flat as it is.
+    if (sure?.[k]) {
+      continue;
+    }
     const d = best[k];
     // The shore keeps its shape, but for what has a house on top of it.
     const drowned = g.h[k] < ROADS.gradeAbove;
@@ -282,16 +294,6 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
       continue;
     }
     const t = Math.min(1, Math.max(0, (d - pad) / bank));
-    if (sure?.[k]) {
-      // The yard was dug before it was measured, and is as flat as it is. All
-      // it wants is for a steep bank, which is a slope between two posts here,
-      // to be kept from going up over the windows.
-      const most = sill[k] + TERRACE.sill;
-      if (g.h[k] > most) {
-        g.h[k] += (most - g.h[k]) * (1 - t * t * (3 - 2 * t));
-      }
-      continue;
-    }
     g.h[k] += (shelf[k] - g.h[k]) * (1 - t * t * (3 - 2 * t));
   }
 }
@@ -367,22 +369,35 @@ export function levelDrive(map: MapData, smooth: Grid): void {
   }
 }
 
-/** Moves the ground at a spot by so much, by moving the three posts that it hangs
- *  from, each as much as it hangs from it: the same two triangles to a square
- *  as `heightAt`. */
-export function nudge(g: Grid, x: number, z: number, by: number): void {
+/** The three posts that the ground at a spot hangs from, and how much of it
+ *  hangs from each: the same two triangles to a square as `heightAt`. */
+function hangsFrom(
+  g: Grid,
+  x: number,
+  z: number,
+): {posts: Array<number>; shares: Array<number>} {
   const u = (x - g.x0) / g.cell;
   const v = (z - g.z0) / g.cell;
   const k = Math.floor(v) * g.width + Math.floor(u);
   const [fu, fv] = [u % 1, v % 1];
   const low = fu + fv <= 1;
-  const [n, a] = low ? [k, 1 - fu - fv] : [k + g.width + 1, fu + fv - 1];
-  const b = low ? fu : 1 - fv;
-  const c = low ? fv : 1 - fu;
+  return {
+    posts: [low ? k : k + g.width + 1, k + 1, k + g.width],
+    shares: low ? [1 - fu - fv, fu, fv] : [fu + fv - 1, 1 - fv, 1 - fu],
+  };
+}
+
+/** Moves the ground at a spot by so much, by moving what it hangs from, each as
+ *  much as it hangs from it. */
+export function nudge(g: Grid, x: number, z: number, by: number): void {
+  const {
+    posts: [n, k, m],
+    shares: [a, b, c],
+  } = hangsFrom(g, x, z);
   const each = by / (a * a + b * b + c * c);
   g.h[n] += each * a;
-  g.h[k + 1] += each * b;
-  g.h[k + g.width] += each * c;
+  g.h[k] += each * b;
+  g.h[m] += each * c;
 }
 
 /** Lets the ground down wherever it stands up through a road. It is only known
@@ -442,74 +457,127 @@ export function levelHamlets({ground: g}: MapData): void {
   }
 }
 
-/** Puts the ground under a house back to where it was measured, wherever the
- *  road behind has brought it up. The front of it would come through the wall
- *  otherwise, and bury the windows. `uncut` is the land before any road. */
-export function keepUnder(map: MapData, uncut: Float32Array): void {
+/** Settles the ground along the walls of every house back to where it was
+ *  measured, `was`, after the roads by it were levelled. What is under a house
+ *  is not seen, so those posts go wherever suits the ground outside the walls;
+ *  and none is moved that a road lies on. `edge` is how far each is from one. */
+function settleWalls(
+  map: MapData,
+  was: Float32Array,
+  edge: Float32Array,
+): void {
   const {ground: g, buildings, sure} = map;
   if (!sure) {
     return;
   }
-  for (let i = 0; i < buildings.count; i++) {
+  const {every, out, road, most, passes, share, lean} = WALL_FOOT;
+  const rings = Array.from({length: buildings.count}, (_, i) => {
     const at = buildings.starts[i] * 2;
-    const c = buildings.coords.subarray(at, at + buildings.counts[i] * 2);
-    const xs = c.filter((_, n) => n % 2 === 0);
-    const zs = c.filter((_, n) => n % 2 === 1);
-    const i0 = Math.max(0, Math.ceil((Math.min(...xs) - g.x0) / g.cell));
-    const j0 = Math.max(0, Math.ceil((Math.min(...zs) - g.z0) / g.cell));
-    const i1 = Math.min(g.width - 1, (Math.max(...xs) - g.x0) / g.cell);
-    const j1 = Math.min(g.height - 1, (Math.max(...zs) - g.z0) / g.cell);
-    for (let j = j0; j <= j1; j++) {
-      for (let u = i0; u <= i1; u++) {
-        const k = j * g.width + u;
-        if (
-          sure[k] &&
-          g.h[k] > uncut[k] + TERRACE.sill &&
-          ringDistance(c, g.x0 + u * g.cell, g.z0 + j * g.cell) === 0
-        ) {
-          g.h[k] = uncut[k];
+    return buildings.coords.subarray(at, at + buildings.counts[i] * 2);
+  }).filter(c => sure[postBy(g, c[0], c[1])]);
+  // Every post under a house, and which houses are about each.
+  const under = new Uint8Array(g.h.length);
+  const about = new Map<number, Array<Float32Array>>();
+  for (const c of rings) {
+    let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let n = 0; n < c.length; n += 2) {
+      x0 = Math.min(x0, c[n]);
+      x1 = Math.max(x1, c[n]);
+      z0 = Math.min(z0, c[n + 1]);
+      z1 = Math.max(z1, c[n + 1]);
+    }
+    for (let z = z0 - g.cell; z <= z1 + g.cell; z += g.cell) {
+      for (let x = x0 - g.cell; x <= x1 + g.cell; x += g.cell) {
+        const k = postBy(g, x, z);
+        about.set(k, [...(about.get(k) ?? []), c]);
+        const px = g.x0 + (k % g.width) * g.cell;
+        const pz = g.z0 + Math.floor(k / g.width) * g.cell;
+        if (ringDistance(c, px, pz) === 0) {
+          under[k] = 1;
         }
       }
+    }
+  }
+  const before = {...g, h: was};
+  const spots: Array<{
+    posts: Array<number>;
+    shares: Array<number>;
+    free: Array<number>;
+    y: number;
+    sum: number;
+  }> = [];
+  const look = (c: Float32Array, x: number, z: number): void => {
+    const k = postBy(g, x, z);
+    if (
+      !sure[k] ||
+      (about.get(k) ?? []).some(q => q !== c && ringDistance(q, x, z) === 0) ||
+      ringDistance(c, x, z) === 0
+    ) {
+      return;
+    }
+    const {posts, shares} = hangsFrom(g, x, z);
+    // How far off the road is, as near as the posts can say.
+    const far = posts.reduce(
+      (a, p, n) => a + Math.min(20, edge[p]) * shares[n],
+      0,
+    );
+    const free = shares.map((s, n) =>
+      under[posts[n]] || edge[posts[n]] > road ? s : 0,
+    );
+    const sum = free.reduce((a, s) => a + s * s, 0);
+    if (far > road && sum > 0.02) {
+      spots.push({posts, shares, free, y: heightAt(before, x, z), sum});
+    }
+  };
+  for (const c of rings) {
+    for (let n = 0; n < c.length; n += 2) {
+      const m = (n + 2) % c.length;
+      const [dx, dz] = [c[m] - c[n], c[m + 1] - c[n + 1]];
+      const long = Math.sqrt(dx * dx + dz * dz);
+      for (let s = every / 2; s < long; s += every) {
+        const [x, z] = [c[n] + (dx * s) / long, c[n + 1] + (dz * s) / long];
+        for (const o of out) {
+          look(c, x - (dz / long) * o, z + (dx / long) * o);
+          look(c, x + (dz / long) * o, z - (dx / long) * o);
+        }
+      }
+    }
+  }
+  const begun = g.h.slice();
+  for (let pass = 0; pass < passes; pass++) {
+    // Kept from pulling against each other: each leans a little to how it was.
+    for (let k = 0; k < g.h.length; k++) {
+      if (under[k] && was[k] > ROADS.gradeAbove) {
+        g.h[k] += (was[k] - g.h[k]) * lean;
+      }
+    }
+    for (const {posts, shares, free, y, sum} of spots) {
+      const off = y - posts.reduce((a, p, n) => a + g.h[p] * shares[n], 0);
+      posts.forEach((p, n) => {
+        // The tide line stays where it is.
+        if (free[n] > 0 && was[p] > ROADS.gradeAbove) {
+          g.h[p] = clamp(
+            g.h[p] + (off * share * free[n]) / sum,
+            Math.min(begun[p], was[p]) - most,
+            Math.max(begun[p], was[p]) + most,
+          );
+        }
+      });
     }
   }
 }
 
-/** Lets the ground hang between what is up the hill and what is down it: see
- *  HANGS. `road` is every post that a road is laid by, and `smooth` how high
- *  each road is: a house beside one may have lifted the edge of it. */
-export function hangGround(map: MapData, road: Uint8Array, smooth: Grid): void {
-  const {ground: g, buildings} = map;
-  const rings = Array.from({length: buildings.count}, (_, i) => {
-    const at = buildings.starts[i] * 2;
-    return buildings.coords.subarray(at, at + buildings.counts[i] * 2);
-  });
-  for (const ring of HANGS.places) {
-    const edge = ring.flat();
-    const near = rings.filter(
-      c => ringDistance(edge, c[0], c[1]) < 60 && c.length > 4,
-    );
-    const loose: Array<number> = [];
-    for (let k = 0; k < g.h.length; k++) {
-      const x = g.x0 + (k % g.width) * g.cell;
-      const z = g.z0 + Math.floor(k / g.width) * g.cell;
-      if (
-        ringDistance(edge, x, z) === 0 &&
-        !near.some(c => ringDistance(c, x, z) < HANGS.clear)
-      ) {
-        if (road[k]) {
-          g.h[k] = smooth.h[k];
-        } else {
-          loose.push(k);
-        }
-      }
-    }
-    for (let pass = 0; pass < HANGS.passes; pass++) {
-      for (const k of loose) {
-        g.h[k] =
-          (g.h[k - 1] + g.h[k + 1] + g.h[k - g.width] + g.h[k + g.width]) / 4;
-      }
-    }
-  }
+const clamp = (v: number, lo: number, hi: number): number =>
+  Math.min(hi, Math.max(lo, v));
+
+/** The post nearest a spot. */
+function postBy(g: Grid, x: number, z: number): number {
+  const i = Math.round((x - g.x0) / g.cell);
+  const j = Math.round((z - g.z0) / g.cell);
+  return (
+    Math.min(g.height - 1, Math.max(0, j)) * g.width +
+    Math.min(g.width - 1, Math.max(0, i))
+  );
 }
 
 /** How far a spot is from a line, and how high the line is there. */
@@ -651,6 +719,7 @@ export function levelSchool(map: MapData, smooth: Grid): void {
 function easeClimbs(map: MapData, smooth: Grid): void {
   const {roads} = map;
   const {width, height, cell, h} = smooth;
+  const sure = map.sure ?? new Uint8Array(h.length);
   const on = new Uint8Array(h.length);
   for (let i = 0; i < roads.count; i++) {
     const kind = roads.meta.kind[i];
@@ -684,7 +753,14 @@ function easeClimbs(map: MapData, smooth: Grid): void {
     for (const n of posts) {
       for (const m of [n + 1, n + width]) {
         const over = Math.abs(h[m] - h[n]) - most;
-        if (on[m] && over > 0 && h[m] >= ROADS.gradeAbove) {
+        // A drop between two that were measured is the edge of a cliff that the
+        // road runs along, and not a climb.
+        if (
+          on[m] &&
+          over > 0 &&
+          h[m] >= ROADS.gradeAbove &&
+          !(sure[n] && sure[m])
+        ) {
           const move = (over / 2) * Math.sign(h[m] - h[n]);
           h[n] += move;
           h[m] -= move;
@@ -784,7 +860,8 @@ export function levelUnder(map: MapData, name: string, pad: number): void {
 }
 
 /** Brings the ground inside a circle down to one height, and eases it back
- *  to the hillside over `pad` metres beyond a first `pad` of level. */
+ *  to the hillside over `pad` metres beyond a first `pad` of level. What was
+ *  measured from the air is `sure`, and needs none of it. */
 export function levelDisc(
   map: MapData,
   cx: number,
@@ -792,6 +869,7 @@ export function levelDisc(
   radius: number,
   pad: number,
   low: number,
+  sure?: Uint8Array,
 ): void {
   const g = map.ground;
   const reach = radius + pad * 2;
@@ -801,7 +879,7 @@ export function levelDisc(
       const dz = g.z0 + j * g.cell - cz;
       const d = Math.sqrt(dx * dx + dz * dz);
       const n = j * g.width + i;
-      if (d > reach || g.h[n] < low) {
+      if (d > reach || g.h[n] < low || sure?.[n]) {
         continue;
       }
       const keep = Math.min(1, Math.max(0, (d - radius - pad) / pad));

@@ -48,7 +48,7 @@ export function inGreen(x: number, z: number, margin = 0): boolean {
  * end of it would be buried.
  */
 export function levelGreen(map: MapData, roads: Grid): void {
-  const {floor, shelf, ramp, town} = BOWLING_GREEN;
+  const {floor, shelf, ramp, town, bank} = BOWLING_GREEN;
   const {buildings} = map;
   const near: Array<Array<number>> = [];
   for (let i = 0; i < buildings.count; i++) {
@@ -74,9 +74,12 @@ export function levelGreen(map: MapData, roads: Grid): void {
         const built = near.some(c => ringDistance(c, x, z) < 1.5);
         if (lawn === 0 || (d <= shelf && !built)) {
           g.h[n] = floor;
+        } else if (g.h[n] <= town) {
+          // Under the houses too, where nobody sees it, or it would be uneven
+          // beside them.
+          g.h[n] = Math.max(g.h[n], floor - Math.max(0, d - shelf) * bank);
         } else if (g.h[n] > town && !built) {
-          // Banked up to it from below; the town at the foot of the wall is
-          // left where it is.
+          // Banked up to it from below.
           g.h[n] = Math.max(g.h[n], floor - (d - shelf) * ramp);
         }
       }

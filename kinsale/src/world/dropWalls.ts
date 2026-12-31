@@ -192,9 +192,40 @@ export const dropRuns = (drops: ReadonlyArray<Drop>): Array<WallRun> =>
 export function drawDropWalls(
   drops: ReadonlyArray<Drop>,
   b: MeshBuilder,
+  ground: (x: number, z: number) => number,
 ): void {
   const D = DROP_WALLS;
   const face = new Paint(D.color, LAYER.stone);
+  // Where one is broken to let a path through, the pavement has nothing under
+  // the edge of it: so it goes on across there, but no higher than your shoes.
+  const ends = drops.flatMap((d, n) => [
+    {n, at: d[0]},
+    {n, at: d[d.length - 1]},
+  ]);
+  ends.forEach(({n, at: [ax, ay, az]}, k) => {
+    for (const {n: m, at} of ends.slice(k + 1)) {
+      const [bx, by, bz] = at;
+      const long = Math.hypot(bx - ax, bz - az);
+      if (m !== n && long > 0.1 && long < D.gap && Math.abs(by - ay) < 1) {
+        wallAlong(
+          b,
+          [
+            [ax, az],
+            [bx, bz],
+          ],
+          (x, z) => {
+            const t = Math.hypot(x - ax, z - az) / long;
+            return ay + (by - ay) * Math.min(1, t) - D.sill;
+          },
+          0,
+          D.thick,
+          face,
+          null,
+          D.deep,
+        );
+      }
+    }
+  });
   for (const drop of drops) {
     // Its top goes by the pavement and not by the ground it stands on, which
     // is what is so far down.
@@ -210,6 +241,17 @@ export function drawDropWalls(
       }
       return y;
     };
+    let deep: number = D.deep;
+    for (const [x, y, z] of drop) {
+      for (const [dx, dz] of [
+        [D.foot, 0],
+        [-D.foot, 0],
+        [0, D.foot],
+        [0, -D.foot],
+      ]) {
+        deep = Math.max(deep, y - ground(x + dx, z + dz) + D.under);
+      }
+    }
     wallAlong(
       b,
       drop.map(([x, , z]) => [x, z] as const),
@@ -218,7 +260,7 @@ export function drawDropWalls(
       D.thick,
       face,
       null,
-      D.deep,
+      deep,
     );
     // From the garden below, the deepest are too tall to be taken for a wall
     // anybody could get over, and then nobody would see them from above either.

@@ -433,7 +433,10 @@ export async function drawRoadWalls(
           const [ox, oz] = [-(bz - az) / len, (bx - ax) / len];
           const near = (s: number): number =>
             streets.at(x + ox * s, z + oz * s)?.d ?? Infinity;
-          const way = near(0.5) < near(-0.5) ? 1 : -1;
+          // Beside a narrow lane neither may be on it, and then it is by which
+          // side of the road the wall is.
+          const [a, e] = [near(0.5), near(-0.5)];
+          const way = (a === e ? wall.side === "left" : a < e) ? 1 : -1;
           const out = (r === rows ? -0.3 : 0.15) * way;
           found.push({
             x: x + ox * out,

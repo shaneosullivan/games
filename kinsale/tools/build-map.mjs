@@ -983,7 +983,151 @@ const LIDAR = {
   /** The lowest of the streets are only just over a spring tide. */
   least: 1.8,
   passes: 500,
+  /** The posts beside a road are moved until it is right between them: looked
+   *  at this often along it, so many times over, by this much of what is wrong
+   *  each time. None goes further than `most`, but for those with the road on
+   *  top of them, or that were only guessed at. Lower than `wet` is no road.
+   *
+   *  The map has some roads a few metres out, which on the edge of a cliff is
+   *  the shore; so it is looked for this far to each side, `aside`, and is
+   *  wherever it goes along most evenly. `stray` is what a metre to the side
+   *  counts for, against a metre up or down, and `swerve` a metre's change. */
+  road: {
+    every: 2,
+    passes: 30,
+    share: 0.4,
+    most: 3,
+    wet: 0.8,
+    aside: 6,
+    stray: 0.05,
+    swerve: 0.1,
+    half: 3.5,
+  },
 };
+
+/** How high the road is at each of these, going by the most even way along it:
+ *  see `LIDAR.road`. NaN where nothing there was measured. */
+function evenWay(spots, ask) {
+  const {aside, stray, swerve, wet} = LIDAR.road;
+  const wide = aside * 2 + 1;
+  const best = [];
+  for (const {x, z, nx, nz} of spots) {
+    const before = best[best.length - 1];
+    const row = [];
+    for (let c = 0; c < wide; c++) {
+      const o = c - aside;
+      const y = ask(x + nx * o, z + nz * o);
+      let cost = Number.isNaN(y) || y < wet ? Infinity : 0;
+      let from = -1;
+      if (cost === 0 && before?.some(p => p.cost < Infinity)) {
+        cost = Infinity;
+        before.forEach((p, q) => {
+          const all = p.cost + Math.abs(p.y - y) + Math.abs(q - c) * swerve;
+          if (all < cost) {
+            cost = all;
+            from = q;
+          }
+        });
+      }
+      row.push({y, from, cost: cost + Math.abs(o) * stray});
+    }
+    best.push(row);
+  }
+  const out = new Array(spots.length).fill(NaN);
+  let c = -1;
+  for (let i = spots.length - 1; i >= 0; i--) {
+    const row = best[i];
+    if (c < 0) {
+      c = row.reduce((a, p, q) => (p.cost < row[a].cost ? q : a), aside);
+    }
+    if (row[c].cost < Infinity) {
+      out[i] = row[c].y;
+      c = row[c].from;
+    } else {
+      c = -1;
+    }
+  }
+  return out;
+}
+
+/**
+ * Puts each road at the height it was measured at. A lane along the lip of a
+ * drop has one post up on the bank and the next down on the shore, and lies
+ * between them somewhere that is neither.
+ */
+function alongRoads(h, {width, cell, known, dry}, ask) {
+  const {every, passes, share, most, half} = LIDAR.road;
+  const was = h.slice();
+  const under = new Uint8Array(h.length);
+  const spots = [];
+  let from = 0;
+  for (let i = 0; i < roads.length; i++) {
+    const n = roads.counts[i];
+    const at = from;
+    from += n * 2;
+    // A bridge is over the ground, and a footpath takes it as it finds it.
+    if (roads.meta[1][i] & BRIDGE || roads.meta[0][i] >= ROAD_KINDS.footway) {
+      continue;
+    }
+    const way = [];
+    for (let k = 0; k + 1 < n; k++) {
+      const [ax, az, bx, bz] = roads.coords
+        .slice(at + k * 2, at + k * 2 + 4)
+        .map(v => v / Q);
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      const steps = Math.max(1, Math.round(len / every));
+      for (let s = 0; s < steps; s++) {
+        way.push({
+          x: ax + ((bx - ax) * s) / steps,
+          z: az + ((bz - az) * s) / steps,
+          nx: -(bz - az) / len,
+          nz: (bx - ax) / len,
+        });
+      }
+    }
+    evenWay(way, ask).forEach((y, s) => {
+      if (Number.isNaN(y)) {
+        return;
+      }
+      const {x, z} = way[s];
+      const u = (x - X0) / cell;
+      const v = (z - Z0) / cell;
+      const p = Math.floor(v) * width + Math.floor(u);
+      const [fu, fv] = [u % 1, v % 1];
+      const low = fu + fv <= 1;
+      const posts = [low ? p : p + width + 1, p + 1, p + width];
+      const shares = low
+        ? [1 - fu - fv, fu, fv]
+        : [fu + fv - 1, 1 - fv, 1 - fu];
+      const free = shares.map((w, c) => (dry[posts[c]] ? w : 0));
+      const sum = free.reduce((a, w) => a + w * w, 0);
+      if (sum <= 0.05) {
+        return;
+      }
+      spots.push({posts, shares, free, sum, y: Math.max(LIDAR.least, y)});
+      posts.forEach((q, c) => {
+        if (free[c] > 0) {
+          known[q] = known[q] || 2;
+        }
+        const px = X0 + (q % width) * cell;
+        const pz = Z0 + Math.floor(q / width) * cell;
+        if (known[q] === 2 || Math.hypot(px - x, pz - z) < half) {
+          under[q] = 1;
+        }
+      });
+    });
+  }
+  for (let pass = 0; pass < passes; pass++) {
+    for (const {posts, shares, free, sum, y} of spots) {
+      const off = y - posts.reduce((a, q, c) => a + h[q] * shares[c], 0);
+      posts.forEach((q, c) => {
+        const to = h[q] + (off * share * free[c]) / sum;
+        const far = under[q] ? Infinity : most;
+        h[q] = Math.min(was[q] + far, Math.max(was[q] - far, to));
+      });
+    }
+  }
+}
 
 function level(h, places, width, cell, sure) {
   for (const {flat, line, face = ROCK_FACE} of places) {
@@ -1264,12 +1408,13 @@ function measured(rough, sea) {
       h[k] = sum / weight;
     }
   }
+  alongRoads(h, {width, cell, known, dry}, ask);
   level(h, SHORE_ROADS, width, cell, known);
   const sure = [];
   let last = 0;
   let run = 0;
   for (let k = 0; k < h.length; k++) {
-    const is = dry[k] && off[k] * cell <= shy ? 1 : 0;
+    const is = dry[k] && (known[k] || off[k] * cell <= shy) ? 1 : 0;
     if (is !== last) {
       sure.push(run);
       run = 0;
@@ -1278,7 +1423,7 @@ function measured(rough, sea) {
     run++;
   }
   sure.push(run);
-  return {h, width, height, sure, posts: known.reduce((n, v) => n + v, 0)};
+  return {h, width, height, sure, posts: known.filter(v => v === 1).length};
 }
 
 function farHeights() {
@@ -1464,6 +1609,12 @@ const ROAD_KINDS = {
 };
 /** The stretch of the Scilly Walk under Ardbrack Heights. */
 const SCILLY_WALK = 48825782;
+/** Barrack Hill, from the foot of it by SuperValu to the first of the houses,
+ *  is no wider than a car between its walls. It is an ordinary street from
+ *  there on, and the map has both of them as the one way: so many points of
+ *  that are the hill. */
+const BARRACK_FOOT = 767392538;
+const BARRACK_HILL = {id: 29452940, points: 6};
 const LINE_KINDS = {
   hedge: 0,
   wall: 1,
@@ -6277,11 +6428,20 @@ for (const way of ways.values()) {
     if (t.tunnel === "yes" || t.area === "yes") {
       continue;
     }
-    for (const run of clipLine(pts)) {
+    let runs = clipLine(pts);
+    const hill = way.id === BARRACK_HILL.id;
+    if (hill) {
+      const n = BARRACK_HILL.points;
+      runs = [pts.slice(0, n), pts.slice(n - 1)];
+    }
+    for (const run of runs) {
+      // A car's width between a wall and a bank, whatever the map calls it.
+      const tight =
+        way.id === SCILLY_WALK ||
+        way.id === BARRACK_FOOT ||
+        (hill && run === runs[0]);
       roads.add(run, {
-        // A car's width between a wall and a bank, whatever the map calls it.
-        kind:
-          way.id === SCILLY_WALK ? ROAD_KINDS.service : ROAD_KINDS[t.highway],
+        kind: tight ? ROAD_KINDS.service : ROAD_KINDS[t.highway],
         flags:
           (t.bridge && t.bridge !== "no" ? BRIDGE : 0) |
           (way.id === TISAXON ? CAUSEWAY : 0),

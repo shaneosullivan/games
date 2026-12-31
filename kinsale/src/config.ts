@@ -815,37 +815,25 @@ export const TERRACE = {
   floor: 2.8,
   /** No house stands lower than this over the tide. */
   least: 1.7,
-  /** Where the ground was measured no shelf is made: it is only kept from
-   *  coming up a wall further than this over the door, metres. */
-  sill: 0.8,
 };
 
-/** Places where the level ground round what is up the hill and the level ground
- *  round what is down it nearly meet, with a cliff or a row of peaks between.
- *  There the ground is let hang from the one to the other: see `hangGround` in
- *  world/grading.ts. What is within `clear` metres of a house stays as it
- *  is. */
-export const HANGS = {
-  clear: 2.5,
-  passes: 400,
-  places: [
-    // Under the Bowling Green, down to the backs of Lower O'Connell Street.
-    [
-      [92, 325],
-      [118.5, 382],
-      [110, 388],
-      [113, 398],
-      [119, 407],
-      [126, 420],
-      [138, 414],
-      [128, 402],
-      [124, 396],
-      [134, 388],
-      [130, 372],
-      [118, 356],
-      [106, 330],
-    ],
-  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+/** Settling the ground along the walls of what was measured from the air back to
+ *  how it was measured, once the roads are in: world/grading.ts. Metres. */
+export const WALL_FOOT = {
+  /** It is looked at this often along a wall, and so far out from it. */
+  every: 1.5,
+  out: [0.7, 2, 4] as const,
+  /** Nearer the edge of a road than this it is the road's, and its pavement's. */
+  road: 2,
+  /** No post goes further than this past both where it was measured and where
+   *  the road had it. */
+  most: 1.5,
+  /** So many times over, and how much of what is wrong is put right each time. */
+  passes: 20,
+  share: 0.2,
+  /** And how much of the way each post under a house is let go back, each time,
+   *  to where it was measured. */
+  lean: 0.2,
 };
 
 /** The brick lane off Saint John's Hill: down the middle of it, x, z and the
@@ -1152,7 +1140,12 @@ export const ROADS = {
   gradeVerge: 16,
   /** The same two where the ground was measured from the air, and not from a
    *  satellite: just enough that no road passes between two posts. */
-  sure: {shoulder: 4, verge: 4},
+  sure: {shoulder: 2, verge: 1},
+  /** And below the edge of one that runs along a cliff the ground goes down no
+   *  more steeply than this, metres to the metre, for so many metres out. Any
+   *  steeper, and all of it is between one post and the next: a row of peaks. */
+  cliff: 1.4,
+  brow: 5,
   /** How often along a road the ground is told its height, metres. */
   gradeStep: 4,
   /** How far each way a road's height is averaged, in metres, twice over:
@@ -1482,6 +1475,11 @@ export const SHORE = {
   /** Its height is the ground's this far behind it, eased along its length
    *  this many times. */
   wallBack: 4,
+  /** The ground out in front of a wall is as high as its top, out of sight,
+   *  but not this near to where the wall stops, or this much of how far out
+   *  it is. */
+  wallEnd: 1.5,
+  wallTaper: 0.7,
   /** The highest the top of a quay with a house over it may be where the
    *  ground was measured. The bank goes up behind it, not the quay. */
   sureQuay: 3.2,
@@ -5084,6 +5082,10 @@ export const BOWLING_GREEN = {
    *  the ground has to be to be the town at its foot and not theirs. */
   ramp: 0.3,
   town: 10,
+  /** How steeply it goes down to the backs of Lower O'Connell Street under the
+   *  wall. One even slope the length of it: with a drop from one post of the
+   *  ground to the next, the bank was a row of peaks. */
+  bank: 2.6,
   /** Which way the path runs: down the hall's front, towards the car park. */
   path: [0.294, 0.956] as const,
   /** Along the side over the town, holding the garden up as well: how far
@@ -5503,9 +5505,16 @@ export const DROP_WALLS = {
   behind: 0.2,
   thick: 0.4,
   /** Up from the pavement, as high as most of the real ones; and down from it,
-   *  into the ground at the foot of the deepest of them, at the Mall. */
+   *  into the ground at the foot of most of them; or as far as the lowest of
+   *  the ground this near it, and a bit, where it is along a cliff. */
   tall: 1,
   deep: 4.5,
+  foot: 4,
+  under: 0.5,
+  /** The widest gap for a path that it is carried across, and how far below
+   *  the pavement it is there. */
+  gap: 7,
+  sill: 0.03,
   /** Room left beside a lane or a path that goes through; how far it keeps
    *  from a house; and from a wall or hedge on the map, which stands on the
    *  ground below and so is no use to anyone up on the pavement. */
@@ -5589,6 +5598,112 @@ export const ROAD_WALLS = {
     {color: number; layer: number; thick: number; coping: number | null}
   >,
   list: [
+    // ---- Barrack Hill, up from SuperValu ----
+    // Walked in Street View, October 2025. Down the side of the shop an old wall
+    // grown over with ivy, and near the top only the hedge on it to be seen. In
+    // two at the bottom, where one road on the map ends and the next begins.
+    {
+      from: [54, -201.7],
+      to: [68, -210.7],
+      side: "left",
+      back: 0.35,
+      tall: 1.2,
+      cover: 1,
+      face: "rubble",
+      leaf: 1.5,
+    },
+    {
+      from: [68.6, -211.1],
+      to: [119, -242.3],
+      side: "left",
+      back: 0.35,
+      tall: 1.4,
+      cover: 3,
+      face: "rubble",
+      leaf: 1.5,
+    },
+    {
+      from: [119, -242.3],
+      to: [150, -249.2],
+      side: "left",
+      back: 0.35,
+      tall: 1.5,
+      cover: 4,
+      face: "rubble",
+      leaf: 1.5,
+    },
+    {
+      from: [150, -249.2],
+      to: [205, -272.4],
+      side: "left",
+      face: "rubble",
+      back: 0.35,
+      tall: 0.7,
+      cover: 2,
+      leaf: 1.3,
+      hedge: 1.4,
+    },
+    // The rock it was cut through, and a gap in that for the path up to the Four
+    // Winds. Past it the bank is further back, with a strip of rough grass.
+    {
+      from: [50, -199.9],
+      to: [68, -210.7],
+      side: "right",
+      face: "slate",
+      tall: 2.8,
+      cover: 4,
+      leaf: 1.3,
+      back: 0.3,
+    },
+    {
+      from: [68.6, -211.1],
+      to: [75, -215.7],
+      side: "right",
+      face: "slate",
+      tall: 2.6,
+      cover: 4,
+      leaf: 1.3,
+      back: 0.3,
+    },
+    {
+      from: [84, -222.3],
+      to: [104, -235],
+      side: "right",
+      tall: 2.2,
+      cover: 3,
+      back: 2.6,
+      face: "rubble",
+      leaf: 1.5,
+    },
+    {
+      from: [104, -235],
+      to: [148, -248.8],
+      side: "right",
+      tall: 2.7,
+      cover: 5,
+      back: 0.4,
+      face: "rubble",
+      leaf: 1.5,
+    },
+    {
+      from: [148, -248.8],
+      to: [188, -265.8],
+      side: "right",
+      tall: 1.5,
+      cover: 3,
+      back: 0.3,
+      face: "rubble",
+      leaf: 1.5,
+    },
+    // Where Trooper's Lane comes in above it: a low wall with a railing.
+    {
+      from: [189, -266.3],
+      to: [203, -271.8],
+      side: "right",
+      face: "rubble",
+      tall: 0.6,
+      bars: 1,
+    },
     // ---- Farm Lane, from Barrack Hill to the Bandon road ----
     // The mill: wire on concrete posts in front of the trees, and a low wall
     // with railings to each side of the gates.
@@ -11394,6 +11509,35 @@ export const GREEN = {
    *  above: the corners of each, x and z. Square metres to a plant, and how
    *  many of them are trees. */
   thickets: [
+    // Over both walls of Barrack Hill, where they nearly meet above it.
+    [
+      [56, -198],
+      [67, -205],
+      [80, -215],
+      [89, -221],
+      [98, -228],
+      [109, -233],
+      [113, -223],
+      [104, -218],
+      [96, -212],
+      [87, -206],
+      [73, -196],
+      [61, -188],
+    ],
+    [
+      [85, -227],
+      [94, -234],
+      [105, -240],
+      [118, -245],
+      [130, -248],
+      [141, -251],
+      [140, -258],
+      [128, -255],
+      [116, -251],
+      [103, -246],
+      [91, -239],
+      [81, -232],
+    ],
     // Down to the creek above the bridge on the way to Sandycove: the far
     // bank, and then between the farm track and the gardens.
     [

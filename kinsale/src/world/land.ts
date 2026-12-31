@@ -7,8 +7,6 @@ import {levelNewRoad} from "./newRoadPlan";
 import {
   dryUnder,
   gradeRoads,
-  hangGround,
-  keepUnder,
   levelBrickLane,
   levelDisc,
   levelDrive,
@@ -46,7 +44,15 @@ export function layLand(map: MapData): Land {
   const shore = shapeShore(map);
   levelUnder(map, "James Fort Block House", FORTS.blockhousePad);
   for (const site of SITES) {
-    levelDisc(map, site.x, site.z, site.radius, site.pad, site.height);
+    levelDisc(
+      map,
+      site.x,
+      site.z,
+      site.radius,
+      site.pad,
+      site.height,
+      map.sure,
+    );
   }
   const field = levelField(map);
   levelGaa(map);
@@ -63,7 +69,6 @@ export function layLand(map: MapData): Land {
   meetPavements(map, roads);
   levelHamlets(map);
   shore.keepLow();
-  keepUnder(map, shore.uncut);
   // Or the pavement of Fort View would lift the back of it again.
   levelSchool(map, roads);
   levelCarPark(map, roads);
@@ -74,7 +79,6 @@ export function layLand(map: MapData): Land {
   // After the pavements, which would lift the ground between it and the hill.
   levelBrickLane(map, roads);
   levelLayBy(map, roads);
-  hangGround(map, besideRoads(map), roads);
   return {roads, pieces: shore.pieces, field};
 }
 

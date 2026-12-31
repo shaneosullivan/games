@@ -166,9 +166,19 @@ It leaves a mark on every post it is sure of (`map.sure`, only there while the
 town is baked), and the shore and the roads leave those nearly alone.
 
 - **Where the survey has nothing it says 0**, not "no data".
+- **There is no more of it to be had.** Geological Survey Ireland's index of all
+  the open surveys has eight squares here, and all eight are in. Overture Maps
+  has no heights of the ground (looked in December 2026).
+- **The map has some roads a few metres out**, which on the edge of a cliff is
+  the shore. So a road's height is not what is under its line, but the most even
+  way along near it: `evenWay` and `alongRoads` in `tools/build-map.mjs`.
 - **It is of 2006.** What was built since stands on ground as it was then.
 - **A shore road under trees** that was not measured comes out ten metres up,
   at the tops of them. Those are in `SHORE_ROADS`, with their heights.
+- **The ground by a wall is as it was measured**, and is put back so after the
+  roads are in (`settleWalls` in `world/grading.ts`). No shelf is made there.
+- **A drop from one post to the next** comes out as a row of peaks if it runs at
+  a slant. Make it a slope that goes by how far it is from the edge.
 - **A height set by hand** (`floor`, `foot`, `stands`) does not move with the
   ground. After any change to the ground they all want looking at again.
 
@@ -910,8 +920,7 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
 ## What would make it better
 
 - **Two shelves too close together** make a cliff, or a row of peaks, as every
-  house has level ground banked up round it. Where that shows, the place goes in
-  `HANGS`, and the ground hangs from the one to the other.
+  house where the ground was not measured has level ground banked up round it.
 - **Finer ground.** Only 1.9 of the map's 40 square kilometres were measured from
   the air. Compass Hill, both forts, the Dock and Sandycove are from space, at
   30 m, and see the tops of trees as ground.

@@ -310,6 +310,24 @@ export function shapeShore(map: MapData): Shaping {
     }
   }
 
+  /** Where each wall stops, with no more wall beyond. */
+  const ends: Array<readonly [number, number]> = [];
+  pieces.forEach((p, n) => {
+    const [q, r] = [pieces[n - 1], pieces[n + 1]];
+    if (p.edge && !(q?.edge && q.bx === p.ax && q.bz === p.az)) {
+      ends.push([p.ax, p.az]);
+    }
+    if (p.edge && !(r?.edge && r.ax === p.bx && r.az === p.bz)) {
+      ends.push([p.bx, p.bz]);
+    }
+  });
+  /** Whether a spot this far out from a wall is by the end of it. */
+  const atEnd = (x: number, z: number, out: number): boolean => {
+    const along = Math.max(SHORE.wallEnd, out * SHORE.wallTaper);
+    return ends.some(
+      ([ex, ez]) => (x - ex) ** 2 + (z - ez) ** 2 < out * out + along * along,
+    );
+  };
   /** The quays with a bank behind them, and not level ground. */
   const low = new Set<ShorePiece>();
   return {
@@ -356,6 +374,11 @@ export function shapeShore(map: MapData): Shaping {
         const x = g.x0 + (k % g.width) * g.cell;
         const z = g.z0 + Math.floor(k / g.width) * g.cell;
         const top = p.ta + (p.tb - p.ta) * along(p, x, z);
+        if (d < 0 && atEnd(x, z, -d)) {
+          // Lifted to the top of a wall that does not go this far, it would be
+          // a cone of earth stood in the water at the end of it.
+          continue;
+        }
         if (d < 0) {
           g.h[k] = d > -g.cell * 1.6 ? top : Math.min(g.h[k], SHORE.deep);
         } else if (d < back) {

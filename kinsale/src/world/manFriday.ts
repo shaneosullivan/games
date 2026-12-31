@@ -27,8 +27,26 @@ type Spot = readonly [number, number];
 /** It stands in a hollow, well under the road. */
 export function levelManFriday(map: MapData): void {
   const {hollow} = MAN_FRIDAY;
+  const was = map.ground.h.slice();
   levelPlots(map, [hollow], {...hollow, middle: hollow.at}, heights => {
     heights[0] -= hollow.down;
+  });
+  // The sides of it were measured, so only the floor is levelled.
+  const {ground: g, sure} = map;
+  const [[x0, z0], [ux, uz], [long, deep]] = [
+    hollow.at,
+    hollow.run,
+    hollow.half,
+  ];
+  was.forEach((h, k) => {
+    const x = g.x0 + (k % g.width) * g.cell - x0;
+    const z = g.z0 + Math.floor(k / g.width) * g.cell - z0;
+    if (
+      sure?.[k] &&
+      (Math.abs(x * ux + z * uz) > long || Math.abs(z * ux - x * uz) > deep)
+    ) {
+      g.h[k] = h;
+    }
   });
 }
 

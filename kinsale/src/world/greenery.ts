@@ -617,7 +617,7 @@ export async function buildGreenery(
   await breathe();
   const walled = roadWallRuns(map, streets);
   hedging.push(...(await drawRoadWalls(map, streets, walled, b)));
-  drawDropWalls(drops, b);
+  drawDropWalls(drops, b, (x, z) => heightAt(map.ground, x, z));
   const roadside = await buildHedgerows(map, streets, b, hedges, hedge);
   hedging.push(...gardenBushes(streets));
   hedging.push(
