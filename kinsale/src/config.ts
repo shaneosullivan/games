@@ -13254,6 +13254,7 @@ export const BALLOON = {
   shape: {
     gores: 24,
     bulge: 0.028,
+    folds: 0.1,
     profile: [
       [1.15, 4.3],
       [2.5, 6.4],
@@ -13273,6 +13274,23 @@ export const BALLOON = {
   /** Biscuit's: where the right one is, how wide and tall, and how far out they
    *  lean, radians. */
   ears: {at: [3.3, 19.9, 0.7] as const, r: 1.65, tall: 3.4, tilt: 0.42},
+  /** Down on the ground the air goes out of it: seconds until it starts, that
+   *  it takes, and that it takes to fill up again, which it has done enough to
+   *  lift at `lifts`. Lying there, its mouth is this far out from the middle of
+   *  the basket and this high; it is this much of its length and this much
+   *  wider; and it is about this thick, in folds, metres. `sags` is how long
+   *  before the bottom the top of it goes. */
+  crumple: {
+    after: 1,
+    falls: 4.5,
+    fills: 2.2,
+    lifts: 0.12,
+    mouth: {out: 1.7, high: 0.4},
+    short: 0.86,
+    spread: 1.25,
+    thick: 0.75,
+    sags: 0.55,
+  },
   /** How much it shines by itself, by day and with the burner lit. */
   glow: [0.1, 0.55] as const,
   shade: {across: 14, parts: 10, gone: 160},
@@ -13286,9 +13304,12 @@ export const BALLOON = {
    *  going over a roof that is in the way. */
   rise: {up: 6, down: 5.5, each: 0.012, ease: 1.6, over: 6},
   /** How quickly it takes up the way it is asked to go; how far the top of it
-   *  is left behind for that; and how high it goes to be off the ground. */
+   *  is left behind for that, and at the most, radians, or it looks to be
+   *  pulling away from the basket; and how high it goes to be off the
+   *  ground. */
   drift: 1.1,
-  bank: 0.02,
+  bank: 0.006,
+  leans: 0.04,
   cruise: 4,
   highest: 520,
   /** Going somewhere by itself: how high up and how fast; how near it starts
@@ -13302,13 +13323,13 @@ export const BALLOON = {
   seenFrom: 3200,
   heard: 130,
   /** Left behind, it is back in the field once it has been out of sight for so
-   *  long, or was further off than this. It is never gone from right beside
-   *  them. */
-  back: {after: 3, near: 60, far: 1100},
+   *  long, seconds; in the air that is not until it is this far off. It is
+   *  never gone from right beside them. */
+  back: {after: 1, near: 14, far: 1100},
   /** The camera, against how far it would be from somebody on foot: on the
-   *  ground and up in the air; how much higher it looks, metres; and how high
-   *  up is all the way. */
-  camera: {near: 3, far: 5.6, up: 7.5, full: 14},
+   *  ground and up in the air; how much higher it looks, metres, for both of
+   *  those and once the cloth is lying down; and how high up is all the way. */
+  camera: {near: 3.4, far: 5.6, up: [3.4, 7.5], flat: 0.6, full: 14},
   /** Out of their own eyes: how wide, degrees; how near something can be to be
    *  seen; and how far in front of the middle of the basket their head is,
    *  and how much further they lean to look straight down, which is over the

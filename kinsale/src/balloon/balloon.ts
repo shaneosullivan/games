@@ -4,6 +4,7 @@ import type {BalloonSpec} from "../config";
 import {MeshBuilder} from "../render/builder";
 import {dress} from "../render/lit";
 import {pipe} from "../world/steps";
+import {Cloth} from "./cloth";
 import {paintBalloon} from "./looks";
 
 // A hot air balloon: what it looks like, and how it goes. It goes up while the
@@ -20,44 +21,7 @@ export interface Sky {
   bounds: {x0: number; x1: number; z0: number; z1: number};
 }
 
-/** Half as wide as it is at each height, from the mouth to the crown. */
-const PROFILE = new THREE.CatmullRomCurve3(
-  BALLOON.shape.profile.map(([r, y]) => new THREE.Vector3(r, y, 0)),
-);
-
-/** The cloth, bulging a little between its seams. */
-function cloth(): THREE.BufferGeometry {
-  const {gores} = BALLOON.shape;
-  const [round, up] = [gores * 4, 36];
-  const at: Array<number> = [];
-  const uv: Array<number> = [];
-  const faces: Array<number> = [];
-  for (let j = 0; j <= up; j++) {
-    const {x: r, y} = PROFILE.getPointAt(j / up);
-    for (let i = 0; i <= round; i++) {
-      const a = (i / round) * Math.PI * 2;
-      const bulge =
-        1 + BALLOON.shape.bulge * Math.abs(Math.sin((a * gores) / 2));
-      // The middle of the picture is at the front, which is south, and it goes
-      // to the right for somebody who is looking at it.
-      at.push(-Math.sin(a) * r * bulge, y, -Math.cos(a) * r * bulge);
-      uv.push(i / round, j / up);
-      if (i < round && j < up) {
-        const k = j * (round + 1) + i;
-        faces.push(k, k + 1, k + round + 1);
-        faces.push(k + 1, k + round + 2, k + round + 1);
-      }
-    }
-  }
-  const made = new THREE.BufferGeometry();
-  made.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
-  made.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  made.setIndex(faces);
-  made.computeVertexNormals();
-  return made;
-}
-
-/** The basket and all that is over it, up to the mouth. */
+/** The basket, and the burner on its frame. The strings are the cloth's. */
 function basket(): THREE.BufferGeometry {
   const {half, tall, floor} = BALLOON.basket;
   const b = new MeshBuilder({cell: Infinity});
@@ -96,17 +60,12 @@ function basket(): THREE.BufferGeometry {
   const v = (x: number, y: number, z: number): THREE.Vector3 =>
     new THREE.Vector3(x, y, z);
   const {burner} = BALLOON;
-  const mouth = PROFILE.getPointAt(0);
   for (const s of [-1, 1]) {
     for (const t of [-1, 1]) {
       const post = v(s * half * 0.93, tall, t * half * 0.93);
       const top = v(s * 0.36, burner - 0.1, t * 0.36);
       pipe(b, post, top, 0.028, pad);
       b.box(s * half, 0, t * half, 1, 0, 0.12, 0.12, tall + 0.02, dark);
-      const r = mouth.x * Math.SQRT1_2;
-      pipe(b, top, v(s * r, mouth.y + 0.05, t * r), 0.014, rope);
-      pipe(b, top, v(s * mouth.x, mouth.y + 0.05, 0), 0.01, rope);
-      pipe(b, top, v(0, mouth.y + 0.05, t * mouth.x), 0.01, rope);
     }
     pipe(
       b,
@@ -143,22 +102,18 @@ function basket(): THREE.BufferGeometry {
   return b.geometry();
 }
 
-let shapes: {
-  cloth: THREE.BufferGeometry;
-  basket: THREE.BufferGeometry;
-} | null = null;
+let car: THREE.BufferGeometry | null = null;
 
 export interface BalloonModel {
   group: THREE.Group;
-  /** What sways: all that is over the basket. */
-  over: THREE.Object3D;
+  cloth: Cloth;
   envelope: THREE.MeshStandardMaterial;
   flame: THREE.Object3D;
 }
 
 /** One of them, with its basket on the ground at the middle of things. */
 export function balloonModel(look: BalloonSpec["look"]): BalloonModel {
-  shapes ??= {cloth: cloth(), basket: basket()};
+  car ??= basket();
   const map = paintBalloon(look);
   const envelope = dress(
     new THREE.MeshStandardMaterial({
@@ -171,13 +126,12 @@ export function balloonModel(look: BalloonSpec["look"]): BalloonModel {
     }),
   );
   const group = new THREE.Group();
-  const over = new THREE.Group();
-  over.add(new THREE.Mesh(shapes.cloth, envelope));
-  const car = new THREE.Mesh(
-    shapes.basket,
+  const cloth = new Cloth(envelope, look === "biscuit" ? ears() : []);
+  const under = new THREE.Mesh(
+    car,
     dress(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.9})),
   );
-  car.receiveShadow = true;
+  under.receiveShadow = true;
   const flame = new THREE.Group();
   for (const [r, tall, colour, opacity] of [
     [0.24, 1.9, 0xff7a1a, 0.5],
@@ -199,14 +153,11 @@ export function balloonModel(look: BalloonSpec["look"]): BalloonModel {
   }
   flame.position.y = BALLOON.burner + 0.18;
   flame.visible = false;
-  if (look === "biscuit") {
-    over.add(...ears());
-  }
-  group.add(over, car, flame);
-  return {group, over, envelope, flame};
+  group.add(cloth.group, under, flame);
+  return {group, cloth, envelope, flame};
 }
 
-/** A cat has to have them. */
+/** A cat has to have them. They are measured from where they are put on. */
 function ears(): Array<THREE.Mesh> {
   const made: Array<THREE.Mesh> = [];
   const {at, r, tall, tilt} = BALLOON.ears;
@@ -219,7 +170,7 @@ function ears(): Array<THREE.Mesh> {
         new THREE.ConeGeometry(r * size, tall * size, 20).scale(1, 1, 0.5),
         dress(new THREE.MeshStandardMaterial({color: colour, roughness: 0.75})),
       );
-      ear.position.set(s * at[0], at[1], at[2] + out);
+      ear.position.set(s * at[0], 1.7, at[2] + out);
       ear.rotation.z = -s * tilt;
       made.push(ear);
     }
@@ -261,10 +212,17 @@ class Shade {
     this.mesh.renderOrder = 1;
   }
 
-  update(x: number, y: number, z: number, land: Sky["top"]): void {
+  /** `flat` is how much of what throws it is lying down. */
+  update(
+    x: number,
+    y: number,
+    z: number,
+    land: Sky["top"],
+    flat: number,
+  ): void {
     const {mesh} = this;
     const above = y - land(x, z);
-    const dark = 1 - smoothstep(above, 20, BALLOON.shade.gone);
+    const dark = (1 - smoothstep(above, 20, BALLOON.shade.gone)) * (1 - flat);
     mesh.visible = dark > 0;
     mesh.material.opacity = dark;
     if (!mesh.visible || Math.hypot(x - this.x, z - this.z) < 0.05) {
@@ -295,6 +253,12 @@ export class Balloon {
   /** It is not where it is kept; and for how long nobody has seen it. */
   astray = false;
   unseen = 0;
+  /** How much of the air has gone out of it, from 0 to 1. */
+  crumpled = 0;
+  /** It has been up since it was last in the field, where they stand ready. */
+  private flown = false;
+  private landed = 0;
+  private readonly spare = new THREE.Vector3();
   private readonly model: BalloonModel;
   private readonly shade = new Shade();
   private readonly lean = new THREE.Vector2();
@@ -318,7 +282,7 @@ export class Balloon {
   goHome(): void {
     const [x, z] = this.spec.at;
     this.put(x, this.lowest(x, z), z);
-    this.astray = false;
+    this.astray = this.flown = false;
     this.unseen = 0;
   }
 
@@ -326,6 +290,44 @@ export class Balloon {
     this.at.set(x, Math.max(y, this.lowest(x, z)), z);
     this.velocity.set(0, 0, 0);
     this.goal = null;
+    this.crumpled = 0;
+  }
+
+  /** The ends and the middle of the cloth, for whether any of it is seen. */
+  *parts(): Generator<THREE.Vector3> {
+    const {at, spare, model} = this;
+    yield at;
+    for (const share of [0.5, 1]) {
+      model.cloth.crown(spare).multiplyScalar(share);
+      yield spare.applyEuler(model.group.rotation).add(at);
+    }
+  }
+
+  /** Down it goes once it is on the ground, and up again before it leaves. */
+  private fill(rises: boolean, dt: number): void {
+    const {after, falls, fills} = BALLOON.crumple;
+    this.flown ||= this.above > 2;
+    const {at} = this;
+    const lands =
+      this.flown &&
+      !rises &&
+      this.above < 0.05 &&
+      at.y - this.sky.top(at.x, at.z) < 0.3;
+    this.landed = lands ? this.landed + dt : 0;
+    if (this.crumpled === 0 && this.landed > after) {
+      const turn = this.model.group.rotation.y;
+      const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+      this.model.cloth.land(
+        (x, z) =>
+          this.sky.top(at.x + x * cos + z * sin, at.z - x * sin + z * cos) -
+          at.y,
+      );
+    }
+    if (this.landed > after) {
+      this.crumpled = Math.min(1, this.crumpled + dt / falls);
+    } else if (rises || !this.flown) {
+      this.crumpled = Math.max(0, this.crumpled - dt / fills);
+    }
   }
 
   /** As low as it can be there, with the basket on something and the balloon
@@ -349,7 +351,7 @@ export class Balloon {
    *  `lift` is up or down; `held` is whether there is anybody in it. */
   go(x: number, z: number, lift: number, held: boolean, dt: number): void {
     const {at, velocity, goal} = this;
-    const {speed, rise, drift, bank, cruise, trip} = BALLOON;
+    const {speed, rise, drift, bank, leans, cruise, trip} = BALLOON;
     const low = this.lowest(at.x, at.z);
     const above = (this.above = at.y - low);
     if (!held) {
@@ -377,14 +379,17 @@ export class Balloon {
       // Dragged along the ground it would tip them all out.
       lift = Math.max(lift, 0.6);
     }
+    this.fill(lift > 0, dt);
     const quick = 1 + Math.min(above, 200) * rise.each;
-    let climb = lift * (lift > 0 ? rise.up : rise.down) * quick;
+    // It has to be full of warm air again first.
+    const full = this.crumpled < BALLOON.crumple.lifts;
+    let climb = !full ? 0 : lift * (lift > 0 ? rise.up : rise.down) * quick;
     // Softly down on to whatever it is.
     climb = Math.max(climb, -0.5 - above * 0.7);
     if (at.y > BALLOON.highest) {
       climb = Math.min(climb, 0);
     }
-    if (above < 0.05 && lift <= 0) {
+    if (above < 0.05 && (lift <= 0 || !full)) {
       x = z = 0;
       velocity.x *= Math.exp(-6 * dt);
       velocity.z *= Math.exp(-6 * dt);
@@ -430,8 +435,8 @@ export class Balloon {
       const ease = 1 - Math.exp(-2 * dt);
       const lean = this.lean;
       const [gx, gz] = [(velocity.x - ax) / dt, (velocity.z - az) / dt];
-      lean.x += (clamp(gx * bank, -0.12, 0.12) - lean.x) * ease;
-      lean.y += (clamp(gz * bank, -0.12, 0.12) - lean.y) * ease;
+      lean.x += (clamp(gx * bank, -leans, leans) - lean.x) * ease;
+      lean.y += (clamp(gz * bank, -leans, leans) - lean.y) * ease;
     }
     this.burn(held, lift, dt);
     this.show();
@@ -452,12 +457,12 @@ export class Balloon {
 
   private show(): void {
     const {at, lean, time, burning, model} = this;
-    const {group, over, envelope, flame} = model;
+    const {group, cloth, envelope, flame} = model;
     group.position.copy(at);
     // The top is always a little behind, and it is never quite still.
-    over.rotation.set(
+    cloth.update(
+      this.crumpled,
       -lean.y + Math.sin(time * 0.7) * 0.008,
-      0,
       lean.x + Math.sin(time * 0.53 + 2) * 0.01,
     );
     envelope.emissiveIntensity = lerp(...BALLOON.glow, burning);
@@ -465,6 +470,6 @@ export class Balloon {
     const flicker =
       0.85 + 0.15 * Math.sin(time * 47) * Math.sin(time * 31 + 1.3);
     flame.scale.set(burning, burning * flicker, burning);
-    this.shade.update(at.x, at.y, at.z, this.land);
+    this.shade.update(at.x, at.y, at.z, this.land, this.crumpled);
   }
 }

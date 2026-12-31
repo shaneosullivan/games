@@ -19,7 +19,13 @@ export class Balloons {
   private readonly seen = new THREE.Matrix4();
   private readonly ball = new THREE.Sphere();
 
-  constructor(sky: Sky, land: Sky["top"]) {
+  constructor(
+    sky: Sky,
+    land: Sky["top"],
+    /** Whether something on the ground there can be seen, with nothing in the
+     *  way of it. */
+    private readonly sees: (x: number, y: number, z: number) => boolean,
+  ) {
     this.all = BALLOON.all.map(spec => new Balloon(spec, sky, land));
     this.group.add(...this.all.map(one => one.group));
   }
@@ -63,16 +69,27 @@ export class Balloons {
         this.near = one;
       }
       if (one.astray) {
-        this.ball.center.copy(one.at).y += 9;
-        this.ball.radius = 10;
-        const inSight =
-          off < BALLOON.back.near ||
-          (far < BALLOON.back.far && this.view.intersectsSphere(this.ball));
+        const inSight = off < BALLOON.back.near || this.shows(one, far);
         one.unseen = inSight ? 0 : one.unseen + dt;
         if (one.unseen > BALLOON.back.after) {
           one.goHome();
         }
       }
     }
+  }
+
+  /** Up in the air there is little that could hide one. */
+  private shows(one: Balloon, far: number): boolean {
+    if (one.crumpled < 1) {
+      this.ball.center.copy(one.at).y += 9;
+      this.ball.radius = 10;
+      return far < BALLOON.back.far && this.view.intersectsSphere(this.ball);
+    }
+    for (const {x, y, z} of one.parts()) {
+      if (this.sees(x, y, z)) {
+        return true;
+      }
+    }
+    return false;
   }
 }
