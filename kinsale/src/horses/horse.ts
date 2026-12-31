@@ -31,6 +31,8 @@ export interface Going {
   /** Flying, if it has wings; and with somebody up: 0 to 1. */
   fly?: number;
   ridden?: number;
+  /** Diving, with its wings folded: 0 to 1. */
+  stoop?: number;
   /** What it is doing to pass the time, with somebody sat on it. */
   fidgets?: Fidgets;
 }
@@ -166,7 +168,7 @@ export class Horse {
     if (!this.body) {
       return;
     }
-    const {speed, swim, graze, look, climb, slope, fly = 0} = going;
+    const {speed, swim, graze, look, climb, slope, fly = 0, stoop = 0} = going;
     const air = Math.max(going.air, fly);
     const {bones, joint, made, turns} = this.body;
     const {moves} = made;
@@ -238,7 +240,9 @@ export class Horse {
     root.position.z = made.joints[0].at.z;
     root.rotation.z = turns[n + 1];
     const tips = lerp(0.085, 0.028, fly);
-    root.rotation.x += -slope * land - clamp(climb * tips, -0.5, 0.5) * air;
+    root.rotation.x +=
+      -slope * land -
+      lerp(clamp(climb * tips, -0.5, 0.5) * air, -WINGS.dive.tips, stoop);
     this.wings?.pose(going, dt);
     root.position.y += this.wings?.bob ?? 0;
 

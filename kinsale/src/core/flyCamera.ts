@@ -226,6 +226,7 @@ export class FlyCamera {
     velocity: new THREE.Vector3(),
     yaw: 0,
     dive: 0,
+    stoop: 0,
     landed: Infinity,
     ready: false,
     launch: 0,
@@ -648,6 +649,10 @@ export class FlyCamera {
   private get flies(): boolean {
     return this.riding && this.winged && !this.paces;
   }
+  /** How long it has been on its way down with ▼ held, seconds, and whether that
+   *  is a dive: see WINGS.dive. */
+  private stoops = 0;
+  private stooping = false;
   get winging(): boolean {
     return this.flies && !this.standing;
   }
@@ -1277,6 +1282,11 @@ export class FlyCamera {
       this.sinking > DIVE.held &&
       (this.diving ||
         this.position.y - FLY.eyeHeight - this.floor() > DIVE.from);
+    const over = this.position.y - FLY.eyeHeight - this.floor();
+    this.stoops = flies && !this.standing && lift < 0 ? this.stoops + dt : 0;
+    this.stooping =
+      this.stoops > WINGS.dive.held &&
+      over > WINGS.dive.from * (this.stooping ? 0.5 : 1);
     // Down on one knee, they stay there until it is over.
     const stuck =
       this.hold ||
@@ -1318,7 +1328,7 @@ export class FlyCamera {
         ? Math.min(
             FLY.maxSpeed,
             (this.speed() * WINGS.speeds[this.gait]) / FLY.speed,
-          )
+          ) * THREE.MathUtils.lerp(1, WINGS.dive.along, doing.stoop)
         : Math.max(this.speed(), SKIM.speed * doing.skim)
       : riding
         ? THREE.MathUtils.lerp(slowest, HORSES.fastest, doing.pace)
@@ -1342,7 +1352,9 @@ export class FlyCamera {
       (-sin * fwd + cos * side) * speed,
       this.standing
         ? 0
-        : lift * FLY.climb * (speed / FLY.speed) * (flies ? WINGS.climbs : 1),
+        : flies
+          ? this.beats(lift)
+          : lift * FLY.climb * (speed / FLY.speed),
       (-cos * fwd - sin * side) * speed,
     );
     if (course && !stuck) {
@@ -1373,6 +1385,12 @@ export class FlyCamera {
                 : FLY.response) * dt,
         ),
     );
+    if (flies && !this.standing && lift < 0) {
+      // It has to be slowing down in time, and not only meaning to.
+      const {gentle, eases} = WINGS.dive;
+      const most = gentle + eases * Math.max(0, over);
+      this.velocity.y = Math.max(this.velocity.y, -most);
+    }
     this.brake();
     this.leap();
     this.steerLeap(Math.hypot(fwd, side) > 0.3, dt);
@@ -1433,6 +1451,23 @@ export class FlyCamera {
     this.rails?.(this.position);
 
     this.place(dt);
+  }
+
+  /** How fast something with wings means to go up or down. */
+  private beats(lift: number): number {
+    const {down, more, most} = WINGS.dive;
+    const speed =
+      (lift *
+        WINGS.climbs *
+        FLY.climb *
+        WINGS.speeds[this.gait] *
+        this.speed()) /
+      FLY.speed ** 2;
+    if (!this.doing.stoop || lift > 0) {
+      return speed;
+    }
+    const dives = Math.min(most, more - speed * down);
+    return -THREE.MathUtils.lerp(-speed, dives, this.doing.stoop);
   }
 
   /** Brings a ridden horse round to the way it is steered. Its speed is only
@@ -2150,6 +2185,9 @@ export class FlyCamera {
     const fast = this.diving ? -this.velocity.y : 0;
     doing.dive +=
       ((this.diving ? 1 : 0) - doing.dive) * (1 - Math.exp(-5 * dt));
+    doing.stoop +=
+      ((this.stooping && this.winging ? 1 : 0) - doing.stoop) *
+      (1 - Math.exp(-dt / WINGS.dive.folds));
     doing.hop += ((this.hop ? 1 : 0) - doing.hop) * (1 - Math.exp(-20 * dt));
     doing.launch +=
       ((this.launched < Infinity ? 1 : 0) - doing.launch) *
@@ -2729,6 +2767,7 @@ export class FlyCamera {
         mix(
           this.pitch +
             LAUNCH.pitch * up +
+            WINGS.dive.pitch * this.doing.stoop +
             SKID.camera.pitch * this.lowered +
             HORSES.surge.pitch * this.doing.surge,
           Math.min(this.pitch, SKID.camera.over),
@@ -2769,6 +2808,7 @@ export class FlyCamera {
       VIEW.fov +
       DIVE.wider * over * hurry +
       LAUNCH.wider * up +
+      WINGS.dive.wider * this.doing.stoop +
       PERSON.paceWider * this.doing.pace +
       K.wider * rush * rush * this.driving;
     // Nothing is jolted by a kerb, but a long way is not made up slowly.

@@ -475,6 +475,7 @@ export class Herd {
     going.swim = ease(going.swim, doing.way === "swim" ? 1 : 0, 5);
     going.ridden = ease(going.ridden ?? 0, 1, 4);
     going.fly = ease(going.fly ?? 0, fly.winging ? 1 : 0, 6);
+    going.stoop = doing.stoop;
     going.graze = ease(going.graze, 0, 5);
     const turn = turnTo(one.yaw, doing.yaw);
     const {body, leans, over, ease: tilts} = HORSES.corner;
@@ -508,6 +509,7 @@ export class Herd {
     const less = Math.exp(-3 * dt);
     going.ridden = (going.ridden ?? 0) * less;
     going.fly = (going.fly ?? 0) * less;
+    going.stoop = (going.stoop ?? 0) * less;
   }
 
   /** The one with wings goes home over the top of everything. False when it is

@@ -50,6 +50,8 @@ export interface Doing {
   yaw: number;
   /** How much of a dive they are in, from 0 to 1. */
   dive: number;
+  /** The same for what they are riding, if it has wings. */
+  stoop: number;
   /** Seconds since they came down out of one on to their feet, or less than
    *  nothing if they are just about to. */
   landed: number;
@@ -1199,6 +1201,12 @@ export class Person {
     w.armRz = -0.1;
     w.elbowL = w.elbowR = -0.62 + 0.15 * fast;
     w.rise = 0.02 * fast + 0.012 * Math.sin(this.time * 1.9);
+    // Down low along its neck in a dive.
+    const down = THREE.MathUtils.smoothstep(tip, 0.5, 0.9);
+    w.lean = lerp(w.lean, 1.15, down);
+    w.spine = lerp(w.spine, 0.25, down);
+    w.headX = lerp(w.headX, -0.75, down);
+    w.armLx = w.armRx = lerp(w.armLx, -1.35, down);
     // Reared up under them, they lean in to its neck and hold on.
     const up = THREE.MathUtils.smoothstep(-tip, 0.35, 0.7);
     if (up > 0 && mount.speed < 1) {

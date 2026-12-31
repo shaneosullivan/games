@@ -1860,7 +1860,7 @@ async function build(
       flyer.position,
       flyer.doing.size,
       flyer.doing.velocity,
-      Math.max(flyer.doing.dive, flyer.doing.launch, windy),
+      Math.max(flyer.doing.dive, flyer.doing.stoop, flyer.doing.launch, windy),
       windy > 0,
       dt,
     );

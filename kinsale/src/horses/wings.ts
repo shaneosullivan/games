@@ -319,7 +319,10 @@ export class Wings {
     });
   }
 
-  pose({fly = 0, ridden = 0, climb, speed}: Going, dt: number): void {
+  pose(
+    {fly = 0, ridden = 0, stoop = 0, climb, speed}: Going,
+    dt: number,
+  ): void {
     this.time += dt;
     const ease = (now: number, to: number, rate: number): number =>
       now + (to - now) * (1 - Math.exp(-rate * dt));
@@ -327,16 +330,19 @@ export class Wings {
     // By itself it stretches them now and then.
     const itself = Math.max(0, Math.sin(this.time * stretch.often)) ** 40;
     const airs = Math.max(fly, itself * 0.8 * (1 - ridden));
-    // Out of the way of whoever is sat there, held up and half open.
-    this.open = ease(this.open, Math.max(airs, ridden * open), 5);
-    this.raised = ease(this.raised, ridden * (1 - fly) * 0.75 + 0.16 * airs, 5);
+    // Going along they are out of the way of whoever is sat there, held up and
+    // half open.
+    const trots = ridden * smoothstep(speed, 0.4, 2.5);
+    const spread = Math.max(airs, trots * open);
+    this.open = ease(this.open, lerp(spread, WINGS.dive.open, stoop), 9);
+    this.raised = ease(this.raised, trots * (1 - fly) * 0.75 + 0.16 * airs, 5);
     // It glides, going down, or on the level once it is going fast.
     const rests = smoothstep(Math.sin(this.time * 0.75), 0, 0.5);
     const glides = Math.max(
       smoothstep(-climb, 1.5, 5),
       smoothstep(speed, 16, 26) * rests * (1 - smoothstep(climb, 0.5, 3)),
     );
-    this.hard = ease(this.hard, airs * lerp(1, 0.1, glides), 3.5);
+    this.hard = ease(this.hard, airs * lerp(1, 0.1, glides) * (1 - stoop), 5);
     const quick = lerp(beats.slow, beats.fast, smoothstep(climb, 0, 9));
     this.beat += quick * Math.PI * 2 * dt;
     const big = beats.big * this.hard;
