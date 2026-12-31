@@ -134,6 +134,9 @@ const CHOICES: ReadonlyArray<
   ["Shoes", "shoes", CLOTHES],
 ];
 
+/** How wide the knob of a slider is, about, in pixels. */
+const KNOB = 22;
+
 /** The clock and the calendar, which move the sun. */
 function askWhen(
   ask: (name: string) => HTMLElement,
@@ -192,6 +195,28 @@ function askWhen(
     tell(when);
   };
   slide.addEventListener("input", () => change({minutes: Number(slide.value)}));
+  // A finger is followed from here. Its own way needs the touch, which
+  // core/noBubble.ts turns down, so on an iPhone it would not move; and there
+  // it has to be taken by the knob, where this is anywhere along it.
+  const follow = (e: PointerEvent): void => {
+    if (e.pointerType === "mouse" || !slide.hasPointerCapture(e.pointerId)) {
+      return;
+    }
+    const {left, width} = slide.getBoundingClientRect();
+    // The middle of the knob stops half of one short of either end.
+    const share = (e.clientX - left - KNOB / 2) / (width - KNOB);
+    const minutes = Math.round(Math.min(1, Math.max(0, share)) * 1439);
+    if (minutes !== when.minutes) {
+      change({minutes});
+    }
+  };
+  slide.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "mouse") {
+      slide.setPointerCapture(e.pointerId);
+      follow(e);
+    }
+  });
+  slide.addEventListener("pointermove", follow);
   date.addEventListener("change", () => {
     const [year, month, day] = date.value.split("-").map(Number);
     if (day && year >= CLOCK.years[0] && year <= CLOCK.years[1]) {
