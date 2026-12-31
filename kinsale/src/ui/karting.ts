@@ -35,6 +35,15 @@ const CSS = `
   background: rgba(16,38,60,0.82);
   box-shadow: 0 0 0 2px rgba(255,255,255,0.7), 0 6px 20px rgba(0,20,40,0.35);
   animation: k-card 420ms cubic-bezier(0.34,1.56,0.64,1) 310ms both; }
+/* Nothing else is asked of them up there, so it goes under the one to get out:
+   on a narrow phone that is a row lower already. */
+.k-karting .k-cockpit.k-aloft { min-height: 48px; padding: 0 22px;
+  top: calc(max(12px, env(safe-area-inset-top)) + 60px); font-size: 18px; }
+@media (max-width: 560px) {
+  .k-karting .k-cockpit.k-aloft { margin: 0; left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    top: calc(max(12px, env(safe-area-inset-top)) + 122px); }
+}
 .k-karting .k-cockpit:active { background: #0b1c2e; }
 .k-choosing ~ .k-karting .k-cockpit { visibility: hidden; }
 
@@ -264,9 +273,9 @@ function outline(via: ReadonlyArray<readonly [number, number]>): string {
 export interface KartingUi {
   /** Whether the cards are up, and what they are for. */
   offer(on: boolean, ride: Ride): void;
-  /** The button to look out from the driver's seat, or to stop: whether they
-   *  are, or nothing for no button. */
-  cockpit(inside: boolean | null): void;
+  /** The button to look out from the driver's seat, or from the basket of a
+   *  balloon, or to stop: whether they are, or nothing for no button. */
+  cockpit(inside: boolean | null, balloon: boolean): void;
   count(n: number): void;
   finish(result: RaceResult): void;
   /** Whether there is something up that is to be read and not driven past. */
@@ -463,13 +472,14 @@ export function buildKarting(
     get reading() {
       return !times.hidden;
     },
-    cockpit(inside) {
+    cockpit(inside, balloon) {
       if (inside !== looking) {
         looking = inside;
         cockpit.hidden = inside === null;
+        cockpit.classList.toggle("k-aloft", balloon);
         cockpit.textContent = inside
-          ? `🏎️ ${t("Outside")}`
-          : `👀 ${t("Cockpit")}`;
+          ? `${balloon ? "🎈" : "🏎️"} ${t("Outside")}`
+          : `👀 ${t(balloon ? "Look out" : "Cockpit")}`;
       }
     },
     offer(on, ride) {
