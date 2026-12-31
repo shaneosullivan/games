@@ -98,8 +98,15 @@ const CSS = `
   -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
   mask-image: linear-gradient(#000 calc(100% - 40px), transparent); }
 /* Anywhere at all, for whoever cannot choose. */
-.k-hud .k-lucky { display: block; width: 100%; min-height: 50px;
-  margin-bottom: 14px; padding: 0 8px; font-weight: 800; white-space: nowrap;
+/* And beside it, somewhere of their own for somebody else to go. */
+.k-pair { display: flex; gap: 8px; margin-bottom: 14px; }
+.k-hud .k-pair button { flex: 1 1 0; min-width: 0; min-height: 50px;
+  padding: 0 8px; font-size: 15px; line-height: 1.12; font-weight: 800;
+  text-wrap: balance; }
+.k-hud .k-touring { background: linear-gradient(#5cc4f2, #1f7ae0);
+  border-color: #cdeaff; box-shadow: 0 6px 20px rgba(0,20,40,0.3); }
+.k-hud .k-touring:active { background: #1f7ae0; }
+.k-hud .k-lucky {
   color: #3a2600; background: linear-gradient(#ffe27a, #ffb921);
   border-color: #fff3c4; box-shadow: 0 6px 20px rgba(0,20,40,0.3); }
 .k-hud .k-lucky:active { background: #ffb921; }
@@ -135,7 +142,7 @@ const CSS = `
   .k-doing { width: 136px; }
   .k-hud .k-tries button { height: min(108px, var(--each)); }
   .k-tries span { left: 11px; bottom: 10px; font-size: 15px; }
-  .k-hud .k-lucky { font-size: 14px; padding: 0 2px; }
+  .k-hud .k-pair button { font-size: 13px; padding: 0 4px; }
   .k-spots { gap: 7px; max-height: min(300px, calc(100vh - 238px)); }
   .k-hud .k-share { font-size: 14px; }
   .k-hud .k-spots button { font-size: 13px; padding: 12px 2px; }
@@ -167,7 +174,7 @@ const CSS = `
   .k-spots { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     max-height: min(248px, calc(100vh - 170px)); }
   .k-hud .k-share { min-height: 40px; margin-bottom: 10px; font-size: 15px; }
-  .k-hud .k-lucky { min-height: 44px; }
+  .k-hud .k-pair button { min-height: 44px; }
   .k-hud .k-spots button { font-size: 14px; padding: 11px 4px; }
 }
 /* Unless there is not room for both: then those wait until the places are put
@@ -176,7 +183,7 @@ const CSS = `
   .k-places { padding-right: max(12px, env(safe-area-inset-right)); }
   .k-choosing .k-thanks, .k-choosing ~ .k-sound,
   .k-choosing ~ .k-dress .k-cog { visibility: hidden; }
-  .k-hud .k-lucky { font-size: 15px; }
+  .k-hud .k-pair button { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .k-hud .k-pop, .k-hud .k-toggle svg, .k-hud .k-share * { transition: none !important; }
@@ -242,6 +249,7 @@ export function buildHud(
   goTo: (place: Place) => void,
   goTry: (what: Experience) => void,
   goAnywhere: () => void,
+  makeTour: () => void,
   /** The address of where they are. */
   linkHere: () => string,
   setLift: (lift: number) => void,
@@ -371,7 +379,13 @@ export function buildHud(
   const lucky = choice(goAnywhere);
   lucky.classList.add("k-lucky");
   lucky.textContent = `🍀 ${t("I'M FEELING LUCKY")}`;
-  spots.before(lucky);
+  const touring = choice(makeTour);
+  touring.classList.add("k-touring");
+  touring.textContent = `📜 ${t("Create a Tour")}`;
+  const pair = document.createElement("div");
+  pair.className = "k-pair";
+  pair.append(lucky, touring);
+  spots.before(pair);
   // Between them is still the list, and not the town behind it.
   for (const kind of ["pointerdown", "wheel"]) {
     spots.addEventListener(kind, e => e.stopPropagation(), {passive: true});

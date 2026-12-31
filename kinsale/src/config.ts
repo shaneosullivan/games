@@ -13924,6 +13924,57 @@ export interface Stand {
  *  way it would be back, and looks this much down, until they move. */
 export const READS = {near: 0.36, pitch: -0.09};
 
+/** Tours that people make for each other: see ui/tours.ts. */
+export const TOURS = {
+  /** How many places there can be in one, and how many letters in the name of
+   *  it, in who made it, in the name of a place and in the note there. The same
+   *  as MOST in api/_tours.js, which turns away anything longer. */
+  most: 100,
+  name: 60,
+  author: 40,
+  title: 60,
+  note: 500,
+  /** The first year a place can be set in, as a tour may be of something that
+   *  happened here; and the seconds it takes the sun to get to where it was,
+   *  moving it so many times a second. */
+  since: 1000,
+  sweep: {seconds: 2.6, times: 12},
+  /** Within so many metres of a place that is in it already, it is that one
+   *  they mean and not another. */
+  same: 4,
+  /** Seconds to wait for an answer from the internet. */
+  patience: 15,
+  /** A button that asks if they are sure takes no answer for so many seconds,
+   *  or two quick taps would be a yes. */
+  sure: 0.6,
+  scroll: {
+    /** Where one hangs: so far past whoever left it, the way they were looking,
+     *  and so far over their eyes, so that they are not in front of it. */
+    ahead: [3.4, 2.4, 1.5, 0.7] as const,
+    over: 0.85,
+    /** Never nearer than this to what is under it, metres. */
+    clear: 1.1,
+    /** How far it goes up and down, and the seconds that takes. */
+    bob: 0.12,
+    every: 3.4,
+    /** Seen from this far. Its size is as many metres as this share of how far
+     *  off it is, but never less than it really is, or more than the most. */
+    seen: 1200,
+    grows: 0.05,
+    most: 14,
+    bright: 1.5,
+    /** The light round it: its width, colour and strength. */
+    halo: 2.5,
+    colour: 0xffb52e,
+    glow: 1.5,
+    /** A tap is for one within this of the middle of it, and so much wider for
+     *  each metre off, but not from further than its reach. */
+    finger: 0.55,
+    wide: 0.02,
+    reach: 260,
+  },
+};
+
 /** A sign that can be tapped has a glow round it for whoever is by it: from how
  *  near, metres, it begins and is all there; how bright, from and to, as it
  *  comes and goes, and the seconds that takes; and what is drawn round it,

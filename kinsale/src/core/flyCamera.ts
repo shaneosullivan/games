@@ -84,6 +84,8 @@ interface Swoop {
   falling: boolean;
   /** It ends on their feet, facing this way, and not in the air. */
   lands?: number;
+  /** It ends just as they were there, who left a note for them. */
+  then?: Whereabouts;
 }
 
 /** Somewhere they were sent on foot, by a double tap from the ground: first
@@ -419,6 +421,13 @@ export class FlyCamera {
   private reads = false;
   /** Told when a plaque is tapped. */
   onRead: ((what: Reading) => void) | null = null;
+  /** Told of a tap before that, and says whether it was for one of the scrolls
+   *  of a tour. `wall` is how far off the ground or a roof is that way. */
+  onTap: (
+    eye: THREE.Vector3,
+    ray: THREE.Vector3,
+    wall: () => number,
+  ) => boolean = () => false;
   private lastTap: {x: number; y: number; t: number} | null = null;
   private swoop: Swoop | null = null;
   /** Just down from one that was to end on their feet: the way to face. */
@@ -3140,10 +3149,19 @@ export class FlyCamera {
       this.lastTap = null;
       this.goToScreen(e.clientX, e.clientY);
     } else {
+      const eye = this.camera.position;
+      const ray = this.rayAt(e.clientX, e.clientY);
+      if (
+        this.halting === null &&
+        !this.dressing &&
+        this.onTap(eye, ray, () => this.groundAlong(ray) ?? Infinity)
+      ) {
+        this.lastTap = null;
+        this.stopErrand();
+        return;
+      }
       const what =
-        this.halting === null && this.onRead
-          ? plaques.hit(this.camera.position, this.rayAt(e.clientX, e.clientY))
-          : null;
+        this.halting === null && this.onRead ? plaques.hit(eye, ray) : null;
       if (what) {
         this.lastTap = null;
         this.stopErrand();
@@ -3289,7 +3307,14 @@ export class FlyCamera {
         ? this.instead
         : (this.errand?.to ?? this.skimming?.to ?? null);
     // Coming in from the sky at the beginning is nobody's doing.
-    if (!at && this.halting === null && swoop && !swoop.falling) {
+    // And a scroll says for itself where it is.
+    if (
+      !at &&
+      this.halting === null &&
+      swoop &&
+      !swoop.falling &&
+      !swoop.then
+    ) {
       const {target, to} = swoop;
       at = target;
       if (
@@ -4117,6 +4142,63 @@ export class FlyCamera {
     );
   }
 
+  /** In the middle of being flown somewhere. */
+  get swooping(): boolean {
+    return this.swoop !== null;
+  }
+
+  /** Swoop to where a link says, and arrive looking at just what was looked at
+   *  from there. False if they cannot just now. */
+  flyBack(to: Whereabouts): boolean {
+    if (this.dressing || this.hold) {
+      return false;
+    }
+    const {x0, z0, x1, z1} = this.within(BARRIER.short + 0.5);
+    let x = THREE.MathUtils.clamp(to.x, x0, x1);
+    let z = THREE.MathUtils.clamp(to.z, z0, z1);
+    // The same sums as `goBack`, which has the last word.
+    const floats = to.flies && to.y !== null && !this.gravity;
+    if (!floats && (to.flies || to.y === null)) {
+      const ground = this.groundAt(x, z);
+      const spot = this.walk(x, z, ground)
+        ? null
+        : this.footNear([x, 0, z + 1], [x, ground, z]);
+      if (spot) {
+        ({x, z} = spot);
+      }
+    }
+    const most = to.flies ? -Infinity : (to.y ?? -Infinity) + 0.2;
+    const from = Math.max(this.groundAt(x, z) + 1, most);
+    const y =
+      floats && to.y !== null
+        ? Math.max(to.y, this.surfaceAt(x, z) + FLY.eyeHeight)
+        : this.under(x, z, from + FLY.eyeHeight) + FLY.eyeHeight;
+    const at = new THREE.Vector3(x, y, z);
+    this.flyTo(at, at.clone());
+    const s = this.swoop;
+    if (!s) {
+      return false;
+    }
+    s.then = to;
+    s.to.y = y;
+    s.over = this.clearance(s);
+    const last = s.over.length - 1;
+    s.over.forEach((high, k) => {
+      s.over[k] = high * (1 - THREE.MathUtils.smoothstep(k / last, 0.75, 1));
+    });
+    s.lifted = s.over[0] < 0.1 ? 1 : 0;
+    const pitch = THREE.MathUtils.clamp(to.pitch ?? -0.1, ...FLY.nod);
+    s.look
+      .set(
+        -Math.sin(to.yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        -Math.cos(to.yaw) * Math.cos(pitch),
+      )
+      .multiplyScalar(30)
+      .add(at);
+    return true;
+  }
+
   /** Where a flight is after a share of its time, but for the roofs. */
   private along(s: Swoop, t: number, at: THREE.Vector3): void {
     // Slow away, quick through the middle, slow to arrive; or if it comes in
@@ -4225,6 +4307,13 @@ export class FlyCamera {
       if (s.lands !== undefined) {
         // The last hair's breadth is a step down.
         this.arrived = s.lands;
+      }
+      if (s.then) {
+        // The camera comes in or goes out to where theirs was, and is not
+        // there at once.
+        const {zooming} = this;
+        this.goBack(s.then);
+        this.zooming = zooming;
       }
     }
     return true;

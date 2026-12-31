@@ -50,7 +50,8 @@ const UNSEEN = "unseen";
 
 const degrees = (radians: number): number => (radians * 180) / Math.PI;
 
-export function linkTo(at: Whereabouts): string {
+/** What goes after the #. */
+export function spotIn(at: Whereabouts): string {
   /** With no more after the point than there is any use for. */
   const short = (n: number, places: number): string =>
     String(Number(n.toFixed(places)));
@@ -66,8 +67,12 @@ export function linkTo(at: Whereabouts): string {
   if (at.unseen) {
     parts.push(UNSEEN);
   }
+  return parts.join(",");
+}
+
+export function linkTo(at: Whereabouts): string {
   const {origin, pathname} = window.location;
-  return `${origin}${pathname}#${parts.join(",")}`;
+  return `${origin}${pathname}#${spotIn(at)}`;
 }
 
 /** What a link says, or null if it is not to anywhere. */

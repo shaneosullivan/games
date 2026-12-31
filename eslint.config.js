@@ -34,8 +34,8 @@ export default defineConfig([
   {
     // The Node scripts in scripts/ are plain .mjs — same rules the TS files get
     // (bar the TypeScript-only array-type), with Node's globals in scope.
-    // So are the functions in api/.
-    files: ["**/*.mjs", "api/**/*.js"],
+    // So are the functions in api/, here and in Kinsale.
+    files: ["**/*.mjs", "api/**/*.js", "kinsale/api/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
