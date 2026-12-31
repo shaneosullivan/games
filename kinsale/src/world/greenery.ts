@@ -26,7 +26,7 @@ import {limeHeads} from "./friaryChurch";
 import {inTennisClub} from "./tennisClub";
 import {greenBushes, inGreen} from "./bowlingGreen";
 import {inCourt} from "./friaryCourt";
-import {inYard} from "./stables";
+import {byStables, inYard} from "./stables";
 import {gardenBushes, inLane} from "./frontGardens";
 import {buildHedgerows} from "./hedgerows";
 import {Drop, drawDropWalls} from "./dropWalls";
@@ -719,6 +719,9 @@ export async function buildGreenery(
   // Where people step on to the Duggan Bridge.
   const onFootpath = ({x, z}: Plant): boolean =>
     DUGGAN.kept.some(([px, pz, r]) => (x - px) ** 2 + (z - pz) ** 2 < r * r);
+  // Or it would come in through the back wall of one.
+  const inStables = ({x, z}: Plant): boolean =>
+    byStables(x, z, GREEN.stableRoom);
   // Not the bushes along the brink, which are put there to lean out over it.
   const plants: Array<Plant> = [];
   for (const p of spots) {
@@ -729,6 +732,9 @@ export async function buildGreenery(
   }
   for (const p of hedging) {
     await breathe();
+    if (inStables(p)) {
+      continue;
+    }
     if (p.shape === BUSH ? !onFootpath(p) : !overWater(p)) {
       plants.push(p.shape === BUSH ? cutBack(p, streets) : p);
     }
@@ -737,7 +743,9 @@ export async function buildGreenery(
   // many can be is fewer on some phones.
   for (const p of roadside.bushes) {
     await breathe();
-    plants.push(cutBack(p, streets));
+    if (!inStables(p)) {
+      plants.push(cutBack(p, streets));
+    }
   }
   for (const {x, y, z, size, shape} of plants) {
     if (shape === BUSH) {

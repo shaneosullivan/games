@@ -1,3 +1,4 @@
+import {UNICORN} from "../config";
 import {t} from "../core/words";
 
 // The button to get up on a horse, or into the go-kart, which is only there
@@ -116,7 +117,7 @@ export function buildRiding(
       if (what) {
         button.textContent =
           what === "up" && name
-            ? `🐴 ${t(`Ride ${name}`)}`
+            ? `${name === UNICORN ? "🦄" : "🐴"} ${t(`Ride ${name}`)}`
             : what === "balloon"
               ? `🎈 ${t("Fly it")} · ${t(name)}`
               : what === "in" && name

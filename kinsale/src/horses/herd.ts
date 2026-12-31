@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import type {Machine} from "../kart/physics";
-import {HOP, HORSES} from "../config";
+import {HOP, HORSES, WINGS} from "../config";
 import type {KART} from "../config";
-import type {FlyCamera} from "../core/flyCamera";
+import {type FlyCamera, drawnSize} from "../core/flyCamera";
 import type {Landing} from "../person/person";
 import {Fidgets} from "./fidgets";
 import {Going, Horse} from "./horse";
@@ -111,6 +111,7 @@ const setOff = (wait: number, errand?: Homing["errand"]): Homing => ({
 interface One {
   horse: Horse;
   name: string;
+  winged: boolean;
   /** Where its feet are, and the way it faces, as the camera's yaw is
    *  measured. */
   at: THREE.Vector3;
@@ -239,6 +240,7 @@ export class Herd {
         const one: One = {
           horse,
           name,
+          winged: (coat as Coat).magic === true,
           shadow,
           at: new THREE.Vector3(x, town.floor(x, z, 1000), z),
           yaw: stall && housed ? outward(stall) : yaw,
@@ -324,7 +326,7 @@ export class Herd {
       this.offered = null;
       one.left = one.to = one.homing = null;
       one.housed = false;
-      fly.mount(one.at.x, one.at.z, one.yaw);
+      fly.mount(one.at.x, one.at.z, one.yaw, one.winged);
     }
   }
 
@@ -368,7 +370,10 @@ export class Herd {
       // Ridden into its own stable, it is home already.
       one.housed = one.stall !== null && within(one.stall, one.at);
       one.due = between(HORSES.stabled[one.housed ? "inside" : "outside"]);
-      one.left = one.housed || inside(one.ground, x, z) ? null : [x, z];
+      // High over its own field, it still has to come down.
+      const aloft = one.at.y - this.town.floor(x, z, one.at.y) > 2;
+      const back = one.housed || (inside(one.ground, x, z) && !aloft);
+      one.left = back ? null : [x, z];
       one.homing = one.left && setOff(HORSES.homeward.waits);
       one.wait = 5;
       one.grazing = false;
@@ -404,8 +409,18 @@ export class Herd {
           one.at.set(x, this.town.floor(x, z, 1000), z);
           one.left = one.to = one.homing = null;
           one.going.speed = 0;
+          one.horse.grow(1);
           continue;
         }
+      }
+      if (one.winged) {
+        this.settle(one, dt);
+        if (one.left && one.homing && this.soar(one, one.homing, dt)) {
+          this.place(one);
+          one.horse.pose(one.going, dt);
+          continue;
+        }
+        one.horse.grow(1);
       }
       const dx = doing.feet.x - one.at.x;
       const dz = doing.feet.z - one.at.z;
@@ -458,6 +473,8 @@ export class Herd {
       now + (to - now) * (1 - Math.exp(-rate * dt));
     going.air = ease(going.air, fly.airborne ? 1 : 0, 13);
     going.swim = ease(going.swim, doing.way === "swim" ? 1 : 0, 5);
+    going.ridden = ease(going.ridden ?? 0, 1, 4);
+    going.fly = ease(going.fly ?? 0, fly.winging ? 1 : 0, 6);
     going.graze = ease(going.graze, 0, 5);
     const turn = turnTo(one.yaw, doing.yaw);
     const {body, leans, over, ease: tilts} = HORSES.corner;
@@ -475,6 +492,8 @@ export class Herd {
       doing.way === "foot" && !fly.airborne && fast < 0.1 && going.speed < 0.3,
       dt,
     );
+    // As they are, up high, or they would be a giant on a toy.
+    one.horse.grow(doing.size);
     this.place(one, dt);
     one.horse.pose(going, dt);
     const {mount} = this;
@@ -482,6 +501,60 @@ export class Herd {
     mount.yaw = one.yaw;
     mount.lean = going.lean;
     mount.speed = going.speed;
+  }
+
+  /** Wings away, with nobody up. */
+  private settle({going}: One, dt: number): void {
+    const less = Math.exp(-3 * dt);
+    going.ridden = (going.ridden ?? 0) * less;
+    going.fly = (going.fly ?? 0) * less;
+  }
+
+  /** The one with wings goes home over the top of everything. False when it is
+   *  there. */
+  private soar(one: One, homing: Homing, dt: number): boolean {
+    const {at, going, home} = one;
+    const {speed, high, steep, climbs} = WINGS.home;
+    const ease = (now: number, to: number, rate: number): number =>
+      now + (to - now) * (1 - Math.exp(-rate * dt));
+    homing.wait -= dt;
+    const [dx, dz] = [home[0] - at.x, home[1] - at.z];
+    const far = Math.hypot(dx, dz);
+    const ground = this.town.floor(at.x, at.z, 1000);
+    const end = this.town.floor(home[0], home[1], 1000);
+    const waits = homing.wait > 0;
+    if (far < 0.3 && at.y - end < 0.05) {
+      at.y = end;
+      one.left = one.to = one.homing = null;
+      one.wait = 3;
+      going.speed = going.climb = 0;
+      return false;
+    }
+    // Straight up out of the streets first, and down in a long slope.
+    const top = Math.max(ground, end) + high;
+    const want = waits
+      ? at.y
+      : Math.min(top, end + Math.max(0, far - 6) * steep);
+    const low = THREE.MathUtils.clamp((want - at.y) / 8, -0.8, 1);
+    going.climb = ease(going.climb, waits ? 0 : low * climbs, 3);
+    const clear = 1 - THREE.MathUtils.smoothstep(want - at.y, 3, 14);
+    const pace = waits ? 0 : Math.min(speed * clear, 0.4 + far * 0.8);
+    going.speed = ease(going.speed, pace, 2);
+    if (far > 0.05) {
+      const turn = turnTo(one.yaw, Math.atan2(-dx, -dz));
+      one.yaw += waits || far < 1 ? 0 : turn * (1 - Math.exp(-2.5 * dt));
+      const by = Math.min(far, going.speed * dt);
+      at.x += (dx / far) * by;
+      at.z += (dz / far) * by;
+    }
+    at.y = Math.max(at.y + going.climb * dt, this.town.floor(at.x, at.z, at.y));
+    one.horse.grow(drawnSize(at.y - Math.max(0, ground)));
+    const up = at.y - this.town.floor(at.x, at.z, at.y) > 0.4 || !waits;
+    going.fly = ease(going.fly ?? 0, up ? 1 : 0, 9);
+    for (const k of ["air", "graze", "lean", "look", "swim"] as const) {
+      going[k] = ease(going[k], 0, 4);
+    }
+    return true;
   }
 
   /** Stays just where it is: down on the ground, if it was in the middle of a

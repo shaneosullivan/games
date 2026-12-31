@@ -34,6 +34,7 @@ import {
   TREMOR,
   VIEW,
   DOGS,
+  WINGS,
 } from "../config";
 import type {Stand} from "../config";
 import type {Balloon} from "../balloon/balloon";
@@ -170,6 +171,13 @@ export interface Driven {
   go(turn: number, pedals: number | null, lever: boolean, dt: number): boolean;
 }
 
+/** How much bigger than life somebody so far over the ground is drawn, and
+ *  whatever they are riding: see FOLLOW.grow. */
+export function drawnSize(above: number): number {
+  const near = VIEW.near + Math.max(0, above) * VIEW.nearPerMetre;
+  return Math.max(1, near * FOLLOW.grow);
+}
+
 /**
  * Looking round the town: a person you steer, and a camera that keeps behind
  * them. `position` is their eyes, whatever they are doing; where the camera
@@ -269,6 +277,7 @@ export class FlyCamera {
   /** Set while they are on a horse. It is still their feet that `doing` tells
    *  of, or they would be: the horse's are there instead. */
   riding = false;
+  private winged = false;
   /** How fast a horse is to go, as picked. */
   gait: Speed = "fast";
   /** How fast a horse goes at once and builds up to instead of that, while
@@ -594,8 +603,7 @@ export class FlyCamera {
     const above =
       this.position.y -
       Math.max(0, this.groundAt(this.position.x, this.position.z));
-    const near = VIEW.near + Math.max(0, above) * VIEW.nearPerMetre;
-    return Math.max(1, near * FOLLOW.grow);
+    return drawnSize(above);
   }
 
   /** The height of whatever they would stand on where they are, or of the
@@ -635,9 +643,19 @@ export class FlyCamera {
     return roof < y - BUMP.closest + 0.1 ? Math.max(floor, roof) : floor;
   }
 
-  /** Up on a horse that is stood there. */
-  mount(x: number, z: number, yaw: number): void {
+  /** What they are riding can fly, and is not in a race; and it is in the air
+   *  now. */
+  private get flies(): boolean {
+    return this.riding && this.winged && !this.paces;
+  }
+  get winging(): boolean {
+    return this.flies && !this.standing;
+  }
+
+  /** Up on a horse that is stood there, or something `winged`. */
+  mount(x: number, z: number, yaw: number, winged = false): void {
     const {position} = this;
+    this.winged = winged;
     this.stopErrand();
     this.swoop = null;
     this.slide = this.hop = null;
@@ -1144,16 +1162,16 @@ export class FlyCamera {
       twice && !dressing && !this.hold ? 1 : pressed,
       dt,
     );
-    const {doing, riding, gravity} = this;
-    if (gravity && !dressing && !this.standing) {
+    const {doing, riding, gravity, flies} = this;
+    if ((gravity || riding) && !flies && !dressing && !this.standing) {
       // Let go of in the air, they fall.
       this.standing = true;
       this.grounded = this.diving = false;
       this.falling = Math.max(0, -this.velocity.y);
     }
-    // A horse does not fly, and nor does anyone if there is gravity. Up is
-    // to jump.
-    const lift = riding || gravity ? 0 : asked;
+    // A horse does not fly, unless it has wings, and nor does anyone if there is
+    // gravity. Up is to jump.
+    const lift = (riding || gravity) && !flies ? 0 : asked;
     const springs = asked > 0 && (twice || !this.springing);
     this.springing = asked > 0;
     if (!gravity || riding) {
@@ -1161,7 +1179,13 @@ export class FlyCamera {
     } else if (this.stepClimb(asked, springs, dt)) {
       return;
     }
-    if ((riding || gravity) && springs && this.grounded && !this.hop) {
+    if (
+      (riding || gravity) &&
+      !flies &&
+      springs &&
+      this.grounded &&
+      !this.hop
+    ) {
       const swims = doing.way === "swim";
       if (swims || doing.way === "foot") {
         const pull = HOP.gravity;
@@ -1182,7 +1206,7 @@ export class FlyCamera {
       }
     }
     // Kneeling to go up from is for everyone but a horse.
-    const kneels = lift < 0 || (gravity && !riding && asked < 0);
+    const kneels = !riding && (lift < 0 || (gravity && asked < 0));
     this.knelt =
       kneels && this.standing && this.grounded && doing.way === "foot"
         ? 0
@@ -1208,7 +1232,9 @@ export class FlyCamera {
       this.spring(twice);
     }
     if (lift > 0) {
-      if (twice) {
+      if (flies) {
+        // Only up off the ground.
+      } else if (twice) {
         if (this.launched === Infinity) {
           this.launch(true);
         }
@@ -1232,7 +1258,8 @@ export class FlyCamera {
     // Sat down on a slope they are not on one knee.
     doing.ready =
       this.standing && this.knelt < LAUNCH.waits && !this.sits && !this.slip;
-    this.sinking = lift < 0 && !this.standing ? this.sinking + dt : 0;
+    this.sinking =
+      lift < 0 && !this.standing && !riding ? this.sinking + dt : 0;
     if (!this.standing || dressing) {
       this.hop = null;
     }
@@ -1287,7 +1314,12 @@ export class FlyCamera {
       ((riding && doing.way === "swim" ? doing.pace : 0) - doing.surge) *
       (1 - Math.exp(-HORSES.surge.ease * dt));
     const free = !this.standing
-      ? Math.max(this.speed(), SKIM.speed * doing.skim)
+      ? flies
+        ? Math.min(
+            FLY.maxSpeed,
+            (this.speed() * WINGS.speeds[this.gait]) / FLY.speed,
+          )
+        : Math.max(this.speed(), SKIM.speed * doing.skim)
       : riding
         ? THREE.MathUtils.lerp(slowest, HORSES.fastest, doing.pace)
         : wet
@@ -1308,7 +1340,9 @@ export class FlyCamera {
     const cos = Math.cos(this.yaw - this.swung);
     const want = new THREE.Vector3(
       (-sin * fwd + cos * side) * speed,
-      this.standing ? 0 : lift * FLY.climb * (speed / FLY.speed),
+      this.standing
+        ? 0
+        : lift * FLY.climb * (speed / FLY.speed) * (flies ? WINGS.climbs : 1),
       (-cos * fwd - sin * side) * speed,
     );
     if (course && !stuck) {
@@ -1331,7 +1365,9 @@ export class FlyCamera {
           -(course
             ? ERRAND.response
             : riding
-              ? HORSES.response
+              ? this.standing
+                ? HORSES.response
+                : WINGS.response
               : gravity && !this.grounded
                 ? CLIMB.drift
                 : FLY.response) * dt,
@@ -2104,7 +2140,11 @@ export class FlyCamera {
       doing.velocity.copy(position).sub(this.from).divideScalar(dt);
     }
     doing.falls =
-      this.gravity && doing.way === "air" && !this.hero && !this.swoop;
+      this.gravity &&
+      !this.riding &&
+      doing.way === "air" &&
+      !this.hero &&
+      !this.swoop;
     doing.slip += ((this.slip ? 1 : 0) - doing.slip) * (1 - Math.exp(-9 * dt));
     const {velocity} = doing;
     const fast = this.diving ? -this.velocity.y : 0;
@@ -2766,8 +2806,7 @@ export class FlyCamera {
     const y = mix(
       this.eased -
         this.sunk +
-        (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size +
-        H.up * this.high +
+        (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up + H.up * this.high) * size +
         this.lookedUp(dt) *
           this.wide *
           (1 - k) *
@@ -3722,6 +3761,10 @@ export class FlyCamera {
   /** Off to a place in a straight line, as low as can be. */
   private skimTo(target: THREE.Vector3): void {
     this.errand = null;
+    if (this.flies) {
+      this.flyTo(target);
+      return;
+    }
     if (this.riding || this.gravity) {
       // Not on a horse, nor for anyone if they cannot fly.
       this.stopErrand();
@@ -3983,7 +4026,8 @@ export class FlyCamera {
   /** Swoop to a place: up and round in an arc, and down to right over it; or
    *  as far as `stop`, if that is given, looking at the place from there. */
   flyTo(target: THREE.Vector3, stop?: THREE.Vector3): void {
-    this.riding = false;
+    // With whatever they are on, if it has wings.
+    this.riding = this.flies;
     this.driven = null;
     this.floats = null;
     this.stopErrand();
@@ -4057,7 +4101,7 @@ export class FlyCamera {
       this.floats.goal = {x: at.x, z: at.z};
       return;
     }
-    if (this.riding) {
+    if (this.riding && !this.flies) {
       this.runTo(at);
       if (!this.errand) {
         // Nowhere to stand just there: somewhere near it, then.
