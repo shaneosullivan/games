@@ -1,7 +1,7 @@
 import {RoadGraph} from "./core/roadGraph";
 import {audit} from "./audit";
 import * as THREE from "three";
-import {type Arrival, arrive} from "./arrival/arrival";
+import {type Arrival, arrive, straightIn} from "./arrival/arrival";
 import townUrl from "./assets/kinsale-town.bin";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
@@ -57,7 +57,14 @@ import {Peephole} from "./render/peephole";
 import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {keepGravity, keptGravity} from "./core/gravity";
-import {type Whereabouts, linkTo, placeIn} from "./core/placeLink";
+import {allLeftOut, keepNear, roadsNear, withHousesNear} from "./core/nearby";
+import {
+  type Whereabouts,
+  linkTo,
+  nearIn,
+  placeAt,
+  placeIn,
+} from "./core/placeLink";
 import {tourIn} from "./core/tours";
 import {
   keepSpeeds,
@@ -233,6 +240,9 @@ import {buildWater, heightTexture} from "./world/water";
 // down by tools/build-map.mjs into one file. Everything here and in world/
 // turns that into something to look at.
 
+/** Only part of the town, while working on it: see core/nearby.ts. */
+const near = import.meta.env.DEV ? nearIn(location.hash) : null;
+
 async function start(): Promise<void> {
   const app = document.getElementById("app");
   if (!app) {
@@ -254,7 +264,13 @@ async function start(): Promise<void> {
   const level = asked ?? tried.level;
   const quality: Quality = QUALITY[LEVELS[level]];
 
-  const arrival = arrive(app, device.touch || level > 0, tried.fell);
+  if (import.meta.env.DEV) {
+    keepNear(near);
+  }
+  const arrival =
+    import.meta.env.DEV && near
+      ? straightIn()
+      : arrive(app, device.touch || level > 0, tried.fell);
   const DONE = ARRIVAL.done;
   let packed: ArrayBuffer;
   try {
@@ -447,7 +463,14 @@ async function build(
   relight();
 
   await arrival.step(DONE.streets);
-  const streets = await buildStreets(map, roadHeights, stacks, quality.road);
+  const streets = await buildStreets(
+    import.meta.env.DEV && near
+      ? {...map, roads: roadsNear(map.roads, near)}
+      : map,
+    roadHeights,
+    stacks,
+    quality.road,
+  );
   digCourt(map.ground, streets.mask);
   digCourt(map.ground, streets.mown);
   clearDuggan(map, streets);
@@ -467,7 +490,12 @@ async function build(
   );
   const kerbs = streets.kerbs.tiles(townMaterial());
   await arrival.step(DONE.buildings);
-  const buildings = await buildBuildings(map, streets, quality);
+  const buildings =
+    import.meta.env.DEV && near
+      ? await withHousesNear(map, near, () =>
+          buildBuildings(map, streets, quality),
+        )
+      : await buildBuildings(map, streets, quality);
   await arrival.step(DONE.trees);
   const roads = await buildRoads(map, roadHeights, streets);
   await breathe();
@@ -647,6 +675,9 @@ async function build(
     () => buildSchoolGrounds(map, buildings.index),
     () => buildGaaGrounds(map),
   ]) {
+    if (import.meta.env.DEV && typeof part === "function" && allLeftOut(part)) {
+      continue;
+    }
     const thing = typeof part === "function" ? part() : part;
     scene.add(thing);
     placed.push(thing);
@@ -1958,7 +1989,10 @@ async function build(
   // way through the cloud would stick while it caught up.
   await arrival.step(DONE.drawn);
   // Or straight to where a link says: see core/placeLink.ts.
-  const sentTo = placeIn(location.hash);
+  const sentTo =
+    import.meta.env.DEV && near
+      ? placeAt(near.x, near.z)
+      : placeIn(location.hash);
   // Or on a tour, which is fetched while the last of this is done.
   const tourCode = tourIn(location.hash);
   let landed: () => void = () => {};
@@ -1982,6 +2016,11 @@ async function build(
     goBack(sentTo);
   }
   window.addEventListener("hashchange", () => {
+    if (import.meta.env.DEV && (near || nearIn(location.hash))) {
+      // What was left out is not there to go to.
+      location.reload();
+      return;
+    }
     const code = tourIn(location.hash);
     if (code) {
       void tours.open(code, Promise.resolve());
@@ -2007,6 +2046,10 @@ async function build(
   const gl = renderer.getContext();
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   await arrival.land();
+  if (import.meta.env.DEV) {
+    // With those that arrival.step() makes, this is where the time went.
+    performance.mark("kinsale ready");
+  }
 
   let last = performance.now();
   const frame = (now: number): void => {

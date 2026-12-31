@@ -530,6 +530,15 @@ export const EASE = [
  *  that is put away. Shorter is smoother to look at, and takes longer. */
 export const PACE = {slice: 200, noFrame: 200};
 
+/** Building only part of the town, in a dev build: core/nearby.ts. Metres. */
+export const NEARBY = {
+  /** How far round about, if the address does not say. */
+  radius: 150,
+  /** A road or a house is built if it comes within this much more than that,
+   *  so that all is as it should be right up to the edge. */
+  verge: 30,
+};
+
 /** Drawing the picture smaller when frames come slowly: render/sharpness.ts.
  *  Times are milliseconds a frame for the first two, and then seconds. */
 export const SHARPNESS = {

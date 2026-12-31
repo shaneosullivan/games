@@ -1,4 +1,5 @@
-import {ARRIVAL} from "../config";
+import {ARRIVAL, NEARBY} from "../config";
+import type {Near} from "./nearby";
 
 // A link to a spot in the town, and just what is to be seen from it: the game's
 // own address with where somebody is after a #. It is how the maps on the web
@@ -102,4 +103,33 @@ export function placeIn(hash: string): Whereabouts | null {
     flies: words.includes(FLY) || (up !== null && !words.includes(WALK)),
     unseen: words.length === 0 ? null : words.includes(UNSEEN),
   };
+}
+
+/** Just stood there, on whatever there is to stand on. */
+export const placeAt = (x: number, z: number): Whereabouts => ({
+  x,
+  z,
+  yaw: 0,
+  y: null,
+  pitch: null,
+  zoom: null,
+  flies: false,
+  unseen: null,
+});
+
+const NEAR = /^#near=([^,]+,[^,]+)(?:,([\d.]+))?$/;
+
+/** The part of the town that an address asks for, or null if it wants all
+ *  of it: see core/nearby.ts. */
+export function nearIn(hash: string): Near | null {
+  const said = NEAR.exec(hash.replace(/%2C/gi, ",").replace(/%20/g, ""));
+  const spot = said && placeIn(said[1]);
+  const r = Number(said?.[2] ?? NEARBY.radius);
+  if (spot && r > 0) {
+    return {x: spot.x, z: spot.z, r};
+  }
+  if (hash.startsWith("#near")) {
+    console.warn(`${hash} is not a place: try #near=51.7021,-8.5213,150`);
+  }
+  return null;
 }

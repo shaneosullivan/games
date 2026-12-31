@@ -918,6 +918,25 @@ other, big blocks all one colour, roads too steep to drive, trees in the
 street. It gives each kind as a list with places, worst first; see
 [src/audit.ts](src/audit.ts). Run it after anything that moves the ground.
 
+## Loading only one spot
+
+All of it takes about twenty seconds to load, which is a long wait to look at one
+wall again. In a dev build, put where to look after a `#`, and how many metres
+round about to build (150 if left out):
+
+    http://localhost:5175/#near=51.7021,-8.5213,150
+
+That takes about six, and stands you there. The houses, streets, plants, hedges
+and the slowest of the one-off places outside the circle are left out, and so is
+the flight down from space. The ground, the water and the shore are all there,
+and so are the other one-off places, which take next to no time. What is inside is
+as it is in the whole town: the same trees in the same spots, only turned and
+tinted a little differently. Changing the numbers loads it again.
+
+It is in [src/core/nearby.ts](src/core/nearby.ts), and none of it is in the built
+game. `kinsale.audit()` needs the whole town, so not with this. To see where the time goes,
+`performance.getEntriesByType("mark")` has each step of the loading.
+
 ## Keeping it quick
 
 The whole town is on show at once from up in the air, so what matters is not

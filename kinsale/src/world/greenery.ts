@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
+import {leftOut} from "../core/nearby";
 import type {Streets} from "./streets";
 import {
   DUGGAN,
@@ -397,6 +398,12 @@ export async function buildGreenery(
 
   // ---- hedges, walls, fences, streams -------------------------------------
   const b = new MeshBuilder({cell: 450, roofs: false});
+  if (import.meta.env.DEV) {
+    // Only what is drawn is left out, here and below, and not the working out:
+    // the dice are thrown for one tree after another, so with any missed all
+    // the rest would be somewhere else.
+    b.only = (x, z) => !leftOut(x, z);
+  }
   const hedging: Array<Plant> = [];
   const streamColor = new THREE.Color(WATER.color).multiplyScalar(1.15);
   const {lines} = map;
@@ -755,12 +762,18 @@ export async function buildGreenery(
   // Not the bushes along the brink, which are put there to lean out over it.
   const plants: Array<Plant> = [];
   for (const p of spots) {
+    if (import.meta.env.DEV && leftOut(p.x, p.z)) {
+      continue;
+    }
     await breathe();
     if (!overWater(p)) {
       plants.push(p.shape === BUSH ? cutBack(p, streets) : p);
     }
   }
   for (const p of hedging) {
+    if (import.meta.env.DEV && leftOut(p.x, p.z)) {
+      continue;
+    }
     await breathe();
     if (inStables(p)) {
       continue;
@@ -772,6 +785,9 @@ export async function buildGreenery(
   // One at a time: there are more than can be handed over all at once, and how
   // many can be is fewer on some phones.
   for (const p of roadside.bushes) {
+    if (import.meta.env.DEV && leftOut(p.x, p.z)) {
+      continue;
+    }
     await breathe();
     if (!inStables(p)) {
       plants.push(cutBack(p, streets));
