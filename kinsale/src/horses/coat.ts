@@ -20,6 +20,9 @@ export interface Coat {
   dapples?: boolean;
   /** A pale nose with dark nostrils, and pale hooves. */
   mealy?: boolean;
+  /** A unicorn: rainbow hair and golden hooves, and a horn and wings,
+   *  which are in wings.ts. */
+  magic?: boolean;
 }
 
 const VERTEX_PARS = /* glsl */ `
@@ -41,6 +44,12 @@ const PARS = /* glsl */ `
   uniform vec3 coatLegs;
   uniform vec4 coatSocks;
   uniform vec4 coatMarks;
+  uniform float coatMagic;
+  // Red at nought, and round to violet at 1.
+  vec3 coatRainbow(float t) {
+    vec3 c = clamp(abs(mod(t * 5.1 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+    return c * c * vec3(0.95, 0.72, 0.95) + 0.012;
+  }
   float coatHash(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
     p *= 17.0;
@@ -69,6 +78,12 @@ const COLOUR = /* glsl */ `
     if (isHair > 0.5) {
       float strand = mix(0.5, coatNoise(vRest * vec3(210.0, 9.0, 210.0)), close);
       c = coatMane * (0.62 + 0.5 * vWhere.x + 0.7 * (strand - 0.5));
+      if (coatMagic > 0.5) {
+        // From its ears down its neck, and from the top of its tail to the end.
+        float down = vRest.z > 0.0 ? (1.88 - vRest.y) / 0.58 : (1.32 - vRest.y) / 0.95;
+        down += 0.07 * (coatNoise(vRest * vec3(60.0, 5.0, 60.0)) - 0.5);
+        c = coatRainbow(clamp(down, 0.0, 1.0)) * (0.8 + 0.6 * (strand - 0.5));
+      }
     } else if (isEye > 0.5) {
       c = vec3(0.012, 0.007, 0.005);
     } else {
@@ -109,13 +124,15 @@ const COLOUR = /* glsl */ `
       float line = max(fwidth(vAbout.w), 0.002);
       isHoof = smoothstep(0.5 - line, 0.5 + line, vAbout.w);
       vec3 horn = mix(vec3(0.06, 0.05, 0.042), vec3(0.34, 0.27, 0.19), max(step(0.001, sock) * 0.6, coatMarks.w));
+      // Gold on a unicorn, as its horn is.
+      horn = mix(horn, vec3(0.93, 0.6, 0.12), coatMagic);
       c = mix(c, horn * (0.85 + 0.3 * coatNoise(vRest * vec3(9.0, 190.0, 9.0))), isHoof);
     }
     diffuseColor.rgb = c * mix(0.42, 1.0, vAbout.z);
   }`;
 
 const ROUGH = /* glsl */ `
-  roughnessFactor = mix(mix(0.56, 0.5, isHair), 0.62, isHoof);
+  roughnessFactor = mix(mix(0.56, 0.5, isHair), mix(0.62, 0.24, coatMagic), isHoof);
   roughnessFactor = mix(roughnessFactor, 0.06, isEye);`;
 
 /** What to draw one with. `town` is whether it is out in the town, with its
@@ -127,6 +144,7 @@ export function coated(coat: Coat, town: boolean): THREE.MeshStandardMaterial {
       coatBody: {value: new THREE.Color(body)},
       coatMane: {value: new THREE.Color(mane)},
       coatLegs: {value: new THREE.Color(legs)},
+      coatMagic: {value: coat.magic ? 1 : 0},
       coatSocks: {value: new THREE.Vector4(...socks)},
       coatMarks: {
         value: new THREE.Vector4(

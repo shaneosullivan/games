@@ -257,6 +257,7 @@ src/
   ui/karting.ts      Drive, Race or Time Trial; the line across the top; times
   horses/breeds.ts   takes each breed out of the model, with its gaits
   horses/coat.ts     colours and marks, worked out for each dot
+  horses/wings.ts    the wings and the horn of the unicorn
   horses/horse.ts    how one stands, walks, trots, gallops and jumps
   meeting/           the racecourse and the show jumping: see The horses
   horses/herd.ts     the horses at the stables: where they go, and riding them
@@ -726,8 +727,8 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
 
 ## The horses
 
-There are eight at the stables, nearly two kilometres south of the town. They
-wander and graze in the ground each is given (`HORSES.grounds`), stop to watch
+There are eight at the stables, and a unicorn, nearly two kilometres south of
+the town. They wander and graze in the ground each is given (`HORSES.grounds`), stop to watch
 anyone who walks up, and can be ridden with nothing on their backs. One with a
 `name` in `HORSES.herd` has it on the button for getting up.
 
@@ -742,6 +743,11 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
 - **Sent across the water with a double tap it goes as fast as it gallops**
   (`HORSES.surge`), with a wake and the camera further back. With the stick it
   only swims, or nobody could keep it off the boats.
+- **The unicorn, Tír na nÓg, flies** (`WINGS`, and `magic` in its coat). `horses/wings.ts` is its
+  wings and horn, and `coat.ts` its rainbow mane and tail and gold hooves. In the air it goes by
+  the same rules as somebody flying without one, ▲ and ▼ and a double tap, even
+  with gravity on (`winging` in `flyCamera.ts`). Got down from, it flies home over
+  the roofs: `soar` in `herd.ts`. In a race it stays on the ground.
 - **Slow and medium only count while the buttons for them are shown**, which they
   are not to begin with. Hidden, everything goes as fast as it can.
 - **Up on one they have a helmet, and three outfits to pick from** (`OUTFIT`),
