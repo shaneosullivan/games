@@ -2205,6 +2205,7 @@ export const HORSES = {
     },
     {
       name: "Storm",
+      stable: 4,
       coat: {body: 0xa7a5a3, mane: 0xdad7d0, legs: 0x55524f, dapples: true},
       scale: 1.03,
       ground: "arena",
@@ -2227,7 +2228,7 @@ export const HORSES = {
     },
     {
       name: "Tuff",
-      stable: 4,
+      stable: 5,
       coat: {
         body: 0x9a4a20,
         mane: 0xb26a34,
@@ -2241,7 +2242,7 @@ export const HORSES = {
     },
     {
       name: "Oreo",
-      stable: 5,
+      stable: 6,
       coat: {body: 0x3a1d12, mane: 0xe9e4d8, patches: true, blaze: 0.05},
       scale: 0.92,
       ground: "yard",
@@ -2260,7 +2261,7 @@ export const HORSES = {
     {
       // The Shetland, no higher than somebody's waist.
       name: "Tyrion",
-      stable: 6,
+      stable: 7,
       breed: "shetland",
       coat: {body: 0x5f3720, mane: 0x17120f, legs: 0x16110f, mealy: true},
       scale: 1,
@@ -2688,11 +2689,12 @@ export const STABLES = {
       roof: 0x5c655f,
     },
     {
-      left: [-464.2, 1920.8],
+      // A room longer than the real one, at this end, for Storm.
+      left: [-461.17, 1919.93],
       right: [-473.3, 1923.4],
       deep: 4.4,
       eave: 2.7,
-      rooms: 3,
+      rooms: 4,
       tall: 2.35,
       roof: 0x6d7272,
     },

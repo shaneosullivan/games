@@ -31,6 +31,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Tuff: "터프",
   Oreo: "오레오",
   Tyrion: "티리온",
+  Storm: "스톰",
   "Ride Peanutella": "피넛텔라 타기",
   "Ride Tyrion": "티리온 타기",
   "Ride Storm": "스톰 타기",
