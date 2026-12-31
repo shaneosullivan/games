@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {DAY, air} from "../render/air";
 
 // Everything that is thrown up and comes down again: drops of water, mist,
 // the fluff of a cloud, paper streamers. Each is told once how it sets off, and
@@ -76,7 +77,7 @@ export class Drops {
     const material = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: {time: {value: 0}},
+      uniforms: {time: {value: 0}, skyPower: air.skyPower},
       vertexShader: /* glsl */ `
         // Where from and when; how fast and how big; what colour and how
         // solid; how long for, whether it is soft, and how low it goes.
@@ -126,6 +127,7 @@ export class Drops {
         varying float vSoft;
         varying float vOdd;
         varying float vHard;
+        uniform float skyPower;
         void main() {
           float r = dot(vAt, vAt);
           // No two alike, and none of them round: a disc of mist is what gives
@@ -139,7 +141,7 @@ export class Drops {
           float a = vColor.a * mix(drop, puff, vSoft);
           if (a < 0.01) discard;
           float lit = 1.0 - vHard * 0.35 * smoothstep(0.3, -0.5, vAt.y + vAt.x * 0.4);
-          gl_FragColor = vec4(vColor.rgb * lit * ${LIGHT.toFixed(2)}, a);
+          gl_FragColor = vec4(vColor.rgb * lit * skyPower * ${DAY} * ${LIGHT.toFixed(2)}, a);
         }`,
     });
     this.mesh = new THREE.Mesh(g, material);

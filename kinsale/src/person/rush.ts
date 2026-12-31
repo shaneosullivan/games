@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {DIVE, TREMOR} from "../config";
+import {DAY, air} from "../render/air";
 import {rng} from "../render/builder";
 import type {Landing, Tremor} from "./person";
 
@@ -63,6 +64,7 @@ export class Rush {
     const {streaks, wide, tall, thin, bright} = DIVE.wind;
     this.wind = crowd(streaks, {
       uniforms: {
+        skyPower: air.skyPower,
         middle: {value: new THREE.Vector3()},
         gone: {value: new THREE.Vector3()},
         along: {value: new THREE.Vector3(0, 1, 0)},
@@ -99,6 +101,7 @@ export class Rush {
           gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
         }`,
       fragmentShader: /* glsl */ `
+        uniform float skyPower;
         varying float vShow;
         centroid varying vec2 vAt;
         void main() {
@@ -108,13 +111,14 @@ export class Rush {
           // streak is: "centroid"; and is never less than nothing.
           vec2 in2 = max(vec2(0.0), 1.0 - vAt * vAt);
           float a = vShow * in2.x * in2.y;
-          gl_FragColor = vec4(vec3(${bright.toFixed(1)}), a);
+          gl_FragColor = vec4(vec3(${bright.toFixed(1)}) * skyPower * ${DAY}, a);
         }`,
     });
 
     const {bits, clouds, seconds} = DIVE.puff;
     this.puff = crowd(bits + clouds, {
       uniforms: {
+        skyPower: air.skyPower,
         middle: {value: this.at},
         age: {value: 0},
         power: {value: 1},
@@ -186,6 +190,7 @@ export class Rush {
           gl_Position = projectionMatrix * v;
         }`,
       fragmentShader: /* glsl */ `
+        uniform float skyPower;
         uniform float blades;
         varying vec4 vColor;
         varying vec2 vAt;
@@ -196,11 +201,12 @@ export class Rush {
           float round = vSoft > 0.5 ? (1.0 - smoothstep(0.0, 1.0, r)) : max(blades, step(r, 1.0));
           float a = vColor.a * round * smoothstep(0.0, 0.5, vHigh);
           if (a < 0.01) discard;
-          gl_FragColor = vec4(vColor.rgb, a);
+          gl_FragColor = vec4(vColor.rgb * skyPower * ${DAY}, a);
         }`,
     });
     this.loose = crowd(TREMOR.bits, {
       uniforms: {
+        skyPower: air.skyPower,
         middle: {value: new THREE.Vector3()},
         lean: {value: new THREE.Vector2()},
         time: {value: 0},
@@ -249,6 +255,7 @@ export class Rush {
           gl_Position = projectionMatrix * v;
         }`,
       fragmentShader: /* glsl */ `
+        uniform float skyPower;
         uniform float blades;
         varying vec4 vColor;
         varying vec2 vAt;
@@ -260,7 +267,7 @@ export class Rush {
           float edge = 0.82 + 0.1 * sin(a * 3.0 + vOdd) + 0.08 * sin(a * 5.0 - vOdd);
           if (blades < 0.5 && length(vAt) > edge) discard;
           float lit = mix(0.75 + 0.4 * dot(vAt, vTop), 1.0, blades);
-          gl_FragColor = vec4(vColor.rgb * lit, 1.0);
+          gl_FragColor = vec4(vColor.rgb * lit * skyPower * ${DAY}, 1.0);
         }`,
     });
     this.group.add(this.wind, this.puff, this.loose);

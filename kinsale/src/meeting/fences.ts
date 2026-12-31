@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {MEETING} from "../config";
+import {air} from "../render/air";
 import {MeshBuilder} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
 import type {Streets} from "../world/streets";
@@ -329,7 +330,9 @@ export class Fences {
       const soon = was !== null && was < 0 ? -was / Math.max(1, speed) : 9;
       const [from, to] = F.arrow.when;
       const now = next.high > 0 && soon > from && soon < to;
-      this.bright.color.set(now ? F.arrow.now : F.arrow.far);
+      this.bright.color
+        .set(now ? F.arrow.now : F.arrow.far)
+        .multiplyScalar(1 / air.exposure.value);
       this.arrow.scale.setScalar(now ? 1.35 : 1);
     }
     return over;

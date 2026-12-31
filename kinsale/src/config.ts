@@ -128,7 +128,8 @@ export const SKY = {
   /** The sun, for the light and for where it is seen: degrees clockwise from
    *  north, and degrees above the horizon. A summer afternoon, from the
    *  south-west, low enough to throw a shadow as long as the thing that
-   *  casts it and to rake across the fronts along the quays. */
+   *  casts it and to rake across the fronts along the quays. That is until a
+   *  time is chosen in the settings; CLOCK.first is when it is there. */
   sunAzimuth: 222,
   sunElevation: 40,
   sunColor: 0xffe9c9,
@@ -140,6 +141,68 @@ export const SKY = {
   sunWidth: 1.1,
   /** What the ground throws back up, seen in the undersides of things. */
   groundLight: 0x6d6a52,
+};
+
+/** The day and the time in the settings: see render/solar.ts. */
+export const CLOCK = {
+  latitude: 51.706,
+  longitude: -8.5222,
+  /** Before anybody has chosen: when the sun is just where SKY has it. */
+  first: {month: 4, day: 12, minutes: 15 * 60 + 40},
+  years: [1900, 2100] as const,
+  /** The buttons are for so many minutes after it rises, and before it sets,
+   *  when it is a ball on the edge of the sea; and for the middle of the
+   *  night. */
+  after: 12,
+  before: 14,
+  night: 23 * 60 + 30,
+};
+
+/** The light with the sun at different heights: see render/daylight.ts. */
+export const DAYLIGHT = {
+  /** From the highest down, degrees: the sky, and the glow along the horizon
+   *  where the sun is or has gone down; how bright it all is, as in SKY; and
+   *  how much further the eye opens, against LIGHT.exposure. In between two of
+   *  them it is a mixture. */
+  sky: [
+    {
+      ...{up: 22, zenith: 0x2f6fc4, horizon: 0xbcd6ea, bright: 1.15},
+      ...{dusk: 0xffc890, glow: 0, exposure: 1},
+    },
+    {
+      ...{up: 9, zenith: 0x3569b4, horizon: 0xc9d3d8, bright: 1},
+      ...{dusk: 0xffb877, glow: 0.22, exposure: 1.08},
+    },
+    {
+      ...{up: 2.5, zenith: 0x3a62a4, horizon: 0xd6bda4, bright: 0.74},
+      ...{dusk: 0xff9448, glow: 0.75, exposure: 1.45},
+    },
+    {
+      ...{up: -1, zenith: 0x35548f, horizon: 0xb98d86, bright: 0.5},
+      ...{dusk: 0xff6c2c, glow: 0.95, exposure: 1.95},
+    },
+    {
+      ...{up: -6, zenith: 0x1f3468, horizon: 0x5d5f8c, bright: 0.26},
+      ...{dusk: 0xf0582c, glow: 0.45, exposure: 3},
+    },
+    {
+      ...{up: -12, zenith: 0x101d42, horizon: 0x2b3f70, bright: 0.2},
+      ...{dusk: 0xa04a50, glow: 0.06, exposure: 4},
+    },
+    {
+      ...{up: -18, zenith: 0x0d1a3e, horizon: 0x22345f, bright: 0.18},
+      ...{dusk: 0x000000, glow: 0, exposure: 4.4},
+    },
+  ],
+  /** How much of its red, green and blue is lost in each thickness of air. */
+  scatters: [0.02, 0.062, 0.15] as const,
+  /** With the sun further down than this there is a moon to see by. */
+  moon: {from: -12, colour: 0xa9c2ff, bright: 0.06},
+  /** How much more of the sky's light gets into the shade at night than by
+   *  day, or a wood would be only black. */
+  shade: 2.2,
+  /** The light never comes from lower than this, degrees. */
+  lowest: 3,
 };
 
 export const CLOUDS = {

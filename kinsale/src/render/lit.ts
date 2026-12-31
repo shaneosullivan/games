@@ -41,7 +41,7 @@ const ONE_SUN = /* glsl */ `
   #endif
   #ifdef TOWN_AIR
     // The shadow of the clouds: up the sun's ray to where they float.
-    vec2 under = vWorld.xz + sunDir.xz / sunDir.y * ${CLOUDS.base.toFixed(1)};
+    vec2 under = vWorld.xz + sunDir.xz / max( 0.12, sunDir.y ) * ${CLOUDS.base.toFixed(1)};
     directLight.color *= 1.0 - ${CLOUDS.shade.toFixed(2)} * cloudCover( under );
     // And the person's: see person/figure.ts. Not on themselves.
     #ifndef NO_FIGURE

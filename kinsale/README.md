@@ -177,6 +177,9 @@ src/
   core/flyCamera.ts  steers the person, and keeps the camera behind them
   core/climber.ts    climbing, for when there is gravity
   core/gravity.ts    remembers whether there is
+  core/clock.ts      remembers the day and the time that were chosen
+  render/solar.ts    where the sun really is over Kinsale, at any time
+  render/daylight.ts what colour that makes the light and the sky
   person/person.ts   the person: their joints, and how they walk, swim and fly
   person/body.ts     their clothes and limbs
   person/head.ts     their head, the face drawn on it, and the hair
@@ -493,6 +496,26 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   school's track. How far round they are only counts on the track itself.
 - To add a hairstyle, give it a name in `HAIR` and a line in `STYLES`. **Add to
   the end of a list**, as what is kept is its place in it.
+
+## The time of day
+
+The settings have a clock and a calendar (`askWhen()` in `ui/dressing.ts`), and
+the sun goes where it really is over Kinsale then (`render/solar.ts`), by Irish
+time with its summer time. `daylight()` in `render/daylight.ts` turns how high it
+is into the colours in `air`, which everything lit looks at: `DAYLIGHT.sky` is a
+list of skies from high sun to deep night, and it is a mixture of the nearest
+two. Sunlight goes red by how much air it has come through.
+
+- It stands still at the time that was chosen, and is kept in the browser. Until
+  somebody chooses, it is `CLOCK.first`, when the sun is just where `SKY` has it.
+- With the sun 12 degrees down a moon comes up, always full and across from it.
+  Nothing real is claimed for that: it is there to see by.
+- The light the sky gives (`skyLight()`) is slow to make, so it waits until the
+  slider has stopped.
+- Something that is not lit should be multiplied by `skyPower * DAY`, or it
+  glows at night; and something that shines by itself divided by `exposure`, or
+  it is white.
+- The windows of the pub show the same street at any hour.
 
 ## Gravity
 

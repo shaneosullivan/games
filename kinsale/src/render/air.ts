@@ -7,11 +7,11 @@ import {NOISE_GLSL} from "./noise";
 // sky is — the sky itself, the haze over distant hills, the light that falls
 // from it and its reflection in the water — so it is written once, here.
 
-/** Unit vector pointing AT the sun. North is -z, so a compass bearing turns
- *  into (sin, ., -cos). */
-export function sunDirection(): THREE.Vector3 {
-  const az = THREE.MathUtils.degToRad(SKY.sunAzimuth);
-  const el = THREE.MathUtils.degToRad(SKY.sunElevation);
+/** Unit vector pointing AT the sun, or whatever else is that way. North is -z,
+ *  so a compass bearing turns into (sin, ., -cos). */
+export function bearingTo(azimuth: number, elevation: number): THREE.Vector3 {
+  const az = THREE.MathUtils.degToRad(azimuth);
+  const el = THREE.MathUtils.degToRad(elevation);
   return new THREE.Vector3(
     Math.sin(az) * Math.cos(el),
     Math.sin(el),
@@ -19,13 +19,25 @@ export function sunDirection(): THREE.Vector3 {
   );
 }
 
-/** Shared by reference: change one here and everything that uses it sees. */
+/** In a shader, turns `skyPower` into how light it is against a fine day, for
+ *  what is not lit but should go dark with everything else. */
+export const DAY = (1 / SKY.brightness).toFixed(3);
+
+/** Shared by reference: change one here and everything that uses it sees. What
+ *  has to do with the time of day is set in render/daylight.ts. */
 export const air = {
-  sunDir: {value: sunDirection()},
+  /** The sun, or the moon at night. */
+  sunDir: {value: bearingTo(SKY.sunAzimuth, SKY.sunElevation)},
   sunColor: {value: new THREE.Color(SKY.sunColor)},
   zenith: {value: new THREE.Color(SKY.zenith)},
   horizon: {value: new THREE.Color(SKY.horizon)},
   skyPower: {value: SKY.brightness},
+  /** The glow along the horizon round where the sun goes down. */
+  dusk: {value: new THREE.Color(0)},
+  /** How well the stars are seen, 0 to 1; and how much further than by day the
+   *  eye is open. */
+  stars: {value: 0},
+  exposure: {value: 1},
   /** Where the clouds are, from above: one tile of sky. */
   cover: {value: null as THREE.Texture | null},
   /** How far the wind has carried them, metres. */
@@ -145,6 +157,7 @@ uniform vec3 sunColor;
 uniform vec3 zenith;
 uniform vec3 horizon;
 uniform float skyPower;
+uniform vec3 dusk;
 vec3 skyColor(vec3 d) {
   // Most of the change from pale to blue happens low down, as it does.
   float up = clamp(d.y, 0.0, 1.0);
@@ -154,6 +167,9 @@ vec3 skyColor(vec3 d) {
   float s = max(dot(d, sunDir), 0.0);
   // The haze lights up around the sun, and low down on that side.
   c += sunColor * (pow(s, 6.0) * 0.16 + pow(s, 48.0) * 0.22) * (1.0 - 0.4 * up);
+  // Low down all the way round when it sets, and most of it on that side.
+  float side = 0.5 + 0.5 * dot(d.xz, sunDir.xz) / max(1e-3, length(d.xz) * length(sunDir.xz));
+  c += dusk * (exp(-up * 9.0) * (0.12 + 0.88 * side * side * side) + 0.2 * exp(-up * 2.2) * pow(side, 5.0));
   return c * skyPower;
 }
 `;

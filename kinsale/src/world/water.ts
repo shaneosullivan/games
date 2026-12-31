@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {CANNON, MARSH, SWIM, VIEW, WATER} from "../config";
-import {HOLLOW_GLSL, SKY_GLSL, air, splash, strokes} from "../render/air";
+import {DAY, HOLLOW_GLSL, SKY_GLSL, air, splash, strokes} from "../render/air";
 import {rng} from "../render/builder";
 import {Grid} from "./mapData";
 import {SHORE_GLSL} from "./shore";
@@ -70,7 +70,7 @@ export function buildWater(
     generateMipmaps: true,
     minFilter: THREE.LinearMipmapLinearFilter,
   });
-  const {sunDir, sunColor, zenith, horizon, skyPower, time} = air;
+  const {sunDir, sunColor, zenith, horizon, skyPower, dusk, stars, time} = air;
   const project = new THREE.Matrix4();
   /** The sea; or the round piece of it that is let in where somebody has just
    *  gone in, cut fine enough to bend. */
@@ -83,6 +83,8 @@ export function buildWater(
       zenith,
       horizon,
       skyPower,
+      dusk,
+      stars,
       time,
       mirror: {value: target.texture},
       ripples: {value: ripples()},
@@ -131,6 +133,7 @@ export function buildWater(
       varying vec4 inMirror;
       varying vec3 spot;
       varying vec2 slope;
+      uniform float stars;
       ${SKY_GLSL}
       ${GROUND_GLSL(ground)}
       ${SHORE_GLSL(ground)}
@@ -226,9 +229,9 @@ export function buildWater(
           * step(spot.x, ${MARSH.box[2]}.0)
           * step(spot.z - ${MARSH.road[2][1]}.0, (spot.x - ${MARSH.road[2][0]}.0) * ${((MARSH.road[5][1] - MARSH.road[2][1]) / (MARSH.road[5][0] - MARSH.road[2][0])).toFixed(4)});
         float murk = 1.0 - exp(-depth * mix(${WATER.murk.toFixed(2)}, ${MARSH.murk.toFixed(1)}, still));
-        vec3 body = mix(mix(shallow, deep, smoothstep(0.0, 5.0, depth)), brown, still) * skyPower * light * 1.9;
+        vec3 body = mix(mix(shallow, deep, smoothstep(0.0, 5.0, depth)), brown, still) * skyPower * light * mix(1.9, 0.9, stars);
         // Green light through the thin tops of the waves.
-        body += shallow * max(0.0, dot(up.xz, -sunDir.xz)) * 0.55;
+        body += shallow * max(0.0, dot(up.xz, -sunDir.xz)) * 0.48 * skyPower;
 
         vec3 h = normalize(toEye + sunDir);
         float tight = mix(1400.0, 260.0, smoothstep(0.0, 900.0, dist));
@@ -236,7 +239,7 @@ export function buildWater(
         // Smooth curved sides would each throw back a whole sun: broken water
         // has hundreds of small ones instead, and froth has none.
         glint *= (1.0 - 0.9 * smoothstep(0.02, 0.2, length(slope))) * (1.0 - min(foam * 1.5, 1.0));
-        vec3 c = mix(body, back, shine) + sunColor * glint * 0.75;
+        vec3 c = mix(body, back, shine) + sunColor * glint * step(0.0, sunDir.y) * mix(0.75, 0.12, stars);
         float alpha = max(murk, shine);
 
         // Where it meets the land.
@@ -244,7 +247,7 @@ export function buildWater(
         float froth = max(smoothstep(0.5, 0.0, depth), wall < 0.6 ? 0.7 * smoothstep(-0.8, -0.1, wall) : 0.0) * smoothstep(0.25, 0.95, lap * 0.5 + 0.5 + lean(spot.xz, 3.1, vec2(0.02, 0.013)).y * 0.7);
         froth *= mapped ? 1.0 - still : 0.0;
         froth = max(froth, foam * 1.5);
-        c = mix(c, vec3(0.85, 0.9, 0.92) * (0.6 + sunDir.y), froth * 0.55);
+        c = mix(c, vec3(0.85, 0.9, 0.92) * (0.6 + max(0.0, sunDir.y)) * skyPower * ${DAY}, froth * 0.55);
         alpha = max(alpha, froth * 0.6);
         gl_FragColor = vec4(c, clamp(alpha + smoothstep(120.0, 700.0, dist), 0.0, 1.0));
       }`,
@@ -301,6 +304,7 @@ export function buildWater(
   let rarely = kept;
   const lastAt = new THREE.Vector3(1e9, 0, 0);
   const lastTurn = new THREE.Quaternion();
+  const lastLight = new THREE.Color();
   const mirror = new THREE.PerspectiveCamera();
   const look = new THREE.Vector3();
   const plane = new THREE.Plane();
@@ -336,12 +340,15 @@ export function buildWater(
       const jumped = camera.position.distanceTo(lastAt) > WATER.reflectJump;
       const still =
         camera.position.equals(lastAt) && camera.quaternion.equals(lastTurn);
+      // Another time of day: no sunset in the sea at midnight.
+      const relit = !lastLight.equals(zenith.value);
       const every =
         rarely * (still ? WATER.reflectStillEvery : WATER.reflectEvery);
-      if (!jumped && (!seen || since < every)) {
+      if (!jumped && !relit && (!seen || since < every)) {
         return;
       }
       since = 0;
+      lastLight.copy(zenith.value);
       lastAt.copy(camera.position);
       lastTurn.copy(camera.quaternion);
       camera.getWorldDirection(look);

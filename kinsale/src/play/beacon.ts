@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {BEACON} from "../config";
+import {air} from "../render/air";
 
 // Where a double tap is taking them: a red spot on the ground, and a red light
 // from it straight up into the sky, to be seen over the roofs from anywhere.
@@ -15,11 +16,12 @@ export class Beacon {
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: look,
+        uniforms: {...look, exposure: air.exposure},
         vertexShader: vertex,
         fragmentShader: `
           uniform float show;
           uniform float time;
+          uniform float exposure;
           const vec3 red = vec3(${B.red.map(n => n.toFixed(3)).join(", ")});
           ${fragment}`,
       });
@@ -52,7 +54,7 @@ export class Beacon {
           float middle = abs(dot(normalize(out_.xz), normalize(eye.xz)));
           float a = pow(middle, 1.3) * (1.0 - smoothstep(0.35, 1.0, high));
           a *= 0.86 + 0.08 * sin(time * 5.0 - high * 90.0);
-          gl_FragColor = vec4(red + vec3(0.3, 0.12, 0.1) * pow(middle, 16.0), a * show);
+          gl_FragColor = vec4((red + vec3(0.3, 0.12, 0.1) * pow(middle, 16.0)) / exposure, a * show);
         }`,
       ),
     );
@@ -80,7 +82,7 @@ export class Beacon {
           // A ring that goes out from it, over and over.
           float t = fract(time * 0.8);
           float ring = smoothstep(0.1, 0.0, abs(r - mix(0.36, 0.92, t))) * (1.0 - t);
-          gl_FragColor = vec4(red, max(dot_ * 0.92, ring * 0.85) * show);
+          gl_FragColor = vec4(red / exposure, max(dot_ * 0.92, ring * 0.85) * show);
         }`,
       ),
     );

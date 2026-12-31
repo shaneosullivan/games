@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {SHADOW, SKY} from "../config";
-import {sunDirection} from "./air";
+import {air, bearingTo} from "./air";
 
 /**
  * The sun, and its shadows.
@@ -12,7 +12,7 @@ import {sunDirection} from "./air";
  */
 export class Sun {
   readonly lights: Array<THREE.DirectionalLight> = [];
-  private readonly toSun = sunDirection();
+  private readonly toSun = bearingTo(SKY.sunAzimuth, SKY.sunElevation);
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
   private readonly ahead = new THREE.Vector3();
@@ -25,9 +25,7 @@ export class Sun {
     /** How many times SHADOW.slack is let go by. */
     private readonly slack: number,
   ) {
-    // The shadow picture's own axes, for moving it by whole pixels.
-    this.right.crossVectors(new THREE.Vector3(0, 1, 0), this.toSun).normalize();
-    this.up.crossVectors(this.toSun, this.right);
+    this.square();
     for (const reach of SHADOW.reach) {
       const light = new THREE.DirectionalLight(SKY.sunColor, SKY.sunIntensity);
       light.castShadow = true;
@@ -37,6 +35,23 @@ export class Sun {
       scene.add(light, light.target);
       this.lights.push(light);
     }
+  }
+
+  /** The shadow picture's own axes, for moving it by whole pixels. */
+  private square(): void {
+    this.right.crossVectors(new THREE.Vector3(0, 1, 0), this.toSun).normalize();
+    this.up.crossVectors(this.toSun, this.right);
+  }
+
+  /** It is somewhere else in the sky, and as bright as `air` has it. */
+  shineFrom(toSun: THREE.Vector3): void {
+    this.toSun.copy(toSun);
+    this.square();
+    for (const light of this.lights) {
+      light.color.copy(air.sunColor.value);
+    }
+    // As if the camera had jumped, or there would be old shadows about.
+    this.grown = -1;
   }
 
   private fit(light: THREE.DirectionalLight, reach: number): void {

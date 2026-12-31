@@ -1,4 +1,7 @@
-import {DEV} from "../config";
+import {CLOCK, DEV} from "../config";
+import {rightNow} from "../core/clock";
+import {sunTimes} from "../render/solar";
+import type {Moment} from "../render/solar";
 import {t} from "../core/words";
 import {
   BODIES,
@@ -17,7 +20,7 @@ import {
 import type {Dev} from "./readout";
 
 // The settings button in the corner, and the panel it opens: whether there is
-// gravity, and what the person looks like. They turn round and stand beside it while it is open, so that
+// gravity, what the time is, and what the person looks like. They turn round and stand beside it while it is open, so that
 // everything pressed is seen on them at once.
 
 const COG = `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
@@ -85,6 +88,16 @@ const CSS = `
   background: #cfe3fb; }
 .k-row button.k-dab[aria-pressed="true"] { border-color: #fff;
   box-shadow: 0 0 0 4px #1f7ae0; }
+.k-when { flex-wrap: nowrap; align-items: center; margin-bottom: 10px; }
+.k-when input { flex: 1; min-width: 0; height: 46px; margin: 0;
+  accent-color: #f2a01f; touch-action: none; pointer-events: auto; }
+.k-when output { width: 58px; text-align: right; font-size: 20px;
+  font-variant-numeric: tabular-nums; }
+.k-choices section p { margin: 10px 2px 0; font-size: 15px; font-weight: 500;
+  color: #4a5d70; }
+.k-row input[type="date"] { font: inherit; color: inherit; height: 46px;
+  box-sizing: border-box; min-width: 170px; border: 0; border-radius: 23px;
+  padding: 0 16px; background: #dfe8f1; pointer-events: auto; }
 .k-dressing .k-hud, .k-dressing .k-cog { visibility: hidden; }
 /* The places say for themselves that they are to be seen, when they are out. */
 .k-dressing .k-hud .k-pop { visibility: hidden !important;
@@ -111,12 +124,93 @@ const CHOICES: ReadonlyArray<
   ["Shoes", "shoes", CLOTHES],
 ];
 
+/** The clock and the calendar, which move the sun. */
+function askWhen(
+  ask: (name: string) => HTMLElement,
+  button: (name: string, className: string) => HTMLButtonElement,
+  first: Moment,
+  tell: (when: Moment) => void,
+): void {
+  let when = {...first};
+  const two = (n: number): string => String(n).padStart(2, "0");
+  const clock = (minutes: number): string =>
+    `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+
+  const row = ask("Time of day");
+  row.classList.add("k-when");
+  const slide = document.createElement("input");
+  slide.type = "range";
+  slide.className = "ui-interactive";
+  slide.min = "0";
+  slide.max = "1439";
+  slide.setAttribute("aria-label", t("Time of day"));
+  const says = document.createElement("output");
+  row.append(slide, says);
+  const quick = document.createElement("div");
+  quick.className = "k-row";
+  const times = document.createElement("p");
+  row.after(quick, times);
+
+  const dates = ask("Date");
+  const date = document.createElement("input");
+  date.type = "date";
+  date.className = "ui-interactive";
+  date.min = `${CLOCK.years[0]}-01-01`;
+  date.max = `${CLOCK.years[1]}-12-31`;
+  date.setAttribute("aria-label", t("Date"));
+  const now = button(t("Now"), "");
+  dates.append(date, now);
+
+  let sun = sunTimes(when);
+  const show = (): void => {
+    slide.value = String(when.minutes);
+    says.textContent = clock(when.minutes);
+    slide.setAttribute("aria-valuetext", clock(when.minutes));
+    const on = `${when.year}-${two(when.month)}-${two(when.day)}`;
+    // Not while it is being typed in, or the end of it would be taken away.
+    if (date.value !== on) {
+      date.value = on;
+    }
+    times.textContent = `${t("Sunrise")} ${clock(sun.rise)} · ${t("Sunset")} ${clock(sun.set)}`;
+  };
+  const change = (to: Partial<Moment>): void => {
+    when = {...when, ...to};
+    if (to.day) {
+      sun = sunTimes(when);
+    }
+    show();
+    tell(when);
+  };
+  slide.addEventListener("input", () => change({minutes: Number(slide.value)}));
+  date.addEventListener("change", () => {
+    const [year, month, day] = date.value.split("-").map(Number);
+    if (day && year >= CLOCK.years[0] && year <= CLOCK.years[1]) {
+      change({year, month, day});
+    } else {
+      show();
+    }
+  });
+  for (const [name, at] of [
+    ["Sunrise", () => sun.rise + CLOCK.after],
+    ["Midday", () => sun.noon],
+    ["Sunset", () => sun.set - CLOCK.before],
+    ["Night", () => CLOCK.night],
+  ] as const) {
+    const b = button(t(name), "");
+    b.addEventListener("click", () => change({minutes: at()}));
+    quick.append(b);
+  }
+  now.addEventListener("click", () => change(rightNow()));
+  show();
+}
+
 export function buildDressing(
   host: HTMLElement,
   first: Look,
   heavy: boolean,
   speeds: boolean,
   firstDev: Dev,
+  firstMoment: Moment,
   on: {
     open(open: boolean): void;
     wear(look: Look): void;
@@ -124,6 +218,8 @@ export function buildDressing(
     weigh(heavy: boolean): void;
     /** Whether the buttons for how fast to go are to be on the screen. */
     speeds(shown: boolean): void;
+    /** What day it is to be, and what time. */
+    time(when: Moment): void;
     /** What is wanted of the settings for whoever is making the game. */
     dev(dev: Dev): void;
   },
@@ -277,6 +373,7 @@ export function buildDressing(
     ],
     is => on.speeds(is),
   );
+  askWhen(ask, button, firstMoment, on.time);
   panel.append(header, choices);
 
   const mark = (): void => marks.forEach(m => m());

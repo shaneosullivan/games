@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {RACING} from "../config";
+import {air} from "../render/air";
 import type {Streets} from "../world/streets";
 import {cornersOf} from "./paceNotes";
 import type {Track} from "./track";
@@ -136,6 +137,8 @@ export class GuideLine {
         polygonOffsetFactor: -4,
         polygonOffsetUnits: -4,
         uniforms: {
+          // It shines by itself, and is no brighter to an eye open wide.
+          exposure: air.exposure,
           bright: {value: 0},
           time: {value: 0},
           gone: {value: 0},
@@ -157,6 +160,7 @@ export class GuideLine {
           uniform vec2 ends;
           uniform vec3 colour;
           varying vec2 vAlong;
+          uniform float exposure;
           void main() {
             float s = vAlong.x;
             float off = abs(vAlong.y);
@@ -172,7 +176,7 @@ export class GuideLine {
             vec3 light = mix(colour, vec3(1.0), core * 0.4) * (1.15 + 0.6 * runs);
             float a = much * max(core * (0.85 + 0.15 * runs), glow * 0.75);
             if (a < 0.01) discard;
-            gl_FragColor = vec4(light, a);
+            gl_FragColor = vec4(light / exposure, a);
           }`,
       }),
     );

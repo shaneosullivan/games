@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {CANNON, DRIP, HORSES, PERSON, SKIM, SWIM} from "../config";
 import type {Doing} from "../person/person";
-import {splash, strokes} from "../render/air";
+import {DAY, air, splash, strokes} from "../render/air";
 import type {Drops} from "./drops";
 
 // What the harbour does when somebody plays in it: the wake and the spray of
@@ -58,6 +58,7 @@ class Wake {
     this.mesh = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
+        uniforms: {skyPower: air.skyPower},
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -74,6 +75,7 @@ class Wake {
             gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
           }`,
         fragmentShader: /* glsl */ `
+          uniform float skyPower;
           varying vec4 vHow;
           varying vec2 vSpot;
           float dot2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
@@ -99,7 +101,7 @@ class Wake {
             float torn = lumps(p * 1.7 + 3.0) * 1.3 + lumps(p * 6.1) * 0.8;
             a *= smoothstep(0.0, 0.5, vHow.w - torn - 0.1);
             if (a < 0.01) discard;
-            gl_FragColor = vec4(vec3(1.12, 1.2, 1.24), a * 0.9);
+            gl_FragColor = vec4(vec3(1.12, 1.2, 1.24) * skyPower * ${DAY}, a * 0.9);
           }`,
       }),
     );

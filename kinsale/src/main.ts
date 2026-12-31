@@ -12,6 +12,7 @@ import {Dogs} from "./horses/dogs";
 import {Meeting, Sport} from "./meeting/meeting";
 import {Herd} from "./horses/herd";
 import {
+  DAYLIGHT,
   ARRIVAL,
   BARRIER,
   BALLOON,
@@ -86,6 +87,9 @@ import {Ease} from "./render/ease";
 import {Picture} from "./render/picture";
 import {Sharpness} from "./render/sharpness";
 import {Sun} from "./render/sun";
+import {daylight} from "./render/daylight";
+import {sunAt} from "./render/solar";
+import {keepMoment, keptMoment} from "./core/clock";
 import {Blinds, Unseen} from "./render/unseen";
 import {surfaces} from "./render/surfaces";
 import {buildDressing} from "./ui/dressing";
@@ -410,7 +414,22 @@ async function build(
   const sun = new Sun(scene, quality.shadow, quality.slack);
   const sky = buildSky(camera);
   scene.add(sky);
-  scene.environment = skyLight(renderer, sky);
+  const moment = keptMoment();
+  let shade: THREE.WebGLRenderTarget | null = null;
+  /** The light from the sky, now that it is another colour. */
+  const relight = (): void => {
+    const old = shade;
+    shade = skyLight(renderer, sky);
+    scene.environment = shade.texture;
+    scene.environmentIntensity = THREE.MathUtils.lerp(
+      1,
+      DAYLIGHT.shade,
+      air.stars.value,
+    );
+    old?.dispose();
+  };
+  sun.shineFrom(daylight(sunAt(moment)));
+  relight();
 
   await arrival.step(DONE.streets);
   const streets = await buildStreets(map, roadHeights, stacks, quality.road);
@@ -1392,45 +1411,61 @@ async function build(
   readout.show(keptDev());
   buildThanks(app, hud);
   flyer.onRead = buildPlaque(app);
-  buildDressing(app, keptLook(), flyer.gravity, speedsShown, keptDev(), {
-    speeds: shown => {
-      speedsShown = shown;
-      keepSpeedsShown(shown);
-      setSpeeds();
-    },
-    dev: dev => {
-      readout.show(dev);
-      keepDev(dev);
-    },
-    weigh: on => {
-      flyer.gravity = on;
-      keepGravity(on);
-    },
-    open: on => {
-      race.stop();
-      board.hide(on);
-      // Down to be looked at, and then back on whatever they were on.
-      if (on) {
-        herd.hold();
-        garage.now.hold();
-        if (themselves) {
-          person.wear(themselves);
-          flyer.bare = person.bare;
-          themselves = null;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  buildDressing(
+    app,
+    keptLook(),
+    flyer.gravity,
+    speedsShown,
+    keptDev(),
+    moment,
+    {
+      speeds: shown => {
+        speedsShown = shown;
+        keepSpeedsShown(shown);
+        setSpeeds();
+      },
+      time: when => {
+        keepMoment(when);
+        sun.shineFrom(daylight(sunAt(when)));
+        // What takes longest is only done once the finger has stopped.
+        clearTimeout(settling);
+        settling = setTimeout(relight, 90);
+      },
+      dev: dev => {
+        readout.show(dev);
+        keepDev(dev);
+      },
+      weigh: on => {
+        flyer.gravity = on;
+        keepGravity(on);
+      },
+      open: on => {
+        race.stop();
+        board.hide(on);
+        // Down to be looked at, and then back on whatever they were on.
+        if (on) {
+          herd.hold();
+          garage.now.hold();
+          if (themselves) {
+            person.wear(themselves);
+            flyer.bare = person.bare;
+            themselves = null;
+          }
         }
-      }
-      flyer.dress(on);
-      if (!on) {
-        herd.backOn(flyer);
-        garage.now.backIn(flyer);
-      }
+        flyer.dress(on);
+        if (!on) {
+          herd.backOn(flyer);
+          garage.now.backIn(flyer);
+        }
+      },
+      wear: look => {
+        person.wear(look);
+        flyer.bare = person.bare;
+        keepLook(look);
+      },
     },
-    wear: look => {
-      person.wear(look);
-      flyer.bare = person.bare;
-      keepLook(look);
-    },
-  });
+  );
   let eased = 1;
   let detail = 1;
   const fit = (share: number): void => {

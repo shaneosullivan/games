@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {BARRIER} from "../config";
+import {air} from "../render/air";
 
 // The edge of the map is a wall of light, all the way up. It cannot be seen
 // until somebody is close to it, or asks to go to a place beyond it.
@@ -60,6 +61,7 @@ export class ForceField {
       transparent: true,
       depthWrite: false,
       uniforms: {
+        exposure: air.exposure,
         who: {value: new THREE.Vector3()},
         reach: {value: 1},
         flashAt: {value: new THREE.Vector3()},
@@ -106,6 +108,7 @@ export class ForceField {
             (1.0 + soft * 6.0);
         }
 
+        uniform float exposure;
         void main() {
           float far = max(0.0, 1.0 - distance(vAt, who) / reach);
           float near = far * far;
@@ -122,7 +125,7 @@ export class ForceField {
           float lines = comb(p / (fine * ${BARRIER.cell.toFixed(3)}));
           float slow = 0.8 + 0.2 * sin(p.y / fine * 22.0 - time * 2.4);
           float solid = min(most, power * (0.42 + 0.75 * lines) * slow);
-          gl_FragColor = vec4(color * (0.8 + 0.9 * lines), solid);
+          gl_FragColor = vec4(color * (0.8 + 0.9 * lines) / exposure, solid);
         }`,
     });
     this.mesh = new THREE.Mesh(geometry, material);

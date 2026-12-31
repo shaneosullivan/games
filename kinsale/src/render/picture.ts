@@ -83,8 +83,9 @@ export class Picture {
       this.glare.push(hdr(0, false));
     }
 
-    const {sunDir, sunColor, zenith, horizon, skyPower, cover, drift} = air;
-    const sky = {sunDir, sunColor, zenith, horizon, skyPower};
+    const {sunDir, sunColor, zenith, horizon, skyPower, dusk} = air;
+    const {cover, drift, exposure} = air;
+    const sky = {sunDir, sunColor, zenith, horizon, skyPower, dusk};
     this.clouds = new Pass(
       /* glsl */ `
       precision highp sampler3D;
@@ -363,6 +364,7 @@ export class Picture {
       uniform vec2 cornerPixel;
       uniform vec2 cloudPixel;
       ${VIEW_GLSL}
+      uniform float exposure;
       ${SKY_GLSL}
       ${GRAIN_GLSL}
       // Fits a scene of any brightness to a screen: a filmic curve, but
@@ -419,7 +421,7 @@ export class Picture {
         }
         c = c * cloud.a + cloud.rgb;
         c = mix(c, texture2D(glareMap, at).rgb, ${LIGHT.bloom.toFixed(3)});
-        c *= ${LIGHT.exposure.toFixed(3)};
+        c *= ${LIGHT.exposure.toFixed(3)} * exposure;
         // A lens is a little dimmer at its edges.
         vec2 q = at - 0.5;
         c *= 1.0 - dot(q, q) * 0.38;
@@ -431,6 +433,7 @@ export class Picture {
       {
         ...this.eye,
         ...sky,
+        exposure,
         sceneMap: {value: this.scene.texture},
         cloudMap: {value: this.cloudMap.texture},
         cornerMap: {value: this.corners[0].texture},
