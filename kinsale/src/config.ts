@@ -5,6 +5,8 @@ import type {Plot} from "./world/frontGardens";
 import type {Shed} from "./world/robinRise";
 import type {ModernHouse} from "./world/modernHouses";
 import type {SteelUnit} from "./world/steelUnits";
+import type {ParkUnit} from "./world/commercialPark";
+
 import type {RoadWall} from "./world/roadWalls";
 
 // Every tunable number in the town, grouped by what it tunes.
@@ -1588,6 +1590,7 @@ export const STREETS = {
     // They park along the one side of these, and there are none down either.
     "Cork Street",
     "Barrack Street",
+    "Watersland",
   ] as ReadonlyArray<string>,
   /** Lanes that are tarmac from one wall to the other: no pavement and no
    *  yellow lines, and this much room left at each side. */
@@ -7910,6 +7913,116 @@ export const STEEL_UNITS = {
     ease: 9,
   },
   units: [
+    // ---- The top of Barrack Hill: tools/survey/zz-barrack-top.json ----
+    // The long dark shed by the old station, on a footing of bare concrete.
+    {
+      corners: [
+        [461.9, -416.7],
+        [449.6, -445.4],
+        [453.5, -413.1],
+      ],
+      eave: 3.4,
+      ridge: 4.7,
+      wall: 0x46545a,
+      roof: 0x8f9898,
+      trim: 0x3a464b,
+      lights: 0,
+      base: 0.6,
+      doors: [
+        ["near", 10, 1.1, 2.4],
+        ["near", 19, 1.6, 2.5],
+      ],
+    },
+    // The one with the green roof, all down the side of the lane.
+    {
+      corners: [
+        [429.1, -519.1],
+        [450.1, -473.7],
+        [442.2, -526],
+      ],
+      eave: 5.2,
+      ridge: 6.8,
+      wall: 0x8b968c,
+      roof: 0x8c9c88,
+      trim: 0x6f7c6f,
+      lights: 0,
+      doors: [
+        ["end", 7.4, 4.2, 4],
+        ["near", 14, 3.6, 3.6],
+      ],
+    },
+    {
+      corners: [
+        [407.2, -531],
+        [414.3, -515.5],
+        [415.5, -534.8],
+      ],
+      eave: 3,
+      ridge: 4,
+      wall: 0x8b968c,
+      roof: 0x7f8f76,
+      trim: 0x6f7c6f,
+      lights: 0,
+      doors: [["far", 8, 3, 2.6]],
+    },
+    {
+      corners: [
+        [410.5, -506.5],
+        [414.3, -498.8],
+        [417.5, -510],
+      ],
+      eave: 2.7,
+      ridge: 3.6,
+      wall: 0x5b6266,
+      roof: 0x52575b,
+      trim: 0x3f4447,
+      lights: 0,
+      doors: [["far", 4, 2.4, 2.2]],
+    },
+    // Behind the white bungalow.
+    {
+      corners: [
+        [393.3, -419.7],
+        [397.2, -406],
+        [403.9, -422.7],
+      ],
+      eave: 3.6,
+      ridge: 4.6,
+      wall: 0x6a7176,
+      roof: 0x62686d,
+      trim: 0x4b5054,
+      lights: 0,
+      doors: [["end", 5.5, 3.4, 3]],
+    },
+    // Saint Multose Community Hall, and the low part down its side.
+    {
+      corners: [
+        [504.1, -531.1],
+        [521.2, -539.7],
+        [519, -501.7],
+      ],
+      eave: 5.4,
+      ridge: 8.2,
+      wall: 0xcfc9b9,
+      roof: 0xc9c3b2,
+      trim: 0x8e897d,
+      lights: 0,
+      doors: [["far", 9.5, 2, 2.3]],
+    },
+    {
+      corners: [
+        [504.2, -514.7],
+        [512.4, -498.4],
+        [510.6, -517.9],
+      ],
+      eave: 2.8,
+      ridge: 3.4,
+      wall: 0xcfc9b9,
+      roof: 0xb7b3a7,
+      trim: 0x8e897d,
+      lights: 0,
+      doors: [["end", 3.4, 1.8, 2.2]],
+    },
     // White with blue edges, at the end of the lane.
     {
       corners: [
@@ -8331,6 +8444,653 @@ export const STEEL_UNITS = {
       doors: [["end", 13, 5, 4.6]],
     },
   ] as ReadonlyArray<SteelUnit>,
+};
+
+/** The top of Barrack Hill: the holiday village, the old railway station, the
+ *  commercial park and St Multose's school. From Street View, October 2025, and
+ *  the view from the air. Metres, east and south of the middle of town. */
+export const BARRACK_TOP = {
+  /** What was measured from the air stops at the road here, and beyond that the
+   *  hill is a guess with a step in it for every building. Each of these is one
+   *  floor in life: `height` at the spot `at`, and so much more for each metre
+   *  east and south of that. `ease` further out it is all as it was. */
+  levels: [
+    // Watersland. The row's own floor is two metres under the road behind it,
+    // going by how little of the houses shows over the wall.
+    {
+      ring: [
+        [410.8, -325.5],
+        [406.3, -340],
+        [408.3, -350.5],
+        [424.8, -360.5],
+        [446.9, -371.5],
+        [464.9, -379],
+        [470.9, -371],
+        [472.9, -338],
+        [420, -323],
+      ],
+      height: 36.5,
+      at: [405.3, -320],
+      slope: [0.0258, -0.0109],
+      ease: 4,
+    },
+    {
+      ring: [
+        [464.9, -379],
+        [483, -385],
+        [490, -380],
+        [509, -333],
+        [500, -321],
+        [485, -321],
+        [472.9, -339],
+        [470.9, -371],
+      ],
+      height: 39.4,
+      at: [479, -373],
+      slope: [-0.0129, -0.0304],
+      ease: 4,
+    },
+    // The holiday village: its car park and its green.
+    {
+      ring: [
+        [394.8, -481],
+        [398.8, -495],
+        [422.8, -501],
+        [444.9, -451],
+        [437.9, -446],
+        [438.9, -414],
+        [440.9, -407],
+        [424.8, -405],
+        [410.8, -432],
+      ],
+      height: 44.3,
+      at: [425.9, -420],
+      slope: [0, 0],
+      ease: 5,
+    },
+    // The yard of the dark shed, which is behind a wall on every side.
+    {
+      ring: [
+        [440.9, -443],
+        [449.9, -446],
+        [462.9, -417],
+        [462.9, -408],
+        [450.9, -403],
+        [443.9, -415],
+        [438.9, -430],
+      ],
+      height: 45.4,
+      at: [450.9, -425],
+      slope: [0, 0],
+      ease: 3,
+    },
+    // The old station, and the wide tarmac in front of it.
+    {
+      ring: [
+        [452.9, -448],
+        [462.9, -460],
+        [478, -450],
+        [495, -422],
+        [496, -412],
+        [479, -409],
+        [468.9, -414],
+      ],
+      height: 45.1,
+      at: [470.9, -430],
+      slope: [0, -0.012],
+      ease: 5,
+    },
+    {
+      ring: [
+        [424.8, -520],
+        [442.9, -529],
+        [466.9, -482],
+        [458.9, -458],
+        [449.9, -462],
+      ],
+      height: 45.6,
+      at: [450.9, -490],
+      slope: [0, 0],
+      ease: 5,
+    },
+    {
+      ring: [
+        [461.9, -519],
+        [487, -531],
+        [501, -505.5],
+        [522.4, -461.4],
+        [539.4, -425.2],
+        [533, -420],
+        [513, -415],
+        [503, -426],
+      ],
+      height: 47.7,
+      at: [516, -415],
+      slope: [0, -0.008],
+      ease: 5,
+    },
+    {
+      ring: [
+        [534.1, -460],
+        [549.1, -488],
+        [573.1, -493],
+        [589.2, -466],
+        [585.2, -446],
+        [565.1, -441],
+        [544.1, -436],
+      ],
+      height: 50.6,
+      at: [556.1, -455],
+      slope: [0, 0],
+      ease: 8,
+    },
+    {
+      ring: [
+        [501, -531],
+        [522, -543],
+        [544.1, -497],
+        [533.1, -488],
+        [513, -496],
+      ],
+      height: 51,
+      at: [521, -515],
+      slope: [0, 0],
+      ease: 6,
+    },
+  ] as ReadonlyArray<{
+    ring: ReadonlyArray<readonly [number, number]>;
+    height: number;
+    at: readonly [number, number];
+    slope: readonly [number, number];
+    ease: number;
+  }>,
+};
+
+/** Watersland, off Barrack Hill: houses newer than the map. From Street View,
+ *  October 2025, and the view from the air. The outlines are in
+ *  tools/build-map.mjs, and have to be the same as these. */
+export const WATERSLAND = {
+  /** The front left corner of each of the row, as somebody in the road sees it,
+   *  and which way its front goes. Six the same, but the first is the other way
+   *  round, with its big corner window looking down the hill. */
+  row: {
+    first: [411.4, -335.4] as const,
+    along: [0.9205, -0.3907] as const,
+    every: 10.95,
+    count: 6,
+    wide: 8.6,
+    deep: 11,
+    eave: 5.6,
+    ridge: 9.1,
+  },
+  /** The pairs: front left corner, which way, how wide and how deep. */
+  pairs: [
+    {left: [471.1, -369.3], along: [0.9205, -0.3907], wide: 14, deep: 10},
+    {left: [483.7, -369.6], along: [0.3907, 0.9205], wide: 14, deep: 10.5},
+    {left: [483.9, -355.4], along: [0.3907, 0.9205], wide: 16, deep: 10.5},
+    {left: [491, -339.2], along: [0.3907, 0.9205], wide: 16, deep: 10.5},
+  ] as ReadonlyArray<{
+    left: readonly [number, number];
+    along: readonly [number, number];
+    wide: number;
+    deep: number;
+  }>,
+  /** Thin stones stood on end, all along the roads: each line, and how tall. */
+  walls: [
+    {
+      tall: 2.1,
+      line: [
+        [397.2, -345],
+        [398.4, -349.4],
+        [422.6, -364.5],
+        [451.9, -379.1],
+        [479.6, -389.9],
+        [489, -393.9],
+      ],
+    },
+    {
+      tall: 1.35,
+      line: [
+        [414.4, -329.4],
+        [410.4, -328.6],
+        [407.4, -329],
+        [405.2, -331.6],
+        [397.2, -345],
+      ],
+    },
+    {
+      tall: 1.2,
+      line: [
+        [417.8, -319.9],
+        [415.2, -318.9],
+        [414.4, -317],
+        [427.3, -298.8],
+      ],
+    },
+  ] as ReadonlyArray<{
+    tall: number;
+    line: ReadonlyArray<readonly [number, number]>;
+  }>,
+  /** Plain walls down the field side and across the bottom. */
+  boundary: [
+    [489, -393.9],
+    [513, -331],
+    [500, -323.5],
+  ] as ReadonlyArray<readonly [number, number]>,
+  lamps: [
+    [412.3, -329.4],
+    [440.9, -339],
+    [466.9, -349],
+    [415.4, -315],
+  ] as ReadonlyArray<readonly [number, number]>,
+  colors: {
+    render: 0xcfc7b8,
+    brick: 0xc9a684,
+    slate: 0x4a4d52,
+    zinc: 0x2a2c2f,
+    stone: 0x8d877b,
+    coping: 0x9c978c,
+    frame: 0x3a3d40,
+    paving: 0xb9b4a8,
+    steel: 0x9aa1a5,
+  },
+};
+
+/** Kinsale Holiday Village: see world/holidayVillage.ts. Each row by the two
+ *  ends of its front, seen from the green, and which end of each of its houses
+ *  the door is at. */
+export const HOLIDAY_VILLAGE = {
+  rows: [
+    {left: [413.5, -449], right: [406.4, -480.7], deep: 9.2, doors: "RLRL"},
+    {left: [402.9, -483.6], right: [421.5, -488.5], deep: 8, doors: "RLL"},
+    {left: [419.9, -484], right: [434.3, -448.1], deep: 8.2, doors: "RLRLR"},
+    {
+      left: [426.1, -445.5],
+      right: [427.1, -431.8],
+      deep: 9.1,
+      doors: "RL",
+      mural: true,
+    },
+  ] as ReadonlyArray<{
+    left: readonly [number, number];
+    right: readonly [number, number];
+    deep: number;
+    doors: string;
+    mural?: boolean;
+  }>,
+  paths: [
+    {
+      wide: 1.3,
+      line: [
+        [421.2, -431],
+        [421.8, -441],
+        [419.8, -452],
+        [415.3, -466],
+        [412.3, -482.6],
+      ],
+    },
+    {
+      wide: 1.1,
+      line: [
+        [415.2, -449.5],
+        [408.1, -481],
+        [412.3, -482.6],
+        [418.8, -482.6],
+        [432.5, -448.6],
+        [424.8, -444.6],
+        [425.4, -431.6],
+      ],
+    },
+    {
+      wide: 1.1,
+      line: [
+        [412.3, -462],
+        [416.6, -462],
+        [425.4, -464],
+      ],
+    },
+  ] as ReadonlyArray<{
+    wide: number;
+    line: ReadonlyArray<readonly [number, number]>;
+  }>,
+  /** Up the right of the drive, holding back the yard of the dark shed. */
+  walls: [
+    {
+      tall: 1.5,
+      line: [
+        [448.3, -396.6],
+        [445.3, -400],
+        [441.7, -409],
+        [439.3, -417],
+        [438.3, -431],
+        [440.9, -443],
+      ],
+    },
+  ] as ReadonlyArray<{
+    tall: number;
+    line: ReadonlyArray<readonly [number, number]>;
+  }>,
+  /** Brown timber, two rails to it. */
+  rails: [
+    [
+      [416.4, -431.2],
+      [420.3, -431.1],
+    ],
+    [
+      [422.2, -431],
+      [425.9, -431],
+    ],
+    [
+      [423.4, -409.6],
+      [428.9, -408.5],
+      [433.9, -407.6],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  lamps: [
+    [423.8, -433.5],
+    [418.3, -464],
+    [413.8, -441],
+    [422.3, -405.6],
+    [435.5, -404.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  sign: {at: [432.4, -397] as const, out: [-0.2, 0.98] as const},
+  colors: {
+    wall: 0xd6d9da,
+    boards: 0xeff0ee,
+    tiles: 0x564f4b,
+    chimney: 0x2f353b,
+    stone: 0x857f70,
+  },
+};
+
+/** The old railway station: see world/oldStation.ts. Fronts from left to right
+ *  as seen from the lane, so the right end is the one by the road. */
+export const OLD_STATION = {
+  end: {
+    left: [480.7, -420.7] as const,
+    right: [483.7, -413.3] as const,
+    deep: 6.6,
+  },
+  range: {
+    left: [469.3, -445.7] as const,
+    right: [480.7, -420.9] as const,
+    deep: 6.2,
+  },
+  house: {
+    left: [464.5, -456.7] as const,
+    right: [469.3, -445.8] as const,
+    deep: 6.2,
+  },
+  /** The low rooms built on behind the long one, along it. */
+  sheds: [6, 11.5, 17],
+  walls: [
+    {
+      tall: 1.75,
+      line: [
+        [479.7, -402.2],
+        [487.4, -405.2],
+        [499.4, -409.6],
+      ],
+    },
+    {
+      tall: 1.15,
+      line: [
+        [499.4, -409.6],
+        [494.7, -421.6],
+      ],
+    },
+    {
+      tall: 1.15,
+      line: [
+        [479.7, -402.2],
+        [476.9, -407.4],
+        [478.6, -411.6],
+        [483, -413.3],
+      ],
+    },
+    // The yard of the dark shed, along the lane and across the front.
+    {
+      tall: 0.95,
+      line: [
+        [452.3, -443],
+        [464.7, -412],
+        [464.6, -404.4],
+      ],
+    },
+  ] as ReadonlyArray<{
+    tall: number;
+    line: ReadonlyArray<readonly [number, number]>;
+  }>,
+  corners: [
+    [479.7, -402.2],
+    [487.4, -405.2],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Green mesh on the wall over the village's drive. */
+  screen: [
+    [446.5, -399.8],
+    [442.3, -409],
+    [439.9, -417],
+    [438.9, -431],
+    [441.3, -442.6],
+  ] as ReadonlyArray<readonly [number, number]>,
+  mesh: 0x1f4a3c,
+  /** What grows by it: x, z and how big. */
+  shrubs: [
+    [463.9, -400.5, 1.2],
+    [459.4, -398.8, 1.5],
+    [454.9, -397.2, 1.3],
+    [467.9, -402.6, 1],
+    [478.5, -424, 0.9],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  colors: {
+    cream: 0xe2dccd,
+    white: 0xe4e4df,
+    slate: 0x55575a,
+    stone: 0x7d7667,
+  },
+};
+
+/** Kinsale Commercial Park: see world/commercialPark.ts. */
+export const COMMERCIAL_PARK = {
+  /** The two ends of the front building, along the road. */
+  front: [
+    [513.6, -418.6],
+    [527.7, -425.5],
+  ] as readonly [readonly [number, number], readonly [number, number]],
+  /** How high the blocks go, the front building, and the other two. */
+  size: {base: 3, tall: 7.5, unit: 6.8},
+  units: [
+    {
+      left: [507.2, -459.8],
+      right: [517.5, -464.4],
+      deep: 15,
+      front: [3, 8.4],
+      sides: [4, 11],
+      shutters: [],
+      name: "FDC GROUP",
+    },
+    {
+      left: [491.1, -485.1],
+      right: [504.4, -491.5],
+      deep: 42.4,
+      front: [3.5, 10.8],
+      sides: [3.5, 9, 14.5, 20],
+      shutters: [24.5],
+    },
+    {
+      left: [465.1, -506.2],
+      right: [477.9, -512.3],
+      deep: 12.1,
+      front: [3.2, 10.4],
+      sides: [6],
+      shutters: [],
+    },
+  ] as ReadonlyArray<ParkUnit>,
+  gate: {
+    walls: [
+      {
+        tall: 1.15,
+        line: [
+          [510.6, -412.6],
+          [518, -414.4],
+          [525, -416.8],
+          [530.1, -419.4],
+          [532.1, -421.4],
+        ],
+      },
+      {
+        tall: 1.15,
+        line: [
+          [539.7, -424.6],
+          [540.5, -422.6],
+          [542.3, -421.6],
+          [544.1, -422.6],
+          [544.3, -425.4],
+        ],
+      },
+      {
+        tall: 1.25,
+        level: true,
+        line: [
+          [539.5, -425.4],
+          [522.6, -461.5],
+          [501, -506],
+        ],
+      },
+    ],
+    piers: [
+      [532.7, -421.8],
+      [539.3, -424.8],
+    ],
+    pales: [
+      [
+        [510.6, -412.6],
+        [518, -414.4],
+        [525, -416.8],
+        [530.1, -419.4],
+      ],
+    ],
+    /** Where the name is along the walls, and how wide and how high up. */
+    names: [{from: [520, -415.1], to: [529.1, -418.9], wide: 6.4, up: 0.66}],
+  } as {
+    walls: ReadonlyArray<{
+      tall: number;
+      /** Its foot is one straight slope from end to end, whatever the bank
+       *  behind it does. */
+      level?: boolean;
+      line: ReadonlyArray<readonly [number, number]>;
+    }>;
+    piers: ReadonlyArray<readonly [number, number]>;
+    pales: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
+    names: ReadonlyArray<{
+      from: readonly [number, number];
+      to: readonly [number, number];
+      wide: number;
+      up: number;
+    }>;
+  },
+  colors: {
+    blocks: 0x9a9d9d,
+    silver: 0xc3c6c6,
+    grey: 0x9aa2a8,
+    blue: 0x5871ae,
+    trim: 0x2f62a6,
+    roof: 0xc4c4be,
+    white: 0xe9e6dc,
+  },
+};
+
+/** St Multose's National School: see world/multoseSchool.ts. */
+export const MULTOSE_SCHOOL = {
+  /** The two ends of the front of the old school. All the rest is along that
+   *  from its left end, and back from it. */
+  front: {left: [548.2, -451.2] as const, right: [565.9, -456.4] as const},
+  blocks: [
+    {u: [18.3, 23.8], d: [7, 20], tall: 3.1},
+    {u: [-8.1, 0.1], d: [-1.9, 15.2], tall: 3},
+    {u: [0, 18.4], d: [0, 20.4], tall: 3.2},
+    {u: [12.7, 16.4], d: [20.2, 23.2], tall: 2.8},
+  ] as ReadonlyArray<{
+    u: readonly [number, number];
+    d: readonly [number, number];
+    tall: number;
+  }>,
+  glassFrom: 10.4,
+  room: {
+    u: [0.5, 9.5] as const,
+    d: [-2.2, 3.4] as const,
+    low: 3.3,
+    high: 4.5,
+  },
+  hut: {u: [-5, -0.4] as const, d: [-7.4, -1.9] as const},
+  /** The wall along the road, and what is on top of it. */
+  walls: [
+    {
+      tall: 0.95,
+      on: "pales",
+      line: [
+        [546.6, -430.4],
+        [549.4, -424.7],
+        [560.1, -427.8],
+      ],
+    },
+    {
+      tall: 0.95,
+      on: "hedge",
+      line: [
+        [560.1, -427.8],
+        [572.7, -431.3],
+        [575.3, -437.4],
+      ],
+    },
+    {
+      tall: 0.95,
+      on: "hedge",
+      line: [
+        [587.1, -441.6],
+        [590.6, -436.3],
+        [607.8, -441.8],
+      ],
+    },
+  ] as ReadonlyArray<{
+    tall: number;
+    on: "pales" | "hedge";
+    line: ReadonlyArray<readonly [number, number]>;
+  }>,
+  piers: [
+    [572.7, -431.3],
+    [575.3, -437.6],
+    [587.1, -441.6],
+    [590.6, -436.3],
+  ] as ReadonlyArray<readonly [number, number]>,
+  gate: [
+    [575.7, -437.8],
+    [586.7, -441.5],
+  ] as ReadonlyArray<readonly [number, number]>,
+  poles: [
+    [559.1, -430],
+    [563.1, -431.2],
+    [567.1, -432.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  sign: {at: [553.7, -428.2] as const, out: [0.12, 0.993] as const},
+  hall: {at: [547.6, -427.7] as const, out: [-0.898, 0.44] as const},
+  /** One corner of the court, the one along from it, and the one across. */
+  court: [
+    [562.2, -481.9],
+    [574.2, -461.4],
+    [571.2, -487.5],
+  ] as readonly [
+    readonly [number, number],
+    readonly [number, number],
+    readonly [number, number],
+  ],
+  colors: {
+    brick: 0x7f6a58,
+    white: 0xe8e9e6,
+    cream: 0xcfc4ae,
+    felt: 0x8f8d88,
+    hedge: 0x4a6a34,
+  },
 };
 
 /** Farm Lane, from the mill to the bend above Cluain Mara: what is there and
@@ -11382,6 +12142,30 @@ export const ROADSIDE = {
     [498, -803, 7],
     [450, -857, 6],
     [537, -786, 9],
+    // Watersland, and across from it the ways in to the village, the station,
+    // the commercial park and the school: walls, or nothing.
+    [398.8, -334, 16],
+    [416.8, -310, 16],
+    [408.8, -362, 9],
+    [430.9, -330, 26],
+    [470.9, -350, 34],
+    [462.9, -312, 32],
+    [428.9, -372, 11],
+    [447.9, -381, 13],
+    [470.9, -392, 15],
+    [445.9, -400, 12],
+    [434.9, -420, 20],
+    [468.9, -425, 30],
+    [450.9, -470, 34],
+    [420.8, -470, 30],
+    [501, -404, 18],
+    [523, -415, 18],
+    [506, -460, 34],
+    [491, -495, 34],
+    [549.1, -424, 22],
+    [581.2, -436, 22],
+    [529.1, -470, 24],
+    [526, -500, 24],
     // The Town Pier and its slip: concrete, setts and railings.
     [318, 476, 48],
     [288, 440, 30],
@@ -11577,6 +12361,29 @@ export const GREEN = {
   ] as ReadonlyArray<
     readonly [number, number, number, number, number, number, number]
   >,
+  /** The same in a row between two spots: how far apart, and how big. Down both
+   *  sides of Kinsale Commercial Park, and past the school. */
+  darkRows: [
+    {from: [459.9, -511], to: [504.5, -418], every: 3.4, size: 0.78},
+    {from: [490.5, -528], to: [538.1, -430], every: 3.4, size: 0.85},
+    {from: [610.2, -449], to: [698.4, -499], every: 4, size: 0.9},
+  ] as ReadonlyArray<{
+    from: readonly [number, number];
+    to: readonly [number, number];
+    every: number;
+    size: number;
+  }>,
+  /** Single trees that are on no map: x, z and how big. By the car park of the
+   *  holiday village, at the bend of Barrack Hill, and in front of the school. */
+  lone: [
+    [417.5, -438, 0.6],
+    [413.5, -436, 0.55],
+    [409, -372.5, 0.85],
+    [404.5, -368.5, 0.8],
+    [400, -364, 0.75],
+    [551, -434.5, 0.9],
+    [569, -436, 0.6],
+  ] as ReadonlyArray<readonly [number, number, number]>,
   /** Trees this near the camera are drawn in full, metres; which ones those
    *  are is looked at again each time it has moved this far; and no more
    *  than this many of a kind. */

@@ -139,6 +139,11 @@ import {buildCorkStreet} from "./world/corkStreet";
 import {buildPearseStreet} from "./world/pearseStreet";
 import {buildModernHouses} from "./world/modernHouses";
 import {buildSteelUnits} from "./world/steelUnits";
+import {buildCommercialPark} from "./world/commercialPark";
+import {buildHolidayVillage} from "./world/holidayVillage";
+import {buildMultoseSchool} from "./world/multoseSchool";
+import {buildOldStation} from "./world/oldStation";
+import {buildWatersland} from "./world/watersland";
 import {buildFillingStation} from "./world/fillingStation";
 import {buildNewRoad} from "./world/newRoad";
 import {buildFarmLane} from "./world/farmLane";
@@ -615,6 +620,11 @@ async function build(
     () => buildEasternRoad(map, streets),
     () => buildLayBy(map, streets),
     () => buildSteelUnits(map, streets),
+    () => buildWatersland(streets),
+    () => buildHolidayVillage(streets),
+    () => buildOldStation(streets),
+    () => buildCommercialPark(streets),
+    () => buildMultoseSchool(streets),
     () => buildFillingStation(map, streets),
     () => buildNewRoad(streets),
     () => buildFarmLane(streets),

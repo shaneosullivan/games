@@ -698,6 +698,25 @@ export async function buildGreenery(
       }
     }
   }
+  // With dice of their own again, for the same reason as the thickets.
+  const firs = rng(1863);
+  for (const [x, z, size] of GREEN.lone) {
+    const shape = Math.floor(firs() * CONIFER);
+    hedging.push({x, y: heightAt(g, x, z) - 0.2, z, size, shape});
+  }
+  for (const {from, to, every, size} of GREEN.darkRows) {
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const n = Math.round(Math.sqrt(dx * dx + dz * dz) / every);
+    for (let k = 0; k <= n; k++) {
+      const x = from[0] + (dx * k) / n + (firs() - 0.5) * 0.9;
+      const z = from[1] + (dz * k) / n + (firs() - 0.5) * 0.9;
+      const big = size * (0.85 + firs() * 0.3);
+      if (!indoors(x, z)) {
+        const y = heightAt(g, x, z) - 0.2;
+        hedging.push({x, y, z, size: big, shape: CONIFER});
+      }
+    }
+  }
   // Along the top of the rocks everything leans out over the edge, and hides
   // where the ground stops.
   for (const {x, z, ox, oz, long} of shore.brink) {

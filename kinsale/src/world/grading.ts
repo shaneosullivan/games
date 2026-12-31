@@ -1,4 +1,5 @@
 import {
+  BARRACK_TOP,
   BRICK_LANE,
   EASTERN_KERB,
   EASTERN_ROAD,
@@ -690,6 +691,36 @@ export function levelYard(map: MapData, smooth: Grid): void {
       const off = ringDistance(edge, x, z);
       if (off < ease) {
         g.h[k] = height + ((g.h[k] - height) * off) / ease;
+      }
+    }
+  }
+}
+
+/** Gives each place at the top of Barrack Hill the one floor it has. A spot
+ *  near two of them goes with the nearer, so that where they meet neither is
+ *  pulled about by the other. */
+export function levelBarrackTop(map: MapData, smooth: Grid): void {
+  const plots = BARRACK_TOP.levels.map(p => ({...p, edge: p.ring.flat()}));
+  for (const g of [map.ground, smooth]) {
+    for (let k = 0; k < g.h.length; k++) {
+      const x = g.x0 + (k % g.width) * g.cell;
+      const z = g.z0 + Math.floor(k / g.width) * g.cell;
+      if (x < 380 || x > 605 || z < -555 || z > -300) {
+        continue;
+      }
+      let near = Infinity;
+      let to = 0;
+      let share = 1;
+      for (const {edge, at, slope, height, ease} of plots) {
+        const off = ringDistance(edge, x, z);
+        if (off < ease && off < near) {
+          near = off;
+          share = off / ease;
+          to = height + (x - at[0]) * slope[0] + (z - at[1]) * slope[1];
+        }
+      }
+      if (near < Infinity) {
+        g.h[k] = to + (g.h[k] - to) * share;
       }
     }
   }

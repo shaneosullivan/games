@@ -1,0 +1,266 @@
+[
+  {
+    "id": 601295268,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Kinsale Holiday Village (its fronts from inside, June 2018): west range, four houses. Built in src/world/holidayVillage.ts."
+  },
+  {
+    "id": 601295269,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Kinsale Holiday Village (its fronts from inside, June 2018): north range, three houses. Built in src/world/holidayVillage.ts."
+  },
+  {
+    "id": 601295270,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Kinsale Holiday Village (its fronts from inside, June 2018): east range, five houses. Built in src/world/holidayVillage.ts."
+  },
+  {
+    "id": 601295271,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Kinsale Holiday Village (its fronts from inside, June 2018): the pair by the car park, with a mural on the end. Built in src/world/holidayVillage.ts."
+  },
+  {
+    "id": 772563291,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: the old railway station: the house at the north end. Built in src/world/oldStation.ts."
+  },
+  {
+    "id": 772563292,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: the old railway station: the long white range, its paint coming off. Built in src/world/oldStation.ts."
+  },
+  {
+    "id": 772563293,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: the old railway station: the end by the road, slates down to the ground floor and a balcony. Built in src/world/oldStation.ts."
+  },
+  {
+    "id": 601295267,
+    "seen": true,
+    "storeys": 1,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: long dark steel shed on a concrete footing. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 518236462,
+    "seen": true,
+    "storeys": 1,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: big shed with a green roof. Only its roof can be seen, so the walls are a guess. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 601295277,
+    "seen": true,
+    "storeys": 1,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: small green shed. Only its roof can be seen. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 601295278,
+    "seen": true,
+    "storeys": 1,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: small dark shed. Only its roof can be seen. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 1203812042,
+    "seen": true,
+    "storeys": 1,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: grey shed behind the bungalow. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 518236458,
+    "seen": true,
+    "storeys": 1,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Saint Multose Community Hall. Only its roof can be seen, so the walls are a guess. Built in src/world/steelUnits.ts."
+  },
+  {
+    "id": 601295281,
+    "seen": true,
+    "storeys": 2,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Kinsale Commercial Park: the front building, blue over grey blocks. Built in src/world/commercialPark.ts."
+  },
+  {
+    "id": 601295280,
+    "seen": true,
+    "storeys": 2,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Kinsale Commercial Park: the middle building, silver with blue strips. Built in src/world/commercialPark.ts."
+  },
+  {
+    "id": 601295279,
+    "seen": true,
+    "storeys": 2,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Kinsale Commercial Park: the L at the back. Its near end is seen from the gate, the rest only from above. Built in src/world/commercialPark.ts."
+  },
+  {
+    "id": 518236455,
+    "seen": true,
+    "storeys": 1,
+    "roof": "flat",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: St Multose National School. Built in src/world/multoseSchool.ts."
+  },
+  {
+    "id": 601295275,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#e6e6e0",
+    "finish": "render",
+    "roof": "gable",
+    "roofColour": "#4d5054",
+    "ground": "house",
+    "notes": "Street View, October 2025, and the view from the air: white bungalow with a slate roof and pointed windows in it."
+  },
+  {
+    "id": 1203812043,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#c9c9c4",
+    "finish": "render",
+    "roof": "flat",
+    "ground": "blank",
+    "notes": "Street View, October 2025, and the view from the air: garden shed."
+  },
+  {
+    "id": 9956001,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Watersland, new since the map was made: detached house 1. Built in src/world/watersland.ts."
+  },
+  {
+    "id": 9956002,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Watersland, new since the map was made: detached house 2. Built in src/world/watersland.ts."
+  },
+  {
+    "id": 9956003,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Watersland, new since the map was made: detached house 3. Built in src/world/watersland.ts."
+  },
+  {
+    "id": 9956004,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Watersland, new since the map was made: detached house 4. Built in src/world/watersland.ts."
+  },
+  {
+    "id": 9956005,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Watersland, new since the map was made: detached house 5. Built in src/world/watersland.ts."
+  },
+  {
+    "id": 9956006,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Watersland, new since the map was made: detached house 6. Built in src/world/watersland.ts."
+  },
+  {
+    "id": 9956007,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Watersland, new since the map was made: the pair by Barrack Hill, still in scaffolding when seen. Built in src/world/watersland.ts."
+  },
+  {
+    "id": 9956008,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Watersland, new since the map was made: upper pair, still in scaffolding when seen. Built in src/world/watersland.ts."
+  },
+  {
+    "id": 9956009,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Watersland, new since the map was made: middle pair, still in scaffolding when seen. Built in src/world/watersland.ts."
+  },
+  {
+    "id": 9956010,
+    "seen": true,
+    "storeys": 2,
+    "roof": "gable",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Street View, October 2025, and the view from the air: Watersland, new since the map was made: lower pair, still in scaffolding when seen. Built in src/world/watersland.ts."
+  }
+]

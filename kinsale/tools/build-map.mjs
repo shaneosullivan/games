@@ -479,7 +479,11 @@ const GABLE_APRON_CORNER = [
 
 /** The wall at the bottom of Chairman's Lane with The White House's back door
  *  in it, that is built by hand: src/world/whiteHouseYard.ts. */
-const WALLS_BY_HAND = new Set([885538908, 885538910]);
+const WALLS_BY_HAND = new Set([
+  885538908, 885538910,
+  // Round the court at the old railway station: src/world/oldStation.ts.
+  1037798861, 1037798862,
+]);
 
 const pointsOf = way => way.nodes.map(id => nodes.get(id)).filter(Boolean);
 const isClosed = way =>
@@ -1740,10 +1744,18 @@ const REPLACED = new Set([
   // Sandycove: the slip, which is built in src/world/sandycove.ts, and two
   // car parks, which are one bit of tarmac from the meadow to the wall.
   294687901, 294687902, 294687903,
-  // Tennis courts on the map with nothing but grass where they are drawn: one
-  // in the field below the farm north of town, one in a garden off the road
-  // east of it. Painted, they were bright blue squares in the green.
-  721957833, 518236459,
+  // A tennis court on the map with nothing but grass where it is drawn, in the
+  // field below the farm north of town: a bright blue square in the green.
+  721957833,
+  // St Multose's school has one, but it is only lines on its tarmac: see
+  // src/world/multoseSchool.ts.
+  518236459,
+  // The building site at Watersland: the houses are up.
+  879771348,
+  // And the house and garage that were there before them.
+  1198731671, 1198731672,
+  // A path over the school's yard, which is all the one tarmac.
+  518236460,
   // The building site at Convent Garden: the houses are up. See
   // src/world/modernHouses.ts.
   980041126,
@@ -1767,6 +1779,32 @@ const REPLACED = new Set([
   // The ways in and out of the filling station: all of it is tarmac.
   879771335,
 ]);
+const WATERSLAND = [
+  [
+    ROAD_KINDS.residential,
+    [
+      [405.3, -320.6],
+      [413.8, -323.8],
+      [437.9, -332.9],
+      [470.9, -345.6],
+      [477.3, -348],
+    ],
+  ],
+  [
+    ROAD_KINDS.service,
+    [
+      [474.4, -365],
+      [477.3, -348],
+      [484, -334],
+      [488, -324.5],
+      [484.5, -319],
+      [473.9, -315.5],
+      [457.9, -307.7],
+      [443.9, -299],
+      [428.4, -289.7],
+    ],
+  ],
+];
 /** Lines that belong with the areas below, for EXTRA_LINES. */
 const EXTRA_LINES_LATER = [];
 const EXTRA_AREAS = [
@@ -4848,6 +4886,151 @@ EXTRA_AREAS.push({
     [1341, 289.5],
   ],
 });
+EXTRA_AREAS.push(
+  // Watersland: lawns round the houses, their drives, and what is still bare.
+  {
+    kind: "grass",
+    ring: [
+      [398.8, -346],
+      [405.8, -331],
+      [412.3, -318],
+      [428.9, -294],
+      [437.9, -293],
+      [452.9, -303],
+      [474.9, -314],
+      [493, -322],
+      [509, -330],
+      [488, -388],
+      [477, -387],
+      [448.9, -375],
+      [421.8, -361],
+      [401.8, -350],
+    ],
+  },
+  {
+    kind: "construction",
+    ring: [
+      [430.9, -292],
+      [446.9, -268],
+      [463.9, -262],
+      [491, -268],
+      [506, -292],
+      [508, -326],
+      [493, -321],
+      [473.9, -312],
+      [452.9, -301.5],
+      [438.9, -292.5],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [471.4, -368.5],
+      [483, -373.5],
+      [500, -324],
+      [492, -321],
+      [479, -345],
+    ],
+  },
+  // The top of Barrack Hill: the yard round the dark shed, and the wide
+  // tarmac where the trains came in.
+  {
+    kind: "yard",
+    ring: [
+      [440.4, -442],
+      [449.9, -446.5],
+      [464.4, -409],
+      [450.4, -401.5],
+      [443.9, -415],
+      [438.9, -430],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [449.9, -446.8],
+      [464.8, -457.4],
+      [483.6, -413.6],
+      [479, -400],
+      [468.9, -399],
+      [464.1, -412],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [477.5, -407],
+      [480.2, -402.4],
+      [499, -409],
+      [494.5, -420],
+      [488.5, -416.5],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [425.9, -519],
+      [442.4, -528],
+      [453.4, -534],
+      [462.9, -515],
+      [466.9, -480],
+      [460.9, -460],
+      [453.9, -452],
+      [446.9, -456],
+      [449.9, -472],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [398.8, -541],
+      [428.9, -553],
+      [440.9, -527],
+      [425.9, -519],
+      [420.3, -504],
+      [404.8, -509],
+    ],
+  },
+  // The commercial park is tarmac from one side to the other.
+  {
+    kind: "tarmac",
+    ring: [
+      [461.9, -515],
+      [486, -528],
+      [501, -505.5],
+      [522.4, -461.4],
+      [539.2, -425.4],
+      [533.5, -416.5],
+      [513, -411.5],
+      [506, -416],
+    ],
+  },
+  // St Multose's: the yard and its court, the path in and the hall's car park.
+  {
+    kind: "tarmac",
+    ring: [
+      [557.6, -486.5],
+      [572.6, -492.5],
+      [590.2, -466],
+      [591.2, -444],
+      [584.2, -437],
+      [575.1, -440],
+      [567.6, -456],
+      [571.1, -464],
+      [566.1, -479],
+    ],
+  },
+  {
+    kind: "tarmac",
+    ring: [
+      [512.8, -497.5],
+      [536.7, -509.5],
+      [544.6, -495],
+      [533.1, -487.5],
+      [520, -484],
+    ],
+  },
+);
 for (const extra of EXTRA_AREAS) {
   areas.add(extra.ring, {kind: AREA_KINDS.indexOf(extra.kind)});
 }
@@ -5242,6 +5425,108 @@ function addBuilding(pts, t, id) {
 // Buildings the map has not got, read off photographs: corners in metres,
 // east and south of the middle of town.
 const EXTRA_BUILDINGS = [
+  // Watersland, off Barrack Hill: six houses in a row and four pairs, all up
+  // since the map was made. See src/world/watersland.ts.
+  {
+    id: 9956001,
+    tags: {building: "house"},
+    ring: [
+      [411.4, -335.4],
+      [419.3, -338.8],
+      [415, -348.9],
+      [407.1, -345.5],
+    ],
+  },
+  {
+    id: 9956002,
+    tags: {building: "house"},
+    ring: [
+      [421.5, -339.7],
+      [429.5, -343.0],
+      [425.1, -353.2],
+      [417.2, -349.8],
+    ],
+  },
+  {
+    id: 9956003,
+    tags: {building: "house"},
+    ring: [
+      [431.7, -344.0],
+      [439.6, -347.3],
+      [435.3, -357.4],
+      [427.4, -354.1],
+    ],
+  },
+  {
+    id: 9956004,
+    tags: {building: "house"},
+    ring: [
+      [441.7, -348.2],
+      [449.7, -351.6],
+      [445.4, -361.7],
+      [437.4, -358.4],
+    ],
+  },
+  {
+    id: 9956005,
+    tags: {building: "house"},
+    ring: [
+      [451.8, -352.5],
+      [459.7, -355.9],
+      [455.4, -366.0],
+      [447.5, -362.6],
+    ],
+  },
+  {
+    id: 9956006,
+    tags: {building: "house"},
+    ring: [
+      [461.9, -356.8],
+      [469.8, -360.2],
+      [465.5, -370.3],
+      [457.6, -366.9],
+    ],
+  },
+  {
+    id: 9956007,
+    tags: {building: "house"},
+    ring: [
+      [471.1, -369.3],
+      [484.1, -374.8],
+      [480.2, -384.0],
+      [467.2, -378.5],
+    ],
+  },
+  {
+    id: 9956008,
+    tags: {building: "house"},
+    ring: [
+      [483.7, -369.6],
+      [489.2, -356.7],
+      [498.8, -360.8],
+      [493.4, -373.7],
+    ],
+  },
+  {
+    id: 9956009,
+    tags: {building: "house"},
+    ring: [
+      [483.9, -355.4],
+      [490.2, -340.7],
+      [499.8, -344.8],
+      [493.6, -359.5],
+    ],
+  },
+  {
+    id: 9956010,
+    tags: {building: "house"},
+    ring: [
+      [491, -339.2],
+      [497.3, -324.5],
+      [506.9, -328.6],
+      [500.7, -343.3],
+    ],
+  },
   // Convent Garden: the new houses down Orchard Walk.
   {
     id: 9953101,
@@ -6325,7 +6610,7 @@ for (const way of ways.values()) {
   if (way.id === 877962307) {
     t.building = "shed";
   }
-  if (t.building && closed) {
+  if (t.building && closed && !REPLACED.has(way.id)) {
     const parts = SPLITS[way.id];
     if (parts) {
       parts.forEach((corners, k) =>
@@ -6405,6 +6690,13 @@ for (const way of ways.values()) {
       });
     }
   }
+  if (way.id === 393173898) {
+    // Watersland, which is newer than the map: up past the row, down in front
+    // of the pairs, and back out lower down the hill.
+    for (const [kind, line] of WATERSLAND) {
+      roads.add(line, {kind, flags: 0, name: nameIndex("Watersland")});
+    }
+  }
   if (way.id === EASTERN_ROAD) {
     // The steps from the road to the lawn in front of Sleaveen Park, which the
     // map has not got.
@@ -6463,7 +6755,10 @@ for (const way of ways.values()) {
     LINE_KINDS[t.waterway] ??
     (t.natural === "tree_row" ? LINE_KINDS.tree_row : undefined);
   if (lineKind !== undefined) {
-    for (const run of clipLine(pts)) {
+    // The one round the back of St Multose's starts down the side of the
+    // commercial park, where there is a wall with palings and no hedge.
+    const from = way.id === 544887669 ? 1 : 0;
+    for (const run of clipLine(pts.slice(from))) {
       lines.add(run, {kind: lineKind});
     }
     continue;

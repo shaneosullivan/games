@@ -12,6 +12,7 @@ import {
   levelDrive,
   levelHamlets,
   levelSchool,
+  levelBarrackTop,
   levelYard,
   levelUnder,
 } from "./grading";
@@ -65,6 +66,7 @@ export function layLand(map: MapData): Land {
   dryUnder(map, roads);
   levelDrive(map, roads);
   levelYard(map, roads);
+  levelBarrackTop(map, roads);
   levelNewRoad(map, roads);
   meetPavements(map, roads);
   levelHamlets(map);

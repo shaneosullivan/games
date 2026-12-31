@@ -384,6 +384,12 @@ src/
   world/rathbeg.ts   the six houses in Rathbeg, and the corner of Ardcarrig
   world/ballinacubby.ts the yards, sheds, gardens and kerbs of Ballinacubby
                      Estate. Its houses are in tools/survey
+  world/watersland.ts the new estate at the top of Barrack Hill
+  world/holidayVillage.ts Kinsale Holiday Village, across the road from it
+  world/oldStation.ts the old railway station beside that, and its walls
+  world/commercialPark.ts Kinsale Commercial Park and its gate
+  world/multoseSchool.ts St Multose's National School, its walls and court
+  world/yardWalls.ts the walls with copings, and windows, those five share
   world/sandycove.ts the slip, beach, rocks and four modern houses at Sandycove
   world/ledges.ts    the ribs of slate along the shore, there and at the Dock
                      beach, and what is laid over them to be walked on
