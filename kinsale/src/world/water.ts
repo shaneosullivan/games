@@ -228,6 +228,9 @@ export function buildWater(
         float still = step(${MARSH.box[0]}.0, spot.x) * step(${MARSH.box[1]}.0, spot.z)
           * step(spot.x, ${MARSH.box[2]}.0)
           * step(spot.z - ${MARSH.road[2][1]}.0, (spot.x - ${MARSH.road[2][0]}.0) * ${((MARSH.road[5][1] - MARSH.road[2][1]) / (MARSH.road[5][0] - MARSH.road[2][0])).toFixed(4)});
+        // And the head of the creek by the bridge, which is mud at low tide.
+        still = max(still, step(${WATER.muddy[1]}.0, spot.z) * step(spot.z, ${WATER.muddy[3]}.0)
+          * step(${WATER.muddy[0]}.0, spot.x) * smoothstep(${WATER.muddy[2]}.0, ${WATER.muddy[2]}.0 - ${WATER.muddyEase}.0, spot.x));
         float murk = 1.0 - exp(-depth * mix(${WATER.murk.toFixed(2)}, ${MARSH.murk.toFixed(1)}, still));
         vec3 body = mix(mix(shallow, deep, smoothstep(0.0, 5.0, depth)), brown, still) * skyPower * light * mix(1.9, 0.9, stars);
         // Green light through the thin tops of the waves.

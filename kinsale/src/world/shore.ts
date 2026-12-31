@@ -189,6 +189,17 @@ export function shapeShore(map: MapData): Shaping {
   );
   // Which piece is nearest each post, and how far inland of it the post is.
   const near = nearestPiece(pieces, g.x0, g.z0, g.cell, g.width, g.height, 26);
+  const far = SHORE.farBank;
+  const slope = nearestPiece(
+    // Only the side that has the water to the south of it.
+    pieces.filter(p => p.oz > 0 && within(far.box, p.ax, p.az)),
+    g.x0,
+    g.z0,
+    g.cell,
+    g.width,
+    g.height,
+    far.reach,
+  );
   /** Holds the ground down along those banks. The roads' own smoothed
    *  heights need it too, or the walk is lifted straight back up. */
   const hold = (grid: Grid): void => {
@@ -198,6 +209,9 @@ export function shapeShore(map: MapData): Shaping {
         const most =
           SHORE.bankFoot + Math.max(0, d - ledges[k]) * SHORE.bankClimb;
         grid.h[k] = Math.min(grid.h[k], most);
+      }
+      if (slope.piece[k] >= 0 && slope.d[k] > 0) {
+        grid.h[k] = Math.min(grid.h[k], far.foot + slope.d[k] * far.climb);
       }
       const {box, foot: low, level, climb} = SHORE.track;
       if (

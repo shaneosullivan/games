@@ -646,6 +646,36 @@ export async function buildGreenery(
       shape: Math.floor(random() * CONIFER),
     });
   }
+  // Nor are these; and with dice of their own, or every tree after them would
+  // be another one.
+  const thick = rng(8530);
+  for (const ring of GREEN.thickets) {
+    const flat = Float32Array.from(ring.flat());
+    const xs = ring.map(p => p[0]);
+    const zs = ring.map(p => p[1]);
+    const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+    const [z0, z1] = [Math.min(...zs), Math.max(...zs)];
+    const inside = insideOf(flat, 0, ring.length, z0, z1);
+    const tries = Math.round(((x1 - x0) * (z1 - z0)) / GREEN.thicketArea);
+    for (let t = 0; t < tries; t++) {
+      const x = x0 + thick() * (x1 - x0);
+      const z = z0 + thick() * (z1 - z0);
+      const tree = thick() < GREEN.thicketTrees;
+      const size = 0.6 + thick() * 0.6;
+      const shape = tree ? Math.floor(thick() * CONIFER) : BUSH;
+      const y = heightAt(g, x, z);
+      const road = streets.at(x, z);
+      if (
+        y > GREEN.thicketFrom &&
+        inside(x, z) &&
+        !taken(x, z) &&
+        !indoors(x, z) &&
+        !(road && road.d < GREEN.thicketClear)
+      ) {
+        hedging.push({x, y: y - 0.2, z, size, shape});
+      }
+    }
+  }
   for (const [x0, z0, wide, dx, deep, dz, size] of GREEN.darkTrees) {
     for (let k = 0; k < wide * deep; k++) {
       const x = x0 + (k % wide) * dx + (random() - 0.5) * 1.4;

@@ -884,9 +884,13 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
   `HANGS`, and the ground hangs from the one to the other.
 - **Finer ground.** The elevation data is about 30 m, with the quays and the
   streets behind them set by hand (`KNOWN_LEVELS` in `build-map.mjs`). Ireland's open LiDAR
-  (GSI / OPW, 2 m, CC BY 4.0) would give the real streets their real slopes;
-  its server was refusing connections when this was built. `build-map.mjs`
-  would take it in place of the Copernicus tile.
+  (GSI / OPW, 2 m, CC BY 4.0) would give the real streets their real slopes. It
+  can be had now: `gsi.geodata.gov.ie/downloads/lidar/OPW_20.zip`, and `_21`,
+  `_22`, `_23`, `_53`, `_54`, `_81` and `_82`. It has the town, Scilly and
+  Summercove as far as the shore, and the River Stick, and nothing south of the
+  harbour or west of the town. **Take care:** where it has nothing the ground
+  model says 0, not "no data"; the surface model beside it (`_dsm`) tells which.
+  `build-map.mjs` would take it in place of the Copernicus tile.
 - **The rest of the survey.** About 960 buildings have been looked at; the
   other houses, mostly out of town, are built by rule.
 - **Speed.** It is built for how it looks, with full-resolution textures,

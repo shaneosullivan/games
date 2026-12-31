@@ -615,6 +615,11 @@ export const WATER = {
   roughness: 0.42,
   /** How quickly the bottom is lost to sight: share for each metre down. */
   murk: 0.75,
+  /** Brown over mud and with no surf, like the lagoon: the creek by the
+   *  bridge on the way to Sandycove. X and z, then x and z; and over how many
+   *  metres it clears again on the way out to the harbour. */
+  muddy: [-770, 2165, -380, 2265] as const,
+  muddyEase: 110,
 };
 
 /**
@@ -1518,6 +1523,18 @@ export const SHORE = {
     climb: 0.45,
     under: 5,
     bridge: 12,
+  },
+  /** The other bank of it goes up evenly to the road along the top. The
+   *  elevation data took the trees on it for the ground, and had it twelve
+   *  metres up as soon as it left the water: a cliff of bare earth. There is no
+   *  LiDAR of it (the OPW's stops short, and is all noughts there), so this is
+   *  the height of the road over how far it is from the tide. Where, as x and z
+   *  then x and z; how high at the water; how steep; how far in it is seen to. */
+  farBank: {
+    box: [-760, 2165, -505, 2262] as const,
+    foot: 1.2,
+    climb: 0.33,
+    reach: 80,
   },
   /** Round the head of the creek the wall is thin slates laid flat, and a
    *  bit taller: x and z, then x and z. */
@@ -11289,6 +11306,38 @@ export const GREEN = {
   hedgeBushEvery: 1.9,
   /** And along the top of the rocks below the Scilly Walk. */
   brinkEvery: 1.1,
+  /** Banks grown over with trees and scrub that are on no map, seen from
+   *  above: the corners of each, x and z. Square metres to a plant, and how
+   *  many of them are trees. */
+  thickets: [
+    // Down to the creek above the bridge on the way to Sandycove: the far
+    // bank, and then between the farm track and the gardens.
+    [
+      [-760, 2236],
+      [-690, 2208],
+      [-630, 2184],
+      [-560, 2180],
+      [-536, 2190],
+      [-536, 2208],
+      [-600, 2214],
+      [-690, 2240],
+      [-760, 2256],
+    ],
+    [
+      [-690, 2252],
+      [-620, 2233],
+      [-585, 2227],
+      [-546, 2231],
+      [-556, 2242],
+      [-612, 2246],
+      [-690, 2262],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  thicketArea: 15,
+  thicketTrees: 0.4,
+  /** None lower than this, which is the spring tides, nor nearer a road. */
+  thicketFrom: 1.6,
+  thicketClear: 1.4,
   /** Dark conifers, close together, that are on no map: x, z, how many and how
    *  far apart, east and south, and how big. Between the Friary and the field,
    *  and behind the wall across the road from it. */

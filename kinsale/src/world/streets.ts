@@ -96,6 +96,9 @@ export interface Spot {
   /** How much further than usual it is from the line between the lanes to the
    *  nearer kerb. */
   wide: number;
+  /** Metres to one side of the middle of the nearest road, or, less than
+   *  nothing, to the other. */
+  off: number;
 }
 
 export interface Streets {
@@ -160,6 +163,7 @@ const nowhere = (): Spot => ({
   brown: 0,
   join: 0,
   wide: 0,
+  off: 0,
 });
 
 export async function buildStreets(
@@ -499,6 +503,7 @@ export async function buildStreets(
     let other = Infinity;
     let flush = false;
     let wide = 0;
+    let off = 0;
     for (const p of bin) {
       const dx = p.bx - p.ax;
       const dz = p.bz - p.az;
@@ -533,6 +538,7 @@ export async function buildStreets(
         d = away;
         flush = p.flush;
         wide = p.wa + (p.wb - p.wa) * t;
+        off = Math.sqrt(square) * (ex * dz - ez * dx < 0 ? -1 : 1);
       }
       // Where roads meet, each has its say in how high the surface is, and
       // the nearest has by far the most: so one runs into another without
@@ -585,6 +591,7 @@ export async function buildStreets(
     out.lines = lines / sum;
     out.brown = paths > 0 ? brown / paths : 0;
     out.wide = wide;
+    out.off = off;
     return true;
   };
   const at = (x: number, z: number): Spot | null => {
@@ -649,6 +656,7 @@ export async function buildStreets(
     c.brown = p.brown + (q.brown - p.brown) * t;
     c.join = p.join + (q.join - p.join) * t;
     c.lines = p.lines + (q.lines - p.lines) * t;
+    c.off = p.off + (q.off - p.off) * t;
     return c;
   };
   const asked = nowhere();
@@ -789,7 +797,7 @@ export async function buildStreets(
     spot.y = c.y + (pavement ? kerbOf(c) : 0);
     spot.z = c.z;
     across[0] = c.d;
-    across[1] = pavement ? c.pave : 0;
+    across[1] = pavement ? c.pave : c.off;
     const n = b.point(spot, UP, colour, across);
     if (whole) {
       made[c.grid] = n;
@@ -1501,8 +1509,10 @@ function streetMaterial(stacks: Surfaces): THREE.MeshStandardMaterial {
           c = mix(c, vec3(0.1, 0.09, 0.075), gutter * (0.35 + 0.5 * mid.b));
         }
         if (dirt > 0.5) {
-          // Grass up the middle of a farm track.
-          float strip = smoothstep(0.42, 0.18, abs(inside - 1.4)) * smoothstep(0.35, 0.6, mid.r + 0.2);
+          // Grass up the middle of a farm track. By how far it is from the
+          // middle, not from the edge: where the squares are big the track is
+          // drawn wider, and that made two stripes of it, and rings at a bend.
+          float strip = smoothstep(0.42, 0.18, abs(vEdge.y)) * smoothstep(0.35, 0.6, mid.r + 0.2);
           c = mix(c, vec3(0.1, 0.16, 0.045) * (0.6 + 0.8 * mid.b), strip);
         }
         if (path > 0.5) {
