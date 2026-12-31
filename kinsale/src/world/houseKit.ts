@@ -38,8 +38,13 @@ export const banner =
     });
   };
 
-export function houseKit(lie: (x: number, z: number) => number, seed: number) {
-  const b = new MeshBuilder();
+export function houseKit(
+  lie: (x: number, z: number) => number,
+  seed: number,
+  /** Whether its roofs are over houses, and not only something on posts. */
+  roofs = true,
+) {
+  const b = new MeshBuilder({roofs});
   b.bare(0.25);
   const random = rng(seed);
   const group = new THREE.Group();

@@ -182,6 +182,7 @@ import {buildScilly} from "./world/scilly";
 import {buildCreekHead} from "./world/creekHead";
 import {buildDockBar} from "./world/dockBar";
 import {buildSamsBar} from "./world/samsBar";
+import {buildHamlets} from "./world/hamlets";
 import {buildDockBeach} from "./world/dockBeach";
 import {buildHavenHill} from "./world/havenHill";
 import {buildEmmetPlace} from "./world/emmetPlace";
@@ -512,6 +513,7 @@ async function build(
   const estateSign = buildEstateSign(streets);
   const dockBar = buildDockBar(streets);
   const samsBar = buildSamsBar(streets);
+  const hamlets = buildHamlets(streets);
   await breathe();
   const dockBeach = buildDockBeach(streets);
   await breathe();
@@ -548,6 +550,7 @@ async function build(
     ...emmetPlace.signs,
     ...dockBar.signs,
     ...samsBar.signs,
+    ...hamlets.signs,
     ...whiteHouseYard.signs,
     ...temperance.signs,
     ...commercialHall.signs,
@@ -611,6 +614,7 @@ async function build(
     estateSign,
     dockBar.group,
     samsBar.group,
+    hamlets.group,
     dockBeach,
     havenHill,
     () => buildRingrone(streets),

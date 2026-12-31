@@ -14558,6 +14558,53 @@ export const GREYHOUND = {
   red: 0xb3202c,
 } as const;
 
+/** Hamlets on the Glen: world/hamlets.ts. Off Street View, photographs and the
+ *  view from the air. `u` is metres to the right of the corner where the black
+ *  shed meets the gate, to somebody coming in from the street, and `d` metres
+ *  in from the street. */
+export const HAMLETS = {
+  corner: [-33.4, -103.3] as const,
+  into: [0.88, 0.475] as const,
+  /** The yard is level, this high over the tide, and the room in the shed is a
+   *  step up from it: clear of the ground under both, which is highest in the
+   *  middle of the shed. */
+  foot: 7.8,
+  step: 0.17,
+  /** The end of the yard, and its right-hand side: by the gate, and past the
+   *  back of the barber's. */
+  long: 22.5,
+  side: 6.05,
+  wide: 12.55,
+  /** The shed: how far to the left it goes, how deep it is, and how high its
+   *  roof is at the street and at the back. */
+  shed: {
+    wide: 7.65,
+    deep: 7,
+    high: [4.6, 4] as const,
+    wall: 0.2,
+    ceiling: 2.95,
+    /** The way in, off the yard. */
+    door: [4.55, 5.95] as const,
+    head: 2.15,
+  },
+  /** The two terraces of cottages: from and to, and as far up as the eaves and
+   *  the ridge. */
+  slated: {from: 7, to: 13.3, deep: 6.5, hung: 2.35, eave: 4.3, ridge: 6},
+  bright: {from: 13.3, to: 21.3, deep: 6.5, eave: 4.25, ridge: 6.3},
+  /** The gate: its two piers and how high they are. */
+  piers: [
+    [0, 0.62],
+    [3.2, 3.85],
+  ] as const,
+  pier: 2.75,
+  /** The roof of slats inside the gate: how far in, and its height at the shed
+   *  and at the barber's. */
+  slats: {from: 0.1, to: 6.6, high: [2.95, 3.45] as const},
+  /** The one with the pink bar under it. */
+  garden: {from: 10.35, to: 16.5, near: 4.3, far: 12.4, high: 2.75, shut: 7.6},
+  boat: {from: 2.2, to: 8.6, at: 5.1, half: 0.5, high: 1.1},
+} as const;
+
 /** Sam's Bar on the Glen: world/samsBar.ts. Off photographs. `u` is metres
  *  from the left end of the front, as seen from the street. */
 export const SAMS = {

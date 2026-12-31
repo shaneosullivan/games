@@ -313,6 +313,7 @@ src/
   world/bars.ts      the rails beside steps, which have to be jumped on purpose
   world/forceField.ts  the edge of the map: a wall of light seen from close to
   world/ruined.ts    what is left of Ringrone Castle and its church
+  world/hamlets.ts   Hamlets: the black shed gone into, its yard and its garden
   world/ringrone.ts  the double gate into the stables at Ringrone
   world/stables.ts   the stables: rooms with hay in, and doors that swing
   world/creekHead.ts the slip at the top of the creek, and the signs beside
@@ -676,6 +677,13 @@ never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.
 false, 1 / 60, handbrake)` is one frame.
 
 ## Sam's Bar and pulling a pint
+
+Hamlets is next door to Sam's on The Glen, in `world/hamlets.ts`: a room with a
+bar in the black shed, tables under a roof of slats inside the gate, a row of
+painted cottages, and a garden with a bar of its own. The map has it all as one
+building, so `SPLITS` in `tools/build-map.mjs` leaves only the cottages there.
+Its open roofs are made apart from the houses (`houseKit(…, false)`), or the
+game would take them for something to hide what is behind.
 
 Sam's Bar is on The Glen. `world/samsBar.ts` is the front of it, off
 photographs, and building 882981242 is `byHand` in the survey so that the map
