@@ -1012,6 +1012,8 @@ export const PATHS = {
     [-480, 5, -372, 24],
     // Man Friday, whose path is its own: world/manFriday.ts.
     [340, 75, 372, 108],
+    // Ballinacubby Estate, whose yards and paths are all drawn.
+    [-390, 112, -275, 222],
     // Rathbeg, whose drives are all drawn.
     [-728, -530, -563, -444],
     // Blacks Distillery: world/blacks.ts.
@@ -1180,6 +1182,9 @@ export const ROADS = {
     [-760, 2780, 260, 3480],
     // And up at the Friary, where there is a wall down each side.
     [-296, -266, -196, -236],
+    // And in Ballinacubby Estate: tarmac from kerb to kerb, and then grass.
+    [-392, 112, -275, 219],
+    [-392, 112, -334, 226],
   ] as ReadonlyArray<readonly [number, number, number, number]>,
   /** Where there is nothing down the middle: Farm Lane, but for the bend at
    *  the top of it. */
@@ -1553,6 +1558,7 @@ export const STREETS = {
    *  are estates. Those with no name have none either. */
   unlined: [
     "Ballincubby Estate",
+    "Ballinacubby",
     "Rectory Court",
     "The Orchards",
     "Presentation Terrace",
@@ -1703,6 +1709,14 @@ export const STREETS = {
       away: [-640, -430],
       wide: 2.2,
       brick: true,
+    },
+    // Along the foot of the estate, and across from it only garden walls.
+    {
+      road: "Ballinacubby",
+      box: [-334, 219, -286, 232],
+      away: [-310, 245],
+      wide: 1.5,
+      brick: false,
     },
   ] as ReadonlyArray<{
     road: string;
@@ -14876,6 +14890,825 @@ export const MILK_MARKET = {
   smooth: 0.8,
   brick: 0x8f5b4c,
   flags: 0x8f8f8c,
+} as const;
+
+/** Ballinacubby Estate: what is round the houses, in metres, off Street View
+ *  and the picture from above. The houses are in tools/survey, and the ground
+ *  is in tools/build-map.mjs. See world/ballinacubby.ts. */
+export const BALLINACUBBY = {
+  /** No tree is made up for a garden in here: they are all yards, and the few
+   *  trees there are have been put where they stand. West, north, east, south. */
+  within: [-386, 112, -275, 222],
+  thick: 0.2,
+  /** Yard walls: the colour of whoever's it is, how high, and the line. A cope
+   *  is only given where it is not the colour of the wall. */
+  walls: [
+    // The blue house at the north-west corner, and its two neighbours.
+    {
+      color: 0x4a7fa8,
+      tall: 1.7,
+      line: [
+        [-362, 139.4],
+        [-367.6, 138.7],
+        [-369.9, 139.8],
+        [-370.6, 142.2],
+      ],
+    },
+    {
+      color: 0x4a7fa8,
+      tall: 1.8,
+      line: [
+        [-369.7, 148.4],
+        [-370.4, 150.6],
+      ],
+    },
+    {
+      color: 0xdcbf78,
+      tall: 1.9,
+      line: [
+        [-370.4, 150.6],
+        [-372, 154.6],
+      ],
+    },
+    {
+      color: 0xa8484c,
+      tall: 1.8,
+      line: [
+        [-372, 154.6],
+        [-373.1, 159],
+        [-372.8, 161.6],
+        [-370.8, 163.1],
+        [-365.6, 162.4],
+      ],
+    },
+    // The yards along the north side.
+    {
+      color: 0xdcbf78,
+      cope: 0x3a4a5e,
+      tall: 1.8,
+      line: [
+        [-353.6, 137.6],
+        [-354.2, 131.4],
+        [-346, 131.4],
+      ],
+    },
+    {
+      color: 0xb8504c,
+      tall: 1.8,
+      line: [
+        [-343, 131.6],
+        [-338.6, 131.9],
+      ],
+    },
+    {
+      color: 0x1f9080,
+      tall: 1.7,
+      line: [
+        [-338.6, 131.9],
+        [-332.8, 132.4],
+        [-332.9, 139.8],
+      ],
+    },
+    // Along the road, grey-green and stepped, then whitewash wearing off.
+    {
+      color: 0x848a80,
+      tall: 1.7,
+      line: [
+        [-330.6, 146.6],
+        [-323.4, 146.6],
+        [-322.1, 147.5],
+        [-321.8, 153.4],
+      ],
+    },
+    {
+      color: 0x848a80,
+      tall: 2.1,
+      line: [
+        [-321.8, 153.4],
+        [-321.8, 158.4],
+      ],
+    },
+    {
+      color: 0xcfcfc8,
+      tall: 1.7,
+      line: [
+        [-321.8, 158.4],
+        [-323, 163.4],
+        [-326.4, 165],
+        [-326.8, 169.6],
+        [-325.8, 170],
+      ],
+    },
+    {
+      color: 0xe8dfc2,
+      tall: 1.2,
+      line: [
+        [-329, 165.2],
+        [-326.6, 165.4],
+      ],
+    },
+    // The yards of the row south of the lane, from the west.
+    {
+      color: 0xb5a284,
+      tall: 1.8,
+      line: [
+        [-325.6, 169.8],
+        [-323.2, 170],
+      ],
+    },
+    {
+      color: 0xafc4b5,
+      tall: 1.8,
+      line: [
+        [-319.6, 172],
+        [-319.4, 166.8],
+        [-317.8, 166.9],
+      ],
+    },
+    {
+      color: 0xe3b964,
+      tall: 1.8,
+      line: [
+        [-313.2, 166.9],
+        [-309.2, 167.1],
+        [-309, 172.8],
+      ],
+    },
+    {
+      color: 0xdad8cf,
+      tall: 1.5,
+      line: [
+        [-309.2, 168.2],
+        [-307.4, 168.4],
+      ],
+    },
+    // The court by the bare-rendered house: blocks, and a gate with balls on.
+    {
+      color: 0x9a9890,
+      tall: 1.6,
+      line: [
+        [-300.4, 153.8],
+        [-294.8, 154.2],
+        [-294.6, 159.4],
+        [-291.4, 159.6],
+      ],
+    },
+    {
+      color: 0xb0b2ae,
+      cope: 0x7c93b4,
+      tall: 1.6,
+      line: [
+        [-288.4, 159.8],
+        [-285.6, 160],
+      ],
+    },
+    // The three houses south-east of that, cream then dark green then white.
+    {
+      color: 0xd9d3bf,
+      tall: 1.2,
+      line: [
+        [-299.8, 177.4],
+        [-291.4, 177.6],
+      ],
+    },
+    {
+      color: 0xd0cab6,
+      cope: 0x5a5a62,
+      tall: 1.5,
+      line: [
+        [-288.4, 180.4],
+        [-288.6, 187],
+      ],
+    },
+    {
+      color: 0x2e3236,
+      tall: 1.9,
+      line: [
+        [-288.6, 187],
+        [-288.6, 187.8],
+      ],
+    },
+    {
+      color: 0xf0f0ee,
+      tall: 1.7,
+      line: [
+        [-288.6, 192.4],
+        [-288.8, 197.4],
+        [-291, 197.4],
+      ],
+    },
+    // The two blocks by the way in.
+    {
+      color: 0xc9cbcc,
+      tall: 1.5,
+      line: [
+        [-298.2, 200.4],
+        [-293, 200.8],
+        [-293, 204],
+      ],
+    },
+    {
+      color: 0xc9cbcc,
+      tall: 1.5,
+      line: [
+        [-293, 205.4],
+        [-292.6, 209.8],
+      ],
+    },
+    {
+      color: 0xc3c9d2,
+      tall: 1.7,
+      line: [
+        [-290.6, 215.8],
+        [-290.4, 219.8],
+        [-295.2, 219.6],
+      ],
+    },
+    // The court at the west end: three colours, then dark, then old whitewash.
+    {
+      color: 0xaab2c6,
+      tall: 1.9,
+      line: [
+        [-357.4, 163.4],
+        [-362.2, 163.4],
+        [-362.3, 167.6],
+      ],
+    },
+    {
+      color: 0xe6d98a,
+      tall: 1.8,
+      line: [
+        [-362.3, 167.6],
+        [-362.3, 172],
+      ],
+    },
+    {
+      color: 0xd5d8de,
+      tall: 1.8,
+      line: [
+        [-362.3, 172],
+        [-362.8, 173.2],
+        [-364, 173.4],
+      ],
+    },
+    {
+      color: 0x34373a,
+      tall: 1.9,
+      line: [
+        [-364, 173.4],
+        [-373, 173.8],
+      ],
+    },
+    {
+      color: 0xd6d3c8,
+      tall: 1.9,
+      line: [
+        [-373, 173.8],
+        [-375.2, 173.9],
+      ],
+    },
+    {
+      color: 0xa9a9a2,
+      tall: 1.7,
+      line: [
+        [-375.2, 173.9],
+        [-385, 174],
+      ],
+    },
+    // The low white terrace's gardens.
+    {
+      color: 0xecebe6,
+      tall: 0.7,
+      line: [
+        [-385.2, 186.6],
+        [-385.2, 190.8],
+        [-362.3, 192.2],
+        [-362, 188.8],
+      ],
+    },
+    // Both sides and the head of the short road up from Ballinacubby.
+    {
+      color: 0xcfcbbd,
+      tall: 1,
+      line: [
+        [-356.4, 200.6],
+        [-362.4, 200.2],
+        [-362.8, 213.4],
+        [-357, 214],
+      ],
+    },
+    {
+      color: 0xc2d0b4,
+      tall: 1.8,
+      line: [
+        [-346.6, 201.4],
+        [-344.6, 201.6],
+        [-344.8, 208.4],
+      ],
+    },
+    {
+      color: 0xcfcbbd,
+      cope: 0x2c2d2f,
+      tall: 1.8,
+      line: [
+        [-344.8, 208.4],
+        [-345, 215.8],
+        [-348.2, 215.4],
+      ],
+    },
+    {
+      color: 0x8d937f,
+      tall: 1.7,
+      line: [
+        [-344, 195.4],
+        [-344.4, 200.6],
+      ],
+    },
+    {
+      color: 0xead9c8,
+      tall: 1.6,
+      line: [
+        [-343.3, 201.7],
+        [-339.4, 201.9],
+      ],
+    },
+    {
+      color: 0xeceff1,
+      tall: 1.6,
+      line: [
+        [-339.4, 201.9],
+        [-336.4, 202],
+      ],
+    },
+    {
+      color: 0xc3c9dc,
+      tall: 1.8,
+      line: [
+        [-335.1, 202.2],
+        [-335, 206.4],
+      ],
+    },
+    {
+      color: 0xb7bfdf,
+      tall: 1.8,
+      line: [
+        [-335, 207.4],
+        [-335, 210.4],
+      ],
+    },
+    {
+      color: 0xa3b3dc,
+      tall: 2.2,
+      line: [
+        [-335, 210.4],
+        [-335.2, 217],
+        [-328.8, 217.2],
+      ],
+    },
+    // The old wall over Presentation Terrace, with a gate in it.
+    {
+      color: 0x8a8378,
+      tall: 1.5,
+      rough: true,
+      line: [
+        [-369.4, 122.6],
+        [-364.6, 119.8],
+        [-361.8, 119.2],
+      ],
+    },
+    {
+      color: 0x8a8378,
+      tall: 1.5,
+      rough: true,
+      line: [
+        [-359.2, 118.9],
+        [-354, 118.6],
+        [-323.5, 120.2],
+      ],
+    },
+    // The garden beside the blue house over its car port.
+    {
+      color: 0xb4b9ba,
+      tall: 1.2,
+      line: [
+        [-318, 137.4],
+        [-317.8, 128],
+      ],
+    },
+  ] as ReadonlyArray<{
+    color: number;
+    cope?: number;
+    tall: number;
+    /** Old stone and blocks, and not render. */
+    rough?: boolean;
+    line: ReadonlyArray<readonly [number, number]>;
+  }>,
+  /** The gardens in front of the doors, each with a wall between it and the
+   *  next: the corners of the house, left and right to somebody looking at it;
+   *  how far out it comes; its colour; and how far along the gate is. Some have
+   *  a clipped hedge behind the wall, and one has a railing on it. */
+  gardens: [
+    {
+      left: [-319.9, 217.3],
+      right: [-319.2, 210.8],
+      deep: 1.9,
+      color: 0xa3b3dc,
+      gate: 0.75,
+      rail: true,
+    },
+    {
+      left: [-319.2, 210.8],
+      right: [-318.6, 204.2],
+      deep: 1.9,
+      color: 0xd9dae2,
+      gate: 0.25,
+    },
+    {
+      left: [-317.1, 204.3],
+      right: [-316.4, 197.8],
+      deep: 1.9,
+      color: 0xb9bfae,
+      gate: 0.3,
+    },
+    {
+      left: [-304.3, 210],
+      right: [-304.6, 214.25],
+      deep: 2.6,
+      color: 0xeef0f2,
+      gate: 0.6,
+      hedge: true,
+    },
+    {
+      left: [-304.6, 214.25],
+      right: [-304.9, 218.5],
+      deep: 2.6,
+      color: 0xc9cfda,
+      gate: 0.3,
+      hedge: true,
+    },
+    {
+      left: [-307.6, 200],
+      right: [-307.95, 204.25],
+      deep: 2.6,
+      color: 0xf0f0ee,
+      gate: 0.6,
+      hedge: true,
+    },
+    {
+      left: [-307.95, 204.25],
+      right: [-308.3, 208.5],
+      deep: 2.6,
+      color: 0xf0f0ee,
+      gate: 0.3,
+      hedge: true,
+    },
+    {
+      left: [-302.1, 181.1],
+      right: [-302.5, 186.35],
+      deep: 2.2,
+      color: 0xd9d3bf,
+      gate: 0.75,
+    },
+    {
+      left: [-302.5, 186.35],
+      right: [-302.9, 191.6],
+      deep: 2.2,
+      color: 0x4f6467,
+      gate: 0.75,
+      hedge: true,
+    },
+    {
+      left: [-302.9, 191.6],
+      right: [-303.2, 196.5],
+      deep: 2.2,
+      color: 0xf0f0ee,
+      gate: 0.75,
+    },
+    {
+      left: [-330.6, 183.6],
+      right: [-326.1, 184.1],
+      deep: 2.2,
+      color: 0x416d9c,
+      gate: 0.75,
+    },
+    {
+      left: [-326.1, 184.1],
+      right: [-321.6, 184.6],
+      deep: 2.2,
+      color: 0xb5a284,
+      gate: 0.75,
+    },
+    {
+      left: [-319.7, 183.5],
+      right: [-316, 183.8],
+      deep: 2.8,
+      color: 0xeef0ec,
+      gate: 0.75,
+    },
+    {
+      left: [-314.2, 182],
+      right: [-309.7, 182.35],
+      deep: 2.6,
+      color: 0xe3b964,
+      gate: 0.75,
+    },
+    {
+      left: [-309.7, 182.35],
+      right: [-305.2, 182.7],
+      deep: 2.6,
+      color: 0xdad8cf,
+      gate: 0.75,
+      hedge: true,
+    },
+    {
+      left: [-353.6, 147.4],
+      right: [-348.7, 147.93],
+      deep: 2.4,
+      color: 0xe6dfc6,
+      gate: 0.75,
+    },
+    {
+      left: [-348.7, 147.93],
+      right: [-343.8, 148.45],
+      deep: 3.4,
+      color: 0xdcbf78,
+      gate: 0.75,
+    },
+    {
+      left: [-343.8, 148.45],
+      right: [-338.9, 148.97],
+      deep: 6,
+      color: 0xb8504c,
+      gate: 0.75,
+    },
+    {
+      left: [-338.9, 148.97],
+      right: [-334.0, 149.5],
+      deep: 3.4,
+      color: 0x1fa088,
+      gate: 0.75,
+    },
+    {
+      left: [-357.8, 162.9],
+      right: [-357.07, 156.37],
+      deep: 5.4,
+      color: 0xa8484c,
+      gate: 0.75,
+    },
+    {
+      left: [-357.07, 156.37],
+      right: [-356.34, 149.8],
+      deep: 5.4,
+      color: 0xe6dfc6,
+      gate: 0.3,
+    },
+    {
+      left: [-347.6, 183.7],
+      right: [-347.1, 177.8],
+      deep: 2.4,
+      color: 0xcdc1ab,
+      gate: 0.75,
+    },
+    {
+      left: [-347.1, 177.8],
+      right: [-346.6, 171.8],
+      deep: 2.4,
+      color: 0xe6d98a,
+      gate: 0.75,
+    },
+    {
+      left: [-349.7, 171.6],
+      right: [-349.2, 165.6],
+      deep: 2.4,
+      color: 0xc3c9d6,
+      gate: 0.75,
+    },
+    {
+      left: [-334.6, 150.9],
+      right: [-335.7, 157.2],
+      deep: 2.8,
+      color: 0x7f8478,
+      gate: 0.75,
+    },
+    {
+      left: [-335.7, 157.2],
+      right: [-336.9, 163.5],
+      deep: 4,
+      color: 0xd3dbe4,
+      gate: 0.75,
+      hedge: true,
+    },
+    {
+      left: [-336.9, 163.5],
+      right: [-338, 169.8],
+      deep: 5.6,
+      color: 0xf0efea,
+      gate: 0.75,
+    },
+    {
+      left: [-330.2, 189.1],
+      right: [-336.7, 188.5],
+      deep: 1.7,
+      color: 0xeceff1,
+      gate: 0.75,
+    },
+    {
+      left: [-336.7, 188.5],
+      right: [-343.3, 187.9],
+      deep: 1.7,
+      color: 0xead9c8,
+      gate: 0.75,
+    },
+    {
+      left: [-343.2, 186.3],
+      right: [-349.7, 185.7],
+      deep: 1.7,
+      color: 0x868b79,
+      gate: 0.75,
+    },
+  ] as ReadonlyArray<{
+    left: readonly [number, number];
+    right: readonly [number, number];
+    deep: number;
+    color: number;
+    gate: number;
+    hedge?: boolean;
+    rail?: boolean;
+  }>,
+  /** Their walls, the piers at a gate and the gap for it, the path to the
+   *  door, and a hedge: how thick, and how high over the ground. */
+  garden: {
+    tall: 0.65,
+    thick: 0.16,
+    pier: {wide: 0.34, tall: 1},
+    gap: 0.95,
+    path: 0.05,
+    hedge: {wide: 0.6, tall: 1.35, color: 0x4f6e34},
+    rail: 0.45,
+  },
+  /** And a low wall by itself between two of the gardens that are long: the
+   *  bungalows', and those of the white terrace. */
+  dividers: [
+    [-356.2, 207.3, -362.5, 206.8, 0xcfcbbd],
+    [-379.4, 187.2, -379.4, 191, 0xecebe6],
+    [-373.6, 187.6, -373.6, 191.4, 0xecebe6],
+    [-367.8, 188.2, -367.8, 191.8, 0xecebe6],
+  ] as ReadonlyArray<readonly [number, number, number, number, number]>,
+  /** Gates: the two ends, how high, and the colour of the boards. */
+  gates: [
+    [-370.6, 142.2, -370.4, 143.4, 1.7, 0x3f6d92],
+    [-346, 131.4, -345.6, 132.6, 1.7, 0x6e5f4c],
+    [-317.8, 166.9, -316.9, 166.9, 1.7, 0x6b4a35],
+    [-291.4, 159.6, -288.4, 159.8, 1.6, 0x24262a],
+    [-288.6, 190.6, -288.6, 192.4, 1.8, 0x1f2124],
+    [-293, 204, -293, 205.4, 1.5, 0x6b4632],
+    [-292.8, 210, -291.6, 210.2, 1.6, 0x35383c],
+    [-344.4, 200.6, -343.3, 201.7, 1.7, 0x33363a],
+    [-336.4, 202, -335.1, 202.2, 1.7, 0x5b87c0],
+    [-335, 206.4, -335, 207.4, 1.8, 0x7d8590],
+    [-361.8, 119.2, -359.2, 118.9, 1.4, 0xc43a30],
+    [-318, 137.8, -313, 138.2, 1.7, 0x9a9184],
+  ] as ReadonlyArray<readonly [number, number, number, number, number, number]>,
+  /** The sheds, each under one slope of tiles: the two ends of its low side,
+   *  how far back from that it goes (to the left of somebody walking from the
+   *  one end to the other), how high each side is, and its colour. */
+  sheds: [
+    [-343.2, 131.4, -345.8, 131.3, 3, 2.1, 2.9, 0xc08a58],
+    [-333.2, 135.6, -335.6, 135.4, 3.2, 1.8, 2.7, 0x1f9080],
+    [-317.4, 165.4, -315.3, 165.5, 3, 2, 2.8, 0xa9c0b8],
+    [-315.3, 165.5, -313.2, 165.6, 3, 2, 2.8, 0xe3b964],
+    [-325, 168.6, -322.8, 168.7, 3, 1.9, 2.8, 0xb5a284],
+    [-307.4, 168.4, -304.8, 168.5, 3, 2, 2.8, 0xdad8cf],
+    [-302.4, 177.2, -299.8, 177.3, 2.8, 2, 2.8, 0xd9d3bf],
+    [-291.4, 177.4, -288.4, 177.5, 3, 2, 2.9, 0xd9d3bf],
+    [-288.4, 187.8, -288.4, 190.6, -3.2, 2, 3, 0x2e3236],
+    [-290.4, 212.6, -290.4, 215.8, -3.2, 1.9, 2.8, 0xe9ebec],
+    [-293.6, 206, -293.6, 209.4, -3, 1.9, 2.7, 0xf0f0ee],
+    [-289, 194.4, -289, 197.2, -2.2, 1.8, 2.5, 0xf0f0ee],
+    [-334.8, 211.6, -334.8, 216.8, 3, 2.1, 2.7, 0xa3b3dc],
+    [-339.4, 198.2, -342, 198, 2.6, 2, 2.8, 0x8d937f],
+    [-370, 156.4, -370, 159.6, 2.6, 1.7, 2.5, 0x7a5a42],
+    [-361.8, 164.4, -361.8, 167.2, 2.6, 1.9, 2.7, 0xaab2c6],
+    [-361.8, 168.8, -361.8, 171.4, 2.6, 1.9, 2.7, 0xe6d98a],
+  ] as ReadonlyArray<
+    readonly [number, number, number, number, number, number, number, number]
+  >,
+  /** Raised kerbs round the grass: so wide and so high. */
+  kerb: {wide: 0.14, tall: 0.11, color: 0xa9a59b},
+  kerbs: [
+    // Round the corner by the way in, and the bays beside it.
+    [
+      [-285.6, 221.9],
+      [-284.7, 219.4],
+      [-284.4, 210.6],
+      [-291.2, 210.3],
+      [-291.4, 199.2],
+      [-284.2, 199],
+      [-284.2, 192.6],
+    ],
+    [
+      [-284.4, 189.6],
+      [-287, 176],
+      [-287.4, 172.2],
+      [-303.2, 172.2],
+      [-304, 167],
+    ],
+    [
+      [-277.8, 209.8],
+      [-278.4, 199],
+      [-278.2, 187.6],
+      [-281.6, 170],
+      [-282.6, 162.4],
+    ],
+    [
+      [-332.2, 126.4],
+      [-324.4, 126.6],
+      [-323.6, 129.8],
+      [-331.4, 130.8],
+    ],
+    [
+      [-337.8, 126.3],
+      [-337.8, 130.8],
+    ],
+    [
+      [-345.7, 130.8],
+      [-345.7, 126.1],
+      [-356.6, 125.6],
+      [-360.4, 130.8],
+    ],
+    [
+      [-317.6, 157.8],
+      [-317.4, 149.4],
+      [-317.6, 138.8],
+    ],
+    [
+      [-317.2, 158.9],
+      [-300.6, 159],
+    ],
+    [
+      [-372.4, 172.8],
+      [-378, 171.6],
+      [-379.6, 164.4],
+      [-377.6, 156],
+      [-373.6, 141],
+      [-370.4, 131],
+    ],
+    [
+      [-335.9, 202.4],
+      [-335.9, 219],
+      [-334, 221.4],
+    ],
+    [
+      [-345, 216.4],
+      [-345.4, 218],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
+  /** White lines between the cars, where there are any: each from the kerb to
+   *  the open end. */
+  bays: [
+    [-298.6, 172, -298.4, 167.2],
+    [-296, 172, -295.8, 167.2],
+    [-293.4, 172, -293.2, 167.2],
+    [-290.8, 172, -290.6, 167.2],
+    [-291.2, 201.8, -286.6, 201.9],
+    [-291.2, 204.4, -286.6, 204.5],
+    [-291.2, 207, -286.6, 207.1],
+    [-273, 212.6, -277.8, 212.6],
+    [-273, 215.2, -277.8, 215.2],
+    [-273, 217.8, -277.8, 217.8],
+    [-331, 133.4, -326.2, 132.8],
+    [-331, 136, -326.2, 135.4],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  line: {wide: 0.1, proud: 0.03, piece: 0.8},
+  /** Street lamps, and which way the arm goes: east and south. */
+  lamp: {tall: 6, arm: 1.1, color: 0xb4b7b6},
+  lamps: [
+    [-285.4, 198.4, 1, 0],
+    [-288.4, 173, 0.3, -1],
+    [-331.8, 128, 0, -1],
+    [-359.2, 132.6, -1, 0],
+    [-374.6, 173.2, 0, -1],
+    [-333.2, 218.6, -1, 0],
+    [-309.4, 220.4, 0, 1],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** Boulders on the grass, to keep cars off it: where, and how big. */
+  boulders: [
+    [-317.4, 221.2, 0.7],
+    [-315, 220.2, 0.8],
+    [-312.6, 219.6, 0.7],
+    [-310.6, 219, 0.6],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  /** The bare-rendered house's porch: the front corners, left and right, how
+   *  deep and how high it is, and the glass round the balcony on it. */
+  porch: {
+    left: [-310.8, 157.4],
+    right: [-305.6, 157.6],
+    deep: 2.6,
+    tall: 2.75,
+    glass: 1,
+    boards: 0x8f8a82,
+    pane: 0xa9c4c4,
+  },
 } as const;
 
 /** The hidden settings for whoever is making the game: ui/readout.ts. */

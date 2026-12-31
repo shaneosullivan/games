@@ -110,6 +110,8 @@ export interface Survey {
   bayWindow?: boolean;
   porch?: boolean;
   brickFoot?: boolean;
+  /** Which end of the front the door is at, to somebody looking at it. */
+  doorAt?: "left" | "right";
   /** For horses: built with the rest of the yard, in world/stables.ts. */
   stable?: boolean;
   /** Built by hand in a file of its own, and only left room for here. */
