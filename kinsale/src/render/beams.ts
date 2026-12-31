@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {HEADLIGHTS} from "../config";
+import {BALLOON, HEADLIGHTS} from "../config";
 
 // The light that headlights throw on the town. Every lit material asks for it
 // (render/lit.ts), a lamp at a time, and only close to them and at night. They
@@ -16,6 +16,9 @@ export const beams = {
   beamTo: {value: vectors()},
   /** A ball round all that they reach. */
   beamBall: {value: new THREE.Vector4()},
+  /** A balloon with its burner lit, all of it shining like a lantern: where,
+   *  and how bright. */
+  burnAt: {value: new THREE.Vector4()},
 };
 
 export const BEAMS_PARS = /* glsl */ `
@@ -23,6 +26,7 @@ uniform int beamCount;
 uniform vec4 beamAt[${HEADLIGHTS.most}];
 uniform vec4 beamTo[${HEADLIGHTS.most}];
 uniform vec4 beamBall;
+uniform vec4 burnAt;
 float beamsOn(vec3 spot, vec3 n) {
   float sum = 0.0;
   for (int i = 0; i < ${HEADLIGHTS.most}; i++) {
@@ -50,5 +54,15 @@ export const BEAMS = /* glsl */ `
 if (beamCount > 0 && distance(vWorld, beamBall.xyz) < beamBall.w) {
   float lampLight = beamsOn(vWorld, inverseTransformDirection(normal, viewMatrix));
   reflectedLight.directDiffuse += lampLight * vec3(${HEADLIGHTS.colour.map(n => n.toFixed(2)).join(", ")}) * diffuseColor.rgb;
+}
+if (burnAt.w > 0.0) {
+  vec3 way = burnAt.xyz - vWorld;
+  float off = length(way) / ${BALLOON.lantern.reach.toFixed(1)};
+  if (off < 1.0) {
+    // It is wide, and so lights what is half turned from it as well.
+    float faces = 0.5 + 0.5 * dot(inverseTransformDirection(normal, viewMatrix), normalize(way));
+    float fades = 1.0 - off * off;
+    reflectedLight.directDiffuse += burnAt.w * faces * fades * fades * vec3(${BALLOON.lantern.colour.map(n => n.toFixed(2)).join(", ")}) * diffuseColor.rgb;
+  }
 }
 `;

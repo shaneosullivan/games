@@ -913,6 +913,7 @@ async function build(
     (x, y, z) => sees(x, y, z),
   );
   scene.add(balloons.group);
+  flyer.cloth = (x, z) => balloons.clothTop(x, z);
   balloons.onBump = (hard, at) => {
     const far = at.distanceTo(flyer.doing.feet);
     sound.boing(hard * (1 - far / BALLOON.heard));

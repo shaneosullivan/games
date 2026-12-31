@@ -13930,6 +13930,31 @@ export const BALLOON = {
     thick: 0.75,
     sags: 0.55,
   },
+  /** What it throws on the ground at night with the burner lit: the colour, how
+   *  bright, how far that gets, metres, and how high the middle of it is over
+   *  the basket. It is fainter the higher they are, and gone at `gone`; and it
+   *  comes and goes this quickly. */
+  lantern: {
+    colour: [1, 0.6, 0.28],
+    power: 0.55,
+    reach: 38,
+    high: 7,
+    gone: 45,
+    eases: 2.5,
+  },
+  /** It is cloth, and there is something in it. How far off the middle of it
+   *  they are kept, metres, and how big a dent they make. Lying on the ground
+   *  it is stood on, with this share of its height left under their feet; the
+   *  dent is flat that far out, and gone that far. It ripples by this much, and
+   *  as much again for each metre a second that it is going, up to `most`. */
+  fabric: {
+    keeps: 0.2,
+    dent: 1.3,
+    eases: 7,
+    under: 0.35,
+    foot: [0.4, 1.5] as const,
+    ripple: {least: 0.035, each: 0.006, most: 0.08},
+  },
   /** How much it shines by itself, by day and with the burner lit. */
   glow: [0.1, 0.55] as const,
   shade: {across: 14, parts: 10, gone: 160},

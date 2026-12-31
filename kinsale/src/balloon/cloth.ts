@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {BALLOON} from "../config";
-import {dress} from "../render/lit";
+import {Dressing, dress} from "../render/lit";
 
 // The cloth of a balloon, what hangs from it, and how it comes down. Full of
 // warm air it stands up over the basket. As that goes out of it, the top nods
@@ -14,12 +14,85 @@ const PROFILE = new THREE.CatmullRomCurve3(
   BALLOON.shape.profile.map(([r, y]) => new THREE.Vector3(r, y, 0)),
 );
 const RINGS = 36;
+/** Squares each way that a heap of it is measured in. */
+const HEAP = 96;
 const ROUND = BALLOON.shape.gores * 4;
 const RING = Array.from({length: RINGS + 1}, (_, j) => {
   const {x: r, y} = PROFILE.getPointAt(j / RINGS);
   return {r, y};
 });
 const MOUTH = RING[0];
+/** How far out from the middle it is at a height, and how much more a metre
+ *  further up; nothing over the top of it or under the mouth. */
+export function girth(y: number): readonly [number, number] | null {
+  if (y < MOUTH.y || y > RING[RINGS].y) {
+    return null;
+  }
+  const j = Math.max(
+    1,
+    RING.findIndex(ring => ring.y >= y),
+  );
+  const [a, b] = [RING[j - 1], RING[j]];
+  const slope = (b.r - a.r) / Math.max(1e-3, b.y - a.y);
+  return [a.r + (y - a.y) * slope, slope];
+}
+export const CROWN = RING[RINGS].y;
+
+/** What makes it move like cloth: the ripples that run up it, and the dent that
+ *  somebody makes. None of it moves the edge, which the strings are tied to. */
+export interface Fabric {
+  /** Where they are, as the balloon sees it, and how much of a dent there is:
+   *  less than nothing is for feet on top of it, on the ground. */
+  press: THREE.IUniform<THREE.Vector4>;
+  time: THREE.IUniform<number>;
+  ripple: THREE.IUniform<number>;
+}
+export const newFabric = (): Fabric => ({
+  press: {value: new THREE.Vector4()},
+  time: {value: 0},
+  ripple: {value: 0},
+});
+const {dent, foot} = BALLOON.fabric;
+export const fabricDressing = (one: Fabric): Dressing => ({
+  uniforms: {
+    clothPress: one.press,
+    clothTime: one.time,
+    clothRipple: one.ripple,
+  },
+  vertexPars: /* glsl */ `
+    uniform vec4 clothPress;
+    uniform float clothTime, clothRipple;`,
+  vertex: /* glsl */ `
+    {
+      float free = smoothstep(0.0, 0.08, uv.y);
+      float round = uv.x * 6.2832;
+      transformed += objectNormal * clothRipple * free * (
+        sin(uv.y * 24.0 - clothTime * 3.1 + sin(round * 3.0) * 1.6)
+        + 0.6 * sin(uv.y * 41.0 - clothTime * 4.7 + round * 5.0));
+      vec3 off = transformed - clothPress.xyz;
+      if (clothPress.w > 0.0) {
+        // In round them, like a cushion.
+        float size = ${dent.toFixed(2)} * clothPress.w;
+        float far = length(off);
+        if (far < size) transformed += off / max(far, 0.01) * (size - far) * free;
+      } else if (clothPress.w < 0.0) {
+        float under = 1.0 - smoothstep(${foot[0].toFixed(2)}, ${foot[1].toFixed(2)}, length(off.xz));
+        transformed.y -= max(0.0, off.y) * under * -clothPress.w * free;
+      }
+    }`,
+  fragmentPars: "uniform float clothTime, clothRipple;",
+  // The same ripples, for the light to find.
+  bend: /* glsl */ `
+    {
+      float round = vMapUv.x * 6.2832;
+      float up = cos(vMapUv.y * 24.0 - clothTime * 3.1 + sin(round * 3.0) * 1.6);
+      float over = cos(vMapUv.y * 41.0 - clothTime * 4.7 + round * 5.0);
+      vec3 rise = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+      vec3 along = normalize(cross(rise, normal) + 1e-4);
+      normal = normalize(normal - clothRipple * (rise * (up + over) + along * over * 0.7) * 1.3);
+    }`,
+});
+
 /** The one that Biscuit's ears are on. */
 const EARS = RING.findIndex(({y}) => y > BALLOON.ears.at[1] - 1.7);
 
@@ -139,6 +212,8 @@ export class Cloth {
   private readonly along = new THREE.Vector3();
   private readonly aside = new THREE.Vector3();
   private readonly tilt = new THREE.Vector3();
+  /** How high it is lying, in squares of half a metre, once it is down. */
+  private readonly heap = new Float32Array(HEAP * HEAP);
   /** How far down it was last drawn, from 0 to 1. */
   private down = -1;
 
@@ -194,6 +269,9 @@ export class Cloth {
     if (down !== this.down) {
       this.down = down;
       this.shape(down);
+      if (down === 1) {
+        this.measure();
+      }
     }
     this.tie();
   }
@@ -261,6 +339,57 @@ export class Cloth {
     }
     at.needsUpdate = true;
     mesh.geometry.computeVertexNormals();
+  }
+
+  /** The top of the heap, for somebody to walk on. */
+  private measure(): void {
+    const {heap, mesh} = this;
+    const at = mesh.geometry.getAttribute("position");
+    const rough = new Float32Array(HEAP * HEAP).fill(-Infinity);
+    for (let k = 0; k < at.count; k++) {
+      const i = Math.round(at.getX(k) * 2) + HEAP / 2;
+      const j = Math.round(at.getZ(k) * 2) + HEAP / 2;
+      const n = j * HEAP + i;
+      rough[n] = Math.max(rough[n], at.getY(k));
+    }
+    // Smoothed out, over the gaps between the corners of it too.
+    heap.fill(-Infinity);
+    for (let j = 1; j < HEAP - 1; j++) {
+      for (let i = 1; i < HEAP - 1; i++) {
+        let [sum, n] = [0, 0];
+        for (let k = 0; k < 9; k++) {
+          const h = rough[(j + Math.floor(k / 3) - 1) * HEAP + i + (k % 3) - 1];
+          if (h > -Infinity) {
+            sum += h;
+            n++;
+          }
+        }
+        if (n > 3) {
+          heap[j * HEAP + i] = sum / n;
+        }
+      }
+    }
+  }
+
+  /** How high the heap is there, or -Infinity off the edge of it. */
+  lies(x: number, z: number): number {
+    const u = x * 2 + HEAP / 2;
+    const v = z * 2 + HEAP / 2;
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    if (i < 0 || j < 0 || i > HEAP - 2 || j > HEAP - 2) {
+      return -Infinity;
+    }
+    const {heap} = this;
+    const k = j * HEAP + i;
+    const [a, b, c, d] = [
+      heap[k],
+      heap[k + 1],
+      heap[k + HEAP],
+      heap[k + HEAP + 1],
+    ];
+    return Math.min(a, b, c, d) === -Infinity
+      ? -Infinity
+      : lerp(lerp(a, b, u - i), lerp(c, d, u - i), v - j);
   }
 
   /** The ears go over with the part of it that they are on. */

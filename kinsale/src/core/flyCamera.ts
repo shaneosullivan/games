@@ -289,6 +289,8 @@ export class FlyCamera {
    *  there once they are out. */
   private seenFrom: Machine = KART;
   private glance = 0;
+  /** Set from outside: the top of a balloon that is lying there. */
+  cloth: (x: number, z: number) => number = () => -Infinity;
   /** Its handbrake is being pulled. */
   handbrake = false;
   /** How much of the camera's way of going with it there is, 0 to 1. */
@@ -386,7 +388,7 @@ export class FlyCamera {
   private eased = 0;
   private readonly from = new THREE.Vector3();
 
-  private readonly velocity = new THREE.Vector3();
+  readonly velocity = new THREE.Vector3();
   /** Where it was last known to be clear of everything. */
   private readonly was = new THREE.Vector3();
   private readonly glider: Glider;
@@ -606,6 +608,8 @@ export class FlyCamera {
     let floor = Math.max(PERSON.floats, this.footing.ground(x, z));
     const most = feet + (feet < -0.3 ? PERSON.climbOut : PERSON.step);
     floor = Math.max(floor, this.footing.deck(x, z, most));
+    const cloth = this.cloth(x, z);
+    floor = cloth < most ? Math.max(floor, cloth) : floor;
     // A roof is one if they are over it, and a wall if they are not. The ball
     // that keeps them out of walls would hold them just clear of it.
     const roof = this.solids.topNear(x, z, 0.01);

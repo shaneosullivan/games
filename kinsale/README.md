@@ -566,7 +566,11 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   the map takes it there, the settings and the shortcuts leave them in it, and
   one that was left comes down and is back in the field once it is out of sight.
   On the ground it crumples and lies in folds (`balloon/cloth.ts`), and up fills
-  it again; the strings are tied to its edge every frame.
+  it again; the strings are tied to its edge every
+  frame. It is solid: they are kept out of it (`meets()`), it dents where they
+  push and ripples as it goes, and lying down it can be walked on. At night the
+  burner lights what is under it (`burnAt` in `render/beams.ts`), less from
+  higher up.
   A new one is a picture in `looks.ts`.
 - **A sign that can be tapped glows round its edge** for whoever is near
   (`BECKONS`, `world/plaques.ts`). The shortcut to the 9/11 Garden stands them in

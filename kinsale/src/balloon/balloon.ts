@@ -2,9 +2,10 @@ import * as THREE from "three";
 import {BALLOON} from "../config";
 import type {BalloonSpec} from "../config";
 import {MeshBuilder} from "../render/builder";
+import {air} from "../render/air";
 import {dress} from "../render/lit";
 import {pipe} from "../world/steps";
-import {Cloth} from "./cloth";
+import {CROWN, Cloth, Fabric, fabricDressing, girth, newFabric} from "./cloth";
 import {paintBalloon} from "./looks";
 
 // A hot air balloon: what it looks like, and how it goes. It goes up while the
@@ -104,9 +105,12 @@ function basket(): THREE.BufferGeometry {
 
 let car: THREE.BufferGeometry | null = null;
 
+const UP = new THREE.Vector3(0, 1, 0);
+
 export interface BalloonModel {
   group: THREE.Group;
   cloth: Cloth;
+  fabric: Fabric;
   envelope: THREE.MeshStandardMaterial;
   flame: THREE.Object3D;
 }
@@ -115,6 +119,7 @@ export interface BalloonModel {
 export function balloonModel(look: BalloonSpec["look"]): BalloonModel {
   car ??= basket();
   const map = paintBalloon(look);
+  const fabric = newFabric();
   const envelope = dress(
     new THREE.MeshStandardMaterial({
       map,
@@ -124,6 +129,7 @@ export function balloonModel(look: BalloonSpec["look"]): BalloonModel {
       roughness: 0.75,
       side: THREE.DoubleSide,
     }),
+    fabricDressing(fabric),
   );
   const group = new THREE.Group();
   const cloth = new Cloth(envelope, look === "biscuit" ? ears() : []);
@@ -154,7 +160,7 @@ export function balloonModel(look: BalloonSpec["look"]): BalloonModel {
   flame.position.y = BALLOON.burner + 0.18;
   flame.visible = false;
   group.add(cloth.group, under, flame);
-  return {group, cloth, envelope, flame};
+  return {group, cloth, fabric, envelope, flame};
 }
 
 /** A cat has to have them. They are measured from where they are put on. */
@@ -258,6 +264,9 @@ export class Balloon {
   /** It has been up since it was last in the field, where they stand ready. */
   private flown = false;
   private landed = 0;
+  /** The burner's light on the town, which comes up and dies away gently. */
+  private warm = 0;
+  private readonly away = new THREE.Vector3();
   private readonly spare = new THREE.Vector3();
   /** Seconds it has yet to float about for, after a bump; and whether it has
    *  then to go back to its own place in the field. */
@@ -330,6 +339,99 @@ export class Balloon {
     this.velocity.set(0, 0, 0);
     this.goal = null;
     this.crumpled = 0;
+  }
+
+  /** The top of the cloth where it is lying, if it is, for feet: it gives. */
+  clothTop(x: number, z: number): number {
+    if (this.crumpled < 1) {
+      return -Infinity;
+    }
+    const {at, spare, model} = this;
+    spare
+      .set(x - at.x, 0, z - at.z)
+      .applyAxisAngle(UP, -model.group.rotation.y);
+    const high = model.cloth.lies(spare.x, spare.z);
+    const land = this.land(x, z) - at.y;
+    return at.y + land + (high - land) * BALLOON.fabric.under;
+  }
+
+  /** Keeps somebody out of it, whose eyes and speed these are, and has the cloth
+   *  give where they are leaning on it. Nobody is to be handed null. */
+  meets(
+    eyes: THREE.Vector3 | null,
+    speed: THREE.Vector3,
+    feet: THREE.Vector3,
+    dt: number,
+  ): void {
+    const {at, spare, model, crumpled} = this;
+    const {keeps, eases} = BALLOON.fabric;
+    const press = model.fabric.press.value;
+    const turn = model.group.rotation.y;
+    let much = 0;
+    if (eyes && Math.hypot(eyes.x - at.x, eyes.z - at.z) < 26) {
+      if (crumpled === 1) {
+        if (feet.y < this.clothTop(feet.x, feet.z) + 0.25) {
+          much = -1;
+          spare.copy(feet);
+        }
+      } else if (crumpled < BALLOON.crumple.lifts) {
+        spare.copy(eyes).y -= 0.6;
+        const out = this.pushOut(spare, keeps);
+        if (out) {
+          eyes.add(out);
+          spare.add(out);
+          const into = speed.dot(out.normalize());
+          if (into < 0) {
+            speed.addScaledVector(out, -into);
+            if (into < -3 && press.w === 0) {
+              // It shakes, as anything so light would.
+              this.hit = Math.min(0.6, -into / 25);
+              this.since = 0;
+            }
+          }
+          much = 1;
+        }
+      }
+    }
+    if (much !== 0) {
+      spare.sub(at).applyAxisAngle(UP, -turn);
+      press.set(spare.x, spare.y, spare.z, press.w);
+      press.w = press.w * much < 0 ? 0 : press.w;
+    }
+    press.w += (much - press.w) * (1 - Math.exp(-eases * dt));
+    if (much === 0 && Math.abs(press.w) < 0.02) {
+      press.w = 0;
+    }
+  }
+
+  /** How to get something that is in the cloth, or this close, out of it. */
+  private pushOut(from: THREE.Vector3, keeps: number): THREE.Vector3 | null {
+    const {at, away} = this;
+    const [x, y, z] = [from.x - at.x, from.y - at.y, from.z - at.z];
+    const off = Math.hypot(x, z);
+    if (y > CROWN - 0.4) {
+      const deep = CROWN + keeps + 0.5 - y;
+      return deep > 0 && off < 2.4 ? away.set(0, deep, 0) : null;
+    }
+    const wide = girth(y);
+    if (!wide) {
+      return null;
+    }
+    const [r, slope] = wide;
+    // Straight out from the cloth, and not only level: up over the top of it,
+    // and down from under.
+    const long = Math.hypot(1, slope);
+    const deep = (r + keeps * long - off) / long;
+    if (deep <= 0) {
+      return null;
+    }
+    const by = deep / long / Math.max(off, 1e-3);
+    return away.set(x * by, (-slope * deep) / long, z * by);
+  }
+
+  /** How brightly it lights what is round it at night: less from higher up. */
+  get lantern(): number {
+    return this.warm * (1 - smoothstep(this.above, 0, BALLOON.lantern.gone));
   }
 
   /** The ends and the middle of the cloth, for whether any of it is seen. */
@@ -516,12 +618,20 @@ export class Balloon {
       }
     }
     this.burning += (to - this.burning) * (1 - Math.exp(-9 * dt));
+    this.warm +=
+      (this.burning - this.warm) * (1 - Math.exp(-BALLOON.lantern.eases * dt));
   }
 
   private show(): void {
     const {at, lean, time, burning, model} = this;
-    const {group, cloth, envelope, flame} = model;
+    const {group, cloth, fabric, envelope, flame} = model;
     group.position.copy(at);
+    const {least, each, most: ripples} = BALLOON.fabric.ripple;
+    fabric.time.value = time;
+    fabric.ripple.value =
+      Math.min(ripples, least + each * this.velocity.length()) *
+      // Lying there it only stirs.
+      (1 - 0.7 * this.crumpled);
     // In at the sides and up, and out again, like a jelly.
     const {most, fast, stops} = BALLOON.bumps.wobble;
     const wobble =
@@ -541,6 +651,14 @@ export class Balloon {
     const flicker =
       0.85 + 0.15 * Math.sin(time * 47) * Math.sin(time * 31 + 1.3);
     flame.scale.set(burning, burning * flicker, burning);
-    this.shade.update(at.x, at.y, at.z, this.land, this.crumpled);
+    // Nor is there any shade under a lantern.
+    const lit = Math.min(1, 1.5 * this.lantern * air.lamps.value);
+    this.shade.update(
+      at.x,
+      at.y,
+      at.z,
+      this.land,
+      Math.max(this.crumpled, lit),
+    );
   }
 }

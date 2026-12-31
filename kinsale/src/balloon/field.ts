@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import {BALLOON} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
+import {air} from "../render/air";
+import {beams} from "../render/beams";
 import {Balloon} from "./balloon";
 import type {Sky} from "./balloon";
 
@@ -83,12 +85,36 @@ export class Balloons {
         }
       }
     }
+    for (const one of this.all) {
+      const free = !fly.riding && !fly.driven && !fly.floats;
+      one.meets(free ? fly.position : null, fly.velocity, feet, dt);
+    }
+    this.shine(camera);
     if (dt > 0) {
       this.all.forEach((one, n) => {
         for (const other of this.all.slice(n + 1)) {
           this.meet(one, other, fly.floats);
         }
       });
+    }
+  }
+
+  /** The highest that any cloth is lying there, to be walked on. */
+  clothTop(x: number, z: number): number {
+    return Math.max(...this.all.map(one => one.clothTop(x, z)));
+  }
+
+  /** At night, the brightest of them lights the ground. */
+  private shine(camera: THREE.PerspectiveCamera): void {
+    const {power, high} = BALLOON.lantern;
+    const light = beams.burnAt.value;
+    light.w = 0;
+    for (const one of this.all) {
+      const near = one.at.distanceTo(camera.position) < BALLOON.back.far;
+      const much = near ? one.lantern * power * air.lamps.value : 0;
+      if (much > Math.max(light.w, 0.002)) {
+        light.set(one.at.x, one.at.y + high, one.at.z, much);
+      }
     }
   }
 

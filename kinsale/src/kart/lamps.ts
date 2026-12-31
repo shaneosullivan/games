@@ -168,4 +168,5 @@ export function shine(
 /** For drawing what is not in the town, and stands where the town is. */
 export function dim(): void {
   beams.beamCount.value = 0;
+  beams.burnAt.value.w = 0;
 }
