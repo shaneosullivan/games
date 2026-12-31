@@ -71,6 +71,7 @@ const GREENS: ReadonlySet<AreaKind> = new Set<AreaKind>([
   "playground",
   "parking",
   "tarmac",
+  "yard",
 ]);
 
 /** Pasture, mostly, in the handful of greens a Cork hillside comes in; now

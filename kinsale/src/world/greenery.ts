@@ -14,6 +14,7 @@ import {atBlacks} from "./blacks";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
+import {inEstate} from "./ballinacubby";
 import {churchyardTrees, inChurchyard} from "./multose";
 import {wallGaps} from "./steps";
 import {inRemembrance, remembranceTrees} from "./remembrancePlan";
@@ -316,7 +317,7 @@ export async function buildGreenery(
         const far = 9 + random() * 9;
         const tx = x + Math.cos(angle) * far;
         const tz = z + Math.sin(angle) * far;
-        if (!taken(tx, tz)) {
+        if (!taken(tx, tz) && !inEstate(tx, tz)) {
           if (random() < 0.5) {
             plant(tx, tz, 0.4 + random() * 0.5, BUSH);
           } else {

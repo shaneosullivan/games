@@ -9,9 +9,11 @@ import {
   dateOf,
   eyesOf,
   fetchTour,
+  keepAuthor,
   keepTour,
   keptTour,
   madeTours,
+  newTour,
   rememberTour,
   sendTour,
   spotOf,
@@ -267,7 +269,7 @@ export class Tours {
   readonly scrolls = new Scrolls();
   private mode: Mode = "off";
   /** The one they are making, or the one they are on. */
-  private tour: Tour = {name: "", author: "", places: []};
+  private tour: Tour = newTour();
   /** Which of the places they were last sent to. */
   private now = 0;
   /** On their way there, still. */
@@ -351,7 +353,7 @@ export class Tours {
   create(): void {
     if (this.mode !== "make") {
       this.leave();
-      this.begin(keptTour() ?? {name: "", author: "", places: []});
+      this.begin(keptTour() ?? newTour());
     }
     const {how} = this;
     how.title(t("Create a Tour"));
@@ -675,6 +677,7 @@ export class Tours {
     });
     author.box.addEventListener("input", () => {
       tour.author = author.box.value;
+      keepAuthor(tour.author);
       keepTour(tour);
     });
     const wrong = make("p", told, "kt-told");
@@ -943,7 +946,7 @@ export class Tours {
     }
     this.mode = "off";
     this.brought = null;
-    this.tour = {name: "", author: "", places: []};
+    this.tour = newTour();
     this.refresh();
   }
 

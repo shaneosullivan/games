@@ -216,6 +216,7 @@ interface Style {
   low: number | null;
   peak: "timber" | "plain" | null;
   bayWindow: boolean;
+  doorAt: "left" | "right" | null;
   porch: boolean;
   brickFoot: boolean;
   rail: THREE.Color | null;
@@ -275,6 +276,7 @@ function styleOf(
     attic: false,
     peak: null,
     bayWindow: false,
+    doorAt: null,
     porch: false,
     brickFoot: false,
     rail: null,
@@ -584,6 +586,7 @@ function applySurvey(s: Style, seen: Survey, random: () => number): void {
   s.low = seen.low === true ? 0.15 : seen.low || null;
   s.peak = seen.peak ?? null;
   s.bayWindow = seen.bayWindow === true;
+  s.doorAt = seen.doorAt ?? null;
   s.porch = seen.porch === true;
   s.brickFoot = seen.brickFoot === true;
   s.rail = hex(seen.rail);
@@ -1767,8 +1770,11 @@ export async function buildBuildings(
           style.gableWindows ||
           !(style.roof === "gable" && !alongRidge && random() < 0.7));
       const perHouse = Math.max(1, Math.round(bays / houses));
-      const doorBay =
+      const anyBay =
         bays >= 3 ? Math.floor(random() * bays) : random() < 0.5 ? 0 : bays - 1;
+      // They are counted from the right, looking at them from outside.
+      const doorBay =
+        style.doorAt === null ? anyBay : style.doorAt === "left" ? bays - 1 : 0;
       const archBay = doorBay === 0 ? bays - 1 : 0;
       /** The doors in this wall, which its trimmings stop at. */
       const doors: Array<[number, number]> = [];

@@ -198,6 +198,7 @@ import {buildMultose} from "./world/multose";
 import {buildSaintEltins} from "./world/saintEltins";
 import {buildParishChurch} from "./world/parishChurch";
 import {buildPonds} from "./world/ponds";
+import {buildBallinacubby} from "./world/ballinacubby";
 import {buildRathbeg} from "./world/rathbeg";
 import {buildSandycove} from "./world/sandycove";
 import {GardenSwing} from "./world/gardenSwing";
@@ -635,6 +636,7 @@ async function build(
     () => buildRobinRise(streets),
     () => buildGnomes(streets),
     () => buildRathbeg(streets),
+    () => buildBallinacubby(streets),
     () => buildSandycove(streets),
     () => buildPonds(map),
     harbour.group,
