@@ -12,6 +12,7 @@ import {
   levelBrickLane,
   levelDisc,
   levelDrive,
+  levelHamlets,
   levelSchool,
   levelYard,
   levelUnder,
@@ -60,6 +61,7 @@ export function layLand(map: MapData): Land {
   levelYard(map, roads);
   levelNewRoad(map, roads);
   meetPavements(map, roads);
+  levelHamlets(map);
   shore.keepLow();
   keepUnder(map, shore.uncut);
   // Or the pavement of Fort View would lift the back of it again.

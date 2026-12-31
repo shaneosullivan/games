@@ -98,6 +98,18 @@ Change it only when the game is actually ready to be played.
 
 ## Verifying a change
 
+**On localhost, load only the spot you are checking**, by putting its latitude,
+longitude and a radius in metres after the address:
+
+    http://localhost:5175/#near=51.7021,-8.5213,150
+
+That takes about 6 seconds, where the whole town takes about 20. Load the whole
+town only when the check cannot be done without it: `kinsale.audit()`, how fast
+it draws or loads, views from far off or high up, tours and the way in from space,
+or anything that goes across the town. It only works in a dev build, so a built
+copy always loads everything. What is left out is in
+[README.md](README.md#loading-only-one-spot).
+
 There is no test suite; verify by running the game and driving it. In a dev
 build `window.kinsale` holds the scene, the camera, the map and `fly`;
 `kinsale.fly.lookFrom(x, y, z, atX, atY, atZ)` puts the camera anywhere. Measure anything

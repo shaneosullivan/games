@@ -1,0 +1,24 @@
+[
+  {
+    "id": 882981243,
+    "seen": true,
+    "storeys": 2,
+    "wall": "#e8622a",
+    "finish": "render",
+    "roof": "gable",
+    "roofColour": "#54575a",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Hamlets, off Street View (October 2025), visitors' photographs and the air: built in src/world/hamlets.ts."
+  },
+  {
+    "id": 8829812431,
+    "seen": true,
+    "storeys": 1,
+    "wall": "#8c8b86",
+    "finish": "render",
+    "roof": "flat",
+    "ground": "blank",
+    "notes": "Low stores behind Hamlets, seen only from the air."
+  }
+]

@@ -93,6 +93,22 @@ export interface Arrival {
 const pause = (ms = 0): Promise<void> =>
   new Promise(done => setTimeout(done, ms));
 
+/** With nothing to look at and nothing to wait for. Only for a dev build that
+ *  is building part of the town: see core/nearby.ts. */
+export function straightIn(): Arrival {
+  return {
+    still: true,
+    async open() {},
+    headFor() {},
+    async step(upTo) {
+      performance.mark(`kinsale ${upTo}`);
+      await drawn();
+    },
+    async land() {},
+    leave() {},
+  };
+}
+
 /** `simply` is for a phone or a tablet, or a computer that is short of room. The Earth takes hundreds of megabytes
  *  to fly down to, just when the town needs them, so there it is only a
  *  picture that slowly comes nearer. */

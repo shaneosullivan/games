@@ -2,6 +2,7 @@ import {
   BRICK_LANE,
   EASTERN_KERB,
   EASTERN_ROAD,
+  HAMLETS,
   HANGS,
   ROADS,
   SETTLE,
@@ -410,6 +411,33 @@ export function settleUnder(
       if (out > 0) {
         nudge(g, x, z, -out);
       }
+    }
+  }
+}
+
+/** Digs out the ground under the yard of Hamlets and its shed, which are level
+ *  from the street to the back. */
+export function levelHamlets({ground: g}: MapData): void {
+  const {corner, into, foot, under, round, long, wide, shed} = HAMLETS;
+  const ring = [
+    [-shed.wide, 0],
+    [wide, 0],
+    [wide, long],
+    [-shed.wide, long],
+  ].flatMap(([u, d]) => [
+    corner[0] - into[1] * u + into[0] * d,
+    corner[1] + into[0] * u + into[1] * d,
+  ]);
+  for (let k = 0; k < g.h.length; k++) {
+    const x = g.x0 + (k % g.width) * g.cell;
+    const z = g.z0 + Math.floor(k / g.width) * g.cell;
+    if (
+      g.h[k] > foot - under &&
+      Math.abs(x - corner[0]) < 60 &&
+      Math.abs(z - corner[1]) < 60 &&
+      ringDistance(ring, x, z) < round
+    ) {
+      g.h[k] = foot - under;
     }
   }
 }
