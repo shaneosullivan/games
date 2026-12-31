@@ -805,6 +805,12 @@ still near them for five seconds is trotted up to and jumped up and down at, and
 down is to kneel and pet the one that is at them (`doing.pets`); up or the stick
 gets them up again.
 
+Monty always has his stick with him (`horses/stick.ts`, `MONTY`). When he has come up
+to somebody they can **Throw the Stick**, and he brings it back,
+however often. It is only thrown to where there is a way for him to run.
+`horses/fetched.ts` is the stick itself, in his mouth, their hand and the air, and
+Roger's chicken as well.
+
 Jaeger (`JAEGER`) is the black cat with white socks who has a cushion in the sunny
 corner by the sheds. He is Biscuit in another coat (`coloured` in
 `horses/cat.ts`), so there is one model for the two of them, and he can be

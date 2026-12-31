@@ -9,7 +9,7 @@ import {t} from "../core/words";
 const CSS = `
 .k-ride { position: absolute; left: 0; right: 0; pointer-events: none;
   top: calc(max(12px, env(safe-area-inset-top)) + 62px);
-  display: flex; justify-content: center;
+  display: flex; flex-flow: row wrap; gap: 10px; justify-content: center;
   font: 700 22px/1.15 system-ui, -apple-system, sans-serif; }
 .k-ride button { pointer-events: auto; font: inherit; color: #fff; border: 0;
   border-radius: 999px; min-height: 60px; padding: 0 30px; background: #e2552f;
@@ -33,13 +33,21 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .k-ride button { animation: none; } }
 `;
 
-type Offer = "up" | "down" | "in" | "out" | "cycle" | "balloon" | "throw";
+type Offer = "up" | "down" | "in" | "out" | "cycle" | "balloon";
+
+/** What a dog has brought them. There is a button of its own to throw it, as
+ *  there may be a car to get into right beside them. */
+type Toy = "chicken" | "stick";
+
+const TOYS: Record<Toy, () => string> = {
+  chicken: () => `🐔 ${t("Throw the Chicken")}`,
+  stick: () => `🪵 ${t("Throw the Stick")}`,
+};
 
 const WORDS: Record<Offer, () => string> = {
   up: () => `🐴 ${t("Ride")}`,
   down: () => t("Get off"),
   balloon: () => `🎈 ${t("Fly it")}`,
-  throw: () => `🐔 ${t("Throw the Chicken")}`,
   cycle: () => `🚲 ${t("Ride the bike")}`,
   in: () => `🏎️ ${t("Get in")}`,
   out: () => t("Get out"),
@@ -48,7 +56,11 @@ const WORDS: Record<Offer, () => string> = {
 export function buildRiding(
   host: HTMLElement,
   press: () => void,
-): {show(what: Offer | null, name?: string): void} {
+  toss: () => void,
+): {
+  show(what: Offer | null, name?: string): void;
+  throwing(what: Toy | null): void;
+} {
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -61,16 +73,37 @@ export function buildRiding(
     e.stopPropagation();
     press();
   });
-  root.appendChild(button);
+  const toy = document.createElement("button");
+  toy.className = "ui-interactive";
+  toy.hidden = true;
+  toy.addEventListener("pointerdown", e => {
+    e.stopPropagation();
+    toss();
+  });
+  root.append(button, toy);
   host.appendChild(root);
   window.addEventListener("keydown", e => {
-    if (e.key.toLowerCase() === "f" && !e.repeat && !button.hidden) {
-      press();
+    if (e.key.toLowerCase() === "f" && !e.repeat) {
+      if (!button.hidden) {
+        press();
+      } else if (!toy.hidden) {
+        toss();
+      }
     }
   });
   let shown: Offer | null = null;
   let called = "";
+  let brought: Toy | null = null;
   return {
+    throwing(what) {
+      if (what !== brought) {
+        brought = what;
+        toy.hidden = what === null;
+        if (what) {
+          toy.textContent = TOYS[what]();
+        }
+      }
+    },
     /** Offers to get up or down, in or out, or nothing; and says the name of
      *  the horse, or of the car, if it is to get on or in one that has. */
     show(what, name = "") {

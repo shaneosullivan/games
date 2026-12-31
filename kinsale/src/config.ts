@@ -3083,6 +3083,7 @@ export const DOGS = {
       runs: 5.2,
       stride: 0.52,
       bounds: 1.15,
+      sits: 1.1,
     },
     {
       name: "Harry",
@@ -3093,6 +3094,7 @@ export const DOGS = {
       runs: 4.6,
       stride: 0.4,
       bounds: 0.85,
+      sits: 1.35,
     },
   ] as const,
   /** How far over its feet the name of one is, for its size, metres; and how
@@ -3119,12 +3121,11 @@ export const DOGS = {
   rests: [2, 7] as const,
   chases: 0.22,
   /** Whoever has stood still this near, metres, for so many seconds is trotted
-   *  up to, at so many times a walk, and jumped up and down in front of that
-   *  near; until they are this far off again. */
+   *  up to, at so many times a walk, and jumped up and down in front of; until
+   *  they are this far off again. */
   meets: 9,
   after: 5,
   trots: 1.55,
-  sits: 1.05,
   leaves: 12,
   /** Seconds from one bark to the next, jumping about there. */
   barks: [2, 5] as const,
@@ -3133,8 +3134,8 @@ export const DOGS = {
    *  up on its back legs it is, radians. */
   jumps: {many: 5, each: 0.46, rests: 0.9, high: 0.26, rears: 0.55},
   /** Down on one knee to pet one: seconds to get there; how far in front of
-   *  them it sits, for its size, and to their right, metres; how often they stroke it, from
-   *  how far in front of the top of its head to how far behind, and how far
+   *  them it sits, for its size, and to their right, metres; how often they
+   *  stroke it, from how far in front of the top of its head to how far behind, and how far
    *  into its fur; and where the camera goes, as CUDDLE.camera. */
   pets: {
     kneels: 0.5,
@@ -3189,15 +3190,43 @@ export const ROGER = {
   apart: 0.6,
   fence: 0.28,
   chicken: {
-    /** How high its middle is, lying down; how near his feet it is to be for
-     *  him to pick it up; and how far from a fence it lands. */
+    /** How high its middle is, lying down; how far from a fence it lands; and
+     *  how high it is thrown. */
     lies: 0.055,
-    takes: 0.42,
     clear: 0.7,
+    high: 1.3,
   },
-  /** Seconds: until it is in their hand, and drawn back, and leaves it, and
-   *  their arm is down again; and that it is in the air for. */
-  toss: {take: 0.34, back: 0.72, go: 0.86, lasts: 1.3, flies: 1.15, high: 1.3},
+};
+
+/** Monty's stick: horses/stick.ts. */
+export const MONTY = {
+  lies: 0.02,
+  high: 1.9,
+  /** How far it is thrown, metres, if there is the room. */
+  throws: [5, 10] as const,
+  /** He goes after somebody to give it back until they are this far off, and
+   *  this near he has found them. */
+  follows: 30,
+  meets: 3.5,
+  /** Whoever stands still this near for DOGS.after seconds, and is no higher
+   *  above him or below, is brought it: he sees them from further off than he would without it. */
+  sees: 24,
+  level: 2.5,
+  /** The most of a frame spent on where to throw it, milliseconds. */
+  slice: 2,
+};
+
+/** Taking something out of a dog's mouth and throwing it: horses/fetched.ts.
+ *  Seconds: until it is in their hand, and drawn back, and leaves it, and
+ *  their arm is down again; and that it is in the air for. Then how near its
+ *  feet it is to be for the dog to pick it up, metres. */
+export const TOSS = {
+  take: 0.34,
+  back: 0.72,
+  go: 0.86,
+  lasts: 1.3,
+  flies: 1.15,
+  takes: 0.5,
 };
 
 /** The dogs and the cats getting out of the way of a car: horses/shy.ts. */
@@ -9793,11 +9822,13 @@ export const MULTOSE = {
     along: 1.45,
     /** The one with a name to read, and somebody has brought it flowers: where
      *  it is, half its width and its height; how wide the name is on it and
-     *  how high up; and the flowers. It stands by itself at the front of the
-     *  newer ground, so that it can be found. */
+     *  how high up; and the flowers. It stands by itself north of the church,
+     *  just inside the wall, with its back to the bushes: `turn` is which way it
+     *  faces, radians round from east to south. */
     named: {
       name: "Marvin",
-      at: [-208, 19] as const,
+      at: [-218.2, -25.5] as const,
+      turn: 1.45,
       wide: 0.46,
       tall: 1.2,
       stone: 0xb9b6ac,
@@ -9854,8 +9885,8 @@ export const ELTINS_WOOD = {
 
 /** The garden gnomes at Robin Rise: world/gnomes.ts. How big they are, 1 being
  *  62 centimetres to the top of the hat; how thick one is to a car, metres,
- *  as nobody on foot is stopped by one; and where each stands, how far up from the ground, for the paving,
- *  what he is looking towards, and what he is about. */
+ *  as nobody on foot is stopped by one; and where each stands, how far up from
+ *  the ground, for the paving, what he is looking towards, and what he is about. */
 export const GNOMES = {
   size: 1.1,
   thick: 0.15,

@@ -12,8 +12,8 @@ import {
   KART,
   PERSON,
   RALLY,
-  ROGER,
   SKID,
+  TOSS,
 } from "../config";
 import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
@@ -730,6 +730,9 @@ export class Person {
       if (!mount) {
         this.tossing(this.toss.time, this.toss.from);
       }
+      if (this.toss.time > TOSS.lasts) {
+        this.toss = null;
+      }
     }
     if (this.astride > 0) {
       // Swung up on to it, or down, over the top of its back.
@@ -764,7 +767,7 @@ export class Person {
   }
 
   /** Taking something and throwing it: seconds since they began, and where it
-   *  was then. Whoever sets it takes it away again. */
+   *  was then. */
   toss: {time: number; readonly from: THREE.Vector3} | null = null;
 
   /** Where the hand is that they throw with. */
@@ -777,7 +780,7 @@ export class Person {
   /** One hand out for it, back over their shoulder, and forward. */
   private tossing(time: number, from: THREE.Vector3): void {
     const {group, arms, elbows} = this;
-    const {take, back, go, lasts} = ROGER.toss;
+    const {take, back, go, lasts} = TOSS;
     const ease = THREE.MathUtils.smoothstep;
     const much = ease(time, 0, take) - ease(time, go + 0.08, lasts);
     if (much <= 0) {

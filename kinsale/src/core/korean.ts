@@ -24,6 +24,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Monty: "몬티",
   Roger: "로저",
   "Throw the Chicken": "치킨 던지기",
+  "Throw the Stick": "막대기 던지기",
   "Cuddle Biscuit": "비스킷 안아 주기",
   "Cuddle Jaeger": "예거 안아 주기",
   "Pet Harry": "해리 쓰다듬기",

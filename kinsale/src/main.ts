@@ -920,28 +920,33 @@ async function build(
     const far = at.distanceTo(flyer.doing.feet);
     sound.boing(hard * (1 - far / BALLOON.heard));
   };
-  const riding = buildRiding(app, () => {
-    if (flyer.floats) {
-      flyer.dismount();
-      return;
-    }
-    if (balloons.near && !flyer.riding && !flyer.driven) {
-      flyer.float(balloons.near);
-      return;
-    }
-    if (flyer.driven) {
-      garage.now.getOut();
-    } else if (garage.near) {
-      garage.getIn(flyer);
-      setSpeeds();
-    } else if (flyer.riding) {
-      flyer.dismount();
-    } else if (roger?.ready) {
-      roger.throw(person);
-    } else {
-      herd.getUp(flyer);
-    }
-  });
+  const riding = buildRiding(
+    app,
+    () => {
+      if (flyer.floats) {
+        flyer.dismount();
+        return;
+      }
+      if (balloons.near && !flyer.riding && !flyer.driven) {
+        flyer.float(balloons.near);
+        return;
+      }
+      if (flyer.driven) {
+        garage.now.getOut();
+      } else if (garage.near) {
+        garage.getIn(flyer);
+        setSpeeds();
+      } else if (flyer.riding) {
+        flyer.dismount();
+      } else {
+        herd.getUp(flyer);
+      }
+    },
+    () => {
+      roger?.throw(person);
+      dogs.fetching?.throw(person);
+    },
+  );
   // The horse and the kart are each left at whatever was last picked for them.
   const speeds = keptSpeeds();
   let speedsShown = keptSpeedsShown();
@@ -1625,9 +1630,13 @@ async function build(
     person.lap(guest.lap);
     cats.forEach(({cat}) => cat.update(guest, dt));
     flyer.wanted = cats.some(({cat}) => cat.rubs);
+    const onFoot = !flyer.driven && !flyer.riding && !flyer.floats;
     dogs.update(
       doing.feet,
+      doing.yaw,
       guest.still,
+      onFoot,
+      person,
       guest.car,
       doing.pets ? doing.yaw : null,
       dt,
@@ -1635,13 +1644,7 @@ async function build(
     const {eager} = dogs;
     flyer.eager = eager?.at ?? null;
     person.stroked = eager && ((share, out) => eager.stroked(share, out));
-    roger?.update(
-      doing.feet,
-      doing.yaw,
-      !flyer.driven && !flyer.riding && !flyer.floats,
-      person,
-      dt,
-    );
+    roger?.update(doing.feet, doing.yaw, onFoot, person, dt);
     sound.purr(Math.max(...cats.map(({cat}) => cat.purrs)));
     garage.all.forEach(one => one.update(flyer, camera.position, dt));
     const inside = flyer.driven !== null && flyer.cockpit;
@@ -1706,14 +1709,21 @@ async function build(
                     : "in"
                   : herd.near
                     ? "up"
-                    : roger?.ready
-                      ? "throw"
-                      : null,
+                    : null,
       balloons.near
         ? balloons.near.spec.name
         : garage.near
           ? garage.near.car?.name
           : herd.called,
+    );
+    riding.throwing(
+      flyer.dressing
+        ? null
+        : roger?.ready
+          ? "chicken"
+          : dogs.ready
+            ? "stick"
+            : null,
     );
     speedPicker.show(
       flyer.dressing || !speedsShown

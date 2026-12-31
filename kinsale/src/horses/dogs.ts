@@ -5,13 +5,15 @@ import {COAT} from "./cat";
 import {Breed, CURLY, YORKIE, furred, hairs} from "./dogShape";
 import {shadowPicture} from "./herd";
 import {type Coming, inWay, refuge} from "./shy";
+import {Fetching} from "./stick";
+import type {Person} from "../person/person";
 
 // The two dogs at Robin Rise, where the rally cars are kept. They potter about
 // the yard and the grass, sniffing at things, sit down for a while, and now and
 // then go tearing off one after the other. Whoever stands still near them for a
 // while is trotted up to and jumped about in front of, and can pet them.
 
-type Way = Generator<
+export type Way = Generator<
   void,
   ReadonlyArray<{readonly x: number; readonly z: number}> | null
 >;
@@ -42,6 +44,8 @@ export interface Sort {
   readonly runs: number;
   readonly stride: number;
   readonly bounds: number;
+  /** How near it stops to whoever it has come up to, metres. */
+  readonly sits: number;
 }
 
 export class Dog {
@@ -58,7 +62,8 @@ export class Dog {
   private search: Way | null = null;
   private path: Array<{readonly x: number; readonly z: number}> = [];
   private runs = false;
-  private met = false;
+  /** With somebody. */
+  met = false;
   /** Seconds that somebody has stood still near it; and which way they face, if
    *  they are down on one knee petting it. */
   private stood = 0;
@@ -68,6 +73,9 @@ export class Dog {
   private shade: THREE.Object3D | null = null;
   private barked = 0;
   private fled = 0;
+  /** It is after something that was thrown for it, and has no time for anybody:
+   *  see stick.ts. */
+  busy = false;
   private speed = 0;
   private stride = 0;
   private time = Math.random() * 50;
@@ -142,7 +150,7 @@ export class Dog {
   }
 
   get free(): boolean {
-    return !this.met && this.mood !== "go" && !this.search;
+    return !this.busy && !this.met && this.mood !== "go" && !this.search;
   }
 
   /** Out of the way of a car, if it has to be. `started` is that somebody has
@@ -164,6 +172,34 @@ export class Dog {
     const to = refuge(car, at.x, at.z, DOGS.haunts);
     if (to) {
       this.send(to[0], to[1], true);
+    }
+  }
+
+  /** Jumping about in front of somebody, who is not petting it yet. */
+  get waits(): boolean {
+    return this.eager && this.petted === null && this.speed < 0.4;
+  }
+  get going(): boolean {
+    return this.search !== null || this.path.length > 0;
+  }
+
+  /** At a run by those places, one after another. */
+  follow(path: ReadonlyArray<{readonly x: number; readonly z: number}>): void {
+    this.search = null;
+    this.path = [...path];
+    this.runs = true;
+    this.met = false;
+    this.mood = path.length > 0 ? "go" : "stand";
+  }
+
+  /** Not busy any more; and up to them with it, if they are still `here`. */
+  done(here: boolean): void {
+    this.busy = false;
+    this.search = null;
+    this.met = here;
+    this.runs = true;
+    if (!here) {
+      this.rest();
     }
   }
 
@@ -194,7 +230,8 @@ export class Dog {
     far: number,
     dt: number,
   ): void {
-    const {meets, leaves, sits, after} = DOGS;
+    const {meets, leaves, after} = DOGS;
+    const {sits} = this.who;
     const level = Math.abs(feet.y - this.at.y) < 2;
     this.stood = still && level && far < meets ? this.stood + dt : 0;
     if (this.met && (far > leaves || !level)) {
@@ -228,7 +265,9 @@ export class Dog {
     const {at, who} = this;
     this.time += dt;
     this.wait -= dt;
-    this.greet(feet, still, far, dt);
+    if (!this.busy) {
+      this.greet(feet, still, far, dt);
+    }
     if (this.petted !== null) {
       this.beside(feet, this.petted, dt);
     }
@@ -250,7 +289,7 @@ export class Dog {
       const turn = turnTo(this.yaw, Math.atan2(dx, dz));
       this.yaw += turn * (1 - Math.exp(-(this.runs ? 8 : 5) * dt));
       // Up to somebody, and not into them.
-      const ease = this.met ? Math.min(1, (off - DOGS.sits + 0.5) / 2) : 1;
+      const ease = this.met ? Math.min(1, (off - who.sits + 0.5) / 2) : 1;
       const walks = who.walks * (this.met ? DOGS.trots : 1);
       const top = (this.runs ? who.runs : walks) * ease;
       want = top * Math.max(0.05, Math.cos(turn));
@@ -265,8 +304,11 @@ export class Dog {
       const [dx, dz] = [at.x - x, at.z - z];
       const d = Math.hypot(dx, dz) || 1;
       if (d < room) {
-        at.x += (dx / d) * (room - d);
-        at.z += (dz / d) * (room - d);
+        // A bit to one side as well, if it is in a hurry to get past.
+        const hurries = (this.busy || this.met) && this.mood === "go";
+        const by = hurries ? 0.5 : 0;
+        at.x += ((dx - dz * by) / d) * (room - d);
+        at.z += ((dz + dx * by) / d) * (room - d);
       }
     };
     keep(other.at.x, other.at.z, DOGS.apart);
@@ -541,6 +583,10 @@ export class Dogs {
   private made = false;
   private was: Coming | null = null;
   private pet: Dog | null = null;
+  /** The last one petted: with both of them there, it is the other's turn. */
+  private had: Dog | null = null;
+  /** Monty, and the stick that is thrown for him. */
+  fetching: Fetching | null = null;
 
   /** `fur` is how much of their coats this device can draw, up to 1. */
   constructor(
@@ -573,7 +619,16 @@ export class Dogs {
       yield* dog.grow();
       this.all.push(dog);
       this.group.add(dog.group);
+      if (who.breed === "curly") {
+        this.fetching = new Fetching(dog, this.yard);
+        this.group.add(this.fetching.group);
+      }
     }
+  }
+
+  /** Whether there is a stick to be thrown. */
+  get ready(): boolean {
+    return this.group.visible && this.fetching?.ready === true;
   }
 
   /** Where the name of one goes, while somebody is beside it. */
@@ -584,21 +639,27 @@ export class Dogs {
 
   /** The one that they are petting, or would be if they knelt down. */
   get eager(): Dog | null {
-    return this.group.visible
-      ? (this.pet ?? this.all.find(dog => dog.eager) ?? null)
-      : null;
+    if (!this.group.visible || this.pet) {
+      return this.pet;
+    }
+    const all = this.all.filter(dog => dog.eager);
+    return all.find(dog => dog !== this.had) ?? all[0] ?? null;
   }
 
-  /** `car` is one that they have got into, and `kneels` which way they face if
-   *  they are down petting one. */
+  /** `car` is one that they have got into; `there`, that they are on their own
+   *  two feet; and `kneels` which way they face if they are down petting one. */
   update(
     feet: THREE.Vector3,
+    yaw: number,
     still: boolean,
+    there: boolean,
+    person: Person,
     car: Coming | null,
     kneels: number | null,
     dt: number,
   ): void {
     this.pet = kneels === null ? null : this.eager;
+    this.had = kneels === null ? this.had : this.pet;
     for (const dog of this.all) {
       dog.petted = dog === this.pet ? kneels : null;
     }
@@ -622,7 +683,10 @@ export class Dogs {
       if (car) {
         dog.flee(car, started, dt);
       }
+      const fetching = dog === this.fetching?.dog ? this.fetching : null;
+      fetching?.think(feet, yaw, there, still, far, dt);
       dog.update(feet, still, other, far, dt);
+      fetching?.carry(person, dt);
       dog.thin(far);
       if (dog.bored) {
         const away = haunts.filter(
