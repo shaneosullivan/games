@@ -8,6 +8,7 @@ import {
   dryUnder,
   gradeRoads,
   hangGround,
+  keepUnder,
   levelBrickLane,
   levelDisc,
   levelDrive,
@@ -52,13 +53,15 @@ export function layLand(map: MapData): Land {
   levelManFriday(map);
   levelDockBeach(map);
   levelJamesFort(map);
-  const roads = gradeRoads(map, shore.hold, shore.onBank);
+  const roads = gradeRoads(map, shore.hold, shore.onBank, shore.uncut);
   shore.finish();
   dryUnder(map, roads);
   levelDrive(map, roads);
   levelYard(map, roads);
   levelNewRoad(map, roads);
   meetPavements(map, roads);
+  shore.keepLow();
+  keepUnder(map, shore.uncut);
   // Or the pavement of Fort View would lift the back of it again.
   levelSchool(map, roads);
   levelCarPark(map, roads);

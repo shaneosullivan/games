@@ -804,79 +804,57 @@ export const TERRACE = {
   floor: 2.8,
   /** No house stands lower than this over the tide. */
   least: 1.7,
+  /** Where the ground was measured no shelf is made: it is only kept from
+   *  coming up a wall further than this over the door, metres. */
+  sill: 0.8,
 };
 
 /** Places where the level ground round what is up the hill and the level ground
  *  round what is down it nearly meet, with a cliff or a row of peaks between.
  *  There the ground is let hang from the one to the other: see `hangGround` in
- *  world/grading.ts. What is within `clear` metres of a house stays as it is.
- *  `through` is a spot in a building that goes down to the ground at its back,
- *  however low that is, and has none banked up to its floor. */
+ *  world/grading.ts. What is within `clear` metres of a house stays as it
+ *  is. */
 export const HANGS = {
   clear: 2.5,
   passes: 400,
   places: [
-    {
-      // Under the Bowling Green, down to the backs of Lower O'Connell Street.
-      ring: [
-        [92, 325],
-        [118.5, 382],
-        [110, 388],
-        [113, 398],
-        [119, 407],
-        [126, 420],
-        [138, 414],
-        [128, 402],
-        [124, 396],
-        [134, 388],
-        [130, 372],
-        [118, 356],
-        [106, 330],
-      ],
-      through: null,
-    },
-    {
-      // Behind SuperValu, which is a floor and more taller there.
-      ring: [
-        [30, -202],
-        [48, -203],
-        [66, -205],
-        [80, -215],
-        [100, -228],
-        [114, -236],
-        [114, -276],
-        [102, -282],
-        [80, -262],
-        [66, -242],
-        [50, -234],
-        [38, -238],
-      ],
-      through: [80, -262],
-    },
-  ] as ReadonlyArray<{
-    ring: ReadonlyArray<readonly [number, number]>;
-    through: readonly [number, number] | null;
-  }>,
+    // Under the Bowling Green, down to the backs of Lower O'Connell Street.
+    [
+      [92, 325],
+      [118.5, 382],
+      [110, 388],
+      [113, 398],
+      [119, 407],
+      [126, 420],
+      [138, 414],
+      [128, 402],
+      [124, 396],
+      [134, 388],
+      [130, 372],
+      [118, 356],
+      [106, 330],
+    ],
+  ] as ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
 };
 
 /** The brick lane off Saint John's Hill: down the middle of it, x, z and the
- *  height, climbing at one rate from the hill to the car park. The survey has
- *  it going down into a hole between the two. And the hill it comes off. */
+ *  height, from the car park to the hill; and the hill it comes off. All as
+ *  they were measured from the air. */
 export const BRICK_LANE = {
   way: [
-    [94.1, 385.7, 22.9],
-    [98.3, 392.6, 22.2],
-    [103.8, 402.2, 21.2],
-    [109, 411.7, 20.2],
-    [114.2, 420.6, 19.2],
-    [118.6, 425.9, 18.5],
-    [124.7, 430.1, 17.45],
+    [94.1, 385.7, 18.35],
+    [98.3, 392.6, 18.1],
+    [103.8, 402.2, 17.7],
+    [109, 411.7, 17.1],
+    [114.2, 420.6, 16],
+    [118.6, 425.9, 15.2],
+    [124.7, 430.1, 14.2],
   ] as ReadonlyArray<readonly [number, number, number]>,
   hill: [
-    [172.7, 455.3, 8.4],
-    [124.7, 430.1, 17.45],
-    [106.8, 421.1, 21],
-    [76.2, 405.8, 26.3],
+    [172.7, 455.3, 7.2],
+    [124.7, 430.1, 14.2],
+    [106.8, 421.1, 17.2],
+    [76.2, 405.8, 22.8],
   ] as ReadonlyArray<readonly [number, number, number]>,
   /** The ground is level with the lane this far each side of it, which is up
    *  to the walls, and then eased into what is there. */
@@ -1161,10 +1139,13 @@ export const ROADS = {
   gradeShoulder: 8,
   /** Then this much bank or cutting to get back to the hill. */
   gradeVerge: 16,
+  /** The same two where the ground was measured from the air, and not from a
+   *  satellite: just enough that no road passes between two posts. */
+  sure: {shoulder: 4, verge: 4},
   /** How often along a road the ground is told its height, metres. */
   gradeStep: 4,
   /** How far each way a road's height is averaged, in metres, twice over:
-   *  enough to keep a hill and lose a bump. */
+   *  enough to keep a hill and lose a bump. Not where it was measured. */
   gradeSmooth: 20,
   /** On a bank between two roads the ground is let hang from one to the
    *  other: it is held level this far past the edge of each, and settled this
@@ -1378,6 +1359,10 @@ export const SHORE = {
   run: 14,
   slope: 0.22,
   bed: 0.2,
+  /** Where the ground was measured from the air it is right from this far in,
+   *  so it is only made up nearer than that. No more than from one post to the
+   *  next, or the lanes that keep to the water go down the beach with it. */
+  sureFrom: 4,
   /** The quays and the reclaimed middle of the town stand this far above
    *  the tide, which the elevation data does not know. */
   floor: 2.2,
@@ -1486,6 +1471,11 @@ export const SHORE = {
   /** Its height is the ground's this far behind it, eased along its length
    *  this many times. */
   wallBack: 4,
+  /** The highest the top of a quay with a house over it may be where the
+   *  ground was measured. The bank goes up behind it, not the quay. */
+  sureQuay: 3.2,
+  /** And how steeply the ground goes up behind it, a metre for each metre. */
+  sureBank: 1,
   easePasses: 10,
   /** The bottom of the wall, and how far its foot stands out past its top. */
   deep: -4,
@@ -2008,6 +1998,9 @@ export const STREETS = {
     fade: 6,
     near: 2.2,
     deep: 3,
+    /** And no more than this where it was measured: what is further down than
+     *  that is a yard below the street, with a wall between them. */
+    sure: 0.5,
     /** Then it is gone over so many times more, at these distances behind the
      *  pavement, metres. */
     strip: [0.3, 1.5] as const,
@@ -3576,7 +3569,7 @@ export const RUINED = {
       middle: [-327, 1763.2],
       along: [0.496, 0.868],
       size: [10.8, 9],
-      floor: 25,
+      floor: 27.5,
       thick: 1.8,
       seed: 41,
       tops: [
@@ -3646,7 +3639,7 @@ export const RUINED = {
       middle: [-266.5, 1805.1],
       along: [0.967, -0.254],
       size: [16.65, 8.1],
-      floor: 34.4,
+      floor: 35.5,
       thick: 0.9,
       seed: 77,
       tops: [
@@ -4414,7 +4407,7 @@ export const MAN_FRIDAY = {
     at: [355.8, 84.4],
     run: [0.837, -0.547],
     half: [18.5, 8.5],
-    down: 1.2,
+    down: 0.9,
     level: 0.5,
     bank: 6,
     reach: 40,
@@ -4642,8 +4635,8 @@ export const SCILLY = {
     left: [495.8, 141.9],
     right: [521.5, 123.7],
     deep: 8.75,
-    foot: 1.65,
-    lane: 2.6,
+    foot: 2.45,
+    lane: 2.65,
     eave: 7.85,
     rise: 2.9,
     slates: 0x746c80,
@@ -4655,12 +4648,12 @@ export const SCILLY = {
   },
   laneHouse: {left: [487.8, 127.7], right: [499.3, 120.9], deep: 7.9},
   tinStore: {left: [499.3, 120.9], right: [513.2, 112.5], deep: 7.1},
-  ardNaLir: {left: [325, 136.8], right: [330.8, 145.3], foot: 4.2},
+  ardNaLir: {left: [325, 136.8], right: [330.8, 145.3], foot: 11.5},
   kipper: {left: [325.3, 200.9], right: [328.5, 218.9], deep: 10, foot: 2.75},
   harbourBar: {left: [316.5, 187.8], right: [325.3, 186.7], deep: 10.8},
   clapboard: {left: [301.6, 192.2], right: [315.5, 191.2], deep: 13},
-  corafinne: {left: [456.9, 121.1], right: [472.4, 113.4], foot: 4.95},
-  oceanbreeze: {left: [486.3, 56.4], right: [494.5, 50], foot: 16.1},
+  corafinne: {left: [456.9, 121.1], right: [472.4, 113.4], foot: 10.1},
+  oceanbreeze: {left: [486.3, 56.4], right: [494.5, 50], foot: 20.7},
   orangeRow: {left: [383.1, 104.7], right: [372.2, 115.3], deep: 6.7},
   store: {left: [255.2, 130.5], right: [262.1, 164.9], deep: 7.5},
   boathouse: {left: [246.6, 164.4], right: [242.7, 177.1], deep: 9},
@@ -4711,7 +4704,7 @@ export const TOWN_LANDMARKS = {
   municipal: {
     left: [74.64, 379.62],
     right: [66.42, 361.69],
-    foot: 23,
+    foot: 18.4,
     deep: 15.8,
     /** Heights over the lawn: the terrace; the string course under the first
      *  floor, and the one under the battlements; the parapet; the towers. */
@@ -4996,16 +4989,16 @@ export const BOWLING_GREEN = {
     [97.2, 392.2],
     [84, 398.3],
   ] as ReadonlyArray<readonly [number, number]>,
-  /** Its height: a good five metres under the Mall, a whole floor of the
-   *  hall. */
-  floor: 23,
+  /** Its height: eight metres under the Mall, which is the whole of the
+   *  hall's ground floor. */
+  floor: 18.4,
   /** Level this far past its edge, so the ground's five-metre squares do not
    *  cut its corners. */
   shelf: 4,
   /** How steeply the car park and the lane to it come up to it, and how low
    *  the ground has to be to be the town at its foot and not theirs. */
   ramp: 0.3,
-  town: 14,
+  town: 10,
   /** Which way the path runs: down the hall's front, towards the car park. */
   path: [0.294, 0.956] as const,
   /** Along the side over the town, holding the garden up as well: how far
@@ -7192,7 +7185,7 @@ export const RINGCURRAN = {
   /** The middle of the tower's west wall, and the way the church points. */
   middle: [1454.3, 173.35] as const,
   east: [0.896, -0.443] as const,
-  floor: 61.6,
+  floor: 58.7,
   /** How far its walls go down, as the ground falls away under it. */
   deep: 1.8,
   tower: {
@@ -7526,7 +7519,7 @@ export const FILLING_STATION = {
    *  hill behind is two metres higher, and it is dug into that. */
   left: [530.8, -228.4] as const,
   right: [549.4, -236.3] as const,
-  floor: 25.62,
+  floor: 21.92,
   white: 0xf1f1ed,
   frame: 0xf6f6f3,
   red: 0xd3202c,
@@ -8358,7 +8351,7 @@ export const SUMMERCOVE = {
         [1350, 303],
         [1344, 301],
       ],
-      height: 50.75,
+      height: 49.3,
       ease: 4.5,
     },
     {
@@ -8368,7 +8361,7 @@ export const SUMMERCOVE = {
         [1366, 311],
         [1361, 313],
       ],
-      height: 47.9,
+      height: 46.6,
       ease: 3.5,
     },
   ] as ReadonlyArray<{
@@ -8432,7 +8425,7 @@ export const SUMMERCOVE = {
    *  the height of its floor (the same as in the survey). */
   left: [1370.5, 288.2] as const,
   right: [1369.5, 281.8] as const,
-  floor: 50.75,
+  floor: 49.3,
   /** Heights off the ground, and sizes, metres. Measured from the road. */
   crest: {up: 4.62, wide: 0.62},
   lines: {up: 3.86, wide: 2.5, tall: 0.86},
@@ -8518,7 +8511,7 @@ export const EASTERN_KERB = {
         [370, -138],
         [356, -118],
       ],
-      height: 16.9,
+      height: 20.7,
     },
     {
       ring: [
@@ -8530,7 +8523,7 @@ export const EASTERN_KERB = {
         [547.5, -241],
         [528, -233.5],
       ],
-      height: 25.55,
+      height: 21.85,
     },
   ] as ReadonlyArray<{
     ring: ReadonlyArray<readonly [number, number]>;
@@ -8842,11 +8835,11 @@ export const EASTERN_ROAD = {
   /** The drive, from the road down to the yard: x, z and height. All within
    *  `flat` of it is that high, and `ease` further on it is as it was. */
   drive: [
-    [346.5, -67, 15.1],
-    [349.2, -61, 14.9],
-    [350.6, -56, 14.6],
-    [347.5, -50.8, 14.1],
-    [342, -46, 13.7],
+    [346.5, -67, 12.2],
+    [349.2, -61, 12.1],
+    [350.6, -56, 12],
+    [347.5, -50.8, 11.8],
+    [342, -46, 11.5],
   ] as ReadonlyArray<readonly [number, number, number]>,
   flat: 6.5,
   ease: 6,
@@ -9009,10 +9002,10 @@ export const FRIARY_COURT = {
   ] as const,
   /** Height above the sea: level with the ground at the foot of the steps,
    *  which is 3 m below the Walk. */
-  floor: 31.05,
+  floor: 27.95,
   /** The top of the wall at each of those corners. It stands 2.3 m over the
    *  Walk, measured in Street View. */
-  tops: [36.5, 36.6, 34.2, 34.1] as const,
+  tops: [33.4, 33.5, 31.1, 31] as const,
   thick: 0.6,
   /** How far the ground is cut away under the walls beside the steps. */
   under: 0.75,

@@ -185,6 +185,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Me: "나",
   World: "세상",
   "With thanks to": "고마운 분들",
+  "The shape of the ground": "땅의 모양",
   "The Garden of Remembrance": "추모 정원",
   "The black plaque on the red gate of the garden":
     "정원의 빨간 문에 걸린 검은 안내판",

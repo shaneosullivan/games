@@ -19,6 +19,9 @@ const BIN = 10;
 export function meetPavements(map: MapData, smooth: Grid): void {
   const {roads, ground: g} = map;
   const {under, level, fade, near, deep, strip, passes} = STREETS.behind;
+  /** The most that each post may be brought up. */
+  const lifts = (n: number): number =>
+    map.sure?.[n] ? STREETS.behind.sure : deep;
   const builtUp = builtUpness(map);
   const was = g.h.slice();
   /** What the ground is to come up to, and where: x, z and the height, all the
@@ -117,7 +120,7 @@ export function meetPavements(map: MapData, smooth: Grid): void {
   for (let n = 0; n < off.length; n++) {
     const low = top[n] - g.h[n];
     // The shore keeps its shape.
-    if (!(low > 0) || low > deep || g.h[n] < ROADS.gradeAbove) {
+    if (!(low > 0) || low > lifts(n) || g.h[n] < ROADS.gradeAbove) {
       continue;
     }
     const out = 1 - smoothstep(off[n], level, level + fade);
@@ -177,7 +180,7 @@ export function meetPavements(map: MapData, smooth: Grid): void {
         continue;
       }
       const [posts, shares] = corners(backs[k], backs[k + 1]);
-      if (posts.some(p => was[p] < ROADS.gradeAbove)) {
+      if (posts.some(p => was[p] < ROADS.gradeAbove || low > lifts(p))) {
         continue;
       }
       const sum = shares.reduce((a, b) => a + b * b, 0);
@@ -186,7 +189,7 @@ export function meetPavements(map: MapData, smooth: Grid): void {
         g.h[p] = THREE.MathUtils.clamp(
           to,
           begun[p],
-          Math.max(begun[p], Math.min(most[p], was[p] + deep)),
+          Math.max(begun[p], Math.min(most[p], was[p] + lifts(p))),
         );
       });
     }

@@ -18,7 +18,7 @@ import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {inflateSync} from "node:zlib";
 import {STREETS, frontOf} from "./front.mjs";
-import {CORE_BBOX, tileXY, toLat, toLon, toX, toZ} from "./geo.mjs";
+import {CORE_BBOX, tileXY, toItm, toLat, toLon, toX, toZ} from "./geo.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cache = join(here, "..", ".cache");
@@ -183,8 +183,11 @@ function copernicus() {
   const [sx, sy] = tag[33550];
   const [, , , west, north] = tag[33922];
   return (x, z) => {
-    const c = (toLon(x) - west) / sx - 0.5;
-    const r = (north - toLat(z)) / sy - 0.5;
+    // Not less a half: this one says (its fact 1025 is a 2) that its corner is
+    // the middle of the first square of it. Taken for the edge of that, every
+    // hill was fifteen metres too far to the south and the east.
+    const c = (toLon(x) - west) / sx;
+    const r = (north - toLat(z)) / sy;
     const i = Math.floor(c);
     const j = Math.floor(r);
     const f = c - i;
@@ -193,6 +196,72 @@ function copernicus() {
       (px(i, j) * (1 - f) + px(i + 1, j) * f) * (1 - g) +
       (px(i, j + 1) * (1 - f) + px(i + 1, j + 1) * f) * g
     );
+  };
+}
+
+/** The bare ground as it was measured from an aeroplane, every 2 m and to a
+ *  hand's breadth, as something to ask heights of: the mean of what is within
+ *  a few steps of a spot, or NaN where they did not fly. That is most places:
+ *  it was for floods, so it is the town, Scilly, Ardbrack and Summercove, and
+ *  the head of the creek at Belgooly. */
+function lidar() {
+  const dir = join(cache, "lidar");
+  const SIDE = 1000;
+  const STEP = 2;
+  const tiles = new Map();
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith("_dtm.tif")) {
+      continue;
+    }
+    const b = readFileSync(join(dir, name));
+    const facts = b.readUInt32LE(4);
+    const fact = {};
+    for (let i = 0; i < b.readUInt16LE(facts); i++) {
+      const p = facts + 2 + i * 12;
+      fact[b.readUInt16LE(p)] = {
+        count: b.readUInt32LE(p + 4),
+        at: b.readUInt32LE(p + 8),
+        p: p + 8,
+      };
+    }
+    if (b.readUInt16LE(fact[259].p) !== 1) {
+      throw new Error(`${name} is not packed the way it was`);
+    }
+    const h = new Float32Array(SIDE * SIDE);
+    const rows = b.readUInt16LE(fact[278].p);
+    for (let n = 0; n < fact[273].count; n++) {
+      const from = b.readUInt32LE(fact[273].at + n * 4);
+      for (let k = 0; k < rows * SIDE; k++) {
+        const v = b.readFloatLE(from + k * 4);
+        // Where they did not fly is either a huge number or a nought.
+        h[n * rows * SIDE + k] = v === 0 || v < -50 || v > 1000 ? NaN : v;
+      }
+    }
+    const west = Math.round(b.readDoubleLE(fact[33922].at + 24));
+    const north = Math.round(b.readDoubleLE(fact[33922].at + 32));
+    tiles.set(`${west / 2000} ${north / 2000}`, h);
+  }
+  const REACH = 1;
+  return (x, z) => {
+    const [east, north] = toItm(toLat(z), toLon(x));
+    const c = Math.floor(east / STEP);
+    const r = Math.floor(north / STEP);
+    let sum = 0;
+    let n = 0;
+    for (let j = r - REACH; j <= r + REACH; j++) {
+      for (let i = c - REACH; i <= c + REACH; i++) {
+        const u = Math.floor(i / SIDE);
+        const v = Math.floor(j / SIDE) + 1;
+        const h = tiles.get(`${u} ${v}`);
+        const y = h ? h[(v * SIDE - 1 - j) * SIDE + (i - u * SIDE)] : NaN;
+        if (!Number.isNaN(y)) {
+          sum += y;
+          n++;
+        }
+      }
+    }
+    // Nothing from the very edge of it, where there is only half of a mean.
+    return n > 5 ? sum / n : NaN;
   };
 }
 
@@ -785,58 +854,6 @@ const KNOWN_LEVELS = [
     ],
   },
   {
-    name: "Pier Road",
-    flat: 12,
-    line: [
-      [129, 176, 3.4],
-      [186, 274, 3.6],
-      [234, 367, 3.8],
-      [272, 454, 4],
-      [285, 486, 4],
-      [280, 504, 4.1],
-      [241, 534, 4.6],
-      [270, 582, 4.6],
-      [285, 603, 4.8],
-    ],
-  },
-  {
-    name: "Main Street and Lower O'Connell Street",
-    flat: 18,
-    line: [
-      [-85, 34, 6.5],
-      [-33, 83, 6.5],
-      [31, 134, 6],
-      [47, 183, 5.6],
-      [69, 257, 5.5],
-      [112, 323, 5.3],
-      [152, 404, 5],
-      [187, 460, 5],
-      [215, 502, 4.9],
-      [239, 535, 4.6],
-    ],
-  },
-  {
-    // Cut into the foot of the hill, with the bare rock left standing behind.
-    name: "Dun Carrig",
-    flat: 17,
-    line: [
-      [210, 514, 4.9],
-      [233, 551, 4.7],
-      [244, 566, 4.6],
-    ],
-  },
-  {
-    // The plots between the two, on ground won from the harbour.
-    name: "behind Pier Road",
-    flat: 32,
-    line: [
-      [95, 215, 4.4],
-      [180, 345, 4.5],
-      [222, 430, 4.5],
-      [252, 495, 4.3],
-    ],
-  },
-  {
     // The road along the water at Sandycove, with the hill behind it.
     name: "Sandycove",
     flat: 8,
@@ -885,12 +902,95 @@ const KNOWN_LEVELS = [
 /** Metres up for each metre back that the hill may climb behind them. */
 const ROCK_FACE = 1.3;
 
-function level(h) {
-  for (const {flat, line, face = ROCK_FACE} of KNOWN_LEVELS) {
-    for (let j = 0; j < GH; j++) {
-      for (let i = 0; i < GW; i++) {
-        const x = X0 + i * CELL;
-        const z = Z0 + j * CELL;
+/**
+ * Roads that keep to the water under a wooded bank, and were not measured from
+ * the air. The satellites saw the tops of the trees, which would have the road
+ * ten metres up on the edge of a cliff. Put in after what was measured, as it
+ * is what they join.
+ */
+const SHORE_ROADS = [
+  {
+    // It is measured at both ends of this, between three metres and four.
+    name: "The main road and the greenway at Belgooly",
+    flat: 9,
+    line: [
+      [2742, -2852, 4],
+      [2725, -2737, 4],
+      [2706, -2683, 4],
+      [2669, -2638, 4],
+      [2623, -2605, 4],
+      [2570, -2581, 4],
+      [2515, -2563, 4],
+    ],
+  },
+  {
+    name: "The main road from the Duggan Bridge",
+    flat: 9,
+    line: [
+      [-146, 1491, 5.2],
+      [-143, 1516, 6],
+      [-155, 1537, 6],
+      [-172, 1562, 6],
+      [-218, 1621, 6],
+      [-258, 1650, 6],
+      [-304, 1671, 6.3],
+      [-325, 1684, 6.8],
+      [-343, 1702, 8],
+      [-358, 1721, 9.5],
+      [-370, 1743, 11.5],
+    ],
+  },
+  {
+    name: "Castlepark, from the bridge to the Dock",
+    flat: 14,
+    face: 0.5,
+    line: [
+      [-143, 1499, 5.8],
+      [-113, 1487, 7],
+      [-82, 1476, 9],
+      [-51, 1468, 10],
+      [102, 1414, 10.5],
+      [194, 1379, 10],
+      [285, 1343, 8.5],
+      [393, 1272, 7.5],
+      [416, 1248, 6],
+      [434, 1221, 3.5],
+    ],
+  },
+  {
+    name: "The road over the creek below Belgooly",
+    flat: 14,
+    face: 0.5,
+    line: [
+      [2359, -1850, 6],
+      [2392, -1819, 9.5],
+      [2410, -1772, 8],
+      [2411, -1724, 7],
+      [2384, -1683, 8],
+    ],
+  },
+];
+
+/** The ground measured from the air: see `measured`. */
+const LIDAR = {
+  /** Metres between posts, which is as fine as the game has it. */
+  cell: CELL / 2,
+  /** How far out from it the rest is moved to meet it. */
+  fade: 160,
+  /** It is not asked this near the water: a quay's edge there is a slope down
+   *  to the mud. */
+  shy: 8,
+  /** The lowest of the streets are only just over a spring tide. */
+  least: 1.8,
+  passes: 500,
+};
+
+function level(h, places, width, cell, sure) {
+  for (const {flat, line, face = ROCK_FACE} of places) {
+    for (let k = 0; k < h.length; k++) {
+      if (!sure?.[k]) {
+        const x = X0 + (k % width) * cell;
+        const z = Z0 + Math.floor(k / width) * cell;
         let near = Infinity;
         let y = 0;
         for (let k = 0; k + 1 < line.length; k++) {
@@ -907,7 +1007,6 @@ function level(h) {
             y = ay + (by - ay) * t;
           }
         }
-        const k = j * GW + i;
         const out = near - flat;
         h[k] = out <= 0 ? y : Math.min(h[k], y + out * face);
       }
@@ -1025,7 +1124,7 @@ function heights(sea) {
   // The source is a 30 m lattice, which left alone reads as facets on every
   // hillside.
   const dem = blur(bare(raw, 3), GW, GH, 1.6);
-  level(dem);
+  level(dem, KNOWN_LEVELS, GW, CELL);
   dig(dem);
 
   // The height at a post is written so that it crosses zero exactly where the
@@ -1050,6 +1149,136 @@ function heights(sea) {
     }
   }
   return h;
+}
+
+/**
+ * The ground twice as fine, with what was measured from the air put in wherever
+ * there is any. What is round that is moved to meet it, by less and less the
+ * further off it is; so there is no step where they stopped flying, and the
+ * hills beyond are no worse for it.
+ *
+ * Also says where it is sure of the ground, for the game to leave it alone.
+ */
+function measured(rough, sea) {
+  const {cell, fade, shy, least, passes} = LIDAR;
+  const width = (GW - 1) * 2 + 1;
+  const height = (GH - 1) * 2 + 1;
+  const h = new Float32Array(width * height);
+  const at = (i, j) => rough[j * GW + i];
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      const a = i >> 1;
+      const b = j >> 1;
+      // Along the same slant that each square of the ground is folded on.
+      h[j * width + i] =
+        i & 1
+          ? j & 1
+            ? (at(a + 1, b) + at(a, b + 1)) / 2
+            : (at(a, b) + at(a + 1, b)) / 2
+          : j & 1
+            ? (at(a, b) + at(a, b + 1)) / 2
+            : at(a, b);
+    }
+  }
+  const toSea = distanceTo(sea, MW, MH);
+  const ask = lidar();
+  const known = new Uint8Array(h.length);
+  const dry = new Uint8Array(h.length);
+  const edge = new Uint8Array(h.length);
+  const move = new Float32Array(h.length);
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      const k = j * width + i;
+      const m =
+        Math.min(MH - 1, Math.round((j * cell) / MASK)) * MW +
+        Math.min(MW - 1, Math.round((i * cell) / MASK));
+      dry[k] = toSea[m] > 0 ? 1 : 0;
+      if (toSea[m] * MASK <= shy) {
+        edge[k] = dry[k];
+        continue;
+      }
+      const y = ask(X0 + i * cell, Z0 + j * cell);
+      if (!Number.isNaN(y)) {
+        known[k] = 1;
+        move[k] = Math.max(least, y) - h[k];
+      }
+    }
+  }
+  const off = distanceTo(known, width, height);
+  const round = [];
+  const reach = fade / cell;
+  for (let k = 0; k < h.length; k++) {
+    const i = k % width;
+    if (
+      !known[k] &&
+      dry[k] &&
+      off[k] < reach &&
+      i > 0 &&
+      i < width - 1 &&
+      k >= width &&
+      k < h.length - width
+    ) {
+      round.push(k);
+    }
+  }
+  // Each to the middle of its neighbours, over and over, as a sheet of rubber
+  // held at its two edges would lie; but it does not hang over the water.
+  for (let pass = 0; pass < passes; pass++) {
+    for (const k of round) {
+      let sum = 0;
+      let n = 0;
+      for (const q of [k - 1, k + 1, k - width, k + width]) {
+        if (dry[q]) {
+          sum += move[q];
+          n++;
+        }
+      }
+      if (n > 0) {
+        move[k] += (sum / n - move[k]) * 1.8;
+      }
+    }
+  }
+  for (let k = 0; k < h.length; k++) {
+    h[k] += move[k];
+  }
+  // The strip along the water that was not asked is as high as what was
+  // measured beside it. What there was before is half of it the harbour's bed.
+  const beside = Math.round(shy / cell);
+  for (let k = 0; k < h.length; k++) {
+    if (!edge[k] || off[k] * cell > shy) {
+      continue;
+    }
+    let sum = 0;
+    let weight = 0;
+    for (let dj = -beside; dj <= beside; dj++) {
+      for (let di = -beside; di <= beside; di++) {
+        const q = k + dj * width + di;
+        if (known[q]) {
+          const w = 1 / (di * di + dj * dj);
+          sum += h[q] * w;
+          weight += w;
+        }
+      }
+    }
+    if (weight > 0) {
+      h[k] = sum / weight;
+    }
+  }
+  level(h, SHORE_ROADS, width, cell, known);
+  const sure = [];
+  let last = 0;
+  let run = 0;
+  for (let k = 0; k < h.length; k++) {
+    const is = dry[k] && off[k] * cell <= shy ? 1 : 0;
+    if (is !== last) {
+      sure.push(run);
+      run = 0;
+      last = is;
+    }
+    run++;
+  }
+  sure.push(run);
+  return {h, width, height, sure, posts: known.reduce((n, v) => n + v, 0)};
 }
 
 function farHeights() {
@@ -6640,7 +6869,7 @@ if (sea[townPixel]) {
   throw new Error("the town is under water: the coastline has a gap in it");
 }
 
-const ground = heights(sea);
+const {h: ground, sure, ...fine} = measured(heights(sea), sea);
 const far = farHeights();
 
 const sections = {};
@@ -6664,6 +6893,9 @@ function put(name, typed) {
 const cm = h => Int16Array.from(h, v => Math.round(v * 100));
 put("ground", cm(ground));
 put("far", cm(far));
+// Where the ground was measured from the air: how many posts are not, then
+// how many are, and so on to the end.
+put("sure", Int32Array.from(sure));
 function putShapes(name, shapes) {
   put(`${name}.counts`, Uint16Array.from(shapes.counts));
   put(`${name}.coords`, Int32Array.from(shapes.coords));
@@ -6697,7 +6929,13 @@ buildingIds.forEach((id, index) => {
 
 const header = {
   origin: {lat: 51.7058, lon: -8.5225},
-  ground: {x0: X0, z0: Z0, cell: CELL, width: GW, height: GH},
+  ground: {
+    x0: X0,
+    z0: Z0,
+    cell: LIDAR.cell,
+    width: fine.width,
+    height: fine.height,
+  },
   far: {
     x0: -FAR_HALF,
     z0: -FAR_HALF,
@@ -6728,7 +6966,7 @@ for (const v of ground) {
 }
 console.log(
   [
-    `ground     ${GW} x ${GH} posts at ${CELL} m, highest ${top.toFixed(0)} m`,
+    `ground     ${fine.width} x ${fine.height} posts at ${LIDAR.cell} m, highest ${top.toFixed(0)} m, ${fine.posts} of them measured from the air`,
     `sea        ${((100 * wet) / sea.length).toFixed(0)}% of the detailed area`,
     `buildings  ${buildings.length}`,
     `roads      ${roads.length}`,

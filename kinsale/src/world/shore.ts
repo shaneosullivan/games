@@ -70,8 +70,14 @@ interface Shaping {
   hold(grid: Grid): void;
   /** Whether a post of the ground is on the slope of one of them. */
   onBank(post: number): boolean;
+  /** The heights of the land before the shore was cut in it. */
+  uncut: Float32Array;
   /** Brings the ground out to the walls. After the roads are levelled. */
   finish(): void;
+  /** Starts the bank behind a low quay a whole square back from it, or the
+   *  ground would be over the top of the wall by the time it got there. After
+   *  the pavements, which bank up to themselves. */
+  keepLow(): void;
 }
 
 /** Metres to a pixel of the edge picture, and how far each way it knows. */
@@ -127,8 +133,8 @@ float inlandOf(vec2 p) {
 `;
 
 export function shapeShore(map: MapData): Shaping {
-  map.ground = finer(map.ground);
   const g = map.ground;
+  const sure = map.sure ?? new Uint8Array(g.h.length);
   const pieces = shorePieces(map);
 
   const beside = riverCap(map);
@@ -148,7 +154,7 @@ export function shapeShore(map: MapData): Shaping {
   );
   for (let k = 0; k < g.h.length; k++) {
     const d = back.d[k];
-    if (back.piece[k] < 0 || d <= 0) {
+    if (back.piece[k] < 0 || d <= 0 || sure[k]) {
       continue;
     }
     const town = townness(
@@ -204,6 +210,9 @@ export function shapeShore(map: MapData): Shaping {
    *  heights need it too, or the walk is lifted straight back up. */
   const hold = (grid: Grid): void => {
     for (let k = 0; k < grid.h.length; k++) {
+      if (sure[k]) {
+        continue;
+      }
       const d = foot.d[k];
       if (foot.piece[k] >= 0 && d > 0) {
         const most =
@@ -253,8 +262,14 @@ export function shapeShore(map: MapData): Shaping {
 
   const before = {...g, h: g.h.slice()};
   /** The height the land gets to once it is clear of the shore. */
-  const inland = (p: ShorePiece, x: number, z: number, d: number): number => {
-    const back = Math.max(0, SHORE.run + 2 - d);
+  const inland = (
+    p: ShorePiece,
+    x: number,
+    z: number,
+    d: number,
+    from: number,
+  ): number => {
+    const back = Math.max(0, from + 2 - d);
     const high = Math.max(
       SHORE.floor,
       heightAt(before, x - p.ox * back, z - p.oz * back),
@@ -277,23 +292,32 @@ export function shapeShore(map: MapData): Shaping {
     const d = near.d[k];
     const x = g.x0 + (k % g.width) * g.cell;
     const z = g.z0 + Math.floor(k / g.width) * g.cell;
+    // How far in it is before the land is as high as it is going to be.
+    const run = sure[k] ? SHORE.sureFrom : SHORE.run;
+    if (sure[k] && d > run) {
+      continue;
+    }
     if (p.bank && d > 0) {
       g.h[k] = Math.max(g.h[k], SHORE.bankFoot);
     } else if (d < 0) {
       g.h[k] = d * SHORE.bed;
     } else if (p.edge) {
-      g.h[k] = inland(p, x, z, d);
-    } else if (d < SHORE.run) {
+      g.h[k] = inland(p, x, z, d, run);
+    } else if (d < run) {
       const beach = d * SHORE.slope;
-      const t = d / SHORE.run;
-      g.h[k] = beach + (inland(p, x, z, d) - beach) * t * t * (3 - 2 * t);
+      const t = d / run;
+      g.h[k] = beach + (inland(p, x, z, d, run) - beach) * t * t * (3 - 2 * t);
     }
   }
 
+  /** The quays with a bank behind them, and not level ground. */
+  const low = new Set<ShorePiece>();
   return {
     pieces,
     hold,
+    uncut: before.h,
     onBank: post =>
+      !sure[post] &&
       foot.piece[post] >= 0 &&
       foot.d[post] > ledges[post] &&
       foot.d[post] < SHORE.bankTo - 4,
@@ -302,6 +326,14 @@ export function shapeShore(map: MapData): Shaping {
       for (const p of pieces) {
         p.ta = heightAt(g, p.ax - p.ox * back, p.az - p.oz * back);
         p.tb = heightAt(g, p.bx - p.ox * back, p.bz - p.oz * back);
+        const post =
+          Math.round((p.az - p.oz * back - g.z0) / g.cell) * g.width +
+          Math.round((p.ax - p.ox * back - g.x0) / g.cell);
+        if (p.edge === "quay" && sure[post]) {
+          low.add(p);
+          p.ta = Math.min(p.ta, SHORE.sureQuay);
+          p.tb = Math.min(p.tb, SHORE.sureQuay);
+        }
       }
       // A quay is level, or climbs with the road: not up and down with every
       // post of the ground.
@@ -328,6 +360,20 @@ export function shapeShore(map: MapData): Shaping {
           g.h[k] = d > -g.cell * 1.6 ? top : Math.min(g.h[k], SHORE.deep);
         } else if (d < back) {
           g.h[k] = top;
+        }
+      }
+    },
+    keepLow() {
+      for (let k = 0; k < g.h.length; k++) {
+        const p = pieces[near.piece[k]];
+        // One even slope from there up to whatever is behind it: a drop from
+        // one post to the next comes out as a row of peaks.
+        const up =
+          Math.max(0, near.d[k] - g.cell * Math.SQRT2) * SHORE.sureBank;
+        if (p && low.has(p)) {
+          const x = g.x0 + (k % g.width) * g.cell;
+          const z = g.z0 + Math.floor(k / g.width) * g.cell;
+          g.h[k] = Math.min(g.h[k], p.ta + (p.tb - p.ta) * along(p, x, z) + up);
         }
       }
     },
@@ -588,31 +634,6 @@ export function pieceFrom(row: ReadonlyArray<number>): ShorePiece {
     edge: EDGES[row[6]],
     bank: row[7] === 1,
   };
-}
-
-/** The same ground with twice the posts each way. The ones in between lie on
- *  the triangles that were there, so nothing moves. */
-function finer(g: Grid): Grid {
-  const width = g.width * 2 - 1;
-  const height = g.height * 2 - 1;
-  const h = new Float32Array(width * height);
-  const at = (i: number, j: number): number => g.h[j * g.width + i];
-  for (let j = 0; j < height; j++) {
-    for (let i = 0; i < width; i++) {
-      const i0 = i >> 1;
-      const j0 = j >> 1;
-      const oi = i & 1;
-      const oj = j & 1;
-      h[j * width + i] = !oi
-        ? !oj
-          ? at(i0, j0)
-          : (at(i0, j0) + at(i0, j0 + 1)) / 2
-        : !oj
-          ? (at(i0, j0) + at(i0 + 1, j0)) / 2
-          : (at(i0 + 1, j0) + at(i0, j0 + 1)) / 2;
-    }
-  }
-  return {...g, cell: g.cell / 2, width, height, h};
 }
 
 /** How far along a piece a spot is, 0..1. */

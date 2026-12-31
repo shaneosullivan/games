@@ -31,6 +31,46 @@ export const toZ = lat => -(lat - ORIGIN.lat) * M_PER_LAT;
 export const toLon = x => ORIGIN.lon + x / M_PER_LON;
 export const toLat = z => ORIGIN.lat - z / M_PER_LAT;
 
+/** Irish Transverse Mercator (EPSG:2157), which the State's own surveys are in:
+ *  metres east and north. The usual series; good to a millimetre here. */
+export function toItm(lat, lon) {
+  const rad = Math.PI / 180;
+  const a = 6378137;
+  const f = 1 / 298.257222101;
+  const e2 = f * (2 - f);
+  const ep = e2 / (1 - e2);
+  const [k0, lat0, lon0] = [0.99982, 53.5 * rad, -8 * rad];
+  const arc = p =>
+    a *
+    ((1 - e2 / 4 - (3 * e2 ** 2) / 64 - (5 * e2 ** 3) / 256) * p -
+      ((3 * e2) / 8 + (3 * e2 ** 2) / 32 + (45 * e2 ** 3) / 1024) *
+        Math.sin(2 * p) +
+      ((15 * e2 ** 2) / 256 + (45 * e2 ** 3) / 1024) * Math.sin(4 * p) -
+      ((35 * e2 ** 3) / 3072) * Math.sin(6 * p));
+  const p = lat * rad;
+  const n = a / Math.sqrt(1 - e2 * Math.sin(p) ** 2);
+  const t = Math.tan(p) ** 2;
+  const c = ep * Math.cos(p) ** 2;
+  const d = (lon * rad - lon0) * Math.cos(p);
+  return [
+    600000 +
+      k0 *
+        n *
+        (d +
+          ((1 - t + c) * d ** 3) / 6 +
+          ((5 - 18 * t + t ** 2 + 72 * c - 58 * ep) * d ** 5) / 120),
+    750000 +
+      k0 *
+        (arc(p) -
+          arc(lat0) +
+          n *
+            Math.tan(p) *
+            (d ** 2 / 2 +
+              ((5 - t + 9 * c + 4 * c ** 2) * d ** 4) / 24 +
+              ((61 - 58 * t + t ** 2 + 600 * c - 330 * ep) * d ** 6) / 720)),
+  ];
+}
+
 /** Fractional web-mercator tile coordinates at a zoom. */
 export function tileXY(zoom, lat, lon) {
   const n = 2 ** zoom;

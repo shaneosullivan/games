@@ -143,6 +143,10 @@ export interface MapData {
   /** What was seen of a building, by its place in `buildings`. */
   survey: Record<number, Survey>;
   ground: Grid;
+  /** Each post of the ground that was measured from the air, to a hand's
+   *  breadth, and not worked out from what a satellite saw. Only there while
+   *  the ground is being laid: see src/bake.ts. */
+  sure?: Uint8Array;
   far: Grid;
   names: Array<string>;
   landmarks: Array<Landmark>;
@@ -272,7 +276,7 @@ export function mapWithoutHeights(buffer: ArrayBuffer): Uint8Array {
   const sections: Header["sections"] = {};
   let offset = 0;
   for (const [name, s] of Object.entries(header.sections)) {
-    if (name === "ground" || name === "far") {
+    if (["ground", "far", "sure"].includes(name)) {
       continue;
     }
     sections[name] = {...s, offset};
@@ -349,7 +353,20 @@ export function readMap(
     };
   };
 
+  /** Written as how many are not, then how many are, and so on. */
+  const marks = (): Uint8Array => {
+    const runs = Array.from(view("sure"));
+    const out = new Uint8Array(runs.reduce((n, v) => n + v, 0));
+    let at = 0;
+    runs.forEach((run, k) => {
+      out.fill(k & 1, at, at + run);
+      at += run;
+    });
+    return out;
+  };
+
   const map: MapData = {
+    ...(heights ? {} : {sure: marks()}),
     // Heights travel as centimetres.
     ground: heights?.ground ?? {...header.ground, h: metres("ground", 0.01)},
     far: heights?.far ?? {...header.far, h: metres("far", 0.01)},

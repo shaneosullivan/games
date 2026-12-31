@@ -35,9 +35,11 @@ export function gradeRoads(
   map: MapData,
   hold: (grid: Grid) => void,
   onBank: (post: number) => boolean,
+  uncut: Float32Array,
 ): Grid {
   const g = map.ground;
-  const smooth = smoothed(g);
+  const sure = map.sure ?? new Uint8Array(g.h.length);
+  const smooth = smoothed(g, sure, uncut);
   hold(smooth);
   easeClimbs(map, smooth);
   // Easing a lane that drops to the shore lifts the road at the foot of it.
@@ -49,6 +51,7 @@ export function gradeRoads(
   const nearest = new Float32Array(width * height).fill(Infinity);
   const target = new Float32Array(width * height);
   const level = new Float32Array(width * height);
+  const flat = new Float32Array(width * height);
 
   for (let i = 0; i < roads.count; i++) {
     const kind = roads.meta.kind[i];
@@ -58,12 +61,9 @@ export function gradeRoads(
     }
     // The rock comes down to the edge of the river road.
     const tight = map.names[roads.meta.name[i]] === SHORE.riverRoad.name;
-    const {shoulder, verge} = tight
+    const usual = tight
       ? SHORE.riverRoad
       : {shoulder: ROADS.gradeShoulder, verge: ROADS.gradeVerge};
-    const full = ROADS.widths[kind] / 2 + shoulder;
-    const fade = full + verge;
-    const reach = Math.ceil((fade + ROADS.gradeStep / 2) / cell);
     const start = roads.starts[i];
     for (let k = 0; k + 1 < roads.counts[i]; k++) {
       const ax = roads.coords[(start + k) * 2];
@@ -84,6 +84,17 @@ export function gradeRoads(
         const square = ex * ex + ez * ez || 1;
         const ci = Math.round(((x + px) / 2 - g.x0) / cell);
         const cj = Math.round(((z + pz) / 2 - g.z0) / cell);
+        // Where the ground was measured, the road is in it already, and the
+        // rest of the hill is no business of the road's.
+        const known = sure[cj * width + ci] === 1;
+        const most = known ? ROADS.sure : usual;
+        const reach = Math.ceil(
+          (ROADS.widths[kind] / 2 +
+            most.shoulder +
+            most.verge +
+            ROADS.gradeStep / 2) /
+            cell,
+        );
         for (let dj = -reach; dj <= reach; dj++) {
           const j = cj + dj;
           if (j < 0 || j >= height) {
@@ -104,6 +115,10 @@ export function gradeRoads(
             const dz = wz - ez * t;
             const d = Math.sqrt(dx * dx + dz * dz);
             const n = j * width + ii;
+            // Nor is a measured garden any business of a road below it that
+            // was not.
+            const {shoulder, verge} = sure[n] ? ROADS.sure : most;
+            const full = ROADS.widths[kind] / 2 + shoulder;
             // The nearest road wins a post, but measured from the edge of
             // each one's level ground, so a lane does not lose its own
             // roadway to the main road it runs beside.
@@ -111,6 +126,7 @@ export function gradeRoads(
               nearest[n] = d - full;
               target[n] = py + (y - py) * t;
               level[n] = verge;
+              flat[n] = shoulder;
             }
           }
         }
@@ -140,6 +156,8 @@ export function gradeRoads(
     }
     const t = Math.min(1, Math.max(0, nearest[n] / level[n]));
     const w = 1 - t * t * (3 - 2 * t);
+    // From here on, as if they were all levelled as far out as each other.
+    nearest[n] += flat[n] - ROADS.gradeShoulder;
     g.h[n] += (Math.max(target[n], ROADS.gradeAbove) - g.h[n]) * w;
   }
 
@@ -181,6 +199,9 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
   const best = new Float32Array(g.h.length).fill(Infinity);
   const shelf = new Float32Array(g.h.length);
   const upOnly = new Uint8Array(g.h.length);
+  /** Where the ground was measured round a house, how high its door is. */
+  const sill = new Float32Array(g.h.length);
+  const {sure} = map;
   const {pad, bank} = TERRACE;
   for (let i = 0; i < buildings.count; i++) {
     const seen = map.survey[i];
@@ -226,6 +247,8 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
       y = Math.min(from + climb, Math.max(from - climb, y));
     }
     y = Math.max(seen?.stands ?? y, TERRACE.least);
+    const step =
+      seen?.stands ?? (way ? heightAt(g, way.door[0], way.door[1]) : lo);
     const reach = pad + bank;
     const i0 = Math.max(0, Math.ceil((x0 - reach - g.x0) / g.cell));
     const i1 = Math.min(g.width - 1, Math.floor((x1 + reach - g.x0) / g.cell));
@@ -239,6 +262,7 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
           best[k] = d;
           shelf[k] = y;
           upOnly[k] = view ? 1 : 0;
+          sill[k] = step;
         }
       }
     }
@@ -257,6 +281,16 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
       continue;
     }
     const t = Math.min(1, Math.max(0, (d - pad) / bank));
+    if (sure?.[k]) {
+      // The yard was dug before it was measured, and is as flat as it is. All
+      // it wants is for a steep bank, which is a slope between two posts here,
+      // to be kept from going up over the windows.
+      const most = sill[k] + TERRACE.sill;
+      if (g.h[k] > most) {
+        g.h[k] += (most - g.h[k]) * (1 - t * t * (3 - 2 * t));
+      }
+      continue;
+    }
     g.h[k] += (shelf[k] - g.h[k]) * (1 - t * t * (3 - 2 * t));
   }
 }
@@ -380,6 +414,38 @@ export function settleUnder(
   }
 }
 
+/** Puts the ground under a house back to where it was measured, wherever the
+ *  road behind has brought it up. The front of it would come through the wall
+ *  otherwise, and bury the windows. `uncut` is the land before any road. */
+export function keepUnder(map: MapData, uncut: Float32Array): void {
+  const {ground: g, buildings, sure} = map;
+  if (!sure) {
+    return;
+  }
+  for (let i = 0; i < buildings.count; i++) {
+    const at = buildings.starts[i] * 2;
+    const c = buildings.coords.subarray(at, at + buildings.counts[i] * 2);
+    const xs = c.filter((_, n) => n % 2 === 0);
+    const zs = c.filter((_, n) => n % 2 === 1);
+    const i0 = Math.max(0, Math.ceil((Math.min(...xs) - g.x0) / g.cell));
+    const j0 = Math.max(0, Math.ceil((Math.min(...zs) - g.z0) / g.cell));
+    const i1 = Math.min(g.width - 1, (Math.max(...xs) - g.x0) / g.cell);
+    const j1 = Math.min(g.height - 1, (Math.max(...zs) - g.z0) / g.cell);
+    for (let j = j0; j <= j1; j++) {
+      for (let u = i0; u <= i1; u++) {
+        const k = j * g.width + u;
+        if (
+          sure[k] &&
+          g.h[k] > uncut[k] + TERRACE.sill &&
+          ringDistance(c, g.x0 + u * g.cell, g.z0 + j * g.cell) === 0
+        ) {
+          g.h[k] = uncut[k];
+        }
+      }
+    }
+  }
+}
+
 /** Lets the ground hang between what is up the hill and what is down it: see
  *  HANGS. `road` is every post that a road is laid by, and `smooth` how high
  *  each road is: a house beside one may have lifted the edge of it. */
@@ -389,26 +455,18 @@ export function hangGround(map: MapData, road: Uint8Array, smooth: Grid): void {
     const at = buildings.starts[i] * 2;
     return buildings.coords.subarray(at, at + buildings.counts[i] * 2);
   });
-  for (const {ring, through} of HANGS.places) {
+  for (const ring of HANGS.places) {
     const edge = ring.flat();
     const near = rings.filter(
       c => ringDistance(edge, c[0], c[1]) < 60 && c.length > 4,
     );
-    const over = near.filter(
-      c => through && ringDistance(c, through[0], through[1]) === 0,
-    );
     const loose: Array<number> = [];
-    const under = new Set<number>();
     for (let k = 0; k < g.h.length; k++) {
       const x = g.x0 + (k % g.width) * g.cell;
       const z = g.z0 + Math.floor(k / g.width) * g.cell;
-      if (over.some(c => ringDistance(c, x, z) === 0)) {
-        under.add(k);
-      } else if (
+      if (
         ringDistance(edge, x, z) === 0 &&
-        !near.some(
-          c => !over.includes(c) && ringDistance(c, x, z) < HANGS.clear,
-        )
+        !near.some(c => ringDistance(c, x, z) < HANGS.clear)
       ) {
         if (road[k]) {
           g.h[k] = smooth.h[k];
@@ -417,29 +475,10 @@ export function hangGround(map: MapData, road: Uint8Array, smooth: Grid): void {
         }
       }
     }
-    /** From those round it, but for any that are under the building. */
-    const settle = (k: number): void => {
-      let sum = 0;
-      let n = 0;
-      for (const q of [k - 1, k + 1, k - g.width, k + g.width]) {
-        if (!under.has(q)) {
-          sum += g.h[q];
-          n++;
-        }
-      }
-      if (n > 0) {
-        g.h[k] = sum / n;
-      }
-    };
     for (let pass = 0; pass < HANGS.passes; pass++) {
-      loose.forEach(settle);
-    }
-    // And just inside its walls, or the ground would climb them.
-    for (const k of under) {
-      const x = g.x0 + (k % g.width) * g.cell;
-      const z = g.z0 + Math.floor(k / g.width) * g.cell;
-      if (ringDistance(edge, x, z) === 0) {
-        settle(k);
+      for (const k of loose) {
+        g.h[k] =
+          (g.h[k - 1] + g.h[k + 1] + g.h[k - g.width] + g.h[k + g.width]) / 4;
       }
     }
   }
@@ -629,7 +668,29 @@ function easeClimbs(map: MapData, smooth: Grid): void {
 
 /** The ground with its bumps ironed out, and the sea left out of the sum so
  *  that a road along the quay is not dragged down toward the harbour bed. */
-function smoothed(g: Grid): Grid {
+function smoothed(g: Grid, sure: Uint8Array, uncut: Float32Array): Grid {
+  const wide = evened(g);
+  // Where the roads themselves were measured there is nothing to iron out, and
+  // a bank with a road above and below it is not to be spread over them both.
+  // It is as it was before the shore was cut in it, or a lane over an inlet
+  // goes down into it.
+  const {width} = g;
+  for (let n = 0; n < sure.length; n++) {
+    // Half and half along the edge of it.
+    const share =
+      (sure[n] +
+        (sure[n - 3] ?? 0) +
+        (sure[n + 3] ?? 0) +
+        (sure[n - 3 * width] ?? 0) +
+        (sure[n + 3 * width] ?? 0)) /
+      5;
+    wide.h[n] += (uncut[n] - wide.h[n]) * share;
+  }
+  return wide;
+}
+
+/** Each post the mean of those within so many metres, twice over. */
+function evened(g: Grid): Grid {
   const {width, height} = g;
   const land = (h: number): number => (h >= ROADS.gradeAbove ? 1 : 0);
   let sum: Float32Array = new Float32Array(width * height);

@@ -21,13 +21,15 @@ npm --prefix kinsale run build   # typecheck, then build
 
 Nothing in the town is placed by hand. What is where comes from real data:
 
-| What                                                                                 | From                                                                                            | Asks for                                                                                                                                         |
-| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 3,700 building outlines, every road and path, hedges, walls, woods, piers, the coast | [OpenStreetMap](https://www.openstreetmap.org/copyright), through the Overpass API              | © OpenStreetMap contributors, ODbL                                                                                                               |
-| The shape of the ground                                                              | [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) on AWS open data         | © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved |
-| The far hills on the horizon                                                         | [Terrain tiles](https://registry.opendata.aws/terrain-tiles/) on AWS open data (Mapzen/Tilezen) | credits in the data set's own listing                                                                                                            |
+| What                                                                                 | From                                                                                                                  | Asks for                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3,700 building outlines, every road and path, hedges, walls, woods, piers, the coast | [OpenStreetMap](https://www.openstreetmap.org/copyright), through the Overpass API                                    | © OpenStreetMap contributors, ODbL                                                                                                                                                |
+| The shape of the hills                                                               | [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) on AWS open data                               | © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved                                  |
+| The ground of the town front, Scilly, Ardbrack, some of Summercove, and Belgooly     | [Open topographic LiDAR](https://data.gov.ie/en_GB/dataset/open-topographic-lidar-data), the OPW's 2 m survey of 2006 | "Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence." |
+| The far hills on the horizon                                                         | [Terrain tiles](https://registry.opendata.aws/terrain-tiles/) on AWS open data (Mapzen/Tilezen)                       | credits in the data set's own listing                                                                                                                                             |
 
-The credit to OpenStreetMap is on screen, as its licence asks.
+The credit to OpenStreetMap is on screen, as its licence asks. The two for
+the ground are at the foot of the dialog behind the two hands.
 
 Three scripts turn that into the one file the game loads:
 
@@ -155,6 +157,20 @@ its line, because a sheet of heights cannot stand on end. `SHORE.walled` names
 roads that are walled whatever the elevation data says, `SHORE.natural` the few
 with only a bank below them, and `SHORE.banks` the steep wooded slopes with a
 path along the foot, from Scilly round to Summercove.
+
+## Where the ground was measured
+
+`measured` in `tools/build-map.mjs` puts the LiDAR into the ground, which is a
+post every 5 m, and moves what is round it to meet it over `LIDAR.fade` metres.
+It leaves a mark on every post it is sure of (`map.sure`, only there while the
+town is baked), and the shore and the roads leave those nearly alone.
+
+- **Where the survey has nothing it says 0**, not "no data".
+- **It is of 2006.** What was built since stands on ground as it was then.
+- **A shore road under trees** that was not measured comes out ten metres up,
+  at the tops of them. Those are in `SHORE_ROADS`, with their heights.
+- **A height set by hand** (`floor`, `foot`, `stands`) does not move with the
+  ground. After any change to the ground they all want looking at again.
 
 ## Layout
 
@@ -883,15 +899,9 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
 - **Two shelves too close together** make a cliff, or a row of peaks, as every
   house has level ground banked up round it. Where that shows, the place goes in
   `HANGS`, and the ground hangs from the one to the other.
-- **Finer ground.** The elevation data is about 30 m, with the quays and the
-  streets behind them set by hand (`KNOWN_LEVELS` in `build-map.mjs`). Ireland's open LiDAR
-  (GSI / OPW, 2 m, CC BY 4.0) would give the real streets their real slopes. It
-  can be had now: `gsi.geodata.gov.ie/downloads/lidar/OPW_20.zip`, and `_21`,
-  `_22`, `_23`, `_53`, `_54`, `_81` and `_82`. It has the town, Scilly and
-  Summercove as far as the shore, and the River Stick, and nothing south of the
-  harbour or west of the town. **Take care:** where it has nothing the ground
-  model says 0, not "no data"; the surface model beside it (`_dsm`) tells which.
-  `build-map.mjs` would take it in place of the Copernicus tile.
+- **Finer ground.** Only 1.9 of the map's 40 square kilometres were measured from
+  the air. Compass Hill, both forts, the Dock and Sandycove are from space, at
+  30 m, and see the tops of trees as ground.
 - **The rest of the survey.** About 960 buildings have been looked at; the
   other houses, mostly out of town, are built by rule.
 - **Speed.** It is built for how it looks, with full-resolution textures,

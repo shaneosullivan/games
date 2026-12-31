@@ -17,7 +17,7 @@
     "height": 5.1,
     "wall": "#e58f6c",
     "door": "#f4f2ee",
-    "stands": 22.7,
+    "stands": 22.6,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -40,7 +40,7 @@
     "height": 5.1,
     "wall": "#e39c8b",
     "door": "#f4f2ee",
-    "stands": 22.7,
+    "stands": 22.6,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -63,7 +63,7 @@
     "height": 5.1,
     "wall": "#f0eee8",
     "door": "#7a3b30",
-    "stands": 22.7,
+    "stands": 22.6,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -86,7 +86,7 @@
     "height": 5.1,
     "wall": "#c5dcab",
     "door": "#f4f2ee",
-    "stands": 22.7,
+    "stands": 22.6,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -109,7 +109,7 @@
     "height": 5.1,
     "wall": "#f1efe9",
     "door": "#f4f2ee",
-    "stands": 22.7,
+    "stands": 22.6,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -132,7 +132,7 @@
     "height": 5.1,
     "wall": "#b3aea2",
     "door": "#4a3d33",
-    "stands": 22.7,
+    "stands": 22.6,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -155,7 +155,7 @@
     "height": 5.1,
     "wall": "#70747c",
     "door": "#2f3338",
-    "stands": 24.6,
+    "stands": 23.7,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -178,7 +178,7 @@
     "height": 5.1,
     "wall": "#f3f1ea",
     "door": "#f4f2ee",
-    "stands": 24.6,
+    "stands": 23.7,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -201,7 +201,7 @@
     "height": 5.1,
     "wall": "#9f9283",
     "door": "#f4f2ee",
-    "stands": 24.6,
+    "stands": 23.7,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -224,7 +224,7 @@
     "height": 5.1,
     "wall": "#f3f0e7",
     "door": "#8c9398",
-    "stands": 24.6,
+    "stands": 23.7,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -247,7 +247,7 @@
     "height": 5.1,
     "wall": "#f1ecdd",
     "door": "#8c9398",
-    "stands": 24.6,
+    "stands": 23.7,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -270,7 +270,7 @@
     "height": 5.1,
     "wall": "#f4f4f1",
     "door": "#6e7a74",
-    "stands": 24.6,
+    "stands": 23.7,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -293,7 +293,7 @@
     "height": 5.1,
     "wall": "#f4f4f1",
     "door": "#3f4548",
-    "stands": 24.6,
+    "stands": 23.7,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -316,7 +316,7 @@
     "height": 5.1,
     "wall": "#f4f4f1",
     "door": "#f4f2ee",
-    "stands": 24.6,
+    "stands": 23.7,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -339,7 +339,7 @@
     "height": 5.1,
     "wall": "#f3f2ee",
     "door": "#8f979c",
-    "stands": 26.2,
+    "stands": 23.0,
     "porch": true,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
@@ -363,7 +363,7 @@
     "height": 5.1,
     "wall": "#e0bda6",
     "door": "#f4f2ee",
-    "stands": 26.2,
+    "stands": 23.0,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -386,7 +386,7 @@
     "height": 5.1,
     "wall": "#f0e6dc",
     "door": "#f4f2ee",
-    "stands": 26.2,
+    "stands": 23.0,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -409,7 +409,7 @@
     "height": 5.1,
     "wall": "#f3f2ee",
     "door": "#50575c",
-    "stands": 26.2,
+    "stands": 23.0,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -432,7 +432,7 @@
     "height": 5.1,
     "wall": "#f4f3ef",
     "door": "#7d2a35",
-    "stands": 26.2,
+    "stands": 23.0,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -455,7 +455,7 @@
     "height": 5.1,
     "wall": "#f1eadb",
     "door": "#b05a26",
-    "stands": 26.2,
+    "stands": 23.0,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -478,7 +478,7 @@
     "height": 5.1,
     "wall": "#e7a665",
     "door": "#f4f2ee",
-    "stands": 26.1,
+    "stands": 23.0,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -501,7 +501,7 @@
     "height": 5.1,
     "wall": "#ead9a6",
     "door": "#f4f2ee",
-    "stands": 26.1,
+    "stands": 23.0,
     "porch": true,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
@@ -525,7 +525,7 @@
     "height": 5.1,
     "wall": "#b8bfcb",
     "door": "#f4f2ee",
-    "stands": 26.1,
+    "stands": 23.0,
     "porch": true,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
@@ -549,7 +549,7 @@
     "height": 5.1,
     "wall": "#e4ddca",
     "door": "#f4f2ee",
-    "stands": 26.1,
+    "stands": 23.0,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
     "chimneys": true
@@ -572,7 +572,7 @@
     "height": 5.1,
     "wall": "#1f50a3",
     "door": "#f4f2ee",
-    "stands": 26.1,
+    "stands": 23.0,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "dw",
     "chimneys": false
@@ -595,7 +595,7 @@
     "height": 5.1,
     "wall": "#a59c8d",
     "door": "#4b3a2c",
-    "stands": 26.1,
+    "stands": 23.0,
     "porch": true,
     "notes": "St Eltin's Terrace, one long roof along the road. Street View, October 2025 and September 2021.",
     "below": "wd",
@@ -610,7 +610,7 @@
     "roof": "flat",
     "ground": "blank",
     "chimneys": false,
-    "stands": 24.6,
+    "stands": 23.7,
     "height": 2.7,
     "notes": "A room built on behind. From the air."
   },
@@ -623,7 +623,7 @@
     "roof": "flat",
     "ground": "blank",
     "chimneys": false,
-    "stands": 24.6,
+    "stands": 23.7,
     "height": 2.7,
     "notes": "A room built on behind. From the air."
   },
@@ -646,7 +646,7 @@
     "wall": "#e9e7e0",
     "door": "#f4f2ee",
     "notes": "The rest of Collins Terrace: white, mostly behind the ivy. Street View and from the air.",
-    "stands": 16.95
+    "stands": 20.75
   },
   {
     "id": 705832207,
@@ -667,7 +667,7 @@
     "wall": "#70747c",
     "door": "#5d2a24",
     "notes": "Collins Terrace: grey slates hung on the walls, white windows, black gutters, over the brick steps.",
-    "stands": 16.95
+    "stands": 20.75
   },
   {
     "id": 879771333,

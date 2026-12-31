@@ -643,7 +643,7 @@
     "chimneys": false,
     "view": 160,
     "height": 2.7,
-    "stands": 2.4,
+    "stands": 2.6,
     "notes": "Street View Oct 2025 and photographs from the air: garden house below the lane, all white-barred windows to the sea."
   },
   {
@@ -722,7 +722,7 @@
     "height": 5.3,
     "byHand": true,
     "notes": "Street View Oct 2025 and photographs from the air: No. 1 of the terrace. Built in src/world/scilly.ts.",
-    "stands": 1.6
+    "stands": 2.4
   },
   {
     "id": 706730995,
@@ -738,7 +738,7 @@
     "height": 5.3,
     "byHand": true,
     "notes": "Street View Oct 2025 and photographs from the air: No. 2 of the terrace. Built in src/world/scilly.ts.",
-    "stands": 1.6
+    "stands": 2.4
   },
   {
     "id": 706730994,
@@ -754,7 +754,7 @@
     "height": 5.3,
     "byHand": true,
     "notes": "Street View Oct 2025 and photographs from the air: No. 3 of the terrace. Built in src/world/scilly.ts.",
-    "stands": 1.6
+    "stands": 2.4
   },
   {
     "id": 706730993,
@@ -770,7 +770,7 @@
     "height": 5.3,
     "byHand": true,
     "notes": "Street View Oct 2025 and photographs from the air: No. 4 of the terrace. Built in src/world/scilly.ts.",
-    "stands": 1.6
+    "stands": 2.4
   },
   {
     "id": 706730992,
@@ -786,7 +786,7 @@
     "height": 5.3,
     "byHand": true,
     "notes": "Street View Oct 2025 and photographs from the air: No. 5 of the terrace. Built in src/world/scilly.ts.",
-    "stands": 1.6
+    "stands": 2.4
   },
   {
     "id": 706730997,
@@ -889,7 +889,7 @@
     "height": 7.6,
     "byHand": true,
     "notes": "Street View Oct 2025 and photographs from the air: Oceanbreeze. Built in src/world/scilly.ts.",
-    "stands": 16
+    "stands": 20.6
   },
   {
     "id": 706927191,

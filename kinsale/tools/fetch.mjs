@@ -13,11 +13,22 @@
 //   Copernicus DEM GLO-30, from the AWS open data set — the shape of the
 //     ground. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
 //     2014-2018, provided under COPERNICUS by the European Union and ESA.
+//   Open Topographic LiDAR, from Geological Survey Ireland and flown for the
+//     Office of Public Works in 2006 — the ground of the town itself, every 2 m.
+//     Contains Irish Public Sector Data (Geological Survey Ireland & the Office
+//     of Public Works), CC BY 4.0.
 //   Terrain tiles ("terrarium" encoding) from the AWS open data set — the
 //     far hills on the horizon. Built by Mapzen from public
 //     elevation models; see https://github.com/tilezen/joerd for the credits.
 
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {CORE_BBOX, OUTER_BBOX, tileRange} from "./geo.mjs";
@@ -120,8 +131,30 @@ async function copernicus() {
   console.log("copernicus  1 new tile");
 }
 
+/** The squares of the LiDAR that any of the town is in. */
+async function lidar() {
+  const dir = join(cache, "lidar");
+  mkdirSync(dir, {recursive: true});
+  for (const n of [20, 21, 22, 23, 53, 54, 81, 82]) {
+    const name = `OPW_${n}`;
+    if (existsSync(join(dir, `${name}_dtm.tif`))) {
+      continue;
+    }
+    const zip = join(dir, `${name}.zip`);
+    writeFileSync(
+      zip,
+      await get(`https://gsi.geodata.gov.ie/downloads/lidar/${name}.zip`),
+    );
+    // The bare ground, and not the one with roofs and trees on it.
+    execFileSync("unzip", ["-qo", "-j", zip, `*${name}_dtm.tif`, "-d", dir]);
+    rmSync(zip);
+    console.log(`lidar  ${name}`);
+  }
+}
+
 mkdirSync(cache, {recursive: true});
 await copernicus();
+await lidar();
 await terrain(11, OUTER_BBOX);
 if (process.argv.includes("grow")) {
   await grow();

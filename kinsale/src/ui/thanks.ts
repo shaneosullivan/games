@@ -42,6 +42,14 @@ const FRIENDS: ReadonlyArray<{
   },
 ];
 
+/** Whose measurements the hills and streets are made from, in the words that
+ *  their licences ask for. So they are not put into other words, or another
+ *  language. */
+const SURVEYS = [
+  "Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence.",
+  "Copernicus DEM: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+];
+
 const CSS = `
 .k-hud .k-thanks { position: absolute; display: grid; place-items: center;
   top: max(12px, env(safe-area-inset-top));
@@ -79,6 +87,7 @@ const CSS = `
 .k-friends .named div { flex: 1; min-width: 0; }
 .k-friends p { margin: 6px 0 0; font-size: 16px; line-height: 1.3;
   font-weight: 600; color: #4c6074; }
+.k-friends .survey { margin: 0 6px; font-size: 13px; }
 @media (max-width: 370px) {
   .k-friends .named { font-size: 22px; gap: 14px; padding: 12px 14px; }
   .k-friends .named img { width: 72px; height: 72px; }
@@ -127,6 +136,12 @@ export function buildThanks(host: HTMLElement, hud: HTMLElement): void {
         a.append(words);
       }
       list.append(a);
+    }
+    for (const words of [t("The shape of the ground"), ...SURVEYS]) {
+      const line = document.createElement("p");
+      line.className = "survey";
+      line.textContent = words;
+      list.append(line);
     }
   };
 

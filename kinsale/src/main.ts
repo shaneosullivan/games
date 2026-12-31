@@ -229,9 +229,9 @@ import {buildWater, heightTexture} from "./world/water";
 
 // Kinsale: the town, its harbour and the two forts, built from the map.
 //
-// What is where comes from OpenStreetMap and a public elevation model, boiled
-// down by tools/build-map.mjs into one file. Everything here and in world/
-// turns that into something to look at.
+// What is where comes from OpenStreetMap, and how high it is from surveys made
+// from space and from the air, boiled down by tools/build-map.mjs into one
+// file. Everything here and in world/ turns that into something to look at.
 
 async function start(): Promise<void> {
   const app = document.getElementById("app");

@@ -656,7 +656,7 @@
     "door": "#c8282c",
     "notes": "rear of hall on The Mall: mostly blank salmon-pink wall, string course, one high sash, red boarded fire-exit door with fanlight. Built in src/world/municipalHall.ts.",
     "byHand": true,
-    "stands": 23
+    "stands": 18.4
   },
   {
     "id": 876181745,
@@ -730,7 +730,7 @@
     "ground": "blank",
     "byHand": true,
     "notes": "Bank of Ireland, Street View October 2025: built in src/world/emmetPlace.ts.",
-    "stands": 5.7
+    "stands": 3.4
   },
   {
     "id": 881943707,
@@ -743,7 +743,7 @@
     "ground": "blank",
     "byHand": true,
     "notes": "FatFace: built in src/world/emmetPlace.ts.",
-    "stands": 6.7
+    "stands": 3.1
   },
   {
     "id": 881946150,
@@ -756,7 +756,7 @@
     "ground": "blank",
     "byHand": true,
     "notes": "Moloney's pharmacy and Kinsale Sports: built in src/world/emmetPlace.ts.",
-    "stands": 4.5
+    "stands": 2.8
   },
   {
     "id": 882545011,
@@ -769,7 +769,7 @@
     "ground": "blank",
     "byHand": true,
     "notes": "Kinsale Health and Wellbeing Centre: built in src/world/emmetPlace.ts.",
-    "stands": 4.8
+    "stands": 2.6
   },
   {
     "id": 882047410,
@@ -787,7 +787,7 @@
     "signText": "#d9b45a",
     "chimneys": false,
     "notes": "Navy front on the pier road; grey walls and a grey metal roof over the yard by FatFace. Street View and satellite.",
-    "stands": 4.1
+    "stands": 2.75
   },
   {
     "id": 882545013,
@@ -894,7 +894,7 @@
     "height": 3.9,
     "pitch": 1.15,
     "band": "#b3a08f",
-    "stands": 50.75,
+    "stands": 49.3,
     "notes": "Summercove National School, the old schoolhouse, Street View 2019. Name, crest and side windows are in src/world/summercove.ts.",
     "bare": true
   },
@@ -912,7 +912,7 @@
     "height": 2.8,
     "band": "#b3a08f",
     "door": "#d8d0c0",
-    "stands": 50.75,
+    "stands": 49.3,
     "notes": "The flat-roofed way in to Summercove National School, Street View 2019."
   },
   {

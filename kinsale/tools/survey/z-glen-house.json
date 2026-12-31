@@ -8,7 +8,7 @@
     "roof": "gable",
     "ground": "house",
     "byHand": true,
-    "stands": 16.6,
+    "stands": 10.6,
     "notes": "Street View, Aug 2011 and Oct 2025: the stone and slate house by the steps, built in src/world/glenHouse.ts."
   }
 ]
