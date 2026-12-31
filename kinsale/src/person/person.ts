@@ -10,6 +10,7 @@ import {
   KART,
   PERSON,
   RALLY,
+  ROGER,
   SKID,
 } from "../config";
 import {dress} from "../render/lit";
@@ -704,6 +705,12 @@ export class Person {
         this.group.quaternion.premultiply(sway);
       }
     }
+    if (this.toss) {
+      this.toss.time += dt;
+      if (!mount) {
+        this.tossing(this.toss.time, this.toss.from);
+      }
+    }
     if (this.astride > 0) {
       // Swung up on to it, or down, over the top of its back.
       const on = THREE.MathUtils.smoothstep(this.astride, 0, 1);
@@ -734,6 +741,47 @@ export class Person {
         knee.rotation.z = (n ? 1 : -1) * 0.62 * on;
       });
     }
+  }
+
+  /** Taking something and throwing it: seconds since they began, and where it
+   *  was then. Whoever sets it takes it away again. */
+  toss: {time: number; readonly from: THREE.Vector3} | null = null;
+
+  /** Where the hand is that they throw with. */
+  palm(out: THREE.Vector3): THREE.Vector3 {
+    const elbow = this.elbows[1];
+    elbow.updateWorldMatrix(true, false);
+    return elbow.localToWorld(out.set(0, -0.25, 0));
+  }
+
+  /** One hand out for it, back over their shoulder, and forward. */
+  private tossing(time: number, from: THREE.Vector3): void {
+    const {group, arms, elbows} = this;
+    const {take, back, go, lasts} = ROGER.toss;
+    const ease = THREE.MathUtils.smoothstep;
+    const much = ease(time, 0, take) - ease(time, go + 0.08, lasts);
+    if (much <= 0) {
+      return;
+    }
+    group.updateMatrixWorld(true);
+    const side = Math.sign(arms[1].position.x);
+    const tall = BONES.hip + BONES.chest;
+    target.set(side * 0.3, tall + 0.27, -0.24);
+    group.localToWorld(target);
+    target.lerp(from, 1 - ease(time, take, back));
+    spare.set(side * 0.1, tall + 0.12, 0.42);
+    target.lerp(group.localToWorld(spare), ease(time, back, go + 0.06));
+    was.copy(arms[1].quaternion);
+    const bent = elbows[1].rotation.x;
+    reach(arms[1], elbows[1], target, {
+      upper: BONES.upperArm,
+      lower: 0.24,
+      knee: false,
+      pole: [side * 0.8, -0.6, -0.4],
+    });
+    spareTurn.copy(arms[1].quaternion);
+    arms[1].quaternion.slerpQuaternions(was, spareTurn, much);
+    elbows[1].rotation.x = lerp(bent, elbows[1].rotation.x, much);
   }
 
   /** Where the cat goes, in the world. */

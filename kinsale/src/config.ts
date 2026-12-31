@@ -3144,6 +3144,41 @@ export const DOGS = {
   },
 };
 
+/** Roger, the brown spaniel behind 70 Eltin's Wood: horses/roger.ts. */
+export const ROGER = {
+  name: "Roger",
+  /** Somewhere in his garden, which is one of those in world/backGardens.ts. */
+  home: [-585.7, 510.1] as const,
+  size: 1.2,
+  walks: 1.1,
+  runs: 4.1,
+  stride: 0.5,
+  bounds: 1.05,
+  seenFrom: 70,
+  /** The circle he runs in: how far from the middle at most, and how far short
+   *  of the edge of the grass, metres; and how far round he looks, radians. */
+  round: 1.9,
+  clear: 0.3,
+  ahead: 0.55,
+  /** Whoever is no further than this above the ground is in there with him. */
+  level: 1.3,
+  /** How near he sits to them, and nearer than what he keeps off; and how far
+   *  from a fence, metres. */
+  sits: 0.95,
+  apart: 0.6,
+  fence: 0.28,
+  chicken: {
+    /** How high its middle is, lying down; how near his feet it is to be for
+     *  him to pick it up; and how far from a fence it lands. */
+    lies: 0.055,
+    takes: 0.42,
+    clear: 0.7,
+  },
+  /** Seconds: until it is in their hand, and drawn back, and leaves it, and
+   *  their arm is down again; and that it is in the air for. */
+  toss: {take: 0.34, back: 0.72, go: 0.86, lasts: 1.3, flies: 1.15, high: 1.3},
+};
+
 /** The dogs and the cats getting out of the way of a car: horses/shy.ts. */
 export const SHY = {
   /** Whoever is this near when somebody gets into one is off, metres; and to

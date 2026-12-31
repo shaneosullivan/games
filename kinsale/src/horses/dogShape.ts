@@ -265,6 +265,51 @@ export const CURLY: Breed = {
   ],
 };
 
+/** Roger is the same dog in chocolate, but longer, lower to the ground, and with
+ *  some hair stood straight up on the top of his head. */
+export const CHOCOLATE: Breed & {
+  /** Where he holds things, from what his head turns about. */
+  mouth: Spot;
+} = (() => {
+  const [low, long] = [0.86, 1.27];
+  const to = ([x, y, z]: Spot): Spot => [x, y * low, z * long];
+  const usual = new THREE.Color(GOLD).g;
+  const brown = (hex: number): number => {
+    // What is pale on the other is only a little paler on him.
+    const pale = new THREE.Color(hex).g / usual;
+    const much = 0.9 + 0.16 * (pale - 1);
+    return new THREE.Color(0x4b2a17).multiplyScalar(much).getHex();
+  };
+  const tuft: ReadonlyArray<Lump> = [-1, 0, 1].map(s => ({
+    a: [s * 0.012, 0.7, 0.288],
+    b: [s * 0.034, 0.775 - 0.012 * Math.abs(s), 0.284 - 0.012 * s],
+    r: [0.018, 0.0125],
+    colour: 0xe6d3b0,
+    hair: 0.05,
+    curls: true,
+  }));
+  const pieces = CURLY.pieces.map(piece => ({
+    ...piece,
+    at: to(piece.at),
+    lumps: [...piece.lumps, ...(piece.name === "head" ? tuft : [])].map(l => ({
+      ...l,
+      a: to(l.a),
+      b: l.b && to(l.b),
+      colour: brown(l.colour),
+    })),
+  }));
+  const {nose, eyes} = CURLY;
+  const head = pieces.find(p => p.name === "head")!.at;
+  const [, y, z] = to(nose.at);
+  return {
+    ...CURLY,
+    pieces,
+    nose: {...nose, at: to(nose.at)},
+    eyes: {...eyes, at: to(eyes.at)},
+    mouth: [0, y - 0.04 - head[1], z - 0.012 - head[2]],
+  };
+})();
+
 const STEEL = 0x54565b;
 const TAN = 0xcfa878;
 const PALE = 0xd9c09a;

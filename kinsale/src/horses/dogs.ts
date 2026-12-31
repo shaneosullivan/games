@@ -28,13 +28,23 @@ export interface Yard {
 
 type Mood = "stand" | "sit" | "sniff" | "go";
 
-const turnTo = (from: number, to: number): number =>
+export const turnTo = (from: number, to: number): number =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 const some = ([least, most]: readonly [number, number]): number =>
   least + Math.random() * (most - least);
 
-class Dog {
+/** One dog: how big it is next to a real one, and how it goes. */
+export interface Sort {
+  readonly at: readonly [number, number];
+  readonly size: number;
+  readonly walks: number;
+  readonly runs: number;
+  readonly stride: number;
+  readonly bounds: number;
+}
+
+export class Dog {
   readonly group = new THREE.Group();
   readonly at = new THREE.Vector3();
   /** Told each time it barks. */
@@ -63,7 +73,7 @@ class Dog {
     [];
 
   constructor(
-    private readonly who: (typeof DOGS.all)[number],
+    private readonly who: Sort,
     private readonly breed: Breed,
     private readonly yard: Yard,
     private readonly skin: THREE.Material,
@@ -261,6 +271,67 @@ class Dog {
     const beside = far < near && Math.abs(feet.y - at.y) < near;
     this.tag = beside ? this.over.copy(at) : null;
     this.over.y += high * who.size;
+    this.group.position.copy(at);
+    this.group.rotation.y = this.yaw;
+    this.pose(feet, dt);
+  }
+
+  // What follows is for a dog that is told what to do: see roger.ts.
+
+  get head(): THREE.Object3D {
+    return this.bits.get("head")!;
+  }
+  /** How far into a stride it is, and how fast it is going, up to 1. */
+  get steps(): number {
+    return this.stride;
+  }
+  get pace(): number {
+    return Math.min(1, this.speed / this.who.runs);
+  }
+
+  /** That much nearer to a spot, or slowing down if there is none. */
+  goFor(
+    next: readonly [number, number] | null,
+    top: number,
+    turns: number,
+    dt: number,
+  ): void {
+    const {at} = this;
+    this.time += dt;
+    let want = 0;
+    if (next) {
+      const way = Math.atan2(next[0] - at.x, next[1] - at.z);
+      const turn = turnTo(this.yaw, way);
+      this.yaw += turn * (1 - Math.exp(-turns * dt));
+      want = top * Math.max(0.08, Math.cos(turn));
+    }
+    this.speed += (want - this.speed) * (1 - Math.exp(-(next ? 6 : 12) * dt));
+    at.x += Math.sin(this.yaw) * this.speed * dt;
+    at.z += Math.cos(this.yaw) * this.speed * dt;
+  }
+
+  face(x: number, z: number, dt: number): void {
+    const turn = turnTo(this.yaw, Math.atan2(x, z));
+    this.yaw += turn * (1 - Math.exp(-6 * dt));
+  }
+
+  /** `greets` is that it is with somebody, and looks up at them. */
+  act(mood: "go" | "sit", greets: boolean): void {
+    this.mood = mood;
+    this.met = greets;
+    this.runs = mood === "go";
+  }
+
+  /** Down on the floor there, however high that is, and seen to be. */
+  settle(feet: THREE.Vector3, floor: number, far: number, dt: number): void {
+    const {at, who} = this;
+    // Up on to a deck in a bound, and not at once.
+    at.y =
+      Math.abs(at.y - floor) > 3
+        ? floor
+        : at.y + (floor - at.y) * (1 - Math.exp(-16 * dt));
+    this.tag = far < DOGS.tag.near ? this.over.copy(at) : null;
+    this.over.y += DOGS.tag.high * who.size;
     this.group.position.copy(at);
     this.group.rotation.y = this.yaw;
     this.pose(feet, dt);

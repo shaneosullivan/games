@@ -792,6 +792,17 @@ corner by the sheds. He is Biscuit in another coat (`coloured` in
 `horses/cat.ts`), so there is one model for the two of them, and he can be
 cuddled the same way. The dogs keep off him.
 
+## Roger, behind 70 Eltin's Wood
+
+`horses/roger.ts` is the chocolate brown spaniel who runs round and round one of the
+back gardens. He is Monty's shape made longer and lower, with some hair stood up on
+his head (`CHOCOLATE` in `horses/dogShape.ts`), and `ROGER` in the config is how he
+goes. Whoever comes into the garden is brought his rubber chicken
+(`horses/chicken.ts`), and he sits and waits: **Throw the Chicken** has them take it
+and throw it (`toss` in `person/person.ts`), and he fetches it, as often as they
+like. When they go he drops it and is off round again. Where the fences, the grass
+and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
+
 ## What would make it better
 
 - **Two shelves too close together** make a cliff, or a row of peaks, as every

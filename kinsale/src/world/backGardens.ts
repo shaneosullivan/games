@@ -43,6 +43,22 @@ interface Plot {
 
 type Ring = Array<[number, number]>;
 
+/** What a dog has to know about one, to live in it. */
+export interface Garden {
+  /** How far inside its fences a spot is, metres; less than nothing outside. */
+  inside(x: number, z: number): number;
+  /** The middle of the grass, and how far that goes to every side of it. */
+  readonly lawn: readonly [number, number];
+  readonly room: number;
+  /** What stands in it that nobody could walk through, and how wide. */
+  readonly things: ReadonlyArray<readonly [number, number, number]>;
+}
+
+/** The one that is round some spot, once they are built. */
+export const gardenAt = (x: number, z: number): Garden | null =>
+  known.find(g => g.inside(x, z) > 0) ?? null;
+const known: Array<Garden> = [];
+
 /** What is left of one on the near side of a line: where it is no more than
  *  `c` along `n`. */
 function cut(ring: Ring, n: readonly [number, number], c: number): Ring {
@@ -590,10 +606,19 @@ function furnish(
     edge(p.h0 + 0.15, deep),
   );
   const middle = (p.h0 + p.h1) / 2;
+  const things: Array<[number, number, number]> = [];
+  const lawnAt = (deep + back(middle)) / 2;
+  known.push({
+    inside: (x, z) => depth(p.ring, x, z),
+    lawn: spot(p, middle, lawnAt),
+    room: Math.min(inside(middle, lawnAt), lawnAt - deep - 0.25),
+    things,
+  });
   if (random() < G.tables && deep > 2.2) {
     const iron = new THREE.Color(0x35363a);
     const u = middle + (random() - 0.5) * (wide * 0.3);
     const d = deep * 0.55;
+    things.push([...spot(p, u, d), 0.95]);
     box(u, d, floor + 0.7, [1.3, 0.8, 0.05], iron);
     for (const s of [-1, 1]) {
       box(u + s * 0.5, d, floor, [0.06, 0.6, 0.7], iron);
@@ -694,6 +719,7 @@ function furnish(
       continue;
     }
     const s = at(v, e);
+    things.push([s.x, s.z, 0.2]);
     if (random() < 0.22) {
       spiky(b, s.x, s.y, s.z, 1.1, false, 0x6c7f45, random);
     } else {
@@ -739,6 +765,7 @@ function furnish(
       return;
     }
     const s = at(middle, lawn);
+    things.push([s.x, s.z, 0.05]);
     drum(b, s.x, s.y, s.z, 0.03, 0.03, 1.9, 6, green);
     for (let k = 0; k < 4; k++) {
       const t = (k / 4) * Math.PI * 2 + 0.4;
