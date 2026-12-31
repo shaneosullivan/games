@@ -555,6 +555,9 @@ flies whoever opens it from one place to the next.
 - **A saved tour is never changed.** Changing one saves a new one with a new
   code. There are no accounts, and nobody looks notes over first: whoever has the
   code can read it. Notes are only ever put on the page as text.
+- Each has the moment it was saved in `saved_at`, as ISO 8601 by the server's
+  clock, and one made by changing another has that one's code in `parent_tour`.
+  Tours from before 2027 may have neither.
 - The day and time of a place are on the button with its name, on its scroll
   and in the list. The date can go back to `TOURS.since`, further than the settings' own, for
   things that happened here. It moves the sun, and not the buildings; and the
