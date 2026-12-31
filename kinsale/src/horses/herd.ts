@@ -470,6 +470,7 @@ export class Herd {
     going.swim = ease(going.swim, doing.way === "swim" ? 1 : 0, 5);
     going.ridden = ease(going.ridden ?? 0, 1, 4);
     going.fly = ease(going.fly ?? 0, fly.winging ? 1 : 0, 6);
+    going.folds = ease(going.folds ?? 0, fly.paces ? 1 : 0, 5);
     going.graze = ease(going.graze, 0, 5);
     const turn = turnTo(one.yaw, doing.yaw);
     const {body, leans, over, ease: tilts} = HORSES.corner;

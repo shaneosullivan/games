@@ -2900,6 +2900,16 @@ export const WINGS = {
     wide: 0.021,
     gold: 0xf2cf6b,
   },
+  /** Down steeply it draws them in: from this many metres down for each one
+   *  along, and all the way at that many, so long as it is this fast, metres a
+   *  second. How far open they are then, how far they are held up, radians, and
+   *  how quickly they get there. */
+  dive: {from: 0.16, to: 0.31, fast: 5, open: 0.16, raised: 0.12, ease: 6},
+  /** High up it is a good deal faster than a horse, and would go that much
+   *  wider round a bend. So it slows to a horse's best: by this share of what
+   *  it is over, a power of e, for each radian it turns; and the stick has it
+   *  do so for as long as it is this far over to one side, and all the way. */
+  bends: {slows: 4, from: 0.2, to: 0.75},
   /** Beats a second, on the level and going straight up; and how far up and
    *  down each goes, radians. */
   beats: {slow: 1.15, fast: 2.3, big: 0.62},

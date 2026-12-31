@@ -31,6 +31,8 @@ export interface Going {
   /** Flying, if it has wings; and with somebody up: 0 to 1. */
   fly?: number;
   ridden?: number;
+  /** In a race or over the jumps, with its wings put away: 0 to 1. */
+  folds?: number;
   /** What it is doing to pass the time, with somebody sat on it. */
   fidgets?: Fidgets;
 }

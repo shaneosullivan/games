@@ -294,6 +294,7 @@ export class Wings {
   private raised = 0;
   private beat = Math.random() * 6;
   private hard = 0;
+  private tucked = 0;
   private time = Math.random() * 40;
   /** How far up the beat of them has it, metres. */
   bob = 0;
@@ -319,14 +320,23 @@ export class Wings {
     });
   }
 
-  pose({fly = 0, ridden = 0, climb, speed}: Going, dt: number): void {
+  pose(going: Going, dt: number): void {
+    const {fly = 0, climb, speed, folds = 0} = going;
+    // Shut, for a race, and as if there were nobody to keep them clear of.
+    const ridden = (going.ridden ?? 0) * (1 - folds);
     this.time += dt;
     const ease = (now: number, to: number, rate: number): number =>
       now + (to - now) * (1 - Math.exp(-rate * dt));
-    const {beats, open, stretch} = WINGS;
+    const {beats, open, stretch, dive} = WINGS;
+    // Down steeply they are no use to it but in at its sides.
+    const steep =
+      fly *
+      smoothstep(-climb / Math.max(speed, 1), dive.from, dive.to) *
+      smoothstep(-climb, dive.fast * 0.5, dive.fast);
+    this.tucked = ease(this.tucked, steep, dive.ease);
     // By itself it stretches them now and then.
     const itself = Math.max(0, Math.sin(this.time * stretch.often)) ** 40;
-    const airs = Math.max(fly, itself * 0.8 * (1 - ridden));
+    const airs = Math.max(fly, itself * 0.8 * (1 - ridden) * (1 - folds));
     // Out of the way of whoever is sat there, held up and half open.
     this.open = ease(this.open, Math.max(airs, ridden * open), 5);
     this.raised = ease(this.raised, ridden * (1 - fly) * 0.75 + 0.16 * airs, 5);
@@ -336,21 +346,22 @@ export class Wings {
       smoothstep(-climb, 1.5, 5),
       smoothstep(speed, 16, 26) * rests * (1 - smoothstep(climb, 0.5, 3)),
     );
-    this.hard = ease(this.hard, airs * lerp(1, 0.1, glides), 3.5);
+    this.hard = ease(this.hard, airs * lerp(1, 0.1, glides) * (1 - steep), 3.5);
     const quick = lerp(beats.slow, beats.fast, smoothstep(climb, 0, 9));
     this.beat += quick * Math.PI * 2 * dt;
     const big = beats.big * this.hard;
     // Down hard, and up again a little slower.
     const at = this.beat + 0.35 * Math.sin(this.beat);
     this.bob = -0.09 * fly * this.hard * Math.sin(at - 0.5);
-    const up = this.raised + big * Math.sin(at);
+    const spread = lerp(this.open, dive.open, this.tucked);
+    const up = lerp(this.raised, dive.raised, this.tucked) + big * Math.sin(at);
     for (const {mesh, side} of this.sides) {
-      mesh.rotation.z = side * up * this.open;
+      mesh.rotation.z = side * up * spread;
       // Tipped nose down as they push, and flat as they come up.
-      mesh.rotation.x = 0.22 * big * Math.cos(at) * this.open;
-      mesh.morphTargetInfluences![0] = 1 - this.open;
+      mesh.rotation.x = 0.22 * big * Math.cos(at) * spread;
+      mesh.morphTargetInfluences![0] = 1 - spread;
       mesh.morphTargetInfluences![1] =
-        this.open * (0.1 - 0.85 * big * Math.cos(at - 0.35));
+        spread * (0.1 - 0.85 * big * Math.cos(at - 0.35));
     }
   }
 }

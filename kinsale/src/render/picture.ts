@@ -387,10 +387,21 @@ export class Picture {
         // The clouds were sampled at scattered depths; averaging a few
         // neighbours turns the scatter back into softness.
         vec4 cloud = vec4(0.0);
-        for (int i = 0; i < 16; i++) {
-          cloud += texture2D(cloudMap, at + (vec2(i % 4, i / 4) - 1.5) * cloudPixel);
+        // They are weighed by how far off they are, from the middle of this
+        // very spot: all alike, each dot of the small picture was a square in
+        // the big one, and a wisp was a window in the sky.
+        vec2 dot_ = at / cloudPixel - 0.5;
+        vec2 home = floor(dot_);
+        float whole = 0.0;
+        for (int i = 0; i < 36; i++) {
+          vec2 to = home + vec2(i % 6, i / 6) - 2.0;
+          vec2 off = to - dot_;
+          float k = max(0.0, 1.0 - dot(off, off) / 9.0);
+          k *= k;
+          cloud += texture2D(cloudMap, (to + 0.5) * cloudPixel) * k;
+          whole += k;
         }
-        cloud /= 16.0;
+        cloud /= whole;
         if (raw <= 0.999999) {
           float m = metresAt(at);
           // The shade was worked out at half size: take it from whichever

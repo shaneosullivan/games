@@ -1320,10 +1320,7 @@ export class FlyCamera {
       (1 - Math.exp(-HORSES.surge.ease * dt));
     const free = !this.standing
       ? flies
-        ? Math.min(
-            FLY.maxSpeed,
-            (this.speed() * WINGS.speeds[this.gait]) / FLY.speed,
-          )
+        ? this.onWings()
         : Math.max(this.speed(), SKIM.speed * doing.skim)
       : riding
         ? THREE.MathUtils.lerp(slowest, HORSES.fastest, doing.pace)
@@ -1440,6 +1437,21 @@ export class FlyCamera {
     this.place(dt);
   }
 
+  /** How fast something with wings goes, this high up and steered like this. */
+  private onWings(): number {
+    const {bends, speeds} = WINGS;
+    const free = Math.min(
+      FLY.maxSpeed,
+      (this.speed() * speeds[this.gait]) / FLY.speed,
+    );
+    const bend = THREE.MathUtils.smoothstep(
+      Math.abs(this.stick.x),
+      bends.from,
+      bends.to,
+    );
+    return free - Math.max(0, free - HORSES.fastest) * bend;
+  }
+
   /** Brings a ridden horse round to the way it is steered. Its speed is only
    *  eased towards what it should be, and if its direction were as well it
    *  would go wide of every corner, the wider the faster it went. */
@@ -1457,7 +1469,11 @@ export class FlyCamera {
       -most * dt,
       most * dt,
     );
-    const left = fast * Math.exp(-slows * Math.abs(by));
+    let left = fast * Math.exp(-slows * Math.abs(by));
+    const over = left - HORSES.fastest;
+    if (over > 0) {
+      left -= over * (1 - Math.exp(-WINGS.bends.slows * Math.abs(by)));
+    }
     velocity.x = Math.sin(now + by) * left;
     velocity.z = Math.cos(now + by) * left;
     // What it is steered at goes round with it, or easing towards that would
