@@ -1183,7 +1183,10 @@ async function build(
         !flyer.dressing &&
         karting.stage !== "home"
         ? flyer.cockpit
-        : null,
+        : flyer.floats && !flyer.dressing
+          ? flyer.cockpit
+          : null,
+      flyer.floats !== null,
     );
     // The things to do and the places to go are laid out right over it.
     const free =
@@ -1669,7 +1672,9 @@ async function build(
     );
     camera.near = inside
       ? RALLY.cockpit.near
-      : VIEW.near + above * VIEW.nearPerMetre;
+      : flyer.floats && flyer.cockpit && !flyer.dressing
+        ? BALLOON.eyes.near
+        : VIEW.near + above * VIEW.nearPerMetre;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     sun.update(camera, above);

@@ -2807,6 +2807,8 @@ export class FlyCamera {
     );
     if (this.driven && this.cockpit) {
       this.lookOut(this.driven, dt);
+    } else if (this.floats && this.cockpit && !this.dressing) {
+      this.lookOver();
     }
   }
 
@@ -2815,6 +2817,22 @@ export class FlyCamera {
     const {near, far, full} = BALLOON.camera;
     const up = THREE.MathUtils.smoothstep(this.floats?.above ?? 0, 0, full);
     return THREE.MathUtils.lerp(near, far, up);
+  }
+
+  /** Through their own eyes up in a balloon, leaning out to see down. */
+  private lookOver(): void {
+    const {camera, position} = this;
+    const {fov, out, leans} = BALLOON.eyes;
+    const off = out + leans * Math.max(0, -Math.sin(this.pitch));
+    camera.position.set(
+      position.x - Math.sin(this.yaw) * off,
+      position.y,
+      position.z - Math.cos(this.yaw) * off,
+    );
+    camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
+    camera.fov = fov;
+    // They are not drawn, or it would be the inside of their head.
+    this.tooClose = true;
   }
 
   /** Through the driver's own eyes, wherever a drag has turned their head. */

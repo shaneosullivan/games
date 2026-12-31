@@ -13334,6 +13334,11 @@ export const BALLOON = {
    *  ground and up in the air; how much higher it looks, metres; and how high
    *  up is all the way. */
   camera: {near: 3, far: 5.6, up: 7.5, full: 14},
+  /** Out of their own eyes: how wide, degrees; how near something can be to be
+   *  seen; and how far in front of the middle of the basket their head is,
+   *  and how much further they lean to look straight down, which is over the
+   *  side. Metres. */
+  eyes: {fov: 62, near: 0.1, out: 0.12, leans: 0.62},
 };
 
 export const EXPERIENCES = [
