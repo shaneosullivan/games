@@ -11,6 +11,8 @@ import {
   fetchTour,
   keepTour,
   keptTour,
+  madeTours,
+  rememberTour,
   sendTour,
   spotOf,
   stillAt,
@@ -127,6 +129,16 @@ const CSS = `
 .kt-sheet li strong, .kt-sheet li small { display: block; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
 .kt-sheet li small { font-size: 15px; font-weight: 500; color: #4c6074; }
+.kt-sheet .kt-made { list-style: none; margin: 0 0 16px; padding: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.kt-sheet .kt-made li { padding: 12px 14px 14px; border-radius: 16px;
+  background: #fff; box-shadow: 0 0 0 1px rgba(0,20,40,0.1); }
+.kt-sheet .kt-made .kt-row { margin-top: 10px; }
+.kt-sheet .kt-made .kt-row button { display: block; flex: 1 1 0; width: auto;
+  padding: 0 10px; text-align: center; box-shadow: none; }
+.kt-sheet .kt-made .kt-row button:first-child { background: #1f7ae0;
+  color: #fff; }
+.kt-sheet .kt-made .kt-row .kt-quiet { background: #dfe8f1; }
 .kt-sheet .kt-told { color: #a52a17; font-weight: 700; }
 .kt-sheet .kt-told:empty { display: none; }
 .kt-sheet .kt-link { padding: 14px; border-radius: 14px; background: #fff3cd;
@@ -176,6 +188,18 @@ function button(
   one.type = "button";
   one.addEventListener("click", press);
   return one;
+}
+
+/** A link as it is read out, without the start that nobody types. */
+const bare = (link: string): string => link.replace(/^https?:\/\//, "");
+
+function copyButton(link: string, className: string): HTMLButtonElement {
+  const copy = button(t("Copy the link"), className, () => {
+    void copyText(link).then(done => {
+      copy.textContent = t(done ? "Copied!" : "Could not copy");
+    });
+  });
+  return copy;
 }
 
 /** One that only does it the second time, having asked. */
@@ -248,6 +272,8 @@ export class Tours {
   private now = 0;
   /** On their way there, still. */
   private going = false;
+  /** What to do when the first dialog is put away. */
+  private howShut: () => void = () => {};
   /** The one that is on its way to be saved. It is only sent once, whatever is
    *  tapped or shut and opened again meanwhile, and stays as it was sent. */
   private sending: Tour | null = null;
@@ -287,7 +313,7 @@ export class Tours {
     this.bar.hidden = true;
     host.append(this.bar);
     // In this order, as the later ones come up over the ones before.
-    this.how = buildDialog(host, "kt-sheet");
+    this.how = buildDialog(host, "kt-sheet", () => this.howShut());
     this.list = buildDialog(host, "kt-sheet");
     this.note = buildDialog(host, "kt-sheet");
     this.point = buildDialog(host, "kt-sheet", how => this.save(how));
@@ -331,7 +357,65 @@ export class Tours {
     how.title(t("Create a Tour"));
     how.done.textContent = t("Let's go!");
     how.body.replaceChildren(...HOW.map(line => make("p", t(line))));
+    this.howShut = () => {};
+    if (madeTours().length) {
+      how.body.append(
+        this.row(
+          button(t("Tours you made before"), "kt-quiet", () => this.made()),
+        ),
+      );
+    }
     how.show(true);
+  }
+
+  /** The ones they have saved, to go on again or to send to somebody else. */
+  private made(): void {
+    const {how} = this;
+    how.title(t("Tours you made"));
+    how.done.textContent = t("Done");
+    // Whoever only came for one of these is not making another.
+    this.howShut = () => {
+      if (this.mode === "make" && !this.tour.places.length) {
+        this.leave();
+      }
+    };
+    const list = make("ul", "", "kt-made");
+    for (const {code, name, places} of madeTours()) {
+      const link = tourLink(code);
+      const item = make("li");
+      const start = button(t("Start"), "", () => {
+        for (const one of how.body.querySelectorAll("button")) {
+          one.disabled = true;
+        }
+        start.textContent = t("Loading…");
+        history.replaceState(null, "", `#tour-${code}`);
+        void this.open(code, Promise.resolve());
+      });
+      item.append(
+        make("strong", name),
+        make(
+          "small",
+          `${places === 1 ? t("1 place") : t("{} places", places)} · ${bare(link)}`,
+        ),
+        this.row(start, copyButton(link, "kt-quiet")),
+      );
+      list.append(item);
+    }
+    how.body.replaceChildren(
+      list,
+      this.row(
+        button(
+          t(
+            this.tour.places.length
+              ? "Go on with the one you are making"
+              : "Make a new tour",
+          ),
+          "kt-quiet",
+          () => how.show(false),
+        ),
+      ),
+    );
+    how.body.scrollTop = 0;
   }
 
   private begin(tour: Tour): void {
@@ -611,6 +695,7 @@ export class Tours {
       sendTour(tour)
         .then(code => {
           this.sending = null;
+          rememberTour(code, tour);
           // Unless they have started on another meanwhile.
           if (this.tour === tour) {
             keepTour(null);
@@ -685,21 +770,18 @@ export class Tours {
     const link = tourLink(code);
     list.title(t("Your tour is ready!"));
     list.done.textContent = t("Done");
-    const copy = button(t("Copy the link"), "", () => {
-      void copyText(link).then(done => {
-        copy.textContent = t(done ? "Copied!" : "Could not copy");
-      });
-    });
     list.body.replaceChildren(
       make("p", t("Send this link to anybody, and they can go on your tour:")),
-      make("p", link.replace(/^https?:\/\//, ""), "kt-link"),
+      make("p", bare(link), "kt-link"),
       make(
         "p",
-        t("Keep it somewhere safe, as it is the only way back to your tour."),
+        t(
+          "You can find it again on this device: tap “Create a Tour”, and then “Tours you made before”.",
+        ),
         "kt-small",
       ),
       this.row(
-        copy,
+        copyButton(link, ""),
         button(t("Go on the tour"), "kt-quiet", () => {
           list.show(false);
           this.fliesTo(0);
@@ -732,12 +814,14 @@ export class Tours {
     }
     if (!tour) {
       const {how} = this;
+      this.howShut = () => {};
       how.title(t("Tour"));
       how.done.textContent = t("Done");
       how.body.replaceChildren(make("p", t(words)));
       how.show(true);
       return;
     }
+    this.how.show(false);
     this.take(tour, code);
     this.fliesTo(0);
     this.about();

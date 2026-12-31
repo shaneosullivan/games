@@ -38,6 +38,19 @@ export function inYard(x: number, z: number): boolean {
   });
 }
 
+/** Whether a spot is in one of the stables, or nearer to it than `by`. They
+ *  have rooms that are not on the map. */
+export function byStables(x: number, z: number, by: number): boolean {
+  return STABLES.ranges.some(({left, right, deep}) => {
+    const [dx, dz] = [right[0] - left[0], right[1] - left[1]];
+    const long = Math.hypot(dx, dz);
+    const [px, pz] = [x - left[0], z - left[1]];
+    const along = (px * dx + pz * dz) / long;
+    const back = (px * dz - pz * dx) / long;
+    return along > -by && along < long + by && back > -by && back < deep + by;
+  });
+}
+
 /** One room: the middle of its doorway, the way in from there, how far it is to
  *  the back wall, and how wide it is. */
 export interface Stall {

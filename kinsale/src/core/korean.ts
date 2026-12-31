@@ -37,9 +37,11 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Oreo: "오레오",
   Tyrion: "티리온",
   Storm: "스톰",
+  "Tír na nÓg": "티르 나 노그",
   "Ride Peanutella": "피넛텔라 타기",
   "Ride Tyrion": "티리온 타기",
   "Ride Storm": "스톰 타기",
+  "Ride Tír na nÓg": "티르 나 노그 타기",
   "Ride Naria": "나리아 타기",
   "Ride Custard": "커스터드 타기",
   "Ride Tuff": "터프 타기",
@@ -106,9 +108,17 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Copy the link": "링크 복사하기",
   "Send this link to anybody, and they can go on your tour:":
     "이 링크를 보내면 누구든지 내 투어를 할 수 있어요:",
-  "Keep it somewhere safe, as it is the only way back to your tour.":
-    "링크를 잘 보관하세요. 투어로 돌아오는 길은 이것뿐이에요.",
   "Go on the tour": "투어 하기",
+  "Tours you made before": "전에 만든 투어",
+  "Tours you made": "내가 만든 투어",
+  "Make a new tour": "새 투어 만들기",
+  "Go on with the one you are making": "만들던 투어 계속하기",
+  Start: "시작",
+  "Loading…": "불러오고 있어요…",
+  "1 place": "1곳",
+  "{} places": "{}곳",
+  "You can find it again on this device: tap “Create a Tour”, and then “Tours you made before”.":
+    "이 기기에서 다시 찾을 수 있어요. “투어 만들기”를 누르고 “전에 만든 투어”를 누르세요.",
   "There is no tour with that code. Check the link, and try again.":
     "그런 투어는 없어요. 링크를 확인하고 다시 해 보세요.",
   "The tour could not be fetched. Check that you are on the internet, and try again.":

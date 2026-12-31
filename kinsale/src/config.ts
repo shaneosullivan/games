@@ -2557,6 +2557,9 @@ export const CAPE = {
   on: {horse: -0.03, bike: -0.16, bench: -0.09, room: 0.19},
 };
 
+/** What the flying unicorn is called. */
+export const UNICORN = "Tír na nÓg";
+
 export const HORSES = {
   /** How far down into its back a rider sits, metres. */
   sinks: 0.02,
@@ -2780,7 +2783,7 @@ export const HORSES = {
     },
     {
       name: "Storm",
-      stable: 4,
+      stable: 5,
       coat: {body: 0xa7a5a3, mane: 0xdad7d0, legs: 0x55524f, dapples: true},
       scale: 1.03,
       ground: "arena",
@@ -2803,7 +2806,7 @@ export const HORSES = {
     },
     {
       name: "Tuff",
-      stable: 5,
+      stable: 6,
       coat: {
         body: 0x9a4a20,
         mane: 0xb26a34,
@@ -2817,7 +2820,7 @@ export const HORSES = {
     },
     {
       name: "Oreo",
-      stable: 6,
+      stable: 7,
       coat: {body: 0x3a1d12, mane: 0xe9e4d8, patches: true, blaze: 0.05},
       scale: 0.92,
       ground: "yard",
@@ -2836,7 +2839,7 @@ export const HORSES = {
     {
       // The Shetland, no higher than somebody's waist.
       name: "Tyrion",
-      stable: 7,
+      stable: 8,
       breed: "shetland",
       coat: {body: 0x5f3720, mane: 0x17120f, legs: 0x16110f, mealy: true},
       scale: 1,
@@ -2854,6 +2857,16 @@ export const HORSES = {
       at: [-448, 1905],
       yaw: 0.9,
     },
+    {
+      // White, with a rainbow for a mane and tail, a horn, and wings: WINGS.
+      name: UNICORN,
+      stable: 4,
+      coat: {body: 0xf4f1f3, mane: 0xffffff, legs: 0xf1e4ee, magic: true},
+      scale: 1.04,
+      ground: "yard",
+      at: [-489.5, 1919.5],
+      yaw: 0.5,
+    },
   ] as ReadonlyArray<{
     /** Said on the button to get up on it. It wants a line in korean.ts. */
     name?: string;
@@ -2868,6 +2881,41 @@ export const HORSES = {
     at: readonly [number, number];
     yaw: number;
   }>,
+};
+
+/** The flying unicorn: horses/wings.ts is what it has that a horse has not, and
+ *  core/flyCamera.ts is it flying. */
+export const WINGS = {
+  /** Where they join on to a horse of full size, metres: out to each side, up,
+   *  and forward. */
+  at: [0.1, 1.33, 0.3] as const,
+  white: 0xffffff,
+  shade: 0xb9a9d6,
+  /** Its foot is there on its forehead, and it leans forward so far, radians;
+   *  metres. */
+  horn: {
+    at: [0, 1.8, 1.03] as const,
+    leans: 0.62,
+    long: 0.34,
+    wide: 0.021,
+    gold: 0xf2cf6b,
+  },
+  /** Beats a second, on the level and going straight up; and how far up and
+   *  down each goes, radians. */
+  beats: {slow: 1.15, fast: 2.3, big: 0.62},
+  /** How far open they are with somebody up, stood on the ground. */
+  open: 0.7,
+  stretch: {often: 0.16},
+  /** Metres a second near the ground, for each speed there is to pick. As for
+   *  anybody who flies, it is faster the higher they are. */
+  speeds: {slow: 9, medium: 17, fast: 26},
+  /** How quickly it answers the stick in the air; and how fast it goes up and
+   *  down, next to somebody without one. */
+  response: 3.4,
+  climbs: 0.55,
+  /** Got down from away from home it flies back by itself: how fast, metres a
+   *  second, how high over the ground, and how steeply it comes down to it. */
+  home: {speed: 22, high: 32, steep: 0.55, climbs: 10},
 };
 
 /** How often it looks whether it still fits the screen, milliseconds, and how
@@ -3346,10 +3394,11 @@ export const STABLES = {
   ranges: [
     {
       left: [-473.8, 1921.4],
-      right: [-486.9, 1925],
+      // A room longer than the real one, at this end, for the unicorn.
+      right: [-490.18, 1925.9],
       deep: 6.3,
       eave: 2.8,
-      rooms: 4,
+      rooms: 5,
       tall: 2.4,
       roof: 0x5c655f,
     },
@@ -11172,6 +11221,8 @@ export const STEPPED = {
 };
 
 export const GREEN = {
+  /** The middle of a bush is no nearer than this to the stables, metres. */
+  stableRoom: 2.1,
   /** A stream this near the tide, metres, and going along it, is left out. */
   streamClear: 16,
   /** Copper maples, which are nothing like green: x and z. */

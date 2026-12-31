@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import {HORSES} from "../config";
+import {HORSES, WINGS} from "../config";
 import {Breed, Made, Move, breeds} from "./breeds";
 import {Coat, coated} from "./coat";
 import type {Fidgets} from "./fidgets";
+import {Wings, horn} from "./wings";
 
 // One horse, and how it moves. Each way of going was worked out beforehand, in
 // models/horse_gaits.py, from where its feet have to be. Here they are mixed:
@@ -27,6 +28,9 @@ export interface Going {
   lean: number;
   /** The slope it is stood on, nose up, radians. */
   slope: number;
+  /** Flying, if it has wings; and with somebody up: 0 to 1. */
+  fly?: number;
+  ridden?: number;
   /** What it is doing to pass the time, with somebody sat on it. */
   fidgets?: Fidgets;
 }
@@ -44,6 +48,7 @@ export class Horse {
   /** There is nothing in it until the model has come. */
   readonly mesh = new THREE.Group();
   private body: Body | null = null;
+  private wings: Wings | null = null;
   private stride = Math.random();
   private time = Math.random() * 100;
   /** Set each time a hoof comes down. */
@@ -61,7 +66,12 @@ export class Horse {
     this.size = scale * (breed === "horse" ? 1 : 0.7);
     this.mesh.scale.setScalar(scale);
     void breeds().then(
-      all => this.fill(all[breed], coated(coat, town)),
+      all => {
+        this.fill(all[breed], coated(coat, town));
+        if (coat.magic) {
+          this.enchant(all[breed], town);
+        }
+      },
       // Then there are none to be seen, and the rest is as it was.
       () => {},
     );
@@ -94,6 +104,24 @@ export class Horse {
       turns: new Float32Array(bones.length + 2),
       joint: name => named.get(name)!,
     };
+  }
+
+  /** Gives it a horn and a pair of wings. */
+  private enchant(made: Made, town: boolean): void {
+    const {bones, joint} = this.body!;
+    this.wings = new Wings(made.shape, made.joints[0].at, town);
+    bones[0].add(this.wings.group);
+    const one = horn(town);
+    // From where its head is on the model, down through its neck.
+    one.position.set(...WINGS.horn.at);
+    for (let b: THREE.Object3D | null = joint("head"); b; b = b.parent) {
+      const k = bones.indexOf(b as THREE.Bone);
+      if (k >= 0) {
+        one.position.sub(made.joints[k].at);
+      }
+    }
+    one.rotation.x = WINGS.horn.leans;
+    joint("head").add(one);
   }
 
   /** Where somebody sits on it, and how far it is tipped up, as it now is. */
@@ -133,7 +161,8 @@ export class Horse {
     if (!this.body) {
       return;
     }
-    const {speed, air, swim, graze, look, climb, slope} = going;
+    const {speed, swim, graze, look, climb, slope, fly = 0} = going;
+    const air = Math.max(going.air, fly);
     const {bones, joint, made, turns} = this.body;
     const {moves} = made;
     const {time, scale} = this;
@@ -161,7 +190,12 @@ export class Horse {
     long *= lerp(0.45, 1, steps);
     long = Math.max(long, (speed * quick) / HORSES.strides);
     const was = this.stride;
-    this.stride += (speed / long) * dt * (1 - swim) + swim * 0.85 * dt;
+    // In the air it canters slowly, however fast it is going.
+    this.stride += lerp(
+      (speed / long) * dt * (1 - swim) + swim * 0.85 * dt,
+      0.8 * dt,
+      fly,
+    );
     const {stride} = this;
     if (speed > 0.4 && air < 0.5 && swim < 0.5) {
       if (
@@ -180,8 +214,10 @@ export class Horse {
     }
     this.add(moves.swim, swim * (1 - air), u * moves.swim.frames, true);
     // Up at the start of a jump, level at the top, and then down.
-    const over = clamp(0.5 - climb / 8.5, 0, 1) * (moves.jump.frames - 1);
-    this.add(moves.jump, air, over, false);
+    const over =
+      lerp(clamp(0.5 - climb / 8.5, 0, 1), 0.42, fly) * (moves.jump.frames - 1);
+    this.add(moves.jump, air * (1 - 0.6 * fly), over, false);
+    this.add(moves.canter, 0.6 * fly, u * moves.canter.frames, true);
     this.add(moves.graze, still * graze, 0, false);
     // One hind foot is rested now and then.
     const lazy = Math.sin(time * 0.21) * (1 - graze) * still;
@@ -196,7 +232,10 @@ export class Horse {
     root.position.y = made.joints[0].at.y + turns[n];
     root.position.z = made.joints[0].at.z;
     root.rotation.z = turns[n + 1];
-    root.rotation.x += -slope * land - clamp(climb * 0.085, -0.5, 0.5) * air;
+    const tips = lerp(0.085, 0.028, fly);
+    root.rotation.x += -slope * land - clamp(climb * tips, -0.5, 0.5) * air;
+    this.wings?.pose(going, dt);
+    root.position.y += this.wings?.bob ?? 0;
 
     const breath = Math.sin(time * 1.3) * still;
     // Tearing at the grass, a mouthful at a time.
