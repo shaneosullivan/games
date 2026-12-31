@@ -36,7 +36,9 @@ import {tapAnyway} from "../../../shared/tapAnyway";
 
 const CSS = `
 .kt-tour { position: absolute; left: 50%; transform: translateX(-50%);
-  bottom: max(26px, env(safe-area-inset-bottom)); display: flex; gap: 10px;
+  /* Clear of whose map it is, which has to be seen. */
+  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 20px);
+  display: flex; gap: 10px;
   align-items: center; max-width: 440px;
   font: 700 18px/1.15 system-ui, -apple-system, sans-serif; }
 .kt-tour[hidden] { display: none; }
@@ -92,8 +94,13 @@ const CSS = `
   border: 2px solid #b9c7d5; background: #fff; color: #1d2b3a;
   font: 500 18px/1.4 system-ui, -apple-system, sans-serif; resize: none;
   touch-action: pan-y; user-select: text; -webkit-user-select: text; }
-.kt-sheet input[type="time"] { -webkit-appearance: none; appearance: none;
-  min-height: 53px; }
+/* An iPad has its own ideas of what these are like, and of how big. */
+.kt-sheet select, .kt-sheet input[type="time"] { -webkit-appearance: none;
+  appearance: none; height: 53px; }
+.kt-sheet select { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234c6074' stroke-width='2'/%3E%3C/svg%3E") right 12px center / 12px no-repeat;
+  padding-right: 30px; }
+.kt-sheet .kt-date label { margin: 0; font-size: 15px; font-weight: 500;
+  color: #4c6074; }
 .kt-sheet input:focus, .kt-sheet select:focus, .kt-sheet textarea:focus { outline: none;
   border-color: #1f7ae0; }
 .kt-sheet .kt-wrong { border-color: #d0402b; }
@@ -504,8 +511,11 @@ export class Tours {
     const days = make("div", "", "kt-date");
     days.append(dayBox, monthBox, yearBox);
     const times = make("div", "", "kt-date");
+    // An empty one says nothing at all for itself on an iPad.
+    const timeLabel = make("label", t("Time of day"));
+    timeLabel.append(timeBox);
     times.append(
-      timeBox,
+      timeLabel,
       button(t("Clear"), "kt-quiet", () => {
         for (const box of [dayBox, monthBox, yearBox, timeBox]) {
           box.value = "";
