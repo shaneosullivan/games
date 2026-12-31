@@ -545,6 +545,8 @@ flies whoever opens it from one place to the next.
   `play/scrolls.ts` draws the notes as scrolls in the air.
 - A place is kept as a link to it has it (`core/placeLink.ts`), so whatever a
   link learns to say, a tour can too.
+- The codes of the tours that were saved from a tablet are kept in its browser
+  (`madeTours()`), and are listed from the first dialog.
 - **A saved tour is never changed.** Changing one saves a new one with a new
   code. There are no accounts, and nobody looks notes over first: whoever has the
   code can read it. Notes are only ever put on the page as text.

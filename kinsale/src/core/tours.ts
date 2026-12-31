@@ -60,6 +60,7 @@ export interface Tour {
 
 const API = "/api/kinsale/tours";
 const KEPT = "kinsale.tour";
+const MADE = "kinsale.tours.made";
 const HASH = /^#tour-([a-z0-9]{6})$/i;
 
 /** The code in an address, or null if it is not to a tour. */
@@ -158,6 +159,40 @@ export function keepTour(tour: Tour | null): void {
     }
   } catch {
     // Not allowed to keep anything. It lasts until the page is closed.
+  }
+}
+
+/** One that was made here: its code, and enough to know it by. */
+export interface MadeTour {
+  code: string;
+  name: string;
+  places: number;
+}
+
+/** All that have been saved from this tablet, the newest first. Only their
+ *  codes are kept here, as the tours themselves are where anybody can get them;
+ *  but nothing else says whose they are. */
+export function madeTours(): Array<MadeTour> {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(MADE) ?? "[]");
+    return (Array.isArray(kept) ? (kept as Array<Partial<MadeTour>>) : [])
+      .filter(one => tourIn(`#tour-${one?.code}`) !== null)
+      .map(({code, name, places}) => ({
+        code: String(code),
+        name: String(name ?? ""),
+        places: Number(places) || 0,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function rememberTour(code: string, {name, places}: Tour): void {
+  try {
+    const one: MadeTour = {code, name: name.trim(), places: places.length};
+    localStorage.setItem(MADE, JSON.stringify([one, ...madeTours()]));
+  } catch {
+    // Not allowed to keep anything. They still have the link.
   }
 }
 
