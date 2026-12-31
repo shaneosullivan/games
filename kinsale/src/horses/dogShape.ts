@@ -265,12 +265,15 @@ export const CURLY: Breed = {
   ],
 };
 
+/** Where a dog like that holds things, from what its head turns about. */
+export function mouthOf({pieces, nose}: Breed): Spot {
+  const [, y, z] = pieces.find(p => p.name === "head")!.at;
+  return [0, nose.at[1] - 0.04 - y, nose.at[2] - 0.012 - z];
+}
+
 /** Roger is the same dog in chocolate, but longer, lower to the ground, and with
  *  some hair stood straight up on the top of his head. */
-export const CHOCOLATE: Breed & {
-  /** Where he holds things, from what his head turns about. */
-  mouth: Spot;
-} = (() => {
+export const CHOCOLATE: Breed = (() => {
   const [low, long] = [0.86, 1.27];
   const to = ([x, y, z]: Spot): Spot => [x, y * low, z * long];
   const usual = new THREE.Color(GOLD).g;
@@ -299,14 +302,11 @@ export const CHOCOLATE: Breed & {
     })),
   }));
   const {nose, eyes} = CURLY;
-  const head = pieces.find(p => p.name === "head")!.at;
-  const [, y, z] = to(nose.at);
   return {
     ...CURLY,
     pieces,
     nose: {...nose, at: to(nose.at)},
     eyes: {...eyes, at: to(eyes.at)},
-    mouth: [0, y - 0.04 - head[1], z - 0.012 - head[2]],
   };
 })();
 

@@ -3083,6 +3083,7 @@ export const DOGS = {
       runs: 5.2,
       stride: 0.52,
       bounds: 1.15,
+      sits: 1.1,
     },
     {
       name: "Harry",
@@ -3093,6 +3094,7 @@ export const DOGS = {
       runs: 4.6,
       stride: 0.4,
       bounds: 0.85,
+      sits: 1.35,
     },
   ] as const,
   /** How far over its feet the name of one is, for its size, metres; and how
@@ -3118,10 +3120,9 @@ export const DOGS = {
   /** How long they stay in one place, seconds; and how often it is a chase. */
   rests: [2, 7] as const,
   chases: 0.22,
-  /** Whoever stops this near is run up to, metres, and sat down in front of
-   *  that near; until they are this far off again. */
+  /** Whoever stops this near is run up to, metres, and sat down in front of;
+   *  until they are this far off again. */
   meets: 9,
-  sits: 1.35,
   leaves: 12,
   /** Seconds from one bark to the next, sat there. */
   barks: [5, 14] as const,
@@ -3168,15 +3169,43 @@ export const ROGER = {
   apart: 0.6,
   fence: 0.28,
   chicken: {
-    /** How high its middle is, lying down; how near his feet it is to be for
-     *  him to pick it up; and how far from a fence it lands. */
+    /** How high its middle is, lying down; how far from a fence it lands; and
+     *  how high it is thrown. */
     lies: 0.055,
-    takes: 0.42,
     clear: 0.7,
+    high: 1.3,
   },
-  /** Seconds: until it is in their hand, and drawn back, and leaves it, and
-   *  their arm is down again; and that it is in the air for. */
-  toss: {take: 0.34, back: 0.72, go: 0.86, lasts: 1.3, flies: 1.15, high: 1.3},
+};
+
+/** Monty's stick: horses/stick.ts. */
+export const MONTY = {
+  lies: 0.02,
+  high: 1.9,
+  /** How far it is thrown, metres, if there is the room. */
+  throws: [5, 10] as const,
+  /** He goes after somebody to give it back until they are this far off, and
+   *  this near he has found them. */
+  follows: 30,
+  meets: 3.5,
+  /** Whoever stops this near, and is no higher above him or below, is brought
+   *  it: he sees them from further off than he would without it. */
+  sees: 24,
+  level: 2.5,
+  /** The most of a frame spent on where to throw it, milliseconds. */
+  slice: 2,
+};
+
+/** Taking something out of a dog's mouth and throwing it: horses/fetched.ts.
+ *  Seconds: until it is in their hand, and drawn back, and leaves it, and
+ *  their arm is down again; and that it is in the air for. Then how near its
+ *  feet it is to be for the dog to pick it up, metres. */
+export const TOSS = {
+  take: 0.34,
+  back: 0.72,
+  go: 0.86,
+  lasts: 1.3,
+  flies: 1.15,
+  takes: 0.5,
 };
 
 /** The dogs and the cats getting out of the way of a car: horses/shy.ts. */

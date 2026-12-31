@@ -795,6 +795,12 @@ curly golden one and a Yorkshire terrier, off their owners' photographs. They ar
 not models but round lumps run together, with strips of drawn hair laid on, made
 when somebody first comes near. Where they go is `DOGS.haunts`.
 
+Monty always has his stick with him (`horses/stick.ts`, `MONTY`). When he has come and
+sat down in front of somebody they can **Throw the Stick**, and he brings it back,
+however often. It is only thrown to where there is a way for him to run.
+`horses/fetched.ts` is the stick itself, in his mouth, their hand and the air, and
+Roger's chicken as well.
+
 Jaeger (`JAEGER`) is the black cat with white socks who has a cushion in the sunny
 corner by the sheds. He is Biscuit in another coat (`coloured` in
 `horses/cat.ts`), so there is one model for the two of them, and he can be
