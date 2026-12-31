@@ -149,6 +149,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Hot air balloon": "열기구",
   "Fly it": "타기",
   "Look out": "밖을 보기",
+  "Rider's eyes": "내 눈으로 보기",
   Rainbow: "무지개",
   Ireland: "아일랜드",
   Sunset: "노을",
