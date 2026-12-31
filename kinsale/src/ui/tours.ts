@@ -11,6 +11,7 @@ import {
   fetchTour,
   keepAuthor,
   keepTour,
+  keptAuthor,
   keptTour,
   madeTours,
   newTour,
@@ -279,6 +280,8 @@ export class Tours {
   /** The one that is on its way to be saved. It is only sent once, whatever is
    *  tapped or shut and opened again meanwhile, and stays as it was sent. */
   private sending: Tour | null = null;
+  /** The code of the one that they are on. */
+  private code = "";
   /** The scroll that had to come down to them, and to where: see `rehang`. */
   private brought: {k: number; at: THREE.Vector3} | null = null;
   private readonly bar = make("div", "", "kt-tour ui-interactive");
@@ -831,6 +834,7 @@ export class Tours {
   }
 
   private take(tour: Tour, code: string): void {
+    this.code = code;
     this.mode = "take";
     this.tour = tour;
     this.now = 0;
@@ -840,7 +844,7 @@ export class Tours {
 
   /** What the tour is, and all that is in it. */
   private about(from?: HTMLElement): void {
-    const {tour, list} = this;
+    const {tour, list, code: parent} = this;
     const {length} = tour.places;
     list.title(tour.name);
     list.done.textContent = t(from ? "Done" : "Let's go!");
@@ -861,8 +865,13 @@ export class Tours {
     const edit = (): void => {
       list.show(false);
       this.leave();
-      // A copy, so that this one stays as it is until that has been saved.
-      this.begin(structuredClone(tour));
+      // A copy, so that this one stays as it is until that has been saved. It
+      // is from whoever is changing it now, if they have ever said who.
+      this.begin({
+        ...structuredClone(tour),
+        author: keptAuthor() || tour.author,
+        parent_tour: parent,
+      });
       this.finish();
     };
     const making = keptTour()?.places.length;

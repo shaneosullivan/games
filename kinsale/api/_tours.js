@@ -34,6 +34,7 @@ const SPOT = new RegExp(`^${NUMBER}(?:,${NUMBER}){5},(?:walk|fly)$`);
 const NEAR = 0.3;
 const TOWN = [51.7058, -8.5225];
 
+const isCode = said => typeof said === "string" && CODE.test(said);
 const fileOf = code => `${FOLDER}/${code}.json`;
 
 /** The words, tidied, or null if they are not any or there are too many. */
@@ -80,18 +81,22 @@ function placeOf(one) {
 export function tourOf(sent) {
   const name = words(sent?.name, MOST.name);
   const author = words(sent?.author ?? "", MOST.author);
-  const {places} = sent ?? {};
+  // Only there if it was made by changing another one.
+  const {places, parent_tour} = sent ?? {};
   if (
     !name ||
     author === null ||
     !Array.isArray(places) ||
     places.length === 0 ||
-    places.length > MOST.places
+    places.length > MOST.places ||
+    (parent_tour !== undefined && !isCode(parent_tour))
   ) {
     return null;
   }
   const all = places.map(placeOf);
-  return all.includes(null) ? null : {v: 1, name, author, places: all};
+  return all.includes(null)
+    ? null
+    : {v: 1, name, author, parent_tour, places: all};
 }
 
 /** Counts so many more bytes. False if there is no room for them. It is one
@@ -117,7 +122,8 @@ async function count(bytes) {
 
 /** Puts one away, and answers with its code; or null if there is no room. */
 export async function keep(tour) {
-  const body = JSON.stringify(tour);
+  // By this clock, as a tablet's can be wrong: 2026-12-31T09:30:00.000Z.
+  const body = JSON.stringify({...tour, saved_at: new Date().toISOString()});
   if (!(await count(Buffer.byteLength(body)))) {
     return null;
   }
@@ -136,7 +142,7 @@ export async function keep(tour) {
 
 /** The answer from R2 with one in it, or null. */
 export async function find(code) {
-  return CODE.test(code) ? get(fileOf(code)) : null;
+  return isCode(code) ? get(fileOf(code)) : null;
 }
 
 export const say = (status, answer) =>
