@@ -661,6 +661,8 @@ export class FlyCamera {
    *  is a dive: see WINGS.dive. */
   private stoops = 0;
   private stooping = false;
+  /** Seconds since it dived into the water. */
+  private ducked = Infinity;
   get winging(): boolean {
     return this.flies && !this.standing;
   }
@@ -1294,10 +1296,11 @@ export class FlyCamera {
       (this.diving ||
         this.position.y - FLY.eyeHeight - this.floor() > DIVE.from);
     const over = this.position.y - FLY.eyeHeight - this.floor();
+    const sea = this.position.y - over <= PERSON.floats + 0.12 + FLY.eyeHeight;
     this.stoops = flies && !this.standing && lift < 0 ? this.stoops + dt : 0;
     this.stooping =
       this.stoops > WINGS.dive.held &&
-      over > WINGS.dive.from * (this.stooping ? 0.5 : 1);
+      over > (this.stooping ? (sea ? 0 : 0.5) : 1) * WINGS.dive.from;
     // Down on one knee, they stay there until it is over.
     const stuck =
       this.hold ||
@@ -1396,8 +1399,9 @@ export class FlyCamera {
     );
     if (flies && !this.standing && lift < 0) {
       // It has to be slowing down in time, and not only meaning to.
-      const {gentle, eases} = WINGS.dive;
-      const most = gentle + eases * Math.max(0, over);
+      const {gentle, eases, water} = WINGS.dive;
+      const least = sea && this.stooping ? water.fast : gentle;
+      const most = least + eases * Math.max(0, over);
       this.velocity.y = Math.max(this.velocity.y, -most);
     }
     this.brake();
@@ -2242,6 +2246,13 @@ export class FlyCamera {
       ((!heads && (this.wet < DIVE.under * 0.6 || (water && falls)) ? 1 : 0) -
         doing.tuck) *
       (1 - Math.exp(-14 * dt));
+    this.ducked += dt;
+    const {under, deep} = WINGS.dive.water;
+    if (this.riding && this.ducked < under) {
+      // Down at once, and up again slowly.
+      const t = Math.sqrt(this.ducked / under);
+      doing.feet.y -= deep * Math.sin(Math.PI * t);
+    }
     if (this.wet < CANNON.hollow.lasts) {
       // At the bottom of the hollow they made, and then up on the spout; or
       // less so, if they have swum away from it.
@@ -2249,6 +2260,7 @@ export class FlyCamera {
       const dz = position.z - this.struck.z;
       doing.feet.y +=
         hollowAt(this.wet, this.struck.power) *
+        (this.riding ? WINGS.dive.water.follows : 1) *
         Math.exp(-(dx * dx + dz * dz) / 2);
     }
     if (this.dressing) {
@@ -2473,6 +2485,18 @@ export class FlyCamera {
   private touchDown(floor: number): void {
     const fast = -this.velocity.y;
     this.sinking = 0;
+    if (this.flies) {
+      if (floor - FLY.eyeHeight > PERSON.floats + 0.12) {
+        return;
+      }
+      if (this.stooping && fast > CANNON.least) {
+        this.ducked = 0;
+        this.plunge(fast);
+      } else {
+        this.splash(SWIM.splash.back);
+      }
+      return;
+    }
     if (!this.diving || fast < DIVE.gentle) {
       this.diving = false;
       return;

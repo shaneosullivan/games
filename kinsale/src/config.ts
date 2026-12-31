@@ -2965,6 +2965,11 @@ export const WINGS = {
      *  more for each metre over it. */
     gentle: 5,
     eases: 1.5,
+    /** Over water it does not, and goes in at this at least if it has got up
+     *  to it. Then it is under for so many seconds, that much further down than
+     *  it swims, metres; and goes down with the hollow it makes by this share,
+     *  or there would be nothing of it to see. */
+    water: {fast: 34, under: 1.5, deep: 0.6, follows: 0.3},
     /** Seconds to fold them, more or less; how far open they are left; and how
      *  far its nose goes down, radians. */
     folds: 0.22,
