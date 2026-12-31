@@ -885,6 +885,7 @@ async function build(
       },
     },
     (x, z) => Math.max(0, landAt(x, z)),
+    (x, y, z) => sees(x, y, z),
   );
   scene.add(balloons.group);
   balloons.onBump = (hard, at) => {

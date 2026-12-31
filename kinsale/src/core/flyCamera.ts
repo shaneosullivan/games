@@ -281,6 +281,7 @@ export class FlyCamera {
    *  to see all of it, from 0 to 1. */
   floats: Balloon | null = null;
   private wide = 0;
+  private higher = 0;
   /** Looking out of it, from the driver's seat, and not at it. */
   cockpit = false;
   /** What was last driven, for where the camera goes: it is eased back from
@@ -2734,7 +2735,7 @@ export class FlyCamera {
         this.sunk +
         (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size +
         H.up * this.high +
-        BALLOON.camera.up *
+        this.lookedUp(dt) *
           this.wide *
           (1 - k) *
           Math.min(1, this.zooming) *
@@ -2810,6 +2811,22 @@ export class FlyCamera {
     } else if (this.floats && this.cockpit && !this.dressing) {
       this.lookOver();
     }
+  }
+
+  /** And how much higher it looks than at them, to have all of it in. */
+  private lookedUp(dt: number): number {
+    const {up, flat, full} = BALLOON.camera;
+    if (this.floats) {
+      const {above, crumpled} = this.floats;
+      const {lerp, smoothstep} = THREE.MathUtils;
+      const to = lerp(
+        lerp(...(up as [number, number]), smoothstep(above, 0, full)),
+        flat,
+        crumpled,
+      );
+      this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
+    }
+    return this.higher;
   }
 
   /** How far out the camera goes to see a balloon: further once it is up. */

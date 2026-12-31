@@ -26,7 +26,13 @@ export class Balloons {
   private readonly apart = new THREE.Vector3();
   private readonly push = new THREE.Vector3();
 
-  constructor(sky: Sky, land: Sky["top"]) {
+  constructor(
+    sky: Sky,
+    land: Sky["top"],
+    /** Whether something on the ground there can be seen, with nothing in the
+     *  way of it. */
+    private readonly sees: (x: number, y: number, z: number) => boolean,
+  ) {
     this.all = BALLOON.all.map(spec => new Balloon(spec, sky, land));
     this.group.add(...this.all.map(one => one.group));
   }
@@ -70,11 +76,7 @@ export class Balloons {
         this.near = one;
       }
       if (one.astray) {
-        this.ball.center.copy(one.at).y += 9;
-        this.ball.radius = 10;
-        const inSight =
-          off < BALLOON.back.near ||
-          (far < BALLOON.back.far && this.view.intersectsSphere(this.ball));
+        const inSight = off < BALLOON.back.near || this.shows(one, far);
         one.unseen = inSight ? 0 : one.unseen + dt;
         if (one.unseen > BALLOON.back.after) {
           one.goHome();
@@ -96,6 +98,10 @@ export class Balloons {
     const {way, apart, push} = this;
     const reach = balls[0][1] * 2;
     if (Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z) > reach) {
+      return;
+    }
+    if (Math.max(a.crumpled, b.crumpled) > BALLOON.crumple.lifts) {
+      // There is only cloth on the ground, where a balloon was.
       return;
     }
     let deep = 0;
@@ -130,5 +136,20 @@ export class Balloons {
     if (meeting > 0.8) {
       this.onBump(meeting, a.at);
     }
+  }
+
+  /** Up in the air there is little that could hide one. */
+  private shows(one: Balloon, far: number): boolean {
+    if (one.crumpled < 1) {
+      this.ball.center.copy(one.at).y += 9;
+      this.ball.radius = 10;
+      return far < BALLOON.back.far && this.view.intersectsSphere(this.ball);
+    }
+    for (const {x, y, z} of one.parts()) {
+      if (this.sees(x, y, z)) {
+        return true;
+      }
+    }
+    return false;
   }
 }
