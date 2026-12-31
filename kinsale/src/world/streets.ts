@@ -49,6 +49,13 @@ interface Piece {
   /** Half its width, at each end. */
   ha: number;
   hb: number;
+  /** How far the middle between its kerbs is off that line, at each end, to
+   *  the side where the cross is more than nothing; and how much further than
+   *  usual the nearer of the kerbs is from the line. */
+  ca: number;
+  cb: number;
+  wa: number;
+  wb: number;
   /** Width of its pavements where it begins and ends, on each side of it: the
    *  one where that cross is less than nothing, and the other. None is 0. */
   pa: readonly [number, number];
@@ -61,11 +68,13 @@ interface Piece {
   side: number;
   /** 1 where its footpath is of brick. */
   brick: number;
-  /** Yellow lines along its kerbs. */
-  lines: number;
+  /** Yellow lines along its kerbs, on each side as for `pa`. */
+  lines: readonly [number, number];
   /** A lane coming into a car park, which it is to be level with. */
   flush: boolean;
-  /** Nothing further from its middle than this, squared, is near it. */
+  /** Nothing further than this from its edge is near it; nor further from its
+   *  middle than this, squared. */
+  reach: number;
   far: number;
 }
 
@@ -84,6 +93,9 @@ export interface Spot {
   /** Metres from where a brick road meets one that is not: less than 0 is on
    *  the brick. */
   join: number;
+  /** How much further than usual it is from the line between the lanes to the
+   *  nearer kerb. */
+  wide: number;
 }
 
 export interface Streets {
@@ -147,6 +159,7 @@ const nowhere = (): Spot => ({
   lines: 0,
   brown: 0,
   join: 0,
+  wide: 0,
 });
 
 export async function buildStreets(
@@ -173,6 +186,11 @@ export async function buildStreets(
     // The road's own points, with extra ones wherever two are far apart.
     const line: Array<{x: number; z: number; y: number; pave: number}> = [];
     const start = roads.starts[i];
+    const called = roads.meta.name[i];
+    const name = called === NO_NAME ? "" : map.names[called];
+    const known = STREETS.kerbs.filter(s => s.road === name);
+    // Its kerbs go in and out again within a few metres.
+    const step = known.length > 0 ? STREETS.kerbStep : STREETS.step;
     const add = (x: number, z: number): void => {
       line.push({
         x,
@@ -189,7 +207,7 @@ export async function buildStreets(
         const pz = roads.coords[(start + k - 1) * 2 + 1];
         const pieces = Math.max(
           1,
-          Math.ceil(Math.hypot(x - px, z - pz) / STREETS.step),
+          Math.ceil(Math.hypot(x - px, z - pz) / step),
         );
         for (let s = 1; s < pieces; s++) {
           add(px + ((x - px) * s) / pieces, pz + ((z - pz) * s) / pieces);
@@ -208,8 +226,6 @@ export async function buildStreets(
           3;
       });
     }
-    const called = roads.meta.name[i];
-    const name = called === NO_NAME ? "" : map.names[called];
     const lane = STREETS.lanes.includes(name);
     const [first] = line;
     const bricked =
@@ -274,6 +290,20 @@ export async function buildStreets(
     // Worked out in big squares, a lane narrower than one goes between their
     // corners and is only there in pieces, like stepping stones.
     half = half.map(h => Math.max(h, cell * STREETS.leastOfCell));
+    /** Where the kerb on each side has been measured: see STREETS.kerbs. */
+    const measured = [-1, 1].map(side =>
+      line.map(p => {
+        for (const s of known) {
+          const at = s.side === side ? kerbOn(s.line, p.x, p.z) : null;
+          if (at) {
+            return {...at, yellow: s.yellow};
+          }
+        }
+        return null;
+      }),
+    );
+    /** How far out each kerb is. */
+    const outs = measured.map(side => side.map((m, k) => m?.out ?? half[k]));
     const only = STREETS.footpaths.filter(f => f.road === name);
     const footpath = (x: number, z: number) =>
       only.find(
@@ -294,10 +324,14 @@ export async function buildStreets(
       const ux = (b.x - a.x) / long;
       const uz = (b.z - a.z) / long;
       const {paveToWall, paveToHouse, reach} = STREETS;
-      const most = Math.min(
-        reach - 1.5,
-        width + (townness(p.x, p.z) > 0.35 ? paveToWall : paveToHouse),
-      );
+      const hand = side < 0 ? 0 : 1;
+      const kerb = outs[hand][k];
+      const most = measured[hand][k]
+        ? STREETS.kerbPath
+        : Math.min(
+            reach - 1.5,
+            width + (townness(p.x, p.z) > 0.35 ? paveToWall : paveToHouse),
+          );
       let to = 0;
       for (let s = -4; s <= 4; s++) {
         const by = (s / 4) * STREETS.step;
@@ -307,8 +341,8 @@ export async function buildStreets(
             p.z + uz * by,
             -uz * side,
             ux * side,
-            half[k] + most,
-          ) - half[k];
+            kerb + most,
+          ) - kerb;
         if (hit < most) {
           to = Math.max(to, hit);
         }
@@ -321,6 +355,10 @@ export async function buildStreets(
       line.map((p, k) => {
         if (lane || rural(p.x, p.z)) {
           return 0;
+        }
+        const known = measured[side < 0 ? 0 : 1][k];
+        if (known) {
+          return known.path || Math.max(width, toWall(k, side) + 0.3);
         }
         const path = footpath(p.x, p.z);
         if (path) {
@@ -358,8 +396,33 @@ export async function buildStreets(
       const mid = townness((a.x + b.x) / 2, (a.z + b.z) / 2);
       const path =
         footpath(a.x, a.z) && footpath((a.x + b.x) / 2, (a.z + b.z) / 2);
+      const edged =
+        path?.yellow ||
+        (yellow &&
+          !bricked &&
+          (lane
+            ? STREETS.laneLines.some(
+                ([x, z, r]) =>
+                  Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < r,
+              )
+            : mid > 0.6));
+      // None where anybody can park.
+      const lines = measured.map(side =>
+        edged && side[k]?.yellow !== false && side[k + 1]?.yellow !== false
+          ? 1
+          : 0,
+      );
+      const [lefts, rights] = outs;
+      const [ha, hb] = [k, k + 1].map(n => (lefts[n] + rights[n]) / 2);
+      const reach = Math.max(
+        STREETS.reach,
+        known.length > 0
+          ? Math.max(...paving.flatMap(side => [side[k], side[k + 1]])) + 1.5
+          : 0,
+      );
       const piece: Piece = {
-        brick: path?.brick || inwards ? 1 : 0,
+        brick:
+          path?.brick || inwards || known.some(s => s.brick !== false) ? 1 : 0,
         side: path
           ? -Math.sign(
               (b.x - a.x) * (path.away[1] - a.z) -
@@ -372,30 +435,25 @@ export async function buildStreets(
         bz: b.z,
         ya: a.y,
         yb: b.y,
-        ha: half[k],
-        hb: half[k + 1],
+        ha,
+        hb,
+        ca: (rights[k] - lefts[k]) / 2,
+        cb: (rights[k + 1] - lefts[k + 1]) / 2,
+        wa: Math.max(0, Math.min(lefts[k], rights[k]) - full),
+        wb: Math.max(0, Math.min(lefts[k + 1], rights[k + 1]) - full),
         pa: [paving[0][k], paving[1][k]],
         pb: [paving[0][k + 1], paving[1][k + 1]],
         // Both at once is brick: see the shader.
         paved: kind === 3 || bricked ? 1 : 0,
         track: kind === 5 || bricked ? 1 : 0,
-        // Yellow lines belong to the old streets, not to housing estates.
-        lines:
-          path?.yellow ||
-          (yellow &&
-            !bricked &&
-            (lane
-              ? STREETS.laneLines.some(
-                  ([x, z, r]) =>
-                    Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < r,
-                )
-              : mid > 0.6))
-            ? 1
-            : 0,
+        lines: [lines[0], lines[1]],
         flush: Math.min(...parks) < 1,
-        far: (Math.max(half[k], half[k + 1]) + STREETS.reach) ** 2 + 1e-6,
+        reach,
+        far: (Math.max(ha, hb) + reach) ** 2 + 1e-6,
       };
-      const r = Math.max(full, half[k], half[k + 1]) + STREETS.reach;
+      const r =
+        Math.max(full, lefts[k], lefts[k + 1], rights[k], rights[k + 1]) +
+        reach;
       const i0 = Math.floor((Math.min(a.x, b.x) - r) / HASH);
       const i1 = Math.floor((Math.max(a.x, b.x) + r) / HASH);
       const j0 = Math.floor((Math.min(a.z, b.z) - r) / HASH);
@@ -403,7 +461,7 @@ export async function buildStreets(
       for (let u = i0; u <= i1; u++) {
         for (let v = j0; v <= j1; v++) {
           const at = key(u, v);
-          if (piece.lines) {
+          if (edged) {
             lined.add(at);
           }
           const bin = bins.get(at);
@@ -440,6 +498,7 @@ export async function buildStreets(
     let plain = 0;
     let other = Infinity;
     let flush = false;
+    let wide = 0;
     for (const p of bin) {
       const dx = p.bx - p.ax;
       const dz = p.bz - p.az;
@@ -453,19 +512,27 @@ export async function buildStreets(
       );
       const half = p.ha + (p.hb - p.ha) * t;
       // Asked millions of times: Math.hypot and ** are many times slower.
-      const ex = p.ax + dx * t - x;
-      const ez = p.az + dz * t - z;
+      let ex = p.ax + dx * t - x;
+      let ez = p.az + dz * t - z;
+      if (p.ca !== 0 || p.cb !== 0) {
+        // Measured from halfway between the kerbs, which is off to one side.
+        const c =
+          (p.ca + (p.cb - p.ca) * t) / Math.sqrt(dx * dx + dz * dz || 1);
+        ex -= dz * c;
+        ez += dx * c;
+      }
       const square = ex * ex + ez * ez;
       if (square > p.far) {
         continue;
       }
       const away = Math.sqrt(square) - half;
-      if (away > STREETS.reach) {
+      if (away > p.reach) {
         continue;
       }
       if (away < d) {
         d = away;
         flush = p.flush;
+        wide = p.wa + (p.wb - p.wa) * t;
       }
       // Where roads meet, each has its say in how high the surface is, and
       // the nearest has by far the most: so one runs into another without
@@ -491,9 +558,9 @@ export async function buildStreets(
         paved += w * p.paved;
         track += w * p.track;
       }
-      lines += bare ? 0 : w * p.lines;
+      lines += bare ? 0 : w * p.lines[hand];
     }
-    if (d > STREETS.reach) {
+    if (d === Infinity) {
       return false;
     }
     // Anything with a pavement keeps it round the corner. It is measured
@@ -517,6 +584,7 @@ export async function buildStreets(
       Math.min(laid, STREETS.reach + 1) - Math.min(other, STREETS.reach + 1);
     out.lines = lines / sum;
     out.brown = paths > 0 ? brown / paths : 0;
+    out.wide = wide;
     return true;
   };
   const at = (x: number, z: number): Spot | null => {
@@ -1155,6 +1223,35 @@ function straight(a: Post, c: Post, between: ReadonlyArray<Post>): boolean {
       Math.abs(a.high + (c.high - a.high) * t - p.high) < STREETS.kerbSlack
     );
   });
+}
+
+/** How far out a measured kerb is beside a spot on the line of its road, and
+ *  how wide its path, if that was measured too: or null, if the spot is before
+ *  the start of it or past the end. */
+export function kerbOn(
+  line: (typeof STREETS.kerbs)[number]["line"],
+  x: number,
+  z: number,
+): {out: number; path: number} | null {
+  let best = 4;
+  let found: {out: number; path: number} | null = null;
+  for (let k = 0; k + 1 < line.length; k++) {
+    const [ax, az, a, from = 0] = line[k];
+    const [bx, bz, b, to = 0] = line[k + 1];
+    const [dx, dz] = [bx - ax, bz - az];
+    const t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz);
+    // The line of the map may be a hand off the one that was measured.
+    if ((k === 0 && t < -0.02) || (k + 2 === line.length && t > 1.02)) {
+      continue;
+    }
+    const s = THREE.MathUtils.clamp(t, 0, 1);
+    const d = Math.hypot(ax + dx * s - x, az + dz * s - z);
+    if (d < best) {
+      best = d;
+      found = {out: a + (b - a) * s, path: from + (to - from) * s};
+    }
+  }
+  return found;
 }
 
 /** Metres from a spot to the nearest wall of any building, or `Infinity` if

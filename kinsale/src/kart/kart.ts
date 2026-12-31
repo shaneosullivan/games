@@ -4,7 +4,7 @@ import deltaUrl from "../assets/delta.glb";
 import fulviaUrl from "../assets/fulvia.glb";
 import kartUrl from "../assets/kart.glb";
 import stratosUrl from "../assets/stratos.glb";
-import {BIKES, KART, RALLY} from "../config";
+import {BIKES, KART, KARTS, RALLY} from "../config";
 import type {Driven, FlyCamera} from "../core/flyCamera";
 import {shadowPicture} from "../horses/herd";
 import type {Mount} from "../horses/herd";
@@ -20,7 +20,7 @@ import {bikeShape} from "./bikeShape";
 import {KartBody} from "./physics";
 import type {Machine} from "./physics";
 
-// The go-kart in the car park across from Perryville. Walk up to it and there
+// The go-karts in the car park across from Perryville. Walk up to one and there
 // is a button to get in; then the stick is the steering wheel and the pedals.
 // It is left wherever it is got out of, until they cannot see it, and then it
 // is back where it was parked. How it goes is in physics.ts: this is
@@ -34,6 +34,27 @@ import type {Machine} from "./physics";
 export type Car = (typeof RALLY.cars)[number];
 /** Or one of the bicycles. */
 export type Bike = (typeof BIKES.all)[number];
+/** Or which of the go-karts it is. */
+export type Livery = (typeof KARTS)[number];
+
+/** The go-kart as it was made, which they are all copies of. */
+let made: Promise<THREE.Object3D> | null = null;
+function oneKart(): Promise<THREE.Object3D> {
+  made ??= new GLTFLoader().loadAsync(kartUrl).then(({scene}) => scene);
+  return made.then(scene => {
+    const copy = scene.clone(true);
+    // The shapes can be shared, but not what they are painted with.
+    const own = new Map<THREE.Material, THREE.Material>();
+    copy.traverse(o => {
+      if (o instanceof THREE.Mesh) {
+        const was = o.material as THREE.Material;
+        own.set(was, own.get(was) ?? was.clone());
+        o.material = own.get(was);
+      }
+    });
+    return copy;
+  });
+}
 
 const LOOKS: Record<Car["id"], string> = {
   stratos: stratosUrl,
@@ -248,9 +269,13 @@ export class Kart implements Driven {
     /** One of the rally cars, or nothing for the go-kart. */
     readonly car: Car | null = null,
     readonly bike: Bike | null = null,
+    readonly livery: Livery = KARTS[0],
   ) {
     this.spec =
-      car?.spec ?? (bike ? {...BIKES.spec, parked: bike.parked} : KART);
+      car?.spec ??
+      (bike
+        ? {...BIKES.spec, parked: bike.parked}
+        : {...KART, parked: livery.parked});
     this.body = new KartBody(this.spec);
     const {body} = this;
     this.spots = [[0, 0], ...body.wheels.map(w => [w.a, w.b] as const)];
@@ -286,7 +311,10 @@ export class Kart implements Driven {
     const {car, bike} = this;
     const scene = bike
       ? new THREE.Group().add(bikeShape(bike.paint, bike.basket))
-      : (await new GLTFLoader().loadAsync(car ? LOOKS[car.id] : kartUrl)).scene;
+      : car
+        ? (await new GLTFLoader().loadAsync(LOOKS[car.id])).scene
+        : await oneKart();
+    const {paint} = this.livery;
     const known = new Map<THREE.Material, THREE.MeshStandardMaterial>();
     scene.traverse(o => {
       if (!(o instanceof THREE.Mesh)) {
@@ -299,6 +327,9 @@ export class Kart implements Driven {
         made = was;
         // There is no sky for metal to be a mirror of, and it would be black.
         made.metalness *= this.spec.shine;
+        if (made.name === "paint" && !car && !bike && paint !== null) {
+          made.color.set(paint);
+        }
         if (!made.defines || !("NO_FIGURE" in made.defines)) {
           made.defines = {...made.defines, NO_FIGURE: ""};
           dress(made);

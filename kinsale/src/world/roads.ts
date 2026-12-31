@@ -249,7 +249,7 @@ export async function buildRoads(
           ) {
             return null;
           }
-          if (!spot || spot.d < -half - 0.25) {
+          if (!spot || spot.d < -half - spot.wide - 0.25) {
             return null;
           }
           p.y = spot.y;

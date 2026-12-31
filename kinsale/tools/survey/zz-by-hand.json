@@ -1626,5 +1626,16 @@
     "chimneys": true,
     "door": "#4b4038",
     "notes": "Street View October 2025: 1 Farm Lane, behind its slate wall."
+  },
+  {
+    "id": 884311100,
+    "seen": true,
+    "storeys": 3,
+    "wall": "#cac7c2",
+    "finish": "render",
+    "roof": "hip",
+    "ground": "blank",
+    "byHand": true,
+    "notes": "Patsy's Corner. Photographs of it before the building work: built in src/world/patsysCorner.ts."
   }
 ]

@@ -1491,10 +1491,19 @@ export const STREETS = {
     // This has broken ones down the edges: world/farmLane.ts.
     "Farm Lane",
     "Carmel Avenue",
+    "Four Winds",
+    "Featherbed Lane",
+    // They park along the one side of these, and there are none down either.
+    "Cork Street",
+    "Barrack Street",
   ] as ReadonlyArray<string>,
   /** Lanes that are tarmac from one wall to the other: no pavement and no
    *  yellow lines, and this much room left at each side. */
-  lanes: ["Chairman's Lane", "Saint John's Hill"] as ReadonlyArray<string>,
+  lanes: [
+    "Chairman's Lane",
+    "Saint John's Hill",
+    "Friary Lane",
+  ] as ReadonlyArray<string>,
   /** Where they have yellow lines after all: x, z and how far round. The foot
    *  of Saint John's Hill, and the top of it by Burke's Lane. */
   laneLines: [
@@ -1662,6 +1671,215 @@ export const STREETS = {
     most: 5.2,
     far: 10,
   },
+  /** Streets with room to park along them, and so much wider on one side of
+   *  the middle than the other. The map's line is between the two lanes, and
+   *  stays there. Which side, going the way that line does: -1 is the left and
+   *  1 the right. Then, all the way along it: x and z on that line, how far out
+   *  the kerb is, and how wide the path is, or nothing if it goes up to the
+   *  shops however far back they are. Beyond the ends it is as any other. Off
+   *  Street View (October 2025) and the picture from above; the bays are in
+   *  PEARSE_STREET. */
+  kerbs: [
+    // Market Square: vans park along the front of the pubs to unload, and the
+    // paving behind them is wide enough for tables.
+    {
+      road: "Market Square",
+      side: -1,
+      yellow: false,
+      line: [
+        [-125.5, -65.1, 2.8, 9.5],
+        [-121.6, -63.5, 3, 9.5],
+        [-119.8, -61.6, 4.8, 9.5],
+        [-111.4, -52.7, 4.8, 9.5],
+        [-109.6, -50.8, 3, 9.5],
+      ],
+    },
+    // Market Street, by Patsy's Corner: the map's line goes along the edge of
+    // the path there, and the road is all to the south of it.
+    {
+      road: "Market Street",
+      side: 1,
+      yellow: true,
+      line: [
+        [-81, -56.8, 2],
+        [-87.8, -53.9, 1.5],
+        [-92, -52.4, 0.9],
+        [-98, -50.2, 0.1],
+        [-100.4, -49.3, 0.5],
+      ],
+    },
+    {
+      road: "Market Street",
+      side: -1,
+      yellow: true,
+      line: [
+        [-81, -56.8, 2.4],
+        [-87.8, -53.9, 3],
+        [-92, -52.4, 3.4],
+        [-98, -50.2, 3.6],
+        [-100.4, -49.3, 3.4],
+      ],
+    },
+    // Market Place, with parking down both sides of it.
+    {
+      road: "Market Place",
+      side: 1,
+      yellow: false,
+      line: [
+        [-139.5, -42.2, 2.9],
+        [-142.5, -42.24, 5.6],
+        [-158.5, -42.38, 5.6],
+        [-159.8, -42.4, 5],
+        [-161.5, -42.17, 2.9],
+      ],
+    },
+    {
+      road: "Market Place",
+      side: -1,
+      yellow: false,
+      line: [
+        [-139.5, -42.2, 2.9],
+        [-141.5, -42.23, 3.8],
+        [-153, -42.33, 3.8],
+        [-155, -42.35, 2.9],
+      ],
+    },
+    // Four Winds: cars park with their noses to the terrace, and there is no
+    // path on the side of the trees, only the kerb.
+    {
+      road: "Four Winds",
+      side: 1,
+      yellow: false,
+      line: [
+        [92.6, -77.4, 7.9, 1.8],
+        [66, -90.73, 7.9, 1.8],
+        [61, -93.24, 3.2, 1.6],
+        [53.5, -97, 2.8, 1.6],
+        [52.2, -103.5, 2.8, 1.5],
+        [54.8, -111.4, 2.8, 1.5],
+        [70.4, -144.2, 2.8, 1.5],
+      ],
+    },
+    {
+      road: "Four Winds",
+      side: -1,
+      yellow: false,
+      line: [
+        [92.6, -77.4, 2.8, 0.18],
+        [53.5, -97, 2.8, 0.18],
+        [52.2, -103.5, 2.8, 0.18],
+        [54.8, -111.4, 2.8, 0.18],
+        [70.4, -144.2, 2.8, 0.18],
+      ],
+    },
+    // Cork Street: they park all along the lower side, and the old houses on
+    // the other have hardly a step in front of them. The path is concrete.
+    {
+      road: "Cork Street",
+      side: 1,
+      yellow: false,
+      brick: false,
+      line: [
+        [-137, -166.3, 2.8],
+        [-132.6, -171.2, 3.8],
+        [-103.5, -198.9, 4],
+        [-91.8, -212.7, 4, 1.7],
+        [-76.4, -232, 4, 1.7],
+        [-56, -253, 4, 1.7],
+        [-52.5, -256.6, 3, 1.7],
+      ],
+    },
+    {
+      road: "Cork Street",
+      side: -1,
+      yellow: false,
+      brick: false,
+      line: [
+        [-137, -166.3, 2.4],
+        [-132.6, -171.2, 2],
+        [-103.5, -198.9, 1.9],
+        [-91.8, -212.7, 2, 1.5],
+        [-76.4, -232, 2.1],
+        [-53, -256, 2.2],
+      ],
+    },
+    // The hotel and the bicycle shop: parking along the kerb, then the paving
+    // out to the crossing, and back in to the front of the post office.
+    {
+      road: "Pearse Street",
+      side: -1,
+      yellow: false,
+      line: [
+        [-47.5, -63.5, 3.7],
+        [-44.5, -60.5, 5.6],
+        [-43.8, -59.7, 5.6],
+        [-13.1, -36.2, 5.6],
+        [0.9, -25.1, 5.6],
+        [12, -18.3, 5.6],
+        [14.5, -16.8, 3.9],
+        [25, -10.3, 3.9],
+        [28.5, -8.2, 8.4],
+        [31.7, -6.3, 9],
+      ],
+    },
+    // The grocer's and the chemist's: they park with their noses to the kerb.
+    {
+      road: "Pearse Street",
+      side: 1,
+      yellow: false,
+      line: [
+        [-49, -65.5, 3.7],
+        [-46, -62.3, 5.7],
+        [-43.8, -59.7, 6],
+        [-34, -52.2, 6.8],
+        [-20, -41.5, 7.4],
+        [1, -25, 7.2],
+        [14, -17, 7.5],
+        [16.5, -15.5, 3.9],
+      ],
+    },
+    // The bank and the supermarket the same, and then along the kerb again.
+    {
+      road: "Long Quay",
+      side: 1,
+      yellow: false,
+      line: [
+        [90, 14.1, 3.7],
+        [87.5, 13.4, 6],
+        [66, 7.8, 6.2],
+        [63.5, 7.1, 8.4],
+        [58.3, 5.6, 8.9],
+        [47, 0.6, 9.2],
+        [31.7, -6.3, 9],
+      ],
+    },
+    // Paved from the road to the Commercial Hall, and along the car park.
+    {
+      road: "Long Quay",
+      side: -1,
+      yellow: true,
+      line: [
+        [83, 12.3, 3.7, 3],
+        [76, 10.5, 3.7, 4.5],
+        [60, 6, 3.7, 5],
+        [55, 4.1, 3.7, 6],
+        [48, 1, 3.7, 10.6],
+        [36, -4.4, 3.7, 8.3],
+        [33, -5.7, 3.7, 4],
+      ],
+    },
+  ] as ReadonlyArray<{
+    road: string;
+    side: number;
+    yellow: boolean;
+    /** Its path is of brown brick, unless this says not. */
+    brick?: boolean;
+    line: ReadonlyArray<readonly [number, number, number, number?]>;
+  }>,
+  /** Those are looked at this often along them, metres, and a path is looked
+   *  for out to this far from the kerb. */
+  kerbStep: 1.5,
+  kerbPath: 9.5,
   /** But not here, x, z and metres round: the foot of the steps from New
    *  Road, which has a building near it on the other side only. */
   standard: [[3, -202, 16]] as ReadonlyArray<readonly [number, number, number]>,
@@ -1737,6 +1955,229 @@ export const STREET = {
    *  stripe (and of the gap after it), metres. */
   crossingDepth: 2.8,
   stripe: 0.5,
+};
+
+/** What is painted on Pearse Street and the Long Quay, and stands along them:
+ *  world/pearseStreet.ts. Where the kerbs are is in STREETS.kerbs. Places are x
+ *  and z; those with a `side` are beside the line of that road. */
+export const PEARSE_STREET = {
+  yellow: 0xe0b440,
+  iron: 0x17191b,
+  teal: 0x1f8f8c,
+  /** How far the paint is over the road, and the longest piece it is laid in:
+   *  the road bends every metre and a half. */
+  proud: 0.02,
+  piece: 0.7,
+  /** How wide a white line is, and the edge of a yellow box; and how far short
+   *  of the kerb the lines stop. */
+  line: 0.11,
+  edge: 0.15,
+  gap: 0.12,
+  /** Places to park: `wide` along the kerb and `deep` out from it. A slant is
+   *  how far back the open end is for each metre out, as they are driven into
+   *  forwards from that way. The closed ones are parked in along the kerb. */
+  bays: [
+    // For unloading, in Market Square.
+    {
+      road: "Market Square",
+      side: -1,
+      from: [-119.4, -61.2],
+      to: [-111.8, -53.1],
+      wide: 5.6,
+      deep: 2.1,
+      slant: 0,
+      closed: true,
+    },
+    {
+      road: "Market Place",
+      side: 1,
+      from: [-143, -42.25],
+      to: [-158, -42.38],
+      wide: 5.2,
+      deep: 2.2,
+      slant: 0,
+      closed: true,
+    },
+    {
+      road: "Market Place",
+      side: -1,
+      from: [-146.8, -42.28],
+      to: [-152.6, -42.33],
+      wide: 5.6,
+      deep: 2.1,
+      slant: 0,
+      closed: true,
+    },
+    {
+      road: "Pearse Street",
+      side: 1,
+      from: [-43.5, -59.4],
+      to: [8.5, -20.4],
+      wide: 2.6,
+      deep: 4.5,
+      slant: -0.12,
+      closed: false,
+    },
+    {
+      road: "Pearse Street",
+      side: -1,
+      from: [-22, -43],
+      to: [-5, -29.6],
+      wide: 5.6,
+      deep: 2.1,
+      slant: 0,
+      closed: true,
+    },
+    {
+      road: "Pearse Street",
+      side: -1,
+      from: [5, -22.6],
+      to: [11, -18.8],
+      wide: 5.6,
+      deep: 2.1,
+      slant: 0,
+      closed: true,
+    },
+    {
+      road: "Long Quay",
+      side: 1,
+      from: [62.5, 6.8],
+      to: [38.5, -3.2],
+      wide: 2.7,
+      deep: 4.8,
+      slant: 0.4,
+      closed: false,
+    },
+    {
+      road: "Long Quay",
+      side: 1,
+      from: [86.5, 13.2],
+      to: [69.5, 8.8],
+      wide: 5.7,
+      deep: 2.2,
+      slant: 0,
+      closed: true,
+    },
+  ] as ReadonlyArray<{
+    road: string;
+    side: number;
+    from: readonly [number, number];
+    to: readonly [number, number];
+    wide: number;
+    deep: number;
+    slant: number;
+    closed: boolean;
+  }>,
+  /** For whoever cannot walk far: by the crossing, and at the doctor's in
+   *  Market Place. */
+  blue: 0x2f7fb5,
+  blues: [
+    {
+      road: "Pearse Street",
+      side: 1,
+      from: [9.2, -20],
+      to: [12.8, -17.7],
+      deep: 4.6,
+    },
+    {
+      road: "Market Place",
+      side: 1,
+      from: [-148.1, -42.29],
+      to: [-152.9, -42.33],
+      deep: 2.1,
+    },
+    {
+      road: "Cork Street",
+      side: 1,
+      from: [-90, -215],
+      to: [-86.6, -219.2],
+      deep: 2,
+    },
+    {
+      road: "Cork Street",
+      side: 1,
+      from: [-108.2, -194.4],
+      to: [-111.8, -191],
+      deep: 2,
+    },
+  ] as ReadonlyArray<{
+    road: string;
+    side: number;
+    from: readonly [number, number];
+    to: readonly [number, number];
+    deep: number;
+  }>,
+  /** By their four corners in order, and how far apart the crossed lines are:
+   *  the junction, the front of the post office, and the chemist's in Market
+   *  Place. */
+  boxes: [
+    {
+      corners: [
+        [-146.4, -40.8],
+        [-142.2, -40.75],
+        [-142.2, -38.65],
+        [-146.4, -38.7],
+      ],
+      every: 2.1,
+    },
+    {
+      corners: [
+        [32, -9.8],
+        [43.4, -4.7],
+        [40.5, 1.4],
+        [29.2, -3.7],
+      ],
+      every: 2.1,
+    },
+    {
+      corners: [
+        [33.6, -14],
+        [37.4, -12.3],
+        [39.6, -6.9],
+        [32.4, -10.1],
+      ],
+      every: 1.7,
+    },
+  ] as ReadonlyArray<{
+    corners: ReadonlyArray<readonly [number, number]>;
+    every: number;
+  }>,
+  planters: [
+    [24.6, -15.6],
+    [37.8, 6.4],
+  ] as ReadonlyArray<readonly [number, number]>,
+  bins: [
+    [23.2, -17.4],
+    [58.9, -5.1],
+    [67.6, -1.1],
+  ] as ReadonlyArray<readonly [number, number]>,
+  bollards: [
+    {
+      road: "Long Quay",
+      side: -1,
+      from: [56, 4.5],
+      to: [38, -3.5],
+      every: 3.6,
+      back: 0.5,
+    },
+  ] as ReadonlyArray<{
+    road: string;
+    side: number;
+    from: readonly [number, number];
+    to: readonly [number, number];
+    every: number;
+    back: number;
+  }>,
+  /** Outside the supermarket, looking at the harbour. */
+  benches: [
+    {at: [61.5, -4.6], faces: [-0.42, 0.9], long: 1.6},
+    {at: [64.6, -3.2], faces: [-0.42, 0.9], long: 1.6},
+    {at: [69.6, -0.9], faces: [-0.42, 0.9], long: 1.6},
+  ] as ReadonlyArray<{
+    at: readonly [number, number];
+    faces: readonly [number, number];
+    long: number;
+  }>,
 };
 
 /** Flights of steps, metres: world/steps.ts. */
@@ -2020,10 +2461,10 @@ export const SPANIARD = {
 /** The horses at Ringrone: see src/horses. */
 /** The cape there is among the extras: see person/cape.ts. */
 export const CAPE = {
-  /** Red with a gold lining, or the other if their top is red. */
+  /** Red inside and out, or the other if their top is red, with gold clasps. */
   colour: 0xe8433f,
   other: 0x2b74e0,
-  lining: 0xf6c632,
+  clasp: 0xf6c632,
   /** Down to the calf; how much wider each side at the hem; and how far off
    *  their back it is kept, metres. */
   long: 0.82,
@@ -11606,9 +12047,9 @@ export const BARS = {
  *  Newtons, kilograms and metres, and much as a real one that size is. The
  *  sizes are the model's: models/kart.py. */
 export const KART = {
-  /** Where it is parked: in the car park across the road from Perryville, with
-   *  its nose to the way out. */
-  parked: {x: 83.4, z: 33.6, yaw: -2.17},
+  /** Where the red one is parked: in the car park across the road from
+   *  Perryville, with its nose to the way out. The rest are in KARTS. */
+  parked: {x: 84.4, z: 32.2, yaw: 0.97},
   /** Got out of, it is back there once nobody has been able to see it for so
    *  many seconds. They can see it if they are this near, metres, whichever
    *  way they look, or it would be gone whenever they turned round; and it is
@@ -12205,6 +12646,17 @@ const BIKE = {
   seenFrom: 160,
   camera: {eyes: 1.5, back: 1.75, pitch: -0.2, turn: 3.2, wider: 9},
 };
+
+/** All the go-karts there are to pick from, in a row beside each other with
+ *  room to walk between them, and backed in so that they drive straight out.
+ *  The first is the one the race and the picture on the button are of. None
+ *  is the colour of anybody they race against: RACING.rivals. */
+export const KARTS = [
+  {paint: null, parked: {x: 84.4, z: 32.2, yaw: 0.97}},
+  {paint: 0x8a3fc4, parked: {x: 82.4, z: 35, yaw: 0.97}},
+  {paint: 0xf57a16, parked: {x: 86.3, z: 29.4, yaw: 0.97}},
+  {paint: 0x14b5c4, parked: {x: 80.5, z: 37.8, yaw: 0.97}},
+] as const;
 
 export const BIKES = {
   spec: BIKE,
@@ -13836,6 +14288,151 @@ export const PUB = {
 /** The painted houses about the Greyhound: world/milkMarket.ts. Where their
  *  fronts begin and end is the map's; colours are off photographs taken since
  *  the raspberry went on, about 2023. */
+/** The top of Cork Street: world/corkStreet.ts. */
+export const CORK_STREET = {
+  /** The gardens on the corner of Friary Lane, a storey over the road: where
+   *  the corner is, the way the wall goes along Barrack Street from there, and
+   *  the way it goes up the lane; how far each goes; and from where to where
+   *  along the street the gate is. */
+  garden: {
+    corner: [-52.6, -262.4] as const,
+    along: [0.683, -0.731] as const,
+    back: [-0.731, -0.683] as const,
+    long: 22,
+    deep: 7.6,
+    gate: [8.6, 10.2] as const,
+    steps: 8,
+    /** How high the grass is over the path, and the wall. */
+    lawn: 1.75,
+    tall: 1.95,
+    thick: 0.45,
+    hedge: 1.05,
+    /** So many clumps along the top of the ivy, or it looks like a box. */
+    tufts: 46,
+  },
+  /** The blue house and the green one: the left end of their front, the wall
+   *  between them and the right end. */
+  doors: {
+    left: [-60.3, -252.9] as const,
+    middle: [-57.2, -256] as const,
+    right: [-54.2, -259.1] as const,
+    wide: 3.3,
+    deep: 0.85,
+    /** The roof over the doors: half its width, how far out it comes, how high
+     *  it starts, and how much higher it goes. */
+    hood: [1.7, 0.8, 2.3, 0.75] as const,
+  },
+  bins: [
+    [-54.9, -257.9, 2.36, 0x3f6b3a],
+    [-54.4, -258.4, 2.3, 0x6b4a35],
+    [-75.9, -238.5, 2.36, 0xc8323a],
+    [-79.2, -235.1, 2.4, 0x3f6b3a],
+    [-79.8, -234.5, 2.3, 0x6b4a35],
+    [-80.4, -233.9, 2.36, 0x2467c0],
+  ] as ReadonlyArray<readonly [number, number, number, number]>,
+  /** In order, as the wires go from each to the next: where; which way its
+   *  lamp hangs out, if it has one; and the houses it has a wire to, x and z
+   *  and how high up the wall. */
+  poles: [
+    {
+      at: [-89.1, -209.7],
+      lamp: null,
+      drops: [
+        [-94.6, -218.6, 5.2],
+        [-90.4, -206, 5],
+      ],
+    },
+    {
+      at: [-76.2, -238.3],
+      lamp: [1.5, 1.45],
+      drops: [
+        [-72.4, -211.9, 5],
+        [-81, -233.6, 6.5],
+      ],
+    },
+    {
+      at: [-61, -242.1],
+      lamp: null,
+      drops: [
+        [-58, -231.9, 5],
+        [-50.4, -240.8, 5],
+      ],
+    },
+    {
+      at: [-50.8, -263.3],
+      lamp: null,
+      drops: [
+        [-54.3, -259.2, 5.5],
+        [-53.3, -273.5, 6],
+      ],
+    },
+    {
+      at: [-33.7, -281.9],
+      lamp: null,
+      drops: [[-33.7, -284.4, 5]],
+    },
+  ] as ReadonlyArray<{
+    at: readonly [number, number];
+    lamp: readonly [number, number] | null;
+    drops: ReadonlyArray<readonly [number, number, number]>;
+  }>,
+  poleTall: 7.6,
+  sag: 0.7,
+  pots: [
+    [-64, -248.9],
+    [-63.3, -249.6],
+    [-62.6, -250.3],
+    [-61.8, -251],
+    [-61.1, -251.7],
+  ] as ReadonlyArray<readonly [number, number]>,
+};
+
+/** The café on the corner of Market Square: world/patsysCorner.ts. */
+export const PATSYS = {
+  /** Its left end, where the corner would be if it were square, and its right
+   *  end; how far back it goes; and how wide the bend is. */
+  left: [-101.33, -54.02] as const,
+  corner: [-99.44, -50.57] as const,
+  right: [-91.5, -55] as const,
+  deep: 3.93,
+  round: 2.1,
+  /** Flat pieces to each side of the middle window, going round. */
+  pieces: 4,
+  eave: 8.1,
+  over: 0.16,
+  /** How far back the ridge is, and how high over the eaves. */
+  ridge: [2.1, 1.15] as const,
+  /** Width and length of the chimney, and its height. */
+  stack: [0.7, 1.3, 0.9] as const,
+  /** A window's width; the middle one is on the bend. The left is this share
+   *  of the way along its wall, and the right so far past the bend. */
+  window: [1.15, 0, 0.5, 2.6] as const,
+  /** Upstairs: how high each sill is, and how tall the window over it. */
+  floors: [
+    [3.55, 1.65],
+    [6.05, 1.35],
+  ] as ReadonlyArray<readonly [number, number]>,
+  shop: {top: 3.08, glass: [0.72, 2.42] as const},
+  /** The shelf inside each window of the shop, with a vase of red flowers on
+   *  it: how deep it is, how far in from the glass the vase stands, how tall
+   *  and wide that is, how many flowers and how big. */
+  shelf: 0.5,
+  vase: {back: 0.23, tall: 0.34, wide: 0.085},
+  blooms: {count: 19, size: 0.062, spread: 0.19, color: 0xff1414},
+  /** How much of the glass in front of them shows. */
+  glint: 0.1,
+  /** Its name over the shop: how long and how tall the letters are. */
+  name: [2.3, 0.24] as const,
+  wall: 0xbdbec1,
+  navy: 0x1c2658,
+  brick: 0x8f5a44,
+  moss: 0x6b6a4c,
+  tables: [
+    [-104.4, -52.9, 0.4],
+    [-103.3, -50.9, 2.1],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+} as const;
+
 export const MILK_MARKET = {
   // The left and right end of each front, seen from outside.
   bookLeft: [-90.7, -84.4] as const,
@@ -13916,7 +14513,7 @@ export const MILK_MARKET = {
   lamp: [-90.6, -81.4] as const,
   /** All that is paved wall to wall. It runs in under the houses. */
   square: [
-    [-129, -66],
+    [-129, -66.6],
     [-124, -71],
     [-116.6, -74.2],
     [-97, -83.6],
@@ -13927,13 +14524,12 @@ export const MILK_MARKET = {
     [-78.6, -93],
     [-83.6, -82.8],
     [-76.6, -69],
-    [-73.4, -62.8],
-    [-79, -58],
-    [-90, -55],
-    [-99, -50],
-    [-103, -51.5],
-    [-108, -56],
-    [-114, -62],
+    // Down the middle of the road, as it stops at the kerb by itself.
+    [-73, -61],
+    [-87.8, -53.9],
+    [-100.4, -49.3],
+    [-107.4, -48.4],
+    [-121.6, -63.5],
   ] as ReadonlyArray<readonly [number, number]>,
   lane: [
     [-88.4, -83.4],

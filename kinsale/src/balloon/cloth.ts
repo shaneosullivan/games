@@ -170,7 +170,10 @@ export class Cloth {
     );
     this.over.position.y = BALLOON.burner;
     this.mesh.position.y = -BALLOON.burner;
-    this.ears.add(...ears);
+    // Most have none, and to add nothing at all is a mistake to three.
+    if (ears.length > 0) {
+      this.ears.add(...ears);
+    }
     this.over.add(this.mesh, this.ears);
     this.group.add(this.over, this.strings);
     this.update(0, 0, 0);

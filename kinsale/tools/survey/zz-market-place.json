@@ -1,0 +1,21 @@
+[
+  {
+    "id": 882121789,
+    "seen": true,
+    "storeys": 3,
+    "attic": false,
+    "bays": 4,
+    "wall": "#a5604c",
+    "finish": "brick",
+    "rear": "#b5544a",
+    "rearFinish": "render",
+    "trim": "#e9e6dc",
+    "upper": "sash",
+    "roof": "flat",
+    "ground": "shop",
+    "front": "#1d3fae",
+    "door": "#1d3fae",
+    "faces": 270,
+    "notes": "brick front on Market Street over a bright blue shop, plaster painted terracotta down Market Quay. Street View 2019 and 2025."
+  }
+]

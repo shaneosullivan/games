@@ -229,7 +229,7 @@ src/
   kart/physics.ts    how the go-kart goes: its tyres, weight, engine and brakes
   kart/kart.ts       what it runs into and over, what it looks like, driving it
   kart/marks.ts      the black lines it leaves on the road
-  kart/garage.ts     the kart and the three rally cars, and which one they are in
+  kart/garage.ts     the four karts and the three rally cars, and which one they are in
   core/carSound.ts   what the engine of a rally car sounds like
   person/gloves.ts   the driver's arms, seen from the driver's seat
   racing/track.ts    a track: the way round, the room each side, what is there
@@ -277,6 +277,10 @@ src/
   world/signs.ts     the names over the shops, lettered
   world/street.ts    zebra crossings, traffic lights, road signs, lamps
   world/landmarks.ts Charles Fort, James Fort, the blockhouse, the harbour light
+  world/corkStreet.ts the top of Cork Street: the high garden, poles and wires
+  world/patsysCorner.ts Patsy's Corner, the café on the bend at Market Square
+  world/pearseStreet.ts Pearse Street, the Long Quay, Market Square: what is painted
+                     on the road, and what stands along the kerb
   world/layBy.ts     the top of Saint John's Hill: grass, lay-by and garden wall
   world/masonry.ts   thick stone walls with openings through them, for the ruins
   world/school.ts    the community school's track and pitch, the schools' roofs
@@ -574,7 +578,8 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
 
 ## The go-kart
 
-It is parked across the road from Perryville (`KART.parked`). It, the rally
+There are four, in a row across the road from Perryville: `KARTS` has where each
+is parked and its colour, and all of them are the one model. They, the rally
 cars, the horses and the cat are the only things that are models: `models/kart.py` makes `src/assets/kart.glb` with
 `npm --prefix kinsale run models`, which needs Blender. Change the Python and
 never the `.glb`. The sizes are in both it and `KART` in `src/config.ts`.

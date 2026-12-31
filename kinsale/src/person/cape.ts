@@ -28,7 +28,8 @@ const ACROSS = 10;
 const STRIPS = 12;
 /** Where the top of it is, up from the hips and back from the middle. */
 const TOP = [0.424, -0.072] as const;
-/** As thick as this, so that the lining does not come through. */
+/** As thick as this, so that the light on one side does not come through on the
+ *  other. */
 const THICK = 0.006;
 
 /** Half as wide as it is, by how far down it: over the shoulders and out. */
@@ -57,14 +58,13 @@ export class Cape {
   ) {
     const own = CLOTHES[look.top];
     // Not the colour of what is under it, or it would be lost on it.
-    const outer = paint(own === CAPE.colour ? CAPE.other : CAPE.colour);
-    const lining = paint(CAPE.lining);
+    const cloth = paint(own === CAPE.colour ? CAPE.other : CAPE.colour);
     const each = (ACROSS + 1) * (STRIPS + 1);
     this.at = new Float32Array(each * 2 * 3);
     const colour = new Float32Array(each * 2 * 3);
     const index: Array<number> = [];
     for (let k = 0; k < each * 2; k++) {
-      (k < each ? outer : lining).toArray(colour, k * 3);
+      cloth.toArray(colour, k * 3);
     }
     for (let j = 0; j < STRIPS; j++) {
       for (let i = 0; i < ACROSS; i++) {
@@ -211,7 +211,7 @@ export class Cape {
 export function claspOf(look: Look): THREE.BufferGeometry {
   const own = CLOTHES[look.top];
   const cloth = paint(own === CAPE.colour ? CAPE.other : CAPE.colour);
-  const gold = paint(CAPE.lining);
+  const gold = paint(CAPE.clasp);
   return join([
     tube(
       [

@@ -3521,6 +3521,123 @@ EXTRA_AREAS.push(
     ],
   },
 );
+// Four Winds. The bank below it is all trees, down to the backs of Pearse
+// Street and the Glen, with a strip of grass along the kerb.
+EXTRA_AREAS.push({
+  kind: "wood",
+  ring: [
+    [46.7, -157.7],
+    [59, -153],
+    [54, -143],
+    [41.4, -138.8],
+    [36.2, -126.2],
+    [35.1, -107.2],
+    [40.4, -92.5],
+    [55.1, -84],
+    [72, -71.4],
+    [97.2, -60.9],
+    [97.2, -50],
+    [76, -42],
+    [46.7, -44],
+    [25.6, -55],
+    [-1, -68],
+    [-12, -90],
+    [-3.8, -103],
+    [10.9, -111.4],
+    [17.2, -126.2],
+    [29.8, -143],
+  ],
+});
+// And the gardens between the two rows of houses, lawn from one back wall to
+// the other.
+EXTRA_AREAS.push({
+  kind: "garden",
+  ring: [
+    [77, -133.5],
+    [121, -112.5],
+    [121, -92],
+    [110, -82],
+    [103, -82.5],
+    [106.5, -91],
+    [64, -112],
+    [61, -111],
+    [72, -134],
+  ],
+});
+// The low stone walls in front of the gardens, with gaps for the drives, and
+// the hedge along the backs of the terraces.
+EXTRA_LINES_LATER.push(
+  {
+    kind: "wall",
+    pts: [
+      [89.4, -143.5],
+      [93.4, -141.5],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [96.6, -139.9],
+      [100.6, -137.9],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [103.7, -136.4],
+      [108.2, -134.1],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [124.5, -140.0],
+      [127.3, -144.2],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [129.3, -147.0],
+      [132.4, -151.6],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [134.4, -154.5],
+      [139.8, -162.3],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [119.2, -149.7],
+      [122.6, -154.6],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [124.6, -157.5],
+      [127.7, -162.1],
+    ],
+  },
+  {
+    kind: "wall",
+    pts: [
+      [129.7, -165.0],
+      [132.8, -169.5],
+    ],
+  },
+  {
+    kind: "hedge",
+    pts: [
+      [64.1, -113.6],
+      [73.4, -133.2],
+    ],
+  },
+);
 EXTRA_LINES_LATER.push({
   kind: "fence",
   pts: [
@@ -4143,6 +4260,11 @@ const PAIR = [
   [1, 2, 3, 4],
 ];
 const SPLITS = {
+  // The top of Cork Street: the blue house and the green one.
+  760489688: [
+    [0, 1, 2, [-57.2, -256], [-65.7, -264.2]],
+    [[-57.2, -256], 3, 4, [-65.7, -264.2]],
+  ],
   // Summercove National School: the old schoolhouse on its own. The low part
   // with the flat roof beside it is in LATER_BUILDINGS.
   705075810: [[3, 4, 5, 6]],
@@ -5796,6 +5918,19 @@ for (const {ring, tags, id} of LATER_BUILDINGS) {
 
 /** Single trees the open map has not got, seen in Street View. */
 const EXTRA_TREES = [
+  // Pearse Street: the maple by the bicycle shop, the round one by the hotel.
+  [16.9, -22.9],
+  [-34.2, -60.2],
+  // Four Winds: in the grass along the bend, and about the houses.
+  [57.2, -140.9],
+  [50.9, -126],
+  [48.4, -118.8],
+  [46.2, -108.3],
+  [136, -103],
+  [114, -65],
+  [139.3, -115.6],
+  [100.4, -160],
+  [110.5, -145.5],
   // Along the path under the terrace on the Eastern Road.
   [475.3, -186.2],
   [481.3, -190],

@@ -25,6 +25,7 @@ import {
   pot,
   underfoot,
 } from "./outside";
+import {patsysCorner} from "./patsysCorner";
 import {wallAlong} from "./planting";
 import {pipe} from "./steps";
 import type {Streets} from "./streets";
@@ -889,6 +890,8 @@ export function buildMilkMarket(streets: Streets): {
     }
   }
 
+  patsysCorner(kit, lie);
+
   // ---- Elasnik, blue on blue ----------------------------------------------
   {
     const sky = render(C.sky);
@@ -1035,13 +1038,44 @@ function paving(streets: Streets): THREE.Group {
     }
     return p;
   };
-  const laid = (t: number, o: number): boolean => {
-    const [x, z] = spot(t, o);
-    if (!inside(M.square, x, z)) {
-      return false;
+  const within = (t: number, o: number): boolean =>
+    inside(M.square, ...spot(t, o));
+  /** How far a spot is on to the paving from the road, metres. */
+  const clear = (t: number, o: number): number => {
+    const road = streets.at(...spot(t, o));
+    return !road || road.paved > 0.5 ? 1 : road.d - M.offRoad;
+  };
+  const laid = (t: number, o: number): boolean =>
+    within(t, o) && clear(t, o) > 0;
+  /** The last and smallest square, cut along the kerb: in whole ones the edge
+   *  of the brick was all little steps. */
+  const trim = (t: number, o: number, s: number): void => {
+    const ring = [
+      [t, o],
+      [t + s, o],
+      [t + s, o + s],
+      [t, o + s],
+    ];
+    if (!ring.every(p => within(p[0], p[1]))) {
+      return;
     }
-    const road = streets.at(x, z);
-    return !road || road.d > M.offRoad || road.paved > 0.5;
+    const kept: Array<THREE.Vector3> = [];
+    ring.forEach((p, k) => {
+      const q = ring[(k + 1) % 4];
+      const [a, c] = [clear(p[0], p[1]), clear(q[0], q[1])];
+      if (a > 0) {
+        kept.push(top(p[0], p[1]));
+      }
+      if (a > 0 !== c > 0) {
+        const f = a / (a - c);
+        const [x, z] = spot(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f);
+        kept.push(new THREE.Vector3(x, lie(x, z), z));
+      }
+    });
+    for (let k = 1; k + 1 < kept.length; k += 2) {
+      const last = kept[k + 2] ?? kept[k + 1];
+      b.quad(kept[0], kept[k], kept[k + 1], last, {x: 0, y: 1, z: 0}, brick);
+    }
   };
   /** A square of it, or as much of one as there is: quartered at the edges. */
   const lay = (t: number, o: number, s: number): void => {
@@ -1064,6 +1098,8 @@ function paving(streets: Streets): THREE.Group {
         ]) {
           lay(t + (i * s) / 2, o + (j * s) / 2, s / 2);
         }
+      } else {
+        trim(t, o, s);
       }
       return;
     }

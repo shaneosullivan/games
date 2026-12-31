@@ -120,6 +120,8 @@ import {sayTrouble} from "./ui/trouble";
 import {buildBuildings} from "./world/buildings";
 import {buildEasternRoad} from "./world/easternRoad";
 import {buildLayBy, clearLayBy} from "./world/layBy";
+import {buildCorkStreet} from "./world/corkStreet";
+import {buildPearseStreet} from "./world/pearseStreet";
 import {buildModernHouses} from "./world/modernHouses";
 import {buildSteelUnits} from "./world/steelUnits";
 import {buildFillingStation} from "./world/fillingStation";
@@ -556,6 +558,8 @@ async function build(
     duggan.fine,
     greenery.group,
     () => buildStreet(map, streets),
+    () => buildPearseStreet(streets),
+    () => buildCorkStreet(map, streets),
     () => shore.build(map),
     () => buildScillyWalk(map, streets, shore),
     () => buildSteps(map, streets),
@@ -1331,7 +1335,7 @@ async function build(
     .catch(() => {
       // Then there is no kart, and everything else is as it was.
     });
-  // And as quietly for each of the cars.
+  // And as quietly for each of the others.
   garage.all.slice(1).forEach(one => {
     void one
       .load()
@@ -1671,8 +1675,12 @@ async function build(
       changing: body.changing > 0,
     });
     sound.kart(
-      flyer.driven === kart
-        ? {revs: kart.revs, gas: Math.abs(kart.body.gas), squeal: kart.squeal}
+      flyer.driven && !garage.now.car && !garage.now.bike
+        ? {
+            revs: garage.now.revs,
+            gas: Math.abs(garage.now.body.gas),
+            squeal: garage.now.squeal,
+          }
         : null,
     );
     play(dt);
