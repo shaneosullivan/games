@@ -53,14 +53,22 @@ import {Peephole} from "./render/peephole";
 import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {keepGravity, keptGravity} from "./core/gravity";
-import {linkTo, placeIn} from "./core/placeLink";
+import {type Whereabouts, linkTo, placeIn} from "./core/placeLink";
 import {
   keepSpeeds,
   keepSpeedsShown,
   keptSpeeds,
   keptSpeedsShown,
 } from "./core/speeds";
-import {CLOTHES, Kit, SKINS, keepLook, keptLook} from "./person/look";
+import {
+  type Look,
+  CLOTHES,
+  Kit,
+  SKINS,
+  keepLook,
+  keptLook,
+  seenOrNot,
+} from "./person/look";
 import {Pub} from "./pub/visit";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
@@ -1368,6 +1376,9 @@ async function build(
       }
     },
   );
+  /** What they chose to look like, while a link has them otherwise: until they
+   *  next see to it. */
+  let themselves: Look | null = null;
   flyer.gravity = keptGravity();
   flyer.bare = person.bare;
   const readout = new Readout(hud);
@@ -1395,6 +1406,11 @@ async function build(
       if (on) {
         herd.hold();
         garage.now.hold();
+        if (themselves) {
+          person.wear(themselves);
+          flyer.bare = person.bare;
+          themselves = null;
+        }
       }
       flyer.dress(on);
       if (!on) {
@@ -1708,13 +1724,23 @@ async function build(
   await arrival.step(DONE.drawn);
   // Or straight to where a link says: see core/placeLink.ts.
   const sentTo = placeIn(location.hash);
+  const goBack = (to: Whereabouts): void => {
+    if (to.unseen !== null) {
+      const own = themselves ?? person.wears;
+      const look = seenOrNot(own, to.unseen);
+      themselves = look === own ? null : own;
+      person.wear(look);
+      flyer.bare = person.bare;
+    }
+    flyer.goBack(to);
+  };
   if (sentTo) {
-    flyer.goBack(sentTo);
+    goBack(sentTo);
   }
   window.addEventListener("hashchange", () => {
     const next = placeIn(location.hash);
     if (next && !flyer.hold && !flyer.dressing) {
-      flyer.goBack(next);
+      goBack(next);
     }
   });
   // Not for ever: some never say that they are ready.

@@ -119,6 +119,13 @@ export function keepLook(look: Look): void {
 
 export const bodiless = (look: Look): boolean => BODIES[look.body] === "None";
 
+/** The same, but with nobody to be seen, or with somebody. */
+export function seenOrNot(look: Look, unseen: boolean): Look {
+  return bodiless(look) === unseen
+    ? look
+    : {...look, body: unseen ? BODIES.indexOf("None") : FIRST.body};
+}
+
 /** Always somebody: a surprise with nobody in it is not much of one. */
 export function anyLook(): Look {
   const look = {...FIRST};

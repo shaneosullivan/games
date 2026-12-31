@@ -1,11 +1,14 @@
 import {ARRIVAL} from "../config";
 
-// A link to a spot in the town: the game's own address with where somebody is
-// after a #. It is how the maps on the web write one, so that a person can read
-// it too: north and east in degrees, which way they face as a compass has it,
-// and metres over the sea. In the air there is also how far up they look.
+// A link to a spot in the town, and just what is to be seen from it: the game's
+// own address with where somebody is after a #. It is how the maps on the web
+// write one, so that a person can read it too: north and east in degrees, which
+// way they look as a compass has it, metres over the sea, how far up they look,
+// how much further off the camera is than usual, whether they are on their feet
+// or in the air, and "unseen" if there is nobody to be seen.
 //
-//   #51.702130,-8.521310,310,26.4
+//   #51.702130,-8.521310,310,26.4,-6,1.5,walk
+//   #51.702870,-8.517802,308.2,108.6,-9.4,1,fly,unseen
 //
 // The first two are enough by themselves.
 
@@ -28,20 +31,40 @@ export interface Whereabouts {
   x: number;
   z: number;
   yaw: number;
-  /** How high their feet are; or they themselves, in the air. Not known if the
-   *  link did not say. */
+  /** In the air, and not on their feet. */
+  flies: boolean;
+  // Whatever a link did not say is null.
+  /** How high their feet are; or they themselves, in the air. */
   y: number | null;
-  /** How far up they look, in the air; null if they are on their feet. */
+  /** How far up they look. */
   pitch: number | null;
+  /** How far behind them the camera is: 1 is as usual. */
+  zoom: number | null;
+  /** Nobody is to be seen, only what they see. */
+  unseen: boolean | null;
 }
 
-export function linkTo({x, y, z, yaw, pitch}: Whereabouts): string {
-  const parts = [latOf(z).toFixed(6), lonOf(x).toFixed(6), compass(yaw)];
-  if (y !== null) {
-    parts.push(y.toFixed(1));
-    if (pitch !== null) {
-      parts.push(Math.round((pitch * 180) / Math.PI));
-    }
+const FLY = "fly";
+const WALK = "walk";
+const UNSEEN = "unseen";
+
+const degrees = (radians: number): number => (radians * 180) / Math.PI;
+
+export function linkTo(at: Whereabouts): string {
+  /** With no more after the point than there is any use for. */
+  const short = (n: number, places: number): string =>
+    String(Number(n.toFixed(places)));
+  const parts = [
+    latOf(at.z).toFixed(6),
+    lonOf(at.x).toFixed(6),
+    short(((-degrees(at.yaw) % 360) + 360) % 360, 1),
+    short(at.y ?? 0, 1),
+    short(degrees(at.pitch ?? 0), 1),
+    short(at.zoom ?? 1, 2),
+    at.flies ? FLY : WALK,
+  ];
+  if (at.unseen) {
+    parts.push(UNSEEN);
   }
   const {origin, pathname} = window.location;
   return `${origin}${pathname}#${parts.join(",")}`;
@@ -51,24 +74,27 @@ export function linkTo({x, y, z, yaw, pitch}: Whereabouts): string {
 export function placeIn(hash: string): Whereabouts | null {
   // Some of what a link is sent through writes its commas another way.
   const said = hash.replace(/^#/, "").replace(/%2C/gi, ",").split(",");
-  const [lat, lon, faces = 0, y = null, up = null] = said.map(Number);
+  const words = said.filter(part => /^[a-z]+$/.test(part));
+  const numbers = said.filter(part => !words.includes(part));
+  const [lat, lon, faces = 0, y = null, up = null, zoom = null] =
+    numbers.map(Number);
   if (
-    said.length < 2 ||
-    said.some(part => part.trim() === "" || !Number.isFinite(Number(part))) ||
+    numbers.length < 2 ||
+    numbers.some(n => n.trim() === "" || !Number.isFinite(Number(n))) ||
     Math.abs(lat - ARRIVAL.lat) > 1 ||
     Math.abs(lon - ARRIVAL.lon) > 1
   ) {
     return null;
   }
-  const most = 80;
   return {
     x: (lon - ARRIVAL.lon) * PER_LON,
     z: (ARRIVAL.lat - lat) * PER_LAT,
     yaw: (-faces * Math.PI) / 180,
     y,
-    pitch:
-      up === null
-        ? null
-        : (Math.max(-most, Math.min(most, up)) * Math.PI) / 180,
+    pitch: up === null ? null : (up * Math.PI) / 180,
+    zoom,
+    // The first of these links only said how far up they looked in the air.
+    flies: words.includes(FLY) || (up !== null && !words.includes(WALK)),
+    unseen: words.length === 0 ? null : words.includes(UNSEEN),
   };
 }
