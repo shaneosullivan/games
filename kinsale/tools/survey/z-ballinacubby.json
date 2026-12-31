@@ -11,7 +11,6 @@
     "roofColour": "#55585c",
     "notes": "Street View, Oct 2025, and the satellite picture: bright blue, dark windows, car port under the front.",
     "door": "#6d737c",
-    "window": "#3a3c40",
     "chimneys": false,
     "view": 270
   },
@@ -26,7 +25,6 @@
     "ground": "house",
     "roofColour": "#45484d",
     "notes": "Street View, Oct 2025, and the satellite picture: sage, slate, modern.",
-    "window": "#3a3c40",
     "chimneys": false,
     "view": 0
   },
@@ -41,7 +39,6 @@
     "ground": "house",
     "roofColour": "#45484d",
     "notes": "Street View, Oct 2025, and the satellite picture: sage, slate, tall chimney.",
-    "window": "#3a3c40",
     "view": 0
   },
   {
@@ -55,7 +52,6 @@
     "ground": "house",
     "roofColour": "#45484d",
     "notes": "Street View, Oct 2025, and the satellite picture: white modern barn of a house, dark slate.",
-    "window": "#3a3c40",
     "chimneys": false,
     "view": 0
   },
@@ -95,7 +91,6 @@
     "ground": "house",
     "roofColour": "#474b52",
     "notes": "Street View, Oct 2025, and the satellite picture: bare render, dark windows, boarded porch with a glass balcony.",
-    "window": "#33353a",
     "view": 180,
     "balconies": true
   },
