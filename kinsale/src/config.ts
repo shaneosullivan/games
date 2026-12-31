@@ -3120,12 +3120,33 @@ export const DOGS = {
   /** How long they stay in one place, seconds; and how often it is a chase. */
   rests: [2, 7] as const,
   chases: 0.22,
-  /** Whoever stops this near is run up to, metres, and sat down in front of;
-   *  until they are this far off again. */
+  /** Whoever has stood still this near, metres, for so many seconds is trotted
+   *  up to, at so many times a walk, and jumped up and down in front of; until
+   *  they are this far off again. */
   meets: 9,
+  after: 5,
+  trots: 1.55,
   leaves: 12,
-  /** Seconds from one bark to the next, sat there. */
-  barks: [5, 14] as const,
+  /** Seconds from one bark to the next, jumping about there. */
+  barks: [2, 5] as const,
+  /** So many jumps one after another, seconds for each, and seconds stood
+   *  wriggling before the next lot; how high, metres, for its size; and how far
+   *  up on its back legs it is, radians. */
+  jumps: {many: 5, each: 0.46, rests: 0.9, high: 0.26, rears: 0.55},
+  /** Down on one knee to pet one: seconds to get there; how far in front of
+   *  them it sits, for its size, and to their right, metres; how often they
+   *  stroke it, from how far in front of the top of its head to how far behind, and how far
+   *  into its fur; and where the camera goes, as CUDDLE.camera. */
+  pets: {
+    kneels: 0.5,
+    front: 0.58,
+    side: 0.1,
+    strokes: 0.75,
+    along: [0.03, -0.1] as const,
+    sinks: 0.01,
+    elbow: [0.8, -0.35, -0.3] as const,
+    camera: {round: 2.2, pitch: -0.2, near: 0.6, lasts: 2.5, high: 0.62},
+  },
   /** How far they keep from each other and from people, and from the sides of
    *  a car, metres. */
   apart: 0.75,
@@ -3187,8 +3208,8 @@ export const MONTY = {
    *  this near he has found them. */
   follows: 30,
   meets: 3.5,
-  /** Whoever stops this near, and is no higher above him or below, is brought
-   *  it: he sees them from further off than he would without it. */
+  /** Whoever stands still this near for DOGS.after seconds, and is no higher
+   *  above him or below, is brought it: he sees them from further off than he would without it. */
   sees: 24,
   level: 2.5,
   /** The most of a frame spent on where to throw it, milliseconds. */
@@ -9801,11 +9822,13 @@ export const MULTOSE = {
     along: 1.45,
     /** The one with a name to read, and somebody has brought it flowers: where
      *  it is, half its width and its height; how wide the name is on it and
-     *  how high up; and the flowers. It stands by itself at the front of the
-     *  newer ground, so that it can be found. */
+     *  how high up; and the flowers. It stands by itself north of the church,
+     *  just inside the wall, with its back to the bushes: `turn` is which way it
+     *  faces, radians round from east to south. */
     named: {
       name: "Marvin",
-      at: [-208, 19] as const,
+      at: [-218.2, -25.5] as const,
+      turn: 1.45,
       wide: 0.46,
       tall: 1.2,
       stone: 0xb9b6ac,
@@ -9858,6 +9881,64 @@ export const ELTINS_WOOD = {
   tall: 1.25,
   slab: "#efe9da",
   ink: "#1d4a2e",
+};
+
+/** The garden gnomes at Robin Rise: world/gnomes.ts. How big they are, 1 being
+ *  62 centimetres to the top of the hat; how thick one is to a car, metres,
+ *  as nobody on foot is stopped by one; and where each stands, how far up from
+ *  the ground, for the paving, what he is looking towards, and what he is about. */
+export const GNOMES = {
+  size: 1.1,
+  thick: 0.15,
+  all: [
+    // By the drive, waving the cars home.
+    {
+      ...{at: [-286.2, -2563.2], up: 0, sees: [-292, -2567]},
+      ...{does: "flag", coat: 0x2f6fd0, hat: 0xd8231f},
+    },
+    // Either side of the front door, and by the round room.
+    {
+      ...{at: [-310.2, -2557.2], up: 0, sees: [-308, -2566]},
+      ...{does: "waves", coat: 0x2f9e4f, hat: 0xe0321f},
+    },
+    {
+      ...{at: [-313.2, -2557], up: 0, sees: [-311, -2566]},
+      ...{does: "lamp", coat: 0xd8492a, hat: 0x2c57b8},
+    },
+    {
+      ...{at: [-303.2, -2557.6], up: 0, sees: [-300, -2566]},
+      ...{does: "cup", coat: 0x7d3fb5, hat: 0x2f9e4f},
+    },
+    // About the court, with their backs to the shrubs.
+    {
+      ...{at: [-314.4, -2540.2], up: 0, sees: [-305, -2539]},
+      ...{does: "digs", coat: 0xc9372b, hat: 0x2f9e4f},
+    },
+    {
+      ...{at: [-313.6, -2536.9], up: 0.05, sees: [-305, -2539]},
+      ...{does: "wheel", coat: 0xf0a01e, hat: 0xd8231f},
+    },
+    {
+      ...{at: [-309.5, -2533.9], up: 0.05, sees: [-306, -2541]},
+      ...{does: "stands", coat: 0x2f6fd0, hat: 0xd8231f},
+    },
+    {
+      ...{at: [-304.8, -2533.9], up: 0.05, sees: [-305.5, -2541]},
+      ...{does: "fish", coat: 0x2f9e4f, hat: 0x7d3fb5},
+    },
+    {
+      ...{at: [-302.9, -2540.4], up: 0.05, sees: [-300, -2534]},
+      ...{does: "waves", coat: 0xe05a9a, hat: 0x1c9c9c},
+    },
+  ] as ReadonlyArray<{
+    at: readonly [number, number];
+    up: number;
+    sees: readonly [number, number];
+    does:
+      "flag" | "cup" | "wheel" | "fish" | "lamp" | "digs" | "waves" | "stands";
+    coat: number;
+    hat: number;
+  }>,
 };
 
 /** Robin Rise: see world/robinRise.ts. Off its owners' photographs, and the

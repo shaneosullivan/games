@@ -6,6 +6,7 @@ import {
   CLIMB,
   CUDDLE,
   DIVE,
+  DOGS,
   DRIP,
   GARDEN_SWING,
   KART,
@@ -83,6 +84,8 @@ export interface Doing {
   falls: boolean;
   /** Sat down cross-legged with the cat on their lap. */
   cuddle: boolean;
+  /** Down on one knee, petting a dog. */
+  pets: boolean;
   /** The bench they are sat on, and just where on it. */
   bench: Seat | null;
   /** What that is doing to the ground, the longer they wait. */
@@ -213,6 +216,10 @@ export class Person {
   private sat = 0;
   /** And how far to sit cross-legged. */
   private crossed = 0;
+  /** And how far down they are on one knee, to a dog; and set from outside, a
+   *  spot on it, by how far along a stroke their hand is. */
+  private knelt = 0;
+  stroked: ((share: number, out: THREE.Vector3) => THREE.Vector3) | null = null;
   /** How far they are down on a bench, from 0 to 1, and which. */
   private benched = 0;
   private bench: Seat | null = null;
@@ -591,6 +598,12 @@ export class Person {
       0,
       1,
     );
+    this.knelt = THREE.MathUtils.clamp(
+      this.knelt +
+        (doing.pets && !riding && way === "foot" ? dt : -dt) / DOGS.pets.kneels,
+      0,
+      1,
+    );
     this.bench = doing.bench ?? this.bench;
     this.benched = THREE.MathUtils.clamp(
       this.benched +
@@ -626,6 +639,9 @@ export class Person {
       }
       if (this.crossed > 0) {
         this.cuddling(w, this.crossed);
+      }
+      if (this.knelt > 0) {
+        this.petting(w, this.knelt);
       }
       if (this.benched > 0) {
         this.resting(w, this.benched);
@@ -689,6 +705,9 @@ export class Person {
     }
     if (this.crossed > 0 && !riding) {
       this.crossLegs();
+    }
+    if (this.knelt > 0 && !riding) {
+      this.stroke();
     }
     if (this.benched > 0 && !riding && this.bench) {
       const on = THREE.MathUtils.smoothstep(this.benched, 0, 1);
@@ -826,6 +845,60 @@ export class Person {
     to("armRz", -0.1);
     to("elbowL", -0.55);
     to("elbowR", -0.55);
+  }
+
+  /** Down on one knee, bent over to a dog. */
+  private petting(w: Pose, much: number): void {
+    const to = (joint: Joint, angle: number): void => {
+      w[joint] = lerp(w[joint], angle, much);
+    };
+    to("lean", 0);
+    to("rise", 0);
+    to("twist", 0);
+    to("thighL", -1.5);
+    to("kneeL", 1.5);
+    to("footL", 0);
+    to("thighR", 0.05);
+    to("kneeR", 1.62);
+    to("footR", 0.5);
+    to("legsZ", 0.16);
+    to("spine", 0.42 + 0.02 * Math.sin(this.time * 1.9));
+    to("headX", 0.12 + 0.05 * Math.sin(this.time * 1.1));
+    to("headY", -0.1 + 0.1 * Math.sin(this.time * 0.6));
+    // The other hand is on the knee that is up.
+    to("armLx", -0.75);
+    to("armLz", 0.1);
+    to("elbowL", -0.5);
+  }
+
+  /** Their right hand over its head and down the back of it, and up again. */
+  private stroke(): void {
+    if (!this.stroked) {
+      return;
+    }
+    const {arms, elbows, group, time} = this;
+    const {strokes, elbow} = DOGS.pets;
+    const much = THREE.MathUtils.smoothstep(this.knelt, 0.4, 1);
+    const round = (time * strokes) % 1;
+    const down = THREE.MathUtils.smoothstep(round, 0, 0.65);
+    const back = THREE.MathUtils.smoothstep(round, 0.65, 1);
+    this.stroked(down - back, target);
+    target.y += 0.05 * Math.sin(Math.PI * back) + CUDDLE.palm.thick;
+    group.updateMatrixWorld(true);
+    was.copy(arms[1].quaternion);
+    const bent = elbows[1].rotation.x;
+    reach(arms[1], elbows[1], target, {
+      upper: BONES.upperArm,
+      lower: CUDDLE.palm.along,
+      knee: false,
+      pole: [-elbow[0], elbow[1], elbow[2]],
+    });
+    arms[1].quaternion.slerpQuaternions(
+      was,
+      spareTurn.copy(arms[1].quaternion),
+      much,
+    );
+    elbows[1].rotation.x = lerp(bent, elbows[1].rotation.x, much);
   }
 
   /** Looking down at what they have on their lap. */

@@ -1241,22 +1241,31 @@ function graves(b: MeshBuilder, streets: Streets): THREE.Mesh {
   const named = M.graves.named;
   const [nx, nz] = named.at;
   const ny = lie(nx, nz);
+  const [ox, oz] = [Math.cos(named.turn), Math.sin(named.turn)];
+  /** So far out in front of it, and to one side. */
+  const before = (out: number, side: number): Spot => [
+    nx + ox * out - oz * side,
+    nz + oz * out + ox * side,
+  ];
   {
     const {wide, tall} = named;
     const stone = new Paint(named.stone, LAYER.concrete);
-    slab(b, nx, ny, nz, 0, 0, cut(0, wide, tall), 0.14, stone);
-    b.box(nx, ny - 0.2, nz, 0, 1, wide * 2 + 0.25, 0.36, 0.32, stone);
+    slab(b, nx, ny, nz, named.turn, 0, cut(0, wide, tall), 0.14, stone);
+    b.box(nx, ny - 0.2, nz, -oz, ox, wide * 2 + 0.25, 0.36, 0.32, stone);
+    const [tx, tz] = before(0.66, 0.12);
+    const [mx, mz] = before(0.24, -0.02);
     bouquet(
       b,
-      new THREE.Vector3(nx + 0.66, lie(nx + 0.66, nz + 0.12) + 0.05, nz + 0.12),
-      new THREE.Vector3(nx + 0.24, ny + 0.36, nz - 0.02),
+      new THREE.Vector3(tx, lie(tx, tz) + 0.05, tz),
+      new THREE.Vector3(mx, ny + 0.36, mz),
     );
     placed.push([nx, nz, named.room]);
   }
   const {letters} = named;
+  const [lx, lz] = before(0.076, 0);
   const name = placard(
-    new THREE.Vector3(nx + 0.076, ny + letters.up, nz),
-    {x: 1, z: 0},
+    new THREE.Vector3(lx, ny + letters.up, lz),
+    {x: ox, z: oz},
     letters.wide,
     letters.tall,
     [512, 196],

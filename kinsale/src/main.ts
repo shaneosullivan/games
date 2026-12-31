@@ -201,6 +201,7 @@ import {buildRathbeg} from "./world/rathbeg";
 import {buildSandycove} from "./world/sandycove";
 import {GardenSwing} from "./world/gardenSwing";
 import {buildEstateSign} from "./world/estateSign";
+import {buildGnomes} from "./world/gnomes";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
 import {buildSchoolRoofs, buildSports, onTrack} from "./world/school";
@@ -631,6 +632,7 @@ async function build(
     () => buildConvent(streets),
     () => buildLongQuayHouse(streets),
     () => buildRobinRise(streets),
+    () => buildGnomes(streets),
     () => buildRathbeg(streets),
     () => buildSandycove(streets),
     () => buildPonds(map),
@@ -1709,8 +1711,12 @@ async function build(
       onFoot,
       person,
       guest.car,
+      doing.pets ? doing.yaw : null,
       dt,
     );
+    const {eager} = dogs;
+    flyer.eager = eager?.at ?? null;
+    person.stroked = eager && ((share, out) => eager.stroked(share, out));
     roger?.update(doing.feet, doing.yaw, onFoot, person, dt);
     sound.purr(Math.max(...cats.map(({cat}) => cat.purrs)));
     garage.all.forEach(one => one.update(flyer, camera.position, dt));
@@ -1733,7 +1739,14 @@ async function build(
     offerContests();
     swing(dt);
     dogNames.forEach(({name, tag}, k) =>
-      tag.show(t(name), flyer.dressing ? null : dogs.tag(k), camera),
+      tag.show(
+        dogs.eager && dogs.eager === dogs.all[k]
+          ? `▼ ${t(`Pet ${name}`)}`
+          : t(name),
+        // Not over their face, down there with it.
+        flyer.dressing || flyer.doing.pets ? null : dogs.tag(k),
+        camera,
+      ),
     );
     rogerName.show(
       t(ROGER.name),

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {MONTY, TOSS} from "../config";
+import {DOGS, MONTY, TOSS} from "../config";
 import type {Person} from "../person/person";
 import {dress} from "../render/lit";
 import {COAT} from "./cat";
@@ -8,7 +8,7 @@ import {CURLY, mouthOf} from "./dogShape";
 import {Fetched} from "./fetched";
 
 // Monty and his stick. He has it with him wherever he goes, and whoever he
-// comes and sits down in front of can take it and throw it. He is off after it,
+// comes and jumps about in front of can take it and throw it. He is off after it,
 // and always brings it back.
 
 /** A bit of a branch, with the stump of a twig on it. */
@@ -60,6 +60,8 @@ export class Fetching {
   private tries = 0;
   /** Seconds he has been right beside it, or been looking for them. */
   private beside = 0;
+  /** And that somebody has stood still where he can see them. */
+  private stood = 0;
   /** Where they were when he set off back to them. */
   private readonly sought = new THREE.Vector3();
   private there = false;
@@ -74,7 +76,7 @@ export class Fetching {
     });
   }
 
-  /** Whether he is sat in front of them with it. */
+  /** Whether he is in front of them with it. */
   get ready(): boolean {
     return this.there && this.doing === "carry" && this.dog.waits;
   }
@@ -83,6 +85,8 @@ export class Fetching {
     if (this.ready) {
       this.doing = "watch";
       this.dog.busy = true;
+      // Still, for them to get it out of his mouth.
+      this.dog.act("sit", true);
       this.stick.ask(person);
       this.aimed = this.trying = null;
       this.tries = 0;
@@ -164,7 +168,9 @@ export class Fetching {
     const level = Math.abs(feet.y - dog.at.y) < MONTY.level;
     if (this.doing === "carry") {
       const sees = there && still && level && far < MONTY.sees;
-      if (sees && !dog.met && far > MONTY.meets) {
+      this.stood = sees && !dog.met ? this.stood + dt : 0;
+      // Any nearer than that he trots up to them, as Harry does.
+      if (this.stood > DOGS.after && far > DOGS.meets) {
         dog.busy = true;
         this.doing = "bring";
         this.seek(feet);

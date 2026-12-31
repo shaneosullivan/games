@@ -359,6 +359,7 @@ src/
                      beach, and what is laid over them to be walked on
   world/maddenPark.ts Kinsale AFC's ground and car park, over Charles Fort
   world/robinRise.ts Robin Rise at Knocknahilan, its sheds and its fence
+  world/gnomes.ts    the garden gnomes there
   world/gaaGrounds.ts the new GAA grounds, as they will be when finished
   world/schoolGrounds.ts fences, lights and walls round the two schools
   world/ponds.ts     still water up on the hills
@@ -818,15 +819,24 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   (`HORSES.stabled`): the way to the door is found as the way home is, and from
   there it is straight in.
 
+## The gnomes at Robin Rise
+
+Nine of them stand about the garden (`GNOMES`, `world/gnomes.ts`), one waving
+the chequered flag by the drive. A new one is a line in `GNOMES.all`: where, what
+he looks at, his colours, and what he `does`.
+
 ## The dogs at Robin Rise
 
 `horses/dogs.ts` is what the two of them do, and `horses/dogShape.ts` is them: a
 curly golden one and a Yorkshire terrier, off their owners' photographs. They are
 not models but round lumps run together, with strips of drawn hair laid on, made
-when somebody first comes near. Where they go is `DOGS.haunts`.
+when somebody first comes near. Where they go is `DOGS.haunts`. Whoever stands
+still near them for five seconds is trotted up to and jumped up and down at, and
+down is to kneel and pet the one that is at them (`doing.pets`); up or the stick
+gets them up again.
 
-Monty always has his stick with him (`horses/stick.ts`, `MONTY`). When he has come and
-sat down in front of somebody they can **Throw the Stick**, and he brings it back,
+Monty always has his stick with him (`horses/stick.ts`, `MONTY`). When he has come up
+to somebody they can **Throw the Stick**, and he brings it back,
 however often. It is only thrown to where there is a way for him to run.
 `horses/fetched.ts` is the stick itself, in his mouth, their hand and the air, and
 Roger's chicken as well.

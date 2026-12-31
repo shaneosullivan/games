@@ -75,6 +75,7 @@ export class Rider {
       tuck: 0,
       falls: false,
       cuddle: false,
+      pets: false,
       bench: null,
     };
   }
