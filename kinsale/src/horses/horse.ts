@@ -124,6 +124,11 @@ export class Horse {
     joint("head").add(one);
   }
 
+  /** So many times bigger than it really is. */
+  grow(by: number): void {
+    this.mesh.scale.setScalar(this.scale * by);
+  }
+
   /** Where somebody sits on it, and how far it is tipped up, as it now is. */
   seat(out: THREE.Vector3): number {
     this.mesh.updateMatrixWorld(true);

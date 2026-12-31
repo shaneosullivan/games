@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type {Machine} from "../kart/physics";
 import {HOP, HORSES, WINGS} from "../config";
 import type {KART} from "../config";
-import type {FlyCamera} from "../core/flyCamera";
+import {type FlyCamera, drawnSize} from "../core/flyCamera";
 import type {Landing} from "../person/person";
 import {Fidgets} from "./fidgets";
 import {Going, Horse} from "./horse";
@@ -370,7 +370,10 @@ export class Herd {
       // Ridden into its own stable, it is home already.
       one.housed = one.stall !== null && within(one.stall, one.at);
       one.due = between(HORSES.stabled[one.housed ? "inside" : "outside"]);
-      one.left = one.housed || inside(one.ground, x, z) ? null : [x, z];
+      // High over its own field, it still has to come down.
+      const aloft = one.at.y - this.town.floor(x, z, one.at.y) > 2;
+      const back = one.housed || (inside(one.ground, x, z) && !aloft);
+      one.left = back ? null : [x, z];
       one.homing = one.left && setOff(HORSES.homeward.waits);
       one.wait = 5;
       one.grazing = false;
@@ -406,6 +409,7 @@ export class Herd {
           one.at.set(x, this.town.floor(x, z, 1000), z);
           one.left = one.to = one.homing = null;
           one.going.speed = 0;
+          one.horse.grow(1);
           continue;
         }
       }
@@ -416,6 +420,7 @@ export class Herd {
           one.horse.pose(one.going, dt);
           continue;
         }
+        one.horse.grow(1);
       }
       const dx = doing.feet.x - one.at.x;
       const dz = doing.feet.z - one.at.z;
@@ -487,6 +492,8 @@ export class Herd {
       doing.way === "foot" && !fly.airborne && fast < 0.1 && going.speed < 0.3,
       dt,
     );
+    // As they are, up high, or they would be a giant on a toy.
+    one.horse.grow(doing.size);
     this.place(one, dt);
     one.horse.pose(going, dt);
     const {mount} = this;
@@ -541,6 +548,7 @@ export class Herd {
       at.z += (dz / far) * by;
     }
     at.y = Math.max(at.y + going.climb * dt, this.town.floor(at.x, at.z, at.y));
+    one.horse.grow(drawnSize(at.y - Math.max(0, ground)));
     const up = at.y - this.town.floor(at.x, at.z, at.y) > 0.4 || !waits;
     going.fly = ease(going.fly ?? 0, up ? 1 : 0, 9);
     for (const k of ["air", "graze", "lean", "look", "swim"] as const) {

@@ -171,6 +171,13 @@ export interface Driven {
   go(turn: number, pedals: number | null, lever: boolean, dt: number): boolean;
 }
 
+/** How much bigger than life somebody so far over the ground is drawn, and
+ *  whatever they are riding: see FOLLOW.grow. */
+export function drawnSize(above: number): number {
+  const near = VIEW.near + Math.max(0, above) * VIEW.nearPerMetre;
+  return Math.max(1, near * FOLLOW.grow);
+}
+
 /**
  * Looking round the town: a person you steer, and a camera that keeps behind
  * them. `position` is their eyes, whatever they are doing; where the camera
@@ -596,8 +603,7 @@ export class FlyCamera {
     const above =
       this.position.y -
       Math.max(0, this.groundAt(this.position.x, this.position.z));
-    const near = VIEW.near + Math.max(0, above) * VIEW.nearPerMetre;
-    return Math.max(1, near * FOLLOW.grow);
+    return drawnSize(above);
   }
 
   /** The height of whatever they would stand on where they are, or of the
@@ -2800,8 +2806,7 @@ export class FlyCamera {
     const y = mix(
       this.eased -
         this.sunk +
-        (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up) * size +
-        H.up * this.high +
+        (mix(FOLLOW.up, -0.75, k) - LAUNCH.lag * up + H.up * this.high) * size +
         this.lookedUp(dt) *
           this.wide *
           (1 - k) *
