@@ -4546,6 +4546,19 @@ const PAIR = [
   [1, 2, 3, 4],
 ];
 const SPLITS = {
+  // Hamlets on the Glen: drawn as one with everything behind it. These are the
+  // painted cottages up its yard, and the back buildings beyond them. The
+  // black shed on the street is gone into, so it has no outline here: all of
+  // it is in src/world/hamlets.ts.
+  882981243: [
+    [
+      [-27.24, -99.98],
+      [-14.66, -93.18],
+      [-11.57, -98.9],
+      [-24.15, -105.7],
+    ],
+    [4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+  ],
   // The top of Cork Street: the blue house and the green one.
   760489688: [
     [0, 1, 2, [-57.2, -256], [-65.7, -264.2]],

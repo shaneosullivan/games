@@ -313,8 +313,9 @@ src/
   world/bars.ts      the rails beside steps, which have to be jumped on purpose
   world/forceField.ts  the edge of the map: a wall of light seen from close to
   world/ruined.ts    what is left of Ringrone Castle and its church
+  world/hamlets.ts   Hamlets: the black shed gone into, its yard and its garden
   world/ringrone.ts  the double gate into the stables at Ringrone
-  world/stables.ts   the stables: rooms with hay in, and doors that swing
+  world/stables.ts   the stables: rooms with hay and a tub of dinner in, and doors that swing
   world/creekHead.ts the slip at the top of the creek, and the signs beside
                      the road down to it
   world/whiteHouseYard.ts the White House's back door, and the rusty shed by it
@@ -677,6 +678,13 @@ false, 1 / 60, handbrake)` is one frame.
 
 ## Sam's Bar and pulling a pint
 
+Hamlets is next door to Sam's on The Glen, in `world/hamlets.ts`: a room with a
+bar in the black shed, tables under a roof of slats inside the gate, a row of
+painted cottages, and a garden with a bar of its own. The map has it all as one
+building, so `SPLITS` in `tools/build-map.mjs` leaves only the cottages there.
+Its open roofs are made apart from the houses (`houseKit(…, false)`), or the
+game would take them for something to hide what is behind.
+
 Sam's Bar is on The Glen. `world/samsBar.ts` is the front of it, off
 photographs, and building 882981242 is `byHand` in the survey so that the map
 does not draw it too. Within `SAMS.asks` of the door there is Go In, and inside
@@ -836,9 +844,11 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   walks at it and swings on a spring: `SwingDoors` in `world/stables.ts`.
 
 - **Each has a stable of its own**, with the name on the door
-  (`stable` in `HORSES.herd`). They go in for hay and a rest and come out again
-  (`HORSES.stabled`): the way to the door is found as the way home is, and from
-  there it is straight in.
+  (`stable` in `HORSES.herd`). They go in for their dinner and come out again
+  (`HORSES.stabled`). It is in a tub just where the nose of the one that lives
+  there comes to (`tub` in `world/stables.ts`), and they have it with somebody up
+  too, if they are ridden in. The way to the door is found as the way home is,
+  and from there it is straight in.
 
 ## The gnomes at Robin Rise
 

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BISCUIT, HORSES, STABLES} from "../config";
+import {BISCUIT, HORSES, STABLES, UNICORN} from "../config";
 import {t as say} from "../core/words";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {dress, townMaterial} from "../render/lit";
@@ -13,7 +13,7 @@ import {solids} from "./solids";
 import type {Streets} from "./streets";
 
 // The two ranges of stables at Ringrone: a row of rooms with nothing in them
-// but a bit of hay, each with a door on to the yard. There is no latch on the
+// but a bit of hay and a tub of dinner, each with a door on to the yard. There is no latch on the
 // doors. They swing both ways when somebody walks into them, on foot or on a
 // horse, and swing shut again after.
 //
@@ -207,7 +207,13 @@ function range(
       f.box(mid + s * (half + 0.05), t / 2, 0, 0.1, t + 0.08, tall, post);
     }
     f.box(mid, t / 2, tall - 0.02, S.door + 0.2, t + 0.08, 0.12, post);
-    const whose = HORSES.herd.find(h => h.stable === stalls.length)?.name;
+    const owner = HORSES.herd.find(h => h.stable === stalls.length);
+    const whose = owner?.name;
+    if (owner) {
+      const {past, ahead} = HORSES.stabled;
+      const big = owner.scale * (owner.breed === "shetland" ? 0.7 : 1);
+      tub(b, f, mid, deep / 2 + past + ahead * big, big, k, random);
+    }
     const {x, z} = f.at(mid, 0, 0);
     stalls.push({x, z, into: f.back.clone(), deep, wide: room});
     // The hinges on the same side all along, as somebody going in sees them.
@@ -264,6 +270,9 @@ function range(
         u < room * (k + 1) - t &&
         d > t + 0.6 &&
         d < deep - t - 0.05,
+      undefined,
+      whose === UNICORN ? S.rainbow.stalks : undefined,
+      whose === UNICORN,
     );
   }
 
@@ -332,6 +341,118 @@ function range(
   );
 }
 
+/** A rubber tub with oats in it, and carrots and apples on top. */
+function tub(
+  b: MeshBuilder,
+  f: Frame,
+  u: number,
+  d: number,
+  big: number,
+  which: number,
+  random: () => number,
+): void {
+  const T = STABLES.tub;
+  const around = 18;
+  const rubber = new THREE.Color(T.colours[which % T.colours.length]);
+  const dark = rubber.clone().multiplyScalar(0.6);
+  const oats = new THREE.Color(T.oats);
+  const at = (k: number, r: number, y: number): THREE.Vector3 => {
+    const a = (k / around) * Math.PI * 2;
+    return f.at(u + Math.cos(a) * r * big, d + Math.sin(a) * r * big, y * big);
+  };
+  const lip = 0.022;
+  const level = T.foot + ((T.top - T.foot) * T.full) / T.tall - lip;
+  for (let k = 0; k < around; k++) {
+    const out = at(k + 0.5, 1, 0)
+      .sub(at(k + 0.5, 0, 0))
+      .setY(0);
+    const ring = (
+      [r0, y0]: Spot,
+      [r1, y1]: Spot,
+      n: THREE.Vector3 | typeof UP,
+      color: THREE.Color,
+    ): void =>
+      b.quad(
+        at(k, r0, y0),
+        at(k + 1, r0, y0),
+        at(k + 1, r1, y1),
+        at(k, r1, y1),
+        n,
+        color,
+      );
+    ring([T.foot, 0], [T.top, T.tall], out, rubber);
+    ring([T.top, T.tall], [T.top - lip, T.tall], UP, rubber);
+    ring([T.top - lip, T.tall], [level, T.full], out.clone().negate(), dark);
+    // Heaped a little in the middle.
+    b.tri(
+      at(k, level, T.full),
+      at(k + 1, level, T.full),
+      at(k, 0, T.full + 0.03),
+      UP,
+      vary(oats, random, 0.16),
+    );
+  }
+  /** Something round and lying down, so wide at each step along it. */
+  const lump = (
+    [x, z]: Spot,
+    way: number,
+    long: number,
+    widths: ReadonlyArray<number>,
+    color: THREE.Color,
+  ): void => {
+    const sides = 8;
+    const wide = Math.max(...widths);
+    const spot = (n: number, j: number): THREE.Vector3 => {
+      const a = (j / sides) * Math.PI * 2;
+      const l = (n / (widths.length - 1) - 0.5) * long;
+      const w = Math.cos(a) * widths[n];
+      return f.at(
+        u + (x + Math.cos(way) * l - Math.sin(way) * w) * big,
+        d + (z + Math.sin(way) * l + Math.cos(way) * w) * big,
+        (T.full + 0.02 + wide * 0.6 + Math.sin(a) * widths[n]) * big,
+      );
+    };
+    for (let n = 0; n + 1 < widths.length; n++) {
+      const middle = f.at(
+        u + x * big,
+        d + z * big,
+        (T.full + 0.02 + wide * 0.6) * big,
+      );
+      for (let j = 0; j < sides; j++) {
+        const [p, q, r, s] = [
+          spot(n, j),
+          spot(n + 1, j),
+          spot(n + 1, j + 1),
+          spot(n, j + 1),
+        ];
+        const out = p.clone().add(r).multiplyScalar(0.5).sub(middle);
+        b.quad(p, q, r, s, out, color);
+      }
+    }
+  };
+  const orange = new THREE.Color(T.carrot);
+  const leaf = new THREE.Color(T.leaf);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + random();
+    const r = 0.08 + random() * 0.08;
+    const spot = [Math.cos(a) * r, Math.sin(a) * r] as const;
+    if (k % 2) {
+      const color = new THREE.Color(T.apples[(k >> 1) % T.apples.length]);
+      const ball = [0, 0.024, 0.034, 0.036, 0.032, 0.02, 0];
+      lump(spot, a, 0.072, ball, vary(color, random, 0.08));
+      continue;
+    }
+    const way = a + 1.2 + random();
+    const root = [0.001, 0.01, 0.016, 0.02, 0.022, 0.012];
+    lump(spot, way, 0.19, root, vary(orange, random, 0.08));
+    const top = [
+      spot[0] + Math.cos(way) * 0.12,
+      spot[1] + Math.sin(way) * 0.12,
+    ] as const;
+    lump(top, way, 0.06, [0.005, 0.013, 0.004], leaf);
+  }
+}
+
 /** A forkful of hay in a corner, and what has been trodden off it. */
 function hay(
   b: MeshBuilder,
@@ -343,11 +464,20 @@ function hay(
   fits: (u: number, d: number) => boolean,
   tall = wide * 0.5,
   stalks: number = STABLES.stalks,
+  rainbow = false,
 ): void {
   const S = STABLES;
   const straw = S.hay.map(c => new THREE.Color(c));
-  const pick = (): THREE.Color =>
-    vary(straw[Math.floor(random() * straw.length)], random, 0.14);
+  /** `which` of the seven colours it is, if it is a rainbow. */
+  const pick = (which: number): THREE.Color => {
+    const one = straw[Math.floor(random() * straw.length)];
+    const {hues, strong, light} = S.rainbow;
+    return vary(
+      rainbow ? new THREE.Color().setHSL(hues[which % 7], strong, light) : one,
+      random,
+      0.14,
+    );
+  };
   const lumps = Array.from({length: 24}, () => 0.8 + random() * 0.4);
   const around = 12;
   const rings = 4;
@@ -371,7 +501,7 @@ function hay(
         heap(j + 1, i),
       ];
       const n = r.clone().sub(p).cross(q.clone().sub(s));
-      b.quad(p, q, r, s, n.y < 0 ? n.negate() : n, pick());
+      b.quad(p, q, r, s, n.y < 0 ? n.negate() : n, pick(6 - j * 2));
     }
   }
   // Stalks: sticking out of the heap, and lying about.
@@ -386,7 +516,9 @@ function hay(
     }
     const y = loose
       ? 0.015
-      : tall * Math.cos((Math.min(1, out) * Math.PI) / 2) ** 1.4 * 0.95;
+      : tall *
+        Math.cos((Math.min(1, out) * Math.PI) / 2) ** 1.4 *
+        (rainbow ? 1.06 : 0.95);
     const way = random() * Math.PI * 2;
     const long = 0.1 + random() * 0.14;
     const up = loose ? 0.01 : (random() - 0.25) * 0.14;
@@ -405,7 +537,7 @@ function hay(
       e.clone().sub(w),
       p.clone().sub(w),
       UP,
-      pick(),
+      pick(k),
     );
   }
 }

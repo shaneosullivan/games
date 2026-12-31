@@ -1214,7 +1214,11 @@ export class Person {
     w.lean = lerp(w.lean, 1.15, down);
     w.spine = lerp(w.spine, 0.25, down);
     w.headX = lerp(w.headX, -0.75, down);
-    w.armLx = w.armRx = lerp(w.armLx, -1.35, down);
+    // Elbows out, or from behind they have no arms.
+    w.armLx = w.armRx = lerp(w.armLx, -1.05, down);
+    w.armLz = lerp(w.armLz, 0.85, down);
+    w.armRz = lerp(w.armRz, -0.85, down);
+    w.elbowL = w.elbowR = lerp(w.elbowL, -0.75, down);
     // Reared up under them, they lean in to its neck and hold on.
     const up = THREE.MathUtils.smoothstep(-tip, 0.35, 0.7);
     if (up > 0 && mount.speed < 1) {
@@ -1330,11 +1334,13 @@ export class Person {
     to("lean", 2.55);
     to("spine", -0.1);
     to("headX", -0.7);
-    to("armLx", 0.35 + shake);
-    to("armLz", 0.5 + other);
+    // Out wide and forward: straight in front of them their head hides them,
+    // and back along their sides they are lost against the rest.
+    to("armLx", -2.5 + shake);
+    to("armLz", 1.05 + other);
     to("elbowL", -0.12);
-    to("armRx", 0.35 + other);
-    to("armRz", -0.5 + shake);
+    to("armRx", -2.5 + other);
+    to("armRz", -1.05 + shake);
     to("elbowR", -0.12);
     to("thighL", 0.08 + other);
     to("kneeL", 0.12);
