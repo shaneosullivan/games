@@ -38,6 +38,8 @@ export const air = {
    *  eye is open. */
   stars: {value: 0},
   exposure: {value: 1},
+  /** How much headlights are on, 0 to 1. */
+  lamps: {value: 0},
   /** Where the clouds are, from above: one tile of sky. */
   cover: {value: null as THREE.Texture | null},
   /** How far the wind has carried them, metres. */

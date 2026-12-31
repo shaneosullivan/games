@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {DAYLIGHT, SKY} from "../config";
+import {DAYLIGHT, HEADLIGHTS, SKY} from "../config";
 import {air, bearingTo} from "./air";
 import type {Bearing} from "./solar";
 
@@ -63,6 +63,8 @@ export function daylight({azimuth, elevation}: Bearing): THREE.Vector3 {
   air.skyPower.value = lerp(a.bright, b.bright, share);
   air.exposure.value = lerp(a.exposure, b.exposure, share);
   air.stars.value = smoothstep(-elevation, 5, 14);
+  const [from, to] = HEADLIGHTS.when;
+  air.lamps.value = smoothstep(-elevation, -from, -to);
   // As good as along the ground, every bump in it would have a shadow a street
   // long, and the shadow pictures could not keep up.
   return bearingTo(

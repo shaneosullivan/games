@@ -179,6 +179,7 @@ src/
   core/gravity.ts    remembers whether there is
   core/clock.ts      remembers the day and the time that were chosen
   render/solar.ts    where the sun really is over Kinsale, at any time
+  render/beams.ts    what headlights light up
   render/daylight.ts what colour that makes the light and the sky
   person/person.ts   the person: their joints, and how they walk, swim and fly
   person/body.ts     their clothes and limbs
@@ -228,6 +229,7 @@ src/
                      there until it is asked for in the settings
   kart/physics.ts    how the go-kart goes: its tyres, weight, engine and brakes
   kart/kart.ts       what it runs into and over, what it looks like, driving it
+  kart/lamps.ts      the headlights on all of them
   kart/marks.ts      the black lines it leaves on the road
   kart/garage.ts     the four karts and the three rally cars, and which one they are in
   core/carSound.ts   what the engine of a rally car sounds like
@@ -522,6 +524,12 @@ two. Sunlight goes red by how much air it has come through.
   glows at night; and something that shines by itself divided by `exposure`, or
   it is white.
 - The windows of the pub show the same street at any hour.
+- **Whatever is being driven has headlights** once the sun is down
+  (`HEADLIGHTS`): six on the Stratos, six on the Fulvia and ten on the Delta, just
+  where the models have them, two on a kart and one on a bicycle. Each is a beam
+  of its own on the town (`render/beams.ts`), but for the others in a race, who
+  have one each. They throw no shadows. `kart/lamps.ts` lights the glass, and says
+  where the beams are.
 
 ## Gravity
 

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {BIKES, RACING} from "../config";
 import type {Mount} from "../horses/herd";
 import {Kart, KartParts, balance, partsOf, showKart} from "../kart/kart";
+import {findLamps} from "../kart/lamps";
 import {KartBody} from "../kart/physics";
 import type {Machine} from "../kart/physics";
 import {shadowPicture} from "../horses/herd";
@@ -62,6 +63,8 @@ export interface Racer {
 export class Rival implements Racer {
   readonly group = new THREE.Group();
   readonly body: KartBody;
+  /** Their headlights. */
+  readonly lamps: THREE.Object3D | null;
   private readonly rules: Rules;
   private readonly spec: Machine;
   /** Metres since the line, how far to the left, and metres a second. */
@@ -93,6 +96,7 @@ export class Rival implements Racer {
     this.model = new THREE.Group();
     this.model.add(...kart.looks!.children.map(o => o.clone(true)));
     recolour(this.model, "paint", who.paint);
+    this.lamps = findLamps(this.model);
     this.parts = partsOf(this.model);
     // Copied in the middle of a bend, it would be straight ahead at an angle.
     this.parts.upright.copy(kart.upright);

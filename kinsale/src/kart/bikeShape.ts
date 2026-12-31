@@ -104,6 +104,16 @@ function piece(name: string, at: Spot, bits: Bits, paint = 0): THREE.Group {
   return group;
 }
 
+/** Where the front of its lamp is, which goes before the basket if there is one,
+ *  or there would be only the shadow of that to ride by. */
+export function bikeLamp(basket: boolean): Spot {
+  const {hands} = BIKES.spec;
+  const back = BIKES.frame.head.top[1];
+  return basket
+    ? [0, hands.high - 0.13, back - 0.36]
+    : [0, hands.high - 0.1, back - 0.09];
+}
+
 /** A bicycle of one colour, and a basket on the front of it or not. */
 export function bikeShape(paint: number, basket: boolean): THREE.Group {
   const {spec, frame: F} = BIKES;
@@ -172,6 +182,7 @@ export function bikeShape(paint: number, basket: boolean): THREE.Group {
   // Everything that turns with the bars: made where it is, and then moved to
   // be about the line that it turns on.
   const {high, back, wide} = hands;
+  const lamp = bikeLamp(basket);
   const fork = piece(
     "fork",
     low3,
@@ -216,14 +227,7 @@ export function bikeShape(paint: number, basket: boolean): THREE.Group {
           0.016,
         ),
       ),
-      light: [
-        tube(
-          [0, high - 0.1, top[1] - 0.05],
-          [0, high - 0.1, top[1] - 0.09],
-          0.018,
-          0.027,
-        ),
-      ],
+      light: [tube([lamp[0], lamp[1], lamp[2] + 0.045], lamp, 0.018, 0.027)],
       ...(basket ? {wicker: wicker(high - 0.05, top[1] - 0.2)} : {}),
     },
     paint,

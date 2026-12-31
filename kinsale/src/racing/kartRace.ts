@@ -213,6 +213,11 @@ export class KartRace {
     this.lost = false;
   }
 
+  /** The headlights of everybody else. */
+  get lamps(): Array<THREE.Object3D> {
+    return this.on ? this.racing.flatMap(r => r.lamps ?? []) : [];
+  }
+
   /** How far from the line the player is, and how fast they go round. */
   get going(): {gone: number; v: number} {
     return this.me;

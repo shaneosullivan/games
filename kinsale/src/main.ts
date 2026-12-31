@@ -110,6 +110,7 @@ import {inRing} from "./world/buildings";
 import {Balloons} from "./balloon/field";
 import {Garage} from "./kart/garage";
 import type {Kart} from "./kart/kart";
+import {dim, shine} from "./kart/lamps";
 import {NameTag} from "./ui/nameTag";
 import {buildRiding} from "./ui/riding";
 import {buildSpeed} from "./ui/speed";
@@ -1597,6 +1598,9 @@ async function build(
     garage.now.look(inside);
     person.inside = inside;
     karting.update(camera.position, dt);
+    const lit = garage.now.used ? garage.now : null;
+    shine(lit?.lamps ?? null, karting.lamps);
+    garage.all.forEach(one => one.glow(one === lit ? air.lamps.value : 0));
     meeting.update(camera.position, dt);
     rides.tick(meeting);
     contests.tick(karting);
@@ -1766,6 +1770,7 @@ async function build(
     picture.draw(scene, camera);
     peephole.close();
     unseen.restore();
+    dim();
     previews.draw(dt);
   };
 

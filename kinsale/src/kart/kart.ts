@@ -4,7 +4,7 @@ import deltaUrl from "../assets/delta.glb";
 import fulviaUrl from "../assets/fulvia.glb";
 import kartUrl from "../assets/kart.glb";
 import stratosUrl from "../assets/stratos.glb";
-import {BIKES, KART, KARTS, RALLY} from "../config";
+import {BIKES, HEADLIGHTS, KART, KARTS, RALLY} from "../config";
 import type {Driven, FlyCamera} from "../core/flyCamera";
 import {shadowPicture} from "../horses/herd";
 import type {Mount} from "../horses/herd";
@@ -16,7 +16,8 @@ import {InTheWay, banks, lowWalls} from "../world/lowWalls";
 import {Touch, solids} from "../world/solids";
 import {stems} from "../world/stems";
 import {Marks} from "./marks";
-import {bikeShape} from "./bikeShape";
+import {bikeLamp, bikeShape} from "./bikeShape";
+import {lampsOf} from "./lamps";
 import {KartBody} from "./physics";
 import type {Machine} from "./physics";
 
@@ -61,6 +62,38 @@ const LOOKS: Record<Car["id"], string> = {
   fulvia: fulviaUrl,
   delta: deltaUrl,
 };
+
+/** The two on a go-kart, to be seen by day as well: a pot on a stalk each. */
+function kartLamps(): THREE.Group {
+  const pots = new THREE.Group();
+  const black = new THREE.MeshStandardMaterial({
+    color: 0x17181b,
+    roughness: 0.5,
+  });
+  const glass = new THREE.MeshStandardMaterial({
+    color: 0xe8eef0,
+    roughness: 0.1,
+  });
+  for (const [, x, y, z, across] of HEADLIGHTS.on.kart) {
+    const pot = new THREE.CylinderGeometry(across / 2 + 0.006, 0.028, 0.06, 20)
+      .rotateX(-Math.PI / 2)
+      .translate(x, y, z + 0.032);
+    const stalk = new THREE.CylinderGeometry(0.009, 0.009, 0.09, 8).translate(
+      x,
+      y - 0.06,
+      z + 0.04,
+    );
+    const front = new THREE.CircleGeometry(across / 2, 20)
+      .rotateY(Math.PI)
+      .translate(x, y, z);
+    pots.add(
+      new THREE.Mesh(pot, black),
+      new THREE.Mesh(stalk, black),
+      new THREE.Mesh(front, glass),
+    );
+  }
+  return pots;
+}
 
 /** What it has to ask about the town. */
 export interface Tarmac {
@@ -222,6 +255,9 @@ export class Kart implements Driven {
   private parts: KartParts | null = null;
   private needles: Record<"speed" | "revs", THREE.Object3D> | null = null;
   private readonly glass: Array<THREE.Material> = [];
+  private readonly tail: Array<THREE.MeshStandardMaterial> = [];
+  /** Its headlights: see lamps.ts. */
+  lamps: THREE.Object3D | null = null;
   /** In a race: what keeps it on the track; and somebody else's hands and feet
    *  on it, before the start and after the end. */
   fence: ((x: number, z: number) => Fence | null) | null = null;
@@ -314,6 +350,9 @@ export class Kart implements Driven {
       : car
         ? (await new GLTFLoader().loadAsync(LOOKS[car.id])).scene
         : await oneKart();
+    if (!car && !bike) {
+      scene.getObjectByName("kart")?.add(kartLamps());
+    }
     const {paint} = this.livery;
     const known = new Map<THREE.Material, THREE.MeshStandardMaterial>();
     scene.traverse(o => {
@@ -335,6 +374,9 @@ export class Kart implements Driven {
           dress(made);
         }
         known.set(was, made);
+        if (made.name === "tail") {
+          this.tail.push(made);
+        }
         if (made.name === "glass") {
           made.userData.opacity = made.opacity;
           this.glass.push(made);
@@ -360,7 +402,20 @@ export class Kart implements Driven {
     if (this.car) {
       this.needles = {speed: part("needle_speed"), revs: part("needle_revs")};
     }
-    this.model.add(part(car ? "car" : bike ? "bike" : "kart"));
+    const all = part(car ? "car" : bike ? "bike" : "kart");
+    if (bike) {
+      const [x, y, z] = bikeLamp(bike.basket);
+      this.lamps = lampsOf([["cycle", x, y, z, 0.054, 0]]);
+      // It is on what turns with the bars, which leans back.
+      const fork = part("fork");
+      fork.updateWorldMatrix(true, false);
+      this.lamps.applyMatrix4(fork.matrixWorld.clone().invert());
+      fork.add(this.lamps);
+    } else {
+      this.lamps = lampsOf(HEADLIGHTS.on[car?.id ?? "kart"]);
+      all.add(this.lamps);
+    }
+    this.model.add(all);
     this.show();
   }
 
@@ -384,6 +439,18 @@ export class Kart implements Driven {
   /** How it lies. */
   get frame(): THREE.Quaternion {
     return this.model.quaternion;
+  }
+
+  /** Somebody is in it, or has only got down to change their clothes. */
+  get used(): boolean {
+    return this.driver || this.held;
+  }
+
+  /** The lights at the back, with as much of them on as that. */
+  glow(on: number): void {
+    for (const m of this.tail) {
+      m.emissiveIntensity = 1 + on * HEADLIGHTS.tail;
+    }
   }
 
   /** Seen from the driver's seat, or from outside. */

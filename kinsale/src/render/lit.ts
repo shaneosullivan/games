@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {PEEP, PEEP_PARS, peepUniforms} from "./peephole";
 import {COVER_GLSL, QUAKE_GLSL, air, figure, quake} from "./air";
+import {BEAMS, BEAMS_PARS, beams} from "./beams";
 import {LAYER, Surfaces} from "./surfaces";
 import {CLOUDS, LIGHT, PERSON, TREMOR} from "../config";
 
@@ -134,6 +135,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
       quakeAt: quake.at,
       quakeLean: quake.lean,
       ...peepUniforms,
+      ...beams,
       ...d.uniforms,
     });
     shader.vertexShader = shader.vertexShader
@@ -169,6 +171,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
       ${COVER_GLSL}
       ${QUAKE_GLSL}
       ${PEEP_PARS}
+      ${BEAMS_PARS}
       ${d.fragmentPars ?? ""}`,
     );
     const after = (chunk: string, code: string | undefined): void => {
@@ -185,6 +188,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
     after(
       "lights_fragment_end",
       `reflectedLight.indirectDiffuse *= vec3(${LIGHT.skyTint.map(n => n.toFixed(2)).join(", ")});
+      ${BEAMS}
       ${d.after ?? ""}`,
     );
     shader.fragmentShader = f;

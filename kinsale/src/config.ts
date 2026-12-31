@@ -205,6 +205,76 @@ export const DAYLIGHT = {
   lowest: 3,
 };
 
+/** For driving at night: kart/lamps.ts and render/beams.ts. */
+export const HEADLIGHTS = {
+  /** They come on as the sun goes from the first of these to the second,
+   *  degrees up. */
+  when: [1.5, -1.5] as const,
+  colour: [1, 0.86, 0.66],
+  /** The most beams at once: ten on a Delta, and one for each of the others in
+   *  a race. */
+  most: 14,
+  /** Metres that they light, and the square of how far it is to where they are
+   *  half as bright. */
+  reach: 110,
+  fades: 420,
+  /** How much narrower they are above the middle and below it than across. */
+  above: 3.2,
+  below: 1.5,
+  /** The glare is this many times as wide as half the glass. */
+  glare: 5,
+  /** How bright each sort is; how far it has spread a metre out, to each side;
+   *  and how far down it points by then. */
+  sorts: {
+    head: {power: 0.62, wide: 0.55, down: 0.045},
+    /** For seeing a long way up the road. */
+    spot: {power: 1.7, wide: 0.17, down: 0.016},
+    /** For the edges of it, close to. */
+    fog: {power: 0.4, wide: 1.1, down: 0.12},
+    kart: {power: 1.1, wide: 0.5, down: 0.03},
+    cycle: {power: 1.2, wide: 0.36, down: 0.06},
+  },
+  /** The lamps that there are on the front of each, found from the models: see
+   *  Lamp in kart/lamps.ts. The big round ones in a row are all spots. */
+  on: {
+    stratos: [
+      ["head", -0.53, 0.68, -1.616, 0.144, 0],
+      ["head", 0.53, 0.68, -1.616, 0.144, 0],
+      ["spot", -0.36, 0.555, -1.951, 0.18, -0.13],
+      ["spot", -0.12, 0.555, -1.951, 0.18, -0.02],
+      ["spot", 0.12, 0.555, -1.951, 0.18, 0.02],
+      ["spot", 0.36, 0.555, -1.951, 0.18, 0.13],
+    ],
+    fulvia: [
+      ["head", -0.575, 0.66, -1.857, 0.125, 0],
+      ["head", -0.425, 0.66, -1.891, 0.125, 0],
+      ["head", 0.425, 0.66, -1.891, 0.125, 0],
+      ["head", 0.575, 0.66, -1.857, 0.125, 0],
+      ["spot", -0.19, 0.605, -2.016, 0.166, -0.03],
+      ["spot", 0.19, 0.605, -2.016, 0.166, 0.03],
+    ],
+    delta: [
+      ["head", -0.595, 0.712, -1.857, 0.121, 0],
+      ["head", -0.445, 0.712, -1.887, 0.116, 0],
+      ["head", 0.445, 0.712, -1.887, 0.116, 0],
+      ["head", 0.595, 0.712, -1.857, 0.121, 0],
+      ["spot", -0.42, 0.765, -2.052, 0.18, -0.13],
+      ["spot", -0.14, 0.765, -2.052, 0.18, -0.02],
+      ["spot", 0.14, 0.765, -2.052, 0.18, 0.02],
+      ["spot", 0.42, 0.765, -2.052, 0.18, 0.13],
+      ["fog", -0.57, 0.395, -1.967, 0.064, -0.15],
+      ["fog", 0.57, 0.395, -1.967, 0.064, 0.15],
+    ],
+    /** A pair stood on the front bumper. A real one has none. */
+    kart: [
+      ["kart", -0.27, 0.29, -0.86, 0.085, -0.04],
+      ["kart", 0.27, 0.29, -0.86, 0.085, 0.04],
+    ],
+  } as const,
+  /** The back lights of a car, times what they are by day. */
+  tail: 9,
+};
+
 export const CLOUDS = {
   /** One tile of cloud map covers this much sky before it repeats, metres. */
   tile: 9000,
