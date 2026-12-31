@@ -2874,6 +2874,11 @@ export const HORSES = {
  *  many times running it asks to be laid out again: see core/turned.ts. */
 export const FIT = {every: 500, nudges: 6};
 
+/** The buttons are put together again as the town is touched, no oftener than
+ *  this, seconds, and it takes so long: a few frames, even of a slow tablet.
+ *  See ui/afresh.ts. */
+export const AFRESH = {every: 3, lasts: 0.15};
+
 /** Somebody who stands still beside the stables has the cat come to them; and
  *  if they sit down, it gets up on their lap. */
 export const CUDDLE = {
