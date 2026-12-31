@@ -490,8 +490,9 @@ ground whether or not they can fly: that is theirs to choose again once off it.
 - **Anything laid over the ground goes in `decks`**, footpaths too, or people
   sink into it.
 - **Going fast just over the water they skim it** (`SKIM`), and the down button
-  will not put them in it until they stop. **Any quick way into the water is a
-  cannonball** (`CANNON`), off a pier or out of a dive. `splash` in
+  will not put them in it until they stop. **Off a pier into the water is a
+  cannonball** (`CANNON`). Out of the air, or leaping out of the water and back
+  in, they go in head first (`SWIM.dive`, `flyCamera.headFirst`). `splash` in
   `render/air.ts` is the last one: the water draws its rings, and the boats rock
   as they arrive. **Near it the water is bent**, for a few seconds, by a round
   piece cut fine enough (`HOLLOW_GLSL`), which the flat sea leaves a gap for:

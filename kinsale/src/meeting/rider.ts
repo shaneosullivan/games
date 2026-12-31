@@ -73,6 +73,7 @@ export class Rider {
       pace: 0,
       slip: 0,
       tuck: 0,
+      header: {much: 0, over: 0, bent: 0},
       falls: false,
       cuddle: false,
       pets: false,

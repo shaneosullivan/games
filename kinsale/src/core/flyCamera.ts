@@ -228,6 +228,7 @@ export class FlyCamera {
     skim: 0,
     surge: 0,
     tuck: 0,
+    header: {much: 0, over: 0, bent: 0},
     brake: 0,
     climbed: 0,
     slip: 0,
@@ -449,6 +450,13 @@ export class FlyCamera {
   private hop: {up: number; pull: number} | null = null;
   /** That was up out of the water, and they are not down yet. */
   private leapt = false;
+  /** Of a leap out of the water: how fast it began, whether their hands are
+   *  back in it, and seconds since the rest of them was; and how far down they
+   *  are for having dived. */
+  private sprang = 0;
+  private handsIn = false;
+  private headIn = Infinity;
+  private dips = 0;
   /** Sliding to a stop: which way, how fast still, how quickly that goes, and
    *  for how long it has. */
   private slide: {
@@ -1178,6 +1186,9 @@ export class FlyCamera {
           this.splash(SWIM.splash.out);
         }
         this.hop = {up: Math.sqrt(2 * pull * high), pull};
+        this.sprang = this.hop.up;
+        this.handsIn = false;
+        this.headIn = Infinity;
         this.slip = null;
       }
     }
@@ -2057,7 +2068,12 @@ export class FlyCamera {
         this.touchDown(floor);
       } else if (water && !this.grounded && this.falling > CANNON.least) {
         if (this.leapt && !this.hero) {
-          this.splash(SWIM.splash.back);
+          if (!this.handsIn) {
+            this.splash(SWIM.splash.back);
+          }
+          if (doing.header.much > 0.5) {
+            this.headIn = 0;
+          }
         } else {
           this.plunge(this.falling);
         }
@@ -2126,8 +2142,10 @@ export class FlyCamera {
     const falls = this.diving
       ? (position.y - floor) / Math.max(1, fast) < CANNON.ready
       : this.standing && !this.grounded && this.falling > 2 - CANNON.hop;
+    const heads = this.headFirst(floor, dt);
     doing.tuck +=
-      ((this.wet < DIVE.under * 0.6 || (water && falls) ? 1 : 0) - doing.tuck) *
+      ((!heads && (this.wet < DIVE.under * 0.6 || (water && falls)) ? 1 : 0) -
+        doing.tuck) *
       (1 - Math.exp(-14 * dt));
     if (this.wet < CANNON.hollow.lasts) {
       // At the bottom of the hollow they made, and then up on the spout; or
@@ -2151,6 +2169,68 @@ export class FlyCamera {
       doing.yaw = Math.atan2(-velocity.x, -velocity.z);
     }
     this.follow(dt, size);
+  }
+
+  /** Out of the water and back into it is a dive, as it is from up in the air, over the top and in with
+   *  their hands first; unless it is dry where they are to come down. `floor`
+   *  is where their eyes would be there. Whether it is
+   *  one, or is about to be. */
+  private headFirst(floor: number, dt: number): boolean {
+    const {hop, position, velocity, doing} = this;
+    const {turns, over, bends, touches, under, deep, eases} = SWIM.dive;
+    const {lerp, smoothstep} = THREE.MathUtils;
+    const {header} = doing;
+    this.headIn += dt;
+    const leaps = this.leapt && hop !== null && !this.hero && !this.riding;
+    let into = false;
+    let dives = false;
+    if (leaps) {
+      const {up, pull} = hop;
+      const high = Math.max(0, position.y - floor);
+      const left =
+        (up + Math.sqrt(Math.max(0, up * up + 2 * pull * high))) / pull;
+      const x = position.x + velocity.x * left;
+      const z = position.z + velocity.z * left;
+      const wet = (y: number): boolean => y <= PERSON.floats + 0.12;
+      into = wet(floor - FLY.eyeHeight) && wet(this.under(x, z, position.y));
+      const share = (this.sprang - up) / (2 * this.sprang);
+      const turned = smoothstep(share, ...(turns as [number, number]));
+      header.over = lerp(over[0], over[1], turned);
+      header.bent = bends * Math.sin(Math.PI * turned);
+      if (into && !this.handsIn && up < 0 && high < touches) {
+        this.handsIn = true;
+        this.splash(SWIM.splash.back);
+      }
+    } else if (this.headIn >= under && (this.diving || !this.grounded)) {
+      // Down from high up: straightened out for it just before the water.
+      const left = position.y - floor;
+      const fast = this.diving ? -velocity.y : this.falling;
+      const lands = this.diving
+        ? fast
+        : Math.sqrt(fast * fast + 2 * PERSON.gravity * Math.max(0, left));
+      const wet = floor - FLY.eyeHeight <= PERSON.floats + 0.12;
+      const falls = this.diving || (this.standing && !this.riding);
+      // Nor do they tuck up first, if that is how it is to end.
+      dives = wet && falls && fast > 0 && lands > CANNON.heads;
+      into = dives && left / fast < CANNON.ready;
+      if (into) {
+        header.over = over[1];
+        header.bent = 0;
+      }
+    } else if (this.headIn < under && doing.way === "swim") {
+      into = true;
+      const k = smoothstep(this.headIn, 0.1, under);
+      header.over = lerp(over[1], over[2], k);
+      header.bent = 0;
+    }
+    header.much += ((into ? 1 : 0) - header.much) * (1 - Math.exp(-eases * dt));
+    const dips =
+      this.headIn < under
+        ? deep * Math.sin((Math.PI * this.headIn) / under)
+        : 0;
+    this.dips += (dips - this.dips) * (1 - Math.exp(-20 * dt));
+    doing.feet.y -= this.dips;
+    return into || dives;
   }
 
   /** The ground feels it, if they stay down on one knee. */
@@ -2347,9 +2427,13 @@ export class FlyCamera {
     this.onSplash(new THREE.Vector3(x, 0, z), power);
   }
 
-  /** Into the water in a ball. */
+  /** Into the water in a ball, or head first, from high enough for a big
+   *  splash either way. */
   private plunge(fast: number): void {
     this.wet = 0;
+    if (this.doing.header.much > 0.5) {
+      this.headIn = 0;
+    }
     this.velocity.set(0, 0, 0);
     const {x, z} = this.position;
     const [least, most] = CANNON.power;

@@ -1021,7 +1021,7 @@ export class Kart implements Driven {
    *  put where it last had room; and if that is no good, further back. */
   private unwedge(pedals: number, dt: number): void {
     const {body, trail, tried, good} = this;
-    const {every, most, on, back, gets, turns} = this.spec.trail;
+    const {every, most, on, back, one, gets, turns} = this.spec.trail;
     const {x, z, yaw} = body;
     const last = trail[trail.length - 1];
     if (
@@ -1044,7 +1044,8 @@ export class Kart implements Driven {
     tried.on += pedals > 0.3 ? dt : 0;
     tried.back += pedals < -0.3 ? dt : 0;
     let spot: Spot | undefined;
-    if (tried.on > on && tried.back > back && tried.met) {
+    const both = tried.on > on && tried.back > back;
+    if (tried.met && (both || Math.max(tried.on, tried.back) > one)) {
       do {
         spot = trail.pop();
       } while (

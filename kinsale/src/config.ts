@@ -9950,6 +9950,14 @@ export const GNOMES = {
  *  satellite picture for where things stand. In the house's own metres `u`
  *  is west of its middle and `d` south of it. */
 export const ROBIN_RISE = {
+  /** The name of the house, on two posts beside the drive as it comes in from
+   *  the road: where, which way it faces, radians round from east to south, how
+   *  big the board is, how high up the middle of it, and its colours. */
+  sign: {
+    ...{at: [-275.5, -2552.4] as const, turn: 0.35},
+    ...{wide: 1.9, tall: 0.82, up: 1.3, thick: 0.07},
+    ...{board: 0x24503a, edge: 0xe9dcb8, posts: 0x6b4a30},
+  },
   middle: [-309, -2551] as const,
   /** The east gable, the middle one and the west one. */
   gables: [
@@ -12409,10 +12417,11 @@ export const KART = {
     stride: 0.42,
   },
   /** Places it had room, so far apart, metres, and how many are kept; and the
-   *  seconds of trying forwards and back with it going nowhere before it is
+   *  seconds of trying forwards and back with it going nowhere, or of only
+   *  one of them, as a bicycle's bar stays where it is put, before it is
    *  put back at one, which is to be so far off. */
   trail: {
-    ...{every: 1, off: 2.6, most: 40, on: 0.5, back: 1},
+    ...{every: 1, off: 2.6, most: 40, on: 0.5, back: 1, one: Infinity},
     /** So far from where it was, or turned by so much, is getting somewhere. */
     gets: 0.6,
     turns: 0.35,
@@ -12830,6 +12839,7 @@ const BIKE = {
     step: 0.3,
     stride: 0.3,
   },
+  trail: {...KART.trail, one: 3},
   /** Where they sit, how far they lean over the bars, radians, and the bars,
    *  which turn as far as the wheel does; and the middle of the cranks, with
    *  how far out the pedals are. */
@@ -12997,7 +13007,7 @@ const CAR = {
   shine: 0.75,
   /** Jammed across a lane it can still rock a good way to and fro. */
   trail: {
-    ...{every: 1.5, off: 4.5, most: 40, on: 1, back: 1.2},
+    ...{every: 1.5, off: 4.5, most: 40, on: 1, back: 1.2, one: Infinity},
     gets: 2,
     turns: 0.35,
   },
@@ -13727,6 +13737,16 @@ export const SWIM = {
   /** The splash as they leave it and as they come down, as CANNON.power: much
    *  less than jumping in, as they may do it again and again. */
   splash: {out: 0.3, back: 0.45},
+  /** And back into it head first. They go over between these shares of the way
+   *  through the leap, from so far over to so far, radians, bent this much in
+   *  the middle of it. Their hands are in the water at `touches` above where
+   *  they float. Then they are under for so many seconds, that much further down,
+   *  metres, and come up levelled out as far as the last of these. */
+  dive: {
+    turns: [0.3, 0.78] as const,
+    over: [0.15, 2.85, 1.35] as const,
+    ...{bends: 0.9, touches: 1.2, under: 0.75, deep: 0.8, eases: 9},
+  },
   /** The froth behind them, as a share of what skimming leaves; it opens out
    *  this much slower, as a share again; and slower than this, metres a second,
    *  there is none. */
@@ -13746,17 +13766,21 @@ export const SWIM = {
   steep: 0.5,
 };
 
-/** Into the water with their knees up: off a pier, or out of a dive. */
+/** Into the water from high up: off a pier with their knees up, or out of a
+ *  dive head first, as SWIM.dive. */
 export const CANNON = {
   /** Running off an edge this far above the water, metres, at this speed or
    *  more, they take a leap, this many metres a second up. */
   from: 1.5,
   run: 3,
   hop: 5.5,
-  /** Out of a dive they tuck up this long before the water, seconds; and any
+  /** Out of a dive they straighten up this long before the water, seconds; and any
    *  fall faster than this ends in a splash, metres a second. */
   ready: 0.42,
   least: 7,
+  /** Quicker than this as they get to the water, metres a second, and it is
+   *  head first instead: a drop of six metres or so, higher than a pier. */
+  heads: 17,
   /** The splash: how big from the slowest fall and from the fastest, and which
    *  that is. */
   power: [1.05, 1.9] as const,

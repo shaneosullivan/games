@@ -8,6 +8,8 @@ import {Face, Frame, arched, bar, casement, glaze} from "./frame";
 import {along, wallAlong} from "./planting";
 import {foldingChair} from "./outside";
 import {pipe} from "./steps";
+import {placard} from "./signs";
+import {stems} from "./stems";
 import type {Streets} from "./streets";
 import {BUSH, Plant} from "./trees";
 import {chimney, dish, drum} from "./trimmings";
@@ -504,7 +506,100 @@ export function buildRobinRise(streets: Streets): THREE.Group {
       ),
     );
   });
-  return b.tiles(townMaterial());
+  const names = nameBoard(b, lie);
+  const all = b.tiles(townMaterial());
+  all.add(...names);
+  return all;
+}
+
+/** The name of the house and a robin, to be read coming and going. */
+function nameBoard(
+  b: MeshBuilder,
+  lie: (x: number, z: number) => number,
+): ReadonlyArray<THREE.Mesh> {
+  const S = ROBIN_RISE.sign;
+  const [x, z] = S.at;
+  const [ox, oz] = [Math.cos(S.turn), Math.sin(S.turn)];
+  const y = lie(x, z);
+  const posts = new THREE.Color(S.posts);
+  for (const s of [-1, 1]) {
+    const px = x - oz * s * (S.wide / 2 + 0.06);
+    const pz = z + ox * s * (S.wide / 2 + 0.06);
+    const foot = lie(px, pz) - 0.4;
+    const tall = y + S.up + S.tall / 2 + 0.16 - foot;
+    b.box(px, foot, pz, -oz, ox, 0.12, 0.12, tall, posts);
+    b.box(px, foot + tall, pz, -oz, ox, 0.17, 0.17, 0.05, posts);
+    stems.add(px, pz, 0.08);
+  }
+  const low = y + S.up - S.tall / 2;
+  b.box(x, low, z, -oz, ox, S.wide, S.thick, S.tall, new THREE.Color(S.board));
+  return [1, -1].map(s =>
+    placard(
+      new THREE.Vector3(
+        x + ox * s * (S.thick / 2 + 0.012),
+        y + S.up,
+        z + oz * s * (S.thick / 2 + 0.012),
+      ),
+      {x: ox * s, z: oz * s},
+      S.wide,
+      S.tall,
+      [1024, 442],
+      lettered,
+    ),
+  );
+}
+
+function lettered(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const css = (hex: number): string => `#${hex.toString(16).padStart(6, "0")}`;
+  const {board, edge} = ROBIN_RISE.sign;
+  ctx.fillStyle = css(board);
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = ctx.fillStyle = css(edge);
+  ctx.lineWidth = 9;
+  ctx.strokeRect(24, 24, w - 48, h - 48);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = 'bold 134px Georgia, "Times New Roman", serif';
+  ctx.fillText("Robin Rise", w / 2, h * 0.7, w - 150);
+  // Sat on a twig over the name of it.
+  const blob = (
+    colour: string,
+    x: number,
+    y: number,
+    across: number,
+    down: number,
+    turned = 0,
+  ): void => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.ellipse(w / 2 + x, 112 + y, across, down, turned, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 150, 190);
+  ctx.quadraticCurveTo(w / 2, 174, w / 2 + 150, 188);
+  ctx.stroke();
+  ctx.lineWidth = 5;
+  for (const x of [-10, 14]) {
+    ctx.beginPath();
+    ctx.moveTo(w / 2 + x, 150);
+    ctx.lineTo(w / 2 + x, 182);
+    ctx.stroke();
+  }
+  blob("#7a5a3c", -62, 26, 40, 10, -0.35);
+  blob("#8a6a48", 0, 8, 52, 44, -0.2);
+  blob("#f1ead9", 12, 26, 34, 24, -0.1);
+  blob("#e2562a", 26, -8, 34, 36);
+  blob("#8a6a48", 14, -32, 28, 20, 0.2);
+  blob("#6b4d32", -22, 8, 32, 20, 0.35);
+  blob("#15110f", 26, -26, 6, 6);
+  ctx.fillStyle = "#3a2c20";
+  ctx.beginPath();
+  ctx.moveTo(w / 2 + 54, 82);
+  ctx.lineTo(w / 2 + 78, 92);
+  ctx.lineTo(w / 2 + 54, 98);
+  ctx.fill();
 }
 
 export interface Shed {

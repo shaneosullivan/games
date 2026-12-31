@@ -209,6 +209,7 @@ import {buildSchoolRoofs, buildSports, onTrack} from "./world/school";
 import {buildSigns, letterAt} from "./world/signs";
 import {decks} from "./world/decks";
 import {buildDugganBridge, clearDuggan} from "./world/dugganBridge";
+import {slides} from "./world/slides";
 import {solids} from "./world/solids";
 import {buildSteps} from "./world/steps";
 import {buildStonySteps} from "./world/stonySteps";
@@ -1190,7 +1191,14 @@ async function build(
     {
       // It steps up a kerb, and not on to a table.
       floor: (x, z, y) =>
-        Math.max(PERSON.floats, streets.top(x, z), decks.top(x, z, y + 0.45)),
+        // The stone sails on the quay are for riding up. They are solid as
+        // well, but only their sides keep anybody out.
+        Math.max(
+          PERSON.floats,
+          streets.top(x, z),
+          decks.top(x, z, y + 0.45),
+          slides.top(x, z, y + 0.45),
+        ),
       kind: loose,
       wet: (x, z, floor) =>
         loose(x, z, floor) === "water" ||

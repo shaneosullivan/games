@@ -71,6 +71,10 @@ export interface Doing {
   /** How nearly flat out the horse under them is going through the water. */
   surge: number;
   tuck: number;
+  /** How much of a dive head first they are in, out of the water and back into
+   *  it, from 0 to 1; how far over that has them, radians; and how bent they
+   *  are. */
+  header: {much: number; over: number; bent: number};
   /** How far their legs have swung out in front as they stop in the air: 1 is
    *  all the way, and less than nothing is on the way back. */
   brake: number;
@@ -687,13 +691,17 @@ export class Person {
     if (!kneeling && !riding && doing.tuck > 0.01) {
       this.tucking(w, doing.tuck);
     }
+    const heads = !kneeling && !riding && doing.header.much > 0.01;
+    if (heads) {
+      this.heading(w, doing.header);
+    }
     // Legs that are running are where they are: only a change from one thing
     // to another is eased.
     const settle = down
       ? 26
       : way === "climb"
         ? 26
-        : doing.tuck > 0.3
+        : doing.tuck > 0.3 || heads
           ? 17
           : doing.launch > 0.5 || doing.skid || Math.abs(doing.brake) > 0.02
             ? 18
@@ -1437,6 +1445,33 @@ export class Person {
       to(elbow, -0.75);
     }
     to("legsZ", 0.06);
+  }
+
+  /** Head first and all in one line, arms out in front, once they are over. */
+  private heading(w: Pose, {much, over, bent}: Doing["header"]): void {
+    const to = (joint: Joint, angle: number): void => {
+      w[joint] = lerp(w[joint], angle, much);
+    };
+    // A push with the arms to begin with, that ends up over their head.
+    to("lean", over);
+    to("roll", 0);
+    to("rise", 0);
+    to("spine", 0.7 * bent);
+    to("twist", 0);
+    to("headX", 0.1);
+    to("headY", 0);
+    for (const [s, thigh, knee, foot, armX, armZ, elbow] of [
+      [1, "thighL", "kneeL", "footL", "armLx", "armLz", "elbowL"],
+      [-1, "thighR", "kneeR", "footR", "armRx", "armRz", "elbowR"],
+    ] as const) {
+      to(thigh, -bent);
+      to(knee, 0.08);
+      to(foot, 0.9);
+      to(armX, -2.95);
+      to(armZ, s * -0.12);
+      to(elbow, -0.08);
+    }
+    to("legsZ", 0.02);
   }
 
   /** How wet they are, from 0 to 1. */

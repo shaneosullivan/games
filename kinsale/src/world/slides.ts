@@ -16,20 +16,36 @@ class Slides {
 
   /** Whether somebody with their feet there is on one. */
   under(x: number, feet: number, z: number): boolean {
-    return this.all.some(({ring, top}) => {
-      let inside = false;
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [a, b] = [ring[i], ring[j]];
-        if (
-          a.z > z !== b.z > z &&
-          x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x
-        ) {
-          inside = !inside;
-        }
-      }
-      return inside && Math.abs(top(x, z) - feet) < 0.4;
-    });
+    return this.all.some(
+      ({ring, top}) => within(ring, x, z) && Math.abs(top(x, z) - feet) < 0.4,
+    );
   }
+
+  /** How high the highest one at a spot is, if it is no higher than `most`. */
+  top(x: number, z: number, most: number): number {
+    let high = -Infinity;
+    for (const {ring, top} of this.all) {
+      if (within(ring, x, z)) {
+        const y = top(x, z);
+        high = y <= most ? Math.max(high, y) : high;
+      }
+    }
+    return high;
+  }
+}
+
+function within(ring: ReadonlyArray<Spot>, x: number, z: number): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [a, b] = [ring[i], ring[j]];
+    if (
+      a.z > z !== b.z > z &&
+      x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x
+    ) {
+      inside = !inside;
+    }
+  }
+  return inside;
 }
 
 type Top = (x: number, z: number) => number;
