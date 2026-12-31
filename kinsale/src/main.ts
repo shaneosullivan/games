@@ -198,6 +198,7 @@ import {buildRathbeg} from "./world/rathbeg";
 import {buildSandycove} from "./world/sandycove";
 import {GardenSwing} from "./world/gardenSwing";
 import {buildEstateSign} from "./world/estateSign";
+import {buildGnomes} from "./world/gnomes";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
 import {buildSchoolRoofs, buildSports, onTrack} from "./world/school";
@@ -626,6 +627,7 @@ async function build(
     () => buildConvent(streets),
     () => buildLongQuayHouse(streets),
     () => buildRobinRise(streets),
+    () => buildGnomes(streets),
     () => buildRathbeg(streets),
     () => buildSandycove(streets),
     () => buildPonds(map),

@@ -359,6 +359,7 @@ src/
                      beach, and what is laid over them to be walked on
   world/maddenPark.ts Kinsale AFC's ground and car park, over Charles Fort
   world/robinRise.ts Robin Rise at Knocknahilan, its sheds and its fence
+  world/gnomes.ts    the garden gnomes there
   world/gaaGrounds.ts the new GAA grounds, as they will be when finished
   world/schoolGrounds.ts fences, lights and walls round the two schools
   world/ponds.ts     still water up on the hills
@@ -787,6 +788,12 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   (`stable` in `HORSES.herd`). They go in for hay and a rest and come out again
   (`HORSES.stabled`): the way to the door is found as the way home is, and from
   there it is straight in.
+
+## The gnomes at Robin Rise
+
+Nine of them stand about the garden (`GNOMES`, `world/gnomes.ts`), one waving
+the chequered flag by the drive. A new one is a line in `GNOMES.all`: where, what
+he looks at, his colours, and what he `does`.
 
 ## The dogs at Robin Rise
 

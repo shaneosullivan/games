@@ -9852,6 +9852,64 @@ export const ELTINS_WOOD = {
   ink: "#1d4a2e",
 };
 
+/** The garden gnomes at Robin Rise: world/gnomes.ts. How big they are, 1 being
+ *  62 centimetres to the top of the hat; how thick one is to a car, metres,
+ *  as nobody on foot is stopped by one; and where each stands, how far up from the ground, for the paving,
+ *  what he is looking towards, and what he is about. */
+export const GNOMES = {
+  size: 1.1,
+  thick: 0.15,
+  all: [
+    // By the drive, waving the cars home.
+    {
+      ...{at: [-286.2, -2563.2], up: 0, sees: [-292, -2567]},
+      ...{does: "flag", coat: 0x2f6fd0, hat: 0xd8231f},
+    },
+    // Either side of the front door, and by the round room.
+    {
+      ...{at: [-310.2, -2557.2], up: 0, sees: [-308, -2566]},
+      ...{does: "waves", coat: 0x2f9e4f, hat: 0xe0321f},
+    },
+    {
+      ...{at: [-313.2, -2557], up: 0, sees: [-311, -2566]},
+      ...{does: "lamp", coat: 0xd8492a, hat: 0x2c57b8},
+    },
+    {
+      ...{at: [-303.2, -2557.6], up: 0, sees: [-300, -2566]},
+      ...{does: "cup", coat: 0x7d3fb5, hat: 0x2f9e4f},
+    },
+    // About the court, with their backs to the shrubs.
+    {
+      ...{at: [-314.4, -2540.2], up: 0, sees: [-305, -2539]},
+      ...{does: "digs", coat: 0xc9372b, hat: 0x2f9e4f},
+    },
+    {
+      ...{at: [-313.6, -2536.9], up: 0.05, sees: [-305, -2539]},
+      ...{does: "wheel", coat: 0xf0a01e, hat: 0xd8231f},
+    },
+    {
+      ...{at: [-309.5, -2533.9], up: 0.05, sees: [-306, -2541]},
+      ...{does: "stands", coat: 0x2f6fd0, hat: 0xd8231f},
+    },
+    {
+      ...{at: [-304.8, -2533.9], up: 0.05, sees: [-305.5, -2541]},
+      ...{does: "fish", coat: 0x2f9e4f, hat: 0x7d3fb5},
+    },
+    {
+      ...{at: [-302.9, -2540.4], up: 0.05, sees: [-300, -2534]},
+      ...{does: "waves", coat: 0xe05a9a, hat: 0x1c9c9c},
+    },
+  ] as ReadonlyArray<{
+    at: readonly [number, number];
+    up: number;
+    sees: readonly [number, number];
+    does:
+      "flag" | "cup" | "wheel" | "fish" | "lamp" | "digs" | "waves" | "stands";
+    coat: number;
+    hat: number;
+  }>,
+};
+
 /** Robin Rise: see world/robinRise.ts. Off its owners' photographs, and the
  *  satellite picture for where things stand. In the house's own metres `u`
  *  is west of its middle and `d` south of it. */
