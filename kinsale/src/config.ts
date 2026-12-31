@@ -13932,6 +13932,9 @@ export const TOURS = {
   same: 4,
   /** Seconds to wait for an answer from the internet. */
   patience: 15,
+  /** A button that asks if they are sure takes no answer for so many seconds,
+   *  or two quick taps would be a yes. */
+  sure: 0.6,
   scroll: {
     /** Where one hangs: so far past whoever left it, the way they were looking,
      *  and so far over their eyes, so that they are not in front of it. */

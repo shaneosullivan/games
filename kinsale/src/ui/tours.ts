@@ -41,7 +41,7 @@ const CSS = `
   display: flex; gap: 10px;
   align-items: center; max-width: 440px;
   font: 700 18px/1.15 system-ui, -apple-system, sans-serif; }
-.kt-tour[hidden] { display: none; }
+.kt-tour[hidden], .kt-tour button[hidden] { display: none; }
 .kt-tour button { font: inherit; color: #fff; border: 0; border-radius: 999px;
   min-height: 56px; padding: 0 20px; display: flex; align-items: center;
   justify-content: center; gap: 8px; touch-action: none; white-space: nowrap;
@@ -185,13 +185,16 @@ function sureButton(
   className: string,
   press: () => void,
 ): HTMLButtonElement {
-  let asked = false;
+  let asked = 0;
   const one = button(words, className, () => {
+    const now = performance.now();
     if (asked) {
-      press();
+      if (now - asked > TOURS.sure * 1000) {
+        press();
+      }
       return;
     }
-    asked = true;
+    asked = now;
     one.textContent = asks;
   });
   return one;
@@ -245,6 +248,9 @@ export class Tours {
   private now = 0;
   /** On their way there, still. */
   private going = false;
+  /** The one that is on its way to be saved. It is only sent once, whatever is
+   *  tapped or shut and opened again meanwhile, and stays as it was sent. */
+  private sending: Tour | null = null;
   /** The scroll that had to come down to them, and to where: see `rehang`. */
   private brought: {k: number; at: THREE.Vector3} | null = null;
   private readonly bar = make("div", "", "kt-tour ui-interactive");
@@ -342,6 +348,10 @@ export class Tours {
 
   private edit(k: number): void {
     const {tour, point} = this;
+    if (this.sending === tour) {
+      this.finish();
+      return;
+    }
     const old = tour.places[k] as TourPlace | undefined;
     // Where they are now, and not where they are by the time it is written.
     const at = old?.at ?? spotIn({...this.fly.whereabouts, unseen: false});
@@ -593,11 +603,14 @@ export class Tours {
         name.box.focus();
         return;
       }
-      send.disabled = true;
-      send.textContent = t("Saving…");
-      wrong.textContent = "";
+      if (this.sending) {
+        return;
+      }
+      this.sending = tour;
+      this.finish();
       sendTour(tour)
         .then(code => {
+          this.sending = null;
           // Unless they have started on another meanwhile.
           if (this.tour === tour) {
             keepTour(null);
@@ -606,13 +619,20 @@ export class Tours {
         })
         .catch((e: unknown) => {
           console.warn("No tour:", e);
-          wrong.textContent = t(
-            "It could not be saved just now. Your tour is still here, so try again in a little while.",
-          );
-          send.disabled = false;
-          send.textContent = t("Save my tour");
+          this.sending = null;
+          if (this.tour === tour) {
+            this.finish(
+              t(
+                "It could not be saved just now. Your tour is still here, so try again in a little while.",
+              ),
+            );
+          }
         });
     });
+    const sending = this.sending === tour;
+    if (sending) {
+      send.textContent = t("Saving…");
+    }
     list.body.replaceChildren(
       name.label,
       author.label,
@@ -636,6 +656,9 @@ export class Tours {
         ),
       ),
     );
+    for (const one of list.body.querySelectorAll("input, button")) {
+      (one as HTMLInputElement | HTMLButtonElement).disabled = sending;
+    }
     list.show(true, this.all);
   }
 
@@ -684,6 +707,8 @@ export class Tours {
       ),
     );
     list.body.scrollTop = 0;
+    // They may have shut it while it was being saved, and this is the link.
+    list.show(true, this.all);
   }
 
   // ---- going on one --------------------------------------------------------
