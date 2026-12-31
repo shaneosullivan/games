@@ -2944,12 +2944,13 @@ export const WINGS = {
   open: 0.7,
   stretch: {often: 0.16},
   /** Metres a second near the ground, for each speed there is to pick. As for
-   *  anybody who flies, it is faster the higher they are. */
-  speeds: {slow: 9, medium: 17, fast: 26},
+   *  anybody who flies, it is faster the higher they are, up to the most. */
+  speeds: {slow: 12, medium: 22, fast: 34},
+  most: 330,
   /** How quickly it answers the stick in the air; and how fast it goes up and
    *  down, next to somebody without one. */
   response: 3.4,
-  climbs: 0.55,
+  climbs: 0.42,
   /** ▼ held this long, seconds, with this many metres still to go, folds them
    *  and it dives. */
   dive: {
@@ -2957,7 +2958,7 @@ export const WINGS = {
     from: 9,
     /** Down it goes this many times as fast as it would have, and so much on
      *  top; along, this many times. Metres a second. */
-    down: 2.2,
+    down: 2.9,
     more: 16,
     along: 1.7,
     most: 200,
@@ -2981,7 +2982,7 @@ export const WINGS = {
   },
   /** Got down from away from home it flies back by itself: how fast, metres a
    *  second, how high over the ground, and how steeply it comes down to it. */
-  home: {speed: 22, high: 32, steep: 0.55, climbs: 10},
+  home: {speed: 28, high: 32, steep: 0.55, climbs: 10},
 };
 
 /** How often it looks whether it still fits the screen, milliseconds, and how

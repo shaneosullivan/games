@@ -1468,11 +1468,8 @@ export class FlyCamera {
 
   /** How fast something with wings goes, this high up and steered like this. */
   private onWings(): number {
-    const {bends, speeds} = WINGS;
-    const free = Math.min(
-      FLY.maxSpeed,
-      (this.speed() * speeds[this.gait]) / FLY.speed,
-    );
+    const {bends, most, speeds} = WINGS;
+    const free = Math.min(most, (this.speed() * speeds[this.gait]) / FLY.speed);
     const bend = THREE.MathUtils.smoothstep(
       Math.abs(this.stick.x),
       bends.from,
