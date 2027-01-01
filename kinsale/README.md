@@ -972,7 +972,9 @@ puts that up.
 - **Cutting and eating** (`eating.ts`) is the same for all of them: a `Cook` says
   what there is on the plate, its `meal`. Each piece is all of the food over again
   with what is past the cuts left out, by clipping planes, and a wall put in where
-  the knife went. The hands are the ones from the pub (`pub/arms.ts`).
+  the knife went. It need not be done well: a tap cuts right through the middle, or
+  a slice off something long, a short stroke goes on by itself to the far side, and
+  dashes show where (`meant`). The hands are the ones from the pub (`pub/arms.ts`).
 - **Lemon juice and chocolate are poured, not dropped** (`sauce.ts`,
   `BAKERY.sauces`): how deep it lies is kept on a grid, laid over the top pancake
   as a skin, and it runs down the side where it gets to the edge.

@@ -312,6 +312,16 @@ export class Thrown {
     mesh.instanceColor!.needsUpdate = true;
   }
 
+  /** Put down just where they are held, and not thrown at all. */
+  put(): void {
+    for (const p of this.all) {
+      if (p.held) {
+        p.v.set(0, 0, 0);
+        p.held = null;
+      }
+    }
+  }
+
   /** Let go of, going so fast. */
   toss(vx: number, vz: number): void {
     const fast = Math.hypot(vx, vz);

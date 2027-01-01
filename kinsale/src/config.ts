@@ -16650,6 +16650,8 @@ export const BAKERY = {
     /** How hard it can be thrown, metres a second, and how many pieces make it
      *  what it is called. */
     throws: 0.9,
+    /** A finger that goes no further than this is putting it there, metres. */
+    taps: 0.014,
     pieces: 5,
     lift: -0.035,
   },
@@ -16661,6 +16663,12 @@ export const BAKERY = {
   eating: {
     cuts: 5,
     least: 0.035,
+    /** A finger that has gone less far than that has only tapped it, and one that
+     *  goes this near the middle meant the middle, metres. And how fast the knife
+     *  goes on by itself from there, metres a second. */
+    tap: 0.014,
+    middle: 0.011,
+    speed: 0.42,
     apart: 0.0035,
     comes: 0.5,
     lifted: 1.15,

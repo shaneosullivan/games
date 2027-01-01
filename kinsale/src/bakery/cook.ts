@@ -114,7 +114,19 @@ export function meets(
     met.copy(way).multiplyScalar(t).add(origin);
     const high = lies(met.x, met.z);
     if (met.y <= high) {
-      met.y = high;
+      // Somewhere in the last of those steps, which is as wide as a berry is.
+      let [out, into] = [t - each, t];
+      for (let k = 0; k < 5; k++) {
+        const half = (out + into) / 2;
+        met.copy(way).multiplyScalar(half).add(origin);
+        if (met.y <= lies(met.x, met.z)) {
+          into = half;
+        } else {
+          out = half;
+        }
+      }
+      met.copy(way).multiplyScalar(into).add(origin);
+      met.y = lies(met.x, met.z);
       return met;
     }
   }

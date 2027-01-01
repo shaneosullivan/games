@@ -28,6 +28,14 @@ interface Cut {
   nz: number;
 }
 
+/** The knife going the rest of the way by itself. */
+interface Slicing {
+  cut: Cut;
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  gone: number;
+}
+
 interface Piece {
   group: THREE.Group;
   /** Which side of each cut it is on. */
@@ -74,10 +82,50 @@ function knife(): THREE.Group {
   hand.scale.z = 0.7;
   hand.position.set(0.11, 0.0105, 0);
   for (const one of [blade, hand]) {
+    one.material.transparent = true;
+    one.renderOrder = 6;
     one.castShadow = true;
     g.add(one);
   }
   return g;
+}
+
+/** How many places there are along the line that shows where it will be cut, and
+ *  how wide that is, metres. */
+const MARKS = 60;
+const LINE = 0.0028;
+
+/** Dashes, to be laid over the food: dark ones, and white ones in those, or they
+ *  would not show on icing or not on chocolate. */
+function dashes(): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute(
+    "position",
+    new THREE.BufferAttribute(new Float32Array(MARKS * 24), 3),
+  );
+  const shade = new Float32Array(MARKS * 24).fill(1);
+  shade.fill(0.06, 0, MARKS * 12);
+  shape.setAttribute("color", new THREE.BufferAttribute(shade, 3));
+  const index: Array<number> = [];
+  for (let k = 0; k < MARKS * 8; k += 4) {
+    index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+  }
+  shape.setIndex(index);
+  const mesh = new THREE.Mesh(
+    shape,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      // Over whatever is on it, but for the knife.
+      transparent: true,
+      depthTest: false,
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.renderOrder = 5;
+  return mesh;
 }
 
 export class Eating {
@@ -94,6 +142,13 @@ export class Eating {
   private readonly start = new THREE.Vector3();
   private readonly crumbs: Bits;
   private cutting = false;
+  private slicing: Slicing | null = null;
+  private readonly line = dashes();
+  /** Which pieces have been had, by which side of the cuts there were then. */
+  private readonly eaten: Array<string> = [];
+  /** What is left of it: the middle, which way it is long, how far it is from
+   *  there to its ends, and nothing for that if it is as good as round. */
+  private readonly left = {x: 0, z: 0, ax: 1, az: 0, long: 0};
   private entered = false;
   private clock = 0;
   private turned = 0.5;
@@ -133,7 +188,8 @@ export class Eating {
       }),
     );
     this.knife.visible = false;
-    this.group.add(this.knife, this.crumbs.mesh);
+    this.group.add(this.knife, this.crumbs.mesh, this.line);
+    this.measure();
     for (const cut of meal.cuts ?? []) {
       this.cuts.push(cut);
     }
@@ -143,7 +199,14 @@ export class Eating {
   }
 
   down(finger: Finger): void {
-    if (this.held || this.meal.cuts || this.cuts.length >= E.cuts) {
+    // One that is still on its way is done with, for somebody quick.
+    this.finish();
+    if (
+      this.held ||
+      this.meal.cuts ||
+      this.ended >= 0 ||
+      this.cuts.length >= E.cuts
+    ) {
       return;
     }
     this.cutting = true;
@@ -158,8 +221,8 @@ export class Eating {
       return;
     }
     this.aim(finger);
-    const {at, start, meal} = this;
-    const on = meal.lies(at.x, at.z) !== null;
+    const {at, start} = this;
+    const on = this.there(at.x, at.z);
     this.entered ||= on;
     if (this.entered && !on && at.distanceTo(start) > E.least) {
       // Right through, and out at the other side.
@@ -168,10 +231,9 @@ export class Eating {
   }
 
   up(): void {
-    if (this.cutting && this.at.distanceTo(this.start) > E.least) {
+    if (this.cutting) {
       this.cut();
     }
-    this.cutting = false;
   }
 
   /** Another bite. */
@@ -186,29 +248,228 @@ export class Eating {
     }
   }
 
-  private cut(): void {
-    const {at, start, cuts, meal} = this;
-    this.cutting = false;
-    const [dx, dz] = [at.x - start.x, at.z - start.z];
-    const long = Math.hypot(dx, dz);
-    const cut = {x: start.x, z: start.z, nx: -dz / long, nz: dx / long};
-    // Along all of it, as nobody stops half way: was there any of it there?
-    let through = 0;
-    for (let s = -0.3; s < 0.3; s += EACH) {
-      const [x, z] = [cut.x - cut.nz * s, cut.z + cut.nx * s];
-      through += meal.lies(x, z) === null ? 0 : 1;
+  /** Whether there is any of it there still. */
+  private there(x: number, z: number): boolean {
+    return this.meal.lies(x, z) !== null && !this.had(this.sideOf(x, z));
+  }
+
+  private sideOf(x: number, z: number): string {
+    return this.cuts
+      .map(c => ((x - c.x) * c.nx + (z - c.z) * c.nz > 0 ? "+" : "-"))
+      .join("");
+  }
+
+  private had(key: string): boolean {
+    return this.eaten.some(one => key.startsWith(one));
+  }
+
+  private measure(): void {
+    const all: Array<[number, number]> = [];
+    for (let x = -HALF; x <= HALF; x += EACH) {
+      for (let z = -HALF; z <= HALF; z += EACH) {
+        if (this.there(PLATE[0] + x, PLATE[2] + z)) {
+          all.push([PLATE[0] + x, PLATE[2] + z]);
+        }
+      }
     }
-    if (through < 3) {
+    if (!all.length) {
       return;
     }
-    cuts.push(cut);
+    const {left} = this;
+    const mean = (of: (x: number, z: number) => number): number =>
+      all.reduce((sum, [x, z]) => sum + of(x, z), 0) / all.length;
+    left.x = mean(x => x);
+    left.z = mean((_x, z) => z);
+    const xx = mean(x => (x - left.x) ** 2);
+    const zz = mean((_x, z) => (z - left.z) ** 2);
+    const xz = mean((x, z) => (x - left.x) * (z - left.z));
+    const turn = Math.atan2(2 * xz, xx - zz) / 2;
+    [left.ax, left.az] = [Math.cos(turn), Math.sin(turn)];
+    const off = Math.hypot((xx - zz) / 2, xz);
+    const [more, less] = [(xx + zz) / 2 + off, (xx + zz) / 2 - off];
+    left.long =
+      more > less * 2
+        ? Math.max(
+            ...all.map(([x, z]) =>
+              Math.abs((x - left.x) * left.ax + (z - left.z) * left.az),
+            ),
+          )
+        : 0;
+  }
+
+  /** Where it would be cut for what the finger has done so far. It need not be
+   *  done well: it is as likely to be somebody of four. */
+  private meant(): Cut | null {
+    const {at, start, left} = this;
+    const [dx, dz] = [at.x - start.x, at.z - start.z];
+    const long = Math.hypot(dx, dz);
+    if (long < E.tap) {
+      return left.long ? this.across() : this.through();
+    }
+    const cut = {x: start.x, z: start.z, nx: -dz / long, nz: dx / long};
+    const off = (left.x - cut.x) * cut.nx + (left.z - cut.z) * cut.nz;
+    if (Math.abs(off) < E.middle || !this.ends(cut)) {
+      [cut.x, cut.z] = [left.x, left.z];
+    }
+    // The same one twice is no cut at all.
+    const again = this.cuts.some(
+      c =>
+        Math.abs(c.nx * cut.nx + c.nz * cut.nz) > 0.995 &&
+        Math.abs((c.x - left.x) * c.nx + (c.z - left.z) * c.nz) < 0.006 &&
+        Math.abs((cut.x - left.x) * cut.nx + (cut.z - left.z) * cut.nz) < 0.006,
+    );
+    return again ? null : cut;
+  }
+
+  /** A tap on something round: right through the middle from there, or if it is
+   *  cut that way already, where the biggest piece is. */
+  private through(): Cut {
+    const {at, left, cuts} = this;
+    const [x, z] = [at.x - left.x, at.z - left.z];
+    const half = (a: number): number => ((a % Math.PI) + Math.PI) % Math.PI;
+    let way =
+      Math.hypot(x, z) < E.middle ? Math.PI / 2 : half(Math.atan2(z, x));
+    const ways = cuts
+      .map(c => half(Math.atan2(-c.nx, c.nz)))
+      .sort((a, b) => a - b);
+    const near = ways.some(w => {
+      const off = half(w - way);
+      return Math.min(off, Math.PI - off) < 0.3;
+    });
+    if (near) {
+      let most = 0;
+      ways.forEach((w, k) => {
+        const gap = (ways[k + 1] ?? ways[0] + Math.PI) - w;
+        if (gap > most + 1e-3) {
+          most = gap;
+          way = w + gap / 2;
+        }
+      });
+    }
+    return {x: left.x, z: left.z, nx: -Math.sin(way), nz: Math.cos(way)};
+  }
+
+  /** And on something long: a slice off it, straight across. */
+  private across(): Cut {
+    const {at, left, cuts} = this;
+    const {ax, az, long} = left;
+    const along = (p: {x: number; z: number}): number =>
+      (p.x - left.x) * ax + (p.z - left.z) * az;
+    const end = long * 0.86;
+    let s = THREE.MathUtils.clamp(along(at), -end, end);
+    const there = cuts
+      .filter(c => Math.abs(c.nx * ax + c.nz * az) > 0.8)
+      .map(along);
+    if (there.some(o => Math.abs(o - s) < 0.012)) {
+      const all = [-long, ...there, long].sort((a, b) => a - b);
+      let most = 0;
+      all.slice(1).forEach((o, k) => {
+        if (o - all[k] > most + 1e-4) {
+          most = o - all[k];
+          s = (o + all[k]) / 2;
+        }
+      });
+    }
+    return {x: left.x + ax * s, z: left.z + az * s, nx: ax, nz: az};
+  }
+
+  /** Where a cut goes in and comes out, along it. Nothing if it is past it. */
+  private ends(c: Cut): [number, number] | null {
+    let [first, last, many] = [0, 0, 0];
+    for (let s = -0.34; s < 0.34; s += EACH) {
+      if (this.there(c.x - c.nz * s, c.z + c.nx * s)) {
+        first = many++ ? first : s;
+        last = s;
+      }
+    }
+    return many < 3 ? null : [first, last];
+  }
+
+  /** All the way along, as nobody means to stop half way. The knife does by
+   *  itself what the finger has not. */
+  private cut(): void {
+    const {at, start} = this;
+    this.cutting = false;
+    const cut = this.meant();
+    const ends = cut && this.ends(cut);
+    if (!cut || !ends) {
+      return;
+    }
+    const along = (p: THREE.Vector3): number =>
+      -(p.x - cut.x) * cut.nz + (p.z - cut.z) * cut.nx;
+    const tapped = at.distanceTo(start) < E.tap;
+    const back = tapped
+      ? along(at) > (ends[0] + ends[1]) / 2
+      : along(at) < along(start);
+    const [far, near] = back
+      ? [ends[0] - 0.01, ends[1] + 0.01]
+      : [ends[1] + 0.01, ends[0] - 0.01];
+    const on = (s: number): THREE.Vector3 =>
+      new THREE.Vector3(cut.x - cut.nz * s, 0.011, cut.z + cut.nx * s);
+    const now = tapped ? near : along(at);
+    const past = back ? now <= far : now >= far;
+    this.slicing = {cut, from: on(past ? far : now), to: on(far), gone: 0};
+    start.copy(on(near));
+    this.entered = true;
+    if (past) {
+      this.finish();
+    }
+  }
+
+  /** And it is in two. */
+  private finish(): void {
+    const {slicing, meal} = this;
+    if (!slicing) {
+      return;
+    }
+    this.slicing = null;
+    const {cut} = slicing;
+    const [a, b] = this.ends(cut) ?? [0, 0];
+    this.cuts.push(cut);
     this.sound.slice();
     this.divide();
     for (let k = 0; k < 12; k++) {
-      const s = Math.random() * long;
-      spot.set(start.x + (dx / long) * s, at.y, start.z + (dz / long) * s);
-      this.crumb(spot, 0.25);
+      const s = a + Math.random() * (b - a);
+      const [x, z] = [cut.x - cut.nz * s, cut.z + cut.nx * s];
+      this.crumb(spot.set(x, meal.lies(x, z) ?? 0.02, z), 0.25);
     }
+  }
+
+  /** Shows where it is about to be cut. */
+  private mark(): void {
+    const {line, meal} = this;
+    const cut = this.slicing?.cut ?? (this.cutting ? this.meant() : null);
+    line.visible = cut !== null;
+    if (!cut) {
+      return;
+    }
+    const at = line.geometry.getAttribute("position");
+    for (let n = 0; n < MARKS * 2; n++) {
+      const inner = n >= MARKS;
+      const wide = inner ? LINE / 2 : LINE;
+      const more = inner ? 0 : LINE / 2;
+      const ends = [0, 1].map(end => {
+        // A dash, and then a bit of nothing.
+        const s =
+          (((n % MARKS) + end * 0.6) / MARKS - 0.5) * 0.66 +
+          (end ? more : -more);
+        const [x, z] = [cut.x - cut.nz * s, cut.z + cut.nx * s];
+        return {x, z, y: this.there(x, z) ? meal.lies(x, z)! : null};
+      });
+      // Not down to nowhere off the edge of it: all in one place is not drawn.
+      const on = ends.every(({y}) => y !== null);
+      for (let v = 0; v < 4; v++) {
+        const {x, y, z} = ends[v >> 1];
+        const out = v % 2 ? -wide : wide;
+        at.setXYZ(
+          n * 4 + v,
+          on ? x + cut.nx * out : 0,
+          on ? y! + 0.0015 : 0,
+          on ? z + cut.nz * out : 0,
+        );
+      }
+    }
+    at.needsUpdate = true;
   }
 
   private crumb(from: THREE.Vector3, fast: number): void {
@@ -235,7 +496,7 @@ export class Eating {
 
   /** What is on each side of all of the cuts. */
   private divide(): void {
-    const {cuts, meal} = this;
+    const {meal} = this;
     this.clear();
     const sorts = new Map<string, Array<[number, number, number]>>();
     for (let x = -HALF; x <= HALF; x += EACH) {
@@ -245,9 +506,10 @@ export class Eating {
         if (high === null) {
           continue;
         }
-        const key = cuts
-          .map(c => ((px - c.x) * c.nx + (pz - c.z) * c.nz > 0 ? "+" : "-"))
-          .join("");
+        const key = this.sideOf(px, pz);
+        if (this.had(key)) {
+          continue;
+        }
         const all = sorts.get(key) ?? [];
         all.push([px, pz, high]);
         sorts.set(key, all);
@@ -260,6 +522,7 @@ export class Eating {
       }
     }
     this.found.forEach(one => (one.visible = false));
+    this.measure();
   }
 
   private piece(
@@ -414,7 +677,12 @@ export class Eating {
   step(dt: number): void {
     this.clock += dt;
     this.crumbs.step(dt);
+    if (this.wanted > 0) {
+      this.cutting = false;
+      this.finish();
+    }
     this.slice(dt);
+    this.mark();
     if (!this.held && this.wanted > 0 && this.ended < 0) {
       if (!this.pieces.length) {
         // All in one go, if that is how they want it.
@@ -424,6 +692,12 @@ export class Eating {
       // The nearest of them first.
       this.pieces.sort((a, b) => b.middle.z - a.middle.z);
       this.held = this.pieces.shift() ?? null;
+      if (this.held) {
+        // Or to cut what is left would bring it back.
+        const {sides} = this.held;
+        this.eaten.push(sides.map(s => (s > 0 ? "+" : "-")).join(""));
+        this.measure();
+      }
       this.since = 0;
       this.bites = 0;
     }
@@ -440,14 +714,23 @@ export class Eating {
   }
 
   private slice(dt: number): void {
-    const {knife: k, at, start} = this;
+    const {knife: k, at, start, slicing} = this;
+    if (slicing) {
+      const {from, to} = slicing;
+      slicing.gone += E.speed * dt;
+      const far = from.distanceTo(to);
+      at.lerpVectors(from, to, Math.min(1, slicing.gone / Math.max(far, 1e-4)));
+      if (slicing.gone >= far) {
+        this.finish();
+      }
+    }
     k.visible =
       !this.meal.cuts &&
       !this.held &&
       this.wanted === 0 &&
       this.cuts.length < E.cuts &&
       this.ended < 0;
-    if (!this.cutting) {
+    if (!this.cutting && !slicing) {
       // Above it, until it is wanted.
       at.lerp(
         spot.set(PLATE[0] + 0.1, 0.1, PLATE[2] - 0.02),
@@ -559,13 +842,15 @@ export class Eating {
               ? "Press Eat to have some!"
               : ready
                 ? "Cut it again, or press Eat"
-                : "Cut it up! Draw the knife across it",
+                : "Tap it to cut it, or draw a line",
       picks: ready && ended < 0 ? [{id: "munch", art: "😋", says: "Eat"}] : [],
     };
   }
 
   dispose(): void {
     this.hands.rest();
+    this.line.geometry.dispose();
+    this.line.material.dispose();
     this.clear();
   }
 }

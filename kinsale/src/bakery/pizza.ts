@@ -98,6 +98,7 @@ export class Pizza extends Bake {
   private readonly ladle = ladle();
   private readonly hand = new THREE.Vector3(0, 0.02, 0);
   private readonly was = new THREE.Vector3();
+  private readonly pressedAt = new THREE.Vector3();
   private readonly going2 = new THREE.Vector2();
   private readonly sx = new Spring(0, 420, 34);
   private readonly sz = new Spring(0, 420, 34);
@@ -245,6 +246,7 @@ export class Pizza extends Bake {
     const {tool, hand} = this;
     this.aim(finger);
     this.was.copy(hand);
+    this.pressedAt.copy(hand);
     this.going2.set(0, 0);
     if (TOPPINGS.includes(tool as Topping)) {
       this.thrown.take(tool as Topping, hand);
@@ -268,7 +270,12 @@ export class Pizza extends Bake {
   }
 
   protected dressUp(): void {
-    const {going2} = this;
+    const {going2, hand, pressedAt} = this;
+    if (Math.hypot(hand.x - pressedAt.x, hand.z - pressedAt.z) < P.taps) {
+      // That was a tap, and no finger is quite still for one.
+      this.thrown.put();
+      return;
+    }
     const fast = going2.length();
     const k = fast > P.throws ? P.throws / fast : 1;
     this.thrown.toss(going2.x * k, going2.y * k);
@@ -362,7 +369,7 @@ export class Pizza extends Bake {
             ? this.grated > P.enough && wants.length
               ? "Now throw on the toppings!"
               : "Hold your finger down to drop the cheese"
-            : "Pick some up, and throw it at the pizza!",
+            : "Tap where you want it, or throw it at the pizza!",
       picks: [{id: "bake", art: "🔥", says: "Into the oven"}],
       tools,
       tool,

@@ -226,7 +226,7 @@ export class Garnish {
     return !tool
       ? "What would you like on top?"
       : tool in FRUIT || tool === "candles"
-        ? "Touch where you want it, and let go"
+        ? "Tap where you want it"
         : tool in SPREADS
           ? "Spread it all over with the butter knife"
           : "Hold your finger down to pour it, and move about";
@@ -260,6 +260,17 @@ export class Garnish {
       this.wished = false;
       this.held = one.group;
     }
+    if (!(tool in SPREADS)) {
+      // It is there at once. On its way over from the last place, it would be let
+      // go of half way by anybody who only taps.
+      for (const [s, k] of [
+        [this.x, "x"],
+        [this.z, "z"],
+      ] as const) {
+        s.x = hand[k];
+        s.v = 0;
+      }
+    }
     if (this.held) {
       this.held.position.copy(hand).setY(hand.y + BAKERY.tops.from);
       this.group.add(this.held);
@@ -283,6 +294,9 @@ export class Garnish {
     const {held, tool} = this;
     this.held = null;
     if (held && tool) {
+      // Where the finger was, and not where it had got to on the way there.
+      held.position.x = this.hand.x;
+      held.position.z = this.hand.z;
       this.dropped.drop(held, FRUIT[tool]?.r ?? 0.004);
       this.used.add(tool);
     }

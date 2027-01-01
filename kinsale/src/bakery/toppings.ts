@@ -216,21 +216,15 @@ export class Dropped {
         if (g === f || off >= reach) {
           continue;
         }
-        const by = (reach - off) / 2 / Math.max(off, 1e-4);
-        const [mx, mz] = off < 1e-4 ? [reach / 2, 0] : [dx * by, dz * by];
-        for (const [one, way] of [
-          [f, -1],
-          [g, 1],
-        ] as const) {
-          const {position} = one.one;
-          position.x += mx * way;
-          position.z += mz * way;
-          one.to = this.lies(position.x, position.z);
-          if (one === g && g.v === 0) {
-            // It may have been pushed off the edge of something.
-            g.v = position.y > one.to + 0.002 ? -0.01 : 0;
-            position.y = Math.max(position.y, one.to);
-          }
+        // The other makes room, as this one is where it was asked to be.
+        const by = (reach - off) / Math.max(off, 1e-4);
+        b.x += off < 1e-4 ? reach : dx * by;
+        b.z += dz * by;
+        g.to = this.lies(b.x, b.z);
+        if (g.v === 0) {
+          // It may have been pushed off the edge of something.
+          g.v = b.y > g.to + 0.002 ? -0.01 : 0;
+          b.y = Math.max(b.y, g.to);
         }
       }
     }

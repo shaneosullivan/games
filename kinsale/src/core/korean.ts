@@ -577,7 +577,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
     "노릇해질 때까지 유리 너머로 지켜보세요",
   "What will go all over it?": "무엇을 씌울까요?",
   "Cut it again, or press Eat": "또 자르거나 먹기를 누르세요",
-  "Cut it up! Draw the knife across it": "잘라 보세요! 칼로 쭉 그으세요",
+  "Tap it to cut it, or draw a line": "톡 누르거나 선을 그어 잘라 보세요",
   "Press Eat to have some!": "먹기를 눌러 맛보세요!",
   "Yum!": "냠냠!",
   "All the shell is out!": "껍데기를 다 꺼냈어요!",
@@ -596,7 +596,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Raspberries: "라즈베리",
   Strawberries: "딸기",
   "Spread it all over with the butter knife": "버터나이프로 골고루 바르세요",
-  "Touch where you want it, and let go": "놓고 싶은 곳을 누르고 손을 떼세요",
+  "Tap where you want it": "놓고 싶은 곳을 톡 누르세요",
   "Squash the bananas! Press down all over them":
     "바나나를 으깨요! 골고루 꾹꾹 누르세요",
   "Hold the bag over a muffin to ice it":
@@ -616,7 +616,8 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Mushrooms: "버섯",
   "Now throw on the toppings!": "이제 토핑을 던져요!",
   Pepperoni: "페퍼로니",
-  "Pick some up, and throw it at the pizza!": "집어서 피자 위로 던지세요!",
+  "Tap where you want it, or throw it at the pizza!":
+    "놓고 싶은 곳을 톡 누르거나 피자 위로 던지세요!",
   Pineapple: "파인애플",
   "Plenty of cheese": "치즈 듬뿍",
   "Pour the dough! Any shape, as big as you like":
