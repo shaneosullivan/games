@@ -667,6 +667,12 @@ export const SHARPNESS = {
    *  to go: 26 a second. Not as few as 30, which is all some will show when
    *  they are saving their battery. */
   poor: 38,
+  /** It has to be as slow as that for so many looks running before any of them
+   *  go, unless it is slower than this. */
+  running: 4,
+  crawls: 70,
+  /** Between these it is showing thirty a second and no more. */
+  held: {from: 31, to: 35.5},
   /** Going all the way down must bring a frame to this share of what it was,
    *  or it was not worth it. */
   worthIt: 0.92,
@@ -3683,7 +3689,7 @@ export const BISCUIT = {
 } as const;
 
 /** The black cat with white socks at Robin Rise, whose cushion is in the sunny
- *  corner by the sheds. The cars are parked to the east of all of this. */
+ *  corner by the sheds. */
 export const JAEGER: CatHome = {
   name: "Jaeger",
   bed: {at: [-303.6, -2576.9], wide: 0.5, high: 0.09, yaw: 1.1},
@@ -14728,28 +14734,29 @@ const CAR = {
  *  pixels from straight ahead to hard over, or as far as there is room for on a
  *  phone, and the groove is so `wide`. The first `still` of that is nothing,
  *  and the rest is to the power of `bends`, so that a little way over is less
- *  than that: it is to hold a line at speed with.
+ *  than that: it is to hold a line at speed with, and so there is more of that
+ *  the faster they go.
  *
- *  Hard over is `most.slow` of what the stick had, which is all the lock there
- *  is, up to `eases.from` metres a second, and only `most.fast` by `eases.to`.
- *  With as much at any speed, a time trial could only be driven by a thumb that
- *  hardly moved: see Each thumb has one job, in the README.
- *  The brake says that it is for going backwards `under` the one speed, metres
- *  a second, and that it is the brake again `over` the other. */
+ *  Hard over is `most` of what the stick had: at `slow` that is all the lock
+ *  there is, and at speed not far off it. It is the middle that is to be gentle
+ *  and never the end. With 0.4 there, a right angle at 80 km/h took 53 metres
+ *  in place of 20, and no corner could be got round. The one turns into the
+ *  other between the two speeds in `eases`, metres a second.
+ */
 export const CAR_CONTROLS = {
   travel: 150,
   wide: 340,
   still: 0.05,
-  bends: 1.4,
-  most: {slow: 0.74, fast: 0.4},
+  bends: {slow: 1.4, fast: 1.8},
+  most: {slow: 0.74, fast: 0.67},
   eases: {from: 8, to: 22},
   reverse: {under: 1.5, over: 2.5},
 };
 
 /** The rally cars, and the time trial in them. The sizes are the models':
- *  models/rally.py. They are parked in a row at Robin Rise, the yellow house by
- *  The Mill Wheel, with their tails half a metre from the long shed at the top
- *  of the yard, so that it is straight on down the drive to the road. */
+ *  models/rally.py. They are parked in a row across from the door of The Mill
+ *  Wheel, each in the middle of one of the bays that world/parking.ts paints
+ *  there, with their noses to the road so that it is straight on out. */
 export const RALLY = {
   /** The colour that most of each one is, for from far off. */
   mainly: {stratos: "#f4f5f0", fulvia: "#2b4f7f", delta: "#f4f5f0"},
@@ -14835,7 +14842,7 @@ export const RALLY = {
        *  bhp, driving the back wheels, and very short. */
       spec: {
         ...CAR,
-        parked: {x: -296.95, z: -2574.0, yaw: 2.986},
+        parked: {x: -275.81, z: -2690.31, yaw: 1.712},
         weight: 960,
         twist: 1150,
         high: 0.4,
@@ -14927,7 +14934,7 @@ export const RALLY = {
        *  which it drives. 165 bhp, as the works had it. */
       spec: {
         ...CAR,
-        parked: {x: -293.89, z: -2573.29, yaw: 2.986},
+        parked: {x: -276.16, z: -2692.79, yaw: 1.712},
         weight: 930,
         twist: 1250,
         high: 0.44,
@@ -15015,7 +15022,7 @@ export const RALLY = {
        *  to 295 bhp by the rules, driving all four. */
       spec: {
         ...CAR,
-        parked: {x: -290.94, z: -2572.92, yaw: 2.986},
+        parked: {x: -276.51, z: -2695.27, yaw: 1.712},
         weight: 1190,
         twist: 1750,
         high: 0.45,

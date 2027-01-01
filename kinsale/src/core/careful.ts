@@ -18,7 +18,7 @@ const BUILDING = "kinsale.playing";
 /** How far down it has gone, as `light@20454@2`: which of LEVELS, the day, and
  *  how many times it has come to that. */
 const HELD = "kinsale.most";
-const SLOW = "kinsale.slowly";
+const SLOW = "kinsale.slowed";
 /** What was kept before there was a "fine", when they went by number. Read
  *  once, for whoever has one. */
 const OLD = {
@@ -29,6 +29,8 @@ const OLD = {
   trying: "kinsale.trying",
   light: "kinsale.light",
   level: "kinsale.level",
+  // Some of these were only of an iPhone that was saving its battery.
+  slowly: "kinsale.slowly",
 };
 const OLD_LEVELS = ["high", "tablet", "light", "least"];
 

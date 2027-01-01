@@ -8,7 +8,7 @@ import {type Coming, inWay, refuge} from "./shy";
 import {Fetching} from "./stick";
 import type {Person} from "../person/person";
 
-// The two dogs at Robin Rise, where the rally cars are kept. They potter about
+// The two dogs at Robin Rise. They potter about
 // the yard and the grass, sniffing at things, sit down for a while, and now and
 // then go tearing off one after the other. Whoever stands still near them for a
 // while is trotted up to and jumped about in front of, and can pet them.

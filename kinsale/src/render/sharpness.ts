@@ -17,6 +17,10 @@ import {SHARPNESS} from "../config";
  * given. Not after one step: a screen that shows sixty or thirty and nothing
  * between can take two or three to show for it. And going back up is a guess,
  * made less often each time it turns out to have been wrong.
+ *
+ * One that still shows a steady thirty with the picture at its smallest is taken
+ * to be held to that, by saving its battery. From then on thirty is as quick as
+ * it gets, and not slow, or it would be left blurred for as long as they stay.
  */
 export class Sharpness {
   private step = 0;
@@ -33,6 +37,10 @@ export class Sharpness {
   private rose = false;
   /** Seconds to leave it alone for, after finding that pixels do not help. */
   private rest = 0;
+  /** Whether it is held to thirty a second, whatever there is to draw. */
+  private held = false;
+  /** How many times running it has been poor at its smallest. */
+  private poor = 0;
   private restFor: number = SHARPNESS.rest;
 
   constructor(
@@ -83,20 +91,40 @@ export class Sharpness {
 
     const {rose} = this;
     this.rose = false;
-    if (each > SHARPNESS.slow) {
+    const {held} = SHARPNESS;
+    if (each < held.from) {
+      this.held = false;
+    }
+    const smallest = this.step === SHARPNESS.steps.length - 1;
+    this.poor = smallest && each > SHARPNESS.poor ? this.poor + 1 : 0;
+    if (smallest && !this.held && each >= held.from && each <= held.to) {
+      this.held = true;
+      this.before = 0;
+      this.go(0);
+      return;
+    }
+    if (each > (this.held ? SHARPNESS.poor : SHARPNESS.slow)) {
       this.quick = 0;
       if (rose) {
         this.patience = Math.min(this.patience * 2, SHARPNESS.mostPatience);
       }
-      if (this.step < SHARPNESS.steps.length - 1) {
+      if (!smallest) {
         if (this.rest <= 0) {
           this.before ||= each;
           this.go(this.step + 1);
         }
-      } else if (each > SHARPNESS.poor && this.ease()) {
+      } else if (
+        // What is given up does not come back, so not for one bad second: while
+        // the town is still being fetched and sent there are plenty.
+        this.poor > 0 &&
+        (each > SHARPNESS.crawls || this.poor >= SHARPNESS.running) &&
+        this.ease()
+      ) {
         // Judged afresh, from how it is without whatever that was.
-        this.before = 0;
+        this.before = this.poor = 0;
         this.seconds = -SHARPNESS.settle;
+      } else if (this.poor > 0 && this.poor < SHARPNESS.running) {
+        // Not yet.
       } else if (this.before && each > this.before * SHARPNESS.worthIt) {
         this.rest = this.restFor;
         this.restFor = Math.min(this.restFor * 2, SHARPNESS.mostRest);
@@ -111,7 +139,8 @@ export class Sharpness {
     if (rose) {
       this.patience = SHARPNESS.patience;
     }
-    this.quick = each < SHARPNESS.quick ? this.quick + watched : 0;
+    this.quick =
+      each < (this.held ? held.to : SHARPNESS.quick) ? this.quick + watched : 0;
     if (this.step > 0 && this.quick >= this.patience) {
       this.rose = true;
       this.go(this.step - 1);

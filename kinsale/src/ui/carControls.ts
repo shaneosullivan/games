@@ -170,10 +170,11 @@ export class CarControls {
   get turn(): number {
     const {across, speed} = this;
     const much = Math.max(0, (Math.abs(across) - still) / (1 - still));
-    const fast = (speed - eases.from) / (eases.to - eases.from);
-    const all =
-      most.slow + (most.fast - most.slow) * Math.max(0, Math.min(1, fast));
-    return Math.sign(across) * much ** bends * all;
+    const share = (speed - eases.from) / (eases.to - eases.from);
+    const fast = Math.max(0, Math.min(1, share));
+    const at = (of: {slow: number; fast: number}): number =>
+      of.slow + (of.fast - of.slow) * fast;
+    return Math.sign(across) * much ** at(bends) * at(most);
   }
 
   /** How far the thumb goes each way, which may be further than the knob. From

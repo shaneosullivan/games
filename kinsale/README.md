@@ -1027,8 +1027,8 @@ Only some of the leaning into a bend is seen, or it makes you dizzy.
 
 ## The rally cars
 
-A Lancia Stratos, a Fulvia and a Delta Integrale are parked outside the sheds at
-Robin Rise, the yellow house by The Mill Wheel. Each has a Ride and a Rally Time
+A Lancia Stratos, a Fulvia and a Delta Integrale are parked outside The Mill
+Wheel, in the bays across from its door. Each has a Ride and a Rally Time
 Trial. They are the go-kart's own code with other numbers: `RALLY` in
 `src/config.ts` has a `spec` for each, in the shape of `KART`, with a `gearbox`.
 
@@ -1043,11 +1043,10 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
   only steers, across, from wherever it comes down, and the right one has two
   pedals, with the handbrake over them. The brake says Reverse once the car is
   all but stopped. The kart still has the stick for both. How much it steers
-  (`most`, `eases`) is from driving the trial with a made-up thumb, which was
-  late by a fifth of a second and shook by 4 pixels. As much steering at any
-  speed put four drivers in five of the Delta into a spin; with less the faster it goes, all
-  of them got round, whether they pushed a little or a lot. Smoothing it made it
-  worse, being late as well.
+  is from driving the trial with a made-up thumb, late by a fifth of a second
+  and a little shaky. What has to be gentle at speed is the middle of the slide
+  (`bends`), and not the end of it (`most`), which is what gets a car round a
+  corner: so try how tightly it turns hard over as well as whether it weaves.
 - **The sound is one wave**, with each multiple of the engine's turning as loud
   as it was measured to be in a recording of a real one (`voice.orders`). The
   rest of `voice` is by ear.
