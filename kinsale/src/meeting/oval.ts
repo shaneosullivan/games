@@ -48,6 +48,13 @@ export function fromWorld(x: number, z: number): {u: number; v: number} {
   return {u: dx * UX + dz * UZ, v: dz * UX - dx * UZ};
 }
 
+/** Whether it is there at all, or in the middle of it. */
+export function onCourse(x: number, z: number): boolean {
+  const {u, v} = fromWorld(x, z);
+  const wide = R + half + 2;
+  return Math.abs(u) < L + wide && Math.abs(v) < wide;
+}
+
 /** Somewhere on the course. */
 export function onOval(gone: number, off: number): Place {
   const s = ((gone % LAP) + LAP) % LAP;

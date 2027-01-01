@@ -4,7 +4,8 @@ import {UP, rng} from "../render/builder";
 import {Shell, Stuff, shellMaterial} from "../render/shell";
 import {Solid, solids} from "./solids";
 
-// The boats: a sailing yacht, a motor cruiser and a small fishing boat.
+// The boats: a sailing yacht, a motor cruiser, a small fishing boat, a speedboat,
+// and one Titanic, no bigger than the yachts.
 
 /** x, z, heading, and 1 if it has a mast. Of one tied to a pontoon, the spot is
  *  where its stern comes to: how long it is, is decided here. */
@@ -14,6 +15,8 @@ export interface Berth {
   heading: number;
   mast: boolean;
   tied: boolean;
+  /** It is for the Titanic. */
+  liner?: boolean;
 }
 
 /** One kind of boat: how it looks, and what of it is solid, all of it at its
@@ -26,8 +29,8 @@ export interface Boat {
   /** Round the edge of the deck, and how high that is so far along. */
   ring: ReadonlyArray<[number, number]>;
   deck(x: number): number;
-  /** A wheelhouse: from and to along the boat, half its width, its roof. */
-  house?: readonly [number, number, number, number];
+  /** What stands on it: from and to along the boat, half its width, its top. */
+  houses?: ReadonlyArray<readonly [number, number, number, number]>;
   /** Where the mast is, and its top. */
   mast?: readonly [number, number];
 }
@@ -64,6 +67,12 @@ const RUDDER: Stuff = {color: 0xb5402c, rough: 0.5};
 const BRASS: Stuff = {color: 0xc79a3c, rough: 0.3, metal: 0.8};
 const WIRE: Stuff = {color: 0x8b8f92, rough: 0.4, metal: 0.6};
 const RUBBER: Stuff = {color: 0x17181a, rough: 0.8};
+/** The speedboats'. */
+const YELLOW: Stuff = {color: 0xf9cd12, rough: 0.25};
+const RED: Stuff = {color: 0xd8281c, rough: 0.35};
+/** The stripe along every one of the others, and the cloth on it. */
+const NAVY: Stuff = {color: 0x1c2c4a, rough: 0.3};
+const CLOTH: Stuff = {color: 0x1b2c50, rough: 0.85};
 
 /**
  * A hull, bow toward +x. Round-bilged, fuller aft, drawn in to a raked stem;
@@ -77,6 +86,8 @@ function hull(
   side: number,
   stern: number,
   stripe: Stuff,
+  /** Along the water. */
+  low = stripe,
 ): {sheer(t: number): number; wide(t: number): number} {
   const wide = (t: number): number => {
     const aft = stern + (1 - stern) * Math.sin(Math.min(1, t / 0.45) * 1.571);
@@ -121,7 +132,7 @@ function hull(
     rings,
     (_, k) => {
       const up = Math.min(k, last - 1 - k);
-      return up === 0 ? WHITE : up === 1 ? stripe : up === 4 ? stripe : PAINT;
+      return up === 0 ? WHITE : up === 1 ? stripe : up === 4 ? low : PAINT;
     },
     [0, 0.3, 0],
   );
@@ -232,15 +243,17 @@ export function steeringWheel(
     Math.sin(a) * far,
   ];
   const round = Math.PI * 2;
+  // A bigger one is not only longer round.
+  const thick = Math.max(1, r / 0.42);
   for (let k = 0; k < parts; k++) {
     const a = (k / parts) * round;
     const b = ((k + 1) / parts) * round;
-    s.bar(at(a, r), at(b, r), 0.026, 0.026, sides, TEAK);
+    s.bar(at(a, r), at(b, r), 0.026 * thick, 0.026 * thick, sides, TEAK);
   }
   const {spokes} = SAILING.wheel;
   for (let k = 0; k < spokes; k++) {
     const a = (k / spokes) * round;
-    s.bar(at(a, 0), at(a, r * 1.28), 0.017, 0.02, sides, TEAK);
+    s.bar(at(a, 0), at(a, r * 1.28), 0.017 * thick, 0.02 * thick, sides, TEAK);
   }
   s.bar([x - 0.05, y, 0], [x + 0.06, y, 0], 0.07, 0.07, sides + 3, BRASS);
 }
@@ -298,7 +311,7 @@ function helm(s: Shell, kind: number, wheel: boolean): void {
 function yacht(wheel = true): Boat {
   const s = new Shell();
   const long = 9.6;
-  const shape = hull(s, long, 3.1, 1.02, 0.68, {color: 0x1c2c4a, rough: 0.3});
+  const shape = hull(s, long, 3.1, 1.02, 0.68, NAVY);
   cabin(s, -1.5, 2.3, 0.86, 0.5, 0.95, 0.62, 0.7, [0.32, 0.74]);
   // The cockpit: a well with benches, a wheel, and a hood over the hatch.
   s.box(-3.0, 0.93, 0, 2.4, 0.1, 1.5, TEAK);
@@ -314,7 +327,7 @@ function yacht(wheel = true): Boat {
         a * 0.85,
       ]),
     ),
-    {color: 0x1b2c50, rough: 0.85},
+    CLOTH,
     [-1.4, 1.1, 0],
   );
   // Mast, boom with the sail stowed along it, and the wires.
@@ -322,10 +335,7 @@ function yacht(wheel = true): Boat {
   const high = 13.2;
   s.bar([mast, 1.3, 0], [mast, high, 0], 0.075, 0.06, 7, ALLOY);
   s.bar([mast, 2.15, 0], [-3.1, 2.25, 0], 0.055, 0.05, 6, ALLOY);
-  s.bar([mast - 0.1, 2.36, 0], [-2.9, 2.36, 0], 0.17, 0.1, 7, {
-    color: 0x1b2c50,
-    rough: 0.9,
-  });
+  s.bar([mast - 0.1, 2.36, 0], [-2.9, 2.36, 0], 0.17, 0.1, 7, CLOTH);
   for (const h of [5.6, 9.2]) {
     s.bar([mast, h, -0.85], [mast, h, 0.85], 0.022, 0.022, 4, ALLOY);
     for (const z of [-1, 1]) {
@@ -372,7 +382,7 @@ function cruiser(wheel = true): Boat {
   const s = new Shell();
   helm(s, 1, wheel);
   const long = 8.4;
-  const shape = hull(s, long, 3.0, 1.15, 0.9, {color: 0x20262c, rough: 0.3});
+  const shape = hull(s, long, 3.0, 1.15, 0.9, NAVY);
   cabin(s, -0.9, 2.2, 0.98, 0.5, 1.12, 0.6, 0.8, [0.3, 0.75]);
   cabin(s, -1.5, 0.9, 1.4, 1.15, 1.08, 0.86, 0.75, [0.32, 0.9]);
   s.box(-2.8, 1.0, 0, 2.2, 0.08, 1.9, TEAK);
@@ -385,7 +395,7 @@ function cruiser(wheel = true): Boat {
     geometry: s.geometry(),
     bare: () => cruiser(false).geometry,
     ...edge(shape, long),
-    house: [-1.5, 0.7, 1.05, 2.61],
+    houses: [[-1.5, 0.7, 1.05, 2.61]],
   };
 }
 
@@ -393,17 +403,11 @@ function trawler(wheel = true): Boat {
   const s = new Shell();
   helm(s, 2, wheel);
   const long = 9.0;
-  const shape = hull(s, long, 3.5, 1.45, 0.84, {color: 0xe8e2d2, rough: 0.45});
+  const shape = hull(s, long, 3.5, 1.45, 0.84, NAVY);
   // The wheelhouse forward of the middle, upright, windows all round.
   cabin(s, 0.1, 2.3, 1.3, 2.05, 0.98, 0.84, 0.12, [0.52, 0.86]);
-  s.bar([0.3, 3.4, 0], [0.3, 6.1, 0], 0.07, 0.05, 6, {
-    color: 0xd9a02c,
-    rough: 0.5,
-  });
-  s.bar([0.3, 5.4, 0], [-3.2, 4.2, 0], 0.05, 0.04, 6, {
-    color: 0xd9a02c,
-    rough: 0.5,
-  });
+  s.bar([0.3, 3.4, 0], [0.3, 6.1, 0], 0.07, 0.05, 6, WHITE);
+  s.bar([0.3, 5.4, 0], [-3.2, 4.2, 0], 0.05, 0.04, 6, WHITE);
   s.bar([-3.9, 1.3, -1.2], [-3.9, 3.0, -1.2], 0.06, 0.06, 6, RUBBER);
   s.bar([-3.9, 1.3, 1.2], [-3.9, 3.0, 1.2], 0.06, 0.06, 6, RUBBER);
   s.bar([-3.9, 3.0, -1.25], [-3.9, 3.0, 1.25], 0.06, 0.06, 6, RUBBER);
@@ -421,7 +425,7 @@ function trawler(wheel = true): Boat {
       0.36,
       0.6,
       {
-        color: [0x2f6aa0, 0xd9622a, 0x3a3f42][k % 3],
+        color: [0x2f6aa0, 0xe6e2d6, 0x1c2c4a][k % 3],
         rough: 0.8,
       },
     );
@@ -435,15 +439,318 @@ function trawler(wheel = true): Boat {
     geometry: s.geometry(),
     bare: () => trawler(false).geometry,
     ...edge(shape, long),
-    house: [0.1, 2.3, 0.96, 3.41],
+    houses: [[0.1, 2.3, 0.96, 3.41]],
     mast: [0.3, 6.1],
   };
 }
 
+/** A racing one, as they have in Miami: yellow, flat and long in the nose, with
+ *  two hulls and the water going through between them, and seats at the back. */
+export function speedboat(wheel = true): Boat {
+  const s = new Shell();
+  helm(s, 3, wheel);
+  const [aft, notch, tip] = [-3.2, 2.15, 3.3];
+  const {clamp, lerp, smoothstep} = THREE.MathUtils;
+  /** The deck, and the two edges of each hull, so far along. */
+  const top = (x: number): number => 0.74 + 0.12 * clamp(x / tip, 0, 1) ** 2;
+  const outer = (x: number): number =>
+    1.06 - 0.3 * clamp((x - 0.9) / (tip - 0.9), 0, 1) ** 1.6;
+  const inner = (x: number): number =>
+    lerp(0.44, 0.68, smoothstep(x, 0.9, tip));
+  const along = [aft, -2, -0.8, 0.3, 0.9, 1.3, 1.7, notch, 2.5, 2.8, 3.1, tip];
+  for (const side of [-1, 1]) {
+    s.loft(
+      along.map(x => {
+        // Each of them is a knife, and its edge comes up to the nose.
+        const up = clamp((x - 0.7) / (tip - 0.7), 0, 1) ** 1.8;
+        const y = (from: number): number => lerp(from, top(x) - 0.08, up);
+        const [a, b] = [inner(x), outer(x)];
+        return (
+          [
+            [top(x), a],
+            [y(0.1), a],
+            [y(-0.4), lerp(a, b, 0.4)],
+            [y(0.02), b - 0.05 * (1 - up)],
+            [y(0.2), b],
+            [top(x) - 0.06, b],
+            [top(x), b - 0.03],
+          ] as const
+        ).map(([h, z]): [number, number, number] => [x, h, z * side]);
+      }),
+      (_, k) => (k === 3 ? RUBBER : YELLOW),
+      [0, 0.3, side * 0.75],
+    );
+    // The back of it, and what drives it.
+    const back = (y: number, z: number): [number, number, number] => [
+      aft,
+      y,
+      z * side,
+    ];
+    s.quad(
+      back(0.74, 0.44),
+      back(0.74, 1.03),
+      back(0.02, 1.01),
+      back(-0.4, 0.69),
+      [-1, 0, 0],
+      RUBBER,
+    );
+    s.box(aft - 0.16, 0.12, side * 0.72, 0.34, 0.5, 0.24, RUBBER);
+    // Red along its side, all leaning back from the speed.
+    for (let k = 0; k < 7; k++) {
+      const x = -2.75 + k * 0.5;
+      const z = side * 1.072;
+      const wide = 0.34 - k * 0.025;
+      s.quad(
+        [x, 0.27, z],
+        [x + wide, 0.27, z],
+        [x + wide + 0.16, 0.64, z],
+        [x + 0.16, 0.64, z],
+        [0, 0, side],
+        RED,
+      );
+    }
+  }
+  // The deck, in one as far as the notch and then out along both noses; and the
+  // roof of the tunnel under it.
+  for (let k = 0; k + 1 < along.length; k++) {
+    const [a, b] = [along[k], along[k + 1]];
+    const strip = (from: (x: number) => number, to: (x: number) => number) =>
+      s.quad(
+        [a, top(a), from(a)],
+        [b, top(b), from(b)],
+        [b, top(b), to(b)],
+        [a, top(a), to(a)],
+        [-0.03, 1, 0],
+        YELLOW,
+      );
+    const edge = (x: number): number => outer(x) - 0.03;
+    if (b <= notch) {
+      strip(x => -edge(x), edge);
+    } else {
+      strip(
+        x => -edge(x),
+        x => -inner(x),
+      );
+      strip(inner, edge);
+    }
+  }
+  const lip = inner(notch);
+  s.quad(
+    [aft, 0.34, -0.45],
+    [notch, top(notch) - 0.08, -lip],
+    [notch, top(notch) - 0.08, lip],
+    [aft, 0.34, 0.45],
+    [0, -1, 0],
+    RUBBER,
+  );
+  s.box(notch, top(notch) - 0.05, 0, 0.05, 0.1, lip * 2, RUBBER);
+  // Up over the front seats, with a dark screen along the top of it.
+  const cowl = (t: number): Array<[number, number, number]> =>
+    [-1, -0.85, -0.4, 0, 0.4, 0.85, 1].map(a => [
+      lerp(1.25, 0.18, t) - 0.25 * a * a * t,
+      lerp(top(1.2), 1.16, t) - (Math.abs(a) === 1 ? 0.2 * t : 0),
+      a * lerp(0.7, 0.86, t),
+    ]);
+  s.loft([cowl(0), cowl(1)], YELLOW, [0.5, 0.5, 0]);
+  const screen = cowl(1).slice(1, -1);
+  s.loft(
+    [screen, screen.map(([x, y, z]) => [x - 0.16, y + 0.17, z * 0.96])],
+    GLASS,
+    [0.4, 1, 0],
+  );
+  // The sides of where they sit, the floor, and three rows of seats.
+  for (const z of [-0.93, 0.93]) {
+    s.box(-1.5, 0.85, z, 3.3, 0.24, 0.1, YELLOW);
+    s.box(-1.5, 0.98, z, 3.3, 0.04, 0.13, RUBBER);
+  }
+  s.box(-1.5, 0.76, 0, 3.3, 0.05, 1.8, DECK);
+  for (const x of [-1.55, -2.2, -2.85]) {
+    for (const z of [-0.45, 0.45]) {
+      s.box(x, 0.92, z, 0.4, 0.26, 0.78, WHITE);
+      s.box(x - 0.2, 1.1, z, 0.1, 0.5, 0.78, WHITE);
+      s.box(x - 0.14, 1.14, z, 0.05, 0.36, 0.6, RED);
+    }
+  }
+  // An arrow down the nose, and the number it races with.
+  const flat = (x: number, z: number, up: number): [number, number, number] => [
+    x,
+    top(x) + up,
+    z,
+  ];
+  const UPWARD: [number, number, number] = [0, 1, 0];
+  for (const z of [-1, 1]) {
+    s.quad(
+      flat(1.95, 0, 0.014),
+      flat(1.3, z * 0.46, 0.014),
+      flat(1.42, z * 0.12, 0.014),
+      flat(1.42, 0, 0.014),
+      UPWARD,
+      RED,
+    );
+  }
+  for (const z of [-0.84, 0.84]) {
+    const at = (x: number, y: number, up: number): [number, number, number] =>
+      flat(1.3 + x, z * 0.9 + y, up);
+    const mark = (
+      x0: number,
+      x1: number,
+      y0: number,
+      y1: number,
+      up: number,
+      stuff: Stuff,
+    ): void =>
+      s.quad(
+        at(x0, y0, up),
+        at(x1, y0, up),
+        at(x1, y1, up),
+        at(x0, y1, up),
+        UPWARD,
+        stuff,
+      );
+    mark(-0.24, 0.24, -0.14, 0.14, 0.014, WHITE);
+    // A seven, to be read from the front.
+    mark(-0.17, -0.11, -0.09, 0.09, 0.024, RUBBER);
+    mark(-0.17, 0.17, -0.09, -0.04, 0.024, RUBBER);
+  }
+  const half = [aft, -1, 0.9, notch, tip].map((x): [number, number] => [
+    x,
+    outer(x),
+  ]);
+  return {
+    geometry: s.geometry(),
+    bare: () => speedboat(false).geometry,
+    ring: [
+      ...half,
+      ...half.map(([x, z]): [number, number] => [x, -z]).reverse(),
+    ],
+    deck: x => top(x) + 0.04,
+  };
+}
+
+/** The Titanic, small enough to have in Kinsale: black with a gold line, white
+ *  above, and the four funnels. It is steered from the bridge that the real one
+ *  had over its stern as well, from where all of it is in front of them. */
+function titanic(wheel = true): Boat {
+  const s = new Shell();
+  helm(s, 4, wheel);
+  const long = 24;
+  const gold: Stuff = {color: 0xd8ab4a, rough: 0.35};
+  const red: Stuff = {color: 0x8a2a22, rough: 0.5};
+  const buff: Stuff = {color: 0xc98a3f, rough: 0.5};
+  const shape = hull(s, long, 3.7, 1.9, 0.5, gold, red);
+  // Portholes, in two rows.
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 22; k++) {
+      const t = 0.14 + k * 0.026;
+      for (const up of [0.45, 0.72]) {
+        const y = shape.sheer(t) * up;
+        const x = (t - 0.5) * long + (y / 1.9) * 1.944 * t * t;
+        const z = side * shape.wide(t) * (up < 0.5 ? 0.95 : 0.98);
+        s.bar([x, y, z], [x, y, z + side * 0.025], 0.07, 0.07, 6, BRASS);
+      }
+    }
+  }
+  // Two white decks, with windows all along, and the bridge at the front.
+  const houses: Array<readonly [number, number, number, number]> = [
+    [-6.6, 6.4, 1.5, 2.5],
+    [-5.7, 5.7, 1.3, 3.25],
+  ];
+  let foot = 1.5;
+  for (const [from, to, half, top] of houses) {
+    const mid = (from + to) / 2;
+    s.box(mid, (foot + top) / 2, 0, to - from, top - foot, half * 2, WHITE);
+    s.box(mid, top, 0, to - from + 0.24, 0.07, half * 2 + 0.24, TEAK);
+    for (let x = from + 0.4; x < to - 0.2; x += 0.5) {
+      s.box(x, top - 0.36, 0, 0.26, 0.28, half * 2 + 0.03, GLASS);
+    }
+    foot = top;
+  }
+  cabin(s, 4.3, 5.6, 3.25, 0.75, 1.1, 1.0, 0.15, [0.4, 0.85]);
+  for (const x of [3.2, 0.9, -1.4, -3.7]) {
+    const at = (y: number): [number, number, number] => [
+      x - (y - 3.2) * 0.14,
+      y,
+      0,
+    ];
+    s.bar(at(3.2), at(5.3), 0.48, 0.46, 14, buff);
+    s.bar(at(5.3), at(6), 0.475, 0.465, 14, RUBBER);
+    houses.push([x - 0.8, x + 0.4, 0.45, 6]);
+    for (const z of [-1, 1]) {
+      s.bar(at(5.2), [x - 0.9, 3.28, z * 1.2], 0.012, 0.012, 3, WIRE);
+    }
+  }
+  // Lifeboats, hung along the top deck.
+  for (const z of [-1, 1]) {
+    for (const x of [2, 0.2, -2.6, -4.6]) {
+      s.bar([x - 0.6, 3.5, z * 1.4], [x, 3.46, z * 1.42], 0.05, 0.19, 7, WHITE);
+      s.bar([x, 3.46, z * 1.42], [x + 0.6, 3.5, z * 1.4], 0.19, 0.05, 7, WHITE);
+    }
+  }
+  // The masts, and the wire between them that it spoke to the world by.
+  const mast = 8.6;
+  const high = 9.2;
+  s.bar([mast, 1.9, 0], [mast - 0.5, high, 0], 0.09, 0.05, 7, buff);
+  s.bar([-7.3, 1.6, 0], [-7.8, high - 0.3, 0], 0.09, 0.05, 7, buff);
+  s.bar([mast - 0.5, high, 0], [-7.8, high - 0.3, 0], 0.012, 0.012, 3, WIRE);
+  s.bar([mast - 0.5, high, 0], [12.9, 2.7, 0], 0.012, 0.012, 3, WIRE);
+  s.bar([-7.8, high - 0.3, 0], [-12.2, 1.9, 0], 0.012, 0.012, 3, WIRE);
+  // The bridge over the stern, on its posts, with a rail all round.
+  const {floor} = SAILING.kinds[4];
+  const [aft, fore, out] = [-10.9, -8, 1.6];
+  const mid = (aft + fore) / 2;
+  s.box(mid, floor - 0.05, 0, fore - aft, 0.1, out * 2, TEAK);
+  houses.push([aft, fore, out, floor]);
+  for (const z of [-out, out]) {
+    for (const x of [aft, mid, fore]) {
+      const inner = z * (x === aft ? 0.72 : 0.85);
+      s.bar([x, 1.5, inner], [x, floor, z], 0.05, 0.05, 6, WHITE);
+      s.bar([x, floor, z], [x, floor + 1.5, z], 0.03, 0.03, 5, WHITE);
+    }
+    for (const up of [0.75, 1.5]) {
+      s.bar(
+        [aft, floor + up, z],
+        [fore, floor + up, z],
+        0.022,
+        0.022,
+        5,
+        WHITE,
+      );
+    }
+  }
+  for (const x of [aft, fore]) {
+    for (const up of [0.75, 1.5]) {
+      s.bar(
+        [x, floor + up, -out],
+        [x, floor + up, out],
+        0.022,
+        0.022,
+        5,
+        WHITE,
+      );
+    }
+  }
+  return {
+    geometry: s.geometry(),
+    bare: () => titanic(false).geometry,
+    ...edge(shape, long),
+    houses,
+    mast: [mast - 0.3, high],
+  };
+}
+
+/** In the order that they are in `SAILING.kinds`. */
+const KINDS: ReadonlyArray<() => Boat> = [
+  () => yacht(),
+  () => cruiser(),
+  () => trawler(),
+  () => speedboat(),
+  () => titanic(),
+];
+
 /** One of them, where it is kept. */
 export interface Moored {
   boat: Boat;
-  /** Which of the three: a yacht, a cruiser or a fishing boat. */
+  /** Which of them: see `KINDS`. */
   kind: number;
   x: number;
   z: number;
@@ -479,8 +786,7 @@ export function solidify(
     {guard, afloat: true},
   );
   all.push(deck);
-  if (boat.house) {
-    const [from, to, half, top] = boat.house;
+  for (const [from, to, half, top] of boat.houses ?? []) {
     const corners: Array<[number, number]> = [
       [from, -half],
       [to, -half],
@@ -521,21 +827,35 @@ export function buildBoats(berths: ReadonlyArray<Berth>): {
   const turn = new THREE.Quaternion();
   const scale = new THREE.Vector3();
   const at = new THREE.Vector3();
-  const kinds = berths.map(b => (b.mast ? 0 : random() < 0.62 ? 1 : 2));
-  const meshes = [yacht(), cruiser(), trawler()].flatMap((boat, kind) => {
+  const {fast, motor} = HARBOUR.share;
+  const [sx, sz] = SAILING.stand.at;
+  const kinds = berths.map(({x, z, mast, tied, liner}) => {
+    if (tied && Math.hypot(x - sx, z - sz) < 2.5) {
+      return 3;
+    }
+    if (liner || mast) {
+      return liner ? 4 : 0;
+    }
+    const k = random();
+    return k < fast ? 3 : k < motor ? 1 : 2;
+  });
+  const meshes = KINDS.flatMap((make, kind) => {
+    const boat = make();
     const mine = berths.filter((_, i) => kinds[i] === kind);
     const squares = new Map<
       string,
       Array<[THREE.Matrix4, Omit<Moored, "mesh" | "index">]>
     >();
     const size = HARBOUR.boatSquare;
-    mine.forEach(({x, z, heading, tied}) => {
+    mine.forEach(({x, z, heading, tied, liner}) => {
       turn.setFromAxisAngle(UP as THREE.Vector3, heading);
-      const s = 0.82 + random() * 0.5;
+      // Those two are as big as they are drawn to be, and the rest all sizes.
+      const any = kind === 3 ? 1 : 0.82 + random() * 0.5;
+      const s = liner ? HARBOUR.liner.size : any;
       const stern = tied ? -boat.ring[0][0] * s : 0;
       at.set(x + Math.cos(heading) * stern, 0, z - Math.sin(heading) * stern);
       matrix.compose(at, turn, scale.set(s, s, s));
-      const hulls = kind === 2 ? HARBOUR.workHulls : HARBOUR.hulls;
+      const hulls = liner ? [HARBOUR.liner.paint] : HARBOUR.hulls;
       const key = `${Math.floor(x / size)},${Math.floor(z / size)}`;
       const square = squares.get(key) ?? [];
       squares.set(key, square);

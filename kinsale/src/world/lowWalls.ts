@@ -49,6 +49,9 @@ class LowWalls {
   /** Places where nothing is one, however low it is: a building that is gone
    *  into, whose walls are only walls. */
   readonly indoors: Array<(x: number, z: number) => boolean> = [];
+  /** Where whatever there is has been put away for now, and is not to be
+   *  jumped or stood on: the racecourse, for anybody not on a horse. */
+  away: ((x: number, z: number) => boolean) | null = null;
   /** Whether something drawn between two places is a bar beside some steps,
    *  and so is in here already. */
   known: ((ax: number, az: number, bx: number, bz: number) => boolean) | null =
@@ -201,6 +204,9 @@ class LowWalls {
   topAt(x: number, z: number, most: number, reach: number): number {
     const {all, links} = this;
     let best = -Infinity;
+    if (this.away?.(x, z)) {
+      return best;
+    }
     const i1 = Math.floor((x + reach) / BIN);
     const j1 = Math.floor((z + reach) / BIN);
     for (let i = Math.floor((x - reach) / BIN); i <= i1; i++) {
@@ -247,6 +253,9 @@ class LowWalls {
     const dx = bx - ax;
     const dz = bz - az;
     out.share = Infinity;
+    if (this.away?.(ax, az)) {
+      return false;
+    }
     const i1 = Math.floor(Math.max(ax, bx) / BIN);
     const j1 = Math.floor(Math.max(az, bz) / BIN);
     for (let i = Math.floor(Math.min(ax, bx) / BIN); i <= i1; i++) {

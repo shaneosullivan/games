@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import {SAILING} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
+import type {Drops} from "../play/drops";
 import {Wake} from "../play/spray";
 import {Shell, shellMaterial} from "../render/shell";
 import {type Moored, rudder, steeringWheel} from "../world/boats";
+import {Plume} from "./plume";
 import {Rig} from "./rig";
 import {Vessel, Waters} from "./vessel";
 
@@ -34,6 +36,7 @@ export class Fleet {
   private readonly hulls = new Map<number, Helmed>();
   private readonly rig = new Rig();
   private readonly wake = new Wake();
+  private readonly plume: Plume;
   /** What leaves it, which is the same froth as somebody skimming along. */
   private readonly going = {
     way: "foot" as const,
@@ -48,7 +51,9 @@ export class Fleet {
   constructor(
     boats: ReadonlyArray<Moored>,
     private readonly waters: Waters,
+    private readonly drops: Drops,
   ) {
+    this.plume = this.newPlume();
     this.all = boats.map(one => new Vessel(one, waters));
     for (const one of this.all) {
       one.mates = this.all;
@@ -112,6 +117,28 @@ export class Fleet {
     return hull;
   }
 
+  /** What flies up behind one. */
+  newPlume(): Plume {
+    return new Plume(this.drops);
+  }
+
+  /** All of those that are kept within so far of there are there, for somebody
+   *  who has come for one, and none that are not. */
+  gather(x: number, z: number, near: number): void {
+    this.taken?.leave();
+    this.taken = null;
+    for (const one of this.all) {
+      const {moored} = one;
+      if (
+        one.astray &&
+        (Math.hypot(moored.x - x, moored.z - z) < near ||
+          Math.hypot(one.x - x, one.z - z) < near)
+      ) {
+        one.goHome();
+      }
+    }
+  }
+
   /** What one of them looks like, for somebody else who is sailing it. */
   another(which: number): Helmed | null {
     const one = this.all[which]?.moored;
@@ -166,6 +193,16 @@ export class Fleet {
     going.skim = taken ? Math.min(1, taken.share * 1.3) : 0;
     this.heard = going.skim * 0.45;
     const back = taken ? taken.long * 0.42 : 0;
+    if (taken && taken.throws > 0) {
+      const [u, w] = [Math.cos(taken.heading), -Math.sin(taken.heading)];
+      this.plume.update(
+        taken.x - (u * taken.long) / 2,
+        taken.z - (w * taken.long) / 2,
+        taken.velocity,
+        taken.share * taken.throws,
+        dt,
+      );
+    }
     this.wake.update(
       going,
       taken ? taken.x - Math.cos(taken.heading) * back : 0,

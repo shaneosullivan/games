@@ -255,6 +255,7 @@ import {buildRathbeg} from "./world/rathbeg";
 import {buildSandycove} from "./world/sandycove";
 import {GardenSwing} from "./world/gardenSwing";
 import {buildEstateSign} from "./world/estateSign";
+import {Decorations} from "./world/celebrations";
 import {buildGnomes} from "./world/gnomes";
 import {buildRobinRise} from "./world/robinRise";
 import {buildSchoolGrounds} from "./world/schoolGrounds";
@@ -1069,17 +1070,21 @@ async function build(
     const far = at.distanceTo(flyer.doing.feet);
     sound.boing(hard * (1 - far / BALLOON.heard));
   };
-  const fleet = new Fleet(harbour.boats, {
-    // Past the edge of a quay the ground's heights carry on, under nothing.
-    shallow: (x, z, deep) =>
-      (heightAt(map.ground, x, z) > -deep && !offShore(shore, x, z)) ||
-      decks.top(x, z, SAILING.freeboard) > -deep,
-    over: (x, z) => decks.top(x, z, Infinity),
-    get bounds() {
-      return flyer.bounds;
+  const fleet = new Fleet(
+    harbour.boats,
+    {
+      // Past the edge of a quay the ground's heights carry on, under nothing.
+      shallow: (x, z, deep) =>
+        (heightAt(map.ground, x, z) > -deep && !offShore(shore, x, z)) ||
+        decks.top(x, z, SAILING.freeboard) > -deep,
+      over: (x, z) => decks.top(x, z, Infinity),
+      get bounds() {
+        return flyer.bounds;
+      },
+      sees: (x, z) => sees(x, 0, z),
     },
-    sees: (x, z) => sees(x, 0, z),
-  });
+    drops,
+  );
   scene.add(fleet.group);
   fleet.onBump = (hard, {x, z}) => {
     const {feet} = flyer.doing;
@@ -1560,6 +1565,8 @@ async function build(
         return flyer.riding;
       case "balloon":
         return flyer.floats !== null;
+      case "boat":
+        return flyer.sails !== null;
       default:
         return false;
     }
@@ -1608,6 +1615,11 @@ async function build(
       const {at, yaw} = BALLOON.stand;
       flyer.standAt(...at, yaw);
       flyer.pitch = BALLOON.stand.pitch;
+    } else if (what === "boat") {
+      const {at, yaw, pitch, clears} = SAILING.stand;
+      fleet.gather(...at, clears);
+      flyer.standAt(...at, yaw);
+      flyer.pitch = pitch;
     } else {
       flyer.flyToDoor(what === "pint" ? samsBar : jennys);
     }
@@ -1838,6 +1850,10 @@ async function build(
     flyer.bare = person.bare;
   };
   flyer.gravity = keptGravity();
+  // Once there are houses to hang them from.
+  const decorations = new Decorations(map, streets);
+  decorations.show(moment);
+  scene.add(decorations.group);
   flyer.bare = person.bare;
   const readout = new Readout(hud);
   readout.show(keptDev());
@@ -1900,6 +1916,7 @@ async function build(
         moment = when;
         keepMoment(when);
         party.worldChanged();
+        decorations.show(when);
         sweep = null;
         shown = sunAt(when);
         sun.shineFrom(daylight(shown));
@@ -1915,7 +1932,6 @@ async function build(
       weigh: on => {
         flyer.gravity = on;
         keepGravity(on);
-        party.worldChanged();
       },
       open: on => {
         race.stop();
@@ -1944,7 +1960,7 @@ async function build(
   // Whoever else is here: see src/together.
   const party = new Party(
     () => themselves ?? worn,
-    () => ({gravity: flyer.gravity, moment}),
+    () => ({moment}),
   );
   const friends = new Friends(
     party,
@@ -2101,25 +2117,16 @@ async function build(
   const asking = buildAsking(app, party, plays);
   const bar = new BarRound(party, plays, pub);
   party.onWorld = (world, who) => {
-    const {gravity, moment: when} = world;
-    const said = (words: string): void => {
-      if (who) {
-        talk.say(t(words, who));
-      }
-    };
-    if (JSON.stringify(sunAt(when)) !== JSON.stringify(sunAt(moment))) {
-      said("{} changed the time.");
+    const {moment: when} = world;
+    if (who && JSON.stringify(sunAt(when)) !== JSON.stringify(sunAt(moment))) {
+      talk.say(t("{} changed the time.", who));
     }
     moment = when;
     keepMoment(when);
+    decorations.show(when);
     // Across the sky, and not in one jump that nobody here asked for.
     turnTo(when);
-    if (gravity !== flyer.gravity) {
-      flyer.gravity = gravity;
-      keepGravity(gravity);
-      said(gravity ? "{} turned gravity on." : "{} turned gravity off.");
-    }
-    settings.world(gravity, when);
+    settings.world(when);
   };
   /** They have only just joined, and are to be taken to whoever it was. */
   let joins = false;
@@ -2755,6 +2762,7 @@ async function build(
         greenery,
         harbour,
         fleet,
+        decorations,
         streets,
         sun,
         air,

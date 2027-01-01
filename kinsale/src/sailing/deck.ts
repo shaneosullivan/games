@@ -25,6 +25,11 @@ export class Deck {
     return this.spot;
   }
 
+  /** How far off it is looked at from: it is the same as if it was theirs. */
+  get camera(): Vessel["camera"] {
+    return this.vessel.camera;
+  }
+
   /** One frame. False once there is nobody sailing it any more. */
   keepUp(dt: number): boolean {
     const how = this.how();

@@ -10,7 +10,6 @@ import {
   lookAtDevice,
 } from "./core/device";
 import {keepFitted} from "./core/fitted";
-import {keepGravity, keptGravity} from "./core/gravity";
 import {placeIn} from "./core/placeLink";
 import {Sound} from "./core/sound";
 import {type RoomName, goOutdoors} from "./core/trip";
@@ -78,12 +77,10 @@ function intoPub(app: HTMLElement): void {
     fit(sharpness.share);
   });
   // Still with the others, if they were: each page has to find them again.
-  const keep = ({gravity, moment}: World): void => {
-    keepGravity(gravity);
+  const keep = ({moment}: World): void => {
     keepMoment(moment);
   };
   const party = new Party(keptLook, () => ({
-    gravity: keptGravity(),
     moment: keptMoment(),
   }));
   party.onWorld = keep;

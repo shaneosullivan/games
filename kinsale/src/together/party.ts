@@ -22,9 +22,10 @@ import {
  * not six. How they find each other, and why it takes the internet for a moment,
  * is in shared/room.ts.
  *
- * How the world is, which is whether there is gravity and what time it is, is the
- * same for all of them, and any of them can change it. They hear of it from the
- * host in the order that the host did, so they all end with the same one.
+ * What time it is, is the same for all of them, and any of them can change it.
+ * They hear of it from the host in the order that the host did, so they all end
+ * with the same one. Gravity is not: one of them turning it on would have the
+ * others fall out of the sky.
  *
  * Nothing in the town itself is shared. Each has a town of their own, with its
  * own horses and karts, and is shown where the others are in theirs. So nobody
@@ -49,7 +50,6 @@ export interface Someone {
 
 /** What is the same for everybody. */
 export interface World {
-  gravity: boolean;
   moment: Moment;
 }
 
@@ -74,13 +74,12 @@ const isSeat = (n: unknown): n is number =>
   Number.isInteger(n) && (n as number) >= 0 && (n as number) < TOGETHER.most;
 
 function tidyWorld(value: unknown): Told | null {
-  const {gravity, moment, rev} = (value ?? {}) as Partial<Told>;
-  if (typeof gravity !== "boolean" || !isMoment(moment)) {
+  const {moment, rev} = (value ?? {}) as Partial<Told>;
+  if (!isMoment(moment)) {
     return null;
   }
   const {year, month, day, minutes} = moment;
   return {
-    gravity,
     moment: {year, month, day, minutes},
     rev: Number.isSafeInteger(rev) ? Math.max(0, rev!) : 0,
   };
