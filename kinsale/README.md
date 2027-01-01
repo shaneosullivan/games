@@ -1238,6 +1238,10 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
 - Hedges and moored boats stop altogether once they are specks (`SPECK`), and of
   the real trees only those in front of the camera are drawn (`fillNear()` in
   `world/trees.ts`). A rally is all lanes with trees down both sides.
+- What is painted on the balloons and the rally cars is only there for somebody
+  near enough to make it out, or who has picked one from the menu, and is let go
+  of again when they leave: until then each is the one colour that it mostly is
+  (`UP_CLOSE`, `render/upClose.ts`).
 - Trees are only made when somebody comes near them, and thrown away after.
 - How sharp it is goes by how many dots there are in all (`dots`), and not only by
   how many to a point: at 1.25 to each, a phone had a third of an iPad's picture,
