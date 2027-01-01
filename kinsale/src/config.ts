@@ -15687,7 +15687,7 @@ export const SAMS = {
   /** Near enough to the door to be asked in, metres. */
   asks: 3.4,
   /** How far out from the door they are put when they leave. */
-  leaves: 1.5,
+  leaves: 2.9,
 } as const;
 
 /** Jenny's Grooming Salon, 17 Featherbed Lane: world/groomingSalon.ts is what is
@@ -15707,7 +15707,7 @@ export const SALON = {
   ink: 0x6b2a7a,
   /** As in SAMS. */
   asks: 3.4,
-  leaves: 1.5,
+  leaves: 2.9,
   /** Seconds: the least that the dog in the bath is there for, or it would only
    *  be a flash; and how long until it has to be that the game is not coming. */
   waits: {least: 1.6, most: 40},

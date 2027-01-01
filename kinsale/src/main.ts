@@ -1464,12 +1464,12 @@ async function build(
     sound.skim(0);
     sound.purr(0);
   };
-  /** Back out in the street, with the door shut behind them. */
+  /** Back out in the street, facing where they have been, as when they came. */
   const putOut = (from: Doorway, off: number): void => {
     flyer.standAt(
       from.door.x + from.out.x * off,
       from.door.z + from.out.z * off,
-      Math.atan2(-from.out.x, -from.out.z),
+      Math.atan2(from.out.x, from.out.z),
     );
   };
   /** In without the town, where there is no room for both. */
