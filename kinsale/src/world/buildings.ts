@@ -983,6 +983,9 @@ interface Wing {
  * `rest`, to be covered flat. Null if the outline is not square-cornered.
  *
  * In a `street` the biggest has its ridge along the road, however deep it is.
+ * In a plain L, if the part along the road has more than half as much in it as
+ * one that goes a long way back, it is the house, and the other is built on
+ * behind: or that one's roof stood up over half of the house like a lid.
  * Anywhere else it goes the long way, or one roof as deep as the whole house
  * cuts up through all the others.
  */
@@ -1072,8 +1075,14 @@ function wingsOf(
             }
           }
           const thin = Math.min(us[wide] - us[i0], vs[j1 + 1] - vs[j0]);
-          if (thin >= 1.8 && fresh > 4 && fresh + all * 0.05 > best) {
-            best = fresh + all * 0.05;
+          const deep =
+            street &&
+            ring.length === 6 &&
+            wings.length === 0 &&
+            vs[j1 + 1] - vs[j0] > (us[wide] - us[i0]) * 1.3;
+          const worth = (fresh + all * 0.05) * (deep ? 0.5 : 1);
+          if (thin >= 1.8 && fresh > 4 && worth > best) {
+            best = worth;
             pickd = [i0, wide, j0, j1 + 1];
           }
         }
