@@ -462,9 +462,31 @@ function drawGraves(b: MeshBuilder, lie: Lie): Array<THREE.Mesh> {
       own.push(...marbleGrave(foot, G.down));
       harden(foot.x, foot.z, across, E.marble.base.wide, 0.5, y + 2.6);
       // Somebody has been, and not long ago.
-      const [s, o] = E.marble.roses;
-      const at = [x + dx * s + across[0] * o, z + dz * s + across[1] * o];
-      roses(b, {x: at[0], y: y + 0.1, z: at[1]}, E.marble.colors, random);
+      const {colors} = E.marble;
+      const bowl = (
+        [s, o]: Pair,
+        high: number,
+        size: number,
+        petals: ReadonlyArray<number>,
+        by: () => number,
+      ): void => {
+        const at = {
+          x: x + dx * s + across[0] * o,
+          y: y + 0.1 + high,
+          z: z + dz * s + across[1] * o,
+        };
+        if (high > 0) {
+          const stand = plain(colors.bowl);
+          drum(b, at.x, y - 0.1, at.z, 0.11, 0.05, high + 0.2, 10, stand, null);
+        }
+        roses(b, at, {...colors, petals}, by, size);
+      };
+      bowl(E.marble.roses, 0, 1, colors.petals, random);
+      // Dice of their own, or every grave after this would be another one.
+      const dice = rng(1963);
+      for (const [s, o, high, size, petals] of E.marble.flowers) {
+        bowl([s, o], high, size, petals, dice);
+      }
       continue;
     }
     bed(b, plot, up, kerb, lie, random);
