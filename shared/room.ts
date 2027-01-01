@@ -483,6 +483,92 @@ export class Room<Said extends {kind: string}> {
   }
 }
 
+/**
+ * Finds out which rooms are on this very network, without going into any.
+ *
+ * A browser will not say what its own address in the house is, nor try anybody
+ * else's. But two of them that are given no help from outside can only ever meet
+ * inside, so this tries to, and hangs up again at once. Whoever is in the room
+ * hears nothing of it.
+ *
+ * The other screen may say how it looks from outside as well, and some phone
+ * companies let anybody at all in by that. So that is left out of what it says.
+ */
+export class Neighbours {
+  private peer: Promise<Peer> | null = null;
+
+  constructor(
+    private readonly rules: Pick<RoomRules<never>, "game">,
+    /** Seconds. Inside one house it takes a fraction of one. */
+    private readonly waits: number,
+  ) {}
+
+  async has(code: string): Promise<boolean> {
+    this.peer ??= wake(
+      new Peer({debug: 0, ...broker, config: {iceServers: []}}),
+    );
+    const mine = this.peer;
+    const conn = await mine
+      .then(peer =>
+        peer.connect(`${this.rules.game}-${code}`, {
+          label: WORDS,
+          reliable: true,
+          serialization: "json",
+        }),
+      )
+      .catch(() => undefined);
+    if (!conn) {
+      // The broker has gone, or never came. Another go is with a new one.
+      if (this.peer === mine) {
+        this.close();
+      }
+      return false;
+    }
+    insideOnly(conn.peerConnection);
+    let late = 0;
+    try {
+      await Promise.race([
+        opened(conn),
+        new Promise((_done, fail) => {
+          late = window.setTimeout(fail, this.waits * 1000);
+        }),
+      ]);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      window.clearTimeout(late);
+      conn.close();
+    }
+  }
+
+  close(): void {
+    void this.peer?.then(
+      peer => peer.destroy(),
+      () => {},
+    );
+    this.peer = null;
+  }
+}
+
+/** Has it take no notice of any address but those inside the house. */
+function insideOnly(link: RTCPeerConnection): void {
+  const add = link.addIceCandidate.bind(link);
+  const hear = link.setRemoteDescription.bind(link);
+  link.addIceCandidate = async (one?: RTCIceCandidateInit | null) => {
+    if (!one?.candidate || / typ host\b/.test(one.candidate)) {
+      await add(one ?? undefined);
+    }
+  };
+  link.setRemoteDescription = async (said: RTCSessionDescriptionInit) => {
+    const sdp = said.sdp?.replace(
+      /^a=candidate:(?!.* typ host\b).*\r?\n/gm,
+      "",
+    );
+    await hear({type: said.type, sdp});
+  };
+}
+
 /** Milliseconds: before going back to a broker that was lost; and between two
  *  looks a second apart, if the page was asleep for some of it. */
 const RECONNECT = 2000;

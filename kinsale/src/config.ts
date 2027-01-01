@@ -18170,6 +18170,10 @@ export const TOGETHER = {
    *  long it lasts, and has to be longer than the first. */
   tells: 20,
   asks: 5,
+  /** On Chofter Games, whoever is listed is only shown once this has got to them without going
+   *  outside, as the server cannot tell a house from a whole phone company. How
+   *  long it tries, seconds, and how soon again if it did not. */
+  near: {tries: 3, again: 15},
   patience: 8,
   /** The longest name, as in api/_nearby.js. */
   name: 20,

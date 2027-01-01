@@ -2,7 +2,7 @@ import {joinUrl, qrSquare} from "../../../shared/qr";
 import {tapAnyway} from "../../../shared/tapAnyway";
 import {TOGETHER} from "../config";
 import {t} from "../core/words";
-import {type Host, Listed, Lookout} from "../together/around";
+import {FOR_CHILDREN, type Host, Listed, Lookout} from "../together/around";
 import {chooseName, inventName, myName} from "../together/names";
 import type {Friends} from "../together/friends";
 import {type News, type Party, codeIn, isCode} from "../together/party";
@@ -276,11 +276,15 @@ export function buildTogether(
     {box: code, under: typed, only: TOGETHER.alphabet},
   ]);
 
-  const list = (who: Array<Host> | null): void => {
+  const list = (who: Array<Host> | null, more: boolean): void => {
     near.hidden = (who?.length ?? 0) > 0;
-    near.textContent = who
-      ? t("Nobody near you has invited anyone yet.")
-      : t("Ask them for their code.");
+    near.textContent = more
+      ? t("Looking for people near you…")
+      : who
+        ? FOR_CHILDREN
+          ? t("Nobody found near you yet. You can always use their code.")
+          : t("Nobody near you has invited anyone yet.")
+        : t("Ask them for their code.");
     hosts.replaceChildren(
       ...(who ?? []).map(one => {
         const row = make("li");

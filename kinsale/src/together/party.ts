@@ -1,4 +1,5 @@
 import {
+  Neighbours,
   type RoomRules,
   Room,
   codeFromText,
@@ -174,6 +175,10 @@ const RULES: RoomRules<Said> = {
   servers: async () => [OUTSIDE],
   stays: {quiet: TOGETHER.quiet},
 };
+
+/** To find out who is on the same network: see Neighbours. */
+export const neighbours = (): Neighbours =>
+  new Neighbours(RULES, TOGETHER.near.tries);
 
 export const codeIn = (text: string): string => codeFromText(text, RULES);
 export const isCode = (code: string): boolean => code.length === TOGETHER.code;

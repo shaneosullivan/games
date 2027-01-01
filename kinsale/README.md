@@ -949,7 +949,10 @@ Everybody has a name, made up for them until they change it.
   whoever has invited is listed under a scrambled form of it, in `kinsale-nearby/`
   in R2, for `FRESH` after they last said so. Nobody is listed who has not pressed
   Invite. With a phone company that puts many homes behind one address there may
-  be a stranger's name there, who can be asked and need not say yes. It keeps to `NAME` and `CODE`
+  be a stranger's name in what it says. So on games.chofter.com, which is strictly
+  for children (`FOR_CHILDREN` in `together/around.ts`), nobody is shown until this screen has got
+  to theirs without going outside (`Neighbours` in `shared/room.ts`). On a wi-fi
+  that keeps its devices apart that hides friends too, who can use the code. It keeps to `NAME` and `CODE`
   there, which have to match `TOGETHER`.
 - The old files there are cleared away by R2 itself, a day after they were last
   written: a lifecycle rule on the bucket called `kinsale-nearby-cleanup`, for that

@@ -9,9 +9,12 @@ import {get, NotSetUp, swap} from "./_r2.js";
  * says so here, and whoever wants to join asks who else has from where they are.
  *
  * Some companies put thousands of homes behind one address, and then there may
- * be a stranger in the list. All there is to see is the name that the game made
- * up for them, or that they chose; and pressing it only asks them to let this
- * player in, as it does for everybody (`knock` in src/together/party.ts).
+ * be a stranger in the list. So on Chofter Games, which is only for children, the
+ * game tries each of them without going outside
+ * of the house, and shows only who it got to (`Lookout` in
+ * src/together/around.ts). That is only for show, as the whole list has been sent
+ * by then: what keeps a stranger out is that everybody has to be let in (`knock`
+ * in src/together/party.ts).
  *
  * Each address has one little file. It is called by a scrambled form of the
  * address that cannot be worked back without our own secret, and the address

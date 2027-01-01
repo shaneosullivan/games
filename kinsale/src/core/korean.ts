@@ -477,6 +477,8 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "It could not be copied.": "복사하지 못했어요.",
   "Nobody near you has invited anyone yet.":
     "가까이에서 초대한 사람이 아직 없어요.",
+  "Nobody found near you yet. You can always use their code.":
+    "가까이 있는 친구를 아직 못 찾았어요. 친구의 코드로도 들어갈 수 있어요.",
   "Ask them for their code.": "친구에게 코드를 물어보세요.",
   "Looking for people near you…": "가까이 있는 친구를 찾고 있어요…",
   "Scan this, or type in the code:": "이걸 스캔하거나 코드를 입력하세요:",
