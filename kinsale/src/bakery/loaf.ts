@@ -297,6 +297,19 @@ export class Loaf extends Bake {
     this.ice.visible = true;
   }
 
+  protected rubOff(x: number, z: number, dt: number): boolean {
+    if (!this.covering || this.on(x, z) === null) {
+      return false;
+    }
+    this.covering = Math.max(0, this.covering - dt * BAKERY.cake.ices);
+    this.cover.spread.value = this.covering;
+    if (!this.covering) {
+      this.ice.visible = false;
+      this.garnish.used.delete("ice");
+    }
+    return true;
+  }
+
   protected tops() {
     return {
       hint: this.garnish.hint,
@@ -309,6 +322,7 @@ export class Loaf extends Bake {
         "strawberries",
         "raspberries",
         "sugar",
+        "off",
       ),
     };
   }

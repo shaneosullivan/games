@@ -562,6 +562,9 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Now the sauce": "이제 소스!",
   "All gone! That was yummy": "다 먹었어요! 맛있었어요",
   "Banana bread": "바나나 빵",
+  "Take off": "떼어 내기",
+  "Tap something to take it off, or rub to wipe it away":
+    "톡 눌러서 떼어 내거나 문질러서 닦아 내세요",
   "Apple crumble": "사과 크럼블",
   Oats: "귀리",
   Cinnamon: "계피",
@@ -728,8 +731,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "It folded up! Tap it to pat it flat": "접혔어요! 톡톡 두드려 펴 주세요",
   "Right up and back again. Flick it a bit harder":
     "올라갔다가 그대로 내려왔어요. 조금 더 세게 튕겨 보세요",
-  "Oops! Off it went. Never mind, there is more batter":
-    "이런! 밖으로 떨어졌어요. 괜찮아요, 반죽은 더 있어요",
+  "Your pancake fell off! Try again": "팬케이크가 떨어졌어요! 다시 해 보세요",
   "What would you like on top?": "위에 무엇을 올릴까요?",
   "Pick something up, and hold it over the bowl":
     "재료를 들어 그릇 위로 가져가세요",

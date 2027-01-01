@@ -120,6 +120,26 @@ export class Bits {
     this.all.forEach(b => (b.still = false));
   }
 
+  /** Gone, whatever lies within `r` of there. Whether there was any. */
+  take(x: number, z: number, r: number): boolean {
+    let any = false;
+    this.all.forEach((b, k) => {
+      if (b.live && Math.hypot(b.p.x - x, b.p.z - z) < r) {
+        b.live = false;
+        this.put(b, k);
+        any = true;
+      }
+    });
+    if (any) {
+      this.mesh.instanceMatrix.needsUpdate = true;
+    }
+    return any;
+  }
+
+  get many(): number {
+    return this.all.filter(b => b.live).length;
+  }
+
   clear(): void {
     this.all.forEach(b => (b.live = false));
     this.lay();

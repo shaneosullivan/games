@@ -312,6 +312,42 @@ export class Thrown {
     mesh.instanceColor!.needsUpdate = true;
   }
 
+  /** The one on top there, off again. Whether there was one. */
+  off(x: number, z: number): boolean {
+    const under = (p: Piece, more: number): boolean =>
+      p.still && Math.hypot(p.p.x - x, p.p.z - z) < KINDS[p.kind].r + more;
+    const [one] = this.all
+      .filter(p => under(p, 0.003))
+      .sort((a, b) => b.up - a.up);
+    if (!one) {
+      return false;
+    }
+    this.all.splice(this.all.indexOf(one), 1);
+    // The last of its kind has its place, so that there is no gap.
+    const mesh = this.mesh(one.kind);
+    const last = this.all.find(
+      p => p.kind === one.kind && p.n === mesh.count - 1,
+    );
+    if (last) {
+      last.n = one.n;
+      mesh.setColorAt(last.n, colour.set(0xffffff));
+      this.lay(last);
+    }
+    mesh.count--;
+    // Whatever lay on it comes down.
+    for (const p of this.all) {
+      if (p.still && p.up > 0 && p.up >= one.up) {
+        const reach = KINDS[p.kind].r + KINDS[one.kind].r;
+        if (Math.hypot(p.p.x - one.p.x, p.p.z - one.p.z) < reach) {
+          p.still = p.on = false;
+          p.v.set(0, 0, 0);
+          p.rolls = 0;
+        }
+      }
+    }
+    return true;
+  }
+
   /** Put down just where they are held, and not thrown at all. */
   put(): void {
     for (const p of this.all) {

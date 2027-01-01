@@ -16634,6 +16634,12 @@ export const BAKERY = {
     high: 0.33,
     /** How far it is helped towards `just`. */
     helps: 0.42,
+    /** A flick that goes this far aside for how far it goes up, or is this hard,
+     *  screens a second, sends it right over the side of the pan, to so far from
+     *  the middle of that, metres. */
+    crooked: 0.7,
+    wild: 5.5,
+    astray: 0.28,
     many: 3,
   },
   /** Anything that goes in the oven: turns of the spoon to mix it. */
@@ -16749,6 +16755,9 @@ export const BAKERY = {
     bubbles: 22,
     takes: 13,
   },
+  /** The sponge that takes things off again: how wide it wipes, metres, and how
+   *  long it is rubbed with nothing else there before icing comes off, seconds. */
+  sponge: {r: 0.017, rubs: 0.3},
   /** Peanut butter and the like: how far from the middle of the plate there can be
    *  any, half as wide as the blade is, and how thick that leaves it, metres; and
    *  how much there is on the knife each time, cubic metres. */

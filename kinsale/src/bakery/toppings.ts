@@ -39,6 +39,8 @@ export function runny(colour: number): {
 }
 
 const lies = new THREE.Matrix4();
+const box = new THREE.Box3();
+const spot = new THREE.Vector3();
 const turn = new THREE.Quaternion();
 const big = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -95,6 +97,34 @@ export class Piped {
     this.mesh.count = 0;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
+  }
+
+  /** Off again, within `r` of there. Whether there was any. */
+  wipe(x: number, z: number, r: number): boolean {
+    let any = false;
+    for (let k = 0; k < this.many; k++) {
+      this.mesh.getMatrixAt(k, lies);
+      const [px, pz] = [lies.elements[12], lies.elements[14]];
+      if (lies.elements[0] || lies.elements[2]) {
+        if (Math.hypot(px - x, pz - z) < r) {
+          this.mesh.setMatrixAt(k, lies.makeScale(0, 0, 0));
+          any = true;
+        }
+      }
+    }
+    this.mesh.instanceMatrix.needsUpdate ||= any;
+    return any;
+  }
+
+  /** All of it has been taken off. */
+  get none(): boolean {
+    for (let k = 0; k < this.many; k++) {
+      this.mesh.getMatrixAt(k, lies);
+      if (lies.elements[0] || lies.elements[2]) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Lifted: what comes next is not joined on to this. */
@@ -170,6 +200,8 @@ interface Falling {
 export class Dropped {
   readonly group = new THREE.Group();
   private readonly all: Array<Falling> = [];
+  /** Taken off again, and on their way out of sight. */
+  private readonly off: Array<{one: THREE.Object3D; left: number}> = [];
 
   constructor(
     private readonly lies: (x: number, z: number) => number,
@@ -187,7 +219,59 @@ export class Dropped {
     this.all.push({one, to: this.lies(x, z), v: -0.01, r});
   }
 
+  /** The nearest one that a finger is on, off again. */
+  take(ray: THREE.Ray): THREE.Object3D | null {
+    let best: Falling | null = null;
+    let near = Infinity;
+    for (const f of this.all) {
+      // A little more than it is, as some are as small as peas.
+      box.setFromObject(f.one).expandByScalar(0.003);
+      const at = ray.intersectBox(box, spot);
+      const off = at ? at.distanceTo(ray.origin) : Infinity;
+      if (off < near) {
+        [best, near] = [f, off];
+      }
+    }
+    if (!best) {
+      return null;
+    }
+    this.all.splice(this.all.indexOf(best), 1);
+    this.off.push({one: best.one, left: 0.22});
+    return best.one;
+  }
+
+  has(name: string): boolean {
+    return this.all.some(f => f.one.name === name);
+  }
+
+  /** What they lie on is not as high as it was. */
+  settle(): void {
+    for (const f of this.all) {
+      const {x, y, z} = f.one.position;
+      f.to = this.lies(x, z);
+      if (f.v === 0 && y > f.to + 0.001) {
+        f.v = -0.01;
+      }
+    }
+  }
+
   step(dt: number): void {
+    for (const o of this.off) {
+      o.left -= dt;
+      o.one.position.y += dt * 0.3;
+      o.one.scale.setScalar(Math.max(0.001, o.left / 0.22));
+      if (o.left <= 0) {
+        this.group.remove(o.one);
+        o.one.traverse(m => {
+          if (m instanceof THREE.Mesh) {
+            m.geometry.dispose();
+          }
+        });
+      }
+    }
+    while (this.off.length && this.off[0].left <= 0) {
+      this.off.shift();
+    }
     for (const f of this.all) {
       const at = f.one.position;
       if (f.v === 0) {

@@ -4,6 +4,7 @@ import {Bake, type Mouth} from "./bake";
 import {Bits} from "./bits";
 import {type Asks, type Finger, type Kit, type Pick, meets, near} from "./cook";
 import {Spring} from "./food";
+import {TOOLS, sponge} from "./garnish";
 import {Layers} from "./layers";
 import {TOPPINGS, Thrown, type Topping} from "./thrown";
 
@@ -96,6 +97,9 @@ export class Pizza extends Bake {
   private readonly all = new THREE.Group();
   private readonly stone: THREE.Mesh;
   private readonly ladle = ladle();
+  private readonly sponge = sponge();
+  /** A topping came off, so what is under it is left alone. */
+  private picked = false;
   private readonly hand = new THREE.Vector3(0, 0.02, 0);
   private readonly was = new THREE.Vector3();
   private readonly pressedAt = new THREE.Vector3();
@@ -173,6 +177,7 @@ export class Pizza extends Bake {
       this.strands.mesh,
       this.thrown.group,
       this.ladle,
+      this.sponge,
     );
     this.tray.add(this.stone, this.all);
   }
@@ -251,7 +256,8 @@ export class Pizza extends Bake {
     if (TOPPINGS.includes(tool as Topping)) {
       this.thrown.take(tool as Topping, hand);
       this.kit.sound.pop();
-    } else if (tool === "sauce") {
+    } else if (tool === "sauce" || tool === "off") {
+      this.picked = tool === "off" && this.takeOff();
       this.load = P.load;
       this.last.copy(hand);
       // Not all the way from wherever it was put down.
@@ -267,6 +273,28 @@ export class Pizza extends Bake {
 
   protected dressMove(finger: Finger): void {
     this.aim(finger);
+    if (this.tool === "off" && this.pressed && this.takeOff()) {
+      this.picked = true;
+    }
+  }
+
+  private takeOff(): boolean {
+    const any = this.thrown.off(this.hand.x, this.hand.z);
+    if (any) {
+      this.kit.sound.pop();
+    }
+    return any;
+  }
+
+  private wipe(x: number, z: number): void {
+    const {r} = BAKERY.sponge;
+    const bits = this.strands.take(x, z, r);
+    if (this.layers.wipe(x, z, r) || bits) {
+      this.kit.sound.pouring(0.12, true);
+      if (this.layers.cover("cheese") < 0.05) {
+        this.grated = 0;
+      }
+    }
   }
 
   protected dressUp(): void {
@@ -290,6 +318,16 @@ export class Pizza extends Bake {
     const x = this.sx.step(hand.x, dt);
     const z = this.sz.step(hand.z, dt);
     this.ladle.visible = tool === "sauce";
+    this.sponge.visible = tool === "off";
+    if (tool === "off") {
+      const high = layers.highAt(x, z) ?? 0;
+      this.sponge.position.set(x, high + (pressed ? 0 : 0.035), z);
+      this.sponge.rotation.y =
+        0.4 + (pressed ? 0.25 * Math.sin(this.clock * 22) : 0);
+      if (pressed && !this.picked) {
+        this.wipe(x, z);
+      }
+    }
     if (tool === "sauce") {
       spot.set(x, layers.highAt(x, z) ?? 0, z);
       this.ladle.position.copy(spot);
@@ -356,6 +394,7 @@ export class Pizza extends Bake {
         says: this.grated > P.enough ? "Extra cheese" : "Cheese",
       },
       ...own.map(id => ({id, art: ART[id][0], says: ART[id][1]})),
+      {id: "off", ...TOOLS.off},
     ];
     return {
       view: "tins",
@@ -369,7 +408,9 @@ export class Pizza extends Bake {
             ? this.grated > P.enough && wants.length
               ? "Now throw on the toppings!"
               : "Hold your finger down to drop the cheese"
-            : "Tap where you want it, or throw it at the pizza!",
+            : tool === "off"
+              ? "Tap something to take it off, or rub to wipe it away"
+              : "Tap where you want it, or throw it at the pizza!",
       picks: [{id: "bake", art: "🔥", says: "Into the oven"}],
       tools,
       tool,
@@ -383,7 +424,7 @@ export class Pizza extends Bake {
       return;
     }
     if (stage !== "dress") {
-      this.ladle.visible = false;
+      this.ladle.visible = this.sponge.visible = false;
     }
     this.strands.step(dt);
     layers.step(dt, {

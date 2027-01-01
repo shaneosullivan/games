@@ -980,6 +980,8 @@ and `ui/bakery.ts` puts that up.
 - A flick is watched for `BAKERY.pancake.winds` before it is a toss, or a hard one
   and a gentle one are the same: a finger has hardly begun to move by then. How far
   it turns is helped along, and how far sideways it goes is not.
+- **A pancake can be lost**: flicked crooked (`crooked`) or far too hard (`wild`) it
+  goes over the side, whatever the pan does, and they begin again with none.
 - **What is poured is how deep it is at each place**, and runs level: `dough.ts` in
   a tin, and `layers.ts` for a pizza, which has no tin and so has whatever shape,
   size and height it was given. Sauce and cheese are two more of the same on top.
@@ -988,6 +990,10 @@ and `ui/bakery.ts` puts that up.
   would be on the far side of anything tall. Peanut butter is spread with a knife
   (`spread.ts`), and what goes on a pizza is thrown, as fast as the finger was
   going (`thrown.ts`).
+- **Anything can be taken off again** with the sponge (`off`, `BAKERY.sponge`). A
+  tap takes the one thing that the finger is on and leaves what is under it; rubbed
+  where there is nothing like that it wipes off what was poured or spread, and then
+  the icing. On a pizza that is until it goes in the oven.
 - There is no limit to the cheese. Only the last `BAKERY.pizza.strands` bits of it
   are drawn, and the heap under them goes on growing.
 - **Crumble is sprinkled by hand** (`BAKERY.crumble`), over apples that have been

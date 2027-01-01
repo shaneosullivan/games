@@ -184,6 +184,30 @@ export class Cake extends Bake {
     return {at: from, on: pressed};
   }
 
+  protected rubOff(x: number, z: number, dt: number): boolean {
+    if (!this.covering || this.on(x, z) === null) {
+      return false;
+    }
+    this.covering = Math.max(0, this.covering - dt * BAKERY.cake.ices);
+    this.cover.spread.value = this.covering;
+    if (!this.covering) {
+      this.ice.visible = false;
+      this.garnish.used.delete("ice");
+      // And then they choose again what goes all over it.
+      this.iced = false;
+      this.garnish.choose("");
+    }
+    return true;
+  }
+
+  protected wipeOff(x: number, z: number, r: number): boolean {
+    const any = this.piped.wipe(x, z, r);
+    if (any && this.piped.none) {
+      this.garnish.used.delete("bag");
+    }
+    return any;
+  }
+
   protected tops() {
     const {garnish, iced} = this;
     if (!iced) {
@@ -213,6 +237,7 @@ export class Cake extends Bake {
           "blueberries",
           "sprinkles",
           "candles",
+          "off",
         ),
       ],
     };

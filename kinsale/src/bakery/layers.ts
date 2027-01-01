@@ -223,6 +223,17 @@ export class Layers {
     return load;
   }
 
+  /** Sauce and cheese both off again, down to the dough. Whether there was any. */
+  wipe(x: number, z: number, r: number): boolean {
+    let any = false;
+    this.each(x, z, r, k => {
+      any ||= this.sauce[k] > LEAST.sauce || this.cheese[k] > LEAST.cheese;
+      this.sauce[k] = this.cheese[k] = 0;
+    });
+    this.stale ||= any;
+    return any;
+  }
+
   /** What share of it has any of that on. */
   cover(layer: "sauce" | "cheese"): number {
     let [all, some] = [0, 0];

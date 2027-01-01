@@ -213,7 +213,13 @@ export abstract class Bake implements Cook {
           this.stage === "top" ? this.on(x - PLATE[0], z - PLATE[2]) : null;
         return on === null ? null : on + 0.011;
       },
-      plan.covers ? {cover: (colour, much) => this.pourOver(colour, much)} : {},
+      {
+        ...(plan.covers && {
+          cover: (colour: number, much: number) => this.pourOver(colour, much),
+        }),
+        uncover: (x, z, much) => this.rubOff(x - PLATE[0], z - PLATE[2], much),
+        wipe: (x, z, r) => this.wipeOff(x - PLATE[0], z - PLATE[2], r),
+      },
     );
     this.tray.add(this.spills);
     this.tray.position.set(...this.shelf);
@@ -248,6 +254,14 @@ export abstract class Bake implements Cook {
    *  that. */
   protected abstract on(x: number, z: number): number | null;
   protected pourOver(_colour: number, _dt: number): void {}
+  /** The icing is being rubbed off, from there. Whether there was any. */
+  protected rubOff(_x: number, _z: number, _dt: number): boolean {
+    return false;
+  }
+  /** Anything else of its own that a sponge takes off. Whether it did. */
+  protected wipeOff(_x: number, _z: number, _r: number): boolean {
+    return false;
+  }
   protected abstract marks(): Dish["marks"];
   /** The bag, when what it has in it is icing. */
   protected icing(_dt: number): {at: THREE.Vector3; on: boolean} | null {

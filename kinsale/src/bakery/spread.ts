@@ -123,6 +123,29 @@ export class Spread {
     return i >= 0 && j >= 0 && i <= N && j <= N ? this.h[j * (N + 1) + i] : 0;
   }
 
+  /** All of it off again, within `r` of there. Whether there was any. */
+  wipe(x: number, z: number, r: number): boolean {
+    const {h} = this;
+    let any = false;
+    for (let k = 0; k < h.length; k++) {
+      if (h[k] > 0) {
+        const [px, pz] = this.at(k % (N + 1), Math.floor(k / (N + 1)));
+        if (Math.hypot(px - x, pz - z) < r) {
+          h[k] = 0;
+          any = true;
+        }
+      }
+    }
+    if (any) {
+      this.show();
+    }
+    return any;
+  }
+
+  get empty(): boolean {
+    return this.h.every(bare);
+  }
+
   /** The knife, or none of it: where it is, whether it is down on it, and what is
    *  on it. Whether it put any on. */
   step(

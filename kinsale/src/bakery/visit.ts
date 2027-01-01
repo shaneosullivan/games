@@ -85,7 +85,16 @@ export class Bakery {
       cook: which => void this.glass.behind(() => this.start(which)),
       again: () => void this.glass.behind(() => this.start(this.recipe)),
       eat: () => void this.eat(),
-      pick: id => (this.eating ? this.eating.eat() : this.cook?.pick(id)),
+      pick: id => {
+        if (this.eating) {
+          this.eating.eat();
+        } else if (id === "again") {
+          // It went wrong, and all of it is to be done over.
+          this.start(this.recipe);
+        } else {
+          this.cook?.pick(id);
+        }
+      },
       finger: (kind, e) => this.touch(kind, e),
       best: which => this.best()[which] ?? 0,
     });
@@ -314,7 +323,7 @@ export class Bakery {
     kitchen?.flame(asks?.heat ? this.heat : 0, this.time);
     const oven = cook instanceof Bake ? cook.oven : {open: 0, lit: 0};
     kitchen?.oven(oven.open, oven.lit);
-    this.aim(asks?.view ?? "all", asks?.lift ?? 0, dt);
+    this.aim(asks?.view ?? "all", asks?.lift ?? 0, asks?.aside ?? 0, dt);
     this.camera.updateMatrixWorld();
     this.picture.draw(this.scene, this.camera);
   }
@@ -343,7 +352,7 @@ export class Bakery {
 
   /** Looks round to whatever is being done, from as far off as has all of it in,
    *  whatever shape the screen is. */
-  private aim(view: View, lift: number, dt: number): void {
+  private aim(view: View, lift: number, aside: number, dt: number): void {
     const {camera, host, at, from, sun} = this;
     const {at: to, from: way, wide, tall} = BAKERY.views[view];
     const aspect = host.clientWidth / Math.max(1, host.clientHeight);
@@ -353,7 +362,7 @@ export class Bakery {
     eye.set(way[0], way[1], way[2]).normalize().multiplyScalar(far);
     const k = this.settled ? 1 - Math.exp(-BAKERY.turns * dt) : 1;
     this.settled = true;
-    at.lerp(look.set(to[0], to[1] + lift, to[2]), k);
+    at.lerp(look.set(to[0] + aside, to[1] + lift, to[2]), k);
     from.lerp(eye, k);
     camera.aspect = aspect;
     // The card with the stars is beside it, or under it on a tall screen, and

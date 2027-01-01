@@ -38,6 +38,8 @@ export interface Asks {
   view: View;
   /** How much further up it is looked at than that, metres. */
   lift?: number;
+  /** ...and how much further to the right. */
+  aside?: number;
   hint: string;
   bad?: boolean;
   /** How far on something is, from 0 to 1. */

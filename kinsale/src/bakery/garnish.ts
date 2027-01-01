@@ -48,6 +48,7 @@ export const TOOLS = {
   candles: {art: "🕯️", says: "Candles"},
   peanut: {art: "🥜", says: "Peanut butter"},
   nutella: {art: "🌰", says: "Nutella"},
+  off: {art: "🧽", says: "Take off"},
   "ice:lemon": {art: "🍋", says: "Lemon icing"},
   "ice:custard": {art: "🍮", says: "Custard"},
   "ice:pink": {art: "🩷", says: "Pink icing"},
@@ -137,6 +138,7 @@ export class Garnish {
   private readonly stream = new Stream(0x4a2412);
   private readonly spread: Spread;
   private readonly dropped: Dropped;
+  private readonly sponge = sponge();
   private readonly glow = new THREE.PointLight(0xffb35a, 0, 0.6, 1.6);
   private owed = 0;
   /** Where what is running out came down last. */
@@ -152,9 +154,18 @@ export class Garnish {
       /** Icing is being poured over it. Nothing, if that goes on in another
        *  way. */
       cover?: (colour: number, dt: number) => void;
+      /** ...and is being rubbed off again. Whether there was any there. */
+      uncover?: (x: number, z: number, dt: number) => boolean;
+      /** What else there is that the sponge wipes off. Whether there was any. */
+      wipe?: (x: number, z: number, r: number) => boolean;
       /** What is runny goes on that is there already, and lands there. */
       pours?: {
         begin(id: "lemon" | "chocolate"): void;
+        wipe(
+          x: number,
+          z: number,
+          r: number,
+        ): Record<"lemon" | "chocolate", {any: boolean; empty: boolean}>;
         land(
           id: "lemon" | "chocolate",
           x: number,
@@ -197,6 +208,7 @@ export class Garnish {
       this.spread.group,
       this.dropped.group,
       this.glow,
+      this.sponge,
     );
   }
 
@@ -227,6 +239,9 @@ export class Garnish {
     if (this.candles.some(c => c.lit) && tool === "candles") {
       return "Make a wish, and tap the candles to blow them out";
     }
+    if (tool === "off") {
+      return "Tap something to take it off, or rub to wipe it away";
+    }
     return !tool
       ? "What would you like on top?"
       : tool in FRUIT || tool === "candles"
@@ -237,9 +252,15 @@ export class Garnish {
   }
 
   down(finger: Finger): void {
+    this.picked = false;
+    this.rubbed = 0;
     for (const one of this.candles) {
       one.flame.getWorldPosition(hit);
-      if (one.lit && finger.ray.distanceToPoint(hit) < 0.016) {
+      if (
+        one.lit &&
+        this.tool !== "off" &&
+        finger.ray.distanceToPoint(hit) < 0.016
+      ) {
         one.lit = false;
         this.sound.whoosh();
         if (this.candles.every(c => !c.lit)) {
@@ -252,6 +273,12 @@ export class Garnish {
     this.pressed = true;
     this.move(finger);
     const {tool, hand} = this;
+    if (tool === "off") {
+      this.x.x = hand.x;
+      this.z.x = hand.z;
+      this.x.v = this.z.v = 0;
+      return;
+    }
     if (!tool || this.dropped.many >= BAKERY.tops.most) {
       return;
     }
@@ -276,6 +303,7 @@ export class Garnish {
       }
     }
     if (this.held) {
+      this.held.name = tool;
       this.held.position.copy(hand).setY(hand.y + BAKERY.tops.from);
       this.group.add(this.held);
       this.sound.pop();
@@ -286,6 +314,71 @@ export class Garnish {
     const at = meets(finger.ray, (x, z) => this.lies(x, z));
     if (at) {
       this.hand.copy(at);
+    }
+    if (this.tool === "off" && this.pressed) {
+      this.pickOff(finger.ray);
+    }
+  }
+
+  /** Whatever is under the finger, off. What it lies on is left alone until the
+   *  next time, or the chocolate would go with the strawberry. */
+  private pickOff(ray: THREE.Ray): void {
+    const one = this.dropped.take(ray);
+    if (!one) {
+      return;
+    }
+    this.picked = true;
+    this.sound.pop();
+    const k = this.candles.findIndex(c => c.group === one);
+    if (k >= 0) {
+      this.candles[k].lit = false;
+      this.burn();
+      this.candles.splice(k, 1);
+    }
+    if (!this.dropped.has(one.name)) {
+      this.used.delete(one.name);
+    }
+  }
+  private picked = false;
+  /** Seconds that the sponge has found nothing but icing for. */
+  private rubbed = 0;
+
+  private wipe(dt: number, x: number, z: number): void {
+    const {r, rubs} = BAKERY.sponge;
+    const {used, does, sugar, hundreds, spread} = this;
+    const runny = does.pours?.wipe(x, z, r);
+    const gone = [
+      sugar.take(x, z, r),
+      hundreds.take(x, z, r),
+      spread.wipe(x, z, r),
+      does.wipe?.(x, z, r),
+      runny?.lemon.any,
+      runny?.chocolate.any,
+    ];
+    if (gone.includes(true)) {
+      this.rubbed = 0;
+      for (const [id, none] of [
+        ["sugar", !sugar.many],
+        ["sprinkles", !hundreds.many],
+        ["peanut", spread.empty],
+        ["nutella", spread.empty],
+        ["lemon", runny?.lemon.empty],
+        ["chocolate", runny?.chocolate.empty],
+      ] as const) {
+        if (none) {
+          used.delete(id);
+        }
+      }
+      this.sound.pouring(0.12, true);
+      return;
+    }
+    this.rubbed += dt;
+    if (this.rubbed > rubs && does.uncover?.(x, z, dt)) {
+      // Whatever else was on it goes down with it.
+      sugar.wake();
+      hundreds.wake();
+      this.dropped.settle();
+      this.sound.pouring(0.12, true);
     }
   }
 
@@ -332,6 +425,16 @@ export class Garnish {
       }
     }
     this.pour(dt, x, z);
+    const off = tool === "off";
+    this.sponge.visible = off;
+    if (off) {
+      const rub = pressed ? 0.25 * Math.sin(this.time * 22) : 0;
+      this.sponge.position.set(x, this.lies(x, z) + (pressed ? 0 : 0.035), z);
+      this.sponge.rotation.set(pressed ? 0 : -0.25, 0.4 + rub, 0);
+      if (pressed && !this.picked) {
+        this.wipe(dt, x, z);
+      }
+    }
     for (const one of [this.sugar, this.hundreds]) {
       one.step(dt);
     }
@@ -486,7 +589,33 @@ export class Garnish {
   done(): void {
     this.letGo();
     this.tool = null;
+    this.sponge.visible = false;
   }
+}
+
+/** To take things off with, with its soft side at nothing. */
+export function sponge(): THREE.Group {
+  const g = new THREE.Group();
+  const line = new THREE.Shape();
+  line.absarc(0.011, 0.005, 0.005, 0, Math.PI / 2, false);
+  line.absarc(-0.011, 0.005, 0.005, Math.PI / 2, Math.PI, false);
+  line.absarc(-0.011, -0.005, 0.005, Math.PI, Math.PI * 1.5, false);
+  line.absarc(0.011, -0.005, 0.005, Math.PI * 1.5, Math.PI * 2, false);
+  for (const [colour, from, tall] of [
+    [0xffd54a, 0.001, 0.009],
+    [0x4c9a52, 0.01, 0.003],
+  ]) {
+    const one = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(line, {depth: tall, bevelEnabled: false})
+        .rotateX(-Math.PI / 2)
+        .translate(0, from, 0),
+      new THREE.MeshStandardMaterial({color: colour, roughness: 0.95}),
+    );
+    one.castShadow = true;
+    g.add(one);
+  }
+  g.visible = false;
+  return g;
 }
 
 /** The milk jug again, tipped over, with its lip at nothing. */
