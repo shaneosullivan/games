@@ -336,7 +336,13 @@ export function buildTogether(
       come.replaceChildren(qrSquare(joinUrl(drawn)), invites);
     }
     empty.hidden = others.size > 0;
+    // Everybody, and this player first: it is a list of who is in the game.
+    const own = make("li");
+    const mine = make("i");
+    mine.style.background = TOGETHER.colours[party.seat];
+    own.append(mine, make("span", "", myName()), make("small", "", t("You")));
     here.replaceChildren(
+      own,
       ...[...others.values()].map(one => {
         const row = make("li");
         const dot = make("i");

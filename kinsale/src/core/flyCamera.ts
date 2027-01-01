@@ -40,6 +40,7 @@ import {
 } from "../config";
 import type {Stand} from "../config";
 import type {Balloon} from "../balloon/balloon";
+import type {Deck} from "../sailing/deck";
 import type {Vessel} from "../sailing/vessel";
 import type {Machine} from "../kart/physics";
 import type {Doing, Landing} from "../person/person";
@@ -311,6 +312,8 @@ export class FlyCamera {
   floats: Balloon | null = null;
   /** And the boat that they are steering. */
   sails: Vessel | null = null;
+  /** Or the one that they are on, with somebody else at the wheel. */
+  crews: Deck | null = null;
   private outs: number = BALLOON.camera.near;
   private wide = 0;
   private higher = 0;
@@ -734,7 +737,7 @@ export class FlyCamera {
 
   /** In a balloon or a boat. */
   get aboard(): boolean {
-    return this.floats !== null || this.sails !== null;
+    return this.floats !== null || this.sails !== null || this.crews !== null;
   }
 
   /** At the wheel of a boat. */
@@ -742,6 +745,33 @@ export class FlyCamera {
     this.mount(what.helm.x, what.helm.z, what.yaw);
     this.riding = false;
     this.sails = what;
+  }
+
+  /** On a boat that somebody else is sailing. */
+  crew(what: Deck): void {
+    what.keepUp(0);
+    this.mount(what.spot.x, what.spot.z, what.yaw);
+    this.riding = false;
+    this.crews = what;
+  }
+
+  /** One frame of that: stood where they are on it, and free to look about. */
+  private stepCrew(what: Deck, dt: number): void {
+    const {position, doing} = this;
+    if (!what.keepUp(dt)) {
+      this.dismount();
+      return;
+    }
+    const {x, y, z} = what.spot;
+    position.set(x, y + FLY.eyeHeight, z);
+    this.stilled(dt);
+    // With the boat as it comes round, and not back to looking ahead: there is
+    // nothing for them to steer by.
+    this.yaw += what.turned;
+    doing.yaw = what.yaw;
+    doing.feet.set(x, y, z);
+    this.eased = position.y;
+    this.follow(dt, 1);
   }
 
   /** One frame of that. Across is the wheel, forward is faster and back is
@@ -771,10 +801,10 @@ export class FlyCamera {
 
   /** On to whatever it is alongside that can be walked on, and if there is
    *  nothing they are still on its deck. */
-  private stepOff(what: Vessel): void {
+  private stepOff(what: Vessel | Deck): void {
     const {position} = this;
     const {x, y, z} = what.helm;
-    this.sails = null;
+    this.sails = this.crews = null;
     what.leave();
     for (const [px, pz] of what.beside()) {
       const spot = this.walk(px, pz, y);
@@ -954,8 +984,9 @@ export class FlyCamera {
       this.climbOut(this.floats);
       return;
     }
-    if (this.sails) {
-      this.stepOff(this.sails);
+    const boat = this.sails ?? this.crews;
+    if (boat) {
+      this.stepOff(boat);
       return;
     }
     if (!this.riding && !this.driven) {
@@ -1277,6 +1308,10 @@ export class FlyCamera {
     this.doing.helm = undefined;
     if (this.sails) {
       this.stepSail(this.sails, pressed, dt);
+      return;
+    }
+    if (this.crews) {
+      this.stepCrew(this.crews, dt);
       return;
     }
     // It may have been let go of again since the last frame.
@@ -2860,7 +2895,7 @@ export class FlyCamera {
   standAt(x: number, z: number, yaw: number, most = -Infinity): void {
     this.riding = false;
     this.driven = null;
-    this.floats = this.sails = null;
+    this.floats = this.sails = this.crews = null;
     this.swoop = null;
     this.stopErrand();
     this.diving = false;
@@ -3365,7 +3400,7 @@ export class FlyCamera {
         crumpled,
       );
       this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
-    } else if (this.sails) {
+    } else if (this.sails || this.crews) {
       const to = SAILING.camera.up;
       this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
     }
@@ -3379,7 +3414,7 @@ export class FlyCamera {
     if (this.floats) {
       const up = THREE.MathUtils.smoothstep(this.floats.above, 0, full);
       this.outs = THREE.MathUtils.lerp(near, far, up);
-    } else if (this.sails) {
+    } else if (this.sails || this.crews) {
       this.outs = SAILING.camera.out;
     }
     return this.outs;
@@ -3748,7 +3783,7 @@ export class FlyCamera {
   /** Go to whatever ground is under a spot on the glass: running, if they are
    *  on their feet, and flying if they are flying. */
   private goToScreen(clientX: number, clientY: number): void {
-    if (this.driven || this.paces || this.sails) {
+    if (this.driven || this.paces || this.sails || this.crews) {
       return;
     }
     const ray = this.rayAt(clientX, clientY);
@@ -4506,7 +4541,7 @@ export class FlyCamera {
     // With whatever they are on, if it has wings.
     this.riding = this.flies;
     this.driven = null;
-    this.floats = this.sails = null;
+    this.floats = this.sails = this.crews = null;
     this.stopErrand();
     const from = this.position.clone();
     const dx = (stop ?? target).x - from.x;

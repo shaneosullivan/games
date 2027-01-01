@@ -40,6 +40,41 @@ export interface RaceEvents {
   bump(hard: number): void;
 }
 
+/** A friend in the same race, by what was last heard of them. */
+export interface Peer extends Racer {
+  colour: number;
+  /** Whether there is a kart there to run into, and where. */
+  here: boolean;
+  x: number;
+  z: number;
+  yaw: number;
+  vx: number;
+  vz: number;
+  /** In how long they got home, seconds, or 0. */
+  home: number;
+}
+
+/** What makes it the same race on more than one screen: see
+ *  together/sharedRace.ts. */
+export interface Shared {
+  readonly n: number;
+  /** When it starts, and what time it is, by the clock they all go by. */
+  readonly at: number;
+  now(): number;
+  /** Which of the players this one is, for where they are on the grid. */
+  readonly place: number;
+  readonly colour: number;
+  /** Everybody else, brought up to date by `refresh`. */
+  readonly peers: ReadonlyArray<Peer>;
+  refresh(): void;
+  /** Where the others that nobody is playing are, if another screen is driving
+   *  them; or null if this one is to. */
+  led(): ReadonlyArray<Racer> | null;
+  /** And where this one has them. */
+  tell(rivals: ReadonlyArray<Racer>, dt: number): void;
+  home(time: number): void;
+}
+
 /** How far round somebody is: 1 is all the way, and less than nothing is
  *  behind the line. */
 export interface Standing {
@@ -91,6 +126,9 @@ export class KartRace {
   private side = 1;
   private home = 0;
   private finished = 0;
+  /** With friends in it: what it is that they all have. */
+  private shared: Shared | null = null;
+  private clock = 0;
 
   constructor(
     /** What the player is in: the go-kart, or a rally car. */
@@ -113,8 +151,10 @@ export class KartRace {
     contest: Contest,
     kart: Kart,
     course = usualCourse(rideOf(kart)),
+    shared: Shared | null = null,
   ): void {
     this.stop();
+    this.shared = shared;
     this.kart = kart;
     const {tracks} = RACING;
     const plan = tracks.find(({id}) => id === course) ?? tracks[0];
@@ -157,7 +197,12 @@ export class KartRace {
     }
     // Not worth drawing over again in the water: see UNREFLECTED.
     this.group.traverse(o => o.layers.set(UNREFLECTED));
-    this.racing = contest === "race" ? (rivals ?? []) : [];
+    // With friends, only as many as there is still room for.
+    const players = 1 + (shared?.peers.length ?? 0);
+    this.racing =
+      contest === "race"
+        ? (rivals ?? []).slice(0, RACING.rivals.length + 1 - players)
+        : [];
     for (const r of [...this.others.values()].flat()) {
       r.group.visible = this.racing.includes(r);
     }
@@ -170,14 +215,22 @@ export class KartRace {
     ];
     this.racing.forEach((r, k) => r.place(track, ...slot(k)));
     const [gone, off] = this.racing.length
-      ? slot(this.racing.length)
-      : [-from, 0];
+      ? slot(this.racing.length + (shared?.place ?? 0))
+      : shared
+        ? slot(shared.place)
+        : [-from, 0];
     this.putAt(gone, off);
     this.me.gone = gone;
     this.stage = "grid";
     this.kart.robot = {turn: 0, pedals: 0, lever: true};
     this.kart.fence = (x, z) => track.fence(this.mark, x, z);
-    this.left = RACING.count * 1.6;
+    if (shared) {
+      this.clock = shared.now();
+      // So that "Go!" is when it is for everybody.
+      this.left = shared.at - this.clock - RACING.count * 3;
+    } else {
+      this.left = RACING.count * 1.6;
+    }
     this.counted = 4;
     this.time = this.wrong = this.stuck = this.home = this.finished = 0;
     this.lost = false;
@@ -205,9 +258,16 @@ export class KartRace {
     }
   }
 
+  /** Where they are in a race with friends, for the friends. */
+  get sharing(): {n: number; gone: number; off: number} | null {
+    const {shared, me} = this;
+    return shared && this.on ? {n: shared.n, gone: me.gone, off: me.off} : null;
+  }
+
   /** Everything put away again. */
   stop(): void {
     this.stage = "off";
+    this.shared = null;
     this.kart.robot = this.kart.fence = null;
     this.group.visible = false;
     this.lost = false;
@@ -233,12 +293,38 @@ export class KartRace {
         share: share(r.gone),
         own: false,
       })),
-      {colour: RACING.own, share: share(this.me.gone), own: true},
+      ...(this.shared?.peers ?? []).map(({colour, gone}) => ({
+        colour,
+        share: share(gone),
+        own: false,
+      })),
+      {
+        colour: this.shared?.colour ?? RACING.own,
+        share: share(this.me.gone),
+        own: true,
+      },
     ];
   }
 
   private rank(): void {
-    this.place = 1 + this.racing.filter(r => r.gone > this.me.gone).length;
+    const {racing, shared, me} = this;
+    const ahead = [...racing, ...(shared?.peers ?? [])];
+    this.place = 1 + ahead.filter(r => r.gone > me.gone).length;
+  }
+
+  /** Once they are home. It may be a moment before there is word of somebody who
+   *  was there just before them. */
+  private rankHome(track: Track): void {
+    const {racing, shared, time} = this;
+    if (shared) {
+      const before = (home: number): boolean => home > 0 && home < time;
+      this.place =
+        1 +
+        racing.filter(r => before(r.time)).length +
+        shared.peers.filter(p =>
+          p.home ? before(p.home) : this.home === 0 && p.gone >= track.long,
+        ).length;
+    }
   }
 
   update(eye: THREE.Vector3, dt: number): void {
@@ -247,8 +333,15 @@ export class KartRace {
       return;
     }
     course.update(eye);
+    const {shared} = this;
+    shared?.refresh();
+    // By the clock that they all have: a screen that was slow for a moment would
+    // be that much behind the others from then on.
+    const now = shared?.now() ?? 0;
+    const passed = shared ? now - this.clock : dt;
+    this.clock = now;
     if (stage === "grid") {
-      this.left -= dt;
+      this.left -= passed;
       if (this.left <= 0) {
         this.left += RACING.count;
         this.counted--;
@@ -260,7 +353,11 @@ export class KartRace {
       }
     } else {
       // It stops at the line, whoever is still to come.
-      this.time += stage === "run" ? dt : 0;
+      this.time = shared
+        ? stage === "run"
+          ? Math.max(0, now - shared.at)
+          : this.time
+        : this.time + (stage === "run" ? dt : 0);
       this.keepUp(track, dt);
     }
     this.guide?.update(this.me.gone, this.me.v, this.stage !== "home", dt);
@@ -280,6 +377,7 @@ export class KartRace {
     const {i} = mark;
     me.v = body.vx * track.dx[i] + body.vz * track.dz[i];
     if (this.stage === "home") {
+      this.rankHome(track);
       this.skid(dt);
       return;
     }
@@ -326,6 +424,8 @@ export class KartRace {
     this.lost = false;
     this.home = 0;
     this.side = this.mark.off > 0 ? -1 : 1;
+    this.shared?.home(this.time);
+    this.rankHome(track);
     const {contest, time, place} = this;
     const {times, place: kept} =
       contest === "trial"
@@ -354,25 +454,56 @@ export class KartRace {
 
   private drive(track: Track, eye: THREE.Vector3, dt: number): void {
     const {racing, me, fast} = this;
-    const all: ReadonlyArray<Racer> = [...racing, me];
-    for (const r of racing) {
+    const peers = this.shared?.peers ?? [];
+    const all: ReadonlyArray<Racer> = [
+      ...racing,
+      ...peers.filter(p => p.here),
+      me,
+    ];
+    const led = this.shared?.led() ?? null;
+    // With friends, the pace is set by whoever of them is in front.
+    const first = Math.max(me.gone, ...peers.map(p => (p.here ? p.gone : 0)));
+    for (const p of peers) {
+      if (p.here) {
+        this.knock(p, null);
+      }
+    }
+    for (const [k, r] of racing.entries()) {
       if (r.time === 0 && r.gone >= track.long) {
         r.time = this.time;
         r.parks = track.long + RACING.parks[this.finished++];
       }
       r.seen(eye);
-      const ahead = this.stage === "home" ? 0 : r.gone - me.gone;
-      r.drive(track, fast, all, ahead, r.time ? r.parks : Infinity, dt);
-      if (r.group.visible) {
-        this.knock(r, track);
+      const to = led?.[k];
+      if (to) {
+        r.led(track, to, dt);
+      } else {
+        const ahead = this.stage === "home" ? 0 : r.gone - first;
+        r.drive(track, fast, all, ahead, r.time ? r.parks : Infinity, dt);
       }
+      if (r.group.visible) {
+        this.knock(r.body, (x, z, deep, push) => {
+          const {i} = this.mark;
+          const {dx, dz} = track;
+          const to = (x * dz[i] - z * dx[i]) * deep * 0.4;
+          r.off = r.keep(track, r.off - to);
+          r.v = Math.max(0, r.v - (x * dx[i] + z * dz[i]) * push);
+        });
+      }
+    }
+    if (!led) {
+      this.shared?.tell(racing, dt);
     }
   }
 
-  /** The two of them, running into each other. */
-  private knock(r: Rival, track: Track): void {
+  /** The two of them, running into each other. `other` is told which way and how
+   *  hard it was pushed. A friend is not: on their own screen it is they who ran
+   *  into this one. */
+  private knock(
+    b: {x: number; z: number; yaw: number; vx: number; vz: number},
+    other: ((x: number, z: number, deep: number, push: number) => void) | null,
+  ): void {
     const a = this.kart.body;
-    const b = r.body;
     const {radius, along, bounce} = rulesOf(this.kart).bumps;
     if (Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 5) {
       return;
@@ -397,18 +528,13 @@ export class KartRace {
     }
     a.x += nx * deep * 0.6;
     a.z += nz * deep * 0.6;
-    const {i} = this.mark;
-    const {dx, dz} = track;
-    r.off = r.keep(track, r.off - (nx * dz[i] - nz * dx[i]) * deep * 0.4);
     const into = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
-    if (into < 0) {
-      const push = (-into * (1 + bounce)) / 2;
-      a.vx += nx * push;
-      a.vz += nz * push;
-      r.v = Math.max(0, r.v - (nx * dx[i] + nz * dz[i]) * push);
-      if (-into > 1.2) {
-        this.tell.bump(-into * 0.6);
-      }
+    const push = into < 0 ? (-into * (1 + bounce)) / 2 : 0;
+    other?.(nx, nz, deep, push);
+    a.vx += nx * push;
+    a.vz += nz * push;
+    if (-into > 1.2) {
+      this.tell.bump(-into * 0.6);
     }
   }
 }

@@ -292,6 +292,8 @@ export interface KartingUi {
   cockpit(inside: boolean | null, from: Ride | "balloon", high: boolean): void;
   count(n: number): void;
   finish(result: RaceResult): void;
+  /** Goes and does that with the curtain shut. */
+  behind(go: () => void): void;
   /** Whether there is something up that is to be read and not driven past. */
   readonly reading: boolean;
   tick(race: KartRace): void;
@@ -343,8 +345,12 @@ export function buildKarting(
   };
   /** Behind a curtain, as they are about to be somewhere else. */
   let closing = false;
+  /** What is to be done behind it after that: it is not to be lost for having
+   *  come while it was shut for something else. */
+  let next: (() => void) | null = null;
   const behind = (go: () => void): void => {
     if (closing) {
+      // A second tap on the same thing.
       return;
     }
     closing = true;
@@ -354,6 +360,11 @@ export function buildKarting(
       setTimeout(() => {
         closing = false;
         curtain.classList.remove("shut");
+        if (next) {
+          const then = next;
+          next = null;
+          behind(then);
+        }
       }, 120);
     }, SHUT);
   };
@@ -483,6 +494,13 @@ export function buildKarting(
   /** What was last on the glass, so as only to touch it when it changes. */
   let was = {on: false, stage: "", clock: "", place: 0};
   return {
+    behind: go => {
+      if (closing) {
+        next = go;
+      } else {
+        behind(go);
+      }
+    },
     get reading() {
       return !times.hidden;
     },
@@ -566,6 +584,10 @@ export function buildKarting(
           dots[k].style.left = `${x.toFixed(1)}px`;
         });
         if (race.place !== was.place) {
+          // There was word of a friend who was home just before them.
+          if (stage === "home" && was.place && end.hidden) {
+            shout(t(PLACES[race.place - 1]), true);
+          }
           was.place = race.place;
           place.textContent = t(PLACES[race.place - 1]);
         }

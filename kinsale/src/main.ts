@@ -27,6 +27,7 @@ import {
   CLOUDS,
   DOGS,
   FIRST_LOOK,
+  FLY,
   GULLS,
   JAEGER,
   KART,
@@ -88,9 +89,13 @@ import {
   lonOf,
 } from "./core/placeLink";
 import {tourIn} from "./core/tours";
-import {Friends, besideOf} from "./together/friends";
+import {BarRound} from "./together/barRound";
+import {type Friend, Friends, besideOf, placeOf} from "./together/friends";
 import {Party, invitedTo} from "./together/party";
+import {type Asked, Plays} from "./together/plays";
+import {SharedRace, machineOf} from "./together/sharedRace";
 import {stateOf} from "./together/state";
+import {buildAsking} from "./ui/asking";
 import {buildTogether} from "./ui/together";
 import {
   keepSpeeds,
@@ -1066,6 +1071,7 @@ async function build(
         return;
       }
       if (fleet.near) {
+        plays.ask("boat", {which: fleet.all.indexOf(fleet.near)});
         fleet.take(fleet.near);
         flyer.sail(fleet.near);
         return;
@@ -1403,11 +1409,33 @@ async function build(
     karting.stop();
     setSpeeds();
   };
+  /** A race: with the others, if there are any and they would like to. */
+  const racing = (course: string): void => {
+    if (!flyer.driven) {
+      return;
+    }
+    picking = false;
+    if (plays.askRace(course, garage.now.bike ? "bike" : "kart")) {
+      leave();
+    } else {
+      enter("race", course);
+    }
+  };
+  /** And only driving about in it, which they may like to do as well. */
+  const alongInThis = (): void => {
+    const {car, bike} = garage.now;
+    plays.ask(car ? "rally" : bike ? "cycle" : "kart");
+  };
   const contests = buildKarting(
     app,
     {
       choose: (what, course) => {
         picking = false;
+        if (what === "race") {
+          racing(course);
+          return;
+        }
+        alongInThis();
         if (what !== "drive") {
           enter(what, course);
         }
@@ -1417,7 +1445,14 @@ async function build(
         garage.now.hopOut();
       },
       done: leave,
-      again: contest => enter(contest, karting.track?.plan.id),
+      again: contest => {
+        const course = karting.track?.plan.id;
+        if (contest === "race" && course) {
+          racing(course);
+        } else {
+          enter(contest, course);
+        }
+      },
       look: () => {
         flyer.cockpit = !flyer.cockpit;
       },
@@ -1434,6 +1469,10 @@ async function build(
     const {x, z} = now.velocity;
     const still = Math.hypot(x, z) < OUTFIT.moving;
     if (!flyer.driven || !still) {
+      if (picking && flyer.driven) {
+        // Off in it with nothing picked.
+        alongInThis();
+      }
       picking = false;
     }
     contests.offer(picking && !flyer.dressing, rideOf(now));
@@ -1515,6 +1554,11 @@ async function build(
       return;
     }
     getOff();
+    // In a kart there is still a choice of what to do, and at the bar they are
+    // asked once they are in there.
+    if (what === "horse" || what === "balloon" || what === "groom") {
+      plays.ask(what);
+    }
     if (what === "kart") {
       kart.waitFor(BESIDE.waits);
       flyer.flyBeside(kart, BESIDE.kart);
@@ -1572,8 +1616,14 @@ async function build(
     sound,
     () => sleevesOf(person.wears),
     {
-      opened: hush,
+      opened: () => {
+        hush();
+        if (!party.round) {
+          bar.start();
+        }
+      },
       left: () => {
+        party.pulls(null);
         sound.clap(0.25);
         putOut(samsBar, SAMS.leaves);
       },
@@ -1858,50 +1908,158 @@ async function build(
   );
   const friends = new Friends(
     party,
-    {floor: under, garage, balloons, fleet},
+    {floor: under, garage, balloons, fleet, mine: () => flyer.sails},
     app,
   );
   scene.add(friends.group);
-  const goToFriend = (seat: number): void => {
+  /** Who they are to be looking at once they have come down. */
+  let faces: Friend | null = null;
+  const face = (one: Friend): void => {
+    // Wherever there was ground for them, which may be the nearest shore.
+    const {x, y, z} = one.at;
+    const [dx, dz] = [x - flyer.position.x, z - flyer.position.z];
+    flyer.yaw = flyer.doing.yaw = Math.atan2(-dx, -dz);
+    flyer.pitch = THREE.MathUtils.clamp(
+      Math.atan2(y - flyer.doing.feet.y, Math.hypot(dx, dz)),
+      -0.1,
+      TOGETHER.behind.nod,
+    );
+  };
+  /** Flies there; or is put there `atOnce`, for somebody who has only just come
+   *  in from space. */
+  const goToFriend = (seat: number, atOnce = false): void => {
     const one = friends.find(seat);
     if (!one?.here || flyer.dressing) {
       return;
     }
     getOff();
-    const {x, y, z} = one.at;
-    if (one.aloft) {
-      // Behind them, as there is nothing up there to stand on. With gravity it
-      // is from the ground, and further off the higher they are, looking up.
-      const {back, up, off, most, nod} = TOGETHER.behind;
-      const high = y - under(x, z, y);
-      const far = flyer.gravity
-        ? THREE.MathUtils.clamp(high * off, back, most)
-        : back;
-      flyer.goBack({
-        x: x + Math.sin(one.yaw) * far,
-        y: y + up,
-        z: z + Math.cos(one.yaw) * far,
-        yaw: one.yaw,
-        flies: true,
-        pitch: null,
-        zoom: null,
-        unseen: null,
-      });
-      if (flyer.gravity) {
-        // Wherever there was ground for them, which may be the nearest shore.
-        const [dx, dz] = [x - flyer.position.x, z - flyer.position.z];
-        flyer.yaw = flyer.doing.yaw = Math.atan2(-dx, -dz);
-        flyer.pitch = THREE.MathUtils.clamp(
-          Math.atan2(y - flyer.doing.feet.y, Math.hypot(dx, dz)),
-          -0.1,
-          nod,
-        );
-      }
-    } else {
+    faces = null;
+    if (!one.aloft) {
       flyer.flyBeside(one, besideOf(one));
+      return;
+    }
+    // Behind them, as there is nothing up there to stand on. With gravity it is
+    // from the ground, and further off the higher they are, looking up. They
+    // will have gone on by then, so it is to where they look to be off to.
+    const far = Math.hypot(
+      one.at.x - flyer.position.x,
+      one.at.z - flyer.position.z,
+    );
+    const takes = atOnce
+      ? 0
+      : Math.min(
+          FLY.swoopLongest,
+          FLY.swoopSeconds + (far / 1000) * FLY.swoopSecondsPerKm,
+        );
+    const {x, y, z} = one.at.clone().addScaledVector(one.going, takes);
+    const {back, up, off, most} = TOGETHER.behind;
+    const behind = flyer.gravity
+      ? THREE.MathUtils.clamp((y - under(x, z, y)) * off, back, most)
+      : back;
+    const to: Whereabouts = {
+      x: x + Math.sin(one.yaw) * behind,
+      y: y + up,
+      z: z + Math.cos(one.yaw) * behind,
+      yaw: one.yaw,
+      flies: true,
+      pitch: null,
+      zoom: null,
+      unseen: null,
+    };
+    if (atOnce) {
+      flyer.goBack(to);
+    } else {
+      flyer.flyBack(to);
+    }
+    faces = flyer.gravity ? one : null;
+  };
+  const talk = buildTogether(app, hud, party, friends, seat =>
+    goToFriend(seat),
+  );
+  /** The race they are all in, if they are. */
+  let shared: SharedRace | null = null;
+  party.onRivals = (n, at, all) => {
+    if (shared?.n === n) {
+      shared.hearRivals(at, all);
     }
   };
-  const talk = buildTogether(app, hud, party, friends, goToFriend);
+  /** On to the boat of whoever asked, or out behind it in another. */
+  const sailWith = ({by, name, which}: Asked, own: boolean): void => {
+    const lead = friends.lieOf(by);
+    const deck = own ? null : friends.deckOf(by);
+    const boat = own ? fleet.like(which) : null;
+    if (!lead || !(deck || boat)) {
+      talk.say(t("{} is not sailing any more.", name));
+      return;
+    }
+    getOff();
+    const {x, z, heading} = lead.lies;
+    flyer.standAt(x, z, heading - Math.PI / 2);
+    if (deck) {
+      flyer.crew(deck);
+      return;
+    }
+    fleet.take(boat!);
+    const going = friends.find(by)?.going ?? new THREE.Vector3();
+    boat!.comesAfter(lead.lies, going, placeOf(by, party.seat) + 1);
+    flyer.standAt(boat!.helm.x, boat!.helm.z, boat!.yaw);
+    flyer.sail(boat!);
+  };
+  const plays = new Plays(party, {
+    join: (asked, own) => {
+      if (asked.what === "boat") {
+        sailWith(asked, own);
+      } else if (asked.what === "pint") {
+        bar.join(asked.n);
+        if (!pub.on) {
+          getOff();
+          void pub.enter();
+        } else {
+          pub.again();
+        }
+      } else if (asked.what !== "race") {
+        goTry(asked.what);
+      }
+    },
+    start: start => {
+      if (flyer.dressing) {
+        return;
+      }
+      talk.shut();
+      contests.behind(() => {
+        getOff();
+        const {ride} = start;
+        const which = machineOf(ride, party.seat);
+        const one = (
+          ride === "kart" ? garage.karts : garage.all.filter(k => k.bike)
+        )[which];
+        garage.now = one;
+        one.seat(flyer);
+        picking = false;
+        shared = new SharedRace(party, friends, start);
+        karting.start("race", one, start.course, shared);
+        setSpeeds();
+        karting.update(camera.position, 0);
+      });
+    },
+    alone: ({course}) => {
+      talk.say(t("Nobody else can race just now."));
+      contests.behind(() => enter("race", course));
+    },
+    coming: (name, what) => {
+      if (what !== "pint") {
+        talk.say(`👋 ${t("{} is coming too!", name)}`);
+      }
+    },
+    home: (seat, n, time) => {
+      if (shared?.n === n) {
+        shared.hearHome(seat, time);
+      }
+    },
+    has: ({what, n}) => what === "pint" && party.round?.n === n,
+  });
+  const asking = buildAsking(app, party, plays);
+  const bar = new BarRound(party, plays, pub);
   party.onWorld = (world, who) => {
     const {gravity, moment: when} = world;
     const said = (words: string): void => {
@@ -1940,7 +2098,10 @@ async function build(
   };
   window.addEventListener("pagehide", () => party.leaving());
   const doingNow = (indoors: boolean) => () =>
-    stateOf(flyer, herd, garage, balloons, fleet, person.wornOver, indoors);
+    stateOf(
+      ...([flyer, herd, garage, balloons, fleet] as const),
+      ...([person.wornOver, indoors, karting.sharing] as const),
+    );
   const meetFriends = (dt: number): void => {
     party.tick(dt, doingNow(false));
     if (mustBeSeen !== party.together) {
@@ -1950,15 +2111,30 @@ async function build(
     }
     friends.update(camera, !flyer.dressing, dt);
     talk.update();
+    if (faces && !flyer.swooping) {
+      if (faces.here) {
+        face(faces);
+      }
+      faces = null;
+    }
+    plays.tick(dt);
+    asking.update(
+      !flyer.dressing &&
+        !salon.on &&
+        karting.stage !== "grid" &&
+        karting.stage !== "run",
+    );
     const {present} = friends;
-    miniMap.others = present.map(({at, who}) => ({
-      x: at.x,
-      z: at.z,
+    // Whoever has gone in somewhere as well, at the door of it.
+    miniMap.others = friends.about.map(({seen, who}) => ({
+      x: seen.x,
+      z: seen.y,
       colour: TOGETHER.colours[who.seat],
+      name: who.name,
     }));
     if (joins && down && present.length > 0) {
       joins = false;
-      goToFriend(present[0].who.seat);
+      goToFriend(present[0].who.seat, true);
     }
   };
   /** The way in from space is over, and they can be taken anywhere. */
@@ -2053,8 +2229,11 @@ async function build(
   const draw = (dt: number): void => {
     if (pub.on || salon.on) {
       party.tick(dt, doingNow(true));
+      plays.tick(dt);
     }
     if (pub.on) {
+      bar.update(dt);
+      asking.update(true, "pint");
       pub.draw(dt);
       return;
     }
@@ -2062,6 +2241,7 @@ async function build(
       return;
     }
     atDoors();
+    friends.begin(dt);
     flyer.update(dt);
     gauge.lap("moving");
     herd.update(flyer, camera.position, dt);
@@ -2144,7 +2324,7 @@ async function build(
         ? null
         : flyer.floats
           ? "out"
-          : flyer.sails
+          : flyer.sails || flyer.crews
             ? "down"
             : balloons.near
               ? "balloon"
@@ -2371,6 +2551,8 @@ async function build(
   if (!party.resume(invited) && invited) {
     void joinIn(invited);
   }
+  // It may have been in the bar that they last were. They are not now.
+  party.pulls(null);
   if (tourCode) {
     void tours.open(tourCode, onLanding);
   } else {
@@ -2502,6 +2684,7 @@ async function build(
         garage,
         party,
         friends,
+        plays,
         settings,
         pub,
         salon,

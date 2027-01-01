@@ -820,8 +820,31 @@ Everybody has a name, made up for them until they change it.
 
 - **Each has their own town.** Nothing in it is shared but the people, and what
   they are on, which is a copy: two can ride the same horse. So nobody waits for
-  anybody, and no game can be spoilt by another. The dogs and the races are each
-  player's own.
+  anybody, and no game can be spoilt by another. The dogs are each player's own.
+- **Whatever one of them starts, the rest are asked along to** (`together/plays.ts`,
+  `ui/asking.ts`): a card with Join in and Not now, which stops nobody doing what
+  they are at. The same thing is not asked again for a while
+  (`TOGETHER.asking`), and nobody is shown one in the middle of a race. Anything
+  new to do needs a line in `Fun` (`together/play.ts`) and in `SAYS`, and
+  somewhere in `main.ts` that asks. Races, boats and pints are more than that,
+  below; for the rest, joining in is being taken to where it is.
+- **A race is the same race** (`together/sharedRace.ts`). It starts at one moment by
+  the host's clock, with the players on the grid first and computer drivers in the
+  places left. Each drives on their own screen and says how far round they are.
+  The computer drivers are driven by whoever asked, and by the next of them if
+  that one goes quiet. Who won goes by each one's own time over the line, so a
+  slow connection costs nobody a place. If two ask at once there is one race.
+- **On somebody else's boat** they are stood on its deck (`sailing/deck.ts`), and
+  every screen puts them there from where it draws the boat, and not from where
+  they say they are, or they would slide about on it. Sailing their own, they get
+  one of the same kind `SAILING.after` behind. Boats go through each other.
+- **A round of pints** (`together/barRound.ts`) is a number and a score card that
+  goes with each one's name, so it is still there after a tablet has opened the
+  page again to go indoors. The pub's own page (`indoors.ts`) finds the others for
+  itself. When nobody is left to wait for, all the cards are shown, and the best
+  glows. More than one does if they are level.
+- **Where they all are** is on the little map, by name, and in the list behind the
+  two people, where Go to flies there (`FlyCamera.flyBack`).
 - **How the world is, is the same for all of them**: gravity, and the day and time.
   Whoever joins gets what the others have, and anybody can change it in the
   settings. It goes by way of the host, so if two change it at once they all end

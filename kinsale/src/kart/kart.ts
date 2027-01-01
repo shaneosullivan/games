@@ -647,6 +647,14 @@ export class Kart implements Driven {
     }
   }
 
+  /** In it from wherever they are: they are off to a race. */
+  seat(fly: FlyCamera): void {
+    this.held = false;
+    this.waitFor(0);
+    this.offered = true;
+    this.getIn(fly);
+  }
+
   /** They are about to be out of it, but only for a moment: it is not to go
    *  back to where it is kept. */
   hold(): void {
