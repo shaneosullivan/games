@@ -46,6 +46,7 @@ import {
   VIEW,
 } from "./config";
 import {noBubble} from "./core/noBubble";
+import {Address} from "./core/address";
 import {breathe} from "./core/breathe";
 import {levelToTry, tooMuch, tooSlow, trying} from "./core/careful";
 import {LEVELS, askedFor, firstLevel, lookAtDevice} from "./core/device";
@@ -2074,6 +2075,7 @@ async function build(
     performance.mark("kinsale ready");
   }
 
+  const address = new Address();
   let last = performance.now();
   const frame = (now: number): void => {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
@@ -2081,6 +2083,11 @@ async function build(
     draw(dt);
     sharpness.frame(now);
     readout.frame(now, flyer.position, flyer.yaw, flyer.goal());
+    // Held, they are only being shown something. And with only part of the
+    // town built, the address is what says which.
+    if (!near && !flyer.hold && !flyer.dressing) {
+      address.frame(now, () => flyer.whereabouts, tours.addressed);
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

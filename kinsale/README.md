@@ -232,6 +232,7 @@ src/
   core/turned.ts     notices an iPad that was turned and never told the page
   core/route.ts      finds the way somewhere on foot, for a double tap
   core/placeLink.ts  a link to a spot in the town, after a #, and back again
+  core/address.ts    puts that in the page's own address, a second after they stop
   core/roadGraph.ts  every junction and the roads between, for going far
   play/drops.ts      anything thrown up that comes down: water, mist, fluff
   play/spray.ts      wake, spray, cannonballs, and being wet
@@ -585,6 +586,10 @@ flies whoever opens it from one place to the next.
   one and for going on one. `core/tours.ts` is what a tour is, the keeping of a
   half-made one in the browser, and the talking to the server.
   `play/scrolls.ts` draws the notes as scrolls in the air.
+- On a tour the address stays the tour's (`Tours.addressed`). Otherwise
+  `core/address.ts` changes it to wherever they have stopped. It goes round
+  `history.replaceState()`, which the script that counts visits listens to: each
+  stop would be counted as a page, and where it was sent along with it.
 - A place is kept as a link to it has it (`core/placeLink.ts`), so whatever a
   link learns to say, a tour can too.
 - The codes of the tours that were saved from a tablet are kept in its browser

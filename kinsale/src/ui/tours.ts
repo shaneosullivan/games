@@ -275,6 +275,8 @@ export class Tours {
   private now = 0;
   /** On their way there, still. */
   private going = false;
+  /** The one that is being fetched. */
+  private opening: string | null = null;
   /** What to do when the first dialog is put away. */
   private howShut: () => void = () => {};
   /** The one that is on its way to be saved. It is only sent once, whatever is
@@ -801,9 +803,15 @@ export class Tours {
 
   // ---- going on one --------------------------------------------------------
 
+  /** Whether the address is that of a tour, and to be left alone. */
+  get addressed(): boolean {
+    return this.mode === "take" || this.opening !== null;
+  }
+
   /** For an address with the code of one in it: where it starts, once it has
    *  come. `ready` is when there is a town to show it in. */
   async open(code: string, ready: Promise<unknown>): Promise<void> {
+    this.opening = code;
     let tour: Tour | null = null;
     let words =
       "There is no tour with that code. Check the link, and try again.";
@@ -815,6 +823,9 @@ export class Tours {
         "The tour could not be fetched. Check that you are on the internet, and try again.";
     }
     await ready;
+    if (this.opening === code) {
+      this.opening = null;
+    }
     if (tourIn(location.hash) !== code) {
       return;
     }

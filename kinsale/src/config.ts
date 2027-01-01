@@ -15244,6 +15244,10 @@ export const LUCKY = {
   tries: 600,
 };
 
+/** Keeping the page's address up to date: core/address.ts. Seconds that they
+ *  have to have been still, and between one look and the next. */
+export const ADDRESS = {still: 1, every: 0.2};
+
 /** Going to a place on a horse or in the kart. */
 export const MOUNTED = {
   /** What there has to be round where they are put: looked at this many metres
