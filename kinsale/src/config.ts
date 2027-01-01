@@ -13346,6 +13346,36 @@ export const LAUNCH = {
   power: 1.9,
 };
 
+/** Going up like that out of the water, which is blown away from under them on
+ *  all sides: play/spray.ts for what flies, render/air.ts for the hollow. */
+export const BLAST = {
+  /** The bowl it is pressed into, in the same measure as CANNON.hollow: much
+   *  wider than somebody falling in makes, and no deeper, as it is pushed down
+   *  and not gone through; and open for longer, so that it is still there to
+   *  look down into from on the way up. */
+  hollow: {
+    deep: [0.5, 0.6] as const,
+    wide: [1.4, 1.1] as const,
+    open: 1.7,
+    spout: 0.3,
+  },
+  /** The camera looks this far down into it, for so many seconds, and how
+   *  quickly it goes over to that and comes back. */
+  camera: {pitch: -1.2, lasts: 1.25, over: 9, back: 2.5},
+  /** How thick the cloud is that is drawn up after them: thin, next to
+   *  DIVE.puff.water, or it is all that can be seen of it. */
+  cloud: 0.025,
+  /** What is thrown out, low and fast, from a ring this far from the middle,
+   *  metres: how fast outwards and upwards, metres a second. */
+  drops: 480,
+  ring: [0.5, 1.6] as const,
+  out: [4, 11] as const,
+  up: [1.5, 6] as const,
+  /** And the mist that rolls out over the water with it. */
+  mist: 44,
+  mistOut: [5, 15] as const,
+};
+
 /** What the ground does while down is held on one knee: it ripples, and what is
  *  loose on it begins to jump. */
 export const TREMOR = {
@@ -14954,6 +14984,33 @@ export const SWIM = {
   speed: 1.25,
   apart: 0.62,
   steep: 0.5,
+  /** Down held in the water does to it what TREMOR does to the ground. */
+  stir: {
+    /** It begins after this long, seconds, and this long is all it will be;
+     *  and how quickly it is gone once they let go. Sooner than on land, as
+     *  there is no going down on one knee to show that it has been pressed. */
+    from: 0.1,
+    full: 3,
+    stops: 5,
+    /** A ring this often, seconds: `apart` / `speed`, so that the waves of each
+     *  fall in with those of the one before; and how strong, at first and in
+     *  the end. */
+    every: 0.496,
+    power: [0.9, 2.4] as const,
+    /** Bubbles: how many a second in the end, how far from them they come up,
+     *  metres, at first and in the end, how big, and how long before they pop,
+     *  seconds. */
+    bubbles: 75,
+    near: 0.7,
+    far: 2.1,
+    size: [0.02, 0.075] as const,
+    lasts: [0.7, 1.7] as const,
+    /** They come up from this far down, metres, this fast, metres a second,
+     *  and drift outwards at up to this. */
+    under: 0.25,
+    up: 0.8,
+    drift: 0.55,
+  },
 };
 
 /** Into the water from high up: off a pier with their knees up, or out of a

@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import {CANNON, DRIP, HORSES, PERSON, SKIM, SWIM} from "../config";
+import {BLAST, CANNON, DRIP, HORSES, PERSON, SKIM, SWIM} from "../config";
 import type {Doing} from "../person/person";
-import {DAY, air, splash, strokes} from "../render/air";
+import {DAY, air, setSplash, splash, strokes} from "../render/air";
 import type {Drops} from "./drops";
 
 // What the harbour does when somebody plays in it: the wake and the spray of
@@ -199,6 +199,7 @@ export class Spray {
   /** Seconds until the next ring goes out from a swimmer, and which it is. */
   private stroke = 0;
   private ring = 0;
+  private bubbles = 0;
   /** How wet they are, from 0 to 1. */
   wet = 0;
   private readonly at = new THREE.Vector3();
@@ -213,7 +214,7 @@ export class Spray {
 
   /** Somebody has gone in with a bang. */
   cannonball(at: THREE.Vector3, power: number): void {
-    splash.value.set(at.x, at.z, 0, power);
+    setSplash(at, power, false);
     const up = Math.sqrt(power);
     const from = this.at;
     for (let k = 0; k < CANNON.drops; k++) {
@@ -258,6 +259,52 @@ export class Spray {
     }
   }
 
+  /** Somebody has gone up out of it with a bang, and the water is blown away
+   *  from under them. */
+  blast(at: THREE.Vector3, power: number): void {
+    setSplash(at, power, true);
+    const hard = Math.sqrt(power);
+    const from = this.at;
+    for (let k = 0; k < BLAST.drops; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = some(...BLAST.ring);
+      // What goes out fastest goes out lowest, as a sheet of it.
+      const fast = Math.random();
+      const out = THREE.MathUtils.lerp(...BLAST.out, fast) * hard;
+      const up = some(0.5, 1) * THREE.MathUtils.lerp(...BLAST.up, 1 - fast);
+      from.set(at.x + Math.cos(a) * r, 0.05, at.z + Math.sin(a) * r);
+      this.drops.add({
+        at: from,
+        x: Math.cos(a) * out,
+        y: up * hard,
+        z: Math.sin(a) * out,
+        size: some(0.014, 0.055) * hard,
+        lasts: 2.4,
+        low: 0,
+        late: some(0, 0.12),
+        color: k % 4 ? WHITE : PALE,
+        thick: 0.9,
+      });
+    }
+    for (let k = 0; k < BLAST.mist; k++) {
+      // Evenly round, or so few of them leave gaps.
+      const a = ((k + Math.random()) / BLAST.mist) * Math.PI * 2;
+      const out = some(...BLAST.mistOut) * hard;
+      from.set(at.x + Math.cos(a), 0.35, at.z + Math.sin(a));
+      this.drops.add({
+        at: from,
+        x: Math.cos(a) * out,
+        y: some(0.3, 1.6),
+        z: Math.sin(a) * out,
+        size: some(0.3, 0.6) * power,
+        lasts: some(0.8, 1.6),
+        color: MIST,
+        soft: true,
+        thick: 0.2,
+      });
+    }
+  }
+
   update(doing: Doing, eyes: THREE.Vector3, dt: number): void {
     splash.value.z += dt;
     for (const s of strokes.value) {
@@ -269,26 +316,67 @@ export class Spray {
     if (doing.way === "swim") {
       this.wet = 1;
       this.paddle(doing, eyes, dt);
+      this.bubble(doing, eyes, dt);
     } else {
       this.wet = Math.max(0, this.wet - dt / DRIP.dries);
       this.drip(doing, dt);
     }
   }
 
-  /** Rings, one to a stroke. */
+  /** Rings, one to a stroke; and more of them, and stronger, one after another
+   *  while they stir it up. */
   private paddle(doing: Doing, eyes: THREE.Vector3, dt: number): void {
     const fast = Math.hypot(doing.velocity.x, doing.velocity.z);
     const hard = THREE.MathUtils.smoothstep(fast, 0.2, PERSON.swim);
     const [idle, full] = SWIM.every;
-    this.stroke -= dt / THREE.MathUtils.lerp(idle, full, hard);
+    const {stir} = doing;
+    const every = THREE.MathUtils.lerp(idle, full, hard);
+    this.stroke -= dt / (stir > 0 ? SWIM.stir.every : every);
     if (this.stroke > 0 || dt === 0) {
       return;
     }
     this.stroke = 1;
     this.ring = (this.ring + 1) % SWIM.rings;
     const [weak, strong] = SWIM.power;
-    const power = THREE.MathUtils.lerp(weak, strong, hard);
+    const power = Math.max(
+      THREE.MathUtils.lerp(weak, strong, hard),
+      stir > 0 ? THREE.MathUtils.lerp(...SWIM.stir.power, stir) : 0,
+    );
     strokes.value[this.ring].set(eyes.x, eyes.z, 0, power);
+  }
+
+  /** Bubbles that come up all round them while they stir it up. */
+  private bubble({stir}: Doing, eyes: THREE.Vector3, dt: number): void {
+    const S = SWIM.stir;
+    if (stir === 0) {
+      this.bubbles = 0;
+      return;
+    }
+    // A few from the start, or for the first second nothing seems to happen.
+    this.bubbles += S.bubbles * (0.2 + 0.8 * stir) * dt;
+    for (; this.bubbles >= 1; this.bubbles--) {
+      const a = Math.random() * Math.PI * 2;
+      const far = THREE.MathUtils.lerp(S.near, S.far, stir);
+      const r = some(0.25, 1) * far;
+      const out = some(0.3, 1) * S.drift;
+      // Most of them small.
+      const big = Math.random() ** 2;
+      this.at.set(
+        eyes.x + Math.cos(a) * r,
+        -some(0.4, 1) * S.under,
+        eyes.z + Math.sin(a) * r,
+      );
+      this.drops.add({
+        at: this.at,
+        x: Math.cos(a) * out,
+        y: S.up * some(0.7, 1.2),
+        z: Math.sin(a) * out,
+        size: THREE.MathUtils.lerp(...S.size, big),
+        lasts: some(...S.lasts),
+        color: WHITE,
+        bubble: true,
+      });
+    }
   }
 
   private skim(doing: Doing, eyes: THREE.Vector3, dt: number): void {

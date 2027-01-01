@@ -3,6 +3,7 @@ import * as THREE from "three";
 import {Reading, plaques} from "../world/plaques";
 import {
   BALLOON,
+  BLAST,
   BIKES,
   BENCH,
   READS,
@@ -240,6 +241,7 @@ export class FlyCamera {
     skid: false,
     skim: 0,
     surge: 0,
+    stir: 0,
     tuck: 0,
     header: {much: 0, over: 0, bent: 0},
     brake: 0,
@@ -259,6 +261,8 @@ export class FlyCamera {
   };
   /** Told when they come down out of a dive, or go up off one knee. */
   onBang: (bang: Landing, leaving: boolean) => void = () => {};
+  /** Told when they go up in the same way from the middle of the air. */
+  onRush: () => void = () => {};
   /** Told when they jump out of the water, and when they are back in it. */
   onSplash: (at: THREE.Vector3, power: number) => void = () => {};
   /** Told when they ask to go somewhere beyond the edge of the map, with where
@@ -397,6 +401,12 @@ export class FlyCamera {
   private rising = false;
   /** How long they have been down there, seconds. */
   private waited = 0;
+  /** And how long it has been held while they swim. */
+  private stirred = 0;
+  /** Seconds since they went up out of the water with a bang, and how far the
+   *  camera has gone over to look down at what that did, 0 to 1. */
+  private blown = Infinity;
+  private looksDown = 0;
   /** How far towards being looked at they are, 0 to 1, and which way they
    *  have been spun round to be. */
   private dressed = 0;
@@ -1232,7 +1242,8 @@ export class FlyCamera {
             ? HORSES.jump
             : CLIMB.jump;
         this.leapt = swims;
-        if (swims) {
+        // A launch makes a far bigger one of its own.
+        if (swims && (riding || !(twice || this.primed))) {
           this.splash(SWIM.splash.out);
         }
         this.hop = {up: Math.sqrt(2 * pull * high), pull};
@@ -1242,10 +1253,15 @@ export class FlyCamera {
         this.slip = null;
       }
     }
-    // Kneeling to go up from is for everyone but a horse.
+    // Kneeling to go up from is for everyone but a horse. In the water there is
+    // nothing to kneel on, but it is got ready for in the same way.
+    const swimming = doing.way === "swim";
     const kneels = !riding && (lift < 0 || (gravity && asked < 0));
     this.knelt =
-      kneels && this.standing && this.grounded && doing.way === "foot"
+      kneels &&
+      this.standing &&
+      this.grounded &&
+      (swimming || doing.way === "foot")
         ? 0
         : this.knelt + dt;
     if (this.knelt === 0) {
@@ -1294,13 +1310,18 @@ export class FlyCamera {
     }
     // Sat down on a slope they are not on one knee.
     doing.ready =
-      this.standing && this.knelt < LAUNCH.waits && !this.sits && !this.slip;
+      this.standing &&
+      !swimming &&
+      this.knelt < LAUNCH.waits &&
+      !this.sits &&
+      !this.slip;
     this.sinking =
       lift < 0 && !this.standing && !riding ? this.sinking + dt : 0;
     if (!this.standing || dressing) {
       this.hop = null;
     }
     this.shake(dt);
+    this.stir(asked < 0 && !riding, dt);
     this.readied = this.primed ? 0 : this.readied + dt;
     const course = this.stepErrand(dt);
     const flatOut =
@@ -2510,7 +2531,7 @@ export class FlyCamera {
   /** The ground feels it, if they stay down on one knee. */
   private shake(dt: number): void {
     const {tremor} = this.doing;
-    if (this.knelt > 0) {
+    if (this.knelt > 0 || this.doing.way === "swim") {
       this.waited = 0;
       tremor.power *= Math.exp(-TREMOR.stops * dt);
       if (tremor.power < 0.01) {
@@ -2536,6 +2557,25 @@ export class FlyCamera {
       tremor.power,
       THREE.MathUtils.smoothstep(this.waited, TREMOR.from, TREMOR.full),
     );
+  }
+
+  /** The same for the water, if down is held while they swim. */
+  private stir(held: boolean, dt: number): void {
+    const {doing} = this;
+    const {from, full, stops} = SWIM.stir;
+    if (held && doing.way === "swim") {
+      this.stirred += dt;
+      doing.stir = Math.max(
+        doing.stir,
+        THREE.MathUtils.smoothstep(this.stirred, from, full),
+      );
+      return;
+    }
+    this.stirred = 0;
+    doing.stir *= Math.exp(-stops * dt);
+    if (doing.stir < 0.01) {
+      doing.stir = 0;
+    }
   }
 
   /** Up is pressed, where there is gravity. Once they have knelt for it, or
@@ -2632,17 +2672,22 @@ export class FlyCamera {
     if (twice) {
       const ground = this.floor();
       if (feet - ground > LAUNCH.near) {
+        this.onRush();
         return;
       }
       feet = ground;
     }
     // There is no dust to blow about at the bottom of the harbour.
     const wet = feet <= PERSON.floats + 0.12;
+    this.blown = wet ? 0 : Infinity;
     this.onBang(
       {
         at: new THREE.Vector3(x, wet ? 0 : feet, z),
         on: wet ? "water" : this.footing.underfoot(x, z, feet),
-        power: LAUNCH.power * (1 + TREMOR.bang * this.doing.tremor.power),
+        power:
+          LAUNCH.power *
+          (1 +
+            TREMOR.bang * Math.max(this.doing.tremor.power, this.doing.stir)),
       },
       true,
     );
@@ -3037,6 +3082,12 @@ export class FlyCamera {
       (1 - Math.exp(-(this.diving ? DIVE.over : DIVE.back) * dt));
     const over = this.overhead * this.overhead * (3 - 2 * this.overhead);
     const up = this.doing.launch;
+    const B = BLAST.camera;
+    this.blown += dt;
+    const looks = this.blown < B.lasts;
+    this.looksDown +=
+      ((looks ? 1 : 0) - this.looksDown) *
+      (1 - Math.exp(-(looks ? B.over : B.back) * dt));
     const H = HORSES.camera;
     const K = this.seenFrom.camera;
     this.driving +=
@@ -3066,8 +3117,8 @@ export class FlyCamera {
           Math.min(this.pitch, SKID.camera.over),
           this.raised,
         ),
-        Math.min(this.pitch, DIVE.pitch),
-        over,
+        Math.min(this.pitch, mix(DIVE.pitch, B.pitch, this.looksDown)),
+        Math.max(over, this.looksDown),
       ),
       dress.pitch,
       k,

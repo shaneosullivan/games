@@ -1,6 +1,15 @@
 import * as THREE from "three";
 import {CANNON, MARSH, SWIM, VIEW, WATER} from "../config";
-import {DAY, HOLLOW_GLSL, SKY_GLSL, air, splash, strokes} from "../render/air";
+import {
+  DAY,
+  HOLLOW_GLSL,
+  SKY_GLSL,
+  air,
+  hollowed,
+  splash,
+  strokes,
+  swept,
+} from "../render/air";
 import {rng} from "../render/builder";
 import {Grid} from "./mapData";
 import {SHORE_GLSL} from "./shore";
@@ -89,6 +98,8 @@ export function buildWater(
       mirror: {value: target.texture},
       ripples: {value: ripples()},
       splash,
+      hollowed,
+      swept,
       strokes,
       groundHeights: {value: heights},
       shoreEdge: {value: shoreEdge},
@@ -126,6 +137,8 @@ export function buildWater(
       uniform sampler2D ripples;
       uniform float time;
       uniform vec4 splash;
+      uniform vec4 hollowed;
+      uniform float swept;
       uniform vec4 strokes[${SWIM.rings}];
       uniform vec3 deep;
       uniform vec3 shallow;
@@ -190,6 +203,9 @@ export function buildWater(
           float wide = splash.w * (1.6 + 2.4 * sqrt(splash.z));
           foam = smoothstep(wide, wide * 0.5, r + lumpy * 1.8) * smoothstep(0.05, 0.75, lumpy + 0.5 - 0.12 * splash.z - splash.z * ${(1.5 / CANNON.ring.froth).toFixed(3)});
           foam = max(foam, 0.6 * smoothstep(0.75, 1.0, sin(turn)) * smoothstep(0.35, 0.9, ring) * smoothstep(-0.3, 0.3, lumpy));
+          // Blown out of a hollow that was pressed down, until that shuts.
+          float clear = swept * (1.0 - smoothstep(hollowed.z * 0.8, hollowed.z * 1.2, splash.z));
+          foam *= mix(1.0, smoothstep(0.75, 1.25, r / hollowed.y), clear);
         }
         // And the small ones from somebody swimming, which are lost in the rest
         // from any way off.
@@ -233,6 +249,8 @@ export function buildWater(
           * step(${WATER.muddy[0]}.0, spot.x) * smoothstep(${WATER.muddy[2]}.0, ${WATER.muddy[2]}.0 - ${WATER.muddyEase}.0, spot.x));
         float murk = 1.0 - exp(-depth * mix(${WATER.murk.toFixed(2)}, ${MARSH.murk.toFixed(1)}, still));
         vec3 body = mix(mix(shallow, deep, smoothstep(0.0, 5.0, depth)), brown, still) * skyPower * light * mix(1.9, 0.9, stars);
+        // Less light gets down into a hollow that was pressed into it.
+        body *= 1.0 - 0.6 * swept * smoothstep(0.0, -1.6, spot.y);
         // Green light through the thin tops of the waves.
         body += shallow * max(0.0, dot(up.xz, -sunDir.xz)) * 0.48 * skyPower;
 

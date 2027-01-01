@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {BURST, CANNON, CLOUDS, SKY, SWIM, TREMOR} from "../config";
+import {BLAST, BURST, CANNON, CLOUDS, SKY, SWIM, TREMOR} from "../config";
 import {NOISE_GLSL} from "./noise";
 
 // The sky, the clouds and the air between here and there, as shader source
@@ -82,8 +82,33 @@ export const holes = {
 
 const {hollow} = CANNON;
 
+/** The shape of the hollow that makes: how deep and how wide, metres, how long
+ *  it is open, seconds, and how high the spout is that it shuts into. */
+export const hollowed = {value: new THREE.Vector4(0, 1, 1, 0)};
+/** Whether it was pressed down and not fallen into, 1 or 0: the froth is then
+ *  swept out of it to the edge. */
+export const swept = {value: 0};
+
+/** Sets off a splash that big. `blast` is for somebody going up out of the
+ *  water, who presses it down all round, and not falling into it. */
+export function setSplash(
+  at: THREE.Vector3,
+  power: number,
+  blast: boolean,
+): void {
+  splash.value.set(at.x, at.z, 0, power);
+  swept.value = blast ? 1 : 0;
+  const {deep, wide, open, spout} = blast ? BLAST.hollow : hollow;
+  hollowed.value.set(
+    deep[0] + deep[1] * power,
+    wide[0] + wide[1] * power,
+    open,
+    spout * power,
+  );
+}
+
 /** How high the water is in the very middle of a splash that big, so long
- *  after it, metres: for whoever is in it. The same as in HOLLOW_GLSL. */
+ *  after it, metres: for whoever fell in. The same as in HOLLOW_GLSL. */
 export function hollowAt(age: number, power: number): number {
   const wave = (from: number, long: number): number => {
     const t = (age - from) / long;
@@ -101,18 +126,19 @@ export function hollowAt(age: number, power: number): number {
 /** The shape of the water round a splash: a hollow with a lip thrown up round
  *  it, that shuts into a spout, dips again, and lies down. */
 export const HOLLOW_GLSL = /* glsl */ `
+uniform vec4 hollowed;
 float hollowWave(float from, float len) {
   float t = (splash.z - from) / len;
   return t > 0.0 && t < 1.0 ? sin(3.14159 * t) : 0.0;
 }
 float hollowHeight(float r) {
-  float open = ${hollow.open.toFixed(2)};
-  float down = ${hollow.deep[0].toFixed(2)} + ${hollow.deep[1].toFixed(2)} * splash.w;
-  float wide = ${hollow.wide[0].toFixed(2)} + ${hollow.wide[1].toFixed(2)} * splash.w;
+  float open = hollowed.z;
+  float down = hollowed.x;
+  float wide = hollowed.y;
   float s = r / wide;
   // Steep at the sides and round at the bottom.
   float y = -down * pow(hollowWave(0.0, open), 0.7) / (1.0 + s * s * s * s);
-  y += ${hollow.spout.toFixed(2)} * splash.w * hollowWave(open * 0.82, open) * exp(-s * s * 3.0);
+  y += hollowed.w * hollowWave(open * 0.82, open) * exp(-s * s * 3.0);
   y -= 0.3 * down * hollowWave(open * 1.7, open) * exp(-s * s);
   float lip = (r - wide * 1.45 - splash.z * 3.0) / (wide * 0.4 + splash.z * 0.55);
   y += ${hollow.lip.toFixed(2)} * down * exp(-lip * lip) * exp(-splash.z * 1.7) * smoothstep(0.0, 0.14, splash.z);

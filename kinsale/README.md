@@ -480,6 +480,10 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   waiting: the up button lights up at once (`LAUNCH.charge`). For as long as they stay down **the ground
   trembles** (`TREMOR`): every lit material ripples near `quake`, in
   `render/air.ts`, and grit or grass jumps about on it, and the bang is bigger.
+  **Held while they swim**, rings and bubbles go out from them instead
+  (`SWIM.stir`, `play/spray.ts`), and up is the same launch: the water is blown
+  outwards and pressed down into a bowl under them (`BLAST`). What it sounds like
+  is by what they go up from: `LIFTS` in `core/sound.ts`, `liftsFrom` in `main.ts`.
   **Up, tapped twice, is the same launch** (`LAUNCH.twice`), from the ground or
   the air.
 - **The camera swings round behind them as they go** (`FOLLOW.swing`). While the
