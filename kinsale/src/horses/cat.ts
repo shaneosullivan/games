@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import {clone} from "three/examples/jsm/utils/SkeletonUtils.js";
 import biscuitUrl from "../assets/biscuit.glb";
-import {inTurn} from "../core/inTurn";
+import {inTurn, startsNear} from "../core/inTurn";
+import {openModel, sendFor} from "../render/models";
 import {onlyOnCard} from "../render/builder";
-import {CAT, CUDDLE, SHY, type CatHome} from "../config";
+import {BISCUIT, CAT, CUDDLE, JAEGER, SHY, type CatHome} from "../config";
 import {dress, type Dressing} from "../render/lit";
 import {shadowPicture} from "./herd";
 import {type Coming, inWay, refuge} from "./shy";
@@ -82,44 +82,51 @@ const CARD = 12;
 
 let model: Promise<THREE.Group> | null = null;
 
+/** Whether somebody is about to be where either of them sleeps. */
+const near = (): boolean =>
+  [BISCUIT, JAEGER].some(({bed}) => startsNear(bed.at[0], bed.at[1]));
+
+/** Downloads them if so. */
+export function sendForCats(): void {
+  if (near()) {
+    sendFor(biscuitUrl);
+  }
+}
+
 /** What every cat is a copy of, fetched the once. */
 function cats(): Promise<THREE.Group> {
-  model ??= inTurn(() => new GLTFLoader().loadAsync(biscuitUrl)).then(
-    ({scene}) => {
-      const skins: Array<THREE.SkinnedMesh> = [];
-      scene.traverse(o => {
-        if (o instanceof THREE.SkinnedMesh) {
-          skins.push(o);
-        }
-      });
-      for (const skin of skins) {
-        const {map} = skin.material as THREE.MeshStandardMaterial;
-        const shared = {vertexColors: true, defines: {NO_FIGURE: ""}};
-        skin.material =
-          skin.name === "eyes"
-            ? dress(
-                new THREE.MeshStandardMaterial({...shared, roughness: 0.12}),
-              )
-            : dress(
-                new THREE.MeshStandardMaterial({
-                  ...shared,
-                  map,
-                  alphaTest: CAT.coat.cut,
-                  roughness: 0.92,
-                  side: THREE.DoubleSide,
-                }),
-                COAT,
-              );
-        skin.receiveShadow = true;
-        // Worked out from every corner otherwise. It has room for his tail.
-        skin.boundingSphere = new THREE.Sphere(
-          new THREE.Vector3(0, 0.2, 0),
-          CAT.reach,
-        );
+  model ??= inTurn(() => openModel(biscuitUrl), near()).then(({scene}) => {
+    const skins: Array<THREE.SkinnedMesh> = [];
+    scene.traverse(o => {
+      if (o instanceof THREE.SkinnedMesh) {
+        skins.push(o);
       }
-      return scene;
-    },
-  );
+    });
+    for (const skin of skins) {
+      const {map} = skin.material as THREE.MeshStandardMaterial;
+      const shared = {vertexColors: true, defines: {NO_FIGURE: ""}};
+      skin.material =
+        skin.name === "eyes"
+          ? dress(new THREE.MeshStandardMaterial({...shared, roughness: 0.12}))
+          : dress(
+              new THREE.MeshStandardMaterial({
+                ...shared,
+                map,
+                alphaTest: CAT.coat.cut,
+                roughness: 0.92,
+                side: THREE.DoubleSide,
+              }),
+              COAT,
+            );
+      skin.receiveShadow = true;
+      // Worked out from every corner otherwise. It has room for his tail.
+      skin.boundingSphere = new THREE.Sphere(
+        new THREE.Vector3(0, 0.2, 0),
+        CAT.reach,
+      );
+    }
+    return scene;
+  });
   return model;
 }
 

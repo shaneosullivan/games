@@ -1217,7 +1217,9 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
   `letGo()` (`src/core/letGo.ts`), as a browser left to itself still had 140 MB
   of them when loading ended. **It is empty after that**, so only for what
   nothing will read. Models go by `onlyOnCard()`, and are not fetched until the
-  town is up and they have landed, one at a time (`src/core/inTurn.ts`). Which of the five towns in
+  town is up and they have landed, one at a time (`src/core/inTurn.ts`): but for
+  any that a link to a place starts somebody beside, which are downloaded while
+  the town is built and are there when it is first seen (`PACE.near`). Which of the five towns in
   `QUALITY` a device begins with goes by its graphics chip and its memory
   (`src/core/device.ts`), or on an iPad by the shape of its screen: only the
   Pros with an M4 or better begin with more than `light`. An iPhone begins

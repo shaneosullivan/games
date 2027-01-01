@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import horseUrl from "../assets/horse.glb";
-import {inTurn} from "../core/inTurn";
+import {HORSES} from "../config";
+import {inTurn, startsNear} from "../core/inTurn";
+import {openModel, sendFor} from "../render/models";
 
 // The horses' shapes and how they move, as models/horse.py made them.
 
@@ -55,7 +56,7 @@ interface Written {
 let all: Promise<Record<Breed, Made>> | null = null;
 
 async function load(): Promise<Record<Breed, Made>> {
-  const {scene, parser} = await new GLTFLoader().loadAsync(horseUrl);
+  const {scene, parser} = await openModel(horseUrl);
   const made: Partial<Record<Breed, Made>> = {};
   const breeds = scene.userData.breeds as Record<Breed, Written>;
   for (const [name, {size, seat, moves}] of Object.entries(breeds)) {
@@ -99,4 +100,15 @@ async function load(): Promise<Record<Breed, Made>> {
 
 /** Fetched once, however many of them there are. */
 export const breeds = (): Promise<Record<Breed, Made>> =>
-  (all ??= inTurn(load));
+  (all ??= inTurn(load, near()));
+
+/** Whether somebody is about to be where any of them are. */
+const near = (): boolean =>
+  HORSES.herd.some(({at}) => startsNear(at[0], at[1]));
+
+/** Downloads them if so. */
+export function sendForHorses(): void {
+  if (near()) {
+    sendFor(horseUrl);
+  }
+}

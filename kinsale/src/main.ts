@@ -10,7 +10,8 @@ import {keepFitted} from "./core/fitted";
 import {canReach, goIndoors, roomAsked, type RoomName} from "./core/trip";
 import {goInto} from "./indoors";
 import {buildRenderer} from "./render/renderer";
-import {Cat} from "./horses/cat";
+import {sendForHorses} from "./horses/breeds";
+import {Cat, sendForCats} from "./horses/cat";
 import {Dogs} from "./horses/dogs";
 import {Roger} from "./horses/roger";
 import {Meeting, Sport} from "./meeting/meeting";
@@ -59,7 +60,7 @@ import {
 import {noBubble} from "./core/noBubble";
 import {Address} from "./core/address";
 import {breathe} from "./core/breathe";
-import {holdBack, inTurn} from "./core/inTurn";
+import {holdBack, inTurn, nearOnesHere} from "./core/inTurn";
 import {levelToTry, remembered, tooMuch, tooSlow, trying} from "./core/careful";
 import {
   type Device,
@@ -163,7 +164,7 @@ import {inRing} from "./world/buildings";
 import {Balloons} from "./balloon/field";
 import {Fleet} from "./sailing/fleet";
 import {Garage} from "./kart/garage";
-import type {Kart} from "./kart/kart";
+import {type Kart, sendForKarts} from "./kart/kart";
 import {dim, shine} from "./kart/lamps";
 import {NameTag} from "./ui/nameTag";
 import {buildRiding} from "./ui/riding";
@@ -445,7 +446,15 @@ async function build(
   giveWay: () => void,
 ): Promise<void> {
   const DONE = ARRIVAL.done;
-  const letCome = holdBack();
+  // Straight to where a link says, if there is one: see core/placeLink.ts.
+  const sentTo =
+    import.meta.env.DEV && near
+      ? placeAt(near.x, near.z)
+      : placeIn(location.hash);
+  const letCome = holdBack(sentTo);
+  sendForKarts();
+  sendForHorses();
+  sendForCats();
   const renderer = buildRenderer(app);
   const gauge = new Gauge(renderer);
   // A tablet may take the graphics card back while the game is put away. The
@@ -2689,12 +2698,8 @@ async function build(
   // Asking for a dot of it back waits until the card is really done, or the
   // way through the cloud would stick while it caught up.
   await arrival.step(DONE.drawn);
-  // Or straight to where a link says: see core/placeLink.ts.
-  const sentTo =
-    import.meta.env.DEV && near
-      ? placeAt(near.x, near.z)
-      : placeIn(location.hash);
-  // Or on a tour, which is fetched while the last of this is done.
+  await nearOnesHere();
+  // They may be going on a tour, which is fetched while the last of this is done.
   const tourCode = tourIn(location.hash);
   let landed: () => void = () => {};
   const onLanding = new Promise<void>(done => (landed = done));

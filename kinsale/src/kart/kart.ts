@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import deltaUrl from "../assets/delta.glb";
 import fulviaUrl from "../assets/fulvia.glb";
 import kartUrl from "../assets/kart.glb";
@@ -20,7 +19,8 @@ import {shadowPicture} from "../horses/herd";
 import type {Mount} from "../horses/herd";
 import type {Drops} from "../play/drops";
 import type {Loose} from "../play/skid";
-import {inTurn} from "../core/inTurn";
+import {inTurn, startsNear} from "../core/inTurn";
+import {openModel, sendFor} from "../render/models";
 import {onlyOnCard} from "../render/builder";
 import {dress} from "../render/lit";
 import type {Bounds} from "../world/forceField";
@@ -55,7 +55,7 @@ export type Livery = (typeof KARTS)[number];
 /** The go-kart as it was made, which they are all copies of. */
 let made: Promise<THREE.Object3D> | null = null;
 function oneKart(): Promise<THREE.Object3D> {
-  made ??= new GLTFLoader().loadAsync(kartUrl).then(({scene}) => scene);
+  made ??= openModel(kartUrl).then(({scene}) => scene);
   return made.then(scene => {
     const copy = scene.clone(true);
     // The shapes can be shared, but not what they are painted with.
@@ -128,6 +128,18 @@ interface Spot {
   x: number;
   z: number;
   yaw: number;
+}
+
+/** Downloads whichever of them are parked where somebody is about to be. */
+export function sendForKarts(): void {
+  if (KARTS.some(({parked}) => startsNear(parked.x, parked.z))) {
+    sendFor(kartUrl);
+  }
+  for (const {id, spec} of RALLY.cars) {
+    if (startsNear(spec.parked.x, spec.parked.z)) {
+      sendFor(LOOKS[id]);
+    }
+  }
 }
 
 /** The pieces of it that move. */
@@ -373,7 +385,7 @@ export class Kart implements Driven {
    *  quarter of a megabyte and not the sixteen that it comes to, and is got
    *  out when somebody comes near: see render/upClose.ts. */
   private async rallyCar(id: Car["id"]): Promise<THREE.Group> {
-    const {scene, parser} = await new GLTFLoader().loadAsync(LOOKS[id]);
+    const {scene, parser} = await openModel(LOOKS[id]);
     const painted = new Set<THREE.MeshStandardMaterial>();
     scene.traverse(o => {
       const m = o instanceof THREE.Mesh ? o.material : null;
@@ -432,7 +444,8 @@ export class Kart implements Driven {
 
   /** Fetches what it looks like. Until then there is nothing there. */
   load(): Promise<void> {
-    return inTurn(() => this.fetch());
+    const {x, z} = this.spec.parked;
+    return inTurn(() => this.fetch(), startsNear(x, z));
   }
 
   private async fetch(): Promise<void> {

@@ -649,6 +649,11 @@ export const PACE = {
   between: 120,
   /** The longest that the rest wait for one that does not come. */
   longest: 15000,
+  /** What a link starts somebody as near to as this, metres, is there before
+   *  they are, and the longest that is waited for. A kart is twenty dots long
+   *  from there. */
+  near: 150,
+  nearLongest: 8000,
 };
 
 /** Building only part of the town, in a dev build: core/nearby.ts. Metres. */
