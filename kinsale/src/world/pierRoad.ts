@@ -44,6 +44,17 @@ export function buildPierRoad(streets: Streets, shore: Shore): THREE.Group {
   drawPiers(b, line, foot);
   drawGates(b, line, foot);
   drawGardens(b, line, foot, streets.top);
+  for (const {at, size, color, brick} of PIER_ROAD.stacks) {
+    const [wide, deep, tall] = size;
+    const [dx, dz] = line.way(145);
+    const y = streets.top(at[0], at[1]);
+    const [face, cap] = [
+      new Paint(color, brick ? LAYER.brick : LAYER.render),
+      new Paint(0x9a968b, LAYER.concrete),
+    ];
+    b.box(at[0], y - 0.5, at[1], dx, dz, wide, deep, tall + 0.5, face);
+    b.box(at[0], y + tall, at[1], dx, dz, wide + 0.12, deep + 0.12, 0.12, cap);
+  }
   for (const s of PIER_ROAD.lamps) {
     const at = line.at(s, PIER_ROAD.lampOut);
     const [dx, dz] = line.way(s);

@@ -5287,6 +5287,18 @@ export const PIER_ROAD = {
     tall: number;
   }>,
   corner: {long: 20, brick: 0.55, hedge: 1.7},
+  /** The stone house's chimneys, in metres east and south: how wide, how deep,
+   *  how tall, and of what. The pale one is between its tower and the south
+   *  wing, and the brick one on the north side of the other. */
+  stacks: [
+    {
+      at: [208.3, 348.05],
+      size: [0.95, 0.6, 9.7],
+      color: 0xcfc8b8,
+      brick: false,
+    },
+    {at: [202.6, 339.3], size: [0.6, 0.9, 8.2], color: 0x9a5a45, brick: true},
+  ],
   /** The bed behind Actons' wall in front of the pool: from, to and how far
    *  out, russet bushes this far apart; and the cabbage palm in it. */
   bed: {from: 13, to: 27, out: 7.9, every: 1.15, palm: [19.6, 9]},
