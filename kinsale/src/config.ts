@@ -379,7 +379,8 @@ export const LIGHT = {
  *  is left out for every metre it is long. `specks` is how big they must be to
  *  be there at all, metres. `leaves` is the share of the leaves
  *  on the nearest trees, each the bigger for it; `woods` the share of the
- *  furthest trees; and `slack` how much longer a shadow is made to do. `reflection` is the size of the
+ *  furthest trees, which they come down to between the two distances of
+ *  `thins`, metres; and `slack` how much longer a shadow is made to do. `reflection` is the size of the
  *  picture in the water, and `mirrors` how many times longer it is kept. With a
  *  `reflection` of 0 there is only the sky in it, and nothing is drawn twice. */
 export const QUALITY = {
@@ -409,6 +410,7 @@ export const QUALITY = {
     specks: 0,
     leaves: 1,
     woods: 1,
+    thins: [700, 1400],
     slack: 1,
     reflection: 1024,
     mirrors: 1,
@@ -438,6 +440,7 @@ export const QUALITY = {
     specks: 0,
     leaves: 0.7,
     woods: 1,
+    thins: [700, 1400],
     slack: 1,
     reflection: 768,
     mirrors: 1,
@@ -467,6 +470,7 @@ export const QUALITY = {
     specks: 0,
     leaves: 0.5,
     woods: 0.7,
+    thins: [700, 1400],
     slack: 1,
     reflection: 512,
     mirrors: 1.5,
@@ -496,6 +500,7 @@ export const QUALITY = {
     specks: 0,
     leaves: 0.45,
     woods: 0.6,
+    thins: [700, 1400],
     slack: 1.6,
     reflection: 512,
     mirrors: 1.5,
@@ -524,7 +529,8 @@ export const QUALITY = {
     crumbs: 340,
     specks: 0.2,
     leaves: 0.3,
-    woods: 0.4,
+    woods: 0.12,
+    thins: [250, 850],
     slack: 2.2,
     reflection: 0,
     mirrors: 2,
@@ -12695,8 +12701,12 @@ export const GREEN = {
   /** However few of them are real ones, they are drawn in full to at least
    *  this share of that. */
   nearLeast: 0.6,
-  /** Of trees beyond this many metres only `woods` are drawn: see QUALITY. */
-  thinWoods: 900,
+  /** Where there are to be fewer of them (`thins` and `woods` in QUALITY), each
+   *  has a distance of its own at which it goes. It shrinks away over so much
+   *  of the thinning, as a share of all the trees, and is not there one moment
+   *  and gone the next. Those that are left make up this share of what is lost
+   *  by being bigger, or a wood would turn into a field with trees in it. */
+  thinning: {soft: 0.15, fuller: 0.4},
   /** And from this far off they are only a few cards and a lump: a bush is
    *  then a dozen pixels across, and a tree forty. */
   plainBush: 260,

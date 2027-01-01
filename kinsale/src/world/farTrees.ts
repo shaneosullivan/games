@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {GREEN} from "../config";
+import type {Quality} from "../config";
 import {Pass} from "../render/air";
 import {dress} from "../render/lit";
 
@@ -48,9 +49,24 @@ export const MELT_GLSL = /* glsl */ `
 export interface FarPlants {
   /** x, height of the ground, z and size of each. */
   spots: Float32Array;
-  /** Square root of its colour, and its kind, a byte each. */
+  /** Square root of its colour, and its `kindAndTurn`, a byte each. They are
+   *  in the order of their turns, the last to go first. */
   looks: Uint8Array;
   sphere: THREE.Sphere;
+}
+
+// Further off still there need not be as many, on a device that is slow. Each
+// has its turn to go, and has shrunk to nothing by the time it comes, so no
+// tree is ever seen to vanish.
+
+/** Kinds there is room for in the byte that says which one it is: what is left
+ *  of it is when its turn is. */
+const KINDS = 8;
+const TURNS = 256 / KINDS;
+
+/** For the last byte of `looks`. `turn` is from 0, the last to go, to 1. */
+export function kindAndTurn(kind: number, turn: number): number {
+  return kind + KINDS * Math.min(TURNS - 1, Math.floor(turn * TURNS));
 }
 
 /** Heights each is drawn from: 0, 30, 60 and 90 degrees. */
@@ -186,7 +202,13 @@ function takePictures(
  *  being drawn, and folds away those too near to be seen as one. */
 const facing = (kinds: number, sunward: boolean): string => /* glsl */ `
   {
-    int kind = int(look.a * 255.0 + 0.5);
+    int packed = int(look.a * 255.0 + 0.5);
+    int kind = packed % ${KINDS};
+    float off = distance(tree.xyz, nearFrom);
+    float left = mix(1.0, thins.z, smoothstep(thins.x, thins.y, off));
+    float big = tree.w
+      * clamp((left * ${(1 + GREEN.thinning.soft).toFixed(3)} - float(packed / ${KINDS}) / ${TURNS}.0) / ${GREEN.thinning.soft.toFixed(3)}, 0.0, 1.0)
+      * mix(1.0, inversesqrt(left), ${GREEN.thinning.fuller.toFixed(3)});
     vec3 frame = frames[kind];
     vec3 toEye = ${
       sunward
@@ -205,9 +227,9 @@ const facing = (kinds: number, sunward: boolean): string => /* glsl */ `
     vAcross = mat3(viewMatrix) * across * flip;
     vUpward = mat3(viewMatrix) * upward;
     vToward = mat3(viewMatrix) * toEye;
-    float reach = melt(distance(tree.xyz, nearFrom), frame.z, 1e9) ? frame.y * tree.w : 0.0;
+    float reach = melt(off, frame.z, 1e9) ? frame.y * big : 0.0;
     vReach = reach;
-    transformed = tree.xyz + vec3(0.0, frame.x * tree.w, 0.0)
+    transformed = tree.xyz + vec3(0.0, frame.x * big, 0.0)
       + (across * position.x + upward * position.y) * reach;
     // Brought forward, so that a bank does not cut off its lower half.
     transformed += toEye * reach * ${sunward ? "0.0" : "0.5"};
@@ -218,6 +240,7 @@ const facingPars = (kinds: number): string => /* glsl */ `
   attribute vec4 look;
   uniform vec3 frames[${kinds}];
   uniform vec3 nearFrom;
+  uniform vec3 thins;
   uniform vec3 farEye;
   varying vec3 vStain;
   varying vec3 vPicture;
@@ -252,6 +275,9 @@ export interface FarTrees {
   mesh(plants: FarPlants): THREE.Mesh;
   /** Where the camera is: they face it. */
   eye: THREE.Vector3;
+  /** How many of those that are all at least this far off are to be seen at
+   *  all, as a share of them. */
+  shareAt(metres: number): number;
 }
 
 export function buildFarTrees(
@@ -261,7 +287,9 @@ export function buildFarTrees(
   nearFrom: THREE.IUniform,
   /** What light coming through the leaves adds. */
   glow: string,
+  {woods, thins}: Pick<Quality, "woods" | "thins">,
 ): FarTrees {
+  const [from, to] = thins;
   const frames = sitters.map(s => frameOf(s.geometry));
   const kinds = sitters.length;
   const eye = new THREE.Vector3();
@@ -273,6 +301,7 @@ export function buildFarTrees(
       ),
     },
     nearFrom,
+    thins: {value: new THREE.Vector3(from, to, woods)},
     farEye: {value: eye},
   };
   const material = dress(
@@ -331,6 +360,11 @@ export function buildFarTrees(
   const quad = new THREE.PlaneGeometry(2, 2);
   return {
     eye,
+    shareAt(metres) {
+      const gone = THREE.MathUtils.smoothstep(metres, from, to);
+      const left = 1 + (woods - 1) * gone;
+      return Math.min(1, left * (1 + GREEN.thinning.soft) + 1 / TURNS);
+    },
     mesh({spots, looks, sphere}) {
       const g = new THREE.InstancedBufferGeometry();
       g.index = quad.index;

@@ -3,7 +3,12 @@ import {breathe} from "../core/breathe";
 import {GREEN, Quality, UNREFLECTED} from "../config";
 import {rng, vary} from "../render/builder";
 import {dress} from "../render/lit";
-import {MELT_GLSL, MELT_VERTEX_GLSL, buildFarTrees} from "./farTrees";
+import {
+  MELT_GLSL,
+  MELT_VERTEX_GLSL,
+  buildFarTrees,
+  kindAndTurn,
+} from "./farTrees";
 
 // Trees, bushes and hedges: a few branches, a dark heart, and sprays of
 // leaves hung all over the outside of it.
@@ -751,6 +756,7 @@ export async function buildTrees(
     coarse.map((geometry, s) => ({geometry, from: farFrom[s]})),
     from,
     glow("1.0"),
+    quality,
   );
   const nearest = Math.min(...farFrom);
   const whole = new Map<string, Array<number>>();
@@ -760,10 +766,14 @@ export async function buildTrees(
     list.push(i);
     whole.set(key, list);
   });
-  const flats: Array<{mesh: THREE.Mesh; sphere: THREE.Sphere}> = [];
+  const flats: Array<{
+    mesh: THREE.Mesh;
+    sphere: THREE.Sphere;
+    box: THREE.Box3;
+  }> = [];
   for (const mine of whole.values()) {
     await breathe();
-    // In no order, so that some of them can be left out all over.
+    // In no order, so that those at the end can be left out, all over.
     for (let k = mine.length - 1; k > 0; k--) {
       const other = Math.floor(random() * (k + 1));
       [mine[k], mine[other]] = [mine[other], mine[k]];
@@ -779,7 +789,7 @@ export async function buildTrees(
           Math.sqrt(Math.min(1, Math.max(0, colors[i * 3 + c]))) * 255,
         );
       }
-      looks[n * 4 + 3] = p.shape;
+      looks[n * 4 + 3] = kindAndTurn(p.shape, n / mine.length);
       box.expandByPoint(at.set(p.x, p.y, p.z));
     });
     const sphere = box
@@ -788,7 +798,7 @@ export async function buildTrees(
     const mesh = pictures.mesh({spots, looks, sphere});
     mesh.userData.box = box;
     group.add(mesh);
-    flats.push({mesh, sphere});
+    flats.push({mesh, sphere, box});
   }
 
   const last = new THREE.Vector3(1e9, 0, 0);
@@ -841,13 +851,15 @@ export async function buildTrees(
       // shadows are, and one shadow each is enough.
       plain.castShadow = !far.visible;
     }
-    for (const {mesh, sphere} of flats) {
+    for (const {mesh, sphere, box} of flats) {
       const away = sphere.center.distanceTo(eye);
       mesh.visible = away + sphere.radius + spare >= nearest * begins;
       const all = mesh.geometry as THREE.InstancedBufferGeometry;
-      const far = away - sphere.radius > GREEN.thinWoods;
       all.instanceCount = Math.ceil(
-        all.getAttribute("tree").count * (far ? quality.woods : 1),
+        // By the nearest that any of them can be: all that are left out here
+        // have shrunk to nothing by then.
+        all.getAttribute("tree").count *
+          pictures.shareAt(box.distanceToPoint(eye) - spare),
       );
     }
   };

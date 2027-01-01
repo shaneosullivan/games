@@ -1239,6 +1239,9 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
 - Further off again each is one flat picture of itself, turned to face the
   camera and lit like the rest (`GREEN.flatBush`, `flatTree`;
   `world/farTrees.ts`).
+- From `fine` down there are fewer of those the further off they are (`thins` and
+  `woods` in `QUALITY`). Each shrinks away at a distance of its own, and the rest
+  are bigger for it, so that none is seen to go and no wood goes bald.
 - The water's reflection is drawn every second frame, every tenth while the
   camera is still, and not at all where no sea can be seen (`WATER.reflectEvery`,
   `reflectStillEvery`). **A game with moving boats will want the second lower.**
