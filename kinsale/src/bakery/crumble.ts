@@ -1,88 +1,117 @@
 import * as THREE from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {BAKERY} from "../config";
-import {Bake, type Mouth} from "./bake";
+import {Bake, type Mouth, PLATE} from "./bake";
 import {Bits} from "./bits";
-import {BOWL, turned} from "./bowl";
-import {type Asks, type Finger, type Kit, type Meal, near} from "./cook";
+import {BOWL} from "./bowl";
+import {
+  type Asks,
+  type Finger,
+  type Kit,
+  type Meal,
+  type Pick,
+  meets,
+  near,
+} from "./cook";
 import {Dough} from "./dough";
 import {knife} from "./eating";
 import {Spring, cooks} from "./food";
 import {tools} from "./garnish";
 import {ICES, runny} from "./toppings";
 
-// Apple crumble. The apples are chopped and go in the dish, and what is stirred in
-// the bowl is crumbs, which are let fall over them by hand. They are kept as how
-// deep they lie, and the last of them to come down are there on top to be seen.
+// Apple crumble. The apples are chopped and go in the dish, the butter is rubbed
+// into the flour until it is all crumbs, and those are let fall over the apples by
+// hand. It stays in the dish, and is had with a spoon.
 
-const A = BAKERY.crumble;
-const WEDGES = 12;
-const ALL = A.apples.length * WEDGES;
-const FLESH = new THREE.Color(0xf8efc8);
-const GREEN = new THREE.Color(0x9dbb3c);
-const RED = new THREE.Color(0xc5352b);
-const CRUMBS = [0xf0dba6, 0xe8cd92, 0xf6e6bd, 0xd9b877];
+const C = BAKERY.crumble;
+/** How high what is under the crumbs is, where there are none: in between the
+ *  chunks, so that it fills up the gaps and then covers them. */
+const UNDER = C.apples * 0.5;
+/** How much wider than dough in a tin it is, which shrinks from the sides. */
+const OUT = 1.035;
 
-const p = new THREE.Vector3();
-const v = new THREE.Vector3();
-const q = new THREE.Quaternion();
-const e = new THREE.Euler();
-const big = new THREE.Vector3();
+const spot = new THREE.Vector3();
+const falls = new THREE.Vector3();
 const lies = new THREE.Matrix4();
-const tint = new THREE.Color();
-const pale = new THREE.Color(0xffffff);
+const turn = new THREE.Quaternion();
+const about = new THREE.Euler();
+const big = new THREE.Vector3();
+const shade = new THREE.Color();
+const other = new THREE.Color();
 
-/** From the top of it round to the bottom, out from the core. */
-const LINE = new THREE.SplineCurve(
-  [
-    [0, 0.046],
-    [0.006, 0.049],
-    [0.014, 0.055],
-    [0.024, 0.053],
-    [0.0325, 0.039],
-    [0.0335, 0.028],
-    [0.029, 0.012],
-    [0.019, 0.002],
-    [0.01, 0.0005],
-    [0.004, 0.004],
-    [0, 0.006],
-  ].map(([x, y]) => new THREE.Vector2(x, y)),
-)
-  .getPoints(26)
-  .map(({x, y}) => new THREE.Vector2(Math.max(0, x), y));
+const APPLE: ReadonlyArray<readonly [number, number]> = [
+  [0, 0.005],
+  [0.008, 0.001],
+  [0.018, 0.002],
+  [0.027, 0.011],
+  [0.0315, 0.026],
+  [0.0305, 0.038],
+  [0.024, 0.048],
+  [0.014, 0.0515],
+  [0.006, 0.049],
+  [0, 0.043],
+];
 
-/** So much of an apple, `long` round from `start`, with the flesh of it where it
- *  has been cut. */
-function apple(start: number, long: number): THREE.BufferGeometry {
-  const c = new THREE.Color();
-  const painted = (
-    g: THREE.BufferGeometry,
-    of: (x: number, y: number, z: number) => THREE.Color,
-  ): THREE.BufferGeometry => {
-    const at = g.getAttribute("position");
-    const all = new Float32Array(at.count * 3);
-    for (let k = 0; k < at.count; k++) {
-      of(at.getX(k), at.getY(k), at.getZ(k)).toArray(all, k * 3);
-    }
-    g.setAttribute("color", new THREE.BufferAttribute(all, 3));
-    return g;
-  };
-  const round = Math.max(3, Math.round((long / (Math.PI * 2)) * 40));
+const tinted = (shape: THREE.BufferGeometry, colour: number) => {
+  const g = shape.index ? shape.toNonIndexed() : shape;
+  g.deleteAttribute("uv");
+  const many = g.getAttribute("position").count;
+  const all = new Float32Array(many * 3);
+  shade.set(colour);
+  for (let k = 0; k < many; k++) {
+    all.set([shade.r, shade.g, shade.b], k * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(all, 3));
+  return g;
+};
+
+/** As much of an apple as that is of the way round, from +x on. */
+function wedge(round: number, skin: number): THREE.BufferGeometry {
+  const line = new THREE.SplineCurve(
+    APPLE.map(([r, y]) => new THREE.Vector2(r, y)),
+  ).getPoints(26);
+  line.forEach(p => (p.x = Math.max(0, p.x)));
   const parts = [
-    painted(new THREE.LatheGeometry(LINE, round, start, long), (x, y, z) => {
-      // Red on the side that the sun was on, or for a piece of one, the top.
-      const t = long < 1 ? y * 50 - 1 : Math.atan2(x, z);
-      const blush = 0.5 + 0.5 * Math.sin(t) + 0.14 * Math.sin(t * 9 + y * 60);
-      return c
-        .copy(GREEN)
-        .lerp(RED, THREE.MathUtils.smoothstep(blush, 0.3, 0.85));
-    }),
+    tinted(
+      // That starts from +z, and goes to +x.
+      new THREE.LatheGeometry(
+        line,
+        Math.max(6, Math.round((40 * round) / 6.28)),
+        Math.PI / 2 - round,
+        round,
+      ),
+      skin,
+    ),
   ];
-  if (long < 6) {
-    for (const t of [start, start + long]) {
-      const face = new THREE.ShapeGeometry(new THREE.Shape(LINE), 1);
-      face.rotateY(t - Math.PI / 2);
-      parts.push(painted(face, () => FLESH));
+  if (round < 6) {
+    const face = new THREE.Shape(line);
+    const core = new THREE.Shape()
+      .moveTo(0, 0.014)
+      .quadraticCurveTo(0.013, 0.025, 0, 0.038);
+    const pip = new THREE.Shape().absellipse(
+      0.005,
+      0.026,
+      0.0017,
+      0.0036,
+      0,
+      7,
+    );
+    for (const [a, way] of [
+      [0, 1],
+      [round, -1],
+    ]) {
+      const lay = (one: THREE.Shape, colour: number, off: number) =>
+        tinted(
+          new THREE.ShapeGeometry(one, 10)
+            .translate(0, 0, way * off)
+            .rotateY(-a),
+          colour,
+        );
+      parts.push(
+        lay(face, 0xfbf0c4, 0),
+        lay(core, 0xeadb9c, -0.0003),
+        lay(pip, 0x5a3417, -0.0006),
+      );
     }
   }
   return mergeGeometries(parts);
@@ -90,547 +119,616 @@ function apple(start: number, long: number): THREE.BufferGeometry {
 
 interface Apple {
   group: THREE.Group;
-  whole: THREE.Group;
-  halves: THREE.Group;
-  x: number;
-  z: number;
-  /** Times it has been cut. */
+  skin: number;
   cuts: number;
-  hop: Spring;
-}
-
-interface Place {
-  at: THREE.Vector3;
-  turn: THREE.Quaternion;
-  size: number;
+  /** How far apart the pieces of it are. */
+  apart: Spring;
+  hop: number;
 }
 
 export class Crumble extends Bake {
-  /** How deep the crumbs are, over the apples. */
-  readonly crumbs = new Dough(A.dish);
-  readonly bits: Bits;
+  readonly dough = new Dough(C.dish);
   readonly apples: Array<Apple> = [];
-  private readonly pie = new THREE.Group();
-  private readonly pot: THREE.Mesh;
-  private readonly juice: THREE.Mesh;
+  readonly crumbs: Bits;
+  tool = "crumble";
+  private readonly spice: Bits;
   private readonly board = new THREE.Group();
   private readonly knife = knife();
-  private readonly wedges: THREE.InstancedMesh<
-    THREE.BufferGeometry,
-    THREE.MeshStandardMaterial
-  >;
-  /** Each of them on the board, and where it goes in the dish. */
-  private readonly places: Array<{from: Place; to: Place}> = [];
+  private readonly chop = new Spring(0.09, 900, 42);
+  private chopping = 0;
+  private swept = 0;
+  private readonly wood: THREE.MeshStandardMaterial;
+  private readonly chunks: THREE.InstancedMesh;
+  /** All that is in the dish, from the bottom of it up. */
+  private readonly all = new THREE.Group();
+  private readonly top = new THREE.Group();
+  private readonly dish2: THREE.Mesh;
   private readonly bubbles: THREE.InstancedMesh;
-  private readonly cover = runny(ICES.custard);
-  private readonly ice = new THREE.Mesh();
-  private readonly hop = new Spring(1, 420, 11);
-  private covering = 0;
-  private chop: {apple: Apple; age: number; cut: boolean} | null = null;
-  private last: Apple | null = null;
-  /** Seconds since the last of them was chopped. */
-  private since = 0;
+  /** What it is like in the bowl, once it is rubbed in. */
+  private readonly heap: THREE.InstancedMesh;
+  private readonly hand = new THREE.Vector3(0, 0.03, 0);
+  private readonly sx = new Spring(0, 420, 34);
+  private readonly sz = new Spring(0, 420, 34);
   private owed = 0;
-  private poured = 0;
-  /** How much of the apples is under crumbs, of 1. */
+  private spiced = 0;
   private covered = 0;
   private counted = 0;
-  private time = 0;
+  private readonly cover = runny(ICES.custard);
+  private readonly ice = new THREE.Mesh();
+  private covering = 0;
 
   constructor(kit: Kit) {
     super(kit, {
-      wants: A.wants,
-      even: [0.9, 0.77, 0.5],
-      dots: [0.96, 0.9, 0.72],
-      runs: 0xead29a,
-      takes: A.takes,
+      wants: C.wants,
+      even: [0.93, 0.8, 0.53],
+      dots: [0.93, 0.8, 0.53],
+      runs: 0xe9cd8a,
+      takes: C.takes,
       covers: true,
       byHand: true,
       crumbly: true,
-      tip: 0.06,
+      tip: 0.1,
       says: {
-        fill: "Hold your finger down to sprinkle the crumble all over",
-        enough: "The apples are tucked in! Into the oven with it",
-        over: "That is all of the crumble!",
+        stir: "Rub the butter in, until it is all crumbs",
+        fill: "",
+        enough: "",
+        over: "",
         watch: "Watch through the glass until it is golden",
-        rises: "The apples are bubbling!",
+        rises: "It is bubbling at the sides!",
         ready: "Golden! Take it out now",
         burns: "It is burning! Take it out",
         out: "Take it out",
       },
     });
     this.stage = "mash";
-    this.at.set(0, 0, 9);
-    this.bowl.visible = false;
-    this.layTable();
-
-    const skin = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.42,
-      side: THREE.DoubleSide,
+    this.wood = new THREE.MeshStandardMaterial({
+      color: 0xa8713f,
+      roughness: 0.65,
     });
-    const middle = new THREE.Vector3(0, 0.027, 0.018);
-    const wide = (Math.PI * 2) / WEDGES;
-    this.wedges = new THREE.InstancedMesh(
-      apple(-wide / 2, wide).translate(-middle.x, -middle.y, -middle.z),
-      skin.clone(),
-      ALL,
+    const plank = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.014, 0.19),
+      this.wood,
     );
-    this.wedges.frustumCulled = false;
-    this.wedges.castShadow = this.wedges.receiveShadow = true;
-    const [whole, half] = [apple(0, Math.PI * 2), apple(0, Math.PI)];
-    A.apples.forEach(([x, z], n) => {
-      const one = this.fruit(whole, half, skin, n);
-      one.group.position.set(BOWL[0] + x, A.board, BOWL[1] + z);
-      this.apples.push({...one, x, z, cuts: 0, hop: new Spring(1, 500, 13)});
-      for (let k = 0; k < WEDGES; k++) {
-        const turn = new THREE.Quaternion().setFromAxisAngle(
-          THREE.Object3D.DEFAULT_UP,
-          k * wide + n,
-        );
-        // From the tray, as they are in there from then on.
-        const at = middle.clone().applyQuaternion(turn);
-        at.x = at.x * 1.45 + BOWL[0] + x - this.tray.position.x;
-        at.z = at.z * 1.45 + BOWL[1] + z - this.tray.position.z;
-        at.y += A.board;
-        const i = this.places.length;
-        // Evenly all over it, whichever apple they are from.
-        const s = (i * 7) % ALL;
-        const r = 0.07 * Math.sqrt((s + 0.4) / ALL);
-        this.places.push({
-          from: {at, turn, size: 1},
-          to: {
-            at: new THREE.Vector3(
-              Math.cos(s * 2.4) * r,
-              0.016 + 0.008 * Math.random(),
-              Math.sin(s * 2.4) * r,
-            ),
-            turn: new THREE.Quaternion().setFromEuler(
-              new THREE.Euler(
-                Math.PI / 2 + (Math.random() - 0.5) * 0.5,
-                Math.random() * 6.3,
-                (Math.random() - 0.5) * 0.7,
-                "YXZ",
-              ),
-            ),
-            size: 0.76,
-          },
-        });
-      }
+    plank.position.y = 0.007;
+    plank.castShadow = plank.receiveShadow = true;
+    this.board.add(plank);
+    [0x9dbb3a, 0xc23a2c, 0xb4c648].forEach((skin, k) => {
+      const group = new THREE.Group();
+      group.position.set((k - 1) * 0.1, 0.014, 0.01 * (k % 2));
+      const apple = {
+        group,
+        skin,
+        cuts: 0,
+        apart: new Spring(0, 260, 15),
+        hop: 0,
+      };
+      this.apples.push(apple);
+      this.slice(apple);
+      this.board.add(group);
     });
-    this.lay();
+    this.knife.rotation.y = Math.PI / 2 - 0.5;
+    this.board.add(this.knife);
+    this.board.position.set(BOWL[0], 0, BOWL[1]);
+    this.group.add(this.board);
+    this.away(true);
 
-    const {pie} = this;
-    const juice = (this.juice = turned(
-      [
-        [0, A.apple],
-        [0.0935, A.apple],
-        [0.0935, A.apple - 0.001],
-        [0.089, 0.001],
-        [0, 0.001],
-      ],
-      {},
-      56,
-    ));
-    juice.visible = false;
-    juice.material = cooks(
+    this.chunks = this.chunked();
+    this.chunks.visible = false;
+    const crumb = cooks(
       /* glsl */ `
-      float n = fMany(vFood * vec2(60.0, 14.0));
-      c = mix(vec3(0.86, 0.6, 0.24), vec3(0.8, 0.5, 0.15), smoothstep(0.2, 1.0, done));
-      c *= 0.78 + 0.44 * n;`,
-      this.look,
-      {roughness: 0.25, side: THREE.DoubleSide},
-    ).material;
-    const top = cooks(
-      /* glsl */ `
-      bool side = vFood.y > 1.5;
-      vec2 p = side ? vec2(vFood.x * 90.0, vFood.y * 5.0) : vFood * 30.0;
-      float n = fMany(p + seed), m = fNoise(p * 2.6 + 9.0);
-      c = mix(vec3(0.9, 0.77, 0.5), vec3(0.83, 0.58, 0.25), smoothstep(0.3, 0.9, done));
-      c = mix(c, vec3(0.6, 0.33, 0.1), 0.75 * smoothstep(0.5, 1.2, done + (n - 0.5) * 0.8));
-      c *= 0.62 + 0.5 * m + 0.2 * n;
-      c = mix(c, vec3(0.06, 0.04, 0.03), smoothstep(1.5, 2.3, done + (n - 0.5) * 0.9));`,
+      vec2 p = vFood.y > 1.5 ? vec2(vFood.x * 60.0, vFood.y * 9.0) : vFood * vec2(34.0, 25.0);
+      float n = fMany(p + seed), lump = fNoise(p * 2.3);
+      c = mix(vec3(0.95, 0.85, 0.62), vec3(0.89, 0.66, 0.34), smoothstep(0.35, 0.85, done));
+      c = mix(c, vec3(0.68, 0.39, 0.14), smoothstep(0.5, 1.15, done + (n - 0.5) * 0.9) * 0.85);
+      c *= 0.66 + 0.46 * smoothstep(0.2, 0.75, lump);
+      c = mix(c, vec3(0.07, 0.045, 0.03), smoothstep(1.5, 2.2, done + (n - 0.5) * 0.9));`,
       this.look,
       {roughness: 0.95},
     ).material;
-    const body = new THREE.Mesh(this.crumbs.geometry, top);
-    body.castShadow = body.receiveShadow = true;
-    body.position.y = A.apple - 0.001;
+    const body = new THREE.Mesh(this.dough.geometry, crumb);
+    body.receiveShadow = true;
     const {ice} = this;
-    ice.geometry = this.crumbs.geometry;
+    ice.geometry = this.dough.geometry;
     ice.material = this.cover.material;
     ice.visible = false;
-    ice.scale.set(1.025, 1, 1.025);
-    ice.position.y = body.position.y + A.over;
-    ice.castShadow = ice.receiveShadow = true;
-    this.bits = new Bits(
+    ice.position.y = 0.0056;
+    ice.receiveShadow = true;
+    this.top.add(body, ice);
+    this.top.position.y = UNDER;
+    this.top.scale.set(OUT, 1, OUT);
+
+    const floor = (x: number, _y: number, z: number): {y: number} => ({
+      y: this.highAt(x, z) ?? (this.rim(x, z) ? C.dish.tall : 0),
+    });
+    this.crumbs = new Bits(
       {
-        shape: new THREE.DodecahedronGeometry(0.0036, 0),
-        r: 0.0036,
+        shape: new THREE.DodecahedronGeometry(0.0042, 0),
+        r: 0.0042,
         bounce: 0,
         rough: 0.95,
-        most: A.bits,
+        most: C.most,
       },
-      (x, _y, z) => ({y: this.high(x, z) ?? 0}),
+      floor,
     );
-    this.bits.onRest = ({x, z}) => {
-      this.crumbs.add(x, z, A.crumb);
+    this.crumbs.mesh.receiveShadow = true;
+    this.crumbs.onRest = p => {
+      if (this.highAt(p.x, p.z) !== null) {
+        this.dough.add(p.x / OUT, p.z / OUT, C.crumb);
+      }
     };
-    this.bits.mesh.receiveShadow = true;
-    this.bubbles = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(1, 14, 8),
-      new THREE.MeshPhysicalMaterial({
-        color: 0xd08a2c,
-        roughness: 0.12,
-        clearcoat: 0.6,
+    this.spice = new Bits(
+      {
+        shape: new THREE.IcosahedronGeometry(0.0013, 0),
+        r: 0.0013,
+        bounce: 0,
+        rough: 1,
+        most: 700,
+      },
+      floor,
+    );
+    this.dish2 = this.dough.tin(
+      new THREE.MeshStandardMaterial({
+        color: 0x4f86a8,
+        roughness: 0.25,
+        side: THREE.DoubleSide,
       }),
-      A.bubbles,
+    );
+    this.bubbles = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.0038, 14, 10),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xe0a244,
+        roughness: 0.15,
+        clearcoat: 0.8,
+      }),
+      34,
     );
     this.bubbles.frustumCulled = false;
     this.bubbles.visible = false;
-    pie.add(juice, this.wedges, body, ice, this.bits.mesh, this.bubbles);
-    this.pot = turned(
-      [
-        [0, 0],
-        [0.09, 0],
-        [0.095, 0.004],
-        [0.106, 0.05],
-        [0.113, 0.053],
-        [0.113, 0.056],
-        [0.103, 0.0545],
-        [0.0955, 0.022],
-        [0.091, 0.002],
-        [0, 0.0012],
-      ],
-      {color: 0x3f7ea6, roughness: 0.22},
-      64,
+    this.all.position.y = 0.002;
+    this.all.add(
+      this.chunks,
+      this.top,
+      this.crumbs.mesh,
+      this.spice.mesh,
+      this.bubbles,
     );
-    this.tray.add(this.pot, pie);
+    this.tray.add(this.dish2, this.all);
+    this.heap = this.heaped();
+    this.group.add(this.heap);
   }
 
-  private layTable(): void {
-    const wood = new THREE.MeshStandardMaterial({
-      color: 0xb98450,
-      roughness: 0.7,
+  /** What the bowl is for is out of the way while there is chopping to do. */
+  private away(on: boolean): void {
+    this.bowl.visible = !on;
+    this.things.forEach(t => (t.group.visible = !on));
+    this.board.visible = on;
+  }
+
+  private slice({group, cuts, skin}: Apple): void {
+    for (const one of group.children.splice(0) as Array<THREE.Mesh>) {
+      one.geometry.dispose();
+      (one.material as THREE.Material).dispose();
+    }
+    const many = 2 ** cuts;
+    const round = (Math.PI * 2) / many;
+    const material = new THREE.MeshPhysicalMaterial({
+      vertexColors: true,
+      roughness: 0.4,
+      clearcoat: 0.25,
+      side: THREE.DoubleSide,
     });
-    const slab = new THREE.Mesh(
-      new THREE.BoxGeometry(0.33, A.board, 0.2),
-      wood,
+    const shape = wedge(round, skin);
+    for (let k = 0; k < many; k++) {
+      const one = new THREE.Mesh(shape, material);
+      one.rotation.y = -k * round - 0.35;
+      one.castShadow = one.receiveShadow = true;
+      group.add(one);
+    }
+    if (cuts === 0) {
+      const stalk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0013, 0.001, 0.018, 8),
+        new THREE.MeshStandardMaterial({color: 0x5b3d20}),
+      );
+      stalk.position.y = 0.053;
+      stalk.rotation.z = 0.25;
+      stalk.castShadow = true;
+      group.add(stalk);
+    }
+  }
+
+  private chunked(): THREE.InstancedMesh {
+    // The one shape for all of them, lying whichever way it fell.
+    const shape = wedge(Math.PI / 4, 0xf3e3a4);
+    shape.computeBoundingBox();
+    shape.boundingBox!.getCenter(spot);
+    shape.translate(-spot.x, -spot.y, -spot.z).scale(0.62, 0.5, 0.62);
+    const mesh = new THREE.InstancedMesh(
+      shape,
+      new THREE.MeshPhysicalMaterial({
+        vertexColors: true,
+        roughness: 0.35,
+        clearcoat: 0.3,
+        side: THREE.DoubleSide,
+      }),
+      C.chunks,
     );
-    slab.position.set(BOWL[0], A.board / 2, BOWL[1]);
-    slab.castShadow = slab.receiveShadow = true;
-    this.board.add(slab);
-    this.knife.scale.setScalar(1.15);
-    this.group.add(this.board, this.knife);
-    this.knife.position.set(BOWL[0] + 0.2, 0.09, BOWL[1]);
+    let n = 0;
+    for (let k = 0; n < C.chunks && k < 4000; k++) {
+      const x = (Math.random() * 2 - 1) * (C.dish.wide - 0.014);
+      const z = (Math.random() * 2 - 1) * (C.dish.deep - 0.014);
+      if (this.dough.highAt(x * 1.2, z * 1.26) === null) {
+        continue;
+      }
+      const y = 0.009 + (C.apples - 0.014) * ((n % 9) / 8);
+      turn.setFromEuler(
+        about.set(Math.random() * 7, Math.random() * 7, Math.random() * 7),
+      );
+      lies.compose(
+        spot.set(x, y, z),
+        turn,
+        big.setScalar(0.85 + Math.random() * 0.3),
+      );
+      mesh.setMatrixAt(n, lies);
+      mesh.setColorAt(
+        n,
+        shade.set(0xffffff).multiplyScalar(0.88 + Math.random() * 0.12),
+      );
+      n++;
+    }
+    mesh.count = n;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    return mesh;
   }
 
-  private fruit(
-    whole: THREE.BufferGeometry,
-    half: THREE.BufferGeometry,
-    skin: THREE.Material,
-    n: number,
-  ) {
-    const group = new THREE.Group();
-    const all = new THREE.Group();
-    const stalk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0016, 0.0012, 0.018, 7),
-      new THREE.MeshStandardMaterial({color: 0x5b3c1e, roughness: 0.9}),
+  private heaped(): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(0.0055, 0),
+      new THREE.MeshStandardMaterial({roughness: 0.95}),
+      420,
     );
-    stalk.position.y = 0.055;
-    stalk.rotation.z = 0.25;
-    all.add(new THREE.Mesh(whole, skin), stalk);
-    all.rotation.y = n * 1.7 - 0.9;
-    const halves = new THREE.Group();
-    halves.visible = false;
-    for (const side of [-1, 1]) {
-      // Each on its back, with the inside of it up.
-      const one = new THREE.Group();
-      const it = new THREE.Mesh(half, skin);
-      it.rotation.z = -Math.PI / 2;
-      it.position.set(-0.027, 0.0335, 0);
-      const core = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 18, 8),
-        new THREE.MeshStandardMaterial({color: 0xe5d6a0, roughness: 0.6}),
+    for (let k = 0; k < mesh.count; k++) {
+      const a = k * 2.3999;
+      const r = 0.093 * Math.sqrt((k + 0.5) / mesh.count);
+      turn.setFromEuler(about.set(k, k * 2, k * 3));
+      lies.compose(
+        spot.set(
+          Math.cos(a) * r,
+          0.014 * (1 - (r / 0.093) ** 2) * Math.random() - 0.001,
+          Math.sin(a) * r,
+        ),
+        turn,
+        big.setScalar(0.6 + Math.random() * 0.75),
       );
-      core.scale.set(0.011, 0.0007, 0.0075);
-      core.position.y = 0.0336;
-      one.add(it, core);
-      for (const s of [-1, 1]) {
-        const pip = new THREE.Mesh(
-          new THREE.SphereGeometry(1, 10, 7),
-          new THREE.MeshStandardMaterial({color: 0x4a2a14, roughness: 0.4}),
-        );
-        pip.scale.set(0.0038, 0.0012, 0.0019);
-        pip.position.set(0, 0.0343, s * 0.0032);
-        one.add(pip);
-      }
-      one.position.x = side * 0.034;
-      one.rotation.y = Math.PI / 2 + side * 0.25;
-      halves.add(one);
-    }
-    group.add(all, halves);
-    group.traverse(one => (one.castShadow = one.receiveShadow = true));
-    this.board.add(group);
-    return {group, whole: all, halves};
-  }
-
-  /** The pieces of apple, on the board or in the dish or on their way there. */
-  private lay(): void {
-    const {wedges, places, apples, since} = this;
-    places.forEach(({from, to}, k) => {
-      if (apples[Math.floor(k / WEDGES)].cuts < 2) {
-        wedges.setMatrixAt(k, lies.makeScale(0, 0, 0));
-        return;
-      }
-      const t = THREE.MathUtils.smoothstep(
-        (since - 0.45 - (k % WEDGES) * 0.025 - (k / ALL) * 0.3) / 0.6,
-        0,
-        1,
+      mesh.setMatrixAt(k, lies);
+      mesh.setColorAt(
+        k,
+        shade.set(0xf3dfae).lerp(other.set(0xe6c27c), Math.random()),
       );
-      p.lerpVectors(from.at, to.at, t);
-      p.y += 0.16 * Math.sin(Math.PI * t);
-      q.slerpQuaternions(from.turn, to.turn, t);
-      big.setScalar(from.size + (to.size - from.size) * t);
-      wedges.setMatrixAt(k, lies.compose(p, q, big));
-    });
-    wedges.instanceMatrix.needsUpdate = true;
+    }
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    return mesh;
   }
 
-  protected mashDown(finger: Finger): void {
-    this.last = null;
-    const far = (a: Apple): number =>
-      finger.ray.distanceToPoint(
-        p.copy(a.group.position).setY(A.board + 0.025),
-      );
-    const [one] = this.apples
-      .filter(a => a.cuts < 2)
-      .sort((a, b) => far(a) - far(b));
-    // Anywhere near will do.
-    if (one && far(one) < 0.07) {
-      this.chops(one);
-    }
+  /** From the bottom of the dish, or nothing if that is not in it. */
+  private highAt(x: number, z: number): number | null {
+    const high = this.dough.highAt(x / OUT, z / OUT);
+    return high === null ? null : high + UNDER;
   }
 
-  private chops(one: Apple): void {
-    if (this.chop && !this.chop.cut) {
-      this.halve(this.chop.apple);
-    }
-    if (one.cuts < 2) {
-      this.chop = {apple: one, age: 0, cut: false};
-      this.last = one;
-    }
+  /** ...and not so near the side that it would stick out through that. */
+  private within(x: number, z: number): boolean {
+    return this.dough.highAt(x * 1.12, z * 1.15) !== null;
   }
 
-  private halve(one: Apple): void {
-    one.cuts++;
-    one.whole.visible = false;
-    one.halves.visible = one.cuts === 1;
-    one.hop.v = one.cuts === 1 ? 4 : 0;
-    this.since = 0;
-    this.kit.sound.slice();
-    this.lay();
+  private rim(x: number, z: number): boolean {
+    return this.dough.highAt(x / 1.09, z / 1.09) !== null;
   }
+
+  // ---- the apples
 
   protected mash(dt: number): boolean {
-    const {apples, knife: tool, at} = this;
-    this.since += dt;
-    if (this.pressed && !this.chop) {
-      // Drawn across them, each that it gets to.
-      const one = apples.find(
-        a =>
-          a !== this.last &&
-          a.cuts < 2 &&
-          Math.hypot(at.x - BOWL[0] - a.x, at.z - BOWL[1] - a.z) < 0.03,
-      );
-      if (one) {
-        this.chops(one);
-      }
+    const {apples, at, knife: tool, kit} = this;
+    const left = apples.filter(a => a.cuts < C.chops);
+    const [x, z] = [at.x - BOWL[0], at.z - BOWL[1]];
+    this.chopping = Math.max(0, this.chopping - dt);
+    const soon = 1 - Math.exp(-20 * dt);
+    const under = left.find(
+      ({group: {position: p}}) => Math.hypot(p.x - x, p.z - z) < 0.055,
+    );
+    const chops = this.pressed && this.chopping < 0.14;
+    tool.visible = left.length > 0;
+    tool.position.x +=
+      ((under ? under.group.position.x : x) + 0.004 - tool.position.x) * soon;
+    tool.position.z += ((under ? 0.01 : z) - tool.position.z) * soon;
+    tool.position.y = this.chop.step(
+      under && chops && this.pressed ? 0.016 : 0.085,
+      dt,
+    );
+    if (under && chops && tool.position.y < 0.034) {
+      // Held down, it chops away by itself.
+      this.chopping = 0.34;
+      under.cuts++;
+      under.apart.x = Math.max(0, under.apart.x - 0.003);
+      under.hop = 1;
+      this.slice(under);
+      kit.sound.slice();
+      tool.rotation.y += 0.9;
     }
     for (const a of apples) {
-      const tall = a.hop.step(1, dt);
-      a.group.scale.set(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall));
+      const apart = a.apart.step(a.cuts ? 0.0035 + 0.0035 * a.cuts : 0, dt);
+      a.hop = Math.max(0, a.hop - dt * 4);
+      const many = a.group.children.length;
+      a.group.children.forEach((one, k) => {
+        if (a.cuts) {
+          const way = one.rotation.y - Math.PI / many;
+          one.position.set(
+            Math.cos(way) * apart,
+            0.006 * Math.sin(Math.PI * a.hop),
+            -Math.sin(way) * apart,
+          );
+        }
+        if (!left.length) {
+          this.fling(one, a.group, k);
+        }
+      });
     }
-    const {chop} = this;
-    const done = apples.every(a => a.cuts > 1);
-    if (chop) {
-      chop.age += dt;
-      const t = chop.age / A.chops;
-      // Up a little, and down through it.
-      const high = t < 0.5 ? 0.075 * (1 - (t / 0.5) ** 3) : 0.07 * (t - 0.5);
-      const {x, z} = chop.apple.group.position;
-      v.set(x, A.board + high, z + 0.02);
-      tool.position.lerp(v, t < 0.2 ? 1 - Math.exp(-60 * dt) : 1);
-      tool.rotation.y = -Math.PI / 2 + (chop.apple.cuts > 1 ? 0.5 : 0);
-      if (t >= 0.5 && !chop.cut) {
-        chop.cut = true;
-        this.halve(chop.apple);
-      }
-      if (t >= 1) {
-        this.chop = null;
-      }
-    } else {
-      v.set(BOWL[0] + 0.19, done ? 0.3 : 0.09, BOWL[1] + 0.02);
-      tool.position.lerp(v, 1 - Math.exp(-7 * dt));
-    }
-    if (!done) {
+    if (left.length) {
       return false;
     }
-    this.lay();
-    // It comes up in the dish as they land there.
-    const deep = THREE.MathUtils.smoothstep(this.since, 0.9, 1.7);
-    this.juice.visible = deep > 0;
-    this.juice.scale.y = Math.max(0.01, deep);
-    if (this.since > 0.75 && this.since - dt <= 0.75) {
-      this.kit.sound.whoosh();
+    if (this.swept === 0) {
+      kit.sound.whoosh();
     }
-    if (this.since < 1.75) {
+    this.swept += dt;
+    if (this.swept < 1.15) {
       return false;
     }
-    this.group.remove(this.board, tool);
-    this.bowl.visible = true;
-    this.kit.sound.cheer();
+    this.away(false);
+    this.chunks.visible = true;
+    kit.sound.cheer();
     return true;
   }
 
+  /** Off the board and into the dish, one after another. */
+  private fling(one: THREE.Object3D, apple: THREE.Group, k: number): void {
+    const t = THREE.MathUtils.clamp((this.swept - 0.2 - k * 0.03) / 0.6, 0, 1);
+    if (t <= 0) {
+      return;
+    }
+    const {position: to} = this.tray;
+    const [x, z] = [
+      to.x - this.board.position.x - apple.position.x,
+      to.z - this.board.position.z - apple.position.z,
+    ];
+    one.position.set(x * t, 0.26 * Math.sin(Math.PI * t), z * t);
+    one.rotation.x = t * 5;
+    if (t >= 1 && one.visible) {
+      one.visible = false;
+      this.chunks.visible = true;
+      this.chunks.count = C.chunks;
+      if (k % 2) {
+        this.kit.sound.pop();
+      }
+    }
+  }
+
   protected mashing(): Asks {
-    const cuts = this.apples.reduce((sum, a) => sum + a.cuts, 0);
-    const all = this.apples.length * 2;
+    const all = C.chops * this.apples.length;
+    const done = this.apples.reduce((sum, a) => sum + a.cuts, 0);
     return {
       view: "mix",
-      hint:
-        cuts < all
-          ? "Chop the apples! Tap each of them twice"
-          : "Into the dish they go!",
-      done: cuts / all,
+      hint: done < all ? "Chop the apples! Press down on each of them" : "",
+      done: done / all,
       picks: [],
     };
   }
 
-  /** How high it is there in the dish: crumbs, or apples if those come higher. */
-  private high(x: number, z: number): number | null {
-    const on = this.crumbs.highAt(x, z);
-    return on === null ? null : Math.max(A.apple + 0.009, A.apple + on);
+  // ---- over the top of them
+
+  protected does(id: string): boolean {
+    if (this.stage !== "dress") {
+      return false;
+    }
+    this.tool = id;
+    this.kit.sound.clink();
+    return true;
   }
 
-  protected mouth(x: number, z: number): Mouth {
-    return {x, z, down: this.high(x, z) ?? 0, in: true};
+  private aim(finger: Finger): void {
+    const {tray, hand} = this;
+    const at = meets(finger.ray, (x, z) => {
+      const [a, b] = [x - tray.position.x, z - tray.position.z];
+      return (this.highAt(a, b) ?? 0) + 0.002;
+    });
+    if (at) {
+      hand.copy(at).sub(tray.position);
+    }
   }
 
-  /** A handful, let go of a bit at a time. */
-  protected pipe(x: number, z: number, dt: number): void {
-    this.owed += A.falls * dt;
-    while (this.owed > 1 && this.used < 1) {
+  protected dressDown(finger: Finger): void {
+    this.aim(finger);
+    for (const [s, k] of [
+      [this.sx, "x"],
+      [this.sz, "z"],
+    ] as const) {
+      s.x = this.hand[k];
+      s.v = 0;
+    }
+  }
+
+  protected dressMove(finger: Finger): void {
+    this.aim(finger);
+  }
+
+  protected dress(dt: number): void {
+    const {hand, tool, kit} = this;
+    this.shift(THREE.MathUtils.smoothstep(this.clock, 0, 0.9));
+    const x = this.sx.step(hand.x, dt);
+    const z = this.sz.step(hand.z, dt);
+    if (!this.pressed || this.clock < 0.9) {
+      return;
+    }
+    const spice = tool === "cinnamon";
+    const wide = spice ? 0.02 : 0.03;
+    this.owed += (spice ? 150 : C.drops) * dt;
+    while (this.owed > 1) {
       this.owed--;
       const a = Math.random() * 7;
-      const r = Math.sqrt(Math.random()) * A.hand;
-      p.set(x + Math.cos(a) * r, 0, z + Math.sin(a) * r);
-      // None of it is ever lost over the side.
-      p.clampLength(0, 0.09).setY(0.13 + Math.random() * 0.03);
-      v.set((Math.random() - 0.5) * 0.06, -0.15, (Math.random() - 0.5) * 0.06);
-      this.bits.drop(
-        p,
-        v,
-        CRUMBS[Math.floor(Math.random() * CRUMBS.length)],
-        0.55 + Math.random() ** 2 * 1.1,
+      const r = Math.sqrt(Math.random()) * wide;
+      spot.set(
+        x + Math.cos(a) * r,
+        hand.y + 0.085 + Math.random() * 0.02,
+        z + Math.sin(a) * r,
       );
-      this.poured += A.crumb;
-    }
-    this.kit.sound.pouring(0.16, true);
-  }
-
-  /** How much of it is under crumbs. */
-  private count(): number {
-    let [on, all] = [0, 0];
-    for (let x = -0.085; x < 0.09; x += 0.01) {
-      for (let z = -0.085; z < 0.09; z += 0.01) {
-        if (Math.hypot(x, z) < 0.088) {
-          all++;
-          on += (this.crumbs.highAt(x, z) ?? 0) > A.covers ? 1 : 0;
-        }
+      // A hand keeps it in the dish, however near the side of that it is.
+      for (let k = 0; k < 30 && !this.within(spot.x, spot.z); k++) {
+        spot.x *= 0.94;
+        spot.z *= 0.94;
+      }
+      falls.set(
+        (Math.random() - 0.5) * 0.04,
+        -0.1,
+        (Math.random() - 0.5) * 0.04,
+      );
+      if (spice) {
+        this.spice.drop(spot, falls, 0x8a4a1f, 0.8 + Math.random() * 0.6);
+        this.spiced++;
+      } else {
+        this.crumbs.drop(
+          spot,
+          falls,
+          shade.set(0xf5e2b4).lerp(other.set(0xe3bd78), Math.random()),
+          0.55 + Math.random() * 0.8,
+        );
       }
     }
-    return on / all;
+    kit.sound.pouring(spice ? 0.12 : 0.22, true);
   }
 
-  protected get filled() {
+  protected dressing(): Asks {
+    const {tool} = this;
+    if (this.counted++ % 20 === 0) {
+      this.covered = this.dough.over(C.covers);
+    }
+    const some = this.dough.full > 0.04;
     return {
-      any: this.covered > 0.15,
-      all: this.covered > 0.9,
-      over: this.used >= 1,
+      view: "tins",
+      lift: C.lift,
+      hint:
+        tool === "cinnamon"
+          ? "Shake some cinnamon over it"
+          : this.covered > 0.75
+            ? "All covered! Into the oven with it"
+            : "Hold your finger down, and crumble it all over the apples",
+      picks: some ? [{id: "bake", art: "🔥", says: "Into the oven"}] : [],
+      tools: [
+        {id: "crumble", art: "🤲", says: "Crumble"},
+        {id: "cinnamon", art: "🟤", says: "Cinnamon"},
+      ] satisfies Array<Pick>,
+      tool,
     };
   }
 
-  protected get used(): number {
-    return this.poured / A.most;
-  }
-
   protected rising(_rise: number, dt: number): void {
-    const {stage, crumbs, bits, pie, wedges} = this;
-    const done = this.look.done.value;
-    this.time += dt;
-    if (stage === "fill" || stage === "in") {
-      bits.step(dt);
-      crumbs.step(dt);
-      crumbs.show(0);
-      if (++this.counted % 20 === 0) {
-        this.covered = this.count();
-      }
+    const {stage, heap, mix, dough} = this;
+    // Fewer lumps of butter and more crumbs, the more it is rubbed.
+    heap.visible = stage === "stir" || stage === "dress";
+    if (heap.visible) {
+      heap.position.copy(this.surface.position);
+      heap.rotation.y = -mix.turned.value;
+      const s = THREE.MathUtils.smoothstep(mix.mixed.value, 0.1, 0.9);
+      heap.scale.set(1, Math.max(0.001, s), 1);
+      heap.position.y -= 0.006 * (1 - s);
     }
-    if (stage === "bake") {
-      const s = THREE.MathUtils.smoothstep;
-      const brown = (bits.mesh.material as THREE.MeshStandardMaterial).color;
-      brown
-        .copy(pale)
-        .lerp(tint.set(0xd9924a), s(done, 0.3, 1.1))
-        .lerp(tint.set(0x2a1c14), s(done, 1.45, 2.2));
-      wedges.material.color
-        .copy(pale)
-        .lerp(tint.set(0xe0a24c), s(done, 0.1, 0.9))
-        .lerp(tint.set(0x3a2416), s(done, 1.5, 2.3));
-    }
-    this.bubble(done);
-    const tall = this.hop.step(1, dt);
-    pie.scale.set(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall));
-  }
-
-  /** The juice comes up round the edge of it, and goes pop. */
-  private bubble(done: number): void {
-    const {bubbles, time, stage} = this;
-    const much = THREE.MathUtils.smoothstep(done, 0.3, 0.7);
-    bubbles.visible = much > 0;
-    if (!much || (stage !== "bake" && stage !== "out")) {
+    if (stage === "mash" || stage === "tip" || stage === "stir") {
+      this.top.visible = false;
       return;
     }
-    for (let k = 0; k < A.bubbles; k++) {
-      const t = time * (0.7 + 0.5 * Math.sin(k * 5.3) ** 2) + k * 0.37;
-      const age = t % 1;
-      // Somewhere else each time.
-      const a = k * 2.4 + Math.floor(t) * 1.9;
-      const r = 0.0905 - 0.012 * Math.abs(Math.sin(a * 7.1)) ** 4;
-      const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+    this.top.visible = dough.full > 0.002;
+    this.crumbs.step(dt);
+    this.spice.step(dt);
+    dough.show(0);
+    const {value: done} = this.look.done;
+    const s = THREE.MathUtils.smoothstep;
+    const brown = s(done, 0.4, 1.3) * 0.75;
+    const burnt = s(done, 1.5, 2.2);
+    for (const bits of [this.crumbs, this.spice]) {
+      (bits.mesh.material as THREE.MeshStandardMaterial).color
+        .set(0xffffff)
+        .lerp(other.set(0xbd7a38), brown)
+        .lerp(other.set(0x2b1c12), burnt);
+    }
+    (this.chunks.material as THREE.MeshPhysicalMaterial).color
+      .set(0xffffff)
+      .lerp(other.set(0xe2b262), brown);
+    this.boil(done);
+  }
+
+  /** The juice comes up at the sides. */
+  private boil(done: number): void {
+    const {bubbles} = this;
+    const much = THREE.MathUtils.smoothstep(done, 0.3, 0.7);
+    bubbles.visible = much > 0;
+    if (!bubbles.visible) {
+      return;
+    }
+    const {wide, deep} = C.dish;
+    for (let k = 0; k < bubbles.count; k++) {
+      const a = (k / bubbles.count) * Math.PI * 2;
+      const live = this.stage === "bake" || this.stage === "in";
+      const t = live ? (this.clock * 1.3 + k * 0.37) % 1 : 0.5;
+      // As the dish goes, a little in from the side of it.
+      let r = 1.3;
+      while (
+        r > 0.5 &&
+        this.dough.highAt(Math.cos(a) * wide * r, Math.sin(a) * deep * r) ===
+          null
+      ) {
+        r -= 0.02;
+      }
+      r -= 0.035;
+      const [x, z] = [Math.cos(a) * wide * r, Math.sin(a) * deep * r];
       const size =
-        much * 0.0062 * Math.sqrt(age) * (0.6 + 0.4 * Math.sin(k * 3.1) ** 2);
-      p.set(x, (this.high(x, z) ?? A.apple) - 0.001, z);
-      big.set(size, size * 0.75, size);
-      bubbles.setMatrixAt(k, lies.compose(p, q.setFromEuler(e), big));
+        much * (0.5 + 0.8 * Math.sin(Math.PI * t)) * (1 - (k % 3) / 5);
+      lies.compose(
+        spot.set(x, (this.highAt(x, z) ?? 0) - 0.001, z),
+        turn.identity(),
+        big.set(size, size * 0.7, size),
+      );
+      bubbles.setMatrixAt(k, lies);
     }
     bubbles.instanceMatrix.needsUpdate = true;
   }
 
+  // ---- and there is no bag
+
+  protected mouth(x: number, z: number): Mouth {
+    return {x, z, down: 0, in: true};
+  }
+  protected pipe(): void {}
+  protected get filled() {
+    return {any: false, all: false, over: false};
+  }
+  protected get used(): number {
+    return 0;
+  }
+
   protected served(): void {
-    this.tray.remove(this.pot);
-    this.hop.v = 3;
+    this.covered = this.dough.over(C.covers);
   }
 
   protected on(x: number, z: number): number | null {
-    const high = this.high(x, z);
-    return high === null ? null : high + (this.covering > 0 ? A.over : 0.001);
+    const high = this.highAt(x, z);
+    return high === null ? null : high + (this.covering > 0 ? 0.0055 : 0.0025);
   }
 
   protected pourOver(_colour: number, dt: number): void {
     this.covering = Math.min(1, this.covering + dt * BAKERY.cake.ices);
     this.cover.spread.value = this.covering;
+    // They are under it, and only the biggest of them show.
+    this.crumbs.mesh.position.y = -0.0035 * this.covering;
     this.ice.visible = true;
   }
 
@@ -640,6 +738,7 @@ export class Crumble extends Bake {
     }
     this.covering = Math.max(0, this.covering - dt * BAKERY.cake.ices);
     this.cover.spread.value = this.covering;
+    this.crumbs.mesh.position.y = -0.0035 * this.covering;
     if (!this.covering) {
       this.ice.visible = false;
       this.garnish.used.delete("ice");
@@ -649,12 +748,11 @@ export class Crumble extends Bake {
 
   protected tops() {
     return {
-      hint: this.garnish.tool
-        ? this.garnish.hint
-        : "Crumble! Now for the custard",
+      hint: this.garnish.hint,
       tools: tools(
         "ice:custard",
         "icecream",
+        "cream",
         "sugar",
         "strawberries",
         "raspberries",
@@ -664,20 +762,37 @@ export class Crumble extends Bake {
     };
   }
 
-  protected readonly inside = 0xe0a860;
+  protected readonly inside = 0xffe7a6;
 
   meal(): Meal {
+    const {wide} = C.dish;
+    const way = {z: PLATE[2], nx: 1, nz: 0};
     return {
       ...super.meal(),
+      // The dish stays where it is, and is there at the end.
+      parts: [this.all, this.garnish.group],
+      // Short of the sides, or where it is cut would be seen through them.
+      lies: (x, z) => {
+        const [a, b] = [x - PLATE[0], z - PLATE[2]];
+        const high = this.within(a, b) ? this.on(a, b) : null;
+        return high === null ? null : high + 0.011;
+      },
       // Apples underneath, and then crumbs.
-      below: {colour: 0xfff0b4, high: A.apple + 0.005},
+      below: {colour: 0xfff0b4, high: C.apples},
+      spoon: true,
+      cuts: [
+        {x: PLATE[0] - wide / 3, ...way},
+        {x: PLATE[0] + wide / 3, ...way},
+        {x: PLATE[0], z: PLATE[2], nx: 0, nz: 1},
+      ],
     };
   }
 
   protected marks() {
     return [
       {says: "Golden on top", got: near(this.baked, 1, 0.7)},
-      {says: "Crumble all over", got: Math.min(1, this.covered / 0.9)},
+      {says: "Crumble all over", got: Math.min(1, this.covered / 0.8)},
+      {says: "Cinnamon", got: Math.min(1, this.spiced / 90)},
       {says: "Something on top", got: [0, 0.8][this.garnish.used.size] ?? 1},
     ];
   }

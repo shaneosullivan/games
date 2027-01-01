@@ -75,6 +75,154 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- What there is to look at on the way in to the Lemon Leaf. Here, and not in
+         ui/bakery.ts, for when that is by way of another page (core/trip.ts):
+         reading the rest of this one takes a tablet a while, and it would be
+         black until then. -->
+    <template id="k-flip">
+      <style>
+        /* A pan, and a pancake going round over it. Each is something of its own and only
+           ever moved, as that goes on while the kitchen is being made and nothing else
+           can. */
+        .k-cook-flip {
+          position: relative;
+          width: 250px;
+          height: 210px;
+          margin: 0 auto 10px;
+        }
+        .k-cook-flip > * {
+          position: absolute;
+          will-change: transform;
+        }
+        .k-cook-flip svg {
+          display: block;
+          overflow: visible;
+        }
+        .k-cook-pan {
+          left: 8px;
+          top: 150px;
+          transform-origin: 88% 30%;
+          animation: k-cook-pan 1.5s infinite;
+        }
+        .k-cook-toss {
+          left: 31px;
+          top: 142px;
+          animation: k-cook-toss 1.5s infinite;
+        }
+        .k-cook-turn {
+          will-change: transform;
+          transform-origin: 50% 50%;
+          animation: k-cook-turn 1.5s infinite;
+        }
+        .k-cook-shade {
+          left: 28px;
+          top: 198px;
+          width: 120px;
+          height: 12px;
+          border-radius: 50%;
+          background: rgba(90, 60, 20, 0.14);
+        }
+        @keyframes k-cook-pan {
+          0%,
+          100% {
+            transform: rotate(0);
+          }
+          12% {
+            transform: translateY(7px) rotate(-3deg);
+            animation-timing-function: ease-out;
+          }
+          24% {
+            transform: translateY(-12px) rotate(9deg);
+          }
+          42%,
+          78% {
+            transform: rotate(0);
+          }
+          84% {
+            transform: translateY(6px) rotate(-1deg);
+          }
+        }
+        @keyframes k-cook-toss {
+          0%,
+          100% {
+            transform: translateY(0);
+          }
+          12% {
+            transform: translateY(7px);
+            animation-timing-function: cubic-bezier(0.2, 0.7, 0.45, 1);
+          }
+          46% {
+            transform: translateY(-122px);
+            animation-timing-function: cubic-bezier(0.55, 0, 0.8, 0.3);
+          }
+          80% {
+            transform: translateY(0);
+          }
+          84% {
+            transform: translateY(6px);
+          }
+        }
+        @keyframes k-cook-turn {
+          0%,
+          16% {
+            transform: rotate(0) scaleY(1);
+          }
+          78% {
+            transform: rotate(-540deg) scaleY(1);
+          }
+          84% {
+            transform: rotate(-540deg) scale(1.08, 0.72);
+          }
+          92%,
+          100% {
+            transform: rotate(-540deg) scaleY(1);
+          }
+        }
+      </style>
+      <div class="k-cook-flip">
+        <div class="k-cook-shade"></div>
+        <div class="k-cook-toss">
+          <div class="k-cook-turn">
+            <svg width="106" height="24" viewBox="0 0 106 24">
+              <rect
+                x="1"
+                y="2"
+                width="104"
+                height="20"
+                rx="10"
+                fill="#f3d694" />
+              <path
+                d="M11 2h84a10 10 0 0 1 9 6H2a10 10 0 0 1 9-6z"
+                fill="#c9853a" />
+              <path
+                d="M2 16h102a10 10 0 0 1-9 6H11a10 10 0 0 1-9-6z"
+                fill="#dca052" />
+            </svg>
+          </div>
+        </div>
+        <div class="k-cook-pan">
+          <svg width="236" height="56" viewBox="0 0 236 56">
+            <path d="M134 17 L226 3 a7 7 0 0 1 3 13 L138 31z" fill="#8a5330" />
+            <path
+              d="M4 12h144l-13 27a12 12 0 0 1-11 7H28a12 12 0 0 1-11-7z"
+              fill="#3c3f45" />
+            <rect x="0" y="8" width="152" height="8" rx="4" fill="#5b5f67" />
+          </svg>
+        </div>
+      </div>
+    </template>
+    <script>
+      if (/[?&]inside=bakery\b/.test(location.search)) {
+        const waiting = document.createElement("div");
+        waiting.id = "k-waiting";
+        waiting.style.cssText =
+          "position:fixed;inset:0;display:grid;place-content:center;background:#fff6dc";
+        waiting.append(
+          document.querySelector("#k-flip").content.cloneNode(true),
+        );
+        document.body.append(waiting);
+      }
+    </script>
     <script type="module" src="/src/main.ts"></script>
     <script
       defer

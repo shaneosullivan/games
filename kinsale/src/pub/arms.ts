@@ -10,6 +10,7 @@ import type {Wear} from "../person/gloves";
 
 const PINK = new THREE.Color(0xffe4dc);
 const DOWN = new THREE.Vector3(0, -1, 0);
+const UP = new THREE.Vector3(0, 1, 0);
 
 const wrist = new THREE.Vector3();
 const shoulder = new THREE.Vector3();
@@ -21,6 +22,7 @@ const out = new THREE.Vector3();
 export const WRIST = {
   tap: [0.0235, 0.003, 0.1165],
   glass: [0.048, -0.0326, 0.0983],
+  eat: [-0.013, 0.0275, 0.106],
 } as const;
 
 export interface Arm {
@@ -35,7 +37,7 @@ export class Arms {
   protected right: Arm | null = null;
   /** What bends, of the hand that is on a tap. */
   protected readonly knuckles: Array<THREE.Mesh> = [];
-  private readonly paints = new Map<string, THREE.MeshStandardMaterial>();
+  protected readonly paints = new Map<string, THREE.MeshStandardMaterial>();
 
   /** The left one is as if it had a glass, and the right has hold of a tap,
    *  or is as the left. */
@@ -103,6 +105,8 @@ export class Arms {
     from: readonly [number, number, number],
     /** Which way the elbow goes: out to the side, and up. */
     bends: readonly [number, number],
+    /** ...for somebody who is turned round by so much. */
+    faces = 0,
   ): void {
     wrist
       .set(at[0] * side, at[1], at[2])
@@ -121,7 +125,7 @@ export class Arms {
     }
     const along = (a * a - b * b + far * far) / (2 * far);
     const off = Math.sqrt(Math.max(0, a * a - along * along));
-    out.set(side * bends[0], bends[1], 0.1);
+    out.set(side * bends[0], bends[1], 0.1).applyAxisAngle(UP, faces);
     out.addScaledVector(way, -out.dot(way)).normalize();
     elbow.copy(shoulder).addScaledVector(way, along).addScaledVector(out, off);
     upper.position.copy(shoulder);

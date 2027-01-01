@@ -12,8 +12,9 @@ import {
   ICES,
   blueberry,
   candle,
+  cream,
+  iceCream,
   raspberry,
-  scoop,
   slice,
   strawberry,
 } from "./toppings";
@@ -32,7 +33,8 @@ const FRUIT: Record<string, {r: number; make(): THREE.Object3D}> = {
   raspberries: {r: 0.0092, make: raspberry},
   blueberries: {r: 0.0078, make: blueberry},
   banana: {r: 0.0165, make: () => slice(0.0165, 0.005)},
-  icecream: {r: 0.021, make: scoop},
+  icecream: {r: 0.022, make: iceCream},
+  cream: {r: 0.0165, make: cream},
 };
 
 export const TOOLS = {
@@ -44,14 +46,15 @@ export const TOOLS = {
   raspberries: {art: "🔴", says: "Raspberries"},
   blueberries: {art: "🫐", says: "Blueberries"},
   banana: {art: "🍌", says: "Banana"},
-  icecream: {art: "🍨", says: "Ice cream"},
   candles: {art: "🕯️", says: "Candles"},
   peanut: {art: "🥜", says: "Peanut butter"},
   nutella: {art: "🌰", says: "Nutella"},
   off: {art: "🧽", says: "Take off"},
   "ice:lemon": {art: "🍋", says: "Lemon icing"},
-  "ice:custard": {art: "🍮", says: "Custard"},
   "ice:pink": {art: "🩷", says: "Pink icing"},
+  "ice:custard": {art: "🍮", says: "Custard"},
+  icecream: {art: "🍨", says: "Ice cream"},
+  cream: {art: "☁️", says: "Cream"},
   "ice:chocolate": {art: "🍫", says: "Chocolate icing"},
 } as const;
 export type Tool = keyof typeof TOOLS;
@@ -384,6 +387,20 @@ export class Garnish {
 
   up(): void {
     this.letGo();
+  }
+
+  /** It was not meant, and nothing comes of it. */
+  drop(): void {
+    const {held} = this;
+    this.pressed = false;
+    this.held = null;
+    if (held) {
+      this.group.remove(held);
+      const k = this.candles.findIndex(c => c.group === held);
+      if (k >= 0) {
+        this.candles.splice(k, 1);
+      }
+    }
   }
 
   private letGo(): void {

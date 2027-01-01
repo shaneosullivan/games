@@ -16579,6 +16579,22 @@ export const BAKERY = {
   fov: 34,
   /** How quickly the cook looks round to another of them, one over seconds. */
   turns: 3.4,
+  /** Going round what is on the plate, or in its tin: how far for a finger right
+   *  across the screen, radians, the other way and up or down; the lowest and the
+   *  highest that it is looked at from, of a right angle; how near and how far with
+   *  two fingers, as a share; how far for one press of the button; how far from the
+   *  middle of it is not on it any more, metres; and how far back there is room for
+   *  anybody, before the wall. */
+  round: {
+    across: 4.2,
+    up: 2.2,
+    low: 0.14,
+    high: 0.97,
+    near: [0.55, 1.25] as const,
+    press: Math.PI / 4,
+    off: 0.17,
+    wall: -0.42,
+  },
   /** Everything falls a little slower than it does, metres a second a second, or
    *  a pancake is round and down again before anybody has seen it. */
   gravity: 6.4,
@@ -16696,12 +16712,13 @@ export const BAKERY = {
   },
   /** Banana bread: the tin, half as wide and as deep as it is and how tall,
    *  metres; how much comes out of the bag in a second, cubic metres, and how much
-   *  of the tin that is best to fill. `banana` is how much of the bowl they are,
-   *  `rounds` how many pieces, each of them `squash` more flat every time. */
+   *  of the tin that is best to fill. The one big `banana` is so much of the bowl
+   *  once it is squashed; it is bent round so much of a circle, either way of the
+   *  middle, radians, of that `round`, and `r` thick, metres; and each of its `parts`
+   *  is `squash` more flat every time. */
   loaf: {
     wants: {flour: 0.34, sugar: 0.14, butter: 0.12, chips: 0.14},
-    banana: 0.22,
-    rounds: 13,
+    banana: {level: 0.22, bend: 0.92, round: 0.106, r: 0.03, parts: 14},
     squash: 0.42,
     reach: 0.047,
     pumps: 0.26,
@@ -16728,32 +16745,24 @@ export const BAKERY = {
       folds: 0.15,
     },
   },
-  /** Apple crumble: where the apples are on the board, which is so thick, metres,
-   *  and how long a chop of the knife takes, seconds. The crumbs lie over the
-   *  apples, which come up to `apple`: `falls` of them a second from a hand that is
-   *  so wide, and how much one of those comes to, and all of them, cubic metres;
-   *  how many are ever drawn; and how deep it has to be to count as covered. */
+  /** ...and apple crumble. Each of the apples is chopped so many times; `dish` is
+   *  what it is in, half as wide and as deep as it is and how tall, metres, and
+   *  `apples` how far up that the chunks of them come. What drops out of the hand
+   *  is `drops` crumbs a second, each of them as much as `crumb`, cubic metres, of
+   *  which `most` are ever drawn; and it is best with that much of it covered so
+   *  deep. */
   crumble: {
-    wants: {flour: 0.32, oats: 0.14, butter: 0.14, sugar: 0.14, cinnamon: 0.03},
-    apples: [
-      [-0.1, 0.005],
-      [0, -0.012],
-      [0.1, 0.005],
-    ] as const,
-    board: 0.016,
-    chops: 0.3,
-    dish: {wide: 0.1, deep: 0.1, tall: 0.03, round: 1, runs: 0.35},
-    apple: 0.022,
-    hand: 0.026,
-    falls: 190,
-    crumb: 5.2e-7,
-    most: 7.4e-4,
-    bits: 1100,
-    covers: 0.008,
-    /** How far over the crumbs the custard lies, metres. */
-    over: 0.0034,
-    bubbles: 22,
-    takes: 13,
+    wants: {flour: 0.34, oats: 0.14, sugar: 0.16, butter: 0.16},
+    chops: 3,
+    dish: {wide: 0.103, deep: 0.076, tall: 0.062, round: 0.45, brim: 0.036},
+    apples: 0.03,
+    chunks: 90,
+    drops: 120,
+    crumb: 6.4e-7,
+    most: 1500,
+    covers: 0.006,
+    takes: 14,
+    lift: -0.03,
   },
   /** The sponge that takes things off again: how wide it wipes, metres, and how
    *  long it is rubbed with nothing else there before icing comes off, seconds. */
@@ -16780,6 +16789,9 @@ export const BAKERY = {
     runs: 2.4e-4,
     stands: 0.007,
     takes: 14,
+    /** The edge of it that comes up in the oven: how far in that goes and how much
+     *  higher it is there, metres. */
+    crust: {wide: 0.021, tall: 0.0095},
     /** The sauce: half as wide as the ladle is and how thick that leaves it,
      *  metres, and how much is in it each time, cubic metres. */
     ladle: 0.021,
@@ -16802,7 +16814,7 @@ export const BAKERY = {
   },
   /** Eating it. The most cuts there can be, the shortest that is one, metres, and
    *  how far apart that leaves the pieces. Then, in seconds from when they press:
-   *  the hands have come, it is at their mouth, each bite, and the hands are gone
+   *  the hand has come, it is at their mouth, each bite, and the hand is gone
    *  again. `mouth` is how far in front of where they see from it is held, and how
    *  far up from that. */
   eating: {
@@ -16821,12 +16833,25 @@ export const BAKERY = {
     bites: 3,
     ends: 3.2,
     mouth: [0.36, -0.045] as const,
-    hands: {
-      grip: [0.037, 0.0, 0.01] as const,
-      turns: 0.5,
-      tips: 0.1,
-      shoulders: [0.2, -0.32, 0.02] as const,
-      elbows: [0.9, -0.8] as const,
+    /** The one hand. How far round to the left it points, and how far in from the
+     *  edge of it the thumb is; the thinnest and the thickest it can hold and what
+     *  it was made for, as in models/eater.py; how far a piece goes up for the
+     *  fingers to be got under it; where the shoulder is from the eye and which way
+     *  the elbow goes; and from how far off it comes, and how far down. */
+    hand: {
+      turns: 1.05,
+      inside: 0.014,
+      thick: [0.006, 0.024, 0.046] as const,
+      under: 0.02,
+      shoulder: [0.24, -0.34, 0.06] as const,
+      elbow: [1, -0.7] as const,
+      comes: [0.3, -0.05] as const,
+      /** From the thumb to the middle of the spoon, and how much of a piece goes on
+       *  that. */
+      spoon: 0.1,
+      spoonful: 0.44,
+      /** ...and when it is round something that stands up, as a muffin does. */
+      cup: {grip: [0.037, 0, 0.01] as const, turns: 0.5, tips: 0.1},
     },
   },
   /** The most things there can be on one plate, and how high up they are let go

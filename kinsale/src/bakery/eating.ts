@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
+import eaterUrl from "../assets/eater.glb";
 import {BAKERY} from "../config";
 import type {Wear} from "../person/gloves";
 import {Arms, WRIST} from "../pub/arms";
@@ -9,7 +11,7 @@ import {cooks} from "./food";
 import type {KitchenSound} from "./kitchenSound";
 
 // Once it is cooked it is there to be eaten. They cut it up with a knife, however
-// they like, and then their own two hands come and take a piece of it up to their
+// they like, and then one of their own hands comes and takes a piece of it up to their
 // mouth. Nothing that was made is made again for that: each piece is all of it
 // over again, and only what is on its side of every cut is drawn.
 
@@ -47,13 +49,27 @@ interface Piece {
   wide: number;
   tall: number;
   home: THREE.Vector3;
+  key: string;
+  /** Every place that there is any of it. */
+  all: ReadonlyArray<[number, number, number]>;
+  /** How far round they were when they took it, and which way it is bitten, and
+   *  how far it goes along that, from nothing. */
+  faces: number;
+  bites: THREE.Vector3;
+  spans: [number, number];
+  /** Where it is held, on the underside, and how thick it is there. */
+  grip: THREE.Vector3;
+  thick: number;
 }
 
 const spot = new THREE.Vector3();
 const away = new THREE.Vector3();
 const ball = new THREE.Sphere();
 const UP = new THREE.Vector3(0, 1, 0);
-const twist = new THREE.Quaternion();
+const from = new THREE.Vector3();
+/** Which way a bite goes, for somebody at the front: on to the hand, which is on
+ *  the right. */
+const BITES = [0.8, -0.6] as const;
 
 /** With its edge at nothing, and the handle along +x from there. */
 export function knife(): THREE.Group {
@@ -235,6 +251,15 @@ export class Eating {
     if (this.cutting) {
       this.cut();
     }
+  }
+
+  never(): void {
+    this.cutting = false;
+  }
+
+  /** Whether they have a piece of it, and cannot be walking about. */
+  get busy(): boolean {
+    return this.held !== null;
   }
 
   /** Another bite. */
@@ -633,7 +658,22 @@ export class Eating {
     home.multiplyScalar(off > 1e-4 && !meal.cuts ? E.apart / off : 0);
     group.position.copy(home);
     this.group.add(group);
-    const piece = {group, sides, planes, middle, wide, tall, home};
+    const piece: Piece = {
+      group,
+      sides,
+      planes,
+      middle,
+      wide,
+      tall,
+      home,
+      key,
+      all,
+      faces: 0,
+      bites: new THREE.Vector3(),
+      spans: [0, 0],
+      grip: new THREE.Vector3(),
+      thick: 0,
+    };
     this.place(piece);
     return piece;
   }
@@ -660,7 +700,12 @@ export class Eating {
       uv.push(s, 0, s, high - 0.0116);
       way.push(-c.nx * side, 0, -c.nz * side, -c.nx * side, 0, -c.nz * side);
       if (was) {
-        index.push(n - 2, n, n - 1, n, n + 1, n - 1);
+        // Facing the way that it does, or it would be lit from behind.
+        index.push(
+          ...(side > 0
+            ? [n - 2, n, n - 1, n, n + 1, n - 1]
+            : [n - 2, n - 1, n, n, n - 1, n + 1]),
+        );
       }
       was = true;
     }
@@ -699,7 +744,10 @@ export class Eating {
       }
       this.wanted--;
       // The nearest of them first.
-      this.pieces.sort((a, b) => b.middle.z - a.middle.z);
+      const {faces} = this;
+      const far = ({middle: m}: Piece): number =>
+        -(m.x * Math.sin(faces) + m.z * Math.cos(faces));
+      this.pieces.sort((a, b) => far(a) - far(b));
       this.held = this.pieces.shift() ?? null;
       if (this.held) {
         // Or to cut what is left would bring it back.
@@ -774,6 +822,36 @@ export class Eating {
     }
   }
 
+  /** How far round it they have gone: nothing at the front. */
+  private get faces(): number {
+    this.camera.getWorldDirection(away);
+    return Math.atan2(-away.x, -away.z);
+  }
+
+  /** Where the hand has hold of it: at the edge of it that is to that side, and
+   *  how thick it is there. */
+  private gripped(p: Piece): void {
+    const {meal} = this;
+    p.faces = this.faces;
+    p.bites.set(BITES[0], 0, BITES[1]).applyAxisAngle(UP, p.faces);
+    const along = p.all.map(([x, , z]) => x * p.bites.x + z * p.bites.z);
+    p.spans = [Math.min(...along) - EACH, Math.max(...along) + EACH];
+    const turn = E.hand.turns + p.faces;
+    const [x, z] = [Math.sin(turn), Math.cos(turn)];
+    const on = (s: number): number | null => {
+      const [a, b] = [p.middle.x + x * s, p.middle.z + z * s];
+      return this.sideOf(a, b).startsWith(p.key) ? meal.lies(a, b) : null;
+    };
+    let edge = 0;
+    for (let s = 0; s < 0.2; s += 0.003) {
+      edge = on(s) === null ? edge : s;
+    }
+    edge -= E.hand.inside;
+    p.grip.set(p.middle.x + x * edge, 0.011, p.middle.z + z * edge);
+    const highs = [-0.006, 0, 0.006].map(s => on(edge + s) ?? 0);
+    p.thick = Math.max(E.hand.thick[0], Math.max(...highs) - 0.011);
+  }
+
   /** Up off the plate to their mouth, which is just under where they see from,
    *  and then it is bitten until there is none of it left. */
   private lift(p: Piece, dt: number): void {
@@ -781,7 +859,12 @@ export class Eating {
     this.since += dt;
     const t = this.since;
     const s = THREE.MathUtils.smoothstep;
-    const {camera, hands} = this;
+    const {camera, hands, meal} = this;
+    const scoops = meal.spoon === true;
+    const stands = !scoops && meal.cuts !== undefined;
+    if (was === 0) {
+      this.gripped(p);
+    }
     const up = s(t, E.comes, E.lifted);
     camera.getWorldDirection(away);
     spot
@@ -792,19 +875,67 @@ export class Eating {
     const beat = (t - E.lifted) / E.bite;
     const near = beat > 0 && beat < E.bites ? Math.sin(beat * Math.PI) ** 2 : 0;
     spot.addScaledVector(away, -0.03 * near).y -= 0.008 * near;
-    spot.sub(p.middle);
-    p.group.position.lerpVectors(p.home, spot, up);
+    // What is on a spoon is only as much as will go on one.
+    const size = scoops ? 1 - (1 - E.hand.spoonful) * s(up, 0, 0.4) : 1;
+    p.group.scale.setScalar(size);
+    spot.addScaledVector(p.middle, -size);
+    from.copy(p.home).addScaledVector(p.middle, 1 - size);
+    p.group.position.lerpVectors(from, spot, scoops ? s(up, 0.4, 1) : up);
+    if (scoops) {
+      // Clear of the side of the dish, before it goes anywhere else.
+      p.group.position.y = THREE.MathUtils.lerp(from.y, spot.y, s(up, 0, 0.6));
+    }
     p.group.position.y += 0.05 * Math.sin(Math.PI * up);
+    if (!scoops && !stands) {
+      // Up a little as the fingers go in under it.
+      p.group.position.y +=
+        E.hand.under * s(t, E.comes * 0.45, E.comes * 0.9) * (1 - up);
+    }
     this.place(p);
-    const middle = spot.copy(p.middle).add(p.group.position);
-    const held = Math.max(p.wide, 0.026);
+    const middle = spot
+      .copy(p.middle)
+      .multiplyScalar(size)
+      .add(p.group.position);
     const gone = s(t, E.lifted + E.bite * E.bites, E.ends);
-    hands.hold(
-      middle,
-      held * (1 - 0.35 * (this.bites / E.bites)),
-      s(t, 0, E.comes) * (1 - gone),
-      camera,
-    );
+    const here = s(t, 0, E.comes) * (1 - gone);
+    if (stands) {
+      hands.hold(
+        {
+          how: "round",
+          at: middle,
+          size: Math.max(p.wide, 0.026),
+          tips: E.hand.cup.tips,
+          faces: p.faces,
+        },
+        here,
+        camera,
+      );
+    } else if (scoops) {
+      from.copy(middle);
+      // Right down in it, and then it is heaped up out of the bowl of that.
+      from.y += (p.tall - 0.011) * size * (0.1 * (1 - up) - 0.3 * up);
+      hands.hold(
+        {
+          how: "spoon",
+          at: from,
+          size: 0,
+          tips: -1.05 * (1 - up) - 0.06,
+          faces: p.faces,
+        },
+        here,
+        camera,
+      );
+      const plane = p.planes[PLANES - 1];
+      plane.normal.copy(UP);
+      plane.constant = up > 0.15 ? -from.y - 0.008 : 9;
+    } else {
+      from.copy(p.grip).add(p.group.position);
+      hands.hold(
+        {how: "edge", at: from, size: p.thick, tips: 0, faces: p.faces},
+        here,
+        camera,
+      );
+    }
     if (was < E.comes && t >= E.comes) {
       this.sound.pop();
     }
@@ -812,21 +943,23 @@ export class Eating {
     if (now > this.bites) {
       this.bites = now;
       this.sound.munch(now === E.bites);
-      // From the near side of it, a third of it at a time.
-      for (let k = 0; k < 7; k++) {
-        this.crumb(away.copy(middle).add({x: 0, y: -0.01, z: 0.01}), 0.3);
+      for (let k = 0; k < (scoops && now > 1 ? 0 : 7); k++) {
+        this.crumb(away.copy(middle).add({x: -0.01, y: -0.01, z: 0.01}), 0.3);
       }
-      const plane = p.planes[PLANES - 1];
-      const deep = -p.wide + (2 * p.wide * now) / E.bites;
-      camera.getWorldDirection(plane.normal).setY(0).normalize();
-      plane.constant = -plane.normal.dot(middle) - deep;
-      if (now === E.bites) {
+      if (now === E.bites || scoops) {
         this.group.remove(p.group);
       }
-    } else if (this.bites > 0) {
+    }
+    if (this.bites > 0 && !scoops) {
+      // From the side of it that is furthest from the hand, a third at a time.
       const plane = p.planes[PLANES - 1];
-      const deep = -p.wide + (2 * p.wide * this.bites) / E.bites;
-      plane.constant = -plane.normal.dot(middle) - deep;
+      const [low, high] = p.spans;
+      plane.normal.copy(p.bites);
+      plane.constant = -(
+        p.bites.dot(p.group.position) +
+        low +
+        ((high - low) * this.bites) / E.bites
+      );
     }
     if (t > E.ends) {
       this.held = null;
@@ -864,9 +997,73 @@ export class Eating {
   }
 }
 
-/** Their own, and both of them just alike. */
+/** What is held, for the hand that has hold of it. */
+interface Hold {
+  /** Round something that stands up, by its edge, or on a spoon. */
+  how: "round" | "edge" | "spoon";
+  /** The middle of what is stood up, the place on the underside of it that is under
+   *  the thumb, or the middle of the spoon. */
+  at: THREE.Vector3;
+  /** Half as wide as it is, for the first of those, and for the rest how thick. */
+  size: number;
+  /** How far the hand is tipped down in front. */
+  tips: number;
+  /** How far round they are. */
+  faces: number;
+}
+
+/** A big one, with the bottom of its bowl at nothing, and its handle to +z. */
+function spoon(): THREE.Group {
+  const g = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({
+    color: 0xdfe3e5,
+    roughness: 0.2,
+    metalness: 0.9,
+    side: THREE.DoubleSide,
+  });
+  const bowl = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      1,
+      36,
+      14,
+      0,
+      Math.PI * 2,
+      Math.PI / 2,
+      Math.PI / 2,
+    )
+      .translate(0, 1, 0)
+      .scale(0.027, 0.011, 0.036),
+    steel,
+  );
+  // Up out of the bowl, and then along to the hand and past it.
+  const line = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.0105, 0.034),
+    new THREE.Vector3(0, 0.013, 0.05),
+    new THREE.Vector3(0, 0.009, 0.08),
+    new THREE.Vector3(0, 0.004, 0.11),
+    new THREE.Vector3(0, 0.003, 0.15),
+  ]);
+  const handle = new THREE.Mesh(
+    new THREE.TubeGeometry(line, 30, 0.0021, 8).applyMatrix4(
+      new THREE.Matrix4().makeScale(2, 1, 1),
+    ),
+    steel,
+  );
+  for (const one of [bowl, handle]) {
+    one.castShadow = one.receiveShadow = true;
+    g.add(one);
+  }
+  return g;
+}
+
+/** Their own, and only the one of them, as anybody eats with. */
 export class Hands extends Arms {
   private loading: Promise<void> | null = null;
+  /** The two ways it can be: round something, and with hold of it by the edge. */
+  private round: THREE.Object3D | null = null;
+  private readonly edge = new THREE.Group();
+  private grips: THREE.Mesh["morphTargetInfluences"];
+  private readonly spoon = spoon();
 
   constructor() {
     super("glass_hand");
@@ -874,49 +1071,103 @@ export class Hands extends Arms {
   }
 
   prepare(wear: Wear): Promise<void> {
-    this.loading ??= this.load();
+    this.loading ??= this.both();
     return this.loading.then(() => this.show(wear));
+  }
+
+  private async both(): Promise<void> {
+    const [{scene}] = await Promise.all([
+      new GLTFLoader().loadAsync(eaterUrl),
+      this.load(),
+    ]);
+    const {left, right, edge} = this;
+    if (!left || !right) {
+      return;
+    }
+    this.arms.remove(left.hand, left.upper, left.fore);
+    this.round = right.hand.children[0];
+    scene.traverse(one => {
+      if (one instanceof THREE.Mesh) {
+        // The skin is the same as on the others, and is only in there once.
+        const {name} = one.material as THREE.Material;
+        one.material = this.paints.get(name) ?? one.material;
+        one.castShadow = one.receiveShadow = true;
+        one.frustumCulled = false;
+        // Nail and skin go together.
+        if (this.grips) {
+          one.morphTargetInfluences = this.grips;
+        }
+        this.grips = one.morphTargetInfluences;
+      }
+    });
+    this.spoon.position.set(0, 0, -E.hand.spoon);
+    edge.add(scene, this.spoon);
+    right.hand.add(edge);
   }
 
   rest(): void {
     this.arms.visible = false;
   }
 
-  /** Either side of something that is so wide. `here` is how far they have come,
-   *  from nowhere to be seen, which is 0, to having hold of it. */
+  /** `here` is how far it has come, from nowhere to be seen, which is 0, to
+   *  having hold of it. */
   hold(
-    at: THREE.Vector3,
-    wide: number,
+    {how, at, size, tips, faces}: Hold,
     here: number,
     camera: THREE.PerspectiveCamera,
   ): void {
-    const {left, right, arms} = this;
+    const {right, arms, round, edge, grips} = this;
     arms.visible = here > 0.01;
-    if (!left || !right || !arms.visible) {
+    if (!right || !round || !arms.visible) {
       return;
     }
-    const {grip, turns, tips, shoulders, elbows} = E.hands;
-    for (const [arm, side] of [
-      [left, -1],
-      [right, 1],
-    ] as const) {
-      const out = 1 - here;
-      arm.hand.quaternion
-        .setFromAxisAngle(UP, -side * turns)
-        .premultiply(twist.setFromAxisAngle(away.set(1, 0, 0), tips));
-      arm.hand.position.set(
-        at.x + side * (wide - grip[0] + out * 0.12),
-        at.y + grip[1] - out * 0.1,
-        at.z + grip[2] + out * 0.3,
-      );
-      const {x, y, z} = camera.position;
-      this.reach(
-        arm,
-        side,
-        WRIST.glass,
-        [(x + side * shoulders[0]) * side, y + shoulders[1], z + shoulders[2]],
-        elbows,
-      );
+    const {hand} = right;
+    const {cup, turns, shoulder, elbow, comes} = E.hand;
+    const stands = how === "round";
+    round.visible = stands;
+    edge.visible = !stands;
+    this.spoon.visible = how === "spoon";
+    const turn = faces + (stands ? cup.turns : turns);
+    hand.rotation.set(tips, turn, 0, "YXZ");
+    if (stands) {
+      hand.position
+        .set(size - cup.grip[0], cup.grip[1], cup.grip[2])
+        .applyAxisAngle(UP, faces)
+        .add(at);
+    } else {
+      hand.position.set(0, 0, how === "spoon" ? E.hand.spoon : 0);
+      hand.position.applyQuaternion(hand.quaternion).add(at);
+      if (grips) {
+        // It is made for the middle one of the three.
+        const [thin, middle, thick] = E.hand.thick;
+        grips[0] = THREE.MathUtils.clamp(
+          (middle - size) / (middle - thin),
+          0,
+          1,
+        );
+        grips[1] = THREE.MathUtils.clamp(
+          (size - middle) / (thick - middle),
+          0,
+          1,
+        );
+      }
     }
+    // In from the side, along the way that it reaches, and never through it.
+    const out = 1 - here;
+    hand.position.x += Math.sin(turn) * comes[0] * out;
+    hand.position.y += comes[1] * out;
+    hand.position.z += Math.cos(turn) * comes[0] * out;
+    const {x, y, z} = spot
+      .set(...shoulder)
+      .applyAxisAngle(UP, faces)
+      .add(camera.position);
+    this.reach(
+      right,
+      1,
+      stands ? WRIST.glass : WRIST.eat,
+      [x, y, z],
+      elbow,
+      faces,
+    );
   }
 }

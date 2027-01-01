@@ -967,9 +967,9 @@ Everybody has a name, made up for them until they change it.
 The bakery on Main Street has a kitchen: `bakery/visit.ts` is going in and out of
 it, `kitchen.ts` the room, and each thing to cook is one file that is a `Cook`
 (`cook.ts`): `eggs.ts`, `pancakes.ts`, and five that go in the oven and are a
-`Bake` (`bake.ts`): `muffins.ts`, `loaf.ts`, `cake.ts`, `crumble.ts` and
-`pizza.ts`. A `Cook` says what there is to press and read and where to look from,
-and `ui/bakery.ts` puts that up.
+`Bake` (`bake.ts`): `muffins.ts`, `loaf.ts`, `cake.ts`, `pizza.ts` and `crumble.ts`. A `Cook`
+says what there is to press and read and where to look from, and `ui/bakery.ts`
+puts that up.
 
 - **Gravity is less than it should be** (`BAKERY.gravity`), so a pancake is in the
   air for long enough to be watched.
@@ -1008,7 +1008,19 @@ and `ui/bakery.ts` puts that up.
   with what is past the cuts left out, by clipping planes, and a wall put in where
   the knife went. It need not be done well: a tap cuts right through the middle, or
   a slice off something long, a short stroke goes on by itself to the far side, and
-  dashes show where (`meant`). The hands are the ones from the pub (`pub/arms.ts`).
+  dashes show where (`meant`). One hand comes for it, and bites go towards
+  that. It is one from the pub (`pub/arms.ts`) in two more poses, for something by
+  its edge and for a muffin: `models/eater.py` makes those, out of
+  `src/assets/eater.glb`. Crumble is had with a spoon.
+- **A finger that starts off the plate goes round it** (`BAKERY.round`), and so do
+  two anywhere, or the button. Whatever one finger had begun is taken back when a
+  second comes down (`never`). The hand comes from wherever they are looking from.
+- **The banana** is one big one (`banana.ts`), kept as how flat each bit of it is
+  along from one end, and squashed only where the masher comes down.
+- **The crust of a pizza** is how far in from the edge each place is (`round` in
+  `layers.ts`), whatever shape that is, and it only comes up in the oven.
+- **The pan on the way in** is in `index.html` and not in `ui/bakery.ts`, as on a
+  tablet that is another page, which would be black until it had been read.
 - **Lemon juice and chocolate are poured, not dropped** (`sauce.ts`,
   `BAKERY.sauces`): how deep it lies is kept on a grid, laid over the top pancake
   as a skin, and it runs down the side where it gets to the edge.

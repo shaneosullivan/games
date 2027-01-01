@@ -16,8 +16,7 @@ export type What =
   | "berries"
   | "cocoa"
   | "chips"
-  | "oats"
-  | "cinnamon";
+  | "oats";
 
 export const KINDS: Record<What, {says: string; colour: number; rate: number}> =
   {
@@ -29,17 +28,10 @@ export const KINDS: Record<What, {says: string; colour: number; rate: number}> =
     cocoa: {says: "Cocoa", colour: 0x5a3218, rate: 90},
     chips: {says: "Chocolate chips", colour: 0x3f2112, rate: 14},
     oats: {says: "Oats", colour: 0xe6d3a4, rate: 80},
-    cinnamon: {says: "Cinnamon", colour: 0xa5602a, rate: 60},
   };
 
 /** What is fine enough to be poured, and comes down as powder. */
-export const FINE: ReadonlyArray<What> = [
-  "flour",
-  "sugar",
-  "cocoa",
-  "oats",
-  "cinnamon",
-];
+export const FINE: ReadonlyArray<What> = ["flour", "sugar", "cocoa", "oats"];
 
 /** Where they stand, round the back of the bowl. */
 export const SLOTS = [
@@ -98,8 +90,8 @@ export function vessel(what: What): THREE.Group {
     g.add(
       turned(
         [
-          [0, 0],
-          [0.05, 0],
+          [0, 0.0014],
+          [0.05, 0.0014],
           [0.056, 0.008],
         ],
         {color: 0xf3efe6},
@@ -122,7 +114,6 @@ export function vessel(what: What): THREE.Group {
       cocoa: 0xd99aa6,
       chips: 0x8fb4c4,
       oats: 0x6f9fb0,
-      cinnamon: 0xe6dcc6,
     }[what];
     g.add(
       turned(
@@ -202,7 +193,7 @@ export const batter = (
       raw = mix(raw, vec3(0.99, 0.985, 0.97), flour * step(0.5, n));
       raw = mix(raw, vec3(0.92, 0.9, 0.85), milk * smoothstep(0.52, 0.6, m));
       raw = mix(raw, vec3(0.98, 0.8, 0.3), butter * smoothstep(0.6, 0.64, fMany(q * 11.0 + 21.0)));
-      raw = mix(raw, vec3(0.9, 0.78, 0.42), banana * smoothstep(0.36, 0.56, fMany(q * 13.0 + 31.0)));
+      raw = mix(raw, vec3(0.95, 0.78, 0.33), banana * smoothstep(0.12, 0.42, fMany(q * 13.0 + 31.0)));
       raw = mix(raw, vec3(0.3, 0.16, 0.08), cocoa * smoothstep(0.5, 0.56, fMany(q * 8.0 + 41.0)));
       float streak = smoothstep(0.35, 0.65, n);
       c = mix(mix(raw, even, mixed * streak), even, mixed * mixed);
