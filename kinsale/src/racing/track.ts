@@ -64,6 +64,8 @@ export class Track {
     readonly plan: Plan,
     roads: Shapes,
     streets: Streets,
+    /** How much less far out the bales come than they do for a kart, metres. */
+    private readonly shy = 0,
   ) {
     const line = rounded(wayRound(plan, roads));
     const n = line.length;
@@ -155,7 +157,8 @@ export class Track {
         continue;
       }
       // Not so far out on a narrow road that a car could not get by.
-      const tip = Math.min(past, least(k, side === 0 ? 1 : 0) - leaves);
+      const tip =
+        Math.min(past, least(k, side === 0 ? 1 : 0) - leaves) - this.shy;
       bales.push({s: k * step, side, first});
       first = false;
       for (let m = -reach; m <= reach; m++) {
@@ -165,7 +168,8 @@ export class Track {
           Math.max(0, (slope + flat - Math.abs(m) * step) / slope),
         );
         if (out > 0) {
-          room[side][i] += (-tip - room[side][i]) * out;
+          // Only ever in: on the narrow side there may be less room already.
+          room[side][i] += Math.min(0, -tip - room[side][i]) * out;
           baled[i] = 1;
           edge[side][i] = EDGE.open;
         }

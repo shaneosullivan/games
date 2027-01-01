@@ -14381,13 +14381,13 @@ export const RACING = {
     crosses: 4.2,
     sees: 17,
   },
-  /** The line of light through each corner for a kart: racing/guideLine.ts. All
-   *  metres. It is for those that are a `grade` or slower, as RALLY.notes has
-   *  them, and starts and ends so far outside of one. They see it from so far
-   *  off, or so many seconds, whichever is more; and it comes and goes this
-   *  quickly. Light runs along it, in so many waves a metre and so fast. It
-   *  goes by a bale at up to `past`, for `flat` each side of it, and swings over
-   *  and back in `swings`. */
+  /** The line of light through each corner for a kart or a rally car:
+   *  racing/guideLine.ts. All metres. It is for those that are a `grade` or
+   *  slower, as RALLY.notes has them, and starts and ends so far outside of
+   *  one. They see it from so far off, or so many seconds, whichever is more;
+   *  and it comes and goes this quickly. Light runs along it, in so many waves
+   *  a metre and so fast. It goes by a bale at up to `past`, for `flat` each
+   *  side of it, and swings over and back in `swings`. */
   guide: {
     grade: 5,
     before: 20,
@@ -14760,6 +14760,10 @@ export const RALLY = {
   /** Which of RACING.tracks is picked in one of them unless they pick another.
    *  Times are kept for each car apart. */
   usual: "farrangalway",
+  /** The bales come out into the road this much less than RACING.bales has them
+   *  for a kart, metres: the cars are wider, longer and a good deal faster, and
+   *  still have to go round, as it is not quite to the middle. */
+  shy: 1.2,
   /** The co-driver's notes, which are made from the track: racing/paceNotes.ts.
    *  All metres and radians. */
   notes: {

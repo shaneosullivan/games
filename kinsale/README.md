@@ -306,7 +306,7 @@ src/
   person/gloves.ts   the driver's arms, seen from the driver's seat
   racing/track.ts    a track: the way round, the room each side, what is there
   racing/course.ts   cones, tape, bales, tyres, barriers, the line and bunting
-  racing/guideLine.ts blue light through corners and round bales, for the kart
+  racing/guideLine.ts blue light through corners and round bales, not for bicycles
   racing/rival.ts    the three to race against, and how fast each bend is taken
   racing/kartRace.ts a race or a time trial from the grid to the skid at the end
   racing/times.ts    the best times, kept on the device
@@ -1049,6 +1049,8 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
   `bales` in a track says from where to where, and `RACING.bales` how many, how
   far apart and how far out. The room on the track comes in round each, so the
   bales, the fence and the other karts all go by the one thing.
+  In a rally car they come `RALLY.shy` less far out, so a rally has a `Track` of
+  its own, with the bales at the same places.
 - **A co-driver calls the corners** in a time trial, in the voice of whatever
   device it is on until there are recordings: put them in
   `src/assets/co-driver`, where the README says what each is to be called.

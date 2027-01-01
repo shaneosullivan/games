@@ -6,9 +6,9 @@ import {cornersOf} from "./paceNotes";
 import type {Track} from "./track";
 
 // The line of blue light down the middle of the road through a corner, and round
-// the bales on a straight. It comes up ahead of a kart that is getting near,
-// runs along the way that it is to go, goes out behind it, and is gone once they
-// are by.
+// the bales on a straight. It comes up ahead of a kart or a rally car that is
+// getting near, runs along the way that it is to go, goes out behind it, and is
+// gone once they are by.
 
 const {guide: G} = RACING;
 

@@ -107,7 +107,7 @@ export class KartRace {
   lost = false;
   track: Track | null = null;
   private course: Course | null = null;
-  /** The light through the corners, which is only for the kart. */
+  /** The light through the corners, which is not for a bicycle. */
   private guide: GuideLine | null = null;
   private readonly guides = new Map<Track, GuideLine>();
   private fast: ReturnType<typeof pace> = new Float32Array(0);
@@ -158,11 +158,19 @@ export class KartRace {
     this.kart = kart;
     const {tracks} = RACING;
     const plan = tracks.find(({id}) => id === course) ?? tracks[0];
-    let made = this.made.get(plan.id);
+    // The bales are not the same for a car, so neither is the track.
+    const rally = rideOf(kart) === "rally";
+    const key = rally ? `${plan.id}.rally` : plan.id;
+    let made = this.made.get(key);
     if (!made) {
-      const track = new Track(plan, this.roads, this.streets);
+      const track = new Track(
+        plan,
+        this.roads,
+        this.streets,
+        rally ? RALLY.shy : 0,
+      );
       made = {track, course: new Course(track, this.streets)};
-      this.made.set(plan.id, made);
+      this.made.set(key, made);
       this.group.add(made.course.group);
     }
     for (const {course} of this.made.values()) {
@@ -174,7 +182,7 @@ export class KartRace {
       this.guide.group.visible = false;
     }
     this.guide = null;
-    if (rideOf(kart) === "kart") {
+    if (rideOf(kart) !== "bike") {
       this.guide =
         this.guides.get(track) ??
         new GuideLine(track, this.streets, this.floor);
