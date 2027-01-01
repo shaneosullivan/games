@@ -332,12 +332,13 @@ export const LIGHT = {
   cornerDark: 1.15,
 };
 
-/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what a good phone or one of the newest iPad Pros is given; "light" is for cheaper
+/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what a good phone or one of the newest iPad Pros is given; "light" is for iPhones, cheaper
  *  phones, every other iPad, and any that ran out of memory with that; and "least" for when even that was
  *  too much: see core/careful.ts.
  *
- *  "fine" is for an iPhone: "light", with twice the dots and a little more to be
- *  seen far off. Even a 17 Pro closed the page with "tablet", which is a gigabyte
+ *  "fine" is "light" with twice the dots and a little more to be seen far off,
+ *  for whoever asks for it. iPhones began with it until a 17 Pro was found to
+ *  draw it at 23 frames a second, and "light" at 60. Even that one closed the page with "tablet", which is a gigabyte
  *  on the graphics card, and froze soon after it came in from space with 1.8
  *  million dots. **Go up from here a step at a time, on a real one**: what it did
  *  is in the debug card (core/blackBox.ts). They go in order of memory, as it is

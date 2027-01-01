@@ -1204,8 +1204,8 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
   `QUALITY` a device begins with goes by its graphics chip and its memory
   (`src/core/device.ts`), or on an iPad by the shape of its screen: only the
   Pros with an M4 or better begin with more than `light`. An iPhone begins
-  with `fine`, which is `light` drawn sharper: a 17 Pro closed the page, or froze,
-  when it was given more. Any that fails, loading or later, gets the next one down when it tries again, and begins
+  with `light` too: a 17 Pro drew `fine`, which is `light` drawn sharper, at 23
+  frames a second, and closed the page, or froze, when it was given more. Any that fails, loading or later, gets the next one down when it tries again, and begins
   there for two weeks before it is tried with more, twice as long each time that
   is too much (`src/core/careful.ts`). Add
   `?quality=high`, `tablet`, `fine`, `light` or `least` to the address to try one. The simulator does not

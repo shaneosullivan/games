@@ -180,7 +180,7 @@ export class Sound {
       if (document.hidden) {
         void this.context?.suspend();
       } else {
-        void this.context?.resume();
+        this.resume();
       }
     });
   }
@@ -236,10 +236,16 @@ export class Sound {
     return {context, out: this.voiced};
   }
 
+  /** An iPhone will often not start it again just as the page comes back, and
+   *  says so as an error. The next touch asks again: see `wake`. */
+  private resume(): void {
+    this.context?.resume().catch(() => {});
+  }
+
   private wake(): void {
     if (this.context) {
       if (this.context.state !== "running" && !document.hidden) {
-        void this.context.resume();
+        this.resume();
       }
       return;
     }

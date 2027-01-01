@@ -9,7 +9,6 @@ import type {Quality} from "../config";
 /** The ways the town can be drawn, best first. */
 export const LEVELS = ["high", "tablet", "fine", "light", "least"] as const;
 export const LAST = LEVELS.length - 1;
-const FINE = LEVELS.indexOf("fine");
 const TABLET = LEVELS.indexOf("tablet");
 const LIGHT = LEVELS.indexOf("light");
 
@@ -114,7 +113,9 @@ export function firstLevel(d: Device, slowIpad = isSlowIpad()): number {
     return small || memory <= 4 || SPARE.test(d.gpu) ? TABLET : 0;
   }
   if (/iPhone|iPod/.test(navigator.userAgent)) {
-    return FINE;
+    // A 17 Pro was at 23 frames a second with "fine", with all given up that
+    // can be, and at 60 with this.
+    return LIGHT;
   }
   if (d.apple) {
     return slowIpad ? LIGHT : TABLET;
