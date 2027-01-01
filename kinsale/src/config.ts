@@ -376,7 +376,8 @@ export const LIGHT = {
  *  posts, as a share of GROUND.farPerMetre: with a quarter of the dots it can
  *  be a good deal sooner, and still move nothing by as much as one. `crumbs`
  *  is the same for the small parts of buildings: how many metres off each one
- *  is left out for every metre it is long. `leaves` is the share of the leaves
+ *  is left out for every metre it is long. `specks` is how big they must be to
+ *  be there at all, metres. `leaves` is the share of the leaves
  *  on the nearest trees, each the bigger for it; `woods` the share of the
  *  furthest trees; and `slack` how much longer a shadow is made to do. `reflection` is the size of the
  *  picture in the water, and `mirrors` how many times longer it is kept. */
@@ -404,6 +405,7 @@ export const QUALITY = {
     trees: 1,
     detail: 1,
     crumbs: 2200,
+    specks: 0,
     leaves: 1,
     woods: 1,
     slack: 1,
@@ -432,6 +434,7 @@ export const QUALITY = {
     trees: 0.55,
     detail: 0.35,
     crumbs: 1000,
+    specks: 0,
     leaves: 0.7,
     woods: 1,
     slack: 1,
@@ -460,6 +463,7 @@ export const QUALITY = {
     trees: 0.45,
     detail: 0.2,
     crumbs: 600,
+    specks: 0,
     leaves: 0.5,
     woods: 0.7,
     slack: 1,
@@ -488,6 +492,7 @@ export const QUALITY = {
     trees: 0.4,
     detail: 0.13,
     crumbs: 480,
+    specks: 0,
     leaves: 0.45,
     woods: 0.6,
     slack: 1.6,
@@ -516,6 +521,7 @@ export const QUALITY = {
     trees: 0.28,
     detail: 0.08,
     crumbs: 340,
+    specks: 0.2,
     leaves: 0.3,
     woods: 0.4,
     slack: 2.2,

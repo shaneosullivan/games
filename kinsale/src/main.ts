@@ -80,7 +80,13 @@ import {ForceField} from "./world/forceField";
 import {Sound, type From} from "./core/sound";
 import {air, paintCover, quake} from "./render/air";
 import {Peephole} from "./render/peephole";
-import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
+import {
+  buildFor,
+  forgetSpares,
+  leaveOut,
+  sendNumbers,
+  thinOut,
+} from "./render/builder";
 import {townMaterial} from "./render/lit";
 import {keepGravity, keptGravity} from "./core/gravity";
 import {allLeftOut, keepNear, roadsNear, withHousesNear} from "./core/nearby";
@@ -150,6 +156,7 @@ import {Navigator} from "./racing/navigator";
 import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
 import {Balloons} from "./balloon/field";
+import {paintAt} from "./balloon/looks";
 import {Fleet} from "./sailing/fleet";
 import {Garage} from "./kart/garage";
 import type {Kart} from "./kart/kart";
@@ -444,11 +451,15 @@ async function build(
   let steady = false;
   /** Off indoors, and the town is no more: see core/trip.ts. */
   let away = false;
+  /** The card has been taken back, or has stopped, and everything that was on
+   *  it is gone. Even if it is given back there is nothing left to draw. */
+  let lost = false;
   renderer.domElement.addEventListener("webglcontextlost", () => {
     if (away) {
       return;
     }
     happened("graphics card taken back");
+    lost = true;
     if (!steady || !document.hidden) {
       // Taken back while the town was still going up, or while it was being
       // looked at: which is for having asked too much of it.
@@ -503,6 +514,8 @@ async function build(
   buildFor(renderer);
   letterAt(quality.lettering);
   potsWith(quality.pots);
+  leaveOut(quality.specks);
+  paintAt(quality.made);
   const {map, land, hedges, cuts, drops: falls} = await readTown(packed);
   const {roads: roadHeights, field} = land;
   const shore = await standShore(map.ground, land.pieces);
@@ -2656,7 +2669,7 @@ async function build(
   );
   let last = performance.now();
   const frame = (now: number): void => {
-    if (away) {
+    if (away || lost) {
       return;
     }
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
@@ -2667,6 +2680,7 @@ async function build(
     draw(dt);
     gauge.end();
     if (hung.since(now)) {
+      lost = true;
       giveWay();
       return;
     }
