@@ -476,8 +476,10 @@ export class Pancakes implements Cook {
       return;
     }
     const off = Math.hypot(middle.x - position.x, middle.z - position.z);
-    if (this.astray && off < P.r + P.lean + 0.06 && this.clock < 2.5) {
-      // Only the side of the pan, and it is still on its way over that.
+    const clear = Math.min(off, Math.hypot(middle.x, middle.z));
+    if (this.astray && clear < P.r + P.lean + 0.06 && this.clock < 2.5) {
+      // Only the side of the pan, and it is still on its way over that. The pan
+      // may be off somewhere itself, and is coming back to the ring.
       return;
     }
     if (off > P.r + P.lean * 0.6) {
