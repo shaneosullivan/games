@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {GREEN} from "../config";
+import {Pass} from "../render/air";
 import {dress} from "../render/lit";
 
 // Trees a long way off: each is one flat picture of itself, turned to face
@@ -76,6 +77,10 @@ function frameOf(geometry: THREE.BufferGeometry): [number, number] {
   return [middle, reach * MARGIN];
 }
 
+const COPY = /* glsl */ `
+  uniform sampler2D from;
+  void main() { gl_FragColor = texelFetch(from, ivec2(gl_FragCoord.xy), 0); }`;
+
 function takePictures(
   renderer: THREE.WebGLRenderer,
   leaves: THREE.Texture,
@@ -83,15 +88,15 @@ function takePictures(
   frames: ReadonlyArray<[number, number]>,
 ): THREE.Texture {
   const size = GREEN.farPicture;
-  const target = new THREE.WebGLRenderTarget(
-    size * sitters.length,
-    size * TILTS,
-    {
-      samples: 4,
-      generateMipmaps: true,
-      minFilter: THREE.LinearMipmapLinearFilter,
-    },
-  );
+  const [wide, tall] = [size * sitters.length, size * TILTS];
+  // Drawn into one with its edges smoothed, and kept in one without: what it
+  // takes to smooth them is eight times the picture, and lasts as long as it.
+  const smooth = new THREE.WebGLRenderTarget(wide, tall, {samples: 4});
+  const target = new THREE.WebGLRenderTarget(wide, tall, {
+    depthBuffer: false,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+  });
   const scene = new THREE.Scene();
   // Behind them all, nothing: but nothing of a middling colour and facing the
   // front, since it is mixed in at the edges when the picture is shrunk.
@@ -164,9 +169,13 @@ function takePictures(
     1,
   );
   const before = renderer.getRenderTarget();
-  renderer.setRenderTarget(target);
+  renderer.setRenderTarget(smooth);
   renderer.render(scene, camera);
+  const copy = new Pass(COPY, {from: {value: smooth.texture}});
+  copy.draw(renderer, target);
   renderer.setRenderTarget(before);
+  copy.material.dispose();
+  smooth.dispose();
   material.dispose();
   nothing.geometry.dispose();
   nothing.material.dispose();

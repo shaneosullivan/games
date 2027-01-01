@@ -294,15 +294,14 @@ export async function buildTerrain(
 
   // The country beyond: no hedges are mapped out there, so the shader makes
   // some up — a patchwork of fields, each its own green.
-  const far = new THREE.Mesh(
-    sheet(map.far),
-    dress(
-      new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.95}),
-      {
-        whole: true,
-        uniforms: stacked,
-        fragmentPars: `${SURFACE_GLSL}\n${NOISE_GLSL}`,
-        colour: /* glsl */ `
+  const country = sheet(map.far);
+  const plain = dress(
+    new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.95}),
+    {
+      whole: true,
+      uniforms: stacked,
+      fragmentPars: `${SURFACE_GLSL}\n${NOISE_GLSL}`,
+      colour: /* glsl */ `
           vec3 blots = texture(surfaceColour, vec3(vWorld.xz * 0.0041, ${LAYER.noise}.0)).rgb;
           if (vWorld.y > 0.6) {
             vec4 f = cells((vWorld.xz + (blots.rb - 0.5) * 60.0) / 9600.0, ivec2(64, 80), 0.85, 401);
@@ -313,12 +312,16 @@ export async function buildTerrain(
             float wood = step(0.93, r.z);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.065, 0.022) * (0.7 + blots.b), max(hedge * 0.9, wood));
           }`,
-      },
-    ),
+    },
   );
-  sendToCard([far.geometry]);
-  far.receiveShadow = true;
-  group.add(far);
+  // They share their lists, so one takes the others' with it.
+  sendToCard(country.slice(0, 1));
+  for (const geometry of country) {
+    const far = new THREE.Mesh(geometry, plain);
+    far.receiveShadow = true;
+    far.matrixAutoUpdate = false;
+    group.add(far);
+  }
   return {group, colour, made, hard, update};
 }
 
@@ -400,6 +403,9 @@ async function squares(
 ): Promise<Array<Array<Look>>> {
   const side = 64;
   const out: Array<Array<Look>> = [];
+  // Which corners go together is the same for every square of a size, and was
+  // two fifths of all that the ground takes: so they share the one list.
+  const known = new Map<string, THREE.BufferAttribute>();
   const across = g.width - 1;
   const down = g.height - 1;
   const n = new THREE.Vector3();
@@ -439,25 +445,35 @@ async function squares(
         }
         lists.push(coarser(g, i0, j0, i1, j1, step));
       }
-      // All the ways of drawing it end to end, each using its own part.
-      const all = new Uint16Array(
-        lists.reduce((sum, {list}) => sum + list.length, 0),
-      );
+      const size = `${i1 - i0} ${j1 - j0}`;
+      let index = known.get(size);
+      if (!index) {
+        // All the ways of drawing it end to end, each using its own part.
+        const all = new Uint16Array(
+          lists.reduce((sum, {list}) => sum + list.length, 0),
+        );
+        let at = 0;
+        for (const {list} of lists) {
+          all.set(list, at);
+          at += list.length;
+        }
+        index = onCard(all, 1);
+        known.set(size, index);
+      }
+      const faces = index;
       const shared = {
         position: onCard(positions, 3),
         normal: onCard(normals, 4, true),
         uv: onCard(uvs, 2, true),
       };
-      const index = onCard(all, 1);
       let start = 0;
       out.push(
         lists.map(({list, off}): Look => {
-          all.set(list, start);
           const geometry = new THREE.BufferGeometry();
           for (const [name, attribute] of Object.entries(shared)) {
             geometry.setAttribute(name, attribute);
           }
-          geometry.setIndex(index);
+          geometry.setIndex(faces);
           geometry.setDrawRange(start, list.length);
           geometry.boundingBox = box;
           geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
@@ -543,8 +559,13 @@ function rowsOf(
   return list;
 }
 
-/** The country beyond, which is one coarse grid, coloured by its corners. */
-function sheet(g: Grid): THREE.BufferGeometry {
+/** Squares of the country beyond, each way, that are drawn by themselves. */
+const COUNTRY = 6;
+
+/** The country beyond, which is one coarse grid, coloured by its corners. In
+ *  squares, as most of it is behind the camera, and it is more triangles than
+ *  a street of houses. */
+function sheet(g: Grid): Array<THREE.BufferGeometry> {
   const n = g.width * g.height;
   const positions = new Float32Array(n * 3);
   const normals = new Float32Array(n * 3);
@@ -570,13 +591,50 @@ function sheet(g: Grid): THREE.BufferGeometry {
       color.toArray(colors, k * 3);
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", onCard(positions, 3));
-  geometry.setAttribute("normal", onCard(normals, 3));
-  geometry.setAttribute("color", onCard(colors, 3));
-  geometry.setIndex(onCard(rowsOf(0, 0, g.width - 1, g.height - 1), 1));
-  geometry.computeBoundingSphere();
-  return geometry;
+  const across = g.width - 1;
+  const down = g.height - 1;
+  const all = new Uint32Array(across * down * 6);
+  const parts: Array<{start: number; count: number; box: THREE.Box3}> = [];
+  const corner = new THREE.Vector3();
+  const side = Math.ceil(Math.max(across, down) / COUNTRY);
+  let used = 0;
+  for (let j0 = 0; j0 < down; j0 += side) {
+    for (let i0 = 0; i0 < across; i0 += side) {
+      const i1 = Math.min(across, i0 + side);
+      const j1 = Math.min(down, j0 + side);
+      const start = used;
+      const box = new THREE.Box3();
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const a = j * g.width + i;
+          box.expandByPoint(corner.fromArray(positions, a * 3));
+          if (i < i1 && j < j1) {
+            const b = a + g.width;
+            all.set([a, b, a + 1, b, b + 1, a + 1], used);
+            used += 6;
+          }
+        }
+      }
+      parts.push({start, count: used - start, box});
+    }
+  }
+  const shared = {
+    position: onCard(positions, 3),
+    normal: onCard(normals, 3),
+    color: onCard(colors, 3),
+  };
+  const index = onCard(all, 1);
+  return parts.map(({start, count, box}) => {
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(shared)) {
+      geometry.setAttribute(name, attribute);
+    }
+    geometry.setIndex(index);
+    geometry.setDrawRange(start, count);
+    geometry.boundingBox = box;
+    geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    return geometry;
+  });
 }
 
 /**

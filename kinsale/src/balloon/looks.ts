@@ -11,6 +11,16 @@ type Paint = CanvasRenderingContext2D;
 const WIDE = 1536;
 const TALL = 1024;
 
+/** The widest that one is kept, dots. They are drawn by the numbers above, and
+ *  come out smaller. */
+let widest = WIDE;
+
+/** From here on they are no wider than this: four of them at their full size
+ *  are 32 MB, which is a lot of a tablet for something in one field. */
+export function paintAt(most: number): void {
+  widest = Math.min(WIDE, most);
+}
+
 const ellipse = (
   g: Paint,
   x: number,
@@ -225,9 +235,11 @@ const PAINT: Readonly<Record<BalloonLook, (g: Paint) => void>> = {
 
 export function paintBalloon(look: BalloonLook): THREE.Texture {
   const canvas = document.createElement("canvas");
-  canvas.width = WIDE;
-  canvas.height = TALL;
+  const share = widest / WIDE;
+  canvas.width = widest;
+  canvas.height = Math.round(TALL * share);
   const g = canvas.getContext("2d")!;
+  g.scale(share, share);
   PAINT[look](g);
   // The seams between the strips of cloth it is sewn from, and round it.
   g.fillStyle = "rgba(30,10,30,0.16)";

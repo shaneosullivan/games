@@ -255,6 +255,67 @@ function shapesOf(squares: ReadonlyArray<Square>): Array<THREE.BufferGeometry> {
   });
 }
 
+/** Nothing that throws a shadow has a triangle in it with all its sides shorter
+ *  than this, metres. */
+let speck = 0;
+
+/** From here on, leaves out what is smaller than this altogether, however near
+ *  it is. One in seven of the triangles in the town is under 20 cm. */
+export function leaveOut(metres: number): void {
+  speck = metres;
+}
+
+/** Takes the specks out of a square, and the corners that only they had. */
+function sift(s: Square): void {
+  const index = s.index.data;
+  const pos = s.pos.data;
+  const least = speck * speck;
+  const side = (a: number, b: number): number => {
+    const x = pos[a * 3] - pos[b * 3];
+    const y = pos[a * 3 + 1] - pos[b * 3 + 1];
+    const z = pos[a * 3 + 2] - pos[b * 3 + 2];
+    return x * x + y * y + z * z;
+  };
+  const wanted = new Uint8Array(s.corners);
+  let n = 0;
+  for (let t = 0; t < s.index.used; t += 3) {
+    const [a, b, c] = [index[t], index[t + 1], index[t + 2]];
+    if (Math.max(side(a, b), side(b, c), side(c, a)) >= least) {
+      index[n++] = a;
+      index[n++] = b;
+      index[n++] = c;
+      wanted[a] = wanted[b] = wanted[c] = 1;
+    }
+  }
+  s.index.used = n;
+  // Each only ever moves down the list, so it can be done where it is.
+  const moved = new Uint32Array(wanted.length);
+  let kept = 0;
+  for (let v = 0; v < wanted.length; v++) {
+    if (!wanted[v]) {
+      continue;
+    }
+    if (kept !== v) {
+      for (const [{data}, size] of [
+        [s.pos, 3],
+        [s.uv, 2],
+        [s.nor, 4],
+        [s.col, 4],
+        [s.aux, 4],
+      ] as const) {
+        data.copyWithin(kept * size, v * size, (v + 1) * size);
+      }
+    }
+    moved[v] = kept++;
+  }
+  for (let k = 0; k < n; k++) {
+    index[k] = moved[index[k]];
+  }
+  s.pos.used = kept * 3;
+  s.uv.used = kept * 2;
+  s.nor.used = s.col.used = s.aux.used = kept * 4;
+}
+
 /** Longest sides, metres, that count as small: nothing of a triangle all of
  *  whose sides are shorter is to be seen from far enough off. */
 const SMALL = [3.2, 1.6, 0.6] as const;
@@ -430,6 +491,14 @@ export class MeshBuilder {
       }
       if (this.roofs) {
         solids.roofed(square.pos.all, square.nor.all, square.index.all);
+      }
+      // Not before: what is solid is the same on every device. And not what
+      // throws no shadow, which is the streets, or there would be holes.
+      if (speck > 0 && this.castShadow) {
+        sift(square);
+        if (square.index.used === 0) {
+          continue;
+        }
       }
       corners += square.corners;
       if (corners > MOST_CORNERS) {
