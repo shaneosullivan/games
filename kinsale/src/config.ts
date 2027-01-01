@@ -332,10 +332,21 @@ export const LIGHT = {
   cornerDark: 1.15,
 };
 
-/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what a
- *  good phone or one of the newest iPad Pros is given; "light" is for cheaper
+/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what a good phone or one of the newest iPad Pros is given; "light" is for cheaper
  *  phones, every other iPad, and any that ran out of memory with that; and "least" for when even that was
  *  too much: see core/careful.ts.
+ *
+ *  "fine" is for an iPhone: "light", with twice the dots and a little more to be
+ *  seen far off. Even a 17 Pro closed the page with "tablet", which is a gigabyte
+ *  on the graphics card, and froze soon after it came in from space with 1.8
+ *  million dots. **Go up from here a step at a time, on a real one**: what it did
+ *  is in the debug card (core/blackBox.ts). They go in order of memory, as it is
+ *  to have less of that that one is gone down to the next.
+ *
+ *  `pixelRatio` is how many dots are drawn to each point of the screen, and
+ *  `dots` is how many millions there may be in all, where that comes to more: a
+ *  phone has a third of the points that an iPad has, and at so many to each it
+ *  was given a third of the picture, on the sharper screen of the two.
  *
  *  `ground` is the width of the painted ground, pixels. 8192 over 5.3 km is
  *  0.65 m a pixel: enough for a field or a car park, and roads are real
@@ -376,6 +387,7 @@ export const QUALITY = {
     made: 4096,
     trimmed: 0,
     pixelRatio: 2,
+    dots: 0,
     samples: 4,
     shadow: 3072,
     clouds: 0.5,
@@ -404,6 +416,7 @@ export const QUALITY = {
     made: 2048,
     trimmed: 0.02,
     pixelRatio: 1.25,
+    dots: 1.25,
     samples: 2,
     shadow: 1536,
     clouds: 0.34,
@@ -425,12 +438,41 @@ export const QUALITY = {
     reflection: 768,
     mirrors: 1,
   },
+  fine: {
+    surface: 256,
+    ground: 2048,
+    made: 1024,
+    trimmed: 2,
+    pixelRatio: 1,
+    dots: 0.9,
+    samples: 2,
+    shadow: 1024,
+    clouds: 0.25,
+    corners: 8,
+    lettering: 0.35,
+    hedge: 4,
+    road: 3,
+    pots: 4,
+    flat: 0.5,
+    edge: 2,
+    grass: 12000,
+    fur: 0.55,
+    trees: 0.45,
+    detail: 0.2,
+    crumbs: 600,
+    leaves: 0.5,
+    woods: 0.7,
+    slack: 1,
+    reflection: 512,
+    mirrors: 1.5,
+  },
   light: {
     surface: 256,
     ground: 2048,
     made: 1024,
     trimmed: 2,
     pixelRatio: 1,
+    dots: 0.5,
     samples: 2,
     shadow: 1024,
     clouds: 0.34,
@@ -458,6 +500,7 @@ export const QUALITY = {
     made: 512,
     trimmed: 2,
     pixelRatio: 1,
+    dots: 0,
     samples: 0,
     shadow: 512,
     clouds: 0.25,
@@ -516,10 +559,24 @@ export const UNSEEN = {
   slivers: 320,
 };
 
+/** What is kept of how a visit went: core/blackBox.ts. */
+export const BOX = {
+  every: 1000,
+  events: 16,
+  /** The graphics card has hung if what it was given has not been drawn in
+   *  this long, milliseconds. */
+  hung: 12000,
+};
+
 /** What is remembered about a device: see core/careful.ts. */
 export const CAREFUL = {
   /** Days that it is remembered for that it was slow. */
   slowFor: 14,
+  /** Days before one that ran out of memory is tried with a little more again,
+   *  doubling each time that is too much; and the most it comes to. What the
+   *  town takes changes, and a phone may only have been full that day. */
+  heldFor: 14,
+  mostHeld: 224,
   /** Seconds of building after which somebody who leaves has given up on it,
    *  and it counts as too much. */
   givenUp: 60,
@@ -580,6 +637,9 @@ export const SHARPNESS = {
   rest: 20,
   mostRest: 320,
   away: 1,
+  /** The slowest of the frames that are left out of it, as a share of them: one
+   *  that stuck while something was fetched is not for want of fewer dots. */
+  stuck: 0.1,
 };
 
 export const GROUND = {

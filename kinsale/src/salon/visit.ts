@@ -18,7 +18,7 @@ const PAGE = "./grooming/index.html";
 
 const CSS = `
 .k-salon-ask { position: absolute; left: 0; right: 0; margin: auto;
-  width: fit-content; top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  width: fit-content; top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
   min-height: 60px; padding: 0 30px; border: 0; border-radius: 999px;
   color: #fff; background: #8a3f9c; touch-action: none;
   font: 700 22px/1.25 system-ui, -apple-system, sans-serif;

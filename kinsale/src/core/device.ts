@@ -4,9 +4,14 @@
 // before counts for more (core/careful.ts), and what is slow once it is
 // running is given up as it goes (render/ease.ts).
 
-/** The four ways the town can be drawn, best first. */
-export const LEVELS = ["high", "tablet", "light", "least"] as const;
+import type {Quality} from "../config";
+
+/** The ways the town can be drawn, best first. */
+export const LEVELS = ["high", "tablet", "fine", "light", "least"] as const;
 export const LAST = LEVELS.length - 1;
+const FINE = LEVELS.indexOf("fine");
+const TABLET = LEVELS.indexOf("tablet");
+const LIGHT = LEVELS.indexOf("light");
 
 export interface Device {
   /** A phone or a tablet, and not a computer. */
@@ -82,34 +87,46 @@ const QUICK_IPADS = ["834x1210", "1032x1376"];
  *  before it, and so is counted here too. */
 function isSlowIpad(): boolean {
   const {width, height} = screen;
-  const shape = `${Math.min(width, height)}x${Math.max(width, height)}`;
-  return (
-    !/iPhone|iPod/.test(navigator.userAgent) && !QUICK_IPADS.includes(shape)
+  return !QUICK_IPADS.includes(
+    `${Math.min(width, height)}x${Math.max(width, height)}`,
   );
+}
+
+/** How many dots to draw to each point of a page this big. */
+export function dotsToPoint(
+  quality: Quality,
+  wide: number,
+  tall: number,
+): number {
+  const room = Math.sqrt((quality.dots * 1e6) / Math.max(1, wide * tall));
+  return Math.min(window.devicePixelRatio, Math.max(quality.pixelRatio, room));
 }
 
 /** Which of LEVELS to begin with. */
 export function firstLevel(d: Device, slowIpad = isSlowIpad()): number {
   if (PRETEND.test(d.gpu)) {
-    return 3;
+    return LAST;
   }
   // 8192 is the picture of the ground that a computer is given.
   const small = d.widest < 8192;
   const memory = d.memory || Infinity;
   if (!d.touch) {
-    return small || memory <= 4 || SPARE.test(d.gpu) ? 1 : 0;
+    return small || memory <= 4 || SPARE.test(d.gpu) ? TABLET : 0;
+  }
+  if (/iPhone|iPod/.test(navigator.userAgent)) {
+    return FINE;
   }
   if (d.apple) {
-    return slowIpad ? 2 : 1;
+    return slowIpad ? LIGHT : TABLET;
   }
   if (memory <= 2) {
-    return 3;
+    return LAST;
   }
   if (SLOW.test(d.gpu)) {
-    return memory <= 3 ? 3 : 2;
+    return memory <= 3 ? LAST : LIGHT;
   }
   // A phone with 6 GB often says 4, so a good chip is worth more than that.
-  return !small && (QUICK.test(d.gpu) || memory > 4) ? 1 : 2;
+  return !small && (QUICK.test(d.gpu) || memory > 4) ? TABLET : LIGHT;
 }
 
 /** For trying the others out: `?quality=light`, or any of LEVELS. */

@@ -8,7 +8,7 @@ import {BODIES, Kit, OUTFITS, Outfit} from "../person/look";
 
 const CSS = `
 .k-outfits { position: absolute; left: 0; right: 0; pointer-events: none;
-  top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
   display: flex; justify-content: center; gap: 12px;
   font: 700 15px/1.1 system-ui, -apple-system, sans-serif; }
 .k-outfits button { pointer-events: auto; font: inherit; color: #fff;
@@ -36,7 +36,7 @@ const CSS = `
 /* Under the buttons in the corners, and the one for getting off. */
 @media (max-width: 560px) {
   .k-outfits { gap: 10px;
-    top: calc(max(12px, env(safe-area-inset-top)) + 126px); }
+    top: calc(calc(env(safe-area-inset-top) + 12px) + 126px); }
 }
 @media (max-height: 480px) {
   .k-outfits button { width: 98px; height: 116px; font-size: 13px; }

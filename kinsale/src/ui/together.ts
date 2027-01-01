@@ -22,7 +22,7 @@ const PEOPLE = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="tru
 
 const CSS = `
 .k-hud .k-together { position: absolute; display: grid; place-items: center;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   right: calc(max(12px, env(safe-area-inset-right)) + 192px);
   width: 52px; height: 52px; padding: 0; }
 .k-hud .k-together.on { background: #1f9d55; border-color: #c9f2d9; }
@@ -46,7 +46,7 @@ const CSS = `
    and the button for getting off moves over for it. */
 @media (max-width: 370px) {
   .k-hud.k-among .k-together { right: max(12px, env(safe-area-inset-right));
-    top: calc(max(12px, env(safe-area-inset-top)) + 62px); }
+    top: calc(calc(env(safe-area-inset-top) + 12px) + 62px); }
   .k-among ~ .k-ride.up { padding-right: 62px; }
   .k-choosing.k-among .k-together { visibility: hidden; }
 }

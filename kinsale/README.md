@@ -154,6 +154,24 @@ We acknowledge the use of imagery provided by services from NASA's Global Imager
 Browse Services (GIBS), part of NASA's Earth Science Data and Information System
 (ESDIS).
 
+## On the home screen
+
+On an iPhone the game goes under the clock (`black-translucent` in `index.html`).
+Put below it, as the gallery's games are, it stayed 62 points down when the phone
+was turned on its side: a black strip along the top, and the sticks off the
+bottom. The page is told nothing of that, so it cannot be put right from inside.
+Under the clock, iOS can say that the page is shorter than the screen, so `html`
+is made taller by as much. It has to be that and not `#app`, or the bottom of the
+game is cut off.
+
+iOS 26 also blurs what is under the clock, and a little below it. Nothing fixed
+there puts a stop to that: a strip was tried faint, black, hidden and masked. So
+whatever is along the top stands 12px below the clock, out of the way of it, and the
+page is kept the colour of the sky (`render/page.ts`), which iOS tints it with.
+An iPad is left below its clock. iOS only looks at this
+when the game is added, so **a copy from before has to be removed and added
+again**.
+
 ## Where the land meets the water
 
 `src/world/shore.ts`. Where a road or a house stands by the tide line there is
@@ -256,6 +274,11 @@ src/
   ui/plaque.ts       what a plaque says once it is tapped
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
   ui/debug.ts        a card of how well it is running, to copy and send
+  ui/edges.ts        lines round the page and the game, to take a picture of
+  core/blackBox.ts   how the last visit went, for when it stopped
+  render/page.ts     the page behind the game, the same colour as the sky
+  render/hung.ts     notices that the graphics card has stopped
+  core/screenLog.ts  how big the page has said it is, each time that changed
   ui/readout.ts      frames a second, where you are, which way you face and where
                      a double tap is taking you, for whoever is making it:
                      five quick taps on the word "Settings" bring out the switches
@@ -1101,12 +1124,15 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
 - **Memory.** iOS closes a page that uses too much, without a word. So shapes
   go to the graphics card as they are made and are not kept in the page
   (`src/render/builder.ts`), and code run for every square of the map makes no
-  new objects. Which of the four towns in
+  new objects. Which of the five towns in
   `QUALITY` a device begins with goes by its graphics chip and its memory
   (`src/core/device.ts`), or on an iPad by the shape of its screen: only the
-  Pros with an M4 or better begin with more than `light`. Any that fails part way gets the next one down when it
-  tries again, and begins there from then on (`src/core/careful.ts`). Add
-  `?quality=high`, `tablet`, `light` or `least` to the address to try one. The simulator does not
+  Pros with an M4 or better begin with more than `light`. An iPhone begins
+  with `fine`, which is `light` drawn sharper: a 17 Pro closed the page, or froze,
+  when it was given more. Any that fails, loading or later, gets the next one down when it tries again, and begins
+  there for two weeks before it is tried with more, twice as long each time that
+  is too much (`src/core/careful.ts`). Add
+  `?quality=high`, `tablet`, `fine`, `light` or `least` to the address to try one. The simulator does not
   enforce the limit: measure there, but try it on a real one. What would do
   away with it is keeping only the part of town near the camera.
 
@@ -1149,6 +1175,15 @@ to find out about a device that is not here. Safari tells a page nothing about
 memory or how long the graphics card took, so the memory is added up from what it
 is handed, and a late frame that took little script was the graphics card's.
 
+It also has how big the page, the game and the screen say they are, and each
+change to that since it was opened, for a strip along an edge that should not be
+there. "Show the edges of the screen" draws round them, for a screenshot:
+
+- **Pink** is page that the game does not reach, which is for the page to mend.
+- **Black outside the red line** is not the page's. The phone has put the page
+  somewhere else, and only what it is told when the game is added can help.
+- **No red line on one side** is page that is off the screen there.
+
 ## Keeping it quick
 
 The whole town is on show at once from up in the air, so what matters is not
@@ -1179,6 +1214,9 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   the real trees only those in front of the camera are drawn (`fillNear()` in
   `world/trees.ts`). A rally is all lanes with trees down both sides.
 - Trees are only made when somebody comes near them, and thrown away after.
+- How sharp it is goes by how many dots there are in all (`dots`), and not only by
+  how many to a point: at 1.25 to each, a phone had a third of an iPad's picture,
+  on the sharper screen.
 - When frames still come slowly the picture is drawn at a smaller size, and put
   back once they do not (`SHARPNESS`, `render/sharpness.ts`). If the smallest is
   slow too, reflections, grass and the shade in corners go, a step at a time

@@ -2,7 +2,13 @@ import * as THREE from "three";
 import {QUALITY} from "./config";
 import {levelToTry} from "./core/careful";
 import {keepMoment, keptMoment} from "./core/clock";
-import {LEVELS, askedFor, firstLevel, lookAtDevice} from "./core/device";
+import {
+  LEVELS,
+  askedFor,
+  dotsToPoint,
+  firstLevel,
+  lookAtDevice,
+} from "./core/device";
 import {keepFitted} from "./core/fitted";
 import {keepGravity, keptGravity} from "./core/gravity";
 import {placeIn} from "./core/placeLink";
@@ -66,7 +72,7 @@ function intoPub(app: HTMLElement): void {
   const sharpness: Sharpness = new Sharpness(fit, () => false);
   keepFitted(app, () => {
     renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, quality.pixelRatio),
+      dotsToPoint(quality, app.clientWidth, app.clientHeight),
     );
     renderer.setSize(app.clientWidth, app.clientHeight);
     fit(sharpness.share);

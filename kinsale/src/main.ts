@@ -58,17 +58,23 @@ import {
 import {noBubble} from "./core/noBubble";
 import {Address} from "./core/address";
 import {breathe} from "./core/breathe";
-import {levelToTry, tooMuch, tooSlow, trying} from "./core/careful";
+import {levelToTry, remembered, tooMuch, tooSlow, trying} from "./core/careful";
 import {
   type Device,
   LEVELS,
   askedFor,
+  dotsToPoint,
   firstLevel,
   lookAtDevice,
 } from "./core/device";
 import {keepDetail, pickedDetail} from "./core/detail";
 import {Gauge} from "./core/gauge";
+import {Hung} from "./render/hung";
 import {buildDebug} from "./ui/debug";
+import {boxReport, happened, keepBox, openBox} from "./core/blackBox";
+import {paintPage} from "./render/page";
+import {buildEdges} from "./ui/edges";
+import {ScreenLog} from "./core/screenLog";
 import {FlyCamera} from "./core/flyCamera";
 import {ForceField} from "./world/forceField";
 import {Sound, type From} from "./core/sound";
@@ -290,6 +296,9 @@ async function start(): Promise<void> {
     return;
   }
 
+  openBox();
+  // From the very start, as which way up it was opened may be what matters.
+  const screenLog = new ScreenLog(app);
   // What the device can be asked for.
   const device = lookAtDevice();
   if (!device) {
@@ -334,6 +343,7 @@ async function start(): Promise<void> {
    *  less, or say so. */
   let given = false;
   const giveWay = (): void => {
+    happened("gives way");
     given = true;
     if (picked !== null) {
       keepDetail(null);
@@ -348,6 +358,7 @@ async function start(): Promise<void> {
     // Whether there is no room for the town and for a room as well.
     const tight = (device.touch || level > 0) && !near;
     await build(
+      screenLog,
       app,
       arrival,
       packed,
@@ -408,6 +419,7 @@ function blindsOf(g: Grid): Blinds {
 }
 
 async function build(
+  screenLog: ScreenLog,
   app: HTMLElement,
   arrival: Arrival,
   packed: ArrayBuffer,
@@ -434,8 +446,10 @@ async function build(
     if (away) {
       return;
     }
-    if (!steady) {
-      // Taken back while the town was still going up.
+    happened("graphics card taken back");
+    if (!steady || !document.hidden) {
+      // Taken back while the town was still going up, or while it was being
+      // looked at: which is for having asked too much of it.
       giveWay();
       return;
     }
@@ -1139,6 +1153,7 @@ async function build(
       elevation: from.elevation + (to.elevation - from.elevation) * k,
     };
     sun.shineFrom(daylight(shown));
+    paintPage();
     if (sweep.t >= 1) {
       sweep = null;
       relight();
@@ -1813,23 +1828,32 @@ async function build(
   readout.show(keptDev());
   buildThanks(app, hud);
   flyer.onRead = buildPlaque(app);
-  const debug = buildDebug(app, () => {
-    const {x, y, z} = camera.position;
-    const size = picture.size;
-    return [
-      `Kinsale, ${new Date().toISOString()}`,
-      `Detail: ${LEVELS[level]} (${askedFor() !== null ? "asked for" : pickedDetail() === null ? "automatic" : "picked"}), eased ${ease.step} of ${EASE.length}, sharpness ${sharpness.share}`,
-      `Drawn at ${size.x}x${size.y}, screen ${screen.width}x${screen.height} at ${window.devicePixelRatio}`,
-      `At ${latOf(z).toFixed(5)}, ${lonOf(x).toFixed(5)}, ${y.toFixed(0)} m up, ${flyer.riding ? "on a horse" : flyer.driven ? "driving" : flyer.doing.way}`,
-      `Up for ${Math.round(performance.now() / 1000)} s`,
-      "",
-      ...gauge.report(),
-      "",
-      `GPU: ${device.gpu}, pictures up to ${device.widest}`,
-      `Processors ${window.navigator.hardwareConcurrency ?? "?"}, memory ${device.memory ? `${device.memory} GB` : "not said"}`,
-      window.navigator.userAgent,
-    ].join("\n");
-  });
+  const debug = buildDebug(
+    app,
+    () => {
+      const {x, y, z} = camera.position;
+      const size = picture.size;
+      return [
+        `Kinsale, ${new Date().toISOString()}`,
+        `Detail: ${LEVELS[level]} (${askedFor() !== null ? "asked for" : pickedDetail() === null ? "automatic" : "picked"}), eased ${ease.step} of ${EASE.length}, sharpness ${sharpness.share}`,
+        `Begins at ${LEVELS[firstLevel(device)]}; before: ${remembered()}`,
+        `Drawn at ${size.x}x${size.y}, screen ${screen.width}x${screen.height} at ${window.devicePixelRatio}`,
+        `At ${latOf(z).toFixed(5)}, ${lonOf(x).toFixed(5)}, ${y.toFixed(0)} m up, ${flyer.riding ? "on a horse" : flyer.driven ? "driving" : flyer.doing.way}`,
+        `Up for ${Math.round(performance.now() / 1000)} s`,
+        "",
+        ...boxReport(),
+        "",
+        ...screenLog.report(),
+        "",
+        ...gauge.report(),
+        "",
+        `GPU: ${device.gpu}, pictures up to ${device.widest}`,
+        `Processors ${window.navigator.hardwareConcurrency ?? "?"}, memory ${device.memory ? `${device.memory} GB` : "not said"}`,
+        window.navigator.userAgent,
+      ].join("\n");
+    },
+    buildEdges(app, screenLog),
+  );
   const settings = buildDressing(
     app,
     keptLook(),
@@ -1864,6 +1888,7 @@ async function build(
         sweep = null;
         shown = sunAt(when);
         sun.shineFrom(daylight(shown));
+        paintPage();
         // What takes longest is only done once the finger has stopped.
         clearTimeout(settling);
         settling = setTimeout(relight, 90);
@@ -2142,6 +2167,7 @@ async function build(
   let eased = 1;
   let detail = 1;
   const fit = (share: number): void => {
+    happened(`sharpness ${share}`);
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const all = share * eased;
     picture.resize(Math.round(size.x * all), Math.round(size.y * all));
@@ -2166,7 +2192,7 @@ async function build(
 
   const resize = (): void => {
     renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, quality.pixelRatio),
+      dotsToPoint(quality, app.clientWidth, app.clientHeight),
     );
     // Not the window's own width, which on Android is of the whole page and
     // of anything that sticks out of it.
@@ -2614,6 +2640,11 @@ async function build(
   }
 
   const address = new Address();
+  const hung = new Hung(renderer.getContext() as WebGL2RenderingContext);
+  keepBox(
+    () =>
+      `${LEVELS[level]}, drawn at ${picture.size.x}x${picture.size.y}, eased ${ease.step}, ${gauge.short}`,
+  );
   let last = performance.now();
   const frame = (now: number): void => {
     if (away) {
@@ -2621,10 +2652,15 @@ async function build(
     }
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
+    // Asked for first: one that goes wrong would otherwise be the last.
+    requestAnimationFrame(frame);
     gauge.begin(now);
     draw(dt);
     gauge.end();
-    requestAnimationFrame(frame);
+    if (hung.since(now)) {
+      giveWay();
+      return;
+    }
     // How quickly the dogs are drawn says nothing about the town.
     if (salon.on) {
       return;
@@ -2639,7 +2675,13 @@ async function build(
   };
   requestAnimationFrame(frame);
   void peephole.prepare(() => picture.prepare(scene, camera));
-  requestAnimationFrame(() => requestAnimationFrame(() => arrival.leave()));
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      // Not before: on the way in from space the sky is black.
+      paintPage();
+      arrival.leave();
+    }),
+  );
   setTimeout(
     landed,
     sentTo || arrival.still ? 0 : ARRIVAL.swoop.seconds * 1000,

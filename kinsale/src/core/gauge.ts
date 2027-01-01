@@ -254,6 +254,20 @@ export class Gauge {
     this.drawn++;
   }
 
+  /** How the last few dozen went, in a few words. */
+  get short(): string {
+    const n = Math.min(this.count, 30);
+    let sum = 0;
+    let worst = 0;
+    for (let k = 1; k <= n; k++) {
+      const each = this.each[(this.count - k) % GAUGE.frames];
+      sum += each;
+      worst = Math.max(worst, each);
+    }
+    const {buffers, textures, targets} = this.kept;
+    return `${(sum / Math.max(1, n)).toFixed(0)} ms a frame, worst ${worst.toFixed(0)}, ${Math.round((buffers + textures + targets) / MB)} MB on the card`;
+  }
+
   /** What there is to say, a line at a time. */
   report(): Array<string> {
     const n = Math.min(this.count, GAUGE.frames);

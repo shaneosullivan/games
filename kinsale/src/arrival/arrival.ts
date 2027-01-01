@@ -175,8 +175,8 @@ export function arrive(
   const size = (): {width: number; height: number} => {
     const scale = Math.min(devicePixelRatio, ARRIVAL.pixelRatio);
     return {
-      width: Math.max(1, Math.round(innerWidth * scale)),
-      height: Math.max(1, Math.round(innerHeight * scale)),
+      width: Math.max(1, Math.round(root.clientWidth * scale)),
+      height: Math.max(1, Math.round(root.clientHeight * scale)),
     };
   };
   // A worker has no idea where the page is, so it is told in full.
