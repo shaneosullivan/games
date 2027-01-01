@@ -47,7 +47,7 @@ export class Balloons {
   /** After the camera has moved. */
   update(fly: FlyCamera, camera: THREE.PerspectiveCamera, dt: number): void {
     const {feet, way} = fly.doing;
-    const afoot = way === "foot" && !fly.riding && !fly.driven && !fly.floats;
+    const afoot = way === "foot" && !fly.riding && !fly.driven && !fly.aboard;
     this.seen.multiplyMatrices(
       camera.projectionMatrix,
       camera.matrixWorldInverse,
@@ -86,7 +86,7 @@ export class Balloons {
       }
     }
     for (const one of this.all) {
-      const free = !fly.riding && !fly.driven && !fly.floats;
+      const free = !fly.riding && !fly.driven && !fly.aboard;
       one.meets(free ? fly.position : null, fly.velocity, feet, dt);
     }
     this.shine(camera);

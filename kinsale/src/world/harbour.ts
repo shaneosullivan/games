@@ -3,7 +3,7 @@ import {HARBOUR} from "../config";
 import {MeshBuilder, Paint, UP, rng} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
-import {Berth, boatMeshes} from "./boats";
+import {Berth, Moored, buildBoats} from "./boats";
 import {decks} from "./decks";
 import {onLedges} from "./dockBeach";
 import {MapData, heightAt, inGround} from "./mapData";
@@ -13,15 +13,27 @@ import {MapData, heightAt, inGround} from "./mapData";
 
 export interface Harbour {
   group: THREE.Group;
-  boats: number;
+  /** Every boat there is, for going off in. */
+  boats: ReadonlyArray<Moored>;
 }
 
 /** The berths with room for a boat of any size in them. Where two pontoons
  *  meet, one from each side of the corner would lie across the other, or over
- *  the boards that people walk on. */
+ *  the boards that people walk on. One that is tied up has open water ahead of
+ *  it as well, or it could never be sailed out of there. */
 function roomy(berths: ReadonlyArray<Berth>): Array<Berth> {
   const {long, beam} = HARBOUR.largest;
+  const {fairway} = HARBOUR;
   const taken: Array<readonly [number, number]> = [];
+  const lanes: Array<readonly [number, number]> = [];
+  const far = (
+    from: ReadonlyArray<readonly [number, number]>,
+    to: ReadonlyArray<readonly [number, number]>,
+    least: number,
+  ): boolean =>
+    from.every(([x, z]) =>
+      to.every(([ox, oz]) => Math.hypot(ox - x, oz - z) >= least),
+    );
   return berths.filter(({x, z, heading, tied}) => {
     const [ax, az] = [Math.cos(heading), -Math.sin(heading)];
     const line: Array<readonly [number, number]> = [];
@@ -29,14 +41,24 @@ function roomy(berths: ReadonlyArray<Berth>): Array<Berth> {
       const u = tied ? d : d - long / 2;
       line.push([x + ax * u, z + az * u]);
     }
-    const free = line.every(
-      ([px, pz]) =>
+    const lane = (tied ? [0.25, 0.5, 0.75, 1] : []).map(
+      (k): readonly [number, number] => [
+        x + ax * (long + k * fairway.long),
+        z + az * (long + k * fairway.long),
+      ],
+    );
+    const free =
+      [...line, ...lane].every(([px, pz]) =>
         [-0.5, 0, 0.5].every(
           s => decks.top(px - az * s * beam, pz + ax * s * beam, 3) < 0,
-        ) && !taken.some(([ox, oz]) => Math.hypot(ox - px, oz - pz) < beam),
-    );
+        ),
+      ) &&
+      far(line, taken, beam) &&
+      far(line, lanes, fairway.wide) &&
+      far(lane, taken, fairway.wide);
     if (free) {
       taken.push(...line);
+      lanes.push(...lane);
     }
     return free;
   });
@@ -191,7 +213,7 @@ export function buildHarbour(map: MapData): Harbour {
   // Moorings: scattered through the sheltered water, never too close
   // together, every boat lying head to the same wind.
   const box = HARBOUR.mooringBox;
-  const wind = 3.9;
+  const {wind} = HARBOUR;
   const taken: Array<[number, number]> = [];
   for (let t = 0; t < 30000 && taken.length < HARBOUR.moorings; t++) {
     const x = box.x0 + random() * (box.x1 - box.x0);
@@ -219,6 +241,7 @@ export function buildHarbour(map: MapData): Harbour {
     });
   }
 
-  group.add(b.tiles(townMaterial()), ...boatMeshes(roomy(berths)));
-  return {group, boats: berths.length};
+  const {meshes, boats} = buildBoats(roomy(berths));
+  group.add(b.tiles(townMaterial()), ...meshes);
+  return {group, boats};
 }

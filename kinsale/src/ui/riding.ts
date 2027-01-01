@@ -34,7 +34,7 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .k-ride button { animation: none; } }
 `;
 
-type Offer = "up" | "down" | "in" | "out" | "cycle" | "balloon";
+type Offer = "up" | "down" | "in" | "out" | "cycle" | "balloon" | "boat";
 
 /** What a dog has brought them. There is a button of its own to throw it, as
  *  there may be a car to get into right beside them. */
@@ -49,6 +49,7 @@ const WORDS: Record<Offer, () => string> = {
   up: () => `🐴 ${t("Ride")}`,
   down: () => t("Get off"),
   balloon: () => `🎈 ${t("Fly it")}`,
+  boat: () => `⛵ ${t("Sail the boat")}`,
   cycle: () => `🚲 ${t("Ride the bike")}`,
   in: () => `🏎️ ${t("Get in")}`,
   out: () => t("Get out"),

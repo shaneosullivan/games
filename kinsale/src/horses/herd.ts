@@ -383,7 +383,7 @@ export class Herd {
     const {doing} = fly;
     this.ear.copy(doing.feet);
     const afoot =
-      doing.way === "foot" && !fly.riding && !fly.driven && !fly.floats;
+      doing.way === "foot" && !fly.riding && !fly.driven && !fly.aboard;
     this.offered = null;
     let least = HORSES.reach;
     for (const one of this.all) {

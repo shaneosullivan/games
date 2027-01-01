@@ -125,6 +125,19 @@ export class Solids {
     return solid;
   }
 
+  /** Takes away something that was added, as it is going somewhere else. */
+  remove(solid: Solid): void {
+    for (let i = Math.floor(solid.x0 / BIN); i <= solid.x1 / BIN; i++) {
+      for (let j = Math.floor(solid.z0 / BIN); j <= solid.z1 / BIN; j++) {
+        const bin = this.bins.get(Solids.key(i, j));
+        const at = bin?.indexOf(solid) ?? -1;
+        if (bin && at >= 0) {
+          bin.splice(at, 1);
+        }
+      }
+    }
+  }
+
   /** A building. How high it is comes later, from its roof: see `roofed`. */
   addBuilding(ring: ReadonlyArray<P>, thick = Infinity): void {
     const c = BUMP.roofCell;

@@ -38,6 +38,7 @@ import {
   Quality,
   RACING,
   RALLY,
+  SAILING,
   REFLECTED,
   STABLES,
   TOURS,
@@ -118,6 +119,7 @@ import {Navigator} from "./racing/navigator";
 import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
 import {Balloons} from "./balloon/field";
+import {Fleet} from "./sailing/fleet";
 import {Garage} from "./kart/garage";
 import type {Kart} from "./kart/kart";
 import {dim, shine} from "./kart/lamps";
@@ -978,15 +980,32 @@ async function build(
     const far = at.distanceTo(flyer.doing.feet);
     sound.boing(hard * (1 - far / BALLOON.heard));
   };
+  const fleet = new Fleet(harbour.boats, {
+    // Past the edge of a quay the ground's heights carry on, under nothing.
+    shallow: (x, z, deep) =>
+      (heightAt(map.ground, x, z) > -deep && !offShore(shore, x, z)) ||
+      decks.top(x, z, SAILING.freeboard) > -deep,
+    over: (x, z) => decks.top(x, z, Infinity),
+    get bounds() {
+      return flyer.bounds;
+    },
+    sees: (x, z) => sees(x, 0, z),
+  });
+  scene.add(fleet.group);
   const riding = buildRiding(
     app,
     () => {
-      if (flyer.floats) {
+      if (flyer.aboard) {
         flyer.dismount();
         return;
       }
       if (balloons.near && !flyer.riding && !flyer.driven) {
         flyer.float(balloons.near);
+        return;
+      }
+      if (fleet.near) {
+        fleet.take(fleet.near);
+        flyer.sail(fleet.near);
         return;
       }
       if (flyer.driven) {
@@ -1528,7 +1547,7 @@ async function build(
       far < asks &&
       !flyer.riding &&
       !flyer.driven &&
-      !flyer.floats &&
+      !flyer.aboard &&
       !flyer.dressing &&
       race.news.stage === "off"
     );
@@ -1741,7 +1760,7 @@ async function build(
     const {doing, position} = flyer;
     race.update(
       position,
-      doing.way === "foot" && !flyer.riding && !flyer.driven && !flyer.floats,
+      doing.way === "foot" && !flyer.riding && !flyer.driven && !flyer.aboard,
       dt,
     );
     board.tick();
@@ -1761,7 +1780,7 @@ async function build(
       dt,
     );
     miniMap.update(position, dt);
-    sound.skim(Math.max(doing.skim, doing.surge));
+    sound.skim(Math.max(doing.skim, doing.surge, fleet.heard));
     if (burst.update(position, doing, dt)) {
       spray.wet = 1;
       sound.puff();
@@ -1803,7 +1822,7 @@ async function build(
     person.lap(guest.lap);
     cats.forEach(({cat}) => cat.update(guest, dt));
     flyer.wanted = cats.some(({cat}) => cat.rubs);
-    const onFoot = !flyer.driven && !flyer.riding && !flyer.floats;
+    const onFoot = !flyer.driven && !flyer.riding && !flyer.aboard;
     dogs.update(
       doing.feet,
       doing.yaw,
@@ -1862,27 +1881,32 @@ async function build(
       );
     }
     balloons.update(flyer, camera, dt);
+    fleet.update(flyer, dt);
     sound.burner(balloons.heard);
     riding.show(
       flyer.dressing
         ? null
         : flyer.floats
           ? "out"
-          : balloons.near
-            ? "balloon"
-            : flyer.driven
-              ? garage.now.bike
-                ? "down"
-                : "out"
-              : flyer.riding
-                ? "down"
-                : garage.near
-                  ? garage.near.bike
-                    ? "cycle"
-                    : "in"
-                  : herd.near
-                    ? "up"
-                    : null,
+          : flyer.sails
+            ? "down"
+            : balloons.near
+              ? "balloon"
+              : fleet.near
+                ? "boat"
+                : flyer.driven
+                  ? garage.now.bike
+                    ? "down"
+                    : "out"
+                  : flyer.riding
+                    ? "down"
+                    : garage.near
+                      ? garage.near.bike
+                        ? "cycle"
+                        : "in"
+                      : herd.near
+                        ? "up"
+                        : null,
       balloons.near
         ? balloons.near.spec.name
         : garage.near
@@ -2191,6 +2215,7 @@ async function build(
         stems,
         greenery,
         harbour,
+        fleet,
         streets,
         sun,
         air,
