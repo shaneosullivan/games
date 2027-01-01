@@ -9,7 +9,10 @@ import {t} from "../core/words";
 // The groove is only there to be seen. A thumb anywhere in that corner steers,
 // from wherever it came down; and one that is on a pedal can slide to the other.
 
-const {travel, wide, still, bends, reverse} = CAR_CONTROLS;
+const {travel, wide, still, bends, most, eases, reverse} = CAR_CONTROLS;
+
+/** Pixels between the thumb and the edge of the glass, hard over. */
+const EDGE = 8;
 
 const CSS = `
 .k-steer, .k-pedals { position: absolute; bottom: 0; pointer-events: auto;
@@ -55,6 +58,7 @@ const CSS = `
 .k-wheeled ~ .k-speed {
   bottom: calc(max(28px, env(safe-area-inset-bottom)) + 238px); }
 @media (max-height: 520px) {
+  .k-steer div { width: min(240px, calc(100% - 20px)); }
   .k-wheeled ~ .k-speed { bottom: max(28px, env(safe-area-inset-bottom));
     right: calc(max(14px, env(safe-area-inset-right)) + 190px); }
 }
@@ -74,9 +78,12 @@ type Pedal = "go" | "stop";
 const clamp = (v: number): number => Math.max(-1, Math.min(1, v));
 
 export class CarControls {
-  /** Right is more than nothing, and so is the gas: both from -1 to 1. */
-  turn = 0;
+  /** The gas is more than nothing, from -1 to 1. */
   pedals = 0;
+  /** How far over the thumb is, right being more than nothing, from -1 to 1;
+   *  and how fast they are going, metres a second. */
+  private across = 0;
+  private speed = 0;
 
   private readonly steer = document.createElement("div");
   private readonly groove = document.createElement("div");
@@ -143,7 +150,7 @@ export class CarControls {
       steer.addEventListener(kind, e => {
         if (e.pointerId === this.thumb) {
           this.thumb = null;
-          this.turn = 0;
+          this.across = 0;
         }
       });
       feet.addEventListener(kind, e => {
@@ -159,9 +166,21 @@ export class CarControls {
     what.setPointerCapture(e.pointerId);
   }
 
-  /** How far the knob goes each way: all of the groove that there is. */
+  /** How far round the wheel is, right being more than nothing. */
+  get turn(): number {
+    const {across, speed} = this;
+    const much = Math.max(0, (Math.abs(across) - still) / (1 - still));
+    const fast = (speed - eases.from) / (eases.to - eases.from);
+    const all =
+      most.slow + (most.fast - most.slow) * Math.max(0, Math.min(1, fast));
+    return Math.sign(across) * much ** bends * all;
+  }
+
+  /** How far the thumb goes each way, which may be further than the knob. From
+   *  the middle of the groove it has to fit on the glass. */
   private get reach(): number {
-    return Math.min(travel, (this.groove.clientWidth - 66) / 2 - 4);
+    const {left, width} = this.groove.getBoundingClientRect();
+    return Math.min(travel, left + width / 2 - EDGE);
   }
 
   private follow(x: number): void {
@@ -171,9 +190,7 @@ export class CarControls {
     if (Math.abs(far) > reach) {
       this.middle = x - Math.sign(far) * reach;
     }
-    const across = clamp(far / reach);
-    const much = Math.max(0, (Math.abs(across) - still) / (1 - still));
-    this.turn = Math.sign(across) * much ** bends;
+    this.across = clamp(far / reach);
   }
 
   private press(e: PointerEvent): void {
@@ -199,8 +216,9 @@ export class CarControls {
       this.hud.classList.toggle("k-wheeled", wanted);
       this.thumb = null;
       this.on.clear();
-      this.turn = this.pedals = 0;
+      this.across = this.pedals = 0;
     }
+    this.speed = Math.abs(speed);
     if (!wanted) {
       return;
     }
@@ -212,11 +230,9 @@ export class CarControls {
       stop.innerHTML = backs ? DOWN : STOP;
       stop.append(t(backs ? "Reverse" : "Brake"));
     }
-    const turn = clamp(this.turn + keys.x);
     const pedals = clamp(this.pedals - keys.y);
-    // Where the thumb has it, and not how much that turns.
-    const across = Math.sign(turn) * Math.abs(turn) ** (1 / bends);
-    knob.style.transform = `translateX(${across * this.reach}px)`;
+    const room = (this.groove.clientWidth - 66) / 2 - 4;
+    knob.style.transform = `translateX(${clamp(this.across + keys.x) * room}px)`;
     go.classList.toggle("held", pedals > 0);
     stop.classList.toggle("held", pedals < 0);
   }

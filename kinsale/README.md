@@ -1042,7 +1042,12 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
 - **Each thumb has one job** (`ui/carControls.ts`, `CAR_CONTROLS`): the left one
   only steers, across, from wherever it comes down, and the right one has two
   pedals, with the handbrake over them. The brake says Reverse once the car is
-  all but stopped. The kart still has the stick for both.
+  all but stopped. The kart still has the stick for both. How much it steers
+  (`most`, `eases`) is from driving the trial with a made-up thumb, which was
+  late by a fifth of a second and shook by 4 pixels. As much steering at any
+  speed put four drivers in five of the Delta into a spin; with less the faster it goes, all
+  of them got round, whether they pushed a little or a lot. Smoothing it made it
+  worse, being late as well.
 - **The sound is one wave**, with each multiple of the engine's turning as loud
   as it was measured to be in a recording of a real one (`voice.orders`). The
   rest of `voice` is by ear.

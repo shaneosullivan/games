@@ -14725,16 +14725,24 @@ const CAR = {
 };
 
 /** What they are driven with: ui/carControls.ts. The thumb goes up to `travel`
- *  pixels from straight ahead to hard over, in a groove so `wide`. The first
- *  `still` of that is nothing, and the rest is to the power of `bends`, so that
- *  a little way over is less than that: it is to hold a line at speed with.
+ *  pixels from straight ahead to hard over, or as far as there is room for on a
+ *  phone, and the groove is so `wide`. The first `still` of that is nothing,
+ *  and the rest is to the power of `bends`, so that a little way over is less
+ *  than that: it is to hold a line at speed with.
+ *
+ *  Hard over is `most.slow` of what the stick had, which is all the lock there
+ *  is, up to `eases.from` metres a second, and only `most.fast` by `eases.to`.
+ *  With as much at any speed, a time trial could only be driven by a thumb that
+ *  hardly moved: see Each thumb has one job, in the README.
  *  The brake says that it is for going backwards `under` the one speed, metres
  *  a second, and that it is the brake again `over` the other. */
 export const CAR_CONTROLS = {
-  travel: 88,
-  wide: 250,
+  travel: 150,
+  wide: 340,
   still: 0.05,
   bends: 1.4,
+  most: {slow: 0.74, fast: 0.4},
+  eases: {from: 8, to: 22},
   reverse: {under: 1.5, over: 2.5},
 };
 
