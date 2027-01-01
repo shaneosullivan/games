@@ -1128,6 +1128,10 @@ function buildWalls(
 ): THREE.Group {
   const b = new MeshBuilder();
   b.bare(0.8);
+  // The face of the land itself. With any of it left out there is a hole in
+  // the shore, and the surf to be seen through it, under the fields.
+  const face = new MeshBuilder({whole: true});
+  face.bare(0.8);
   const random = rng(1601);
   const stone = new Paint(SHORE.stone, LAYER.ashlar);
   const rubble = new Paint(SHORE.rubble, LAYER.stone);
@@ -1162,7 +1166,13 @@ function buildWalls(
 
   pieces.forEach((p, k) => {
     if (p.edge === "rock") {
-      crag(b, p, random);
+      const more = [pieces[k - 1], pieces[k + 1]].map(q => q?.edge === "rock");
+      crag(
+        face,
+        p,
+        [more[0] ? corner(k, 0) : null, more[1] ? corner(k, 1) : null],
+        random,
+      );
     }
     if (!p.edge || p.edge === "rock") {
       post = null;
@@ -1190,9 +1200,13 @@ function buildWalls(
     const slated = SHORE.slated.some(
       ([x0, z0, x1, z1]) => p.ax > x0 && p.ax < x1 && p.az > z0 && p.az < z1,
     );
-    const face = vary(slated ? slates : parapet ? rubble : stone, random, 0.06);
+    const facing = vary(
+      slated ? slates : parapet ? rubble : stone,
+      random,
+      0.06,
+    );
     const tide = (end: 0 | 1): THREE.Vector3 => foot(end, SHORE.tide);
-    b.quad(
+    face.quad(
       foot(0, SHORE.deep),
       foot(1, SHORE.deep),
       tide(1),
@@ -1201,12 +1215,12 @@ function buildWalls(
       weed,
     );
     if (bridged(p)) {
-      b.quad(tide(0), tide(1), at(1, 0, -0.3), at(0, 0, -0.3), out, face);
+      face.quad(tide(0), tide(1), at(1, 0, -0.3), at(0, 0, -0.3), out, facing);
       post = null;
       return;
     }
     const lip = parapet ? (slated ? SHORE.slatedTall : SHORE.parapet) : 0.06;
-    b.quad(tide(0), tide(1), at(1, 0, lip), at(0, 0, lip), out, face);
+    face.quad(tide(0), tide(1), at(1, 0, lip), at(0, 0, lip), out, facing);
 
     const strip = (
       from: number,
@@ -1231,7 +1245,7 @@ function buildWalls(
         at(1, thick, lip),
         at(0, thick, lip),
         inn,
-        face,
+        facing,
       );
       // Rough stones on edge along the top, no two the same height.
       const cap = vary(rubble, random, 0.1).multiplyScalar(0.92);
@@ -1317,7 +1331,9 @@ function buildWalls(
       }
     }
   });
-  return b.tiles(townMaterial());
+  const group = b.tiles(townMaterial());
+  group.add(...face.tiles(townMaterial()).children);
+  return group;
 }
 
 /** A number from 0 to 1 that is always the same for the same spot, so that
@@ -1327,25 +1343,41 @@ function chance(x: number, z: number, n: number): number {
   return s - Math.floor(s);
 }
 
+interface Way {
+  x: number;
+  z: number;
+}
+
+/** How far past its end the last of the rocks goes, as a share of a piece. */
+const CRAG_PAST = 0.3;
+
 /** A few metres of low cliff: dark rock, broken and nearly upright, from
  *  under the grass down to a skirt of weed that the tide covers. */
-function crag(b: MeshBuilder, p: ShorePiece, random: () => number): void {
+function crag(
+  b: MeshBuilder,
+  p: ShorePiece,
+  /** Which way is out at each end, shared with the piece that it meets there:
+   *  or there is a slit between the two, with daylight in it. None where the
+   *  rocks stop, and there they go on a little, into the end of the wall. */
+  ways: readonly [Way | null, Way | null],
+  random: () => number,
+): void {
   const rows = SHORE.crag;
   const spot = (end: number, r: number): THREE.Vector3 => {
     const x = p.ax + (p.bx - p.ax) * end;
     const z = p.az + (p.bz - p.az) * end;
     const top = p.ta + (p.tb - p.ta) * end;
+    const way = (end === 0 && ways[0]) ||
+      (end === 1 && ways[1]) || {x: p.ox, z: p.oz};
     const [out, share, y, rough] = rows[r];
     const far = out + (chance(x, z, r) - 0.5) * rough * 2;
     return new THREE.Vector3(
-      x + p.ox * far,
+      x + way.x * far,
       top * share + y + (chance(z, x, r) - 0.5) * rough * 0.7,
-      z + p.oz * far,
+      z + way.z * far,
     );
   };
-  // The way out is not quite the same for the next piece, so the shared
-  // corners are pulled back to it by drawing past the end a little.
-  const ends = [-0.06, 0.5, 1.06];
+  const ends = [ways[0] ? 0 : -CRAG_PAST, 0.5, ways[1] ? 1 : 1 + CRAG_PAST];
   const n = new THREE.Vector3();
   const side = new THREE.Vector3();
   for (let e = 0; e < 2; e++) {
