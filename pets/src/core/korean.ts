@@ -8,6 +8,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Open the shop!": "가게 문 열기!",
   "Open the shop": "가게 문 열기",
   "Who is next?": "다음은 누구일까요?",
+  "All the Chofter games": "Chofter 게임 모두 보기",
   "Back to Kinsale": "킨세일로 돌아가기",
   "Jenny's Grooming Salon": "제니의 강아지 미용실",
   "Choose another dog": "다른 강아지 고르기",

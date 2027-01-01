@@ -1,3 +1,4 @@
+import chofterUrl from "../assets/chofter.png";
 import {
   DYES,
   type PatternId,
@@ -59,6 +60,17 @@ export function button(
   b.innerHTML = inside;
   b.addEventListener("click", press);
   return b;
+}
+
+/** The Chofter mark, and the way back to all of the games: the same picture in
+ *  the same place as in the others. */
+export function gamesLink(): HTMLAnchorElement {
+  const link = document.createElement("a");
+  link.className = "games";
+  link.href = "/";
+  call(link, "All the Chofter games");
+  link.innerHTML = `<img alt="" draggable="false" src="${chofterUrl}" />`;
+  return link;
 }
 
 /** One with writing on instead of a picture. */

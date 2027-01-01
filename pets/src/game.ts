@@ -45,7 +45,7 @@ import {
   TREAT_ICONS,
   wearIcon,
 } from "./ui/icons";
-import {button, Panel, wordButton} from "./ui/panel";
+import {gamesLink, button, Panel, wordButton} from "./ui/panel";
 import {NAME_MOST} from "./share/name";
 import {writeDown} from "./share/recipe";
 import {NoRoom, send, unsend} from "./share/send";
@@ -351,6 +351,8 @@ export class Game {
           tellHost("leave"),
         ),
       );
+    } else {
+      corner.append(gamesLink());
     }
     corner.append(
       this.home,
