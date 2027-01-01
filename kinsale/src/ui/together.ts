@@ -63,6 +63,8 @@ const CSS = `
   -webkit-overflow-scrolling: touch; }
 .k-party[hidden], .k-party [hidden] { display: none !important; }
 .k-party p { margin: 0 0 14px; font-weight: 500; color: #4c6074; }
+/* Or it cannot be moved over in one piece: see ui/slideRows.ts. */
+.k-party label { display: block; }
 .k-party h3 { margin: 20px 0 8px; font-size: 17px; }
 .k-party button { min-height: 52px; font-weight: 700; touch-action: pan-y; }
 .k-party button:disabled { opacity: 0.5; }

@@ -272,6 +272,7 @@ src/
                      and, on its other tab, how the world is
   ui/dialog.ts       the card in the middle of the screen that the next two are on
   ui/ownKeys.ts      letters to tap, when an iPad's own keyboard does not come
+  ui/slideRows.ts    the rest of a card moving over for them
   ui/plaque.ts       what a plaque says once it is tapped
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
   ui/debug.ts        a card of how well it is running, to copy and send

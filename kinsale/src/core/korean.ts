@@ -447,6 +447,9 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Rub out": "지우기",
   Space: "띄어쓰기",
   "Hide the letters": "글자판 숨기기",
+  "Hide the numbers": "숫자판 숨기기",
+  "Capital letter": "대문자",
+  "New line": "줄 바꾸기",
   Join: "들어가기",
   "Everybody has to be on the same wi-fi.": "모두 같은 와이파이를 써야 해요.",
   "Nobody near you has invited anyone yet.":
