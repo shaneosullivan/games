@@ -13964,6 +13964,12 @@ export const RACING = {
   grid: {from: 3.2, apart: 3.6, aside: 1.25},
   /** Seconds between the numbers before the start. */
   count: 0.9,
+  /** In a race with friends, each screen has the others where it last heard that
+   *  they were, and one of them drives whoever nobody is playing. How many times
+   *  a second it says where those are; how quickly they are eased there, and from
+   *  how far off they are just put there, metres; and how long after the last
+   *  word of them another screen drives them for itself, seconds. */
+  shared: {rate: 15, eases: 6, jump: 12, alone: 1},
   /** The other three: the colour of the kart, what whoever is in it has on, as
    *  the places in the lists in person/look.ts, how good they are, of 1, and
    *  where on the road they like to be, of 1 each way. */
@@ -14925,6 +14931,8 @@ export const MINI_MAP = {
    *  main, through, street, pedestrian and service. */
   roads: [34, 26, 18, 14, 9] as const,
   road: "#fffdf5",
+  /** How big the names of the others are on it, pixels. */
+  letters: 12,
   /** The dot, pixels across half of it, and its tail: how long at a walk, for
    *  each metre a second more, and at most. */
   dot: 5,
@@ -15344,7 +15352,8 @@ export const SAILING = {
    *  radians; and how far its bow comes up. Then its steering wheel, at the
    *  boat's own size: where the middle of it is, along it and up, how big it is,
    *  and where what it is on goes to from there; and how high the floor is.
-   *  Then where its rudder hangs, and how far up and down and back it goes from
+   *  After that is where there is room for anybody who is along with whoever is
+   *  sailing it, along it and across. Then where its rudder hangs, and how far up and down and back it goes from
    *  there; and what it weighs, kilos. */
   kinds: [
     {
@@ -15355,6 +15364,11 @@ export const SAILING = {
       r: 0.42,
       post: [0.12, -0.85],
       floor: 0.98,
+      crew: [
+        [-3.3, 0.85],
+        [-3.3, -0.85],
+        [-4.5, 0.75],
+      ],
       hangs: [-5.03, 0],
       blade: {head: 0.8, foot: -0.95, wide: 0.62},
       weighs: 5000,
@@ -15367,6 +15381,11 @@ export const SAILING = {
       r: 0.3,
       post: [0.4, 0],
       floor: 1.04,
+      crew: [
+        [-2.5, 0.85],
+        [-2.5, -0.85],
+        [-3.3, 0],
+      ],
       hangs: [-4.7, 0],
       blade: {head: 0.62, foot: -0.7, wide: 0.5},
       weighs: 3800,
@@ -15379,6 +15398,11 @@ export const SAILING = {
       r: 0.34,
       post: [0.4, 0],
       floor: 1.28,
+      crew: [
+        [-1.5, 0.9],
+        [-1.5, -0.9],
+        [-2.3, 0],
+      ],
       hangs: [-4.74, 0],
       blade: {head: 1.1, foot: -0.9, wide: 0.75},
       weighs: 8500,
@@ -15434,6 +15458,14 @@ export const SAILING = {
   /** With nobody in it or anywhere near it, and out of their sight, it is back
    *  on its mooring after so many seconds. */
   back: {near: 60, after: 6},
+  /** Somebody who sails along with another is put down this far behind them,
+   *  metres from the middle of one to the middle of the other, and `each` more
+   *  for everybody before them; or further back if there is no room, or that far
+   *  to one side. */
+  after: {back: 19, each: 15, tries: 9, aside: 9},
+  /** Aboard somebody else's, with no more word of it, they stay on it for so
+   *  many seconds. */
+  waitsFor: 4,
   /** How far it heels over in the wind, radians, and how soon; how long the
    *  sails take to go up and come down, seconds; and how full they are, metres. */
   heels: 0.13,
@@ -17237,10 +17269,24 @@ export const TOGETHER = {
   name: 20,
   /** A colour for each, for their name, and their dot on the little map. */
   colours: ["#1f7ae0", "#e2662f", "#8a3fc4", "#1f9d55"],
+  /** And which of KARTS each has in a race with the others, the nearest there is
+   *  to that. */
+  karts: [3, 2, 1, 0],
+  /** Asking the others along. How long an invitation is up, seconds, and how
+   *  long whoever asked them to a race waits for the last of them to say; how
+   *  long after that it starts, for everybody to be there by; and how soon the
+   *  same person can ask for the same thing again without being a pest. */
+  asking: {up: 25, waits: 20, starts: 5.5, again: 45},
+  /** Somebody who was at the bar with them and has gone may only be between one
+   *  page and the next. They are waited for this long, seconds. */
+  pulling: 30,
   /** Metres: how far off they are still drawn; how far over their feet their
    *  name is, and over what they ride; and from how far off it says how far. */
   seenFrom: 700,
-  tag: {foot: 2.15, horse: 2.9, kart: 1.9, balloon: 2.7, boat: 2.15},
+  tag: {
+    ...{foot: 2.15, horse: 2.9, kart: 1.9, balloon: 2.7},
+    ...{boat: 2.15, crew: 2.15},
+  },
   /** How fast somebody else's boat goes for the most froth behind it, metres a
    *  second. */
   froths: 6,

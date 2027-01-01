@@ -13,9 +13,10 @@ import {
 import type {Coat} from "../horses/coat";
 import {Horse} from "../horses/horse";
 import {Wake} from "../play/spray";
+import {Deck} from "../sailing/deck";
 import type {Fleet} from "../sailing/fleet";
 import {Rig} from "../sailing/rig";
-import {lieAs} from "../sailing/vessel";
+import {type Lie, type Vessel, lieAs} from "../sailing/vessel";
 import type {Garage} from "../kart/garage";
 import {type Kart, type KartParts, partsOf, showKart} from "../kart/kart";
 import {KartBody} from "../kart/physics";
@@ -36,6 +37,8 @@ import {
   rideOn,
 } from "./state";
 
+const spot = new THREE.Vector3();
+
 /** What there is to ask about this player's own town. */
 export interface Here {
   /** The height of whatever is underfoot there, coming from `y`. */
@@ -43,6 +46,8 @@ export interface Here {
   garage: Garage;
   balloons: Balloons;
   fleet: Fleet;
+  /** The boat that they are sailing, if they are. */
+  mine(): Vessel | null;
 }
 
 /** Something that one of them is on. It is a copy of one in this town, which is
@@ -254,7 +259,7 @@ class BoatRide implements Ride {
 }
 
 const made: Record<
-  Exclude<RideKind, "none">,
+  Exclude<RideKind, "none" | "crew">,
   new (which: number, here: Here) => Ride
 > = {
   horse: HorseRide,
@@ -296,6 +301,11 @@ export class Friend {
   private hat = false;
   private quiet = Infinity;
   private readonly spot = new THREE.Vector3();
+  /** Where they last were, indoors or not, x and z. */
+  readonly seen = new THREE.Vector2();
+  /** How fast they are really going, metres a second. What they say of that is
+   *  nothing when it is a boat or a balloon that is taking them. */
+  readonly going = new THREE.Vector3();
 
   constructor(
     public who: Someone,
@@ -324,6 +334,7 @@ export class Friend {
     return (
       this.kind === "balloon" ||
       this.kind === "boat" ||
+      this.kind === "crew" ||
       this.up.winging ||
       (this.kind === "none" && this.doing.way === "air")
     );
@@ -376,19 +387,75 @@ export class Friend {
     }
   }
 
-  update(now: number, camera: THREE.Camera, tags: boolean, dt: number): void {
+  /** Before anything is moved: works out how they are, for this frame. */
+  begin(now: number, dt: number): void {
     this.quiet += dt;
     const heard = this.frames.length > 0 && this.quiet < TOGETHER.gone;
     if (heard) {
       this.settle(now - TOGETHER.smooth);
     }
-    const {state, doing, up, group, person, spot} = this;
+    const {state} = this;
     this.indoors = heard && has(state, "indoors");
     this.here = heard && !this.indoors;
+    if (heard) {
+      const {seen, going} = this;
+      const [dx, dz] = [state.x - seen.x, state.z - seen.y];
+      if (dt > 0 && Math.hypot(dx, dz) < TOGETHER.jump) {
+        const k = 1 - Math.exp(-4 * dt);
+        going.x += (dx / dt - going.x) * k;
+        going.z += (dz / dt - going.z) * k;
+      } else {
+        going.set(0, 0, 0);
+      }
+      seen.set(state.x, state.z);
+    }
+  }
+
+  /** How the boat that they are sailing lies, if they are. */
+  get lies(): Lie | null {
+    const {state: s} = this;
+    return this.here && rideOn(s) === "boat"
+      ? {
+          ...{x: s.rideX, rise: s.rideY, z: s.rideZ},
+          ...{heading: s.rideYaw, pitch: s.pitch, roll: s.roll},
+        }
+      : null;
+  }
+
+  /** Which of the harbour's it is. */
+  get boat(): number {
+    return this.state.which;
+  }
+
+  /** Where they have got to, in the race with that number, or null. */
+  racing(
+    n: number,
+  ): Record<"x" | "z" | "yaw" | "vx" | "vz" | "gone" | "off", number> | null {
+    const {state: s} = this;
+    return this.here && s.race === n && rideOn(s) === "kart"
+      ? {
+          ...{x: s.rideX, z: s.rideZ, yaw: s.rideYaw},
+          ...{vx: s.vx, vz: s.vz, gone: s.gone, off: s.off},
+        }
+      : null;
+  }
+
+  /** `deck` puts somebody where they stand on a boat that they are only along
+   *  on. Where they say they are is from before they had heard where it is. */
+  update(
+    camera: THREE.Camera,
+    tags: boolean,
+    deck: (whose: number, seat: number, state: State) => void,
+    dt: number,
+  ): void {
+    const {state, doing, up, group, person, spot} = this;
     if (!this.here) {
       group.visible = false;
       this.tag.show("", null, camera);
       return;
+    }
+    if (rideOn(state) === "crew") {
+      deck(state.which, this.who.seat, state);
     }
     doingOf(state, doing);
     up.airborne = has(state, "airborne");
@@ -419,7 +486,7 @@ export class Friend {
 
   private rideOf(state: State): Ride | null {
     const kind = rideOn(state);
-    if (kind === "none") {
+    if (kind === "none" || kind === "crew") {
       return null;
     }
     const key = `${kind} ${state.which}`;
@@ -517,15 +584,72 @@ export class Friends {
     }
   }
 
-  /** After the camera has moved. `tags` is whether to put their names up. */
-  update(camera: THREE.Camera, tags: boolean, dt: number): void {
+  /** Everybody there has been word of, for the map: indoors as well. */
+  get about(): Array<Friend> {
+    return [...this.all.values()].filter(one => one.here || one.indoors);
+  }
+
+  /** How somebody's boat lies, this player's own included. */
+  lieOf(seat: number): {lies: Lie; vessel: Vessel} | null {
+    const {fleet, mine} = this.town;
+    if (seat === this.party.seat) {
+      const own = mine();
+      return own && {lies: own, vessel: own};
+    }
+    const one = this.all.get(seat);
+    const lies = one?.lies;
+    const vessel = one && fleet.all[one.boat];
+    return lies && vessel ? {lies, vessel} : null;
+  }
+
+  /** Somewhere for this player to stand on a friend's boat. */
+  deckOf(seat: number): Deck | null {
+    const found = this.lieOf(seat);
+    return (
+      found &&
+      new Deck(
+        seat,
+        placeOf(seat, this.party.seat),
+        found.vessel,
+        () => this.lieOf(seat)?.lies ?? null,
+      )
+    );
+  }
+
+  /** Before anything else is moved, as some of that goes by where they are. */
+  begin(dt: number): void {
     this.meet();
     const now = this.party.now();
     for (const one of this.all.values()) {
-      one.update(now, camera, tags, dt);
+      one.begin(now, dt);
     }
   }
+
+  /** After the camera has moved. `tags` is whether to put their names up. */
+  update(camera: THREE.Camera, tags: boolean, dt: number): void {
+    for (const one of this.all.values()) {
+      one.update(camera, tags, this.onDeck, dt);
+    }
+  }
+
+  private readonly onDeck = (
+    whose: number,
+    seat: number,
+    state: State,
+  ): void => {
+    const found = this.lieOf(whose);
+    if (found) {
+      found.vessel.standOn(placeOf(whose, seat), found.lies, spot);
+      [state.x, state.y, state.z] = spot.toArray();
+      state.yaw = found.lies.heading - Math.PI / 2;
+    }
+  };
 }
+
+/** Which of the places on a boat is whose: the same on every screen, with nobody
+ *  having to say. */
+export const placeOf = (skipper: number, seat: number): number =>
+  ((seat - skipper + TOGETHER.most) % TOGETHER.most) - 1;
 
 /** How far beside one of them to come down. */
 export const besideOf = (one: Friend): number =>

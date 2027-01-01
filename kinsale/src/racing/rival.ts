@@ -241,6 +241,30 @@ export class Rival implements Racer {
     }
   }
 
+  /** One frame of being where another screen has it, which is the one that is
+   *  driving it. It is eased there, as that is only heard now and then. */
+  led(track: Track, to: Racer, dt: number): void {
+    const k = 1 - Math.exp(-RACING.shared.eases * dt);
+    const was = this.v;
+    const wasOff = this.off;
+    this.v = to.v;
+    this.gone += to.v * dt;
+    const far = to.gone - this.gone;
+    this.gone += Math.abs(far) > RACING.shared.jump ? far : far * k;
+    this.off += (to.off - this.off) * k;
+    if (dt > 0) {
+      const aside = (this.off - wasOff) / dt;
+      this.aside += (aside - this.aside) * (1 - Math.exp(-4 * dt));
+    }
+    if (this.group.visible) {
+      this.stand(track, dt, this.v - was, false);
+      this.sit(dt);
+    } else {
+      const {x, z} = track.at(this.gone, this.off);
+      Object.assign(this.body, {x, z});
+    }
+  }
+
   /** No further to one side than there is room for. */
   keep(track: Track, off: number): number {
     const i = track.wrap(Math.floor(this.gone / track.step));

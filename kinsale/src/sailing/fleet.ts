@@ -123,6 +123,23 @@ export class Fleet {
     return made;
   }
 
+  /** One for somebody who is to sail along behind that one, of the same kind and
+   *  kept the nearest to it. None of those that are in use. */
+  like(which: number): Vessel | null {
+    const lead = this.all[which]?.moored;
+    if (!lead) {
+      return null;
+    }
+    const far = ({moored: {x, z}}: Vessel): number =>
+      Math.hypot(x - lead.x, z - lead.z);
+    return this.all
+      .filter(
+        (one, k) =>
+          k !== which && one !== this.taken && one.moored.kind === lead.kind,
+      )
+      .reduce<Vessel | null>((a, b) => (a && far(a) <= far(b) ? a : b), null);
+  }
+
   /** After they have moved. */
   update(fly: FlyCamera, dt: number): void {
     const {feet, way} = fly.doing;

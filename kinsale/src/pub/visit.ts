@@ -9,6 +9,7 @@ import {type PubGlass, buildPub} from "../ui/pub";
 import {Barman} from "./barman";
 import {Drinking, Tilt} from "./drink";
 import {pintForJoe} from "./joe";
+import type {Card} from "../together/play";
 import {drawPint} from "./picture";
 import {Pint} from "./pint";
 import {PubSound} from "./pubSound";
@@ -22,6 +23,7 @@ import {
   flowOf,
   inside,
   outside,
+  shown,
 } from "./stout";
 
 // A visit to Sam's: in at the door, about the room, behind the counter to pull a
@@ -56,6 +58,10 @@ export class Pub {
   readonly glass: PubGlass;
   readonly stage = {mode: "walk" as "walk" | "pour" | "drink"};
   stout = new Stout();
+  /** Told as they start on a glass, and what it was worth: for a round of them
+   *  with others, which is together/barRound.ts. */
+  onStart: () => void = () => {};
+  onScore: (card: Card) => void = () => {};
   readonly tilt = new Tilt();
   readonly drinking = new Drinking();
   private readonly noises: PubSound;
@@ -266,6 +272,11 @@ export class Pub {
     });
   }
 
+  /** Another glass, from wherever in there they are. */
+  again(): void {
+    void this.glass.behind(() => this.start());
+  }
+
   /** Out in the room, on their feet. */
   private stroll(): void {
     const was = this.stage.mode;
@@ -286,6 +297,7 @@ export class Pub {
 
   /** Behind the counter, with an empty glass. */
   private start(): void {
+    this.onStart();
     this.stage.mode = "pour";
     this.tilt.stop();
     this.barman.show(this.wear());
@@ -778,6 +790,11 @@ export class Pub {
       score.total >= best,
     );
     this.glass.score(score, best, picture);
+    this.onScore({
+      brand: this.brand,
+      total: score.total,
+      marks: score.marks.map(mark => ({id: mark.id, ...shown(mark)})),
+    });
   }
 
   private fill(): void {

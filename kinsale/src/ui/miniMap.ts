@@ -72,7 +72,12 @@ export class MiniMap {
   /** Where the map was last tapped, and when. */
   private tapped: {x: number; y: number; t: number} | null = null;
   /** Whoever else is about, for a dot each: see src/together. */
-  others: ReadonlyArray<{x: number; z: number; colour: string}> = [];
+  others: ReadonlyArray<{
+    x: number;
+    z: number;
+    colour: string;
+    name: string;
+  }> = [];
   /** Told where on the map they tapped twice, metres. */
   onPick: (x: number, z: number) => void = () => {};
 
@@ -187,10 +192,12 @@ export class MiniMap {
       x: over(one.x),
       y: down(one.z),
       colour: one.colour,
+      name: one.name,
     }));
     const [tx, ty] = [this.tailX * k, this.tailY * k];
     const now = [x, y, tx, ty, ...others.flatMap(one => [one.x, one.y])]
       .map(n => n.toFixed(1))
+      .concat(others.map(one => one.name))
       .join();
     if (now === this.last) {
       return;
@@ -208,7 +215,21 @@ export class MiniMap {
       c.stroke();
     };
     // Under their own, which is the one that they look for.
-    others.forEach(one => spot(one.x, one.y, one.colour));
+    others.forEach(one => {
+      spot(one.x, one.y, one.colour);
+      // Who it is, on whichever side there is room.
+      c.font = `700 ${M.letters * k}px system-ui, sans-serif`;
+      c.textBaseline = "middle";
+      const left = one.x > this.over.width / 2;
+      c.textAlign = left ? "right" : "left";
+      const at = one.x + (left ? -1 : 1) * (r + 3 * k);
+      c.lineWidth = 3 * k;
+      c.lineJoin = "round";
+      c.strokeStyle = "rgba(255,255,255,0.9)";
+      c.strokeText(one.name, at, one.y);
+      c.fillStyle = one.colour;
+      c.fillText(one.name, at, one.y);
+    });
     const long = Math.sqrt(tx * tx + ty * ty);
     if (long > r) {
       // From each side of the dot to a point, and bent the way they turned.
