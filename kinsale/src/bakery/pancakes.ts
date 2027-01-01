@@ -13,6 +13,7 @@ import {
 import {Floppy} from "./floppy";
 import {Pool, Stream, cooks} from "./food";
 import {Pan} from "./pan";
+import {Sauce} from "./sauce";
 
 // Pancakes, three in a pile. Batter is poured for as long as a finger is down,
 // and cooks until it bubbles. Then a flick tosses it: the pan is swung, the
@@ -22,10 +23,13 @@ const C = BAKERY.pancake;
 const P = BAKERY.pan;
 const PLATE = BAKERY.views.plate.at;
 const BATTER = 0xf6e3b0;
+const {lemon: LEMON, chocolate: CHOCOLATE, lies: LIES} = BAKERY.sauces;
 
 const from = new THREE.Vector3();
 const spot = new THREE.Vector3();
 const going = new THREE.Vector3();
+const up = new THREE.Vector3();
+const at = new THREE.Vector3();
 
 /** One side of it. `holes` is the bubbles that burst while it was the top. */
 const SIDE = /* glsl */ `
@@ -100,6 +104,21 @@ const TOPS = [
   {id: "chocolate", art: "🍫", says: "Chocolate"},
 ];
 
+/** How far out the edge of one is that way, and where, left in `rim`. */
+function rimAt(body: Floppy, turned: number, rim: THREE.Vector3): number {
+  let best = Infinity;
+  for (let k = 0; k < 56; k++) {
+    body.over(1, k / 56, at, up);
+    const [x, z] = [at.x - body.middle.x, at.z - body.middle.z];
+    const off = Math.abs(Math.sin((Math.atan2(z, x) - turned) / 2));
+    if (off < best) {
+      best = off;
+      rim.copy(at);
+    }
+  }
+  return Math.hypot(rim.x - body.middle.x, rim.z - body.middle.z);
+}
+
 export class Pancakes implements Cook {
   readonly group = new THREE.Group();
   readonly pan = new Pan();
@@ -110,7 +129,11 @@ export class Pancakes implements Cook {
   readonly pile: Array<Pancake> = [];
   private readonly stream = new Stream(BATTER);
   private readonly berries: Bits;
-  private readonly drops: Bits;
+  private readonly sauces = {
+    lemon: new Sauce(LEMON, PLATE[0], PLATE[2], LIES),
+    chocolate: new Sauce(CHOCOLATE, PLATE[0], PLATE[2], LIES * 2),
+  };
+  private readonly jet = new Stream(0xffffff);
   private readonly sugar: Bits;
   private pouring = false;
   private finger: {x: number; y: number} | null = null;
@@ -124,6 +147,10 @@ export class Pancakes implements Cook {
   private readonly cooked: Array<number> = [];
   private readonly topped = new Set<string>();
   private shower: {id: string; left: number; due: number} | null = null;
+  /** What is being poured, for how long it has been, and how far round it had got
+   *  the last time. */
+  private sauce: {id: "lemon" | "chocolate"; age: number; done: number} | null =
+    null;
   private finish = false;
   private folded = 0;
 
@@ -136,16 +163,6 @@ export class Pancakes implements Cook {
         bounce: 0.38,
         rough: 0.45,
         most: 36,
-      },
-      floor,
-    );
-    this.drops = new Bits(
-      {
-        shape: new THREE.SphereGeometry(0.0042, 10, 8),
-        r: 0.0042,
-        bounce: 0,
-        rough: 0.15,
-        most: 260,
       },
       floor,
     );
@@ -162,7 +179,9 @@ export class Pancakes implements Cook {
       this.pan.group,
       this.stream.mesh,
       this.berries.mesh,
-      this.drops.mesh,
+      this.sauces.lemon.group,
+      this.sauces.chocolate.group,
+      this.jet.mesh,
       this.sugar.mesh,
     );
     this.pan.group.add(this.now.pool.mesh);
@@ -279,13 +298,16 @@ export class Pancakes implements Cook {
     } else if (id === "eat") {
       this.finish = true;
       this.clock = 0;
+    } else if (id === "lemon" || id === "chocolate") {
+      const top = this.pile.at(-1)?.body;
+      if (top && !this.sauce) {
+        this.topped.add(id);
+        this.sauces[id].lay(top);
+        this.sauce = {id, age: 0, done: 0};
+      }
     } else if (!this.shower) {
       this.topped.add(id);
-      this.shower = {
-        id,
-        left: id === "berries" ? 12 : id === "sugar" ? 130 : 170,
-        due: 0,
-      };
+      this.shower = {id, left: id === "berries" ? 12 : 130, due: 0};
     }
   }
 
@@ -362,7 +384,9 @@ export class Pancakes implements Cook {
       this.another();
     }
     this.sprinkle(dt);
-    for (const one of [this.berries, this.drops, this.sugar]) {
+    this.drizzle(dt);
+    const {lemon, chocolate} = this.sauces;
+    for (const one of [this.berries, this.sugar, lemon, chocolate]) {
       one.step(dt);
     }
     if (this.finish && this.clock > 0.5 && !this.dish) {
@@ -489,22 +513,7 @@ export class Pancakes implements Cook {
       shower.left--;
       const a = Math.random() * Math.PI * 2;
       const r = Math.sqrt(Math.random()) * 0.06;
-      const wide = this.pile.at(-1)?.wide ?? 0.07;
-      if (shower.id === "chocolate") {
-        // To and fro over it, like somebody would.
-        const t = shower.left / 170;
-        from.set(
-          PLATE[0] + wide * 0.85 * (2 * t - 1),
-          0.2,
-          PLATE[2] +
-            wide *
-              0.9 *
-              Math.sqrt(1 - 0.72 * (2 * t - 1) ** 2) *
-              Math.sin(t * Math.PI * 12),
-        );
-      } else {
-        from.set(PLATE[0] + Math.cos(a) * r, 0.24, PLATE[2] + Math.sin(a) * r);
-      }
+      from.set(PLATE[0] + Math.cos(a) * r, 0.24, PLATE[2] + Math.sin(a) * r);
       going.set(
         (Math.random() - 0.5) * 0.06,
         -0.3,
@@ -514,23 +523,123 @@ export class Pancakes implements Cook {
         this.berries.drop(from, going, 0x2f3b78, 0.85 + Math.random() * 0.35);
         shower.due += 0.075;
         this.kit.sound.pop();
-      } else if (shower.id === "sugar") {
+      } else {
         this.sugar.drop(from, going, 0xffffff, 0.8 + Math.random() * 0.6);
         shower.due += 0.008;
-      } else {
-        const lemon = shower.id === "lemon";
-        this.drops.drop(
-          from,
-          going,
-          lemon ? 0xf7e36a : 0x3a1a0c,
-          lemon ? 0.5 : 0.75,
-        );
-        shower.due += 0.007;
       }
     }
     if (shower.left === 0) {
       this.shower = null;
     }
+  }
+
+  /** Lemon juice or chocolate, over the top one and down the side of them. */
+  private drizzle(dt: number): void {
+    const {sauce, jet, pile} = this;
+    const top = pile.at(-1);
+    if (!sauce || !top?.body) {
+      jet.show(null);
+      return;
+    }
+    const kind = BAKERY.sauces[sauce.id];
+    const it = this.sauces[sauce.id];
+    const {x, z} = top.body.middle;
+    sauce.age += dt;
+    // It takes a moment to get down there, and the last of it as long.
+    const falls = 0.14;
+    const done = THREE.MathUtils.clamp((sauce.age - falls) / kind.pours, 0, 1);
+    const wide = top.wide;
+    // Often enough that there are no gaps in it, however fast it goes.
+    const many = Math.ceil((done - sauce.done) * 420);
+    for (let n = 1; n <= many; n++) {
+      const t = sauce.done + ((done - sauce.done) * n) / many;
+      this.along(sauce.id, t, wide, spot);
+      spot.x += x;
+      spot.z += z;
+      const wild = sauce.id === "lemon";
+      it.land(spot.x, spot.z, wild ? 0.75 + 0.25 * Math.sin(t * 61) : 1);
+      if (wild && Math.random() < 0.09) {
+        // It spatters.
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.014 + Math.random() * 0.024;
+        it.land(spot.x + Math.cos(a) * r, spot.z + Math.sin(a) * r, 0.45);
+      }
+      this.edge(it, spot.x - x, spot.z - z);
+    }
+    sauce.done = done;
+    this.along(sauce.id, done, wide, from);
+    const high = 0.26;
+    const first = Math.min(1, sauce.age / falls);
+    const last = Math.max(0, sauce.age - falls - kind.pours) / falls;
+    from.set(
+      from.x + x,
+      THREE.MathUtils.lerp(high, this.high, last ** 2),
+      from.z + z,
+    );
+    jet.show(
+      from,
+      THREE.MathUtils.lerp(high, this.high, first ** 2),
+      kind.stream,
+      kind.colour,
+    );
+    this.kit.sound.pouring(sauce.id === "lemon" ? 0.35 : 0.2);
+    if (last >= 1) {
+      this.sauce = null;
+      jet.show(null);
+    }
+  }
+
+  /** Where it is being poured, from the middle: juice round and round, and the
+   *  chocolate to and fro, like somebody would. */
+  private along(
+    id: "lemon" | "chocolate",
+    t: number,
+    wide: number,
+    to: THREE.Vector3,
+  ): void {
+    if (id === "lemon") {
+      const a = t * Math.PI * 4.4;
+      const r = wide * (0.1 + 0.66 * Math.sqrt(t) + 0.2 * Math.sin(a * 2.3));
+      to.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      return;
+    }
+    const x = 1.9 * t - 0.95;
+    to.set(
+      wide * x,
+      0,
+      wide * 1.05 * Math.sqrt(1 - 0.9 * x * x) * Math.sin(t * Math.PI * 8),
+    );
+  }
+
+  /** What has got to the edge of the top one there runs down the side, as far as
+   *  the plate or one further down that sticks out. */
+  private edge(it: Sauce, dx: number, dz: number): void {
+    const {pile} = this;
+    const top = pile.at(-1)?.body;
+    if (!top) {
+      return;
+    }
+    const {middle} = top;
+    const turned = Math.atan2(dz, dx);
+    const rim = rimAt(top, turned, from);
+    if (Math.hypot(dx, dz) < rim - 0.008) {
+      return;
+    }
+    let low = 0.012;
+    for (const {body} of pile.slice(0, -1)) {
+      if (!body) {
+        continue;
+      }
+      // Each as far out as it is there, seen from the middle of the top one.
+      const far =
+        rimAt(body, turned, going) +
+        (body.middle.x - middle.x) * Math.cos(turned) +
+        (body.middle.z - middle.z) * Math.sin(turned);
+      if (far > rim + 0.003) {
+        low = Math.max(low, going.y);
+      }
+    }
+    it.drip(from, -turned, low);
   }
 
   private mark(): void {
@@ -611,6 +720,8 @@ export class Pancakes implements Cook {
   }
 
   dispose(): void {
+    this.sauces.lemon.dispose();
+    this.sauces.chocolate.dispose();
     this.kit.sound.sizzle(0, false);
   }
 }

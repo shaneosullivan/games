@@ -202,6 +202,9 @@ town is baked), and the shore and the roads leave those nearly alone.
   roads are in (`settleWalls` in `world/grading.ts`). No shelf is made there.
 - **A drop from one post to the next** comes out as a row of peaks if it runs at
   a slant. Make it a slope that goes by how far it is from the edge.
+- **A yard at the foot of a street's wall** cannot be right while the posts under
+  the street are: let those sink, as nobody sees them, and fit the yard to the
+  survey's own 2 m readings (`world/actonsYard.ts`).
 - **A height set by hand** (`floor`, `foot`, `stands`) does not move with the
   ground. After any change to the ground they all want looking at again.
 
@@ -946,6 +949,9 @@ to press and read and where to look from, and `ui/bakery.ts` puts that up.
 - A flick is watched for `BAKERY.pancake.winds` before it is a toss, or a hard one
   and a gentle one are the same: a finger has hardly begun to move by then. How far
   it turns is helped along, and how far sideways it goes is not.
+- **Lemon juice and chocolate are poured, not dropped** (`sauce.ts`,
+  `BAKERY.sauces`): how deep it lies is kept on a grid, laid over the top pancake
+  as a skin, and it runs down the side where it gets to the edge.
 - The best stars for each are kept under `kinsale.cooked`.
 
 ## Jenny's Grooming Salon
