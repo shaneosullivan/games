@@ -2,14 +2,22 @@ import * as THREE from "three";
 import {SAILING} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
 import {Wake} from "../play/spray";
-import {shellMaterial} from "../render/shell";
-import type {Moored} from "../world/boats";
+import {Shell, shellMaterial} from "../render/shell";
+import {type Moored, rudder, steeringWheel} from "../world/boats";
 import {Rig} from "./rig";
 import {Vessel, Waters} from "./vessel";
 
 // All the boats in the harbour, any of which can be sailed. On their moorings
 // they are drawn many at once (world/boats.ts); the one that is being sailed is
 // taken out of there and drawn by itself, and put back when it is left.
+
+/** A boat with what turns on it: its wheel and its rudder. */
+interface Helmed {
+  hull: THREE.InstancedMesh;
+  /** How far over the wheel is, from -1 to 1: to the side that they are turning
+   *  to, at the top of the one and the back of the other. */
+  steer(over: number): void;
+}
 
 export class Fleet {
   readonly group = new THREE.Group();
@@ -18,10 +26,12 @@ export class Fleet {
   near: Vessel | null = null;
   /** How loud the water is along its side. */
   heard = 0;
+  /** Told when one goes into another, how fast, metres a second. */
+  onBump: (hard: number, at: Vessel) => void = () => {};
   private taken: Vessel | null = null;
   private readonly hull = new THREE.Group();
   /** One of each kind, for whichever is being sailed. */
-  private readonly hulls = new Map<number, THREE.InstancedMesh>();
+  private readonly hulls = new Map<number, Helmed>();
   private readonly rig = new Rig();
   private readonly wake = new Wake();
   /** What leaves it, which is the same froth as somebody skimming along. */
@@ -40,6 +50,10 @@ export class Fleet {
     private readonly waters: Waters,
   ) {
     this.all = boats.map(one => new Vessel(one, waters));
+    for (const one of this.all) {
+      one.mates = this.all;
+      one.onBump = hard => this.onBump(hard, one);
+    }
     this.hull.matrixAutoUpdate = false;
     this.hull.add(this.rig.group);
     this.group.add(this.hull, this.wake.mesh);
@@ -50,15 +64,44 @@ export class Fleet {
     this.taken?.leave();
     vessel.board();
     this.taken = vessel;
-    const {kind, boat, color} = vessel.moored;
-    let hull = this.hulls.get(kind);
-    if (!hull) {
-      hull = this.hullOf(boat.geometry);
-      this.hulls.set(kind, hull);
-      this.hull.add(hull);
+    const {kind, color} = vessel.moored;
+    let made = this.hulls.get(kind);
+    if (!made) {
+      made = this.helmed(vessel.moored);
+      this.hulls.set(kind, made);
+      this.hull.add(made.hull);
     }
+    const {hull} = made;
     hull.setColorAt(0, color);
     hull.instanceColor!.needsUpdate = true;
+  }
+
+  private helmed({boat, kind}: Moored): Helmed {
+    const hull = this.hullOf(boat.bare());
+    const {at, r, hangs, blade} = SAILING.kinds[kind];
+    const wheel = this.part(s => steeringWheel(s, [0, 0], r, 28, 7), at);
+    const helm = this.part(s => rudder(s, [0, 0], blade), hangs);
+    hull.add(wheel, helm);
+    return {
+      hull,
+      steer: over => {
+        wheel.rotation.x = over * SAILING.wheel.turns;
+        helm.rotation.y = over * SAILING.rudder;
+      },
+    };
+  }
+
+  private part(
+    shape: (s: Shell) => void,
+    [x, y]: readonly [number, number],
+  ): THREE.Mesh {
+    const s = new Shell();
+    shape(s);
+    const mesh = new THREE.Mesh(s.geometry(), this.material);
+    mesh.position.set(x, y, 0);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    return mesh;
   }
 
   private hullOf(geometry: THREE.BufferGeometry): THREE.InstancedMesh {
@@ -70,14 +113,14 @@ export class Fleet {
   }
 
   /** What one of them looks like, for somebody else who is sailing it. */
-  another(which: number): THREE.InstancedMesh | null {
+  another(which: number): Helmed | null {
     const one = this.all[which]?.moored;
     if (!one) {
       return null;
     }
-    const hull = this.hullOf(one.boat.geometry);
-    hull.setColorAt(0, one.color);
-    return hull;
+    const made = this.helmed(one);
+    made.hull.setColorAt(0, one.color);
+    return made;
   }
 
   /** After they have moved. */
@@ -89,7 +132,7 @@ export class Fleet {
       this.taken = null;
     }
     const {taken, going} = this;
-    this.hulls.forEach((hull, kind) => {
+    this.hulls.forEach(({hull}, kind) => {
       hull.visible = kind === taken?.moored.kind;
     });
     if (taken) {
@@ -97,6 +140,7 @@ export class Fleet {
       this.hull.matrixWorldNeedsUpdate = true;
       taken.unseen = 0;
       going.velocity.copy(taken.velocity);
+      this.hulls.get(taken.moored.kind)!.steer(taken.wheel);
     } else {
       going.velocity.set(0, 0, 0);
     }
@@ -121,6 +165,9 @@ export class Fleet {
       way !== "climb";
     let least: number = SAILING.reach;
     for (const one of this.all) {
+      if (one.drifting) {
+        one.drift(dt);
+      }
       if (free && feet.y < 4) {
         const off = one.off(feet.x, feet.z);
         if (off < least) {

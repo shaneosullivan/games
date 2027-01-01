@@ -528,6 +528,12 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   the map takes it to the water there. Left somewhere, it is back on its mooring
   once it is out of sight. Every berth has a lane of open water ahead of it
   (`HARBOUR.fairway`), or the boat there could not get out.
+  The steering wheel and the rudder turn (`Fleet.helmed()`), and going ahead is
+  what fills the sails (`SAILING.fills`). A boat that is hit is knocked off its
+  mooring (`Vessel.hit()`): a push through where they touch, by what each weighs
+  (`weighs`), which shoves it, swings it round and rocks it until the water has
+  stopped it. So boats do not stop each other as walls do: `afloat` in
+  `world/solids.ts`.
 - **Hair that hangs is kept out of their back** by `person/hang.ts`, which goes
   by the rings of the torso in `person/body.ts`: change one, change the other.
 - **Swimming sends out rings** (`SWIM`), one to a stroke, weaker than the wake of

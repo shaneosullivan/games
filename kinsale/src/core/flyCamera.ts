@@ -763,7 +763,7 @@ export class FlyCamera {
       this.pitch += (pitch - this.pitch) * (1 - Math.exp(-1.2 * dt));
     }
     doing.yaw = what.yaw;
-    doing.helm = what.wheel;
+    doing.helm = {over: what.wheel, high: what.wheelHigh};
     doing.feet.set(x, y, z);
     this.eased = position.y;
     this.follow(dt, 1);

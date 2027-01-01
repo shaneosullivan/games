@@ -1010,6 +1010,13 @@ async function build(
     sees: (x, z) => sees(x, 0, z),
   });
   scene.add(fleet.group);
+  fleet.onBump = (hard, {x, z}) => {
+    const {feet} = flyer.doing;
+    const far = Math.hypot(x - feet.x, z - feet.z);
+    if (hard > 0.4) {
+      sound.bump(hard * Math.max(0, 1 - far / BALLOON.heard));
+    }
+  };
   const riding = buildRiding(
     app,
     () => {

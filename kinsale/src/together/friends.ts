@@ -203,11 +203,14 @@ class BoatRide implements Ride {
   };
   private readonly was = new THREE.Vector2(NaN, NaN);
   private readonly sails: boolean;
+  private readonly steer?: (over: number) => void;
   private readonly size: number;
   private readonly long: number;
 
   constructor(which: number, {fleet}: Here) {
-    const hull = fleet.another(which);
+    const made = fleet.another(which);
+    this.steer = made?.steer;
+    const hull = made?.hull;
     const one = fleet.all[hull ? which : 0];
     this.sails = one.moored.kind === 0;
     this.size = one.moored.size;
@@ -227,6 +230,7 @@ class BoatRide implements Ride {
     lieAs(hull.matrix, {...s, x, rise, z, heading}, this.size);
     hull.matrixWorldNeedsUpdate = true;
     this.rig.update(this.sails, s.wind, dt);
+    this.steer?.(s.wheel);
     // How fast is not said, as somebody stood still on it is not going anywhere.
     const far = Math.hypot(x - was.x, z - was.y);
     if (dt > 0 && far < TOGETHER.jump) {

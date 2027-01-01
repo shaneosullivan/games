@@ -15341,13 +15341,72 @@ export interface BalloonSpec {
 export const SAILING = {
   /** The boats: world/boats.ts. How fast each goes flat out, metres a second;
    *  how far into a turn it leans, or out of one if it is less than nothing,
-   *  radians; how far its bow comes up; and where they stand to steer it, along
-   *  it and up, at the boat's own size. */
+   *  radians; and how far its bow comes up. Then its steering wheel, at the
+   *  boat's own size: where the middle of it is, along it and up, how big it is,
+   *  and where what it is on goes to from there; and how high the floor is.
+   *  Then where its rudder hangs, and how far up and down and back it goes from
+   *  there; and what it weighs, kilos. */
   kinds: [
-    {most: 10, banks: -0.05, lifts: 0.01, helm: [-4.1, 0.98]},
-    {most: 14, banks: 0.11, lifts: 0.07, helm: [-2.15, 1.04]},
-    {most: 8.5, banks: -0.05, lifts: 0.03, helm: [-0.5, 1.28]},
+    {
+      most: 10,
+      banks: -0.05,
+      lifts: 0.01,
+      at: [-3.66, 1.78],
+      r: 0.42,
+      post: [0.12, -0.85],
+      floor: 0.98,
+      hangs: [-5.03, 0],
+      blade: {head: 0.8, foot: -0.95, wide: 0.62},
+      weighs: 5000,
+    },
+    {
+      most: 14,
+      banks: 0.11,
+      lifts: 0.07,
+      at: [-1.78, 1.9],
+      r: 0.3,
+      post: [0.4, 0],
+      floor: 1.04,
+      hangs: [-4.7, 0],
+      blade: {head: 0.62, foot: -0.7, wide: 0.5},
+      weighs: 3800,
+    },
+    {
+      most: 8.5,
+      banks: -0.05,
+      lifts: 0.03,
+      at: [-0.2, 2.1],
+      r: 0.34,
+      post: [0.4, 0],
+      floor: 1.28,
+      hangs: [-4.74, 0],
+      blade: {head: 1.1, foot: -0.9, wide: 0.75},
+      weighs: 8500,
+    },
   ] as const,
+  /** How many spokes, how far round it goes with the stick right over, radians,
+   *  and how far behind it they stand, metres, whatever size the boat is. Somebody
+   *  else's is taken to be this high above their feet. */
+  wheel: {spokes: 6, turns: 2.4, stands: 0.44, high: 0.85},
+  /** How far over the rudder goes, radians. */
+  rudder: 0.6,
+  /** One that was knocked is stopped when it is slower than this, metres a
+   *  second. */
+  rests: 0.04,
+  /** When two of them meet. They may overlap by `slack`, metres, or they would
+   *  never lie quiet side by side. `bounce` is how much of their speed they come
+   *  apart with again, and `rubs` how hard their sides drag on each other.
+   *  `spins` is how soon the water stops one that is swinging round. `rock` is
+   *  how quick it goes over and back, and bow up and down, radians a second, how
+   *  soon that dies away, and how fast a knock of a metre a second sets it going
+   *  each way, and at most. */
+  bumps: {
+    slack: 0.05,
+    bounce: 0.25,
+    rubs: 0.2,
+    spins: 0.55,
+    rock: {roll: 2.5, pitch: 3.2, fades: 0.55, tips: [0.22, 0.05], most: 0.9},
+  },
   /** How quickly it gets to that, and how much slower it stops by itself: one
    *  over seconds. Backward is this share of it. */
   gathers: 0.55,
@@ -15380,7 +15439,10 @@ export const SAILING = {
   heels: 0.13,
   eases: 1.1,
   hoist: 2.6,
-  belly: 0.75,
+  belly: 2.3,
+  /** How full they are with the boat stopped, as a share of that, and how fast
+   *  it is going when they are as full as they get, as a share of flat out. */
+  fills: {slack: 0.12, full: 0.6},
   cloth: 0xf3efe2,
   /** How far off the camera is, in times of how far it is when they walk; how
    *  much higher; how far it looks down; and how quickly it comes round. */

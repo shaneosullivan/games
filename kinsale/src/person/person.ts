@@ -14,6 +14,7 @@ import {
   RALLY,
   SKID,
   TOSS,
+  SAILING,
 } from "../config";
 import {dress} from "../render/lit";
 import {BONES, Body, bodyOf} from "./body";
@@ -100,8 +101,9 @@ export interface Doing {
   cuddle: boolean;
   /** Down on one knee, petting a dog. */
   pets: boolean;
-  /** At the wheel of a boat, and how far over it is, from -1 to 1. */
-  helm?: number;
+  /** At the wheel of a boat: how far over it is, from -1 to 1, and how high
+   *  the middle of it is above their feet, metres. */
+  helm?: {over: number; high: number};
   /** The bench they are sat on, and just where on it. */
   bench: Seat | null;
   /** What that is doing to the ground, the longer they wait. */
@@ -1379,9 +1381,11 @@ export class Person {
 
   /** One hand down in the water, and looking along it. */
   /** Stood up at the wheel of a boat, both hands on it. */
-  private steering(w: Pose, over: number): void {
-    w.armLx = -0.95 - 0.28 * over;
-    w.armRx = -0.95 + 0.28 * over;
+  private steering(w: Pose, {over, high}: {over: number; high: number}): void {
+    // Up or down to where it is.
+    const reach = -0.95 - (high - SAILING.wheel.high) * 1.6;
+    w.armLx = reach - 0.28 * over;
+    w.armRx = reach + 0.28 * over;
     w.armLz = -0.12;
     w.armRz = 0.12;
     w.elbowL = w.elbowR = -0.45;

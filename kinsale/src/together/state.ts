@@ -1,5 +1,13 @@
 import * as THREE from "three";
-import {BALLOON, BIKES, HORSES, KARTS, RALLY, TOGETHER} from "../config";
+import {
+  BALLOON,
+  BIKES,
+  HORSES,
+  KARTS,
+  RALLY,
+  TOGETHER,
+  SAILING,
+} from "../config";
 import type {Balloons} from "../balloon/field";
 import type {FlyCamera} from "../core/flyCamera";
 import type {Fleet} from "../sailing/fleet";
@@ -263,7 +271,10 @@ export function doingOf(s: State, doing: Doing): void {
   doing.header.much = s.headMuch;
   doing.header.over = s.headOver;
   doing.header.bent = s.headBent;
-  doing.helm = rideOn(s) === "boat" ? s.wheel : undefined;
+  doing.helm =
+    rideOn(s) === "boat"
+      ? {over: s.wheel, high: SAILING.wheel.high}
+      : undefined;
   doing.bench = has(s, "bench")
     ? {x: s.benchX, y: s.benchY, z: s.benchZ, yaw, long: 1}
     : null;
