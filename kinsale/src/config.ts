@@ -981,6 +981,55 @@ export const BRICK_LANE = {
   give: 0.15,
 };
 
+/** The yard behind Actons, more than three metres below Lower O'Connell Street
+ *  with a wall straight up to it: world/actonsYard.ts. The ground is only known
+ *  every five metres, and the street's had been carried out over the yard in a
+ *  row of humps. */
+export const ACTONS_YARD = {
+  /** Down the middle of the street, and how far to each side of it nobody sees
+   *  the ground: out to the back of the wall, and of the pavement across from
+   *  it. */
+  street: [
+    [47, 183],
+    [54, 208],
+    [51, 227],
+    [69, 257],
+    [85, 281],
+    [112, 323],
+  ] as ReadonlyArray<readonly [number, number]>,
+  hidden: 4.5,
+  /** How high the yard is, as it was measured from the air every two metres: z,
+   *  the first x, and then each on from there. The first few of each row are
+   *  by the wall, where what was measured is half the yard and half the street,
+   *  and are as the yard is just clear of it; but for the first three rows,
+   *  where a bank goes up to the corner of the street. */
+  measured: [
+    [238, 64, [6.3, 5.2, 4.3, 3.8, 3.7, 3.6, 3.4, 3.2]],
+    [240, 66, [5.9, 4.4, 3.8, 3.8, 3.6, 3.6, 3.5, 3.3]],
+    [242, 66, [5.9, 4.5, 3.8, 3.8, 3.7, 3.7, 3.6, 3.4]],
+    [244, 68, [3.8, 3.8, 3.8, 3.8, 3.7, 3.7, 3.4, 3.3]],
+    [246, 70, [3.7, 3.7, 3.7, 3.8, 3.5, 3.3, 3.3, 3.1]],
+    [248, 70, [3.5, 3.5, 3.5, 3.5, 3.2, 3.2, 3.1, 2.9]],
+    [250, 72, [3.3, 3.3, 3.3, 3.2, 3.1, 3, 2.8, 2.8]],
+    [252, 74, [3.3, 3.3, 3.3, 3.2, 3.1, 3, 3, 2.7]],
+    [254, 74, [3.3, 3.3, 3.3, 3.2, 3.2, 3.1, 2.9, 2.9]],
+    [256, 76, [3.2, 3.2, 3.2, 3.1, 3.1, 3.2, 3.3, 3.1]],
+    [258, 76, [3.2, 3.2, 3.1, 3.2, 3.3, 3.7, 3.6, 3.4]],
+    [260, 78, [3.2, 3.2, 3.3, 3.9, 4, 3.9, 3.7, 3.4]],
+    [262, 80, [3.4, 4, 4.4, 4.3, 4.2, 4, 3.7, 3.4]],
+    [264, 80, [3.9, 4.5, 5, 4.6, 4.5, 4.2, 4, 3.7]],
+  ] as ReadonlyArray<readonly [number, number, ReadonlyArray<number>]>,
+  every: 2,
+  /** What is round it is kept as it is, this far out. */
+  round: 14,
+  /** How many times over the posts of the ground are moved to fit, and how much
+   *  of the way each time. */
+  passes: 300,
+  give: 0.06,
+  /** And how much right behind the pavements, this far out from `hidden`. */
+  firm: {out: 1.5, give: 0.1},
+};
+
 /** The top of Saint John's Hill, beside the Municipal Hall: world/layBy.ts. */
 export const LAY_BY = {
   /** Down the middle of the road there. */

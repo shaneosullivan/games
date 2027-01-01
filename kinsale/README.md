@@ -202,6 +202,9 @@ town is baked), and the shore and the roads leave those nearly alone.
   roads are in (`settleWalls` in `world/grading.ts`). No shelf is made there.
 - **A drop from one post to the next** comes out as a row of peaks if it runs at
   a slant. Make it a slope that goes by how far it is from the edge.
+- **A yard at the foot of a street's wall** cannot be right while the posts under
+  the street are: let those sink, as nobody sees them, and fit the yard to the
+  survey's own 2 m readings (`world/actonsYard.ts`).
 - **A height set by hand** (`floor`, `foot`, `stands`) does not move with the
   ground. After any change to the ground they all want looking at again.
 
