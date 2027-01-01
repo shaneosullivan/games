@@ -287,6 +287,10 @@ src/
   pub/pubSound.ts    pouring, splashing and swallowing
   ui/pub.ts          Go In, Pour a Pint, the two sliders and the score
   ui/karting.ts      Drive, Race or Time Trial; the line across the top; times
+  indoors.ts         the page with only a room in it, and no town
+  core/trip.ts       how that page is gone to, and come back from
+  core/fitted.ts     keeps the picture and the page the size of the screen
+  render/renderer.ts what draws it all, in the town or indoors
   salon/visit.ts     a visit to Jenny's Grooming Salon, which is all of Pets in a
                      frame
   salon/waiting.ts   the dog in the bath, until that has come
@@ -733,8 +737,8 @@ game would take them for something to hide what is behind.
 Sam's Bar is on The Glen. `world/samsBar.ts` is the front of it, off
 photographs, and building 882981242 is `byHand` in the survey so that the map
 does not draw it too. Within `SAMS.asks` of the door there is Go In, and inside
-the town is neither drawn nor moved on. All the numbers are `PUB` in
-`config.ts`.
+the town is neither drawn nor moved on, or is not there at all: see Going in
+without the town. All the numbers are `PUB` in `config.ts`.
 
 - **The stout** (`pub/stout.ts`) goes by what is known of it. Stout holds
   nitrogen, which makes small bubbles that last. A stream that falls straight in
@@ -760,13 +764,36 @@ the town is neither drawn nor moved on. All the numbers are `PUB` in
 - **Drinking** goes by how the device is held. Without that, or if they say no,
   it is tipped by dragging, or with the arrow keys.
 
+## Going in without the town
+
+A tablet closes the page if it is asked for the town and for another game at
+once, and the town cannot be put by: nothing of it is kept once it is on the
+graphics card. So on a phone, a tablet, or a computer with little to spare
+(`tight` in `main.ts`), going in to Jenny's or to Sam's opens this same page again
+with `?inside=salon` or `?inside=pub` (`core/trip.ts`), and `indoors.ts` makes only
+the room. Coming out is a reload, to a place link at the door that was on the
+address all along.
+
+- With the light town that is 120 MB or so of JavaScript in place of 520, and in
+  Sam's 117 shapes on the card in place of 1,700. The cost is the town being built
+  again on the way out. Other computers keep the town, and are out at once.
+- **`?inside=` comes off the address as soon as it is read.** If the page is closed
+  and opened again by itself, that is then back to the town and not to whatever
+  was too much.
+- It only leaves once it has found that what is inside can be fetched, since there
+  is no town to go back to after that.
+- The clothes, the time of day, the sound, the language and a tour are all kept by
+  the browser already. A horse, or a kart left at the kerb, is back where it lives.
+- To try it on a computer: `?quality=light`.
+
 ## Jenny's Grooming Salon
 
 It is at 17 Featherbed Lane. The yellow house is the map's own, and
 `world/groomingSalon.ts` puts up the name over the door and a paw on a bracket.
 Within `SALON.asks` of the door there is Go In, and what is inside is
 [Pets](../pets/README.md), the whole game, in a frame over the top of the town.
-While they are in there the town is neither drawn nor moved on.
+While they are in there the town is neither drawn nor moved on, or is not there at
+all: see Going in without the town.
 
 - **None of it is fetched until somebody goes in**, and all of it is thrown away
   when they come out. The dog in the bath (`salon/waiting.ts`) is there until Pets

@@ -4468,7 +4468,7 @@ export class FlyCamera {
    *  from the middle of it: on whichever side is nearest and has room. They
    *  can do that even if there is gravity, as it is a long way to walk. */
   flyBeside(what: {at: THREE.Vector3; yaw: number}, off: number): void {
-    const {position, probe} = this;
+    const {position} = this;
     const {x, y, z} = what.at;
     const facing = Math.atan2(position.x - x, position.z - z);
     // Square on to it, on the side that they come from.
@@ -4503,25 +4503,55 @@ export class FlyCamera {
       this.flyTo(what.at);
       return;
     }
-    probe.set(spot.x, spot.y + FLY.eyeHeight, spot.z);
-    this.flyTo(what.at, probe.clone());
+    const lands = Math.atan2(spot.x - x, spot.z - z);
+    this.comeDown(what.at, spot, lands, lands + BESIDE.aside, BESIDE.down);
+  }
+
+  /** The same for a door: straight out in front of it, and facing it. */
+  flyToDoor({door, out}: {door: THREE.Vector3; out: THREE.Vector3}): void {
+    const {x, y, z} = door;
+    const faces = Math.atan2(out.x, out.z);
+    for (const off of BESIDE.door) {
+      const spot = this.walk(x + out.x * off, z + out.z * off, y);
+      if (
+        spot &&
+        Math.hypot(spot.x - x - out.x * off, spot.z - z - out.z * off) < 0.2 &&
+        Math.abs(spot.y - y) < 0.8
+      ) {
+        this.comeDown(door, spot, faces, faces, BESIDE.doorDown);
+        return;
+      }
+    }
+    this.flyTo(door);
+  }
+
+  /** Swoop to a spot by something and stand there. They face one way, and the
+   *  camera may another, looking this much down. */
+  private comeDown(
+    what: THREE.Vector3,
+    spot: Spot,
+    lands: number,
+    looks: number,
+    down: number,
+  ): void {
+    const stop = new THREE.Vector3(spot.x, spot.y + FLY.eyeHeight, spot.z);
+    this.flyTo(what, stop);
     const s = this.swoop;
     if (!s) {
       return;
     }
-    s.lands = Math.atan2(spot.x - x, spot.z - z);
+    s.lands = lands;
     // All the way down, and not to hover over it.
-    s.to.y = probe.y;
+    s.to.y = stop.y;
     s.over = this.clearance(s);
     const last = s.over.length - 1;
     s.over.forEach((high, k) => {
       s.over[k] = high * (1 - THREE.MathUtils.smoothstep(k / last, 0.75, 1));
     });
-    const face = Math.atan2(x - spot.x, z - spot.z) + BESIDE.aside;
     s.look.set(
-      spot.x + Math.sin(face) * 10,
-      probe.y - BESIDE.down * 10,
-      spot.z + Math.cos(face) * 10,
+      spot.x - Math.sin(looks) * 10,
+      stop.y - down * 10,
+      spot.z - Math.cos(looks) * 10,
     );
   }
 

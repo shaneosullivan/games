@@ -123,6 +123,15 @@ const CSS = `
 .k-pub-curtain { position: absolute; inset: 0; background: #0c0705;
   opacity: 0; transition: opacity 260ms; }
 .k-pub-curtain.shut { opacity: 1; pointer-events: auto; }
+/* Only if it is a while. The browser fades it by itself, as the page is too busy
+   to. */
+.k-pub-curtain p { position: absolute; inset: 0; margin: auto; display: grid;
+  place-content: center; text-align: center; opacity: 0;
+  color: #f3dcb4; font: 700 24px/1.5 system-ui, -apple-system, sans-serif; }
+.k-pub-curtain.shut p { animation: k-pub-wait 1.1s 400ms ease-in-out infinite
+  alternate; }
+.k-pub-curtain p:empty { display: none; }
+@keyframes k-pub-wait { from { opacity: 0; } 40%, to { opacity: 1; } }
 @media (min-width: 720px) {
   .k-pub-hint { top: max(12px, env(safe-area-inset-top)); }
   .k-pub-brands { top: auto; bottom: max(24px, env(safe-area-inset-bottom)); }
@@ -300,6 +309,8 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
   card.hidden = true;
   const page = make("div", "", card);
   const curtain = make("div", "k-pub-curtain", root);
+  const meanwhile = make("p", "", curtain);
+  meanwhile.setAttribute("role", "status");
 
   let mode: Mode = "town";
   let closing = false;
@@ -337,12 +348,14 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
     get held(): boolean {
       return fingers.size > 0;
     },
-    /** Behind a curtain, as they are about to be somewhere else. */
-    async behind(go: () => void | Promise<void>): Promise<void> {
+    /** Behind a curtain, as they are about to be somewhere else. `says` is for
+     *  if that may be a while. */
+    async behind(go: () => void | Promise<void>, says = ""): Promise<void> {
       if (closing) {
         return;
       }
       closing = true;
+      meanwhile.textContent = says && `🍺 ${says}`;
       curtain.classList.add("shut");
       await new Promise(done => setTimeout(done, 270));
       try {

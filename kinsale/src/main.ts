@@ -6,7 +6,10 @@ import townUrl from "./assets/kinsale-town.bin";
 import {SoundButton} from "../../shared/soundButton";
 import {Joystick} from "../../shared/touchControls";
 import {t} from "./core/words";
-import {layOutAgain, outOfDate} from "./core/turned";
+import {keepFitted} from "./core/fitted";
+import {canReach, goIndoors, roomAsked, type RoomName} from "./core/trip";
+import {goInto} from "./indoors";
+import {buildRenderer} from "./render/renderer";
 import {Cat} from "./horses/cat";
 import {Dogs} from "./horses/dogs";
 import {Roger} from "./horses/roger";
@@ -24,7 +27,6 @@ import {
   CLOUDS,
   DOGS,
   FIRST_LOOK,
-  FIT,
   GULLS,
   JAEGER,
   KART,
@@ -63,6 +65,7 @@ import {allLeftOut, keepNear, roadsNear, withHousesNear} from "./core/nearby";
 import {
   type Whereabouts,
   linkTo,
+  spotIn,
   nearIn,
   placeAt,
   placeIn,
@@ -74,16 +77,8 @@ import {
   keptSpeeds,
   keptSpeedsShown,
 } from "./core/speeds";
-import {
-  type Look,
-  CLOTHES,
-  Kit,
-  SKINS,
-  keepLook,
-  keptLook,
-  seenOrNot,
-} from "./person/look";
-import {Pub} from "./pub/visit";
+import {type Look, Kit, keepLook, keptLook, seenOrNot} from "./person/look";
+import {Pub, sleevesOf} from "./pub/visit";
 import {Salon} from "./salon/visit";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
@@ -262,6 +257,11 @@ async function start(): Promise<void> {
   // also how a menu is asked for, over the top of the controls.
   document.addEventListener("contextmenu", e => e.preventDefault());
   noBubble();
+  const room = roomAsked();
+  if (room) {
+    goInto(room, app);
+    return;
+  }
 
   // What the device can be asked for.
   const device = lookAtDevice();
@@ -309,7 +309,9 @@ async function start(): Promise<void> {
     }
   };
   try {
-    await build(app, arrival, packed, quality, level, standing, giveWay);
+    // Whether there is no room for the town and for a room as well.
+    const tight = (device.touch || level > 0) && !near;
+    await build(app, arrival, packed, quality, level, tight, standing, giveWay);
   } catch (e) {
     if (given) {
       // Already seen to: this is only what was going on at the time.
@@ -365,20 +367,12 @@ async function build(
   packed: ArrayBuffer,
   quality: Quality,
   level: number,
+  tight: boolean,
   standing: () => void,
   giveWay: () => void,
 ): Promise<void> {
   const DONE = ARRIVAL.done;
-  // No smoothing of edges here: that is done in render/picture.ts, on the
-  // picture before it is fitted to the screen.
-  const renderer = new THREE.WebGLRenderer({
-    antialias: false,
-    powerPreference: "high-performance",
-  });
-  app.appendChild(renderer.domElement);
-  renderer.info.autoReset = false;
-  // Asking whether each of them was right means waiting for it.
-  renderer.debug.checkShaderErrors = import.meta.env.DEV;
+  const renderer = buildRenderer(app);
   // A tablet may take the graphics card back while the game is put away. The
   // town is not kept in memory once it is on the card (see `onCard` in
   // render/builder.ts), so there is nothing to put back: build it again.
@@ -386,7 +380,12 @@ async function build(
   // would load it over and over.
   const began = performance.now();
   let steady = false;
+  /** Off indoors, and the town is no more: see core/trip.ts. */
+  let away = false;
   renderer.domElement.addEventListener("webglcontextlost", () => {
+    if (away) {
+      return;
+    }
     if (!steady) {
       // Taken back while the town was still going up.
       giveWay();
@@ -409,8 +408,6 @@ async function build(
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(VIEW.fov, 1, VIEW.near, VIEW.far);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   let fly: FlyCamera | null = null;
   /** Off to the go-kart or a horse. There is neither yet. */
@@ -1399,39 +1396,65 @@ async function build(
   const previews = new Previews(renderer, hud);
   /** The bicycle that is on its button. */
   const onButton = BIKES.all[PREVIEW.cycle.which];
+  /** Whether they are on one of those already. */
+  const onIt = (what: Experience): boolean => {
+    const {car = null, bike = null} = flyer.driven ? garage.now : {};
+    switch (what) {
+      case "kart":
+        return flyer.driven !== null && !car && !bike;
+      case "rally":
+        return car !== null;
+      case "cycle":
+        return bike !== null;
+      case "horse":
+        return flyer.riding;
+      case "balloon":
+        return flyer.floats !== null;
+      default:
+        return false;
+    }
+  };
+  /** Down on their own feet, off or out of whatever they are on, and with any
+   *  race they were in given up. */
+  const getOff = (): void => {
+    if (karting.on) {
+      leave();
+    }
+    if (meeting.on) {
+      meeting.stop();
+    }
+    race.stop();
+    if (flyer.driven) {
+      garage.now.hopOut();
+    }
+    flyer.dismount();
+  };
   goTry = what => {
-    // Wherever it is, and not if they are on it already.
-    if (what === "kart" && !flyer.driven) {
+    if (onIt(what)) {
+      return;
+    }
+    getOff();
+    if (what === "kart") {
       kart.waitFor(BESIDE.waits);
       flyer.flyBeside(kart, BESIDE.kart);
-    } else if (what === "horse" && !flyer.riding) {
+    } else if (what === "horse") {
       const one = herd.call(flyer.position, BESIDE.waits);
       flyer.flyBeside(one, BESIDE.horse);
-    } else if (what === "rally" && !flyer.driven) {
+    } else if (what === "rally") {
       const car = garage.all.find(k => k.car?.id === PREVIEW.rally.which)!;
       car.waitFor(BESIDE.waits);
       flyer.flyBeside(car, BESIDE.rally);
-    } else if (what === "cycle" && !flyer.driven) {
+    } else if (what === "cycle") {
       const bike = garage.all.find(k => k.bike === onButton)!;
       bike.waitFor(BESIDE.waits);
       flyer.flyBeside(bike, BESIDE.cycle);
-    } else if (what === "balloon" && !flyer.floats) {
+    } else if (what === "balloon") {
       balloons.gather();
       const {at, yaw} = BALLOON.stand;
       flyer.standAt(...at, yaw);
       flyer.pitch = BALLOON.stand.pitch;
-    } else if (what === "pint" && !flyer.riding && !flyer.driven) {
-      const {door, out} = samsBar;
-      flyer.flyBeside(
-        {at: door, yaw: Math.atan2(out.x, out.z) - Math.PI / 2},
-        BESIDE.pint,
-      );
-    } else if (what === "groom" && !flyer.riding && !flyer.driven) {
-      const {door, out} = jennys;
-      flyer.flyBeside(
-        {at: door, yaw: Math.atan2(out.x, out.z) - Math.PI / 2},
-        BESIDE.groom,
-      );
+    } else {
+      flyer.flyToDoor(what === "pint" ? samsBar : jennys);
     }
   };
   /** Indoors, where nothing of the town is to be heard. */
@@ -1443,34 +1466,53 @@ async function build(
   };
   /** Back out in the street, with the door shut behind them. */
   const putOut = (from: Doorway, off: number): void => {
-    sound.clap(0.25);
     flyer.standAt(
       from.door.x + from.out.x * off,
       from.door.z + from.out.z * off,
       Math.atan2(-from.out.x, -from.out.z),
     );
   };
+  /** In without the town, where there is no room for both. */
+  const goWithout = (room: RoomName, from: Doorway, off: number): void => {
+    away = true;
+    // It got this far, whatever becomes of the page now.
+    standing();
+    putOut(from, off);
+    const spot = spotIn(flyer.whereabouts);
+    renderer.forceContextLoss();
+    goIndoors(room, spot);
+  };
   const pub = new Pub(
     app,
     renderer,
     picture,
     sound,
-    () => {
-      const {skin, top} = person.wears;
-      return {
-        skin: new THREE.Color(SKINS[skin]),
-        cloth: new THREE.Color(CLOTHES[top]),
-        cuff: new THREE.Color(CLOTHES[top]),
-      };
-    },
+    () => sleevesOf(person.wears),
     {
       opened: hush,
-      left: () => putOut(samsBar, SAMS.leaves),
+      left: () => {
+        sound.clap(0.25);
+        putOut(samsBar, SAMS.leaves);
+      },
+      // With no internet it is as well to try it with the town still there.
+      without: tight
+        ? async () => {
+            if (!(await canReach(location.pathname))) {
+              return false;
+            }
+            goWithout("pub", samsBar, SAMS.leaves);
+            return true;
+          }
+        : undefined,
     },
   );
   const salon = new Salon(app, {
     opened: hush,
-    left: () => putOut(jennys, SALON.leaves),
+    left: () => {
+      sound.clap(0.25);
+      putOut(jennys, SALON.leaves);
+    },
+    without: tight ? () => goWithout("salon", jennys, SALON.leaves) : undefined,
     quiet: () => sound.muted,
   });
   /** How far they are from a door, on their own two feet. */
@@ -1493,7 +1535,8 @@ async function build(
   };
   const atDoors = (): void => {
     const far = farFrom(samsBar.door);
-    if (far < SAMS.asks * 4) {
+    // Or it would be in the way of the town, and then thrown away with it.
+    if (!tight && far < SAMS.asks * 4) {
       void pub.prepare();
     }
     pub.glass.door(canGoIn(far, SAMS.asks));
@@ -1689,41 +1732,8 @@ async function build(
     camera.aspect = wide / Math.max(1, tall);
     camera.updateProjectionMatrix();
   };
-  window.addEventListener("resize", resize);
-  // An iPad can change the size of the page without a word to it, while a
-  // picture is taken of the screen or somebody is away in another app: so what
-  // it is drawn in is watched itself, and looked at again when they are back.
-  let was = "";
-  let nudges = 0;
-  const refit = (): void => {
-    const {documentElement: page, body} = document;
-    const right = outOfDate({
-      wide: window.innerWidth,
-      tall: window.innerHeight,
-    });
-    for (const {style} of [page, body, app]) {
-      style.width = right ? `${right.wide}px` : "";
-      style.height = right ? `${right.tall}px` : "";
-    }
-    if (right && nudges < FIT.nudges && !document.hidden) {
-      nudges++;
-      layOutAgain();
-    } else if (!right) {
-      nudges = 0;
-    }
-    const now = `${app.clientWidth} ${app.clientHeight}`;
-    if (now !== was && !document.hidden) {
-      was = now;
-      resize();
-    }
-  };
   drawAfresh(app);
-  refit();
-  new ResizeObserver(refit).observe(app);
-  window.addEventListener("pageshow", refit);
-  document.addEventListener("visibilitychange", refit);
-  window.addEventListener("orientationchange", refit);
-  window.setInterval(refit, FIT.every);
+  keepFitted(app, resize);
 
   let aloft = true;
   let skidding = false;
@@ -2109,6 +2119,9 @@ async function build(
   const address = new Address();
   let last = performance.now();
   const frame = (now: number): void => {
+    if (away) {
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
     draw(dt);

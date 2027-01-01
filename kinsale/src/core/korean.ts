@@ -344,6 +344,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Back to Kinsale": "킨세일로 돌아가기",
   "Jenny's Grooming Salon": "제니의 강아지 미용실",
   "Go out": "나가기",
+  "In you go…": "들어가는 중이에요…",
   "Pour a Pint": "한 잔 따르기",
   Back: "뒤로",
   "Which stout": "흑맥주 고르기",

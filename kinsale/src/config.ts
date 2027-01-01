@@ -3050,6 +3050,10 @@ export const WINGS = {
   home: {speed: 36, high: 32, steep: 0.55, climbs: 10},
 };
 
+/** Going in somewhere without the town (core/trip.ts): how long it waits to find
+ *  that what is in there can be had, seconds, before it gives up. */
+export const TRIP = {patience: 40};
+
 /** How often it looks whether it still fits the screen, milliseconds, and how
  *  many times running it asks to be laid out again: see core/turned.ts. */
 export const FIT = {every: 500, nudges: 6};
@@ -15529,14 +15533,18 @@ export const BESIDE = {
   horse: 1.45,
   rally: 1.6,
   cycle: 1.2,
-  pint: 2,
-  groom: 2,
+  /** From a door, straight out in front of it: these are tried in turn. All are
+   *  near enough to be asked in, and as far off as that lets them be, to see
+   *  what the place is. */
+  door: [2.9, 2.5, 2, 1.5],
   /** Which sides are tried, radians round from square on to it. */
   turns: [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2],
   /** They face it a bit to one side, radians, and look this much down, or
    *  they would stand right in front of what they came for. */
   aside: 0.55,
   down: 0.24,
+  /** And for a door, which they look straight at, with the name over it. */
+  doorDown: 0.06,
   /** Seconds a horse, or the kart, waits where it is for whoever is on the
    *  way. */
   waits: 12,

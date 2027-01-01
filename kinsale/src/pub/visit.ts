@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import {PUB} from "../config";
 import type {Sound} from "../core/sound";
+import {t} from "../core/words";
 import type {Wear} from "../person/gloves";
+import {CLOTHES, type Look, SKINS} from "../person/look";
 import type {Picture} from "../render/picture";
 import {type PubGlass, buildPub} from "../ui/pub";
 import {Barman} from "./barman";
@@ -36,6 +38,15 @@ const look = new THREE.Vector3();
 const axis = new THREE.Vector3();
 
 type Falls = "glass" | "outside" | "tray";
+
+/** Their own arms, in what they have on. */
+export function sleevesOf({skin, top}: Look): Wear {
+  return {
+    skin: new THREE.Color(SKINS[skin]),
+    cloth: new THREE.Color(CLOTHES[top]),
+    cuff: new THREE.Color(CLOTHES[top]),
+  };
+}
 
 export class Pub {
   /** Nothing of the town is to be drawn. */
@@ -91,7 +102,13 @@ export class Pub {
     private readonly picture: Picture,
     sound: Sound,
     private readonly wear: () => Wear,
-    private readonly door: {opened(): void; left(): void},
+    private readonly door: {
+      opened(): void;
+      left(): void;
+      /** Goes in by way of another page, if there is no room here. Whether
+       *  that is on its way. */
+      without?(): Promise<boolean>;
+    },
   ) {
     this.noises = new PubSound(sound);
     this.glass = buildPub(host, {
@@ -219,12 +236,16 @@ export class Pub {
     ]);
   }
 
-  private async enter(): Promise<void> {
+  async enter(): Promise<void> {
     if (this.on) {
       return;
     }
     this.door.opened();
     await this.glass.behind(async () => {
+      if (await this.door.without?.()) {
+        // The curtain stays shut until this page is gone.
+        await new Promise(() => {});
+      }
       await this.prepare();
       const [x, z, yaw] = PUB.walk.from;
       this.at.set(x, PUB.walk.eye, z);
@@ -232,7 +253,7 @@ export class Pub {
       this.pitch = PUB.walk.pitch;
       this.on = true;
       this.stroll();
-    });
+    }, t("In you go…"));
   }
 
   private async leave(): Promise<void> {

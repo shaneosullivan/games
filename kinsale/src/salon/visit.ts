@@ -1,5 +1,6 @@
 import {tapAnyway} from "../../../shared/tapAnyway";
 import {SALON} from "../config";
+import {canReach} from "../core/trip";
 import {t} from "../core/words";
 import {buildWaiting} from "./waiting";
 
@@ -57,6 +58,10 @@ export class Salon {
       left(): void;
       /** Whether the sound is off out here, as it is to be in there then. */
       quiet(): boolean;
+      /** Goes in by way of another page, if there is no room in this one. */
+      without?(): void;
+      /** All of it has been let go. */
+      gone?(): void;
     },
   ) {
     const style = document.createElement("style");
@@ -105,7 +110,9 @@ export class Salon {
     }
   }
 
-  private async enter(): Promise<void> {
+  /** `already` is if they were on their way in when the page opened: then there
+   *  is nothing to fade from. */
+  async enter(already = false): Promise<void> {
     if (this.room) {
       return;
     }
@@ -120,12 +127,23 @@ export class Salon {
       room.addEventListener(kind, e => e.stopPropagation(), {passive: true});
     }
     this.room = room;
+    room.style.transition = already ? "none" : "";
     this.host.append(room);
     void room.offsetWidth;
     room.classList.add("shut");
     // The town goes on until it is covered up.
-    await after(0.27);
+    await after(already ? 0 : 0.27);
+    room.style.transition = "";
     this.on = true;
+    const {without} = this.does;
+    if (without) {
+      const there = await canReach(PAGE);
+      if (this.room === room) {
+        // The dog stays in the bath until this page is gone.
+        (there ? without : waiting.sorry)();
+      }
+      return;
+    }
 
     const frame = document.createElement("iframe");
     frame.title = t("Jenny's Grooming Salon");
@@ -181,5 +199,6 @@ export class Salon {
     this.close();
     room.remove();
     this.room = null;
+    this.does.gone?.();
   }
 }
