@@ -1,4 +1,5 @@
 import {KEPT, keptLanguage, type Language} from "../../../shared/words";
+import {hostLanguage} from "./host";
 import {KOREAN} from "./korean";
 
 /**
@@ -8,7 +9,7 @@ import {KOREAN} from "./korean";
  * is on the screen remembers its English, so that everything can be changed
  * over at once without the dog being lost.
  */
-let language = keptLanguage();
+let language = hostLanguage ?? keptLanguage();
 document.documentElement.lang = language;
 
 const changed: Array<() => void> = [];
@@ -62,7 +63,7 @@ function change(to: Language): void {
 // A shared dog is shown in a page of its own inside this one, with a button of
 // its own. Whichever is pressed, the other hears of it here.
 window.addEventListener("storage", event => {
-  if (event.key === KEPT) {
+  if (event.key === KEPT && !hostLanguage) {
     change(keptLanguage());
   }
 });

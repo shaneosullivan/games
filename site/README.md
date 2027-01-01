@@ -273,6 +273,9 @@ first key to be used on a folder locks it.
 `npm --prefix site run serve` runs them as well, given the same settings, and a
 game's own dev server passes `/api` on to it.
 
+Pets is in Kinsale as well, and kinsale.app passes these on to here
+(`kinsale/vercel.json`).
+
 ## Deploying
 
 `site/dist` is gitignored, so this is meant to be built in CI: run the build

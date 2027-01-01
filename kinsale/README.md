@@ -287,6 +287,9 @@ src/
   pub/pubSound.ts    pouring, splashing and swallowing
   ui/pub.ts          Go In, Pour a Pint, the two sliders and the score
   ui/karting.ts      Drive, Race or Time Trial; the line across the top; times
+  salon/visit.ts     a visit to Jenny's Grooming Salon, which is all of Pets in a
+                     frame
+  salon/waiting.ts   the dog in the bath, until that has come
   horses/breeds.ts   takes each breed out of the model, with its gaits
   horses/coat.ts     colours and marks, worked out for each dot
   horses/wings.ts    the wings and the horn of the unicorn
@@ -756,6 +759,32 @@ the town is neither drawn nor moved on. All the numbers are `PUB` in
   for half way and for shut, so that the knuckles bend and the wrist hardly does.
 - **Drinking** goes by how the device is held. Without that, or if they say no,
   it is tipped by dragging, or with the arrow keys.
+
+## Jenny's Grooming Salon
+
+It is at 17 Featherbed Lane. The yellow house is the map's own, and
+`world/groomingSalon.ts` puts up the name over the door and a paw on a bracket.
+Within `SALON.asks` of the door there is Go In, and what is inside is
+[Pets](../pets/README.md), the whole game, in a frame over the top of the town.
+While they are in there the town is neither drawn nor moved on.
+
+- **None of it is fetched until somebody goes in**, and all of it is thrown away
+  when they come out. The dog in the bath (`salon/waiting.ts`) is there until Pets
+  says that it is ready. If that has not happened in `SALON.waits.most` seconds
+  there is a button to go back.
+- **The build puts Pets in `dist/grooming/`** (`tools/grooming.mjs`): it installs
+  what Pets needs, builds it and copies it in. It has to, as kinsale.app is made
+  from this folder's `dist` and has no gallery to find it in. The dev server runs
+  Pets from its source, the first time it is asked for.
+- **The two talk by `postMessage`**: `ready` and `leave`, from
+  `pets/src/core/host.ts`. Its address has `?in=kinsale`, which is what gives it
+  the button to come back here, `&language=`, as it has no button of its own for
+  that in here, and `&quiet` if the sound is off.
+- **Sharing a dog** needs the functions in the repo's own `/api`, which kinsale.app
+  does not have. `vercel.json` hands those requests on to games.chofter.com, and
+  `fromHere` in `api/_room.js` lets them in.
+- Photographs of dogs are kept for each site, so the ones taken here on
+  games.chofter.com are in Pets there as well, and the ones on kinsale.app are not.
 
 ## The bicycles
 

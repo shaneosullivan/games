@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/:what(share|unshare)",
+      "destination": "https://games.chofter.com/api/:what"
+    },
+    {
+      "source": "/api/dogs/:path*",
+      "destination": "https://games.chofter.com/api/dogs/:path*"
+    }
+  ]
+}

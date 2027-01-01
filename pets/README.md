@@ -121,6 +121,17 @@ src/
   assets/dogs/       a portrait of each breed, for choosing from
 ```
 
+## Inside Kinsale
+
+The grooming salon in [Kinsale](../kinsale/README.md#jennys-grooming-salon) is this
+game, in a frame, at `index.html?in=kinsale`. Then there is a green button in the
+corner to go back out to the town, and it starts at choosing a dog, as they have
+come in off the street already, with the name of the salon over the dogs. By itself
+it has none of that. There is no button for the language, as it is in whichever the
+town is in. All that it knows about
+that is in `src/core/host.ts`. Kinsale has a copy of its own, made by its build, so
+a change here gets to kinsale.app when that is next built.
+
 ## How it works
 
 **The look** is meant to be a painting. `painted.ts` sorts the light on

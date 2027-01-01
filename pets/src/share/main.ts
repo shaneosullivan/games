@@ -1,4 +1,5 @@
 import "./share.css";
+import {inKinsale} from "../core/host";
 import {lockZoom} from "../core/lockZoom";
 import {always, languageButton, t, write, written} from "../core/words";
 import {bake} from "./bake";
@@ -94,7 +95,8 @@ async function open(): Promise<void> {
   nameOnTab = name;
   retitle();
   card.append(
-    copyLink(location.href),
+    // Only the dog, and not where it was being looked at from.
+    copyLink(`${location.origin}${location.pathname}?id=${id}`),
     saveModel(name || breed, () => bake(show.stage.renderer, model)),
   );
   play("Make your own dog");
@@ -109,7 +111,10 @@ declare global {
 }
 const show = new Show(app);
 window.show = show;
-app.append(card, languageButton(fit));
+app.append(card);
+if (!inKinsale) {
+  app.append(languageButton(fit));
+}
 always(() => {
   retitle();
   fit();

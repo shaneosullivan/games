@@ -1,6 +1,16 @@
 import * as THREE from "three";
-import {BIKES, EXPERIENCES, HORSES, KART, PREVIEW, RALLY} from "../config";
+import {
+  BIKES,
+  DOGS,
+  EXPERIENCES,
+  HORSES,
+  KART,
+  PREVIEW,
+  RALLY,
+} from "../config";
 import {balloonModel} from "../balloon/balloon";
+import {YORKIE, hairs} from "../horses/dogShape";
+import {Dog, type Yard} from "../horses/dogs";
 import {shadowPicture} from "../horses/herd";
 import {Horse} from "../horses/horse";
 import {partsOf} from "../kart/kart";
@@ -422,6 +432,107 @@ function pintScene(): Card {
   return {scene, camera, target, step};
 }
 
+/** Harry, sat looking up at whoever it is with his tail going, and bubbles. */
+async function groomScene(): Promise<Card> {
+  const {which, from, at, bubbles} = PREVIEW.groom;
+  const scene = new THREE.Scene();
+  scene.background = painted(8, 128, g => {
+    const wall = g.createLinearGradient(0, 0, 0, 128);
+    wall.addColorStop(0, "#d9bfe6");
+    wall.addColorStop(0.62, "#ecdcf3");
+    wall.addColorStop(0.64, "#d8d3cc");
+    wall.addColorStop(1, "#b9b3ab");
+    g.fillStyle = wall;
+    g.fillRect(0, 0, 8, 128);
+  });
+  const key = new THREE.DirectionalLight(0xfff3e0, PREVIEW.sun);
+  key.position.set(1.5, 3, 3);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xa79cb0, PREVIEW.sky), key);
+  const camera = new THREE.PerspectiveCamera(PREVIEW.fov, 1, 0.05, 8);
+  camera.position.set(...from);
+  camera.lookAt(...at);
+
+  // Nowhere for it to go and nobody to keep off.
+  const yard: Yard = {
+    cats: [],
+    floor: () => 0,
+    *way() {
+      return null;
+    },
+    things: () => [],
+  };
+  const who = DOGS.all.find(d => d.name === which)!;
+  const dog = new Dog(
+    {...who, at: [0, 0]},
+    YORKIE,
+    yard,
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      map: hairs(),
+      alphaTest: DOGS.fur.cut,
+      roughness: 0.93,
+      side: THREE.DoubleSide,
+    }),
+    new THREE.MeshStandardMaterial({color: 0x0d0a09, roughness: 0.16}),
+    1,
+  );
+  // All of it at once would be a stop, with the town already going.
+  const growing = dog.grow();
+  while (!growing.next().done) {
+    await new Promise(done => setTimeout(done, 30));
+  }
+  scene.add(dog.group);
+
+  const film = painted(64, 64, g => {
+    const ball = g.createRadialGradient(32, 32, 10, 32, 32, 30);
+    ball.addColorStop(0, "rgba(255,255,255,0.12)");
+    ball.addColorStop(0.8, "rgba(190,225,255,0.4)");
+    ball.addColorStop(0.95, "rgba(255,255,255,0.95)");
+    ball.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = ball;
+    g.fillRect(0, 0, 64, 64);
+    g.fillStyle = "#ffffff";
+    g.beginPath();
+    g.arc(22, 21, 4.5, 0, 7);
+    g.fill();
+  });
+  const balls = Array.from({length: bubbles}, (_, k) => {
+    const ball = new THREE.Sprite(
+      new THREE.SpriteMaterial({map: film, depthWrite: false}),
+    );
+    ball.scale.setScalar(0.045 + 0.05 * ((k * 0.37) % 1));
+    scene.add(ball);
+    return ball;
+  });
+  const feet = new THREE.Vector3(from[0], 0, from[2]);
+  dog.act("sit", true);
+  let time = 0;
+  const step = (dt: number): void => {
+    time += dt;
+    dog.face(feet.x, feet.z, dt);
+    dog.settle(feet, 0, Infinity, dt);
+    balls.forEach((ball, k) => {
+      const up = (time * (0.16 + 0.05 * (k % 3)) + k * 0.31) % 1;
+      const x = ((k * 0.618) % 1) * 1.3 - 0.65;
+      ball.position.set(
+        x + 0.04 * Math.sin(time * 1.6 + k),
+        up * 0.95 - 0.05,
+        k % 2 ? 0.3 : -0.35,
+      );
+      ball.material.opacity = Math.min(1, up * 8, (1 - up) * 5);
+    });
+  };
+  // Sat down already the first time it is seen.
+  for (let k = 0; k < 60; k++) {
+    step(1 / 30);
+  }
+  const target = new THREE.WebGLRenderTarget(4, 4, {
+    type: THREE.HalfFloatType,
+    samples: 4,
+  });
+  return {scene, camera, target, step};
+}
+
 export class Previews {
   private readonly made = new Map<Experience, Card>();
   private readonly buttons = new Map<Experience, HTMLElement>();
@@ -506,6 +617,11 @@ export class Previews {
   /** And for the bicycle that is. */
   cycle(model: THREE.Object3D): void {
     this.add("cycle", cyclingScene(model));
+  }
+
+  /** The dog takes a while to make, so its button comes when it is done. */
+  async groom(): Promise<void> {
+    this.add("groom", await groomScene());
   }
 
   private add(id: Experience, scene: Card): void {

@@ -250,6 +250,8 @@ export const GLYPH = {
     `<path fill="#fff" d="${DOG}" transform="translate(4 -10)"/><path fill="#ffd12e" stroke="#a800b5" stroke-width="12" paint-order="stroke" stroke-linejoin="round" d="${DOG}" transform="translate(-6 40) scale(.62)"/>`,
   ),
   home: svg(`<path fill="#fff" d="M50 14l40 36H79v36H59V62H41v24H21V50H10z"/>`),
+  // A door, and the way out of it.
+  leave: line("M56 16H22v68h34M44 50h42M70 34l16 16-16 16"),
   undo: line("M36 20L16 40l20 20M18 40h40a20 20 0 0 1 0 40H38"),
   again: line("M78 34A32 32 0 1 0 82 56M80 14v22H58"),
   left: line("M20 52a32 18 0 1 0 30-20M52 14L32 32l20 18"),

@@ -19,6 +19,7 @@ import {
   TREAT,
 } from "./config";
 import {Album} from "./core/album";
+import {inKinsale, passedOn, startsQuiet, tellHost} from "./core/host";
 import {Music} from "./core/music";
 import {Sounds} from "./core/sounds";
 import {type Breed, BREEDS} from "./dog/breeds";
@@ -199,7 +200,16 @@ export class Game {
         ),
       );
     }
-    this.picker.append(title, cards);
+    this.picker.append(title);
+    if (inKinsale) {
+      // Whose place it is. They do not see the front of the shop, where the
+      // name is otherwise.
+      const sign = document.createElement("div");
+      sign.className = "whose";
+      write(sign, "Jenny's Grooming Salon");
+      this.picker.append(sign);
+    }
+    this.picker.append(cards);
 
     this.panel = new Panel({
       station: id => this.goTo(id),
@@ -316,6 +326,7 @@ export class Game {
         this.music.mute(muted);
         callSound();
       },
+      muted: startsQuiet,
       className: "round",
     });
     // It only knows its name in English.
@@ -325,16 +336,27 @@ export class Game {
         sound.isMuted ? "Turn the sound on" : "Turn the sound off",
       );
     callSound();
+    this.sounds.mute(startsQuiet);
+    this.music.mute(startsQuiet);
     this.home = button(
       "round home hidden",
       "Choose another dog",
       GLYPH.home,
       () => this.choose(),
     );
+    if (inKinsale) {
+      ui.classList.add("visiting");
+      corner.append(
+        button("round leave", "Back to Kinsale", GLYPH.leave, () =>
+          tellHost("leave"),
+        ),
+      );
+    }
     corner.append(
       this.home,
       sound.root,
-      languageButton(() => this.sounds.pop()),
+      // The town has chosen already.
+      ...(inKinsale ? [] : [languageButton(() => this.sounds.pop())]),
       button("round", "My dogs", GLYPH.gallery, () => this.visitGallery()),
       this.challenge.star,
       this.jar,
@@ -351,6 +373,12 @@ export class Game {
     );
     this.album.ready.then(() => this.hangPhotos());
     this.listen(this.stage.renderer.domElement);
+    if (inKinsale) {
+      // They have come in off the street already.
+      this.choose();
+      this.stage.camera.position.set(0, 1.6, 3.6);
+      this.look.set(0, 1.55, SHOP.back);
+    }
     window.addEventListener("resize", () => this.measure());
 
     const tick = (now: number): void => {
@@ -847,7 +875,7 @@ export class Game {
     const box = document.createElement("div");
     box.className = "shared";
     const page = document.createElement("iframe");
-    page.src = `./dog.html?id=${id}`;
+    page.src = `./dog.html?id=${id}${passedOn}`;
     page.title = t("Your shared dog");
     page.allow = "clipboard-write; web-share";
     this.away = true;

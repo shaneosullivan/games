@@ -23,6 +23,7 @@ const TRIES: Readonly<Record<Experience, Line>> = {
   rally: ["🏁", "race in a rally"],
   cycle: ["🚲", "go cycling"],
   pint: ["🍺", "pour a pint"],
+  groom: ["🐶", "wash and groom a dog"],
   balloon: ["🎈", "fly in a hot air balloon"],
 };
 

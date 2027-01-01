@@ -1,5 +1,6 @@
 import "./ui/styles.css";
 import {lockZoom} from "./core/lockZoom";
+import {tellHost} from "./core/host";
 import {always, t} from "./core/words";
 import {Game} from "./game";
 
@@ -25,3 +26,5 @@ declare global {
   }
 }
 window.game = new Game(app, ui);
+// Once the first picture of it has been drawn, and is on the screen.
+requestAnimationFrame(() => requestAnimationFrame(() => tellHost("ready")));

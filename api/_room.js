@@ -88,10 +88,15 @@ export async function clear(files) {
   await count(-files.reduce((t, f) => t + f.size, 0));
 }
 
-/** Only from a page of ours. */
+/** Only from a page of ours. Pets is in Kinsale as well, and kinsale.app hands
+ *  what it asks for on to here: see kinsale/vercel.json. */
 export function fromHere(request) {
   const from = request.headers.get("origin");
   const host =
     request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  return Boolean(from) && URL.canParse(from) && new URL(from).host === host;
+  if (!from || !URL.canParse(from)) {
+    return false;
+  }
+  const asked = new URL(from).host;
+  return asked === host || ["kinsale.app", "www.kinsale.app"].includes(asked);
 }

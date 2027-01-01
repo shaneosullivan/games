@@ -41,6 +41,7 @@ import {
   TOURS,
   TRIM,
   UNREFLECTED,
+  SALON,
   SAMS,
   UNSEEN,
   VIEW,
@@ -83,6 +84,7 @@ import {
   seenOrNot,
 } from "./person/look";
 import {Pub} from "./pub/visit";
+import {Salon} from "./salon/visit";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
 import {Person} from "./person/person";
@@ -194,6 +196,7 @@ import {buildRoads} from "./world/roads";
 import {buildScilly} from "./world/scilly";
 import {buildCreekHead} from "./world/creekHead";
 import {buildDockBar} from "./world/dockBar";
+import {type Doorway, buildGroomingSalon} from "./world/groomingSalon";
 import {buildSamsBar} from "./world/samsBar";
 import {buildHamlets} from "./world/hamlets";
 import {buildDockBeach} from "./world/dockBeach";
@@ -547,6 +550,7 @@ async function build(
   const estateSign = buildEstateSign(streets);
   const dockBar = buildDockBar(streets);
   const samsBar = buildSamsBar(streets);
+  const jennys = buildGroomingSalon(streets);
   const hamlets = buildHamlets(streets);
   await breathe();
   const dockBeach = buildDockBeach(streets);
@@ -584,6 +588,7 @@ async function build(
     ...emmetPlace.signs,
     ...dockBar.signs,
     ...samsBar.signs,
+    ...jennys.signs,
     ...hamlets.signs,
     ...whiteHouseYard.signs,
     ...temperance.signs,
@@ -653,6 +658,7 @@ async function build(
     estateSign,
     dockBar.group,
     samsBar.group,
+    jennys.group,
     hamlets.group,
     dockBeach,
     havenHill,
@@ -1420,9 +1426,30 @@ async function build(
         {at: door, yaw: Math.atan2(out.x, out.z) - Math.PI / 2},
         BESIDE.pint,
       );
+    } else if (what === "groom" && !flyer.riding && !flyer.driven) {
+      const {door, out} = jennys;
+      flyer.flyBeside(
+        {at: door, yaw: Math.atan2(out.x, out.z) - Math.PI / 2},
+        BESIDE.groom,
+      );
     }
   };
-  const {door, out} = samsBar;
+  /** Indoors, where nothing of the town is to be heard. */
+  const hush = (): void => {
+    sound.creak();
+    riding.show(null);
+    sound.skim(0);
+    sound.purr(0);
+  };
+  /** Back out in the street, with the door shut behind them. */
+  const putOut = (from: Doorway, off: number): void => {
+    sound.clap(0.25);
+    flyer.standAt(
+      from.door.x + from.out.x * off,
+      from.door.z + from.out.z * off,
+      Math.atan2(-from.out.x, -from.out.z),
+    );
+  };
   const pub = new Pub(
     app,
     renderer,
@@ -1437,40 +1464,40 @@ async function build(
       };
     },
     {
-      opened: () => {
-        sound.creak();
-        riding.show(null);
-        sound.skim(0);
-        sound.purr(0);
-      },
-      left: () => {
-        sound.clap(0.25);
-        const off = SAMS.leaves;
-        flyer.standAt(
-          door.x + out.x * off,
-          door.z + out.z * off,
-          Math.atan2(-out.x, -out.z),
-        );
-      },
+      opened: hush,
+      left: () => putOut(samsBar, SAMS.leaves),
     },
   );
-  /** Whether they are on their own two feet right outside Sam's. */
-  const atDoor = (): boolean => {
+  const salon = new Salon(app, {
+    opened: hush,
+    left: () => putOut(jennys, SALON.leaves),
+    quiet: () => sound.muted,
+  });
+  /** How far they are from a door, on their own two feet. */
+  const farFrom = (at: THREE.Vector3): number => {
     const {feet, way} = flyer.doing;
-    const far = Math.hypot(feet.x - door.x, feet.z - door.z);
-    const by = way === "foot" && Math.abs(feet.y - door.y) < 1.2;
-    if (far < SAMS.asks * 4 && by) {
-      void pub.prepare();
-    }
+    return way === "foot" && Math.abs(feet.y - at.y) < 1.2
+      ? Math.hypot(feet.x - at.x, feet.z - at.z)
+      : Infinity;
+  };
+  /** Whether that is near enough to be asked in, with nothing else going on. */
+  const canGoIn = (far: number, asks: number): boolean => {
     return (
-      by &&
-      far < SAMS.asks &&
+      far < asks &&
       !flyer.riding &&
       !flyer.driven &&
       !flyer.floats &&
       !flyer.dressing &&
       race.news.stage === "off"
     );
+  };
+  const atDoors = (): void => {
+    const far = farFrom(samsBar.door);
+    if (far < SAMS.asks * 4) {
+      void pub.prepare();
+    }
+    pub.glass.door(canGoIn(far, SAMS.asks));
+    salon.door(canGoIn(farFrom(jennys.door), SALON.asks));
   };
   goAnywhere = () => {
     if (flyer.lucky(map.roads.coords)) {
@@ -1491,6 +1518,7 @@ async function build(
     .catch(() => {
       // Then there is no kart, and everything else is as it was.
     });
+  void previews.groom();
   // And as quietly for each of the others.
   garage.all.slice(1).forEach(one => {
     void one
@@ -1747,7 +1775,10 @@ async function build(
       pub.draw(dt);
       return;
     }
-    pub.glass.door(atDoor());
+    if (salon.on) {
+      return;
+    }
+    atDoors();
     flyer.update(dt);
     herd.update(flyer, camera.position, dt);
     const {doing} = flyer;
@@ -2081,6 +2112,11 @@ async function build(
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
     draw(dt);
+    requestAnimationFrame(frame);
+    // How quickly the dogs are drawn says nothing about the town.
+    if (salon.on) {
+      return;
+    }
     sharpness.frame(now);
     readout.frame(now, flyer.position, flyer.yaw, flyer.goal());
     // Held, they are only being shown something. And with only part of the
@@ -2088,7 +2124,6 @@ async function build(
     if (!near && !flyer.hold && !flyer.dressing) {
       address.frame(now, () => flyer.whereabouts, tours.addressed);
     }
-    requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   void peephole.prepare(() => picture.prepare(scene, camera));
@@ -2135,6 +2170,7 @@ async function build(
         kart,
         garage,
         pub,
+        salon,
         karting,
         navigator,
         sound,

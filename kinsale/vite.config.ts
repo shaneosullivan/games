@@ -3,6 +3,7 @@ import {defineConfig} from "vite";
 import {viteSingleFile} from "vite-plugin-singlefile";
 import {bakedTown} from "./tools/bake.mjs";
 import {devApi} from "./tools/devApi.mjs";
+import {groomingSalon} from "./tools/grooming.mjs";
 
 // The same single-file setup the gallery expects of every game: one built
 // index.html with the JS and CSS inlined, images and models left as siblings
@@ -29,6 +30,7 @@ export default defineConfig({
   plugins: [
     bakedTown(),
     devApi(),
+    groomingSalon(),
     viteSingleFile({useRecommendedBuildConfig: false}),
   ],
 

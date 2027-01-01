@@ -92,6 +92,14 @@ canvas {
     6px 12px 0 rgb(0 60 110 / 30%);
 }
 
+/* Only in Kinsale: see core/host.ts. */
+.ui .round.leave {
+  background: #2a9d4a;
+  box-shadow:
+    0 6px 0 #1c7135,
+    6px 12px 0 rgb(0 60 110 / 30%);
+}
+
 .ui .round:disabled {
   opacity: 0.45;
 }
@@ -1300,5 +1308,42 @@ canvas {
 
   .photo {
     gap: 14px;
+  }
+}
+
+/* In Kinsale the way out is there in place of the language, so the corner takes up
+   as much room as ever. */
+.visiting .picker {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+/* The same colours as the board over the door in Kinsale. */
+.whose {
+  padding: 10px 28px;
+  border: 5px solid #6b2a7a;
+  border-radius: 10px;
+  background: #e7d3ee;
+  color: #6b2a7a;
+  font:
+    700 clamp(20px, 4vmin, 36px) / 1.2 Georgia,
+    serif;
+  text-align: center;
+  box-shadow: 6px 8px 0 rgb(0 60 110 / 30%);
+}
+
+@media (max-height: 480px) {
+  /* Beside the title, as there is no room under it. */
+  .visiting .picker {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .whose {
+    position: absolute;
+    top: max(16px, env(safe-area-inset-top));
+    right: max(18px, env(safe-area-inset-right));
+    max-width: 150px;
+    padding: 4px 10px;
+    border-width: 3px;
+    font-size: 15px;
   }
 }

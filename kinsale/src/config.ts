@@ -15422,6 +15422,7 @@ export const EXPERIENCES = [
   {id: "rally", name: "Rally"},
   {id: "cycle", name: "Cycling"},
   {id: "pint", name: "Pour a pint"},
+  {id: "groom", name: "Dog grooming"},
   {id: "balloon", name: "Hot air balloon"},
 ] as const;
 
@@ -15511,6 +15512,14 @@ export const PREVIEW = {
     at: [0, 0.075, 0],
     each: 9,
   },
+  /** One of the dogs from the yard, sat waiting for its turn: which sort, where
+   *  the camera is, and how many bubbles go up past it. */
+  groom: {
+    which: "Harry",
+    from: [0.45, 0.5, 1.3],
+    at: [0, 0.36, 0],
+    bubbles: 9,
+  },
 } as const;
 
 /** Flying to one of those, and coming down beside it. */
@@ -15521,6 +15530,7 @@ export const BESIDE = {
   rally: 1.6,
   cycle: 1.2,
   pint: 2,
+  groom: 2,
   /** Which sides are tried, radians round from square on to it. */
   turns: [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2],
   /** They face it a bit to one side, radians, and look this much down, or
@@ -15670,6 +15680,29 @@ export const SAMS = {
   asks: 3.4,
   /** How far out from the door they are put when they leave. */
   leaves: 1.5,
+} as const;
+
+/** Jenny's Grooming Salon, 17 Featherbed Lane: world/groomingSalon.ts is what is
+ *  put up outside, and src/salon/ the going in. The map's own house is behind
+ *  it, so the two ends of the front are that one's corners, as seen from the
+ *  street, and its door is `door` metres from the left one. */
+export const SALON = {
+  left: [177.9, -160.3] as const,
+  right: [168.6, -162.5] as const,
+  door: 7.17,
+  /** The board over the door: how high up the middle of it is, and its size. */
+  board: {up: 2.85, size: [3.5, 0.5] as const},
+  /** And the round one that hangs out over the path: how far along, how high
+   *  and how far out, and how wide. */
+  hung: {at: 9.1, up: 3.8, out: 0.6, wide: 0.72},
+  lilac: 0xe7d3ee,
+  ink: 0x6b2a7a,
+  /** As in SAMS. */
+  asks: 3.4,
+  leaves: 1.5,
+  /** Seconds: the least that the dog in the bath is there for, or it would only
+   *  be a flash; and how long until it has to be that the game is not coming. */
+  waits: {least: 1.6, most: 40},
 } as const;
 
 /** Inside it: src/pub/. The room is a scene of its own, with the street door in
