@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {warm} from "./warm";
 import {BURST, CLOUDS, LIGHT, Quality, SKY} from "../config";
 import {COVER_GLSL, Pass, SKY_GLSL, air, fluff, holes} from "./air";
 
@@ -366,6 +367,19 @@ export class Picture {
       ${VIEW_GLSL}
       uniform float exposure;
       ${SKY_GLSL}
+      // How much each of three pairs of dots counts for, and where between
+      // the two to look.
+      void pairs(float f, out vec3 w, out vec3 o) {
+        vec3 a = vec3(f + 2.0, f, 2.0 - f) / 3.0;
+        vec3 b = vec3(f + 1.0, 1.0 - f, 3.0 - f) / 3.0;
+        a = 1.0 - a * a;
+        b = 1.0 - b * b;
+        a *= a;
+        b *= b;
+        w = a + b;
+        o = vec3(-2.0, 0.0, 2.0) + b / w;
+        w /= w.x + w.y + w.z;
+      }
       ${GRAIN_GLSL}
       // Fits a scene of any brightness to a screen: a filmic curve, but
       // applied mostly to brightness and only a little to each colour, so a
@@ -386,22 +400,25 @@ export class Picture {
         vec3 d = normalize(mat3(cameraWorld) * v);
         // The clouds were sampled at scattered depths; averaging a few
         // neighbours turns the scatter back into softness.
-        vec4 cloud = vec4(0.0);
         // They are weighed by how far off they are, from the middle of this
         // very spot: all alike, each dot of the small picture was a square in
-        // the big one, and a wisp was a window in the sky.
+        // the big one, and a wisp was a window in the sky. It is six dots each
+        // way, but the card will look at a pair for the price of one if it is
+        // asked for a place between them: so it is nine looks and not
+        // thirty-six, which a tablet could feel.
         vec2 dot_ = at / cloudPixel - 0.5;
         vec2 home = floor(dot_);
-        float whole = 0.0;
-        for (int i = 0; i < 36; i++) {
-          vec2 to = home + vec2(i % 6, i / 6) - 2.0;
-          vec2 off = to - dot_;
-          float k = max(0.0, 1.0 - dot(off, off) / 9.0);
-          k *= k;
-          cloud += texture2D(cloudMap, (to + 0.5) * cloudPixel) * k;
-          whole += k;
+        vec2 f = dot_ - home;
+        vec3 wx, wy, ox, oy;
+        pairs(f.x, wx, ox);
+        pairs(f.y, wy, oy);
+        vec4 cloud = vec4(0.0);
+        for (int j = 0; j < 3; j++) {
+          for (int i = 0; i < 3; i++) {
+            vec2 to = home + vec2(ox[i], oy[j]) + 0.5;
+            cloud += texture2D(cloudMap, to * cloudPixel) * wx[i] * wy[j];
+          }
         }
-        cloud /= whole;
         if (raw <= 0.999999) {
           float m = metresAt(at);
           // The shade was worked out at half size: take it from whichever
@@ -495,6 +512,11 @@ export class Picture {
     );
   }
 
+  /** What the town is drawn into, dots. */
+  get size(): {x: number; y: number} {
+    return {x: this.scene.width, y: this.scene.height};
+  }
+
   /** Before the next `resize`. */
   ease(clouds: number, corners: boolean): void {
     this.cloudShare = clouds;
@@ -509,6 +531,16 @@ export class Picture {
     const ready = this.renderer.compileAsync(scene, camera);
     this.renderer.setRenderTarget(null);
     await ready;
+  }
+
+  /** The same for one thing that came later: see render/warm.ts. */
+  warm(
+    thing: THREE.Object3D,
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+  ): Promise<void> {
+    const {renderer, quality} = this;
+    return warm(renderer, thing, camera, scene, this.scene, quality.made);
   }
 
   resize(width: number, height: number): void {

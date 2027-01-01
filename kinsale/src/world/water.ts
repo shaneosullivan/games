@@ -16,15 +16,15 @@ import {SHORE_GLSL} from "./shore";
 
 export interface Sea {
   mesh: THREE.Mesh;
-  /** Draws the scene upside down into what the sea shows. Call it before the
-   *  scene itself is drawn. */
   /** Draw the reflection this many times less often. */
   ease(times: number): void;
+  /** Draws the scene upside down into what the sea shows. Call it before the
+   *  scene itself is drawn. Whether it did: the last one may still do. */
   reflect(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
-  ): void;
+  ): boolean;
 }
 
 /** The ground's heights as something a shader can look up. */
@@ -366,7 +366,7 @@ export function buildWater(
       const every =
         rarely * (still ? WATER.reflectStillEvery : WATER.reflectEvery);
       if (!jumped && !relit && (!seen || since < every)) {
-        return;
+        return false;
       }
       since = 0;
       lastLight.copy(zenith.value);
@@ -430,6 +430,7 @@ export function buildWater(
       shadowMap.autoUpdate = true;
       renderer.setRenderTarget(null);
       mesh.visible = true;
+      return true;
     },
   };
 }
