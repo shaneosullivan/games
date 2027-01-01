@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {DIVE, TREMOR} from "../config";
+import {BLAST, DIVE, TREMOR} from "../config";
 import {DAY, air} from "../render/air";
 import {rng} from "../render/builder";
 import type {Landing, Tremor} from "./person";
@@ -285,7 +285,7 @@ export class Rush {
     u.drawn.value = leaving ? 1 : 0;
     u.blades.value = on === "grass" ? 1 : 0;
     u.drops.value = on === "water" ? 1 : 0;
-    u.thick.value = look.thick;
+    u.thick.value = leaving && on === "water" ? BLAST.cloud : look.thick;
     u.cloud.value.set(look.cloud).multiplyScalar(light);
     u.bitA.value.set(look.bits[0]).multiplyScalar(light);
     u.bitB.value.set(look.bits[1]).multiplyScalar(light);

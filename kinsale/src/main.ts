@@ -56,7 +56,7 @@ import {levelToTry, tooMuch, tooSlow, trying} from "./core/careful";
 import {LEVELS, askedFor, firstLevel, lookAtDevice} from "./core/device";
 import {FlyCamera} from "./core/flyCamera";
 import {ForceField} from "./world/forceField";
-import {Sound} from "./core/sound";
+import {Sound, type From} from "./core/sound";
 import {air, paintCover, quake} from "./render/air";
 import {Peephole} from "./render/peephole";
 import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
@@ -833,6 +833,19 @@ async function build(
     }
     return underfoot(x, z, floor) === "grass" ? "grass" : "stones";
   };
+  /** And what it sounds like to go up from there with a bang. */
+  const liftsFrom = (x: number, z: number, floor: number): From => {
+    const made = decks.madeOf(x, z, floor);
+    if (made) {
+      return made === "rock" ? "rock" : made === "grass" ? "grass" : "stones";
+    }
+    // Well off the ground with a building just under them.
+    const roof = solids.topNear(x, z, 0.01);
+    return floor > heightAt(map.ground, x, z) + 1.5 &&
+      Math.abs(floor - roof) < 0.6
+      ? "roof"
+      : loose(x, z, floor);
+  };
   const skid = new Skid(drops, loose);
   const spray = new Spray(drops, out => person.wetPart(out));
   const beacon = new Beacon();
@@ -1603,13 +1616,23 @@ async function build(
   flyer.onBang = (bang, leaving) => {
     rush.burst(bang, leaving);
     herd.scare(bang);
+    if (leaving) {
+      const {x, y, z} = bang.at;
+      const wet = bang.on === "water";
+      sound.lift(wet ? "water" : liftsFrom(x, z, y), bang.power);
+    }
     if (bang.on === "water") {
-      spray.cannonball(bang.at, bang.power);
-      sound.splash(bang.power);
+      if (leaving) {
+        spray.blast(bang.at, bang.power);
+      } else {
+        spray.cannonball(bang.at, bang.power);
+        sound.splash(bang.power);
+      }
       gulls.scare(bang.at, GULLS.splash);
       waders.scare(bang.at, GULLS.splash);
     }
   };
+  flyer.onRush = () => sound.lift("air", 0);
   const race = new Race();
   const board = buildRace(app, race.news, () => {
     const {x, z, yaw} = Race.line;
