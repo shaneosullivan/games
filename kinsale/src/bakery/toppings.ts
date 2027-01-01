@@ -10,6 +10,7 @@ export const ICES: Record<string, number> = {
   lemon: 0xfbe98a,
   pink: 0xf7a8c4,
   chocolate: 0x5a2d18,
+  custard: 0xfbd75a,
 };
 
 /** Runs out over the top of something in a tin, and down the sides in drips:
@@ -401,5 +402,63 @@ export function blueberry(): THREE.Group {
   ball.castShadow = true;
   g.add(ball, crown);
   g.rotation.set(0.5, 0, 0.3);
+  return g;
+}
+
+/** A scoop of it, a little melted round the bottom. */
+export function iceCream(): THREE.Group {
+  const g = new THREE.Group();
+  const shape = new THREE.SphereGeometry(0.019, 40, 26);
+  const at = shape.getAttribute("position");
+  const p = new THREE.Vector3();
+  for (let k = 0; k < at.count; k++) {
+    p.fromBufferAttribute(at, k);
+    const low = Math.max(0, -p.y / 0.019);
+    const a = Math.atan2(p.z, p.x);
+    // Ragged where the scoop let go of it, and rough all over.
+    const wide = 1 + 0.34 * low * (1 + 0.28 * Math.sin(a * 5 + 1));
+    const rough =
+      1 + 0.02 * Math.sin(p.x * 900) * Math.sin(p.z * 800 + p.y * 700);
+    at.setXYZ(
+      k,
+      p.x * wide * rough,
+      Math.max(p.y * rough, -0.011) + 0.011,
+      p.z * wide * rough,
+    );
+  }
+  shape.computeVertexNormals();
+  const ball = new THREE.Mesh(
+    shape,
+    new THREE.MeshStandardMaterial({color: 0xfff1cf, roughness: 0.5}),
+  );
+  ball.castShadow = ball.receiveShadow = true;
+  g.add(ball);
+  return g;
+}
+
+/** Whipped, and put down in a swirl. */
+export function cream(): THREE.Group {
+  const g = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({
+    color: 0xfffaf0,
+    roughness: 0.45,
+  });
+  [
+    [0.0125, 0.0055, 0.0045],
+    [0.0085, 0.005, 0.0115],
+    [0.0042, 0.0045, 0.0175],
+  ].forEach(([r, thick, y]) => {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(r, thick, 14, 30).rotateX(Math.PI / 2),
+      white,
+    );
+    ring.position.set((Math.random() - 0.5) * 0.0015, y, 0);
+    g.add(ring);
+  });
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.011, 16), white);
+  tip.position.y = 0.0245;
+  tip.rotation.z = 0.25;
+  g.add(tip);
+  g.traverse(one => (one.castShadow = one.receiveShadow = true));
   return g;
 }

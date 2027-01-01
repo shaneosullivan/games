@@ -246,6 +246,11 @@ export class Pancakes implements Cook {
     }
   }
 
+  never(): void {
+    this.garnish.drop();
+    this.up();
+  }
+
   private poured(): void {
     this.pouring = false;
     // A drop is no pancake.

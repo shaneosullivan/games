@@ -15,6 +15,7 @@ type Layer = keyof typeof LEAST;
 
 const from = new THREE.Color();
 const to = new THREE.Color();
+const GOLD = new THREE.Color(0xb5682a);
 
 /** Blotches, so that what is baked is not all the one colour. */
 function blotches(strong: number): THREE.DataTexture {
@@ -69,6 +70,11 @@ export class Layers {
     sauce: new Float32Array(SIDE * SIDE),
     cheese: new Float32Array(SIDE * SIDE),
   };
+  /** How much of a crust there is to be at each place, from 0 to 1, and how near
+   *  the edge that is: 1 from there in to the top of it. */
+  private readonly crust = new Float32Array(SIDE * SIDE);
+  private readonly outer = new Float32Array(SIDE * SIDE);
+  private readonly far = new Float32Array(SIDE * SIDE);
   private readonly blurred = new Float32Array(SIDE * SIDE);
   private readonly inside = new Uint8Array(SIDE * SIDE);
   private readonly meshes = {} as Record<Layer, THREE.Mesh>;
@@ -281,16 +287,41 @@ export class Layers {
     }
   }
 
-  /** Where it stops. It goes over by steps from all to none, and is smoothed out
-   *  so that half way is a line and not a stair. */
-  private edge(layer: Layer): Float32Array {
-    const {blurred: a, next: b, dough} = this;
-    const much = this[layer];
-    const least = LEAST[layer];
-    for (let k = 0; k < a.length; k++) {
-      a[k] = dough[k] < LEAST.dough ? 0 : Math.min(1, much[k] / least / 1.5);
+  /** How far in from the edge of it each place is, and what that makes of it. */
+  private round(): void {
+    const {dough, far, crust, outer} = this;
+    const diagonal = Math.SQRT2;
+    for (let k = 0; k < far.length; k++) {
+      far[k] = dough[k] < LEAST.dough ? 0 : 1e3;
     }
-    for (let n = 0; n < (layer === "dough" ? 2 : 1); n++) {
+    // Once down it and once back up it, each from those that were done before.
+    for (const way of [1, -1]) {
+      for (let n = SIDE + 1; n < far.length - SIDE - 1; n++) {
+        const k = way > 0 ? n : far.length - 1 - n;
+        far[k] = Math.min(
+          far[k],
+          far[k - way] + 1,
+          far[k - way * SIDE] + 1,
+          far[k - way * (SIDE + 1)] + diagonal,
+          far[k - way * (SIDE - 1)] + diagonal,
+        );
+      }
+    }
+    // Something very small is not to be all crust.
+    const most = far.reduce((a, b) => Math.max(a, b), 0);
+    const wide = Math.min(P.crust.wide / CELL, most * 0.5);
+    for (let k = 0; k < far.length; k++) {
+      const d = far[k] / Math.max(1, wide);
+      crust[k] = far[k] && d < 1 ? Math.sin(Math.PI * d ** 0.75) ** 0.8 : 0;
+      outer[k] = far[k] ? 1 - THREE.MathUtils.smoothstep(d, 0.6, 1.05) : 0;
+    }
+    this.smooth(crust, 1);
+    this.smooth(outer, 1);
+  }
+
+  private smooth(a: Float32Array, times: number): void {
+    const b = this.next;
+    for (let n = 0; n < times; n++) {
       for (const by of [1, SIDE]) {
         b.set(a);
         for (let k = by; k < a.length - by; k++) {
@@ -298,6 +329,22 @@ export class Layers {
         }
       }
     }
+  }
+
+  /** Where it stops. It goes over by steps from all to none, and is smoothed out
+   *  so that half way is a line and not a stair. */
+  private edge(layer: Layer, rise: number): Float32Array {
+    const {blurred: a, dough, outer} = this;
+    const much = this[layer];
+    const least = LEAST[layer];
+    for (let k = 0; k < a.length; k++) {
+      a[k] = dough[k] < LEAST.dough ? 0 : Math.min(1, much[k] / least / 1.5);
+      if (layer !== "dough") {
+        // The crust comes up through it, and it runs back off that.
+        a[k] *= 1 - outer[k] * rise;
+      }
+    }
+    this.smooth(a, layer === "dough" ? 2 : 1);
     return a;
   }
 
@@ -308,20 +355,24 @@ export class Layers {
     }
     this.stale = false;
     this.shown = done;
-    const {dough, sauce, cheese, tops} = this;
+    const {dough, sauce, cheese, tops, crust, outer} = this;
     const s = THREE.MathUtils.smoothstep;
     const rise = s(done, 0.1, 0.8);
     const brown = s(done, 0.5, 1.35);
     const burnt = s(done, 1.5, 2.3);
+    this.round();
     for (const m of this.blotchy) {
       m.map = done > 0.55 ? this.baked : this.plain;
     }
     for (let k = 0; k < dough.length; k++) {
       const bare = 1 - Math.min(1, sauce[k] / 0.0012);
-      tops.dough[k] = dough[k] * (1 + rise * (0.18 + 0.5 * bare));
-      tops.sauce[k] = tops.dough[k] + sauce[k];
+      tops.dough[k] =
+        dough[k] * (1 + rise * (0.18 + 0.3 * bare)) +
+        P.crust.tall * rise * crust[k];
+      const left = 1 - outer[k] * rise;
+      tops.sauce[k] = tops.dough[k] + sauce[k] * left;
       // Flatter once it has melted.
-      tops.cheese[k] = tops.sauce[k] + cheese[k] * (1 - 0.35 * rise);
+      tops.cheese[k] = tops.sauce[k] + cheese[k] * left * (1 - 0.35 * rise);
     }
     const shade = (
       layer: Layer,
@@ -335,7 +386,7 @@ export class Layers {
       const way = g.getAttribute("normal").array as Float32Array;
       const c = g.getAttribute("color").array as Float32Array;
       const h = tops[layer];
-      const edge = this.edge(layer);
+      const edge = this.edge(layer, rise);
       for (let k = 0; k < h.length; k++) {
         at[k * 3 + 1] = h[k];
         const i = k % SIDE;
@@ -347,9 +398,11 @@ export class Layers {
         way[k * 3] = x / long;
         way[k * 3 + 1] = (CELL * 2) / long;
         way[k * 3 + 2] = z / long;
-        c[k * 4] = from.r;
-        c[k * 4 + 1] = from.g;
-        c[k * 4 + 2] = from.b;
+        // Darkest on the top of the crust, which was nearest to the heat.
+        const gold = layer === "dough" ? 0.62 * brown * crust[k] : 0;
+        c[k * 4] = from.r + (GOLD.r - from.r) * gold * (1 - burnt);
+        c[k * 4 + 1] = from.g + (GOLD.g - from.g) * gold * (1 - burnt);
+        c[k * 4 + 2] = from.b + (GOLD.b - from.b) * gold * (1 - burnt);
         c[k * 4 + 3] = edge[k];
       }
       for (const name of ["position", "normal", "color"]) {

@@ -82,8 +82,8 @@ export function vessel(what: What): THREE.Group {
     g.add(
       turned(
         [
-          [0, 0],
-          [0.05, 0],
+          [0, 0.0014],
+          [0.05, 0.0014],
           [0.056, 0.008],
         ],
         {color: 0xf3efe6},

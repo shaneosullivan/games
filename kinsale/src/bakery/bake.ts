@@ -59,6 +59,9 @@ export interface Plan {
   runs: number;
   /** Seconds in the oven to be done. */
   takes: number;
+  /** Whether none of it is done with the bag: once it is stirred it is put on by
+   *  hand. */
+  byHand?: boolean;
   /** Whether what goes on it is put there before it is baked. */
   dressed?: boolean;
   /** Whether icing is poured over it, and not put on with the bag. */
@@ -66,6 +69,8 @@ export interface Plan {
   /** Where the tip of the bag is held, over whatever the tin stands on. */
   tip: number;
   says: {
+    /** If that is not with a spoon. */
+    stir?: string;
     fill: string;
     enough: string;
     over: string;
@@ -116,8 +121,8 @@ export abstract class Bake implements Cook {
   protected readonly bowl: THREE.Mesh;
   private held: Thing | null = null;
   private readonly stream = new Stream(0xfdfdf8);
-  private readonly surface: THREE.Mesh;
-  private readonly spoon = new THREE.Group();
+  protected readonly surface: THREE.Mesh;
+  protected readonly spoon = new THREE.Group();
   private stirring: {x: number; z: number} | null = null;
   private readonly spoonAt = new THREE.Vector2(0.05, 0);
   private wound = 0;
@@ -347,6 +352,13 @@ export abstract class Bake implements Cook {
     }
   }
 
+  never(): void {
+    if (this.stage === "top") {
+      this.garnish.drop();
+    }
+    this.up();
+  }
+
   pick(id: string): void {
     const {kit} = this;
     if (id === "bake") {
@@ -557,7 +569,7 @@ export abstract class Bake implements Cook {
       this.powder.drop(from, going, this.plan.runs, 1.9);
     }
     if (mix.mixed.value >= 1) {
-      this.stage = "fill";
+      this.stage = this.plan.byHand ? "dress" : "fill";
       this.clock = 0;
       this.stirring = null;
       this.at.set(TINS[0], this.plan.tip, TINS[2]);
@@ -611,7 +623,7 @@ export abstract class Bake implements Cook {
     this.spills.add(m);
   }
 
-  private shift(t: number): void {
+  protected shift(t: number): void {
     const {tray, surface, bowl} = this;
     bowl.position.x = BOWL[0] - 0.36 * t;
     bowl.position.z = BOWL[1] - 0.05 * t;
@@ -699,7 +711,7 @@ export abstract class Bake implements Cook {
       asks.hint =
         this.slops > 3 && this.wound > 0.1
           ? "Gently! It is going over the side"
-          : "Stir it round and round with your finger";
+          : (says.stir ?? "Stir it round and round with your finger");
       asks.done = this.mix.mixed.value;
     } else if (stage === "fill") {
       const {any, all, over} = this.filled;

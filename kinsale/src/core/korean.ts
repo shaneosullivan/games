@@ -561,6 +561,22 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Heat: "불 세기",
   "Now the sauce": "이제 소스!",
   "All gone! That was yummy": "다 먹었어요! 맛있었어요",
+  "Apple crumble": "애플 크럼블",
+  "Chop the apples! Press down on each of them":
+    "사과를 썰어요! 하나씩 꾹 눌러 보세요",
+  "Rub the butter in, until it is all crumbs":
+    "버터를 비벼서 보슬보슬하게 만들어요",
+  "Shake some cinnamon over it": "계핏가루를 솔솔 뿌려요",
+  "All covered! Into the oven with it": "다 덮었어요! 오븐에 넣어요",
+  "Hold your finger down, and crumble it all over the apples":
+    "손가락을 꾹 누르고 사과 위에 골고루 뿌려요",
+  "It is bubbling at the sides!": "가장자리가 보글보글해요!",
+  Crumble: "크럼블",
+  Cinnamon: "계핏가루",
+  "Crumble all over": "크럼블 골고루",
+  "Ice cream": "아이스크림",
+  Cream: "생크림",
+  "Look from another side": "다른 쪽에서 보기",
   "Banana bread": "바나나 빵",
   Cake: "케이크",
   Eat: "먹기",

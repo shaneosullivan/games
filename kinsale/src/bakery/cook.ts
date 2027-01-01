@@ -12,6 +12,7 @@ export const RECIPES = [
   "loaf",
   "cake",
   "pizza",
+  "crumble",
 ] as const;
 export type Recipe = (typeof RECIPES)[number];
 export type View = keyof typeof BAKERY.views;
@@ -71,6 +72,8 @@ export interface Meal {
   layers?: number;
   /** In pieces already: a place on each line between two, and the way across. */
   cuts?: ReadonlyArray<{x: number; z: number; nx: number; nz: number}>;
+  /** Too soft to be picked up, and had with a spoon. */
+  spoon?: boolean;
 }
 
 export interface Cook {
@@ -83,6 +86,8 @@ export interface Cook {
   down(finger: Finger): void;
   move(finger: Finger): void;
   up(): void;
+  /** That finger was for something else, after all. */
+  never?(): void;
   pick(id: string): void;
   /** Once it is on the plate. */
   meal(): Meal;

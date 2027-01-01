@@ -3,8 +3,9 @@ import {type Asks, type Dish, RECIPES, type Recipe} from "../bakery/cook";
 import {t} from "../core/words";
 import {Slide} from "./slide";
 
-// The Lemon Leaf, on the glass: the button to go in, what there is to cook, what to do next, and how it came out. The class k-in-bakery on whatever
-// everything is in puts away all that belongs to the town.
+// The Lemon Leaf, on the glass: the button to go in, what there is to cook, what to
+// do next, and how it came out. The class k-in-bakery on whatever everything is in
+// puts away all that belongs to the town.
 
 const CSS = `
 .k-cook { position: absolute; inset: 0; pointer-events: none; color: #2c2a1c;
@@ -26,6 +27,11 @@ const CSS = `
 .k-cook-out { position: absolute; left: max(12px, env(safe-area-inset-left));
   top: calc(env(safe-area-inset-top) + 12px); min-height: 48px; padding: 0 20px;
   border-radius: 999px; background: rgba(52,62,32,0.82); }
+.k-cook .k-cook-turn-it { position: absolute; width: 54px; height: 54px;
+  left: max(12px, env(safe-area-inset-left)); padding: 7px;
+  top: calc(env(safe-area-inset-top) + 70px); border-radius: 50%;
+  background: rgba(52,62,32,0.82); }
+.k-cook-turn-it svg { display: block; width: 100%; height: 100%; }
 .k-cook-hint { position: absolute; left: 0; right: 0; margin: auto;
   width: fit-content; max-width: min(440px, calc(100% - 40px));
   box-sizing: border-box; text-align: center; padding: 12px 24px;
@@ -104,8 +110,9 @@ const CSS = `
   opacity: 0; transition: opacity 260ms; }
 .k-cook-curtain.shut { opacity: 1; pointer-events: auto; }
 .k-cook-curtain p { position: absolute; inset: 0; margin: auto; display: grid;
-  place-content: center; text-align: center; font-size: 24px; opacity: 0; }
-.k-cook-curtain.shut p { animation: k-cook-wait 1.1s 400ms ease-in-out infinite
+  place-content: center; text-align: center; font-size: 24px; }
+.k-cook-curtain p span { display: block; }
+.k-cook-curtain.shut span { animation: k-cook-wait 1.1s 400ms ease-in-out infinite
   alternate; }
 .k-cook .k-slide { background: rgba(52,62,32,0.72); }
 .k-cook .k-slide em { background: #ffd23a; }
@@ -116,10 +123,16 @@ const CSS = `
 @media (min-aspect-ratio: 11/10) {
   /* All in the one row. */
   .k-cook .k-cook-menu .k-cook-dish { min-width: 0; font-size: 18px;
-    width: min(176px, calc(calc(100% - 70px) / 6)); }
+    width: min(176px, calc(calc(100% - 100px) / 7)); }
   .k-cook-menu button b { font-size: min(66px, 8vw); }
   .k-cook-card { place-items: center end; padding-right: 4%; }
   .k-cook-card > div { width: min(380px, 42%); }
+}
+@media (min-aspect-ratio: 11/10) and (max-width: 760px) {
+  /* Too narrow for that, and there is no going down a page for the rest. */
+  .k-cook .k-cook-menu .k-cook-dish { width: calc(calc(100% - 60px) / 4);
+    padding: 6px 4px; font-size: 15px; min-height: 0; }
+  .k-cook .k-cook-menu .k-cook-dish b { font-size: 36px; }
 }
 @media (max-height: 520px) {
   .k-cook-hint { top: max(8px, env(safe-area-inset-top)); font-size: 16px;
@@ -157,9 +170,12 @@ const DISHES: Readonly<Record<Recipe, readonly [string, string]>> = {
   loaf: ["🍌", "Banana bread"],
   cake: ["🎂", "Cake"],
   pizza: ["🍕", "Pizza"],
+  crumble: ["🍏", "Apple crumble"],
 };
 
 const SAYS = ["", "A good start!", "Delicious!", "Perfect!"] as const;
+
+const ROUND = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="18" rx="7" ry="4.5" fill="#fff"/><path d="M10 12C5 15 4 21 9 25c5 4 15 5 22 1" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M36 21l-2 10-9-5z" fill="#fff"/></svg>`;
 
 const FIRE = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4c2 8 11 11 11 21a11 11 0 0 1-22 0c0-5 3-7 4-11 2 2 3 3 3 5 3-4 4-9 4-15z"/></svg>`;
 
@@ -174,6 +190,15 @@ export interface BakeryDoes {
   eat(): void;
   pick(id: string): void;
   finger(kind: "down" | "move" | "up", e: PointerEvent): void;
+  /** Goes round the dish, so far of 1 across the shorter way of the screen, and so
+   *  many times as near. */
+  turn(dx: number, dy: number, near: number): void;
+  /** Whether there is one to go round. */
+  turns(): boolean;
+  /** What the first finger had begun was never meant. */
+  never(): void;
+  /** A bit of the way round, for the button. */
+  press(): void;
   /** The most stars there have been for one, or 0. */
   best(which: Recipe): number;
 }
@@ -219,23 +244,55 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
   indoors.hidden = true;
 
   const air = make("div", "k-cook-air ui-interactive", indoors);
-  // One finger does the cooking. Another would only pull it two ways at once.
+  // One finger does the cooking, and two go round the dish.
   let finger: number | null = null;
+  const two = new Map<number, {x: number; y: number}>();
+  const between = (): {x: number; y: number; far: number} => {
+    const [a, b] = [...two.values()];
+    return {
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+      far: Math.max(30, Math.hypot(a.x - b.x, a.y - b.y)),
+    };
+  };
   air.addEventListener("pointerdown", e => {
     e.stopPropagation();
-    if (finger === null) {
-      finger = e.pointerId;
+    if (two.size < 2) {
+      two.set(e.pointerId, {x: e.clientX, y: e.clientY});
       air.setPointerCapture(e.pointerId);
+    }
+    if (two.size === 1) {
+      finger = e.pointerId;
       does.finger("down", e);
+    } else if (finger !== null && does.turns()) {
+      finger = null;
+      does.never();
     }
   });
   air.addEventListener("pointermove", e => {
     if (e.pointerId === finger) {
       does.finger("move", e);
     }
+    const mine = two.get(e.pointerId);
+    if (!mine) {
+      return;
+    }
+    const was = two.size === 2 && finger === null ? between() : null;
+    mine.x = e.clientX;
+    mine.y = e.clientY;
+    if (was) {
+      const now = between();
+      const least = Math.min(host.clientWidth, host.clientHeight);
+      does.turn(
+        (now.x - was.x) / least,
+        (now.y - was.y) / least,
+        now.far / was.far,
+      );
+    }
   });
   for (const kind of ["pointerup", "pointercancel"] as const) {
     air.addEventListener(kind, e => {
+      two.delete(e.pointerId);
       if (e.pointerId === finger) {
         finger = null;
         does.finger("up", e);
@@ -273,6 +330,9 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
     },
   };
   heat.root.appendChild(document.createElement("em"));
+  const turn = button("k-cook-turn-it", "", cooking, () => does.press());
+  turn.innerHTML = ROUND;
+  turn.setAttribute("aria-label", t("Look from another side"));
   const hint = make("div", "k-cook-hint", cooking);
   hint.setAttribute("role", "status");
   const hinted = make("span", "", hint);
@@ -285,7 +345,19 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
   card.setAttribute("role", "dialog");
   const page = make("div", "", card);
   const curtain = make("div", "k-cook-curtain", root);
-  const meanwhile = make("p", "", curtain);
+  const wait = make("p", "", curtain);
+  // The pan is in index.html, for a page that is opened with only this in it: it
+  // is up there before any of this has been read.
+  const pan = document.querySelector<HTMLTemplateElement>("#k-flip");
+  if (pan) {
+    wait.append(pan.content.cloneNode(true));
+  }
+  const before = document.querySelector("#k-waiting");
+  if (before) {
+    curtain.classList.add("shut");
+    before.remove();
+  }
+  const meanwhile = make("span", "", wait);
   meanwhile.setAttribute("role", "status");
 
   let mode: "town" | "choose" | "cook" = "town";
@@ -313,7 +385,8 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
         return;
       }
       closing = true;
-      meanwhile.textContent = says && `🧁 ${says}`;
+      meanwhile.textContent = says;
+      wait.hidden = says === "";
       curtain.classList.add("shut");
       await new Promise(done => setTimeout(done, 270));
       try {
@@ -333,6 +406,7 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
       cooking.hidden = to !== "cook";
       card.hidden = true;
       finger = null;
+      two.clear();
       heat.letGo();
       offered = "";
       laid = "";
@@ -359,6 +433,7 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
       tool,
       level = false,
     }: Asks): void {
+      turn.hidden = !does.turns();
       hint.hidden = says === "";
       const words = says && t(says);
       if (hinted.textContent !== words) {
