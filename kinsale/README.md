@@ -1226,6 +1226,7 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   When all that can be seen of the sea is far off, as from the hills that the
   rally goes over, it is drawn a quarter as often and from much less
   (`WATER.distant`). How far off it is comes from `Unseen.sea`.
+  With `least` there is none: the sea has only the colour of the sky in it.
 - What a tablet is slow at is triangles, not dots: a sixteenth of the dots took
   it as long. So each `QUALITY` says how far off things are drawn from fewer of
   them: trees, the ground (`detail`), small parts of buildings (`crumbs`, by

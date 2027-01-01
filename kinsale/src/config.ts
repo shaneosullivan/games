@@ -380,7 +380,8 @@ export const LIGHT = {
  *  be there at all, metres. `leaves` is the share of the leaves
  *  on the nearest trees, each the bigger for it; `woods` the share of the
  *  furthest trees; and `slack` how much longer a shadow is made to do. `reflection` is the size of the
- *  picture in the water, and `mirrors` how many times longer it is kept. */
+ *  picture in the water, and `mirrors` how many times longer it is kept. With a
+ *  `reflection` of 0 there is only the sky in it, and nothing is drawn twice. */
 export const QUALITY = {
   high: {
     surface: 1024,
@@ -525,7 +526,7 @@ export const QUALITY = {
     leaves: 0.3,
     woods: 0.4,
     slack: 2.2,
-    reflection: 256,
+    reflection: 0,
     mirrors: 2,
   },
 };

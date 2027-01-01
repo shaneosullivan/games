@@ -74,22 +74,30 @@ export function buildWater(
   ground: Grid,
   heights: THREE.DataTexture,
   shoreEdge: THREE.DataTexture,
+  /** Dots across the reflection. With none the sea shines with the sky alone,
+   *  which is worked out as it is drawn, and the town is not drawn twice. */
   size: number,
   /** How many times longer than usual each reflection is kept. */
   kept: number,
 ): Sea {
-  const target = new THREE.WebGLRenderTarget(size, size, {
-    type: THREE.HalfFloatType,
-    generateMipmaps: true,
-    minFilter: THREE.LinearMipmapLinearFilter,
-  });
+  const target =
+    size > 0
+      ? new THREE.WebGLRenderTarget(size, size, {
+          type: THREE.HalfFloatType,
+          generateMipmaps: true,
+          minFilter: THREE.LinearMipmapLinearFilter,
+        })
+      : null;
   const {sunDir, sunColor, zenith, horizon, skyPower, dusk, stars, time} = air;
   const project = new THREE.Matrix4();
   /** The sea; or the round piece of it that is let in where somebody has just
    *  gone in, cut fine enough to bend. */
   const surface = (bends: boolean): THREE.ShaderMaterialParameters => ({
     transparent: true,
-    defines: bends ? {BENDS: ""} : {},
+    defines: {
+      ...(bends ? {BENDS: ""} : {}),
+      ...(target ? {MIRRORED: ""} : {}),
+    },
     uniforms: {
       sunDir,
       sunColor,
@@ -99,7 +107,7 @@ export function buildWater(
       dusk,
       stars,
       time,
-      mirror: {value: target.texture},
+      mirror: {value: target?.texture ?? null},
       ripples: {value: ripples()},
       splash,
       hollowed,
@@ -238,9 +246,14 @@ export function buildWater(
         // ones that count, so it never becomes a perfect mirror.
         shine = min(shine, 0.72);
 
+        #ifdef MIRRORED
         vec2 uv = inMirror.xy / inMirror.w;
         vec2 bend = up.xz * (0.055 + 0.5 / (1.0 + dist * 0.12));
         vec3 back = textureLod(mirror, clamp(uv + bend * vec2(1.0, 0.6), 0.002, 0.998), log2(1.0 + dist * 0.012)).rgb;
+        #else
+        vec3 off = reflect(-toEye, up);
+        vec3 back = skyColor(normalize(vec3(off.x, abs(off.y), off.z)));
+        #endif
 
         // Looking down into it.
         float light = 0.35 + 0.65 * max(0.0, sunDir.y);
@@ -303,7 +316,9 @@ export function buildWater(
   let counting = false;
   mesh.onBeforeRender = renderer => {
     const gl = renderer.getContext() as WebGL2RenderingContext;
-    asked ??= gl.createQuery();
+    if (target) {
+      asked ??= gl.createQuery();
+    }
     if (!asked) {
       return;
     }
@@ -360,6 +375,9 @@ export function buildWater(
     },
     reflect(renderer, scene, camera, off, ready) {
       bent.visible = splash.value.z < CANNON.hollow.lasts;
+      if (!target) {
+        return false;
+      }
       camera.updateMatrixWorld();
       since++;
       const jumped = camera.position.distanceTo(lastAt) > WATER.reflectJump;
