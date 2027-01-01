@@ -124,7 +124,6 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Throw it away": "버리기",
   "Really throw all of it away?": "정말 모두 버릴까요?",
   "Your tour is ready!": "투어가 완성됐어요!",
-  "Copy the link": "링크 복사하기",
   "Send this link to anybody, and they can go on your tour:":
     "이 링크를 보내면 누구든지 내 투어를 할 수 있어요:",
   "Go on the tour": "투어 하기",
@@ -465,7 +464,17 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Capital letter": "대문자",
   "New line": "줄 바꾸기",
   Join: "들어가기",
-  "Everybody has to be on the same wi-fi.": "모두 같은 와이파이를 써야 해요.",
+  "With their code you can join from anywhere.":
+    "친구의 코드만 있으면 어디서든 들어갈 수 있어요.",
+  "Only give it to people you know.": "아는 사람에게만 알려 주세요.",
+  "Copy the link": "링크 복사하기",
+  "Waiting for them to let you in…": "친구가 들여보내 주기를 기다리고 있어요…",
+  "They did not let you in this time.": "이번에는 들여보내 주지 않았어요.",
+  "{} wants to play with you!": "{} 님이 같이 놀고 싶어 해요!",
+  "Only let in somebody you know.": "아는 사람만 들여보내 주세요.",
+  "Let them in": "들여보내기",
+  No: "아니요",
+  "It could not be copied.": "복사하지 못했어요.",
   "Nobody near you has invited anyone yet.":
     "가까이에서 초대한 사람이 아직 없어요.",
   "Ask them for their code.": "친구에게 코드를 물어보세요.",
@@ -480,8 +489,8 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Looking for the others. This goes on by itself while you play.":
     "친구들을 찾고 있어요. 노는 동안 알아서 계속 찾아요.",
   "There is no room for any more in that game.": "그 놀이에는 자리가 없어요.",
-  "That did not work. Check the code, and that you are both on the same wi-fi.":
-    "안 됐어요. 코드가 맞는지, 둘 다 같은 와이파이를 쓰는지 확인해 보세요.",
+  "That did not work. Check the code, and try again.":
+    "안 됐어요. 코드가 맞는지 확인하고 다시 해 보세요.",
   "{} is here!": "{} 님이 왔어요!",
   "{} has gone.": "{} 님이 나갔어요.",
   "{} has stopped the game.": "{} 님이 놀이를 끝냈어요.",

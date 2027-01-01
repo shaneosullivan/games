@@ -10,9 +10,8 @@ import {get, NotSetUp, swap} from "./_r2.js";
  *
  * Some companies put thousands of homes behind one address, and then there may
  * be a stranger in the list. All there is to see is the name that the game made
- * up for them, or that they chose; and it is no use to press it, as the game
- * only ever connects to what is on the same network (`sameNetwork` in
- * shared/room.ts).
+ * up for them, or that they chose; and pressing it only asks them to let this
+ * player in, as it does for everybody (`knock` in src/together/party.ts).
  *
  * Each address has one little file. It is called by a scrambled form of the
  * address that cannot be worked back without our own secret, and the address

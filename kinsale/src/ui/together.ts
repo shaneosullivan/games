@@ -8,6 +8,7 @@ import type {Friends} from "../together/friends";
 import {type News, type Party, codeIn, isCode} from "../together/party";
 import {buildDialog} from "./dialog";
 import {ownKeys} from "./ownKeys";
+import {copyText} from "./sharing";
 
 // The two people in the row along the top, and what they open: what they are
 // called, and a choice of inviting others or going to join them. Once they are
@@ -268,7 +269,7 @@ export function buildTogether(
     hosts,
     make("h3", "", t("Or type in their code")),
     typed,
-    make("p", "", t("Everybody has to be on the same wi-fi.")),
+    make("p", "", t("With their code you can join from anywhere.")),
   );
   const noKeys = ownKeys([
     {box: name, under: label},
@@ -307,11 +308,19 @@ export function buildTogether(
   const invites = make("div");
   const spelt = make("strong");
   invites.append(make("p", "", t("Scan this, or type in the code:")), spelt);
+  const copy = button(t("Copy the link"), "quiet", () => {
+    void copyText(joinUrl(party.code)).then(done => {
+      copy.textContent = done ? t("Copied!") : t("It could not be copied.");
+    });
+  });
+  const sent = make("div", "row");
+  sent.append(copy);
   const here = make("ul");
   const empty = make("p", "", t("Nobody else is here yet."));
   on.append(
     come,
-    make("p", "", t("Everybody has to be on the same wi-fi.")),
+    sent,
+    make("p", "", t("Only give it to people you know.")),
     make("h3", "", t("Who is here")),
     here,
     empty,
@@ -333,16 +342,19 @@ export function buildTogether(
     wait.textContent =
       stage === "lost"
         ? t("Looking for the others. This goes on by itself while you play.")
-        : t("One moment…");
+        : party.waiting
+          ? t("Waiting for them to let you in…")
+          : t("One moment…");
     wrong.hidden = failed === "none";
     wrong.textContent =
       failed === "full"
         ? t("There is no room for any more in that game.")
-        : t(
-            "That did not work. Check the code, and that you are both on the same wi-fi.",
-          );
+        : failed === "no"
+          ? t("They did not let you in this time.")
+          : t("That did not work. Check the code, and try again.");
     if (stage === "on" && party.code !== drawn) {
       drawn = party.code;
+      copy.textContent = t("Copy the link");
       spelt.textContent = drawn;
       come.replaceChildren(qrSquare(joinUrl(drawn)), invites);
     }

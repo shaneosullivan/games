@@ -27,6 +27,7 @@ import {Party, type World} from "./together/party";
 import {Plays} from "./together/plays";
 import {indoorsAt} from "./together/state";
 import {buildAsking} from "./ui/asking";
+import {buildKnocking} from "./ui/knocking";
 import {sayTrouble} from "./ui/trouble";
 
 // The page with only a room in it, and none of the town: see core/trip.ts.
@@ -85,6 +86,7 @@ function intoRoom(room: RoomName, app: HTMLElement): void {
     moment: keptMoment(),
   }));
   party.onWorld = keep;
+  const knocking = buildKnocking(app, party);
   const door = placeIn(location.hash);
   const here = indoorsAt(door?.x ?? 0, door?.z ?? 0);
   const street = {
@@ -113,6 +115,7 @@ function intoRoom(room: RoomName, app: HTMLElement): void {
     window.addEventListener("pagehide", () => party.leaving());
     keepDrawing(dt => {
       party.tick(dt, () => here);
+      knocking.update();
       if (bakery.on) {
         renderer.info.reset();
         bakery.draw(dt);
@@ -153,6 +156,7 @@ function intoRoom(room: RoomName, app: HTMLElement): void {
   window.addEventListener("pagehide", () => party.leaving());
   keepDrawing(dt => {
     party.tick(dt, () => here);
+    knocking.update();
     plays.tick(dt);
     bar.update(dt);
     asking.update(pub.on, "pint");

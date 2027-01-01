@@ -74,8 +74,8 @@ export async function answer(req, res) {
       ? code
         ? "tours/[code].js"
         : "tours/index.js"
-      : what === "nearby" && !code
-        ? "nearby.js"
+      : ["nearby", "relay"].includes(what) && !code
+        ? `${what}.js`
         : null;
   const run = file
     ? (await import(pathToFileURL(join(API, file)).href))[req.method]

@@ -11,7 +11,7 @@ const CSS = `
   font: 700 18px/1.25 system-ui, -apple-system, sans-serif;
   user-select: none; -webkit-user-select: none; }
 .k-cook [hidden] { display: none !important; }
-.k-in-bakery > :not(canvas):not(.k-cook):not(.k-sound) {
+.k-in-bakery > :not(canvas):not(.k-cook):not(.k-sound):not(.k-knocking) {
   display: none !important; }
 .k-cook-air { position: absolute; inset: 0; pointer-events: auto;
   touch-action: none; }

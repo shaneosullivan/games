@@ -1,10 +1,16 @@
-import {type RoomRules, Room, codeFromText} from "../../../shared/room";
+import {
+  type RoomRules,
+  Room,
+  codeFromText,
+  noWayThrough,
+} from "../../../shared/room";
 import {TOGETHER} from "../config";
 import {isMoment} from "../core/clock";
 import {type Look, seenOrNot, tidyLook} from "../person/look";
 import type {Moment} from "../render/solar";
 import {myName, tidyName} from "./names";
 import {type Play, type Round, tidyPlay, tidyRound} from "./play";
+import {OUTSIDE, theRelay} from "./relay";
 import {
   type Pace,
   type State,
@@ -21,6 +27,11 @@ import {
  * it passes on what they say, so there are three connections for four people and
  * not six. How they find each other, and why it takes the internet for a moment,
  * is in shared/room.ts.
+ *
+ * They can be anywhere, so a code is only good for asking: the host lets each of
+ * them in, or does not. Until then they are told nothing, not even who is there.
+ * Somebody who has been let in once is not asked about again when they drop out
+ * and come back.
  *
  * What time it is, is the same for all of them, and any of them can change it.
  * They hear of it from the host in the order that the host did, so they all end
@@ -68,7 +79,12 @@ type Said =
   | {kind: "play"; by: number; play: Play}
   /** Going for good, and not only lost. */
   | {kind: "bye"}
+  /** The host is being asked about them; and would sooner not. */
+  | {kind: "wait"}
+  | {kind: "no"}
   | {kind: "full"};
+
+type Hello = Extract<Said, {kind: "hello"}>;
 
 const isSeat = (n: unknown): n is number =>
   Number.isInteger(n) && (n as number) >= 0 && (n as number) < TOGETHER.most;
@@ -142,6 +158,8 @@ function tidy(value: unknown): Said | null {
           })),
       };
     case "bye":
+    case "wait":
+    case "no":
     case "full":
       return {kind: msg.kind};
     default:
@@ -153,7 +171,7 @@ const RULES: RoomRules<Said> = {
   ...TOGETHER,
   game: "kinsale",
   tidy,
-  sameNetwork: true,
+  servers: async () => [OUTSIDE],
   stays: {quiet: TOGETHER.quiet},
 };
 
@@ -166,6 +184,12 @@ export function invitedTo(hash: string): string | null {
   return isCode(code) ? code : null;
 }
 
+/** What went wrong, as far as there is anything to say about it. */
+const whyOf = (error: unknown): "full" | "no" | "nobody" => {
+  const why = (error as Error)?.message;
+  return why === "full" || why === "no" ? why : "nobody";
+};
+
 const KEPT = "kinsale.together";
 
 interface Kept {
@@ -177,6 +201,8 @@ interface Kept {
   round: Round | null;
   /** How many times the world had been changed. */
   rev: number;
+  /** On the host: who has been let in, by their `id`. */
+  allowed: Array<string>;
   /** When they were last in it, by the clock on the wall. */
   at: number;
 }
@@ -200,7 +226,9 @@ export class Party {
   /** Everybody else, by their seat. */
   readonly others = new Map<number, Someone>();
   /** Why it did not work, until they next try something. */
-  failed: "none" | "full" | "nobody" = "none";
+  failed: "none" | "full" | "nobody" | "no" = "none";
+  /** The host has been asked to let them in, and has not said. */
+  waiting = false;
 
   /** Told whenever any of that has changed. */
   onChange: () => void = () => {};
@@ -222,6 +250,9 @@ export class Party {
   private room: Room<Said> | null = null;
   /** On the host: which seat each screen has, and who is behind it. */
   private readonly whose = new Map<string, {seat: number; id: string}>();
+  /** And which of them are at the door, by the screen that they are on. */
+  private readonly knocking = new Map<string, Hello>();
+  private readonly allowed = new Set<string>();
   private id = "";
   /** One more each time that what was being tried is not wanted any more. */
   private go = 0;
@@ -277,14 +308,14 @@ export class Party {
   /** Says something to all of the others. */
   tell(play: Play): void {
     if (this.on) {
-      this.room?.say({kind: "play", by: this.seat, play});
+      this.say({kind: "play", by: this.seat, play});
     }
   }
 
   /** And where the ones that nobody is playing are, many times a second. */
   tellRivals(n: number, all: ReadonlyArray<Pace>): void {
     if (this.on) {
-      this.room?.send(packRivals(this.now(), n, all));
+      this.send(packRivals(this.now(), n, all));
     }
   }
 
@@ -309,6 +340,9 @@ export class Party {
     this.rev = Number(kept.rev) || 0;
     this.seat = isSeat(kept.seat) ? kept.seat : 0;
     this.round = tidyRound(kept.round);
+    for (const one of Array.isArray(kept.allowed) ? kept.allowed : []) {
+      this.allowed.add(String(one));
+    }
     void this.recover();
     return true;
   }
@@ -333,7 +367,7 @@ export class Party {
       if (go === this.go) {
         console.warn("[kinsale] together:", error);
         this.stop();
-        this.failed = (error as Error).message === "full" ? "full" : "nobody";
+        this.failed = whyOf(error);
         this.onChange();
       }
     }
@@ -343,7 +377,7 @@ export class Party {
   private async connect(go: number, code: string | null): Promise<void> {
     const room = this.isHost
       ? await Room.open(RULES, code ?? undefined)
-      : await Room.join(RULES, code!);
+      : await this.reach(go, code!);
     if (go !== this.go) {
       // They gave it up while it was being looked for.
       room.close();
@@ -352,6 +386,7 @@ export class Party {
     this.room = room;
     this.code = room.code;
     this.whose.clear();
+    this.knocking.clear();
     this.unheard = 0;
     if (this.isHost) {
       this.seat = 0;
@@ -379,24 +414,55 @@ export class Party {
     this.onChange();
   }
 
+  /** Straight to the host if there is any way to, over their own wi-fi or across
+   *  the internet. The relay is not so much as asked for unless there is not. */
+  private async reach(go: number, code: string): Promise<Room<Said>> {
+    try {
+      return await Room.join({...RULES, waitFor: TOGETHER.direct}, code);
+    } catch (error) {
+      const relay =
+        go === this.go && noWayThrough(error) ? await theRelay() : [];
+      if (go !== this.go || relay.length === 0) {
+        throw error;
+      }
+      // Even now it goes straight there if that turns out to work after all.
+      const servers = async (): Promise<Array<RTCIceServer>> => [
+        OUTSIDE,
+        ...relay,
+      ];
+      return Room.join({...RULES, servers}, code);
+    }
+  }
+
   /** Says hello, and waits to be let in. */
   private welcomed(room: Room<Said>): Promise<void> {
     return new Promise((done, fail) => {
-      const late = setTimeout(
-        () => fail(new Error("not let in")),
-        TOGETHER.waitFor * 1000,
-      );
+      let late = 0;
+      const within = (seconds: number): void => {
+        window.clearTimeout(late);
+        late = window.setTimeout(
+          () => settle(new Error("not let in")),
+          seconds * 1000,
+        );
+      };
       const settle = (error?: Error): void => {
-        clearTimeout(late);
+        window.clearTimeout(late);
+        this.waits(false);
         if (error) {
           fail(error);
         } else {
           done();
         }
       };
+      within(TOGETHER.waitFor);
       room.handlers = {
         onControl: (_from, msg) => {
-          if (msg.kind === "welcome") {
+          if (msg.kind === "wait") {
+            within(TOGETHER.knocks.waits);
+            this.waits(true);
+          } else if (msg.kind === "no") {
+            settle(new Error("no"));
+          } else if (msg.kind === "welcome") {
             this.seat = msg.seat;
             if (msg.world) {
               this.hear(msg.world, "");
@@ -459,7 +525,11 @@ export class Party {
           this.onNews("back", "");
         }
         return;
-      } catch {
+      } catch (error) {
+        if (go === this.go && whyOf(error) === "no") {
+          // Asking again and again would be a pest.
+          break;
+        }
         // Not there yet. Nor, for a while, can a host have their old code back:
         // the broker thinks that the page which has gone still has it.
       }
@@ -485,6 +555,7 @@ export class Party {
       return;
     }
     const {room} = this;
+    // To whoever is at the door as well.
     room?.say({kind: "bye"});
     // What was said last has to get out of the door first.
     this.room = null;
@@ -499,6 +570,7 @@ export class Party {
     this.stage = "alone";
     this.code = "";
     this.round = null;
+    this.allowed.clear();
     try {
       sessionStorage.removeItem(KEPT);
     } catch {
@@ -511,6 +583,8 @@ export class Party {
     this.room = null;
     this.others.clear();
     this.whose.clear();
+    this.knocking.clear();
+    this.waiting = false;
     room?.close();
   }
 
@@ -545,13 +619,13 @@ export class Party {
   }
 
   /** Not at once, as there is a great deal of it while the sun is dragged. */
-  private sayWorld(room: Room<Said>): void {
+  private sayWorld(): void {
     if (this.news) {
       this.news = false;
       if (!this.isHost) {
         this.unheard++;
       }
-      room.say({kind: "world", by: this.seat, world: this.toTell});
+      this.say({kind: "world", by: this.seat, world: this.toTell});
       this.keep();
     }
   }
@@ -571,13 +645,64 @@ export class Party {
       return;
     }
     this.due = Math.max(0, this.due + 1 / TOGETHER.rate);
-    this.sayWorld(this.room);
+    this.sayWorld();
     if (this.others.size > 0) {
-      this.room.send(pack(this.seat, this.now(), state()));
+      this.send(pack(this.seat, this.now(), state()));
+    }
+  }
+
+  /** To all of the others that are in it. The room itself would tell whoever is
+   *  still at the door as well. */
+  private say(msg: Said): void {
+    for (const id of this.isHost ? this.whose.keys() : [undefined]) {
+      this.room?.say(msg, id);
+    }
+  }
+
+  private send(data: ArrayBuffer): void {
+    for (const id of this.isHost ? this.whose.keys() : [undefined]) {
+      this.room?.send(data, id);
+    }
+  }
+
+  private waits(on: boolean): void {
+    if (on !== this.waiting) {
+      this.waiting = on;
+      this.onChange();
     }
   }
 
   // What the host does.
+
+  /** Who is at the door, the first of them first. */
+  get knocks(): Array<{from: string; name: string}> {
+    return [...this.knocking].map(([from, {name}]) => ({from, name}));
+  }
+
+  /** What the host has said about one of them. */
+  answer(from: string, yes: boolean): void {
+    const {room, knocking, allowed} = this;
+    const hello = knocking.get(from);
+    if (!room || !hello) {
+      return;
+    }
+    knocking.delete(from);
+    if (yes) {
+      allowed.add(hello.id);
+      this.keep();
+      this.asked(from, hello);
+    } else {
+      this.refuse(from, "no");
+    }
+    this.onChange();
+  }
+
+  private refuse(from: string, kind: "no" | "full"): void {
+    const {room} = this;
+    room?.say({kind}, from);
+    // Once that has got out of the door.
+    setTimeout(() => room?.turnAway(from), 1000);
+  }
 
   private asked(from: string, msg: Said): void {
     const {room, whose, others} = this;
@@ -590,8 +715,11 @@ export class Party {
       const was = [...whose].find(([, one]) => one.id === msg.id);
       const seat = was?.[1].seat ?? this.free(msg.seat);
       if (seat === null) {
-        room.say({kind: "full"}, from);
-        setTimeout(() => room.turnAway(from), 1000);
+        this.refuse(from, "full");
+        return;
+      }
+      if (!was && !this.allowed.has(msg.id)) {
+        this.knock(from, msg);
         return;
       }
       if (was && was[0] !== from) {
@@ -625,7 +753,7 @@ export class Party {
       const world = {...msg.world, rev: Math.max(this.rev, msg.world.rev) + 1};
       this.hear(world, others.get(known.seat)?.name ?? "");
       // To whoever it was as well, who then knows that it has been heard.
-      room.say({kind: "world", by: known.seat, world});
+      this.say({kind: "world", by: known.seat, world});
     } else if (msg.kind === "play" && known) {
       for (const id of whose.keys()) {
         if (id !== from) {
@@ -637,6 +765,23 @@ export class Party {
       this.left(from);
       room.turnAway(from);
     }
+  }
+
+  private knock(from: string, hello: Hello): void {
+    const {knocking} = this;
+    for (const [other, {id}] of [...knocking]) {
+      if (id === hello.id && other !== from) {
+        knocking.delete(other);
+        this.room?.turnAway(other);
+      }
+    }
+    if (knocking.size >= TOGETHER.knocks.most && !knocking.has(from)) {
+      this.refuse(from, "full");
+      return;
+    }
+    knocking.set(from, hello);
+    this.room?.say({kind: "wait"}, from);
+    this.onChange();
   }
 
   /** The one that they had, if that is still to be had: a host that has been
@@ -655,10 +800,13 @@ export class Party {
 
   private callRoll(): void {
     const people = [this.me, ...this.others.values()];
-    this.room?.say({kind: "roster", people});
+    this.say({kind: "roster", people});
   }
 
   private left(from: string): void {
+    if (this.knocking.delete(from)) {
+      this.onChange();
+    }
     const one = this.whose.get(from);
     if (!one) {
       return;
@@ -733,7 +881,9 @@ export class Party {
 
   private keep(): void {
     const {code, isHost: host, id, seat, round, rev} = this;
-    const one: Kept = {code, host, id, seat, round, rev, at: Date.now()};
+    const allowed = [...this.allowed];
+    const at = Date.now();
+    const one: Kept = {code, host, id, seat, round, rev, allowed, at};
     try {
       // For this tab alone: two of them side by side are two people.
       sessionStorage.setItem(KEPT, JSON.stringify(one));

@@ -66,6 +66,17 @@ const SAYS: Record<Fun, readonly [string, string]> = {
   cook: ["🥞", "{} is off to cook something!"],
 };
 
+/** For the other card that looks like this one: ui/knocking.ts. */
+export function askingLooks(): void {
+  if (!styled) {
+    styled = true;
+    const sheet = document.createElement("style");
+    sheet.textContent = CSS;
+    document.head.append(sheet);
+  }
+}
+let styled = false;
+
 export interface Asking {
   /** Every frame. `free` is that they can be asked something now. */
   update(free: boolean, only?: Fun): void;
@@ -76,9 +87,7 @@ export function buildAsking(
   party: Party,
   plays: Plays,
 ): Asking {
-  const sheet = document.createElement("style");
-  sheet.textContent = CSS;
-  document.head.append(sheet);
+  askingLooks();
   const root = document.createElement("div");
   root.className = "k-asking ui-interactive";
   root.setAttribute("role", "status");
@@ -179,15 +188,17 @@ export function buildAsking(
     update(free, only) {
       const {mine, going, asked} = plays;
       const last = asked.filter(one => !only || one.what === only).pop();
-      const now = !free
-        ? ""
-        : mine
-          ? `mine ${[...party.others.values()].map(({seat, name}) => `${name}${mine.said.get(seat)}`).join()}`
-          : going
-            ? `going ${going.n}`
-            : last
-              ? `asked ${last.n}`
-              : "";
+      // Somebody at the door comes first, and is in the same place.
+      const now =
+        !free || party.knocks.length > 0
+          ? ""
+          : mine
+            ? `mine ${[...party.others.values()].map(({seat, name}) => `${name}${mine.said.get(seat)}`).join()}`
+            : going
+              ? `going ${going.n}`
+              : last
+                ? `asked ${last.n}`
+                : "";
       if (now === was) {
         return;
       }

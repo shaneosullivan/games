@@ -235,7 +235,7 @@ src/
   core/climber.ts    climbing, for when there is gravity
   core/gravity.ts    remembers whether there is
   core/clock.ts      remembers the day and the time that were chosen
-  together/          other people's games on the same wi-fi, and them in this one
+  together/          other people's games, near or far, and them in this one
   render/solar.ts    where the sun really is over Kinsale, at any time
   render/beams.ts    what headlights light up
   render/daylight.ts what colour that makes the light and the sky
@@ -869,8 +869,9 @@ address all along.
 ## Playing together
 
 The two people along the top (`ui/together.ts`, `together/`, `TOGETHER` in
-`config.ts`) let up to four play on the same wi-fi. One of them invites, and the
-rest join from a list of who is near, by a five-letter code, or by scanning it.
+`config.ts`) let up to four play, wherever they are. One of them invites, and the
+rest join from a list of who is near, by a five-letter code, by scanning it, or by
+a link.
 Everybody has a name, made up for them until they change it.
 
 - **Each has their own town.** Nothing in it is shared but the people, and what
@@ -913,12 +914,32 @@ Everybody has a name, made up for them until they change it.
 - **Everybody can be seen.** The body called None cannot be chosen while they are
   together, and whoever had it has one until they leave.
 - **It is Vroom's way of meeting** (`shared/room.ts`, and its README): the devices
-  talk straight to each other, and only need the internet to be introduced. Here
-  `sameNetwork` is on, so nobody from outside can get in at all.
+  talk straight to each other, and only need the internet to be introduced, which
+  PeerJS's free server does for both games.
+- **A code is only good for asking.** The host is shown who it is and lets them
+  in, or does not (`ui/knocking.ts`, `knock()` in `together/party.ts`). Until then
+  they are told nothing, so **say things with the party's own `say` and `send`**:
+  the room's go to everybody connected, and that is whoever is at the door too.
+  Whoever has been let in is known by their `id` from then on, and can drop out and
+  come back.
+- **Two different networks** mostly find a way to each other with no more than a
+  free look at their own addresses from outside. When they cannot, it goes by way
+  of Cloudflare's relay (`together/relay.ts`, `api/_relay.js`), which only whoever
+  joins needs, and is not asked for until they have tried for `TOGETHER.direct`
+  seconds to get straight there. So nobody on the same wi-fi uses it. The first 1,000 GB in a month are free, for the whole Cloudflare
+  account, and somebody going by it uses about a tenth of one in an hour. So that
+  there is never a bill, no passwords to it are given out once `MOST` has gone
+  that month, or if Cloudflare will not say how much has.
+- **To have the relay**, make a TURN key in Cloudflare (Realtime, TURN Server),
+  and an API token that has Account Analytics, Read, and nothing more. The Vercel
+  project for Kinsale needs `TURN_KEY_ID`, `TURN_KEY_API_TOKEN`,
+  `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ANALYTICS_TOKEN`. With any of them
+  missing there is no relay, and everything else works.
 - **What is sent** is `together/state.ts`, twenty times a second: all that a
   `Person` is drawn by. Anything new in `Doing` that shows has to go in there,
   or the others will not see it. They are drawn `smooth` seconds ago
-  (`together/friends.ts`), so that they glide.
+  (`together/friends.ts`), so that they glide, and longer ago than that if what
+  they say takes longer to come.
 - **The page being opened again is not the end of it**, as a tablet does that to go
   indoors (above). The code is in `sessionStorage`, and it is looked for until it
   is back; a host gets the same code again. Meanwhile the others are told that
@@ -928,7 +949,7 @@ Everybody has a name, made up for them until they change it.
   whoever has invited is listed under a scrambled form of it, in `kinsale-nearby/`
   in R2, for `FRESH` after they last said so. Nobody is listed who has not pressed
   Invite. With a phone company that puts many homes behind one address there may
-  be a stranger's name there, who cannot be joined. It keeps to `NAME` and `CODE`
+  be a stranger's name there, who can be asked and need not say yes. It keeps to `NAME` and `CODE`
   there, which have to match `TOGETHER`.
 - The old files there are cleared away by R2 itself, a day after they were last
   written: a lifecycle rule on the bucket called `kinsale-nearby-cleanup`, for that

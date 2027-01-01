@@ -111,6 +111,7 @@ import {type Asked, Plays} from "./together/plays";
 import {SharedRace, machineOf} from "./together/sharedRace";
 import {stateOf} from "./together/state";
 import {buildAsking} from "./ui/asking";
+import {buildKnocking} from "./ui/knocking";
 import {buildTogether} from "./ui/together";
 import {
   keepSpeeds,
@@ -2190,6 +2191,7 @@ async function build(
     has: ({what, n}) => what === "pint" && party.round?.n === n,
   });
   const asking = buildAsking(app, party, plays);
+  const knocking = buildKnocking(app, party);
   const bar = new BarRound(party, plays, pub);
   party.onWorld = (world, who) => {
     const {moment: when} = world;
@@ -2240,6 +2242,7 @@ async function build(
       faces = null;
     }
     plays.tick(dt);
+    knocking.update();
     asking.update(
       !flyer.dressing &&
         !salon.on &&
@@ -2354,6 +2357,7 @@ async function build(
     if (pub.on || salon.on || bakery.on) {
       party.tick(dt, doingNow(true));
       plays.tick(dt);
+      knocking.update();
     }
     if (pub.on) {
       bar.update(dt);

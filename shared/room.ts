@@ -60,9 +60,10 @@ export interface RoomRules<Said> {
   pings: number;
   keepPings: number;
   waitFor: number;
-  /** Nobody is helped to get out past their own router, so only screens on the
-   *  same network ever reach each other. */
-  sameNetwork?: boolean;
+  /** Who helps them to reach each other from two different networks: asked each
+   *  time, as what a relay is to be used with does not last. Without it they are
+   *  PeerJS's own, which are free and promise nothing. */
+  servers?: () => Promise<Array<RTCIceServer>>;
   /** A room that people come and go from for as long as it is open: it goes
    *  back to the broker if that is lost, and a screen that has said nothing for
    *  so many seconds has gone. Without it a room is only joined at the start,
@@ -198,7 +199,7 @@ export class Room<Said extends {kind: string}> {
       const code = again ?? newCode(rules);
       try {
         const peer = await wake(
-          new Peer(`${rules.game}-${code}`, optionsFor(rules)),
+          new Peer(`${rules.game}-${code}`, await optionsFor(rules)),
         );
         return new Room(rules, peer, true, code);
       } catch (err) {
@@ -221,7 +222,7 @@ export class Room<Said extends {kind: string}> {
     rules: RoomRules<Said>,
     code: string,
   ): Promise<Room<Said>> {
-    const peer = await wake(new Peer(optionsFor(rules)));
+    const peer = await wake(new Peer(await optionsFor(rules)));
     const room = new Room(rules, peer, false, code);
     const host = new Member();
     const there = `${rules.game}-${code}`;
@@ -487,13 +488,13 @@ export class Room<Said extends {kind: string}> {
 const RECONNECT = 2000;
 const ASLEEP = 4000;
 
-function optionsFor(rules: Pick<RoomRules<never>, "sameNetwork">): PeerOptions {
+async function optionsFor({
+  servers,
+}: Pick<RoomRules<never>, "servers">): Promise<PeerOptions> {
   return {
     debug: 0,
     ...broker,
-    // PeerJS's own list is of servers out on the internet that say how to get
-    // in from there, and that pass everything on if there is no way.
-    ...(rules.sameNetwork ? {config: {iceServers: []}} : {}),
+    ...(servers ? {config: {iceServers: await servers()}} : {}),
   };
 }
 
@@ -560,12 +561,20 @@ function wake(peer: Peer): Promise<Peer> {
   });
 }
 
+/** Whether that is what comes of joining a room that is there, when there is no
+ *  way through to it. A wrong code or no internet is something else. */
+export const noWayThrough = (error: unknown): boolean => {
+  const {message, type} = (error ?? {}) as {message?: string; type?: string};
+  return message === NOBODY || type === "negotiation-failed";
+};
+const NOBODY = "nobody answered";
+
 /** Rejects when the broker says there is nobody there, or when nobody has
  *  answered for long enough that there plainly is not. */
 function gaveUp(peer: Peer, seconds: number): Promise<never> {
   return new Promise((_done, fail) => {
     peer.on("error", err => fail(err));
-    window.setTimeout(() => fail(new Error("nobody answered")), seconds * 1000);
+    window.setTimeout(() => fail(new Error(NOBODY)), seconds * 1000);
   });
 }
 

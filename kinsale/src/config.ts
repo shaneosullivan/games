@@ -18113,7 +18113,7 @@ export const DEV = {
   places: 5,
 } as const;
 
-/** Playing with other people on the same wi-fi: src/together. */
+/** Playing with other people, near or far: src/together. */
 export const TOGETHER = {
   /** How many there can be, whoever invited them included. Each is as much to
    *  draw as the player is. */
@@ -18125,14 +18125,30 @@ export const TOGETHER = {
   pings: 1,
   keepPings: 8,
   waitFor: 10,
+  /** Seconds to try to get straight to the host before going by way of the relay,
+   *  which is the only part of this that could cost anything; to wait for a
+   *  password to that; and to go on using the one. It has to be well short of
+   *  LASTS in api/_relay.js, for there to be some of it left to play in. */
+  direct: 7,
+  relay: 5,
+  relayKept: 3600,
+  /** How long somebody waits to be let in, seconds, and how many can at once. */
+  knocks: {waits: 120, most: 4},
   /** Seconds without a word from a screen before it has gone. It says something
    *  every second, however little is going on. */
   quiet: 9,
   /** How many times a second each says where they are, and how far behind that
    *  they are shown, seconds: two of those, so that with one lost there is
-   *  still something to go towards. Nobody here is racing them to a line. */
+   *  still something to go towards. Nobody here is racing them to a line. What
+   *  comes from another house takes longer, so it is further behind for those:
+   *  as long as it takes and one more, up to `smoothest`. It goes up by `later`
+   *  of what is wanting each time, and down by `sooner`, as one that was late is
+   *  seldom the last. */
   rate: 20,
   smooth: 0.1,
+  smoothest: 0.5,
+  later: 0.3,
+  sooner: 0.01,
   /** With no more news they carry on as they were for this long, seconds, and
    *  after `gone` are not shown at all. */
   carries: 0.25,

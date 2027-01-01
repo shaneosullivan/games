@@ -294,7 +294,7 @@ const made: Record<
 /**
  * Somebody else, in this town.
  *
- * They are shown a moment ago, and not now: `TOGETHER.smooth` seconds behind the
+ * They are shown a moment ago, and not now: `behind` seconds behind the
  * last that was heard, so that there is always somewhere for them to be on the
  * way to. At the newest of it they would stand still between one word and the
  * next, twenty times a second.
@@ -323,6 +323,8 @@ export class Friend {
   private look: string;
   private hat = false;
   private quiet = Infinity;
+  /** Seconds: see `smooth` in TOGETHER. */
+  private behind: number = TOGETHER.smooth;
   private readonly spot = new THREE.Vector3();
   /** Where they last were, indoors or not, x and z. */
   readonly seen = new THREE.Vector2();
@@ -373,8 +375,16 @@ export class Friend {
     }
   }
 
-  hear(at: number, state: State): void {
+  hear(at: number, state: State, now: number): void {
     const {frames} = this;
+    const wants = now - at + 1 / TOGETHER.rate;
+    this.behind = THREE.MathUtils.clamp(
+      this.behind +
+        (wants - this.behind) *
+          (wants > this.behind ? TOGETHER.later : TOGETHER.sooner),
+      TOGETHER.smooth,
+      TOGETHER.smoothest,
+    );
     const last = frames[frames.length - 1];
     if (last && at < last.at - 1) {
       // Not late: the clocks have been compared again since, and what was heard
@@ -415,7 +425,7 @@ export class Friend {
     this.quiet += dt;
     const heard = this.frames.length > 0 && this.quiet < TOGETHER.gone;
     if (heard) {
-      this.settle(now - TOGETHER.smooth);
+      this.settle(now - this.behind);
     }
     const {state} = this;
     this.indoors = heard && has(state, "indoors");
@@ -573,7 +583,7 @@ export class Friends {
   ) {
     party.onState = (seat, at, state) => {
       this.meet();
-      this.all.get(seat)?.hear(at, state);
+      this.all.get(seat)?.hear(at, state, party.now());
     };
   }
 
