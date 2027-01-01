@@ -9,6 +9,8 @@ import {
   RALLY,
 } from "../config";
 import {balloonModel} from "../balloon/balloon";
+import {wearAlike} from "../render/upClose";
+import type {UpClose} from "../render/upClose";
 import {YORKIE, hairs} from "../horses/dogShape";
 import {Dog, type Yard} from "../horses/dogs";
 import {shadowPicture} from "../horses/herd";
@@ -113,6 +115,8 @@ class Scene {
   private next = 0;
   private due = 0;
   private time = 0;
+  /** What is only there while somebody is looking: see render/upClose.ts. */
+  paints: ReadonlyArray<UpClose> = [];
 
   constructor(
     kind: Ground,
@@ -221,7 +225,11 @@ class Scene {
 
 /** A copy of something to be driven. Nothing that is done to it here is seen
  *  out there. */
-function copyOf(what: THREE.Object3D): THREE.Object3D {
+function copyOf(
+  what: THREE.Object3D,
+  /** Gets what it is painted with, if that is only there when it is asked for. */
+  paints: Array<UpClose> = [],
+): THREE.Object3D {
   const model = what.clone(true);
   // Not from where it is parked.
   model.position.set(0, 0, 0);
@@ -239,6 +247,10 @@ function copyOf(what: THREE.Object3D): THREE.Object3D {
         made.defines = {STANDARD: ""};
         made.metalness *= 0.5;
         known.set(was, made);
+        const paint = wearAlike(was, made);
+        if (paint) {
+          paints.push(paint);
+        }
       }
       o.material = made;
     }
@@ -254,7 +266,8 @@ function drivingScene(
   wheels: {front: number; back: number},
   shade: readonly [number, number],
 ): Scene {
-  const model = copyOf(what);
+  const paints: Array<UpClose> = [];
+  const model = copyOf(what, paints);
   const holder = new THREE.Group();
   holder.add(model);
   const {speed} = look;
@@ -263,21 +276,31 @@ function drivingScene(
   const steers = [part("steer_L"), part("steer_R")];
   const front = [part("wheel_FL"), part("wheel_FR")];
   const axle = part("axle");
-  return new Scene(kind, speed, look.dust, look, shade, holder, (dt, time) => {
-    // A little from side to side, as nobody drives dead straight.
-    const sway = Math.sin(time * 1.7);
-    holder.rotation.y = -Math.PI / 2 + 0.09 * sway;
-    holder.rotation.x = 0.012 * Math.sin(time * 9);
-    holder.position.set(0, 0.008 * Math.abs(Math.sin(time * 23)), 0);
-    holder.position.z = 0.12 * Math.sin(time * 1.7 - 1);
-    for (const s of steers) {
-      s?.rotation.set(0, 0.16 * Math.cos(time * 1.7), 0);
-    }
-    for (const w of front) {
-      w?.rotateX((-speed * dt) / wheels.front);
-    }
-    axle?.rotateX((-speed * dt) / wheels.back);
-  });
+  const made = new Scene(
+    kind,
+    speed,
+    look.dust,
+    look,
+    shade,
+    holder,
+    (dt, time) => {
+      // A little from side to side, as nobody drives dead straight.
+      const sway = Math.sin(time * 1.7);
+      holder.rotation.y = -Math.PI / 2 + 0.09 * sway;
+      holder.rotation.x = 0.012 * Math.sin(time * 9);
+      holder.position.set(0, 0.008 * Math.abs(Math.sin(time * 23)), 0);
+      holder.position.z = 0.12 * Math.sin(time * 1.7 - 1);
+      for (const s of steers) {
+        s?.rotation.set(0, 0.16 * Math.cos(time * 1.7), 0);
+      }
+      for (const w of front) {
+        w?.rotateX((-speed * dt) / wheels.front);
+      }
+      axle?.rotateX((-speed * dt) / wheels.back);
+    },
+  );
+  made.paints = paints;
+  return made;
 }
 
 /** One of the bicycles, going along with its pedals turning. */
@@ -345,11 +368,12 @@ function horseScene(): Scene {
 function balloonScene(): Scene {
   const look = PREVIEW.balloon;
   // With its burner lit, as everything on a copy is there to be seen.
-  const model = copyOf(balloonModel(look.which).group);
+  const paints: Array<UpClose> = [];
+  const model = copyOf(balloonModel(look.which).group, paints);
   const holder = new THREE.Group();
   holder.add(model);
   holder.scale.setScalar(look.share);
-  return new Scene(
+  const made = new Scene(
     "field",
     look.speed,
     look.dust,
@@ -361,10 +385,13 @@ function balloonScene(): Scene {
       holder.rotation.z = 0.03 * Math.sin(time * 0.8);
     },
   );
+  made.paints = paints;
+  return made;
 }
 
 /** What there is behind one of the buttons, whatever it is of. */
-type Card = Pick<Scene, "scene" | "camera" | "target" | "step">;
+type Card = Pick<Scene, "scene" | "camera" | "target" | "step"> &
+  Partial<Pick<Scene, "paints">>;
 
 /** A pint on the bar, settling: over and over. */
 function pintScene(): Card {
@@ -646,11 +673,12 @@ export class Previews {
       return;
     }
     const all = renderer.domElement.getBoundingClientRect();
-    for (const [id, {scene, camera, target}] of this.made) {
+    for (const [id, {scene, camera, target, paints}] of this.made) {
       const button = this.buttons.get(id);
       if (!button || button.offsetWidth === 0) {
         continue;
       }
+      paints?.forEach(one => one.seenFrom(0));
       if (open && !this.still.matches) {
         this.made.get(id)?.step(dt);
       }

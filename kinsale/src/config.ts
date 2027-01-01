@@ -531,6 +531,13 @@ export const QUALITY = {
 };
 export type Quality = (typeof QUALITY)["high"];
 
+/** What is painted on the balloons and the rally cars is only there for
+ *  somebody as near as this, metres, when it is some thirty dots across; and
+ *  until they are this many times as far off. Somebody who has picked one from
+ *  the menu is waited for with it ready so long, seconds, which is more than
+ *  the longest way there. See render/upClose.ts. */
+export const UP_CLOSE = {balloon: 350, car: 110, leaves: 1.25, waits: 15};
+
 /** The hole in whatever is in front of the person: render/peephole.ts. */
 export const PEEPHOLE = {
   /** Half its width where they are, metres, and where the middle of it is over
@@ -14569,6 +14576,8 @@ const CAR = {
  *  The Mill Wheel, with their tails half a metre from the long shed at the top
  *  of the yard, so that it is straight on down the drive to the road. */
 export const RALLY = {
+  /** The colour that most of each one is, for from far off. */
+  mainly: {stratos: "#f4f5f0", fulvia: "#2b4f7f", delta: "#f4f5f0"},
   /** Seconds that a hand takes to go down to the gear lever, that it is there,
    *  and to come back up to the wheel. */
   shift: {down: 0.15, there: 0.17, up: 0.24},

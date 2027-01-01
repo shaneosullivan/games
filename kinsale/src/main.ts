@@ -132,6 +132,7 @@ import {Beacon} from "./play/beacon";
 import {Spray} from "./play/spray";
 import {Ease} from "./render/ease";
 import {Picture} from "./render/picture";
+import {picturesAt, tickUpClose} from "./render/upClose";
 import {Sharpness} from "./render/sharpness";
 import {Sun} from "./render/sun";
 import {daylight} from "./render/daylight";
@@ -156,7 +157,6 @@ import {Navigator} from "./racing/navigator";
 import {buildRace} from "./ui/race";
 import {inRing} from "./world/buildings";
 import {Balloons} from "./balloon/field";
-import {paintAt} from "./balloon/looks";
 import {Fleet} from "./sailing/fleet";
 import {Garage} from "./kart/garage";
 import type {Kart} from "./kart/kart";
@@ -514,7 +514,7 @@ async function build(
   letterAt(quality.lettering);
   potsWith(quality.pots);
   leaveOut(quality.specks);
-  paintAt(quality.made);
+  picturesAt(quality.made);
   const {map, land, hedges, cuts, drops: falls} = await readTown(packed);
   const {roads: roadHeights, field} = land;
   const shore = await standShore(map.ground, land.pieces);
@@ -1598,6 +1598,8 @@ async function build(
     } else if (what === "rally") {
       const car = garage.all.find(k => k.car?.id === PREVIEW.rally.which)!;
       car.waitFor(BESIDE.waits);
+      // The others stand beside it.
+      garage.all.forEach(one => one.expect());
       flyer.flyBeside(car, BESIDE.rally);
     } else if (what === "cycle") {
       const bike = garage.all.find(k => k.bike === onButton)!;
@@ -2358,6 +2360,8 @@ async function build(
     }
     meetFriends(dt);
     balloons.update(flyer, camera, dt);
+    // The cars, and whoever else is here, have said how far off they are too.
+    tickUpClose();
     fleet.update(flyer, dt);
     sound.burner(balloons.heard);
     riding.show(

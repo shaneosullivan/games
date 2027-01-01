@@ -56,6 +56,8 @@ interface Ride {
   readonly group: THREE.Group;
   /** Goes where that says; and where they are to sit, if they sit. */
   follow(state: State, up: Up, dt: number): Mount | null;
+  /** How far it is from whoever is looking: for what is painted on it. */
+  seenFrom?(metres: number): void;
 }
 
 class HorseRide implements Ride {
@@ -151,6 +153,10 @@ class KartRide implements Ride {
     };
   }
 
+  seenFrom(metres: number): void {
+    this.kart.seenFrom(metres);
+  }
+
   follow(s: State, _up: Up, dt: number): Mount {
     const {body, model, mount, shadow, kart} = this;
     const {looks} = kart;
@@ -186,6 +192,10 @@ class BalloonRide implements Ride {
   constructor(which: number, {balloons}: Here) {
     this.balloon = balloons.another(which);
     this.group = this.balloon.group;
+  }
+
+  seenFrom(metres: number): void {
+    this.balloon.seenFrom(metres);
   }
 
   /** They are stood up in it, as they would be on the ground. */
@@ -468,6 +478,7 @@ export class Friend {
       for (const one of this.rides.values()) {
         one.group.visible = one === ride;
       }
+      ride?.seenFrom?.(far);
       this.giveHat();
       person.dressFor(kitOf(state));
       person.update(doing, dt, ride?.follow(state, up, dt) ?? null);

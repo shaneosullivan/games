@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import {BALLOON} from "../config";
+import {BALLOON, UP_CLOSE} from "../config";
 import type {BalloonLook} from "../config";
+import {UpClose, fitWithin} from "../render/upClose";
 
 // What is painted on each of the balloons. It is one long picture, that goes
 // once round: the left edge is where it meets itself, the top is the crown and
@@ -10,16 +11,6 @@ type Paint = CanvasRenderingContext2D;
 
 const WIDE = 1536;
 const TALL = 1024;
-
-/** The widest that one is kept, dots. They are drawn by the numbers above, and
- *  come out smaller. */
-let widest = WIDE;
-
-/** From here on they are no wider than this: four of them at their full size
- *  are 32 MB, which is a lot of a tablet for something in one field. */
-export function paintAt(most: number): void {
-  widest = Math.min(WIDE, most);
-}
 
 const ellipse = (
   g: Paint,
@@ -233,13 +224,32 @@ const PAINT: Readonly<Record<BalloonLook, (g: Paint) => void>> = {
   biscuit,
 };
 
-export function paintBalloon(look: BalloonLook): THREE.Texture {
+/** What each of them mostly is, from too far off to see what is on it. */
+const MAINLY: Readonly<Record<BalloonLook, string>> = {
+  rainbow: "#e5262b",
+  ireland: "#0f9b58",
+  sunset: "#e2566b",
+  biscuit: "#f0953c",
+};
+
+const painted = new Map<BalloonLook, UpClose>();
+
+/** What a balloon is painted with: the same for all that look like it. */
+export function paintOf(look: BalloonLook): UpClose {
+  let one = painted.get(look);
+  if (!one) {
+    one = new UpClose(MAINLY[look], UP_CLOSE.balloon, () => paintBalloon(look));
+    painted.set(look, one);
+  }
+  return one;
+}
+
+function paintBalloon(look: BalloonLook): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  const share = widest / WIDE;
-  canvas.width = widest;
-  canvas.height = Math.round(TALL * share);
+  // Drawn by the numbers above, and no bigger than the device is to have.
+  [canvas.width, canvas.height] = fitWithin(WIDE, TALL);
   const g = canvas.getContext("2d")!;
-  g.scale(share, share);
+  g.scale(canvas.width / WIDE, canvas.height / TALL);
   PAINT[look](g);
   // The seams between the strips of cloth it is sewn from, and round it.
   g.fillStyle = "rgba(30,10,30,0.16)";
