@@ -1,3 +1,5 @@
+import {letGo} from "../core/letGo";
+
 // What stands up out of the ground and is no building: the trunks of trees,
 // lamp posts, the poles of signs, and bushes. Nobody is stopped by one, as a
 // child steering with a thumb would only be caught on them; but whoever is
@@ -52,9 +54,11 @@ class Stems {
     }
     const links = new Int32Array(room);
     links.set(this.links);
+    letGo(this.links);
     this.links = links;
     const all = new Float32Array(room * EACH);
     all.set(this.all);
+    letGo(this.all);
     this.all = all;
   }
 

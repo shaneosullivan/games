@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
+import {letGo} from "../core/letGo";
 import {ROADS, SHORE, STICK, STREETS} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
@@ -120,6 +121,7 @@ export function thinEdge(edge: THREE.DataTexture, by: number): void {
       kept[(j * wide + i) * 2 + 1] = data[from + 1];
     }
   }
+  letGo(data);
   edge.image = {data: kept, width: wide, height: tall};
 }
 
@@ -454,6 +456,7 @@ export async function standShore(
       }
     }
   }
+  letGo(room.piece, room.d, room.best, room.lean);
   const edge = new THREE.DataTexture(
     data,
     width,

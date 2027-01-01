@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {sendPicture} from "../render/builder";
 import {BECKONS} from "../config";
 
 // Things with writing on them that open up and say more when they are tapped.
@@ -85,6 +86,7 @@ export function glowRound(
   c.fill(path);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  sendPicture(map);
   const glow = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
     new THREE.MeshBasicMaterial({

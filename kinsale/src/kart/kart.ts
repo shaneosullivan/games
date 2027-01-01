@@ -20,6 +20,8 @@ import {shadowPicture} from "../horses/herd";
 import type {Mount} from "../horses/herd";
 import type {Drops} from "../play/drops";
 import type {Loose} from "../play/skid";
+import {inTurn} from "../core/inTurn";
+import {onlyOnCard} from "../render/builder";
 import {dress} from "../render/lit";
 import type {Bounds} from "../world/forceField";
 import {InTheWay, banks, lowWalls} from "../world/lowWalls";
@@ -429,7 +431,11 @@ export class Kart implements Driven {
   }
 
   /** Fetches what it looks like. Until then there is nothing there. */
-  async load(): Promise<void> {
+  load(): Promise<void> {
+    return inTurn(() => this.fetch());
+  }
+
+  private async fetch(): Promise<void> {
     const {car, bike} = this;
     const scene = bike
       ? new THREE.Group().add(bikeShape(bike.paint, bike.basket))
@@ -508,6 +514,11 @@ export class Kart implements Driven {
       car && RALLY.mainly[car.id],
     );
     this.far.visible = false;
+    if (!bike) {
+      // Nor the helmet, which has gone from it: that is thrown away with
+      // whoever wears a copy, and its shadow is made from the corners.
+      onlyOnCard(all);
+    }
     // Not in the model, which others are copied from.
     this.group.add(this.far);
     this.model.add(all);
@@ -524,9 +535,9 @@ export class Kart implements Driven {
     return this.parts?.upright ?? new THREE.Quaternion();
   }
 
-  /** Whether it is near enough to get into. */
+  /** Whether it is near enough to get into, and there to be got into. */
   get near(): boolean {
-    return this.offered;
+    return this.offered && this.parts !== null;
   }
   /** And how near they are, metres. */
   off = Infinity;

@@ -641,7 +641,15 @@ export const EASE = [
 /** How the building of the town is broken up, milliseconds: how long it goes
  *  on before the screen is drawn, and how long it waits for that in a page
  *  that is put away. Shorter is smoother to look at, and takes longer. */
-export const PACE = {slice: 200, noFrame: 200};
+export const PACE = {
+  slice: 200,
+  noFrame: 200,
+  /** Between one thing that comes after the town and the next: see
+   *  core/inTurn.ts. */
+  between: 120,
+  /** The longest that the rest wait for one that does not come. */
+  longest: 15000,
+};
 
 /** Building only part of the town, in a dev build: core/nearby.ts. Metres. */
 export const NEARBY = {

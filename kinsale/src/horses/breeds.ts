@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import horseUrl from "../assets/horse.glb";
+import {inTurn} from "../core/inTurn";
 
 // The horses' shapes and how they move, as models/horse.py made them.
 
@@ -97,4 +98,5 @@ async function load(): Promise<Record<Breed, Made>> {
 }
 
 /** Fetched once, however many of them there are. */
-export const breeds = (): Promise<Record<Breed, Made>> => (all ??= load());
+export const breeds = (): Promise<Record<Breed, Made>> =>
+  (all ??= inTurn(load));

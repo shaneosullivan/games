@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {SAINT_ELTINS} from "../config";
-import {MeshBuilder, rng} from "../render/builder";
+import {MeshBuilder, rng, sendPicture} from "../render/builder";
 import {dress} from "../render/lit";
 import {placard} from "./signs";
 
@@ -458,6 +458,7 @@ function marble(): THREE.CanvasTexture {
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.anisotropy = 8;
+  sendPicture(map);
   return map;
 }
 
@@ -599,6 +600,7 @@ function gable(
   const map = new THREE.CanvasTexture(c.canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
+  sendPicture(map);
   const b = new MeshBuilder({cell: Infinity});
   b.tri(
     at(-half, low, 0.004),

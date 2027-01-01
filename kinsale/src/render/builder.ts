@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {letGo} from "../core/letGo";
 import {BAND} from "./lit";
 import {LAYER, TILE} from "./surfaces";
 import {MEASURED, STAYS, UV_STEPS, leaning, stepsFor} from "./packing";
@@ -37,8 +38,16 @@ type Numbers =
  */
 const spare = new Map<string, Array<Numbers>>();
 
-/** Lets go of the spare lists, once the town is built. */
+/** Whether there is a next thing. There is not once the town is built. */
+let keeping = true;
+
+/** Gives back the spare lists, once the town is built, and from then on each
+ *  one as soon as it is finished with. */
 export function forgetSpares(): void {
+  keeping = false;
+  for (const lists of spare.values()) {
+    letGo(...lists);
+  }
   spare.clear();
 }
 
@@ -84,6 +93,10 @@ class Store<T extends Numbers> {
       // the card has a list (see `onCard`) holds on to this for good.
       this.data = new this.kind(0);
     }
+    if (!keeping) {
+      letGo(data);
+      return;
+    }
     const key = this.kind.name + data.length;
     const list = spare.get(key);
     if (list) {
@@ -108,7 +121,7 @@ export function onCard(
   data: THREE.TypedArray,
   size: number,
   normalized = false,
-  gone: () => void = () => {},
+  gone: () => void = () => letGo(data),
 ): THREE.BufferAttribute {
   const attribute = new THREE.BufferAttribute(data, size, normalized);
   attribute.onUpload(() => {
@@ -165,10 +178,43 @@ export function sendPicture(texture: THREE.CanvasTexture): void {
 /** And for one that is a list of numbers, which must not be wanted again. */
 export function sendNumbers(texture: THREE.DataTexture): void {
   texture.onUpdate = () => {
-    const {width, height} = texture.image;
+    const {width, height, data} = texture.image;
+    letGo(data as Uint8Array);
     texture.image = {data: null as unknown as Uint8Array, width, height};
   };
   card?.initTexture(texture);
+}
+
+/**
+ * Forgets the corners of a model as the card gets them, as `onCard` does for the
+ * town. Every copy of it is drawn from the same ones, so once is enough. Only
+ * for what is never bent, measured or thrown away, and after whatever is to be
+ * made from it has been: what throws it away would leave nothing to send again.
+ */
+export function onlyOnCard(model: THREE.Object3D): void {
+  model.traverse(o => {
+    if (!(o instanceof THREE.Mesh)) {
+      return;
+    }
+    const shape = o.geometry as THREE.BufferGeometry;
+    // three works these out from the corners, when it first wants them.
+    if (!shape.boundingSphere) {
+      shape.computeBoundingSphere();
+    }
+    for (const one of [shape.index, ...Object.values(shape.attributes)]) {
+      // Some are several in one list, turn about. Those lists can be told to
+      // say when they are sent as well, though three's types leave it out.
+      const list = (
+        one instanceof THREE.InterleavedBufferAttribute ? one.data : one
+      ) as THREE.BufferAttribute | null;
+      if (list?.array) {
+        // Not let go of: several may be parts of one piece of the file.
+        list.onUpload(() => {
+          list.array = null as unknown as THREE.TypedArray;
+        });
+      }
+    }
+  });
 }
 
 export interface TileOptions {

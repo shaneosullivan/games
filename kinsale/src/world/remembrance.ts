@@ -1,6 +1,13 @@
 import * as THREE from "three";
 import {REMEMBRANCE} from "../config";
-import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
+import {
+  MeshBuilder,
+  Paint,
+  UP,
+  rng,
+  sendPicture,
+  vary,
+} from "../render/builder";
 import {dress, townMaterial, townPaint} from "../render/lit";
 import {LAYER} from "../render/surfaces";
 import {lay} from "./easternKerb";
@@ -755,6 +762,7 @@ function starsAndStripes(): THREE.CanvasTexture {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
+  sendPicture(map);
   return map;
 }
 

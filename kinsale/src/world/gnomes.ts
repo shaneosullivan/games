@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {GNOMES} from "../config";
+import {onlyOnCard} from "../render/builder";
 import {dress} from "../render/lit";
 import {stems} from "./stems";
 import type {Streets} from "./streets";
@@ -362,5 +363,6 @@ export function buildGnomes(streets: Streets): THREE.Mesh {
     ),
   );
   mesh.castShadow = mesh.receiveShadow = true;
+  onlyOnCard(mesh);
   return mesh;
 }

@@ -59,6 +59,7 @@ import {
 import {noBubble} from "./core/noBubble";
 import {Address} from "./core/address";
 import {breathe} from "./core/breathe";
+import {holdBack, inTurn} from "./core/inTurn";
 import {levelToTry, remembered, tooMuch, tooSlow, trying} from "./core/careful";
 import {
   type Device,
@@ -271,7 +272,7 @@ import {slides} from "./world/slides";
 import {solids} from "./world/solids";
 import {buildSteps} from "./world/steps";
 import {buildStonySteps} from "./world/stonySteps";
-import {InTheWay, jumpable, lowWalls} from "./world/lowWalls";
+import {InTheWay, banks, jumpable, lowWalls} from "./world/lowWalls";
 import {stems} from "./world/stems";
 import {leafGap} from "./world/trees";
 import {buildStreet} from "./world/street";
@@ -444,6 +445,7 @@ async function build(
   giveWay: () => void,
 ): Promise<void> {
   const DONE = ARRIVAL.done;
+  const letCome = holdBack();
   const renderer = buildRenderer(app);
   const gauge = new Gauge(renderer);
   // A tablet may take the graphics card back while the game is put away. The
@@ -791,6 +793,8 @@ async function build(
     await breathe();
   }
   forgetSpares();
+  lowWalls.trim();
+  banks.trim();
   await arrival.step(DONE.water);
   // Drawn, but not drawn again in the water: see UNREFLECTED.
   for (const thing of [roads, kerbs, streets.group, greenery.group, parking]) {
@@ -1409,9 +1413,6 @@ async function build(
     garage.all.filter(one => one.bike),
   );
   scene.add(person.gloves.group);
-  void person.loadGloves().catch(() => {
-    // Then it is their own bare hands on the wheel.
-  });
   const karting = new KartRace(
     kart,
     flyer,
@@ -1771,16 +1772,15 @@ async function build(
     }
   };
   /** Each comes when it comes, and may be looked at as soon as it has. */
-  const warmUp = (thing: THREE.Object3D): void => {
-    void picture.warm(thing, scene, camera).catch(() => {
+  const warmUp = (thing: THREE.Object3D): Promise<void> =>
+    picture.warm(thing, scene, camera).catch(() => {
       // Then it is got ready when it is first seen, as it would have been.
     });
-  };
   // Nobody waits for it: it is there by the time they have walked over.
   void kart
     .load()
     .then(() => {
-      warmUp(kart.group);
+      void warmUp(kart.group);
       if (kart.helmet) {
         person.giveHat(kart.helmet);
       }
@@ -1791,17 +1791,34 @@ async function build(
     .catch(() => {
       // Then there is no kart, and everything else is as it was.
     });
+  // These were asked for as they were put out, and are here by now.
+  void inTurn(async () => {
+    await warmUp(herd.group);
+    for (const {cat} of cats) {
+      await warmUp(cat.mesh);
+    }
+  });
+  void inTurn(() => person.loadGloves()).catch(() => {
+    // Then it is their own bare hands on the wheel.
+  });
   // Made of paint and not fetched, but they hang a long way off, and would be
   // got ready in the middle of a drive when they come over the hill.
-  warmUp(balloons.group);
-  void previews.groom();
-  previews.cook();
-  // And as quietly for each of the others.
-  garage.all.slice(1).forEach(one => {
+  void warmUp(balloons.group);
+  void inTurn(() => previews.groom());
+  void inTurn(async () => previews.cook());
+  // And as quietly for each of the others. The car on the button is the last of
+  // them, as it is that which brings up the button, and the race is in any.
+  const bringsButton = (one: Kart): boolean =>
+    one.car?.id === PREVIEW.rally.which;
+  const others = garage.all.slice(1);
+  [
+    ...others.filter(k => !bringsButton(k)),
+    ...others.filter(bringsButton),
+  ].forEach(one => {
     void one
       .load()
       .then(() => {
-        warmUp(one.group);
+        void warmUp(one.group);
         if (one.looks && one.car?.id === PREVIEW.rally.which) {
           previews.rally(one.looks);
         }
@@ -2682,6 +2699,8 @@ async function build(
   let landed: () => void = () => {};
   const onLanding = new Promise<void>(done => (landed = done));
   void onLanding.then(() => (down = true));
+  // What is not the town itself comes now, and not while it is being built.
+  void onLanding.then(letCome);
   const invited = invitedTo(location.hash);
   if (!party.resume(invited) && invited) {
     void joinIn(invited);
@@ -2797,10 +2816,14 @@ async function build(
     sentTo || arrival.still ? 0 : ARRIVAL.swoop.seconds * 1000,
   );
   // Not at once: the last of it is only drawn as the camera comes in.
-  setTimeout(() => {
+  void Promise.all([
+    new Promise(done => setTimeout(done, ARRIVAL.settled * 1000)),
+    // Nor before all that comes after it has come.
+    inTurn(async () => {}),
+  ]).then(() => {
     steady = true;
     standing();
-  }, ARRIVAL.settled * 1000);
+  });
 
   if (import.meta.env.DEV) {
     // The whole toolkit for poking at it from the console.

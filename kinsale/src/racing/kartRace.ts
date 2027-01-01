@@ -196,7 +196,7 @@ export class KartRace {
     this.group.visible = true;
 
     let rivals = this.others.get(rideOf(kart));
-    if (contest === "race" && !rivals) {
+    if (contest === "race" && !rivals && kart.looks) {
       rivals = RACING.rivals.map(
         who => new Rival(who, kart, this.flyer.doing, this.floor),
       );

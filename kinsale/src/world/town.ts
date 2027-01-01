@@ -2,6 +2,7 @@ import type {Cut} from "../core/roadGraph";
 import type {Drop} from "./dropWalls";
 import {Land, besideRoads} from "./land";
 import {breathe} from "../core/breathe";
+import {letGo} from "../core/letGo";
 import {Grid, MapData, readMap} from "./mapData";
 import {knowWays, packWays} from "./paths";
 import {pack, packRows, unpack, unpackRows, unwrap, wrap} from "./pack";
@@ -69,6 +70,8 @@ export function packTown(town: Town, rest: Uint8Array): Uint8Array {
   );
 }
 
+/** Takes it all out of the file, which is then empty: the map is the only part
+ *  that is read where it lies, and has a copy of its own. */
 export async function readTown(buffer: ArrayBuffer): Promise<Town> {
   const parts = unwrap(buffer);
   const part = (name: string): Uint8Array => {
@@ -85,14 +88,18 @@ export async function readTown(buffer: ArrayBuffer): Promise<Town> {
     for (let k = 0; k < h.length; k++) {
       h[k] = cm[k] / CM;
     }
+    letGo(cm);
     return h;
   };
   const {width} = notes.ground;
   const ground = unpack(part("ground"), width);
   await breathe();
-  const roads = unpack(part("roads"), width).map((v, k) => v + ground[k]);
+  const roads = unpack(part("roads"), width);
+  for (let k = 0; k < roads.length; k++) {
+    roads[k] += ground[k];
+  }
   await breathe();
-  const map = readMap(buffer, part("map").byteOffset, {
+  const map = readMap(part("map").slice().buffer as ArrayBuffer, 0, {
     ground: {...notes.ground, h: metres(ground)},
     far: {...notes.far, h: metres(unpack(part("far"), notes.far.width))},
   });
@@ -103,7 +110,7 @@ export async function readTown(buffer: ArrayBuffer): Promise<Town> {
   for (const [k, x, y, z] of unpackRows(part("drops"))) {
     (drops[k] ??= []).push([x / CM, y / CM, z / CM]);
   }
-  return {
+  const town = {
     map,
     land: {
       roads: {...notes.ground, h: metres(roads)},
@@ -114,6 +121,8 @@ export async function readTown(buffer: ArrayBuffer): Promise<Town> {
     cuts: unpackRows(part("cuts")).map(([a, b, wet]): Cut => [a, b, wet === 1]),
     drops,
   };
+  letGo(new Uint8Array(buffer));
+  return town;
 }
 
 /** Downloads it, saying as it goes how many bytes have come. */
@@ -142,6 +151,7 @@ export async function fetchTown(
   for (const piece of pieces) {
     whole.set(piece, at);
     at += piece.length;
+    letGo(piece);
   }
   return whole.buffer;
 }

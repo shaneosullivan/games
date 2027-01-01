@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
+import {letGo} from "../core/letGo";
 import {waysIn} from "./paths";
 import {
   GROUND,
@@ -357,6 +358,7 @@ function hardGround(
         bits[n >> 3] |= 1 << (n & 7);
       }
     }
+    letGo(data);
   }
   strip.width = strip.height = 0;
   const sx = size / ((g.width - 1) * g.cell);
@@ -435,6 +437,7 @@ async function squares(
       }
       const box = new THREE.Box3().setFromArray(positions);
       if (box.max.y < GROUND.unseenBelow) {
+        letGo(positions, normals, uvs);
         continue;
       }
       const lists = [{list: rowsOf(i0, j0, i1, j1), off: 0}];
@@ -481,6 +484,7 @@ async function squares(
           return {geometry, from: off * farPerMetre};
         }),
       );
+      letGo(...lists.map(({list}) => list));
     }
   }
   return out;
@@ -1063,6 +1067,7 @@ async function paintFields(
       }
     }
   }
+  letGo(pixels);
   await breathe();
   // Housing and woods are not fields, whatever encloses them.
   const mask = document.createElement("canvas");
@@ -1116,6 +1121,7 @@ async function paintFields(
         state[k] = 1;
       }
     }
+    letGo(m);
   }
 
   /** Bigger than this, in pixels, and it is not a field but the gaps between
@@ -1170,6 +1176,7 @@ async function paintFields(
     }
   }
   wctx.putImageData(out, 0, 0);
+  letGo(out.data, state);
   ctx.globalAlpha = 0.85;
   ctx.drawImage(work, 0, 0, size, size);
   ctx.globalAlpha = 1;

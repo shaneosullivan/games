@@ -1213,7 +1213,11 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
 - **Memory.** iOS closes a page that uses too much, without a word. So shapes
   go to the graphics card as they are made and are not kept in the page
   (`src/render/builder.ts`), and code run for every square of the map makes no
-  new objects. Which of the five towns in
+  new objects. A big list that is finished with is given back there and then by
+  `letGo()` (`src/core/letGo.ts`), as a browser left to itself still had 140 MB
+  of them when loading ended. **It is empty after that**, so only for what
+  nothing will read. Models go by `onlyOnCard()`, and are not fetched until the
+  town is up and they have landed, one at a time (`src/core/inTurn.ts`). Which of the five towns in
   `QUALITY` a device begins with goes by its graphics chip and its memory
   (`src/core/device.ts`), or on an iPad by the shape of its screen: only the
   Pros with an M4 or better begin with more than `light`. An iPhone begins

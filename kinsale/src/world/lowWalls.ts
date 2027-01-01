@@ -1,4 +1,5 @@
 import {HOP} from "../config";
+import {letGo} from "../core/letGo";
 
 // Garden walls, fences, railings and hedges: whatever stands up out of the
 // ground and could be jumped. They are built in thirty places, and a list kept
@@ -15,6 +16,8 @@ const BIN = 4;
 /** Numbers kept for each: both its ends, the height of its top at the first, 1 if it
  *  is a bar beside some steps, and the height of its top at the other end. */
 const EACH = 7;
+/** How many more there is room for once the town is built: see `trim`. */
+const SPARE = 512;
 /** Lists the squares are shared out among. Two that share one only mean a few
  *  more walls to look at, and there are far too many squares, for a tablet,
  *  for each to have a list of its own. A power of two. */
@@ -66,6 +69,16 @@ class LowWalls {
 
   get count(): number {
     return this.used / EACH;
+  }
+
+  /** That is nearly all of them. The lists double each time they are full, which
+   *  leaves megabytes over, so this keeps only as much as there is, and a
+   *  little for whatever comes later. */
+  trim(): void {
+    const {all, links} = this;
+    this.all = all.slice(0, this.used + EACH * SPARE);
+    this.links = links.slice(0, 2 * (this.linked + SPARE));
+    letGo(all, links);
   }
 
   private key(i: number, j: number): number {
@@ -178,6 +191,7 @@ class LowWalls {
     if (used + EACH > all.length) {
       this.all = new Float32Array(all.length * 2);
       this.all.set(all);
+      letGo(all);
     }
     this.all.set([ax, az, bx, bz, top, bar ? 1 : 0, other], used);
     this.used += EACH;
@@ -191,6 +205,7 @@ class LowWalls {
           const {links} = this;
           this.links = new Int32Array(links.length * 2);
           this.links.set(links);
+          letGo(links);
         }
         this.links[2 * n] = used;
         this.links[2 * n + 1] = this.lists[key];
