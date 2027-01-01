@@ -7464,6 +7464,24 @@ export const SAINT_ELTINS = {
     name: "HARE",
     /** Down the grave from the head of it, and across. */
     roses: [1.02, 0.14] as const,
+    /** And a lot more of them, so that it is easy to find: down the grave and
+     *  across again, how high they are stood up, how many times as big as a
+     *  usual bowl, and what color. Those behind the stone are for whoever comes
+     *  by the avenue, who sees the back of it, and are up on stands to show over
+     *  the graves between. The rest are all lower than the words. */
+    flowers: [
+      [1.46, -0.27, 0, 1, [0xffd21f, 0xffe98a, 0xffb400]],
+      [1.5, 0.27, 0, 1, [0xff5fa8, 0xffb3d6, 0xf03a8c]],
+      [1.95, -0.27, 0, 1, [0xff5fa8, 0xffffff, 0xf03a8c]],
+      [1.97, 0.27, 0, 1, [0xffd21f, 0xff8a1f, 0xffe98a]],
+      [-0.27, -0.5, 0.75, 1.6, [0xff5fa8, 0xff9ccb, 0xf03a8c]],
+      [-0.27, 0, 1.1, 1.6, [0xffd21f, 0xffe04a, 0xffb400]],
+      [-0.27, 0.5, 0.75, 1.6, [0xe0263a, 0xff3d52, 0xff5fa8]],
+      [-0.27, -0.25, 0.1, 1.3, [0xffd21f, 0xffffff, 0xffb400]],
+      [-0.27, 0.25, 0.1, 1.3, [0xff5fa8, 0xffffff, 0xf03a8c]],
+    ] as ReadonlyArray<
+      readonly [number, number, number, number, ReadonlyArray<number>]
+    >,
     colors: {
       kerb: 0x74777a,
       /** Light green, and the family can tell it by them from a way off. */

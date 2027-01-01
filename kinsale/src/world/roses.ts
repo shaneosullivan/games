@@ -3,7 +3,8 @@ import {MeshBuilder, Paint, UP, vary} from "../render/builder";
 import {LAYER} from "../render/surfaces";
 import {drum} from "./trimmings";
 
-/** A bowl of roses, with every petal of them, for looking at from near by. */
+/** A bowl of roses, with every petal of them, for looking at from near by.
+ *  `size` is how many times as big as a usual one. */
 export function roses(
   b: MeshBuilder,
   {x, y, z}: THREE.Vector3Like,
@@ -13,10 +14,22 @@ export function roses(
     leaf,
   }: {bowl: number; petals: ReadonlyArray<number>; leaf: number},
   random: () => number,
+  size = 1,
 ): void {
   const flat = (hex: number): Paint => new Paint(hex, LAYER.plain);
-  drum(b, x, y, z, 0.12, 0.19, 0.17, 16, flat(bowl), null);
-  drum(b, x, y + 0.16, z, 0.2, 0.2, 0.025, 16, flat(bowl), flat(leaf));
+  drum(b, x, y, z, 0.12 * size, 0.19 * size, 0.17 * size, 16, flat(bowl), null);
+  drum(
+    b,
+    x,
+    y + 0.16 * size,
+    z,
+    0.2 * size,
+    0.2 * size,
+    0.025 * size,
+    16,
+    flat(bowl),
+    flat(leaf),
+  );
   for (let k = 0; k < 19; k++) {
     // Round and round and further out each time, as seeds are in a daisy.
     const a = k * 2.4;
@@ -24,9 +37,9 @@ export function roses(
     // The further out, the more they lean that way.
     const lean = r * 2.6;
     const middle = new THREE.Vector3(
-      x + Math.cos(a) * r * 1.15,
-      y + 0.4 - r * r * 2.6 + random() * 0.025,
-      z + Math.sin(a) * r * 1.15,
+      x + Math.cos(a) * r * 1.15 * size,
+      y + (0.4 - r * r * 2.6 + random() * 0.025) * size,
+      z + Math.sin(a) * r * 1.15 * size,
     );
     const up = new THREE.Vector3(
       Math.cos(a) * lean,
@@ -37,7 +50,7 @@ export function roses(
       b,
       middle,
       up,
-      0.05 + random() * 0.012,
+      (0.05 + random() * 0.012) * size,
       petals[k % petals.length],
       random,
     );
@@ -47,9 +60,9 @@ export function roses(
       const [c, d] = [Math.cos(w), Math.sin(w)];
       const at = (out: number, side: number, h: number): THREE.Vector3 =>
         new THREE.Vector3(
-          middle.x + c * out - d * side,
-          middle.y + h,
-          middle.z + d * out + c * side,
+          middle.x + (c * out - d * side) * size,
+          middle.y + h * size,
+          middle.z + (d * out + c * side) * size,
         );
       const low = -0.045 - (n % 2) * 0.04;
       const [root, tip] = [at(0.01, 0, low), at(0.12, 0, low - 0.01)];
