@@ -267,6 +267,8 @@ src/
   ui/plaque.ts       what a plaque says once it is tapped
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
   ui/debug.ts        a card of how well it is running, to copy and send
+  ui/edges.ts        lines round the page and the game, to take a picture of
+  core/screenLog.ts  how big the page has said it is, each time that changed
   ui/readout.ts      frames a second, where you are, which way you face and where
                      a double tap is taking you, for whoever is making it:
                      five quick taps on the word "Settings" bring out the switches
@@ -1159,6 +1161,15 @@ keep, and the last forty frames that came late with what was going on in each
 to find out about a device that is not here. Safari tells a page nothing about
 memory or how long the graphics card took, so the memory is added up from what it
 is handed, and a late frame that took little script was the graphics card's.
+
+It also has how big the page, the game and the screen say they are, and each
+change to that since it was opened, for a strip along an edge that should not be
+there. "Show the edges of the screen" draws round them, for a screenshot:
+
+- **Pink** is page that the game does not reach, which is for the page to mend.
+- **Black outside the red line** is not the page's. The phone has put the page
+  somewhere else, and only what it is told when the game is added can help.
+- **No red line on one side** is page that is off the screen there.
 
 ## Keeping it quick
 

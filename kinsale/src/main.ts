@@ -67,6 +67,8 @@ import {
 import {keepDetail, pickedDetail} from "./core/detail";
 import {Gauge} from "./core/gauge";
 import {buildDebug} from "./ui/debug";
+import {buildEdges} from "./ui/edges";
+import {ScreenLog} from "./core/screenLog";
 import {FlyCamera} from "./core/flyCamera";
 import {ForceField} from "./world/forceField";
 import {Sound, type From} from "./core/sound";
@@ -288,6 +290,8 @@ async function start(): Promise<void> {
     return;
   }
 
+  // From the very start, as which way up it was opened may be what matters.
+  const screenLog = new ScreenLog(app);
   // What the device can be asked for.
   const device = lookAtDevice();
   if (!device) {
@@ -346,6 +350,7 @@ async function start(): Promise<void> {
     // Whether there is no room for the town and for a room as well.
     const tight = (device.touch || level > 0) && !near;
     await build(
+      screenLog,
       app,
       arrival,
       packed,
@@ -406,6 +411,7 @@ function blindsOf(g: Grid): Blinds {
 }
 
 async function build(
+  screenLog: ScreenLog,
   app: HTMLElement,
   arrival: Arrival,
   packed: ArrayBuffer,
@@ -1807,23 +1813,29 @@ async function build(
   readout.show(keptDev());
   buildThanks(app, hud);
   flyer.onRead = buildPlaque(app);
-  const debug = buildDebug(app, () => {
-    const {x, y, z} = camera.position;
-    const size = picture.size;
-    return [
-      `Kinsale, ${new Date().toISOString()}`,
-      `Detail: ${LEVELS[level]} (${askedFor() !== null ? "asked for" : pickedDetail() === null ? "automatic" : "picked"}), eased ${ease.step} of ${EASE.length}, sharpness ${sharpness.share}`,
-      `Drawn at ${size.x}x${size.y}, screen ${screen.width}x${screen.height} at ${window.devicePixelRatio}`,
-      `At ${latOf(z).toFixed(5)}, ${lonOf(x).toFixed(5)}, ${y.toFixed(0)} m up, ${flyer.riding ? "on a horse" : flyer.driven ? "driving" : flyer.doing.way}`,
-      `Up for ${Math.round(performance.now() / 1000)} s`,
-      "",
-      ...gauge.report(),
-      "",
-      `GPU: ${device.gpu}, pictures up to ${device.widest}`,
-      `Processors ${window.navigator.hardwareConcurrency ?? "?"}, memory ${device.memory ? `${device.memory} GB` : "not said"}`,
-      window.navigator.userAgent,
-    ].join("\n");
-  });
+  const debug = buildDebug(
+    app,
+    () => {
+      const {x, y, z} = camera.position;
+      const size = picture.size;
+      return [
+        `Kinsale, ${new Date().toISOString()}`,
+        `Detail: ${LEVELS[level]} (${askedFor() !== null ? "asked for" : pickedDetail() === null ? "automatic" : "picked"}), eased ${ease.step} of ${EASE.length}, sharpness ${sharpness.share}`,
+        `Drawn at ${size.x}x${size.y}, screen ${screen.width}x${screen.height} at ${window.devicePixelRatio}`,
+        `At ${latOf(z).toFixed(5)}, ${lonOf(x).toFixed(5)}, ${y.toFixed(0)} m up, ${flyer.riding ? "on a horse" : flyer.driven ? "driving" : flyer.doing.way}`,
+        `Up for ${Math.round(performance.now() / 1000)} s`,
+        "",
+        ...screenLog.report(),
+        "",
+        ...gauge.report(),
+        "",
+        `GPU: ${device.gpu}, pictures up to ${device.widest}`,
+        `Processors ${window.navigator.hardwareConcurrency ?? "?"}, memory ${device.memory ? `${device.memory} GB` : "not said"}`,
+        window.navigator.userAgent,
+      ].join("\n");
+    },
+    buildEdges(app, screenLog),
+  );
   const settings = buildDressing(
     app,
     keptLook(),

@@ -16,6 +16,8 @@ const CSS = `
   touch-action: pan-y; overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch; -webkit-user-select: text;
   user-select: text; }
+.k-debug-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.k-debug-row button { flex: 1 1 auto; }
 .k-thanking > div:has(.k-debug) { width: min(680px, 100%); }
 `;
 
@@ -23,6 +25,7 @@ const CSS = `
 export function buildDebug(
   host: HTMLElement,
   write: () => string,
+  edges: () => boolean,
 ): (from: HTMLElement) => void {
   const sheet = document.createElement("style");
   sheet.textContent = CSS;
@@ -41,7 +44,24 @@ export function buildDebug(
       setTimeout(() => (copy.textContent = ready), GAUGE.says);
     });
   });
-  dialog.body.append(words, copy);
+  const edge = document.createElement("button");
+  edge.type = "button";
+  edge.className = "ui-interactive";
+  edge.textContent = t("Show the edges of the screen");
+  edge.addEventListener("click", () => {
+    const on = edges();
+    edge.textContent = t(
+      on ? "Hide the edges of the screen" : "Show the edges of the screen",
+    );
+    // Out of the way, for the picture that is to be taken of it.
+    if (on) {
+      dialog.show(false);
+    }
+  });
+  const row = document.createElement("div");
+  row.className = "k-debug-row";
+  row.append(copy, edge);
+  dialog.body.append(words, row);
   return from => {
     words.textContent = write();
     dialog.show(true, from);
