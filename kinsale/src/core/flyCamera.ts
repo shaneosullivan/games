@@ -909,8 +909,9 @@ export class FlyCamera {
   }
 
   /** One frame of that. The stick is the steering wheel, across, and the
-   *  pedals, up and down, or a rally car has its own for both; the round button where the two for up and down were
-   *  is the handbrake, and so is the space bar. */
+   *  pedals, up and down, or a kart or a car has its own for both; the round
+   *  button where the two for up and down were is the handbrake, and so is the
+   *  space bar. */
   private stepDrive(what: Driven, dt: number): void {
     const {stick, wheel, held, position, doing, was} = this;
     const pedals =

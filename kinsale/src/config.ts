@@ -14730,7 +14730,7 @@ const CAR = {
   camera: {eyes: 1.62, back: 1.85, pitch: -0.19, turn: 3.3, wider: 13},
 };
 
-/** What they are driven with: ui/carControls.ts. The thumb goes up to `travel`
+/** What the karts and the rally cars are driven with: ui/carControls.ts. The thumb goes up to `travel`
  *  pixels from straight ahead to hard over, or as far as there is room for on a
  *  phone, and the groove is so `wide`. The first `still` of that is nothing,
  *  and the rest is to the power of `bends`, so that a little way over is less
@@ -14747,8 +14747,12 @@ export const CAR_CONTROLS = {
   travel: 150,
   wide: 340,
   still: 0.05,
-  bends: {slow: 1.4, fast: 1.8},
-  most: {slow: 0.74, fast: 0.67},
+  steers: {
+    car: {bends: {slow: 1.4, fast: 1.8}, most: {slow: 0.74, fast: 0.67}},
+    /** KART.gentle has made the middle of it gentle already, and with the cars'
+     *  as well half way over hardly turned it. */
+    kart: {bends: {slow: 1, fast: 1}, most: {slow: 0.74, fast: 0.74}},
+  },
   eases: {from: 8, to: 22},
   reverse: {under: 1.5, over: 2.5},
 };

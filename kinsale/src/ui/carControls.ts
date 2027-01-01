@@ -1,7 +1,7 @@
 import {CAR_CONTROLS} from "../config";
 import {t} from "../core/words";
 
-// What a rally car is driven with, in place of the stick: across for the left
+// What a go-kart or a rally car is driven with, in place of the stick: across for the left
 // thumb, which is the steering wheel and nothing else, and two pedals for the
 // right. On the stick one thumb had both, and could not turn hard without
 // coming off the gas, or brake without turning a bit.
@@ -9,7 +9,7 @@ import {t} from "../core/words";
 // The groove is only there to be seen. A thumb anywhere in that corner steers,
 // from wherever it came down; and one that is on a pedal can slide to the other.
 
-const {travel, wide, still, bends, most, eases, reverse} = CAR_CONTROLS;
+const {travel, wide, still, steers, eases, reverse} = CAR_CONTROLS;
 
 /** Pixels between the thumb and the edge of the glass, hard over. */
 const EDGE = 8;
@@ -84,6 +84,7 @@ export class CarControls {
    *  and how fast they are going, metres a second. */
   private across = 0;
   private speed = 0;
+  private steers: (typeof steers)["car" | "kart"] = steers.car;
 
   private readonly steer = document.createElement("div");
   private readonly groove = document.createElement("div");
@@ -169,6 +170,7 @@ export class CarControls {
   /** How far round the wheel is, right being more than nothing. */
   get turn(): number {
     const {across, speed} = this;
+    const {bends, most} = this.steers;
     const much = Math.max(0, (Math.abs(across) - still) / (1 - still));
     const share = (speed - eases.from) / (eases.to - eases.from);
     const fast = Math.max(0, Math.min(1, share));
@@ -208,9 +210,14 @@ export class CarControls {
     this.pedals = all.includes("stop") ? -1 : all.length ? 1 : 0;
   }
 
-  /** Every frame: whether they are wanted, how fast the car goes forwards,
+  /** Every frame: what it is that they are in, if they are wanted, how fast the car goes forwards,
    *  metres a second, and what the keys are at, which are shown here too. */
-  update(wanted: boolean, speed: number, keys: {x: number; y: number}): void {
+  update(
+    what: keyof typeof steers | null,
+    speed: number,
+    keys: {x: number; y: number},
+  ): void {
+    const wanted = what !== null;
     const {steer, feet, go, stop, knob} = this;
     if (steer.hidden === wanted) {
       steer.hidden = feet.hidden = !wanted;
@@ -223,6 +230,7 @@ export class CarControls {
     if (!wanted) {
       return;
     }
+    this.steers = steers[what];
     // Not at one speed both ways, or it would flicker at that.
     const backs = speed < (this.backs ? reverse.over : reverse.under);
     if (backs !== this.backs) {

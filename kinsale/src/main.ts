@@ -1548,8 +1548,8 @@ async function build(
     if (stick.enabled !== free) {
       stick.enabled = free;
     }
-    // A rally car has its own, but is still for the keys that the stick has.
-    stick.setVisible(free && !(flyer.driven && now.car));
+    // A kart or a car has its own, but is still for the keys the stick has.
+    stick.setVisible(free && !(flyer.driven && !now.bike));
   };
   const setSpeeds = (): void => {
     // With the buttons put away it is all they can do, or whoever had picked
@@ -2478,10 +2478,14 @@ async function build(
     );
     carControls.update(
       flyer.driven !== null &&
-        garage.now.car !== null &&
+        garage.now.bike === null &&
         stick.enabled &&
         // Somebody else has the wheel by then.
-        karting.stage !== "home",
+        karting.stage !== "home"
+        ? garage.now.car
+          ? "car"
+          : "kart"
+        : null,
       garage.now.body.speed,
       stick,
     );

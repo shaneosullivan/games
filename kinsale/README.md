@@ -1042,11 +1042,14 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
 - **Each thumb has one job** (`ui/carControls.ts`, `CAR_CONTROLS`): the left one
   only steers, across, from wherever it comes down, and the right one has two
   pedals, with the handbrake over them. The brake says Reverse once the car is
-  all but stopped. The kart still has the stick for both. How much it steers
+  all but stopped. The karts have the same, and only the bicycles and the boats
+  still have the stick. How much it steers
   is from driving the trial with a made-up thumb, late by a fifth of a second
   and a little shaky. What has to be gentle at speed is the middle of the slide
   (`bends`), and not the end of it (`most`), which is what gets a car round a
   corner: so try how tightly it turns hard over as well as whether it weaves.
+  The kart has numbers of its own (`steers`), as `KART.gentle` does some of that
+  for it already.
 - **The sound is one wave**, with each multiple of the engine's turning as loud
   as it was measured to be in a recording of a real one (`voice.orders`). The
   rest of `voice` is by ear.
