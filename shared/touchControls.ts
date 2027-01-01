@@ -140,6 +140,11 @@ export class Joystick {
       return true;
     }
     if (this.onlyInside) {
+      // There is no ring to land on while it is put away, and where it says
+      // that it is then is the corner of the screen.
+      if (this.root.style.display === "none") {
+        return false;
+      }
       const at = this.middle();
       return Math.hypot(x - at.x, y - at.y) < this.radius * GENEROUS;
     }

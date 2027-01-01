@@ -14724,6 +14724,20 @@ const CAR = {
   camera: {eyes: 1.62, back: 1.85, pitch: -0.19, turn: 3.3, wider: 13},
 };
 
+/** What they are driven with: ui/carControls.ts. The thumb goes up to `travel`
+ *  pixels from straight ahead to hard over, in a groove so `wide`. The first
+ *  `still` of that is nothing, and the rest is to the power of `bends`, so that
+ *  a little way over is less than that: it is to hold a line at speed with.
+ *  The brake says that it is for going backwards `under` the one speed, metres
+ *  a second, and that it is the brake again `over` the other. */
+export const CAR_CONTROLS = {
+  travel: 88,
+  wide: 250,
+  still: 0.05,
+  bends: 1.4,
+  reverse: {under: 1.5, over: 2.5},
+};
+
 /** The rally cars, and the time trial in them. The sizes are the models':
  *  models/rally.py. They are parked in a row at Robin Rise, the yellow house by
  *  The Mill Wheel, with their tails half a metre from the long shed at the top

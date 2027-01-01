@@ -328,6 +328,12 @@ export class FlyCamera {
   cloth: (x: number, z: number) => number = () => -Infinity;
   /** Its handbrake is being pulled. */
   handbrake = false;
+  /** And what else it has to be driven with besides the stick, if it has:
+   *  ui/carControls.ts. */
+  wheel: {readonly turn: number; readonly pedals: number} = {
+    turn: 0,
+    pedals: 0,
+  };
   /** How much of the camera's way of going with it there is, 0 to 1. */
   private driving = 0;
   /** Whether the camera would be looking at the back of something there. */
@@ -903,13 +909,17 @@ export class FlyCamera {
   }
 
   /** One frame of that. The stick is the steering wheel, across, and the
-   *  pedals, up and down; the round button where the two for up and down were
+   *  pedals, up and down, or a rally car has its own for both; the round button where the two for up and down were
    *  is the handbrake, and so is the space bar. */
   private stepDrive(what: Driven, dt: number): void {
-    const {stick, held, position, doing, was} = this;
-    const pedals = -stick.y + (held.has("e") ? 1 : 0) - (held.has("q") ? 1 : 0);
+    const {stick, wheel, held, position, doing, was} = this;
+    const pedals =
+      wheel.pedals -
+      stick.y +
+      (held.has("e") ? 1 : 0) -
+      (held.has("q") ? 1 : 0);
     const stays = what.go(
-      -stick.x,
+      THREE.MathUtils.clamp(-stick.x - wheel.turn, -1, 1),
       this.hold ? null : THREE.MathUtils.clamp(pedals, -1, 1),
       this.handbrake || held.has(" "),
       dt,

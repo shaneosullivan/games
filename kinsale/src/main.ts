@@ -166,6 +166,7 @@ import type {Kart} from "./kart/kart";
 import {dim, shine} from "./kart/lamps";
 import {NameTag} from "./ui/nameTag";
 import {buildRiding} from "./ui/riding";
+import {CarControls} from "./ui/carControls";
 import {buildPedalling} from "./ui/pedalling";
 import {buildSpeed} from "./ui/speed";
 import {buildMeeting} from "./ui/meeting";
@@ -1148,6 +1149,8 @@ async function build(
   const pedalling = buildPedalling(app, hud, much => {
     garage.now.push = much;
   });
+  const carControls = new CarControls(hud);
+  flyer.wheel = carControls;
   let settling: ReturnType<typeof setTimeout> | undefined;
   /** Where the sun is, and on its way to where: it goes across the sky to the
    *  time that a tour has set, and does not jump. */
@@ -1544,8 +1547,9 @@ async function build(
       !hud.classList.contains(HUD.open);
     if (stick.enabled !== free) {
       stick.enabled = free;
-      stick.setVisible(free);
     }
+    // A rally car has its own, but is still for the keys that the stick has.
+    stick.setVisible(free && !(flyer.driven && now.car));
   };
   const setSpeeds = (): void => {
     // With the buttons put away it is all they can do, or whoever had picked
@@ -2471,6 +2475,15 @@ async function build(
     );
     pedalling.show(
       flyer.driven && garage.now.bike && stick.enabled ? garage.now.push : null,
+    );
+    carControls.update(
+      flyer.driven !== null &&
+        garage.now.car !== null &&
+        stick.enabled &&
+        // Somebody else has the wheel by then.
+        karting.stage !== "home",
+      garage.now.body.speed,
+      stick,
     );
     dressToRide();
     gardenSwing.update(doing.bench, dt);

@@ -1039,6 +1039,10 @@ Trial. They are the go-kart's own code with other numbers: `RALLY` in
   one was heard to be changed at (`up`). The ratios of the Stratos and the Delta
   are the published ones; the Fulvia's are from how far its note drops. `last` is
   shorter than on the road, or none would be out of second in these lanes.
+- **Each thumb has one job** (`ui/carControls.ts`, `CAR_CONTROLS`): the left one
+  only steers, across, from wherever it comes down, and the right one has two
+  pedals, with the handbrake over them. The brake says Reverse once the car is
+  all but stopped. The kart still has the stick for both.
 - **The sound is one wave**, with each multiple of the engine's turning as loud
   as it was measured to be in a recording of a real one (`voice.orders`). The
   rest of `voice` is by ear.
