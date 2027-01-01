@@ -6,7 +6,7 @@ import {air} from "../render/air";
 import {dress} from "../render/lit";
 import {pipe} from "../world/steps";
 import {CROWN, Cloth, Fabric, fabricDressing, girth, newFabric} from "./cloth";
-import {paintBalloon} from "./looks";
+import {paintOf} from "./looks";
 
 // A hot air balloon: what it looks like, and how it goes. It goes up while the
 // burner is lit, and the wind takes it whichever way it is asked to. It is
@@ -118,19 +118,17 @@ export interface BalloonModel {
 /** One of them, with its basket on the ground at the middle of things. */
 export function balloonModel(look: BalloonSpec["look"]): BalloonModel {
   car ??= basket();
-  const map = paintBalloon(look);
   const fabric = newFabric();
   const envelope = dress(
     new THREE.MeshStandardMaterial({
-      map,
       emissive: 0xffffff,
-      emissiveMap: map,
       emissiveIntensity: BALLOON.glow[0],
       roughness: 0.75,
       side: THREE.DoubleSide,
     }),
     fabricDressing(fabric),
   );
+  paintOf(look).wear(envelope, true);
   const group = new THREE.Group();
   const cloth = new Cloth(envelope, look === "biscuit" ? ears() : []);
   const under = new THREE.Mesh(
@@ -607,6 +605,11 @@ export class Balloon {
   }
 
   /** Somebody else's: put where they have it, and looking as it does there. */
+  /** How far it is from whoever is looking: for what is painted on it. */
+  seenFrom(metres: number): void {
+    paintOf(this.spec.look).seenFrom(metres);
+  }
+
   follow(
     x: number,
     y: number,

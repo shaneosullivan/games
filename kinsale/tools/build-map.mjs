@@ -5260,6 +5260,13 @@ const SPLITS = {
     [12.75, 13, 14, 17.547, 17.825],
     [14, 15, 16, 17, 17.547],
   ],
+  // The stone house on Pier Road: a wing at each end, and between them a tower
+  // of dark boards, a floor taller and three metres further back.
+  878610703: [
+    [0, [0, 1, 0.353], 4, 5],
+    [[206.6, 343.2], [208.7, 347.4], [2, 3, 0.543], 3],
+    [[0, 1, 0.624], 1, 2, [2, 3, 0.543]],
+  ],
   // Dun Carrig, the new apartments behind the Trident: a stone gable at each
   // end and white between them.
   1582185330: [

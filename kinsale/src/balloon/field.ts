@@ -4,6 +4,7 @@ import type {FlyCamera} from "../core/flyCamera";
 import {air} from "../render/air";
 import {beams} from "../render/beams";
 import {Balloon} from "./balloon";
+import {paintOf} from "./looks";
 import type {Sky} from "./balloon";
 
 // The balloons in the field to the north-west, to pick one from. One that is
@@ -47,6 +48,7 @@ export class Balloons {
   /** All of them back, for somebody who is on their way there. */
   gather(): void {
     this.all.filter(one => one.astray).forEach(one => one.goHome());
+    this.all.forEach(one => paintOf(one.spec.look).expect());
   }
 
   /** After the camera has moved. */
@@ -62,13 +64,14 @@ export class Balloons {
     this.heard = 0;
     let least: number = BALLOON.reach;
     for (const one of this.all) {
+      const far = one.at.distanceTo(camera.position);
+      one.seenFrom(far);
       if (fly.floats === one) {
         one.astray = true;
         one.unseen = 0;
         this.heard = Math.max(this.heard, one.burning);
         continue;
       }
-      const far = one.at.distanceTo(camera.position);
       one.group.visible = far < BALLOON.seenFrom;
       if (far < BALLOON.seenFrom || one.astray) {
         one.go(0, 0, 0, false, dt);

@@ -4,7 +4,8 @@ import deltaUrl from "../assets/delta.glb";
 import fulviaUrl from "../assets/fulvia.glb";
 import kartUrl from "../assets/kart.glb";
 import stratosUrl from "../assets/stratos.glb";
-import {BIKES, HEADLIGHTS, KART, KARTS, RALLY, RAMP} from "../config";
+import {BIKES, HEADLIGHTS, KART, KARTS, RALLY, RAMP, UP_CLOSE} from "../config";
+import {UpClose, fitWithin} from "../render/upClose";
 import type {Driven, FlyCamera} from "../core/flyCamera";
 import {shadowPicture} from "../horses/herd";
 import type {Mount} from "../horses/herd";
@@ -255,6 +256,8 @@ export class Kart implements Driven {
   private readonly marks = new Marks();
   private readonly shadow: THREE.Mesh;
   private parts: KartParts | null = null;
+  private paint: UpClose | null = null;
+  private expected = false;
   private needles: Record<"speed" | "revs", THREE.Object3D> | null = null;
   private readonly glass: Array<THREE.Material> = [];
   private readonly tail: Array<THREE.MeshStandardMaterial> = [];
@@ -350,13 +353,74 @@ export class Kart implements Driven {
     this.show();
   }
 
+  /** One of the cars. What it is painted with is kept as it was sent, which is a
+   *  quarter of a megabyte and not the sixteen that it comes to, and is got
+   *  out when somebody comes near: see render/upClose.ts. */
+  private async rallyCar(id: Car["id"]): Promise<THREE.Group> {
+    const {scene, parser} = await new GLTFLoader().loadAsync(LOOKS[id]);
+    const painted = new Set<THREE.MeshStandardMaterial>();
+    scene.traverse(o => {
+      const m = o instanceof THREE.Mesh ? o.material : null;
+      if (m instanceof THREE.MeshStandardMaterial && m.map) {
+        painted.add(m);
+      }
+    });
+    const [{map}] = painted;
+    const which = parser.associations.get(map!)?.textures ?? 0;
+    const {source} = parser.json.textures[which];
+    const {bufferView, mimeType} = parser.json.images[source];
+    const packed = new Blob(
+      [(await parser.getDependency("bufferView", bufferView)) as ArrayBuffer],
+      {type: mimeType},
+    );
+    this.paint = new UpClose(RALLY.mainly[id], UP_CLOSE.car, async () => {
+      const whole = await createImageBitmap(packed, {
+        colorSpaceConversion: "none",
+      });
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = fitWithin(whole.width, whole.height);
+      const g = canvas.getContext("2d")!;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(whole, 0, 0, canvas.width, canvas.height);
+      whole.close();
+      const picture = new THREE.CanvasTexture(canvas);
+      picture.flipY = false;
+      picture.colorSpace = THREE.SRGBColorSpace;
+      picture.wrapS = map!.wrapS;
+      picture.wrapT = map!.wrapT;
+      picture.anisotropy = map!.anisotropy;
+      return picture;
+    });
+    painted.forEach(m => this.paint?.wear(m));
+    if (this.expected) {
+      this.paint.expect();
+    }
+    const image = map!.image as unknown;
+    if (image instanceof ImageBitmap) {
+      image.close();
+    }
+    return scene;
+  }
+
+  /** Somebody has picked it from the menu, and is on their way: what it is
+   *  painted with is got out now, or as soon as the car itself has come. */
+  expect(): void {
+    this.expected = true;
+    this.paint?.expect();
+  }
+
+  /** How far one that looks like this is from whoever is looking. */
+  seenFrom(metres: number): void {
+    this.paint?.seenFrom(metres);
+  }
+
   /** Fetches what it looks like. Until then there is nothing there. */
   async load(): Promise<void> {
     const {car, bike} = this;
     const scene = bike
       ? new THREE.Group().add(bikeShape(bike.paint, bike.basket))
       : car
-        ? (await new GLTFLoader().loadAsync(LOOKS[car.id])).scene
+        ? await this.rallyCar(car.id)
         : await oneKart();
     if (!car && !bike) {
       scene.getObjectByName("kart")?.add(kartLamps());
@@ -777,9 +841,9 @@ export class Kart implements Driven {
       this.offered = this.off < this.spec.reach;
       this.keepOut(fly);
     }
-    const seen =
-      Math.hypot(at.x - camera.x, at.z - camera.z) < this.spec.seenFrom &&
-      this.parts !== null;
+    const away = Math.hypot(at.x - camera.x, at.z - camera.z);
+    const seen = away < this.spec.seenFrom && this.parts !== null;
+    this.seenFrom(away);
     this.model.visible = seen;
     // A bicycle has a real one, which is not round: person/figure.ts.
     this.shadow.visible = seen && !this.driver && !body.flying && !this.bike;
