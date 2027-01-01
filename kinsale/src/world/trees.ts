@@ -41,6 +41,94 @@ export interface Plant {
   tint?: number;
 }
 
+/** How far over one leans, and how much its width is out from its height. */
+const LEAN = 0.09;
+const WIDE = {least: 0.9, more: 0.22};
+
+/** All of them, as numbers and not as an object each: there are a quarter of a
+ *  million, and those, with where each is drawn worked out beforehand, took
+ *  40 MB. That is worked out as it is wanted, by `place`. */
+export interface Plants {
+  count: number;
+  /** x y z and size. */
+  spots: Float32Array;
+  shapes: Uint8Array;
+  /** How it leans and turns, x y z, and its width and depth; then its colour,
+   *  r g b. Each is a share of as much as it can be, of 65535. */
+  looks: Uint16Array;
+  /** What was left after they were made up, for what else is left to chance. */
+  random: () => number;
+}
+const SPOT = 4;
+const LOOK = 8;
+const FULL = 65535;
+
+export function packPlants(plants: ReadonlyArray<Plant>): Plants {
+  const count = plants.length;
+  const spots = new Float32Array(count * SPOT);
+  const shapes = new Uint8Array(count);
+  const looks = new Uint16Array(count * LOOK);
+  const random = rng(99);
+  const color = new THREE.Color();
+  plants.forEach((p, i) => {
+    spots.set([p.x, p.y, p.z, p.size], i * SPOT);
+    shapes[i] = p.shape;
+    const at = i * LOOK;
+    for (let k = 0; k < 5; k++) {
+      looks[at + k] = Math.round(random() * FULL);
+    }
+    color.set(
+      p.tint ??
+        (p.shape === CONIFER
+          ? GREEN.conifer
+          : GREEN.crowns[Math.floor(random() * GREEN.crowns.length)]),
+    );
+    color.copy(vary(color, random, 0.12));
+    looks[at + 5] = Math.round(color.r * FULL);
+    looks[at + 6] = Math.round(color.g * FULL);
+    looks[at + 7] = Math.round(color.b * FULL);
+  });
+  return {count, spots, shapes, looks, random};
+}
+
+const placed = {
+  at: new THREE.Vector3(),
+  lean: new THREE.Euler(),
+  turn: new THREE.Quaternion(),
+  scale: new THREE.Vector3(),
+  matrix: new THREE.Matrix4(),
+};
+
+/** Puts one of them in the nth place of a list to be drawn. */
+function place(
+  {spots, looks}: Plants,
+  i: number,
+  matrices: THREE.TypedArray,
+  colors: THREE.TypedArray,
+  n: number,
+): void {
+  const {at, lean, turn, scale, matrix} = placed;
+  const s = spots[i * SPOT + 3];
+  const l = i * LOOK;
+  at.fromArray(spots, i * SPOT);
+  lean.set(
+    (looks[l] / FULL - 0.5) * LEAN,
+    (looks[l + 1] / FULL) * 6.283,
+    (looks[l + 2] / FULL - 0.5) * LEAN,
+  );
+  scale.set(
+    s * (WIDE.least + (looks[l + 3] / FULL) * WIDE.more),
+    s,
+    s * (WIDE.least + (looks[l + 4] / FULL) * WIDE.more),
+  );
+  matrix
+    .compose(at, turn.setFromEuler(lean), scale)
+    .toArray(matrices as unknown as Array<number>, n * 16);
+  for (let c = 0; c < 3; c++) {
+    colors[n * 3 + c] = looks[l + 5 + c] / FULL;
+  }
+}
+
 export interface Trees {
   group: THREE.Group;
   /** Sorts out which trees are near. Cheap unless the camera has moved. */
@@ -605,7 +693,7 @@ const BLOCK = 500;
 const FLAT = 500;
 
 export async function buildTrees(
-  plants: ReadonlyArray<Plant>,
+  plants: Plants,
   renderer: THREE.WebGLRenderer,
   quality: Quality,
 ): Promise<Trees> {
@@ -618,42 +706,27 @@ export async function buildTrees(
   const from = {value: new THREE.Vector3(1e9, 0, 0)};
   const detailed = leafMaterial(picture, from, [0, near]);
 
-  const random = rng(99);
-  const matrices = new Float32Array(plants.length * 16);
-  const colors = new Float32Array(plants.length * 3);
-  const cells = new Map<string, Array<number>>();
-  const matrix = new THREE.Matrix4();
-  const turn = new THREE.Quaternion();
-  const lean = new THREE.Euler();
-  const scale = new THREE.Vector3();
-  const at = new THREE.Vector3();
-  const color = new THREE.Color();
-  plants.forEach((p, i) => {
-    at.set(p.x, p.y, p.z);
-    lean.set(
-      (random() - 0.5) * 0.09,
-      random() * 6.283,
-      (random() - 0.5) * 0.09,
-    );
-    turn.setFromEuler(lean);
-    const s = p.size;
-    scale.set(s * (0.9 + random() * 0.22), s, s * (0.9 + random() * 0.22));
-    matrix.compose(at, turn, scale).toArray(matrices, i * 16);
-    color.set(
-      p.tint ??
-        (p.shape === CONIFER
-          ? GREEN.conifer
-          : GREEN.crowns[Math.floor(random() * GREEN.crowns.length)]),
-    );
-    color.copy(vary(color, random, 0.12)).toArray(colors, i * 3);
-    const key = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`;
-    const list = cells.get(key);
-    if (list) {
-      list.push(i);
-    } else {
-      cells.set(key, [i]);
+  const {count, spots: where, shapes, looks: colored, random} = plants;
+  /** Those in the square of this size that each is in. */
+  const sorted = (size: number, only = -1): Map<string, Array<number>> => {
+    const into = new Map<string, Array<number>>();
+    for (let i = 0; i < count; i++) {
+      if (only >= 0 && shapes[i] !== only) {
+        continue;
+      }
+      const x = Math.floor(where[i * SPOT] / size);
+      const key = `${x},${Math.floor(where[i * SPOT + 2] / size)}`;
+      const list = into.get(key);
+      if (list) {
+        list.push(i);
+      } else {
+        into.set(key, [i]);
+      }
     }
-  });
+    return into;
+  };
+  const cells = sorted(CELL);
+  const at = new THREE.Vector3();
 
   const squares: Array<{
     sphere: THREE.Sphere;
@@ -685,23 +758,14 @@ export async function buildTrees(
         material: leafMaterial(picture, from, [plainFrom, flatFrom]),
       },
     ];
-    const blocks = new Map<string, Array<number>>();
+    const blocks = sorted(block, s);
     let most = 0;
-    plants.forEach((p, i) => {
-      if (p.shape !== s) {
-        return;
-      }
-      most++;
-      const key = `${Math.floor(p.x / block)},${Math.floor(p.z / block)}`;
-      const list = blocks.get(key) ?? [];
-      list.push(i);
-      blocks.set(key, list);
-    });
     for (const mine of blocks.values()) {
       await breathe();
+      most += mine.length;
       const box = new THREE.Box3();
       for (const i of mine) {
-        box.expandByPoint(at.set(plants[i].x, plants[i].y, plants[i].z));
+        box.expandByPoint(at.fromArray(where, i * SPOT));
       }
       const sphere = box
         .expandByScalar(GREEN.tallest)
@@ -710,14 +774,11 @@ export async function buildTrees(
         const [far, plain] = looks.map(
           l => new THREE.InstancedMesh(l.geometry, l.material, mine.length),
         );
-        mine.forEach((i, n) => {
-          far.instanceMatrix.array.set(
-            matrices.subarray(i * 16, i * 16 + 16),
-            n * 16,
-          );
-          color.fromArray(colors, i * 3);
-          far.setColorAt(n, color);
-        });
+        const colors = new Float32Array(mine.length * 3);
+        far.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+        mine.forEach((i, n) =>
+          place(plants, i, far.instanceMatrix.array, colors, n),
+        );
         // The same trees in the same places: one list of them does for both.
         plain.instanceMatrix = far.instanceMatrix;
         plain.instanceColor = far.instanceColor;
@@ -762,13 +823,7 @@ export async function buildTrees(
     quality,
   );
   const nearest = Math.min(...farFrom);
-  const whole = new Map<string, Array<number>>();
-  plants.forEach((p, i) => {
-    const key = `${Math.floor(p.x / FLAT)},${Math.floor(p.z / FLAT)}`;
-    const list = whole.get(key) ?? [];
-    list.push(i);
-    whole.set(key, list);
-  });
+  const whole = sorted(FLAT);
   const flats: Array<{
     mesh: THREE.Mesh;
     sphere: THREE.Sphere;
@@ -787,15 +842,14 @@ export async function buildTrees(
     const looks = new Uint8Array(mine.length * 4);
     const box = new THREE.Box3();
     mine.forEach((i, n) => {
-      const p = plants[i];
-      spots.set([p.x, p.y, p.z, p.size], n * 4);
+      spots.set(where.subarray(i * SPOT, (i + 1) * SPOT), n * 4);
       for (let c = 0; c < 3; c++) {
         looks[n * 4 + c] = Math.round(
-          Math.sqrt(Math.min(1, Math.max(0, colors[i * 3 + c]))) * 255,
+          Math.sqrt(colored[i * LOOK + 5 + c] / FULL) * 255,
         );
       }
-      looks[n * 4 + 3] = kindAndTurn(p.shape, n / mine.length);
-      box.expandByPoint(at.set(p.x, p.y, p.z));
+      looks[n * 4 + 3] = kindAndTurn(shapes[i], n / mine.length);
+      box.expandByPoint(at.fromArray(where, i * SPOT));
     });
     const sphere = box
       .expandByScalar(GREEN.tallest)
@@ -893,33 +947,32 @@ export async function buildTrees(
     for (let j = -reach; j <= reach; j++) {
       for (let i = -reach; i <= reach; i++) {
         for (const k of cells.get(`${ci + i},${cj + j}`) ?? []) {
-          const p = plants[k];
-          const off = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
+          const dx = where[k * SPOT] - eye.x;
+          const dy = where[k * SPOT + 1] - eye.y;
+          const dz = where[k * SPOT + 2] - eye.z;
+          const off = Math.sqrt(dx * dx + dy * dy + dz * dz);
           if (off >= near + spare) {
             continue;
           }
-          const dx = p.x - eye.x;
-          const dz = p.z - eye.z;
           // How far out past the side of the picture.
           const out =
             Math.abs(dx * fz - dz * fx) * cos - (dx * fx + dz * fz) * sin;
-          if (!all && out > spare + GREEN.crown * p.size) {
+          if (!all && out > spare + GREEN.crown * where[k * SPOT + 3]) {
             continue;
           }
-          const mesh = close[p.shape];
-          const n = counts[p.shape];
-          if (n >= mesh.instanceMatrix.count) {
+          const mesh = close[shapes[k]];
+          const n = counts[shapes[k]];
+          if (n >= mesh.instanceMatrix.count || !mesh.instanceColor) {
             continue;
           }
-          mesh.instanceMatrix.array.set(
-            matrices.subarray(k * 16, k * 16 + 16),
-            n * 16,
+          place(
+            plants,
+            k,
+            mesh.instanceMatrix.array,
+            mesh.instanceColor.array,
+            n,
           );
-          mesh.instanceColor?.array.set(
-            colors.subarray(k * 3, k * 3 + 3),
-            n * 3,
-          );
-          counts[p.shape]++;
+          counts[shapes[k]]++;
         }
       }
     }

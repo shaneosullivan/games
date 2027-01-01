@@ -36,7 +36,7 @@ import {Drop, drawDropWalls} from "./dropWalls";
 import {drawRoadWalls, roadWallRuns} from "./roadWalls";
 import {type Shore, offShore, within} from "./shore";
 import {bushes, stems} from "./stems";
-import {BUSH, CONIFER, Plant, buildTrees, crownTop} from "./trees";
+import {BUSH, CONIFER, Plant, buildTrees, crownTop, packPlants} from "./trees";
 import {AREA_KINDS, LINE, MapData, heightAt, inGround} from "./mapData";
 
 // Everything that grows, and the field boundaries: hedges, stone walls,
@@ -49,8 +49,9 @@ export interface Greenery {
   planted: THREE.Group;
   /** And the hedges and beds, in squares that do not. */
   hedged: THREE.Group;
-  /** Where each stands, for src/audit.ts. */
-  spots: ReadonlyArray<{x: number; y: number; z: number}>;
+  /** Where each stands, for src/audit.ts: x y z, one after another. Empty in a
+   *  built copy, which has no use for it. */
+  spots: Float32Array;
   /** The hedges along the roads: metres of them, and where the gates are. */
   hedges: {long: number; gates: ReadonlyArray<{x: number; z: number}>};
   update(camera: THREE.PerspectiveCamera): void;
@@ -858,6 +859,7 @@ export async function buildGreenery(
       plants.push(cutBack(p, streets));
     }
   }
+  bushes.expect(plants.filter(p => p.shape === BUSH).length);
   for (const {x, y, z, size, shape} of plants) {
     if (shape === BUSH) {
       bushes.add(x, z, GREEN.bushThick * size);
@@ -866,14 +868,23 @@ export async function buildGreenery(
       stems.add(x, z, GREEN.trunkThick * size, top, GREEN.perch * size);
     }
   }
-  const trees = await buildTrees(plants, renderer, quality);
+  const count = spots.length;
+  const where = new Float32Array(import.meta.env.DEV ? count * 3 : 0);
+  if (import.meta.env.DEV) {
+    spots.forEach((p, i) => where.set([p.x, p.y, p.z], i * 3));
+  }
+  const planted = packPlants(plants);
+  // An object for each is a great deal to keep, and what is still in use here
+  // would keep them.
+  spots.length = hedging.length = roadside.bushes.length = plants.length = 0;
+  const trees = await buildTrees(planted, renderer, quality);
   group.add(trees.group);
   return {
     group,
-    trees: spots.length,
+    trees: count,
     planted: trees.group,
     hedged,
-    spots,
+    spots: where,
     hedges: {long: roadside.long, gates: roadside.gates},
     update: trees.update,
     fewer: trees.fewer,

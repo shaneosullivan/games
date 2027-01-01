@@ -79,6 +79,11 @@ class Store<T extends Numbers> {
   }
 
   giveBack(data: T = this.data): void {
+    if (data === this.data) {
+      // Or it would be kept for as long as this is, and whatever is told when
+      // the card has a list (see `onCard`) holds on to this for good.
+      this.data = new this.kind(0);
+    }
     const key = this.kind.name + data.length;
     const list = spare.get(key);
     if (list) {

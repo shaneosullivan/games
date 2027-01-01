@@ -206,7 +206,9 @@ export function audit(
     }
   }
 
-  greenery.spots.forEach((t, i) => {
+  for (let i = 0; i * 3 < greenery.spots.length; i++) {
+    const [x, y, z] = greenery.spots.subarray(i * 3, i * 3 + 3);
+    const t = {x, y, z};
     const put = (what: string, by: number): void => {
       found[what].push({id: i, x: Math.round(t.x), z: Math.round(t.z), by});
     };
@@ -225,7 +227,7 @@ export function audit(
         put("treeInTheWay", 5);
       }
     }
-  });
+  }
 
   for (const list of Object.values(found)) {
     list.sort((a, b) => b.by - a.by);
