@@ -841,8 +841,10 @@ Everybody has a name, made up for them until they change it.
   Invite. With a phone company that puts many homes behind one address there may
   be a stranger's name there, who cannot be joined. It keeps to `NAME` and `CODE`
   there, which have to match `TOGETHER`.
-- The old files there are tiny but are never cleared away: a lifecycle rule on
-  the bucket, for that folder and a day, would do it.
+- The old files there are cleared away by R2 itself, a day after they were last
+  written: a lifecycle rule on the bucket called `kinsale-nearby-cleanup`, for that
+  folder only. Nothing else in the bucket goes by age, as links to tours and dogs
+  are for good.
 - To try it on one computer, open `localhost` in one tab and `127.0.0.1` in
   another, which do not share a name. Both have to be in sight, as a hidden tab
   stops drawing and sends nothing. `window.kinsale.party` is all of it.
