@@ -16453,6 +16453,41 @@ export const BAKERY = {
     helps: 0.42,
     many: 3,
   },
+  /** What is poured over them: see `SauceKind` in bakery/sauce.ts. The juice is
+   *  thin and clear and finds its own way; the chocolate stays about where it
+   *  was put, and is thick enough to see from across the kitchen. */
+  sauces: {
+    /** How far off the pancake the first of them lies, metres. */
+    lies: 0.0003,
+    lemon: {
+      colour: 0xf3cf12,
+      hides: [0.4, 0.52],
+      ripples: 0.17,
+      rough: 0.07,
+      shine: 0.9,
+      wide: 0.0076,
+      deep: 2.2,
+      runny: 0.07,
+      runs: 1.6,
+      pours: 1.7,
+      stream: 0.0019,
+      drip: {wide: 0.005, long: [0.008, 0.017], apart: 0.02},
+    },
+    chocolate: {
+      colour: 0x4a1b0a,
+      hides: [1, 1],
+      ripples: 0,
+      rough: 0.17,
+      shine: 0.5,
+      wide: 0.0048,
+      deep: 3.2,
+      runny: 0.02,
+      runs: 1.8,
+      pours: 2.3,
+      stream: 0.003,
+      drip: {wide: 0.0075, long: [0.009, 0.02], apart: 0.011},
+    },
+  } as const,
   /** What the muffins want, as shares of the bowl, and how the rest of it goes:
    *  turns of the spoon to mix it; how long it takes to fill a case, seconds, and
    *  how full is best; and seconds in the oven to be done. */

@@ -943,6 +943,9 @@ to press and read and where to look from, and `ui/bakery.ts` puts that up.
 - A flick is watched for `BAKERY.pancake.winds` before it is a toss, or a hard one
   and a gentle one are the same: a finger has hardly begun to move by then. How far
   it turns is helped along, and how far sideways it goes is not.
+- **Lemon juice and chocolate are poured, not dropped** (`sauce.ts`,
+  `BAKERY.sauces`): how deep it lies is kept on a grid, laid over the top pancake
+  as a skin, and it runs down the side where it gets to the edge.
 - The best stars for each are kept under `kinsale.cooked`.
 
 ## Jenny's Grooming Salon
