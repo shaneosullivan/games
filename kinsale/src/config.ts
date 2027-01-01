@@ -71,12 +71,13 @@ export const ARRIVAL = {
   prepare: 25,
   /** Seconds before it says that this will take a while. */
   slowAfter: 12,
-  /** The card that says what the button for the places does: seconds before it
-   *  comes in, that each line is there, and that one takes to give way to the
+  /** The cards that say what the places and the settings are for: seconds before
+   *  the first comes in, and the second after that, so that they change by turns
+   *  and there is time to look from one to the other; that each line is there, and that one takes to give way to the
    *  next. A quick computer builds the town in 8, which is only long enough
    *  for a few of them, so it starts with a different one each time. See
    *  arrival/tips.ts. */
-  tips: {after: 0.7, each: 1.9, swap: 0.35},
+  tips: {after: 0.7, apart: 0.95, each: 1.9, swap: 0.35},
   fadeIn: 0.6,
   /** The longest the town waits for the cloud, seconds, if a browser stops
    *  drawing it. */

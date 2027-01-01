@@ -25,7 +25,8 @@ import type {Dev} from "./readout";
 // stand beside it while it is open, so that everything pressed is seen on them
 // at once.
 
-const COG = `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+/** A cog wheel. It is on the card in arrival/tips.ts too. */
+export const COG = `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
   <path fill="currentColor" fill-rule="evenodd" d="M10.2 2h3.6l.5 2.6 1.7.7
   2.2-1.5 2.5 2.5-1.5 2.2.7 1.7 2.6.5v3.6l-2.6.5-.7 1.7 1.5 2.2-2.5 2.5-2.2-1.5
   -1.7.7-.5 2.6h-3.6l-.5-2.6-1.7-.7-2.2 1.5-2.5-2.5 1.5-2.2-.7-1.7L1.5 14v-3.6

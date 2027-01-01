@@ -11,7 +11,7 @@ import {drawn} from "../core/breathe";
 import {t} from "../core/words";
 import {Globe} from "./globe";
 import type {FromGlobe, ToGlobe} from "./globe.worker";
-import {placesTip} from "./tips";
+import {tips} from "./tips";
 import GlobeWorker from "./globe.worker?worker&inline";
 
 // What there is to look at while the town is built: the Earth from far off,
@@ -150,7 +150,7 @@ export function arrive(
   wait.textContent = fell
     ? t("Making it a bit simpler for this device…")
     : t("It's a whole town, so this can take a minute…");
-  root.append(earth, placesTip(), words, wait);
+  root.append(earth, tips(), words, wait);
   // Only where there is no flight down to Kinsale to go by.
   const bar = simply ? new ProgressBar({width: 200}) : null;
   let shown = 0;

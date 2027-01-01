@@ -130,8 +130,8 @@ Whatever takes long to build stops every so often for the screen to be drawn:
 `await breathe()` between one house and the next (`core/breathe.ts`, `PACE`).
 **Put one in any new long loop**, or a cheap phone locks up in it.
 
-At the top is a card for the Places button, going through what it does
-(`arrival/tips.ts`). It is all CSS that only changes `opacity` and `transform`,
+At the top are two cards, for the Places button and the settings, going through
+what they do (`arrival/tips.ts`). It is all CSS that only changes `opacity` and `transform`,
 which the browser carries on with while the page is too busy to. Something new in
 `EXPERIENCES` needs a line in it, and will not compile without one.
 
