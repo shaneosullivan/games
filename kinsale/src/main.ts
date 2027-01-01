@@ -1499,6 +1499,7 @@ async function build(
     sound.creak();
     riding.show(null);
     sound.skim(0);
+    sound.froth(0, 0);
     sound.purr(0);
   };
   /** Back out in the street, facing where they have been, as when they came. */
@@ -1939,6 +1940,8 @@ async function build(
     );
     miniMap.update(position, dt);
     sound.skim(Math.max(doing.skim, doing.surge, fleet.heard));
+    // Only while there is some of it to be seen: see play/spray.ts.
+    sound.froth(doing.way === "swim" ? doing.stir : 0, dt);
     if (burst.update(position, doing, dt)) {
       spray.wet = 1;
       sound.puff();
