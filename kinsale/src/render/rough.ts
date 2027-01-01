@@ -29,7 +29,11 @@ export function roughOf(
   return rough;
 }
 
-function thin(whole: THREE.BufferGeometry, cube: number): THREE.BufferGeometry {
+/** As above, and not kept: for whoever makes something else of it. */
+export function thin(
+  whole: THREE.BufferGeometry,
+  cube: number,
+): THREE.BufferGeometry {
   const {index} = whole;
   const at = whole.attributes.position;
   const kept = at instanceof THREE.InterleavedBufferAttribute || at.array;

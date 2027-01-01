@@ -93,7 +93,11 @@ export class Figure {
       if (now !== this.drawn[k]) {
         this.drawn[k] = now;
         middle.copy(p).y += BIKES.shadow.middle;
+        // From far off it is a plainer one that is shown: see kart/farOff.ts.
+        const {visible} = model;
+        model.visible = true;
         this.take(renderer, k + 1, [model], BIKES.shadow.alone, 1);
+        model.visible = visible;
       }
     });
   }

@@ -848,6 +848,7 @@ async function build(
   const grass = buildGrass(
     map,
     quality.grass,
+    quality.bent,
     heights,
     terrain.colour,
     terrain.made,
@@ -2577,23 +2578,28 @@ async function build(
       !herd.under && garage.now.bike ? BIKES.shadow.ridden : undefined,
     );
     person.inFront(!inside);
-    let low: Array<THREE.Mesh> = [];
+    const low: Array<THREE.Mesh> = [];
     sun.draw(renderer, scene, camera, which => {
       const share = SHADOW.detail[which];
-      const {least, trees, ground} = SHADOW.wide;
-      const less = which === 2 && quality !== QUALITY.high;
+      const less =
+        quality === QUALITY.high
+          ? null
+          : [null, SHADOW.middle, SHADOW.wide][which];
       gauge.shadow(which);
-      const tall = less ? sun.dotOf(which) * least : 0;
+      const tall = less ? sun.dotOf(which) * less.least : 0;
       thinOut(camera.position, quality.crumbs * detail * share, tall);
-      terrain.update(camera.position, detail * share * (less ? ground : 1));
-      greenery.fewer(less ? trees : 1);
+      terrain.update(camera.position, detail * share * (less?.ground ?? 1));
+      greenery.fewer(less?.trees ?? 1);
       if (less) {
-        // It is the last of the three, so the others have had theirs.
-        low = tooLow(solidParts, tall);
-        low.push(...tooLow(greenery.hedged.children, Infinity));
+        // They are drawn smallest first, and what is too low for one of them is
+        // for the next as well.
+        low.push(
+          ...tooLow(solidParts, tall),
+          ...tooLow(greenery.hedged.children, less.hedges ? tall : Infinity),
+        );
       }
-      // At anchor, and a dot or two long.
-      harbour.group.visible = afloat && which < 2;
+      // At anchor, and a dot or two long in the widest.
+      harbour.group.visible = afloat && which < (less ? 1 : 2);
     });
     harbour.group.visible = afloat;
     greenery.fewer(1);

@@ -1327,6 +1327,15 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   hedges, nothing low, half the far trees, each bigger to make up for it, and
   coarser ground. It is drawn in one go, so its size is felt as a stutter.
   Whatever is put out for it must be put back before the picture is drawn.
+- The middle one is most often the biggest of the three, and is looked at from
+  nearer, so less can go (`SHADOW.middle`): specks, moored boats and the finer
+  detail of the ground. Trees and hedges are missed if they do.
+- From far off a kart, a rally car or a bicycle is one plain shape (`FAR_OFF`,
+  `kart/farOff.ts`): each go-kart is 36 pieces and 33,000 triangles near to, and
+  they stand four in a row. It is beside the model and not in it, as other
+  people's are copied from what is in that.
+- With `light` and `least` a blade of grass is one triangle and not three
+  (`bent` in `QUALITY`).
 - A shadow picture is redrawn only once the camera has gone far enough to need a
   different one (`SHADOW.slack`). **A game that adds things that move must have
   the nearest one redrawn every frame**, or their shadows will stay behind.

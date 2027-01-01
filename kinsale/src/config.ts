@@ -402,6 +402,8 @@ export const QUALITY = {
     flat: 0,
     edge: 1,
     grass: 90000,
+    /** Whether a blade of it bends, which takes three triangles and not one. */
+    bent: true,
     /** How much of the cat's coat is drawn: horses/cat.ts. */
     fur: 1,
     /** How finely people are cut: person/shapes.ts. */
@@ -435,6 +437,7 @@ export const QUALITY = {
     flat: 0,
     edge: 1,
     grass: 24000,
+    bent: true,
     fur: 0.8,
     people: 1,
     trees: 0.55,
@@ -466,6 +469,7 @@ export const QUALITY = {
     flat: 0.5,
     edge: 2,
     grass: 12000,
+    bent: true,
     fur: 0.55,
     people: 1,
     trees: 0.45,
@@ -497,6 +501,7 @@ export const QUALITY = {
     flat: 0.5,
     edge: 2,
     grass: 8000,
+    bent: false,
     fur: 0.55,
     people: 1,
     trees: 0.4,
@@ -528,6 +533,7 @@ export const QUALITY = {
     flat: 2,
     edge: 2,
     grass: 2000,
+    bent: false,
     fur: 0.3,
     people: 0.5,
     trees: 0.28,
@@ -543,6 +549,18 @@ export const QUALITY = {
   },
 };
 export type Quality = (typeof QUALITY)["high"];
+
+/** Further off than `from`, metres, whatever is driven is one plain shape: a
+ *  kart is thirty-six pieces and thirty thousand triangles, and there are four of
+ *  them in a row. `cube` is how big the pieces of that are, metres, which is less
+ *  than a dot from there. The cars keep what is painted on them until they are
+ *  past where that goes: see UP_CLOSE. It is the real one again once they are
+ *  nearer than `back` of that, or it would come and go on the line. */
+export const FAR_OFF = {
+  kart: {from: 55, cube: 0.05},
+  car: {from: 140, cube: 0.1},
+  back: 0.92,
+};
 
 /** What is painted on the balloons and the rally cars is only there for
  *  somebody as near as this, metres, when it is some thirty dots across; and
@@ -13440,7 +13458,14 @@ export const SHADOW = {
    *  share of the trees, each the bigger for it, and the ground with this share
    *  of the detail it would have. Nothing is drawn at all that is not as tall
    *  as `least` from top to bottom, nor the hedges, which are not either. */
-  wide: {least: 1, trees: 0.5, ground: 0.4},
+  wide: {least: 1, trees: 0.5, ground: 0.4, hedges: false},
+  /** And the one before it, which was then the most to draw of the three. It is
+   *  of what is near enough to be looked at, so it only goes without what was
+   *  found to make no odds, by comparing pictures dot by dot with the sun high
+   *  and low: what is smaller than one of its dots, some of the detail of the
+   *  ground, and the moored boats, which shade little but themselves. Half the
+   *  trees was ten times as many dots as all of that, and hedges were more too. */
+  middle: {least: 1, trees: 1, ground: 0.4, hedges: true},
 };
 
 /** The person you are, in front of the camera: src/person. Metres, seconds and

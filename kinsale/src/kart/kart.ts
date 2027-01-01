@@ -4,7 +4,16 @@ import deltaUrl from "../assets/delta.glb";
 import fulviaUrl from "../assets/fulvia.glb";
 import kartUrl from "../assets/kart.glb";
 import stratosUrl from "../assets/stratos.glb";
-import {BIKES, HEADLIGHTS, KART, KARTS, RALLY, RAMP, UP_CLOSE} from "../config";
+import {
+  BIKES,
+  FAR_OFF,
+  HEADLIGHTS,
+  KART,
+  KARTS,
+  RALLY,
+  RAMP,
+  UP_CLOSE,
+} from "../config";
 import {UpClose, fitWithin} from "../render/upClose";
 import type {Driven, FlyCamera} from "../core/flyCamera";
 import {shadowPicture} from "../horses/herd";
@@ -17,6 +26,7 @@ import {InTheWay, banks, lowWalls} from "../world/lowWalls";
 import {slides} from "../world/slides";
 import {Touch, solids} from "../world/solids";
 import {stems} from "../world/stems";
+import {farOff} from "./farOff";
 import {Marks} from "./marks";
 import {bikeLamp, bikeShape} from "./bikeShape";
 import {lampsOf} from "./lamps";
@@ -253,6 +263,10 @@ export class Kart implements Driven {
   /** Told when it hits something, how hard, metres a second. */
   onBump: (hard: number) => void = () => {};
   readonly model = new THREE.Group();
+  /** What is shown in place of that from far off: see farOff.ts. */
+  private far: THREE.Mesh | null = null;
+  /** Near enough to be seen at all. */
+  private seen = false;
   private readonly marks = new Marks();
   private readonly shadow: THREE.Mesh;
   private parts: KartParts | null = null;
@@ -487,6 +501,15 @@ export class Kart implements Driven {
       this.lamps = lampsOf(HEADLIGHTS.on[car?.id ?? "kart"]);
       all.add(this.lamps);
     }
+    scene.updateMatrixWorld(true);
+    this.far = farOff(
+      all,
+      car ? FAR_OFF.car.cube : FAR_OFF.kart.cube,
+      car && RALLY.mainly[car.id],
+    );
+    this.far.visible = false;
+    // Not in the model, which others are copied from.
+    this.group.add(this.far);
     this.model.add(all);
     this.show();
   }
@@ -624,7 +647,7 @@ export class Kart implements Driven {
 
   /** It is to have its shadow drawn without anybody on it. */
   get casts(): boolean {
-    return this.model.visible && !this.driver;
+    return this.seen && !this.driver;
   }
 
   /** For whoever draws the shadow of the two of them. */
@@ -844,7 +867,8 @@ export class Kart implements Driven {
     const away = Math.hypot(at.x - camera.x, at.z - camera.z);
     const seen = away < this.spec.seenFrom && this.parts !== null;
     this.seenFrom(away);
-    this.model.visible = seen;
+    this.seen = seen;
+    this.showFar(seen && !this.driver, camera);
     // A bicycle has a real one, which is not round: person/figure.ts.
     this.shadow.visible = seen && !this.driver && !body.flying && !this.bike;
     this.marks.update(body, dt);
@@ -853,6 +877,20 @@ export class Kart implements Driven {
     this.steady(dt);
     this.readClocks();
     this.kick(dt);
+  }
+
+  /** Which of the two is shown. From up in the air it may be far off and still
+   *  nearly underneath. */
+  private showFar(may: boolean, camera: THREE.Vector3): void {
+    const {far, model, at} = this;
+    if (far) {
+      const from = this.car ? FAR_OFF.car.from : FAR_OFF.kart.from;
+      far.visible =
+        may && at.distanceTo(camera) > from * (far.visible ? FAR_OFF.back : 1);
+      far.position.copy(model.position);
+      far.quaternion.copy(model.quaternion);
+    }
+    model.visible = this.seen && !far?.visible;
   }
 
   private move(

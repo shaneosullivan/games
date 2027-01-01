@@ -19,6 +19,8 @@ import {GROUND_GLSL} from "./water";
 export function buildGrass(
   map: MapData,
   count: number,
+  /** Each blade in two pieces with a bend between them, or only one. */
+  bent: boolean,
   heights: THREE.Texture,
   colour: THREE.Texture,
   made: THREE.Texture,
@@ -34,7 +36,7 @@ export function buildGrass(
   const random = rng(8080);
   const position: Array<number> = [];
   const normal: Array<number> = [];
-  // One tuft: a handful of blades, each bent over in two pieces.
+  // One tuft: a handful of blades, each bent over in two pieces or leaning in one.
   for (let k = 0; k < 6; k++) {
     const a = random() * Math.PI * 2;
     const r = Math.sqrt(random()) * 0.16;
@@ -52,7 +54,7 @@ export function buildGrass(
       z + uz * side * wide * (1 - t) + ux * bend * t * t,
     ];
     const p = [at(0, -1), at(0, 1), at(0.5, 1), at(0.5, -1), at(1, 0)];
-    for (const i of [0, 1, 2, 0, 2, 3, 3, 2, 4]) {
+    for (const i of bent ? [0, 1, 2, 0, 2, 3, 3, 2, 4] : [0, 1, 4]) {
       position.push(...p[i]);
       normal.push(-uz * 0.35, 1, ux * 0.35);
     }
