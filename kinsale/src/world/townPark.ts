@@ -24,14 +24,14 @@ import {drum} from "./trimmings";
 // The map has the car park, the park's paths and the playground's outline and
 // nothing else, so all of this was grass. From Street View and from the air.
 
-type Spot = readonly [number, number];
-type Lie = (x: number, z: number) => number;
+export type Spot = readonly [number, number];
+export type Lie = (x: number, z: number) => number;
 
 const IRON = new THREE.Color(0x1b1c1e);
 const STEEL = new THREE.Color(0x9aa2a6);
 const WHITE = new THREE.Color(0xf1f0ea);
 
-interface Ruler {
+export interface Ruler {
   /** The spot so far along a line and so far out to its right. */
   at(s: number, o: number): Spot;
   /** Which way the line is going there. */
@@ -40,7 +40,7 @@ interface Ruler {
 
 /** Things beside a road are found by how far along it they are and how far
  *  out, as anybody pacing it out would: turning the road turns them with it. */
-function ruler(line: ReadonlyArray<Spot>): Ruler {
+export function ruler(line: ReadonlyArray<Spot>): Ruler {
   const legs = line.slice(1).map((q, k) => {
     const p = line[k];
     const long = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -148,7 +148,7 @@ function slab(
 
 /** A tall lamp on the kerb with its lantern hung out over the road, or with
  *  no reach, a short one with the lantern on top. */
-function lamp(
+export function lamp(
   b: MeshBuilder,
   p: THREE.Vector3,
   tall: number,

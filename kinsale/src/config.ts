@@ -1787,6 +1787,15 @@ export const STREETS = {
       wide: 2,
       brick: false,
     },
+    // From Actons to Denis Quay, on the side of the hotel; across from it the
+    // quay is all setts, out to the water.
+    {
+      road: "Pier Road",
+      box: [150, 209, 236, 369],
+      away: [260, 250],
+      wide: 2.3,
+      brick: true,
+    },
     // Farm Lane: past the mill, the field, the shop and Cluain Mara, and all
     // on the one side. The first is the lane down to the business park.
     {
@@ -5141,6 +5150,177 @@ export const TOWN_PARK = {
   },
 } as const;
 
+/** Pier Road from the lane by the playground to Denis Quay: the walls, hedges
+ *  and gates down the side of Actons, all but the one wall that is in
+ *  ROAD_WALLS, and the quay across from them. See world/pierRoad.ts. Everything
+ *  is placed by how far along the road it is, in metres from the first spot in
+ *  `line`, and how far out from the middle of it: more than nothing is the side
+ *  of the hotel. Measured off Street View, October 2025, where the same gates are
+ *  in view from one spot and the next. */
+export const PIER_ROAD = {
+  line: [
+    [153, 212.3],
+    [154.6, 215.3],
+    [163.7, 231.7],
+    [186.4, 273.7],
+    [194.5, 288.7],
+    [201, 300.8],
+    [205.8, 309.7],
+    [217.9, 331.8],
+    [234.1, 367.2],
+  ] as ReadonlyArray<readonly [number, number]>,
+  edge: 3.6,
+  /** The middle of the walls. */
+  wall: 6.45,
+  /** Actons' wall: from where to where, how tall, and how far it goes back in
+   *  along the drive; and the stones on edge along the top of it: how far from
+   *  one to the next, and the least and the most one stands up. */
+  actons: {from: 6.7, to: 67.5, tall: 0.95, back: 9.5},
+  cocks: {every: 0.24, tall: [0.12, 0.26], deep: 0.34, long: 0.13},
+  stone: 0x8b867a,
+  /** The garden walls: from where to where, of what, how tall, how tall the
+   *  railings on them are, and how high the hedge behind them is. */
+  walls: [
+    // The white house: a low wall, and a hedge over your head.
+    [73.9, 79, "stone", 1, 0, 2.9],
+    [84.8, 89.2, "stone", 1, 0, 2.9],
+    // The dark one: a wall too high to see over, and then a blue one.
+    [90.5, 95.4, "stone", 2.2, 0, 0],
+    [102.6, 105.7, "blue", 0.55, 0.5, 2.5],
+    [111.2, 132.6, "blue", 0.55, 0.5, 2.5],
+    // The garden on the corner: brick, and clipped.
+    [155.8, 159.3, "brick", 0.4, 0, 2.1],
+    [160, 166.2, "brick", 0.55, 0, 1.7],
+  ] as ReadonlyArray<
+    readonly [
+      number,
+      number,
+      "stone" | "blue" | "brick",
+      number,
+      number,
+      number,
+    ]
+  >,
+  /** How thick they are and the hedge is, and how far behind the wall the
+   *  middle of the hedge is. */
+  thick: 0.4,
+  hedge: {thick: 0.95, back: 0.7},
+  /** The colour of each, and of its cap. */
+  faces: {
+    stone: [0x8b867a, 0x9a968b],
+    blue: [0x59687a, 0x4f5c6b],
+    brick: [0x9a5a45, 0x8f5340],
+  },
+  /** From where to where, how tall, and of what. */
+  piers: [
+    [73.3, 73.9, 1.5, "stone"],
+    [79, 79.8, 1.75, "stone"],
+    [84, 84.8, 1.75, "stone"],
+    [89.2, 90.5, 2.3, "stone"],
+    [95.4, 97, 2.35, "stone"],
+    [99.5, 100.4, 2.35, "stone"],
+    [100.4, 101.2, 2.45, "blue"],
+    [102, 102.6, 2.35, "blue"],
+    [105.7, 106.6, 2.45, "blue"],
+    [110.4, 111.2, 2.45, "blue"],
+    [155, 155.8, 1.75, "brick"],
+    [159.3, 160, 1.45, "brick"],
+    [166.2, 166.9, 1.6, "brick"],
+  ] as ReadonlyArray<
+    readonly [number, number, number, "stone" | "blue" | "brick"]
+  >,
+  pierDeep: 0.7,
+  /** From where to where, how tall, what colour, and whether its two leaves
+   *  stand open, folded back into the drive. */
+  gates: [
+    {from: 79.8, to: 84, tall: 1.9, color: 0x4a2c26, open: false},
+    {from: 97, to: 99.5, tall: 2.1, color: 0x57302a, open: false},
+    {from: 101.2, to: 102, tall: 2.1, color: 0xa29a8a, open: false},
+    {from: 106.6, to: 110.4, tall: 1.9, color: 0xa29a8a, open: true},
+  ] as ReadonlyArray<{
+    from: number;
+    to: number;
+    tall: number;
+    color: number;
+    open: boolean;
+  }>,
+  board: 0.14,
+  lamps: [21.3, 58.6, 88.9, 126, 158],
+  lampOut: 5.5,
+  lampTall: 7,
+  /** What divides the car park and the gardens, in metres east and south; and
+   *  the brick and hedge round the corner into Denis Quay. */
+  between: [
+    {
+      line: [
+        [183, 280.5],
+        [180.5, 285.8],
+        [174, 292],
+        [150, 304.7],
+      ],
+      tall: 2.3,
+    },
+    {
+      line: [
+        [191, 299.6],
+        [181.4, 302.6],
+        [169.5, 308.6],
+      ],
+      tall: 1.9,
+    },
+  ] as ReadonlyArray<{
+    line: ReadonlyArray<readonly [number, number]>;
+    tall: number;
+  }>,
+  corner: {long: 20, brick: 0.55, hedge: 1.7},
+  /** The bed behind Actons' wall in front of the pool: from, to and how far
+   *  out, russet bushes this far apart; and the cabbage palm in it. */
+  bed: {from: 13, to: 27, out: 7.9, every: 1.15, palm: [19.6, 9]},
+  russet: [0x7b5236, 0x8a5f3a, 0x6c6a35],
+  /** The setts of the quay: from where to where, how near the edge of it they
+   *  stop, and how far over the road they are. */
+  quay: {
+    from: 25,
+    to: 101,
+    step: 1.5,
+    wall: 0.55,
+    furthest: 20,
+    kerb: 0.12,
+    proud: 0.045,
+    setts: 0x6f6c68,
+    kerbStone: 0x9a968c,
+  },
+  /** Tarmac over the corner between the road and the slip, level with the one
+   *  and the other: from where to where, and how far out. The map has a kerb
+   *  all round it, as if it were a lawn. */
+  slip: {from: 0, to: 20, out: [3.4, 8.8], step: 2, proud: 0.03},
+  /** Bollards at the kerb in front of the mast. */
+  bollards: {from: 26, to: 41, every: 3.5, out: 4.1, tall: 1},
+  /** The ship's mast: where; how tall; the height and the length of each of
+   *  its yards, which lie across the corner; and the height of its top. */
+  mast: {
+    at: [37, -10.8],
+    tall: 21.5,
+    yards: [
+      [7, 10],
+      [16.4, 8.4],
+    ],
+    top: 8.6,
+    pole: 0x4a4744,
+    plinth: 0x8d877a,
+  },
+  /** The little boat of steel and wood, sailing on a block of stone. */
+  boat: {
+    at: [28.4, -11],
+    block: [3.4, 2, 1],
+    long: 3,
+    wide: 1.1,
+    sail: 2.4,
+    hull: 0x4b2a22,
+    steel: 0x8b9092,
+  },
+} as const;
+
 /** The Bowling Green, the level garden in front of the Municipal Hall:
  *  world/bowlingGreen.ts. Its outline and its path are the map's; what is on
  *  it was placed from the air. */
@@ -6847,6 +7027,18 @@ export const ROAD_WALLS = {
       cover: 2,
       leaf: 0.6,
       ivy: 0.8,
+    },
+    // ---- Pier Road, from Actons to Denis Quay ----
+    // The stone house, behind its high wall with a door in it. Actons' wall and
+    // those of the gardens are in world/pierRoad.ts with their gates: they are in
+    // bits too near to the drives to be found from here.
+    {
+      from: [216.4, 329.1],
+      to: [225.7, 348.8],
+      side: "right",
+      tall: 2.3,
+      face: "rubble",
+      door: {at: [214.1, 338.4], wide: 0.95, tall: 2.05, color: 0x5a2b27},
     },
   ] as ReadonlyArray<RoadWall>,
 };

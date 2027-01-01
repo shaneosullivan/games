@@ -94,15 +94,15 @@
     "id": 516837256,
     "seen": true,
     "storeys": 2,
-    "wall": "#f1f1ee",
-    "finish": "render",
+    "wall": "#555b63",
+    "finish": "slate",
     "upper": "casement",
-    "roof": "flat",
-    "roofColour": "#8d9092",
+    "roof": "hip",
+    "roofColour": "#4a4d53",
     "ground": "house",
-    "notes": "Street View, Oct 2025: white flat-roofed modern house, balcony.",
+    "notes": "Street View, Oct 2025: the dark house past the white one: slate-hung above, a low hipped roof, a chimney.",
     "view": 75,
-    "balconies": true
+    "trim": "#eceae4"
   },
   {
     "id": 878610703,

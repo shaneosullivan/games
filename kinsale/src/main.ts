@@ -269,6 +269,7 @@ import {plaques} from "./world/plaques";
 import {seats} from "./world/seats";
 import {buildTerrain} from "./world/terrain";
 import {fetchTown, readTown} from "./world/town";
+import {buildPierRoad} from "./world/pierRoad";
 import {buildTownPark} from "./world/townPark";
 import {buildWater, heightTexture} from "./world/water";
 
@@ -740,6 +741,7 @@ async function build(
     () => buildMunicipalHall(streets),
     () => buildBowlingGreen(streets),
     () => buildTownPark(streets, shore),
+    () => buildPierRoad(streets, shore),
     () => buildConvent(streets),
     () => buildLongQuayHouse(streets),
     () => buildRobinRise(streets),

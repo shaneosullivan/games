@@ -271,6 +271,7 @@ src/
   ui/dressing.ts     the settings button, and the panel for choosing their looks
                      and, on its other tab, how the world is
   ui/dialog.ts       the card in the middle of the screen that the next two are on
+  ui/ownKeys.ts      letters to tap, when an iPad's own keyboard does not come
   ui/plaque.ts       what a plaque says once it is tapped
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
   ui/debug.ts        a card of how well it is running, to copy and send
@@ -455,6 +456,9 @@ src/
   world/townPark.ts  Pier Road by the Town Car Park: the coach bay, the wide
                      footpath and its three stone sails; and the Town Park,
                      with its wall, flagpoles, fountain and playground
+  world/pierRoad.ts  the rest of it, past Actons to Denis Quay: its walls,
+                     hedges, gates and lamps, and the quay across from them
+                     with its mast
   world/frame.ts     walls, roofs and windows for buildings built by hand
   world/frontGardens.ts gardens of Cork Street and Barrack Street, and the lane
   world/planting.ts  garden walls, railings and clipped bushes for all of those
