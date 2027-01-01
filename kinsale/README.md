@@ -1143,7 +1143,10 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
   there for two weeks before it is tried with more, twice as long each time that
   is too much (`src/core/careful.ts`). Add
   `?quality=high`, `tablet`, `fine`, `light` or `least` to the address to try one. The simulator does not
-  enforce the limit: measure there, but try it on a real one. What would do
+  enforce the limit: measure there, but try it on a real one. An iPad A16 had its
+  graphics card taken back with `light`, and with `least` when that was 540 MB by
+  the debug card. So `least` leaves out whatever is under 20 cm (`specks`), and
+  is a hundred less. What would do
   away with it is keeping only the part of town near the camera.
 
 ## Checking the whole map
