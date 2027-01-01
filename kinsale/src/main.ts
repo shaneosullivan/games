@@ -56,7 +56,7 @@ import {levelToTry, tooMuch, tooSlow, trying} from "./core/careful";
 import {LEVELS, askedFor, firstLevel, lookAtDevice} from "./core/device";
 import {FlyCamera} from "./core/flyCamera";
 import {ForceField} from "./world/forceField";
-import {Sound} from "./core/sound";
+import {Sound, type From} from "./core/sound";
 import {air, paintCover, quake} from "./render/air";
 import {Peephole} from "./render/peephole";
 import {buildFor, forgetSpares, sendNumbers, thinOut} from "./render/builder";
@@ -836,6 +836,19 @@ async function build(
     }
     return underfoot(x, z, floor) === "grass" ? "grass" : "stones";
   };
+  /** And what it sounds like to go up from there with a bang. */
+  const liftsFrom = (x: number, z: number, floor: number): From => {
+    const made = decks.madeOf(x, z, floor);
+    if (made) {
+      return made === "rock" ? "rock" : made === "grass" ? "grass" : "stones";
+    }
+    // Well off the ground with a building just under them.
+    const roof = solids.topNear(x, z, 0.01);
+    return floor > heightAt(map.ground, x, z) + 1.5 &&
+      Math.abs(floor - roof) < 0.6
+      ? "roof"
+      : loose(x, z, floor);
+  };
   const skid = new Skid(drops, loose);
   const spray = new Spray(drops, out => person.wetPart(out));
   const beacon = new Beacon();
@@ -1590,13 +1603,23 @@ async function build(
   flyer.onBang = (bang, leaving) => {
     rush.burst(bang, leaving);
     herd.scare(bang);
+    if (leaving) {
+      const {x, y, z} = bang.at;
+      const wet = bang.on === "water";
+      sound.lift(wet ? "water" : liftsFrom(x, z, y), bang.power);
+    }
     if (bang.on === "water") {
-      spray.cannonball(bang.at, bang.power);
-      sound.splash(bang.power);
+      if (leaving) {
+        spray.blast(bang.at, bang.power);
+      } else {
+        spray.cannonball(bang.at, bang.power);
+        sound.splash(bang.power);
+      }
       gulls.scare(bang.at, GULLS.splash);
       waders.scare(bang.at, GULLS.splash);
     }
   };
+  flyer.onRush = () => sound.lift("air", 0);
   const race = new Race();
   const board = buildRace(app, race.news, () => {
     const {x, z, yaw} = Race.line;
@@ -1643,13 +1666,22 @@ async function build(
   /** What they chose to look like, while a link has them otherwise: until they
    *  next see to it. */
   let themselves: Look | null = null;
+  /** What they are to look like, and then that on them: while they are with
+   *  others, with a body, whatever they chose. */
+  let worn = person.wears;
+  let mustBeSeen = false;
+  const putOn = (look: Look): void => {
+    worn = look;
+    person.wear(mustBeSeen ? seenOrNot(look, false) : look);
+    flyer.bare = person.bare;
+  };
   flyer.gravity = keptGravity();
   flyer.bare = person.bare;
   const readout = new Readout(hud);
   readout.show(keptDev());
   buildThanks(app, hud);
   flyer.onRead = buildPlaque(app);
-  buildDressing(
+  const settings = buildDressing(
     app,
     keptLook(),
     flyer.gravity,
@@ -1665,6 +1697,7 @@ async function build(
       time: when => {
         moment = when;
         keepMoment(when);
+        party.worldChanged();
         sweep = null;
         shown = sunAt(when);
         sun.shineFrom(daylight(shown));
@@ -1679,6 +1712,7 @@ async function build(
       weigh: on => {
         flyer.gravity = on;
         keepGravity(on);
+        party.worldChanged();
       },
       open: on => {
         race.stop();
@@ -1688,8 +1722,7 @@ async function build(
           herd.hold();
           garage.now.hold();
           if (themselves) {
-            person.wear(themselves);
-            flyer.bare = person.bare;
+            putOn(themselves);
             themselves = null;
           }
         }
@@ -1700,14 +1733,16 @@ async function build(
         }
       },
       wear: look => {
-        person.wear(look);
-        flyer.bare = person.bare;
+        putOn(look);
         keepLook(look);
       },
     },
   );
   // Whoever else is here: see src/together.
-  const party = new Party(() => themselves ?? person.wears);
+  const party = new Party(
+    () => themselves ?? worn,
+    () => ({gravity: flyer.gravity, moment}),
+  );
   const friends = new Friends(party, {floor: under, garage, balloons}, app);
   scene.add(friends.group);
   const goToFriend = (seat: number): void => {
@@ -1740,6 +1775,27 @@ async function build(
     }
   };
   const talk = buildTogether(app, hud, party, friends, goToFriend);
+  party.onWorld = (world, who) => {
+    const {gravity, moment: when} = world;
+    const said = (words: string): void => {
+      if (who) {
+        talk.say(t(words, who));
+      }
+    };
+    if (JSON.stringify(sunAt(when)) !== JSON.stringify(sunAt(moment))) {
+      said("{} changed the time.");
+    }
+    moment = when;
+    keepMoment(when);
+    // Across the sky, and not in one jump that nobody here asked for.
+    turnTo(when);
+    if (gravity !== flyer.gravity) {
+      flyer.gravity = gravity;
+      keepGravity(gravity);
+      said(gravity ? "{} turned gravity on." : "{} turned gravity off.");
+    }
+    settings.world(gravity, when);
+  };
   /** They have only just joined, and are to be taken to whoever it was. */
   let joins = false;
   const joinIn = async (code: string): Promise<void> => {
@@ -1760,6 +1816,11 @@ async function build(
     stateOf(flyer, herd, garage, balloons, person.wornOver, indoors);
   const meetFriends = (dt: number): void => {
     party.tick(dt, doingNow(false));
+    if (mustBeSeen !== party.together) {
+      mustBeSeen = party.together;
+      settings.seen(mustBeSeen);
+      putOn(worn);
+    }
     friends.update(camera, !flyer.dressing, dt);
     talk.update();
     const {present} = friends;
@@ -2153,11 +2214,10 @@ async function build(
   }
   const goBack = (to: Whereabouts): void => {
     if (to.unseen !== null) {
-      const own = themselves ?? person.wears;
+      const own = themselves ?? worn;
       const look = seenOrNot(own, to.unseen);
       themselves = look === own ? null : own;
-      person.wear(look);
-      flyer.bare = person.bare;
+      putOn(look);
     }
     flyer.goBack(to);
   };
@@ -2275,6 +2335,7 @@ async function build(
         garage,
         party,
         friends,
+        settings,
         pub,
         salon,
         karting,

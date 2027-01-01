@@ -482,4 +482,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Heron: "왜가리",
   Sailor: "뱃사람",
   Indoors: "실내에 있어요",
+  "{} changed the time.": "{} 님이 시간을 바꿨어요.",
+  "{} turned gravity on.": "{} 님이 중력을 켰어요.",
+  "{} turned gravity off.": "{} 님이 중력을 껐어요.",
 };

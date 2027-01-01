@@ -78,6 +78,9 @@ export interface Doing {
   /** How nearly flat out the horse under them is going through the water. */
   surge: number;
   tuck: number;
+  /** How much they are stirring up the water they swim in, the longer that
+   *  down is held, from 0 to 1. */
+  stir: number;
   /** How much of a dive head first they are in, out of the water and back into
    *  it, from 0 to 1; how far over that has them, radians; and how bent they
    *  are. */

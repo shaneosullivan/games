@@ -16,6 +16,7 @@ import {
   SKINS,
   anyLook,
   bodiless,
+  seenOrNot,
 } from "../person/look";
 import type {Dev} from "./readout";
 
@@ -144,7 +145,7 @@ function askWhen(
   button: (name: string, className: string) => HTMLButtonElement,
   first: Moment,
   tell: (when: Moment) => void,
-): void {
+): (when: Moment) => void {
   let when = {...first};
   const two = (n: number): string => String(n).padStart(2, "0");
   const clock = (minutes: number): string =>
@@ -238,6 +239,19 @@ function askWhen(
   }
   now.addEventListener("click", () => change(rightNow()));
   show();
+  return to => {
+    when = {...to};
+    sun = sunTimes(when);
+    show();
+  };
+}
+
+/** For when it is not in here that something is changed: see src/together. */
+export interface Settings {
+  /** Somebody else has changed the world. */
+  world(heavy: boolean, when: Moment): void;
+  /** Whether everybody has to have a body, as there are others to see them. */
+  seen(must: boolean): void;
 }
 
 export function buildDressing(
@@ -259,12 +273,15 @@ export function buildDressing(
     /** What is wanted of the settings for whoever is making the game. */
     dev(dev: Dev): void;
   },
-): void {
+): Settings {
   const sheet = document.createElement("style");
   sheet.textContent = CSS;
   document.head.append(sheet);
 
   let look = {...first};
+  let must = false;
+  /** How they are, which while they must be seen is not all that they chose. */
+  const worn = (): Look => (must ? seenOrNot(look, false) : look);
   const root = document.createElement("div");
   root.className = "k-dress";
 
@@ -380,7 +397,7 @@ export function buildDressing(
     first: boolean,
     ways: ReadonlyArray<readonly [string, boolean]>,
     pick: (is: boolean) => void,
-  ): void => {
+  ): ((is: boolean) => void) => {
     let now = first;
     const row = ask(name);
     for (const [way, is] of ways) {
@@ -393,13 +410,17 @@ export function buildDressing(
       marks.push(() => b.setAttribute("aria-pressed", String(now === is)));
       row.append(b);
     }
+    return is => {
+      now = is;
+      mark();
+    };
   };
   for (const [name, key, options] of CHOICES) {
     const row = ask(name);
     if (key !== "body") {
       // Nobody has no hair to choose.
       const section = row.parentElement!;
-      marks.push(() => (section.hidden = bodiless(look)));
+      marks.push(() => (section.hidden = bodiless(worn())));
     }
     options.forEach((option, n) => {
       const paint = typeof option === "number";
@@ -412,7 +433,12 @@ export function buildDressing(
         look = {...look, [key]: n};
         change();
       });
-      marks.push(() => b.setAttribute("aria-pressed", String(look[key] === n)));
+      marks.push(() =>
+        b.setAttribute("aria-pressed", String(worn()[key] === n)),
+      );
+      if (key === "body" && option === "None") {
+        marks.push(() => (b.hidden = must));
+      }
       if (option === "Female") {
         // Who everybody is to begin with comes first. In the list itself it is
         // second for good, as what was chosen is kept by its place there.
@@ -423,8 +449,8 @@ export function buildDressing(
     });
   }
   choices = world;
-  askWhen(ask, button, firstMoment, on.time);
-  either(
+  const setWhen = askWhen(ask, button, firstMoment, on.time);
+  const setHeavy = either(
     "Gravity",
     heavy,
     [
@@ -469,4 +495,14 @@ export function buildDressing(
   mark();
   root.append(cog, panel);
   host.append(root);
+  return {
+    world: (is, when) => {
+      setHeavy(is);
+      setWhen(when);
+    },
+    seen: is => {
+      must = is;
+      mark();
+    },
+  };
 }

@@ -9,17 +9,22 @@ const KEY = "kinsale.clock";
 const whole = (n: unknown, low: number, high: number): n is number =>
   Number.isInteger(n) && (n as number) >= low && (n as number) <= high;
 
+/** A time that the game can be at. */
+export const isMoment = (was: unknown): was is Moment => {
+  const {year, month, day, minutes} = (was ?? {}) as Partial<Moment>;
+  return (
+    whole(year, CLOCK.years[0], CLOCK.years[1]) &&
+    whole(month, 1, 12) &&
+    whole(day, 1, 31) &&
+    whole(minutes, 0, 1439)
+  );
+};
+
 export function keptMoment(): Moment {
   const first = {year: new Date().getFullYear(), ...CLOCK.first};
   try {
-    const was = JSON.parse(localStorage.getItem(KEY) ?? "null") as Moment;
-    if (
-      was &&
-      whole(was.year, CLOCK.years[0], CLOCK.years[1]) &&
-      whole(was.month, 1, 12) &&
-      whole(was.day, 1, 31) &&
-      whole(was.minutes, 0, 1439)
-    ) {
+    const was: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (isMoment(was)) {
       return was;
     }
   } catch {

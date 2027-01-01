@@ -142,6 +142,8 @@ const button = (
 export interface Talk {
   /** With the dialog up, for somebody whose invitation came to nothing. */
   open(): void;
+  /** Says something for a moment, along the bottom. */
+  say(words: string): void;
   /** Called every frame: some of them may have gone indoors, or come out. */
   update(): void;
   /** And out of the way, for somebody who is being taken to the others. */
@@ -172,8 +174,8 @@ export function buildTogether(
   news.setAttribute("role", "status");
   host.append(news);
   let old = 0;
-  party.onNews = (what, who) => {
-    news.textContent = NEWS[what](who);
+  const say = (words: string): void => {
+    news.textContent = words;
     news.classList.add("on");
     window.clearTimeout(old);
     old = window.setTimeout(
@@ -181,6 +183,7 @@ export function buildTogether(
       TOGETHER.news * 1000,
     );
   };
+  party.onNews = (what, who) => say(NEWS[what](who));
 
   const dialog = buildDialog(host, "k-party", () => {
     keepName();
@@ -380,6 +383,7 @@ export function buildTogether(
   draw();
   return {
     open,
+    say,
     update,
     shut: () => {
       lookout.look(false);

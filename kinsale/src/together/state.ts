@@ -279,6 +279,7 @@ export const newDoing = (): Doing => ({
   skid: false,
   skim: 0,
   surge: 0,
+  stir: 0,
   tuck: 0,
   header: {much: 0, over: 0, bent: 0},
   brake: 0,

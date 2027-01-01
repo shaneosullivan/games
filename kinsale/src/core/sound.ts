@@ -1,3 +1,4 @@
+import {BLAST} from "../config";
 import {CarSound} from "./carSound";
 import type {CarNoise} from "../ui/carSounds";
 import type {Running, Voice} from "./carSound";
@@ -27,6 +28,65 @@ const KNOCK = [
   [1080, 0.26, 0.008],
   [1690, 0.09, 0.005],
 ] as const;
+
+/** What somebody can go up from with a bang: nothing, in mid-air. */
+export type From =
+  "stones" | "grass" | "sand" | "rock" | "roof" | "water" | "air";
+
+/** The bang of it on each. `boom` is the thump: from how high to how low, how
+ *  loud, and how long. `burst` is what breaks with it, and `fall` what comes
+ *  down again after: how high a noise, how narrow, how loud, and how long.
+ *  `bits` are what can be told apart as they land: how many, how high the
+ *  lowest and the highest, how loud, and how long each rings. */
+const LIFTS: Record<
+  Exclude<From, "air">,
+  {
+    boom: readonly [number, number, number, number];
+    burst: readonly [number, number, number, number];
+    fall: readonly [number, number, number, number];
+    bits?: readonly [number, number, number, number, number];
+  }
+> = {
+  // A crack, and chips of the road skittering about.
+  stones: {
+    boom: [130, 34, 0.9, 0.85],
+    burst: [1700, 0.5, 1, 0.26],
+    fall: [2400, 0.8, 0.26, 1.05],
+    bits: [9, 1500, 3200, 0.12, 0.09],
+  },
+  // Soft and dull, with the blades of it torn and fluttering.
+  grass: {
+    boom: [85, 32, 1, 0.77],
+    burst: [420, 0.6, 0.7, 0.32],
+    fall: [3800, 0.5, 0.34, 1.35],
+  },
+  // No crack to it at all, and then a long hiss as it rains down.
+  sand: {
+    boom: [70, 30, 1, 0.65],
+    burst: [750, 0.4, 0.7, 0.56],
+    fall: [5200, 0.5, 0.68, 1.95],
+  },
+  // The deepest, and lumps of it that knock as they tumble.
+  rock: {
+    boom: [105, 27, 1.1, 1.27],
+    burst: [1000, 0.5, 1, 0.35],
+    fall: [700, 0.7, 0.47, 1.35],
+    bits: [7, 320, 900, 0.34, 0.15],
+  },
+  // Hollow, as there is a room under it; and the slates clatter.
+  roof: {
+    boom: [190, 75, 0.7, 0.59],
+    burst: [1300, 0.9, 0.7, 0.19],
+    fall: [1900, 1, 0.26, 0.9],
+    bits: [14, 800, 1900, 0.24, 0.18],
+  },
+  // A great slap, and all of it coming down again.
+  water: {
+    boom: [110, 30, 1, 0.94],
+    burst: [650, 0.4, 1.3, 0.96],
+    fall: [3200, 0.5, 0.91, 2.25],
+  },
+};
 
 /** One of those, worked out. Every other one is a clop, and lower. */
 function knock(c: AudioContext, which: number): AudioBuffer {
@@ -295,6 +355,90 @@ export class Sound {
     // And all of it coming down again.
     const rain = this.hiss(3200, 0.5, false);
     this.fade(rain.gain.gain, 0.3 * power, 0.5, 1.5, 0.15);
+  }
+
+  /** Going straight up with a bang, as it sounds off whatever that is from. */
+  lift(from: From, power: number): void {
+    if (!this.ready) {
+      return;
+    }
+    // The air that goes up with them, which is all there is in the middle of it.
+    this.sweep([350, 1900], 0.7, from === "air" ? 2.4 : 1.3, 0.22, {
+      fall: 1.9,
+    });
+    if (from === "air") {
+      return;
+    }
+    const loud = Math.min(1.2, 0.5 + power * 0.25);
+    const {boom, burst, fall, bits} = LIFTS[from];
+    const [high, low, thump, long] = boom;
+    this.note(
+      "sine",
+      [
+        [0, high],
+        [long * 0.8, low],
+      ],
+      thump * loud,
+      long,
+    );
+    this.sweep([burst[0], burst[0] * 0.4], burst[1], burst[2] * loud, 0.006, {
+      fall: burst[3],
+    });
+    this.sweep([fall[0], fall[0] * 0.75], fall[1], fall[2] * loud, 0.3, {
+      fall: fall[3],
+      late: 0.15,
+    });
+    if (bits) {
+      const [many, least, most, level, rings] = bits;
+      for (let k = 0; k < many; k++) {
+        const pitch = least + (most - least) * Math.random();
+        // Thick and fast, and then the last few of them.
+        const late = 0.12 + 1.1 * (k / many) ** 1.5 + 0.06 * Math.random();
+        this.note(
+          "triangle",
+          [
+            [0, pitch],
+            [rings, pitch * 0.8],
+          ],
+          level * loud * (1 - (0.6 * k) / many),
+          rings,
+          late,
+        );
+      }
+    }
+    if (from === "water") {
+      // The hollow that was pressed into it shuts again, with a gulp.
+      const shuts = BLAST.hollow.open * 0.85;
+      this.note(
+        "sine",
+        [
+          [0, 62],
+          [0.16, 150],
+          [0.34, 88],
+        ],
+        0.55 * loud,
+        0.4,
+        shuts,
+      );
+      this.sweep([420, 900], 0.6, 0.4 * loud, 0.12, {fall: 0.7, late: shuts});
+    }
+  }
+
+  /** A rush of noise that slides from one height to another. */
+  private sweep(
+    [from, to]: readonly [number, number],
+    narrow: number,
+    level: number,
+    rise: number,
+    {fall, late = 0}: {fall: number; late?: number},
+  ): void {
+    const {gain, filter} = this.hiss(from, narrow, false);
+    const t = this.context!.currentTime + late;
+    filter.frequency.setValueAtTime(from, t);
+    filter.frequency.exponentialRampToValueAtTime(to, t + rise + fall);
+    // Not a sound until it is time for it.
+    gain.gain.value = 0;
+    this.fade(gain.gain, level, rise, fall, late);
   }
 
   /** How loud the water is that they are skimming, from 0 to 1. */

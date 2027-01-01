@@ -1,6 +1,8 @@
 import {type RoomRules, Room, codeFromText} from "../../../shared/room";
 import {TOGETHER} from "../config";
-import {type Look, tidyLook} from "../person/look";
+import {isMoment} from "../core/clock";
+import {type Look, seenOrNot, tidyLook} from "../person/look";
+import type {Moment} from "../render/solar";
 import {myName, tidyName} from "./names";
 import {type State, pack, unpack} from "./state";
 
@@ -11,6 +13,10 @@ import {type State, pack, unpack} from "./state";
  * it passes on what they say, so there are three connections for four people and
  * not six. How they find each other, and why it takes the internet for a moment,
  * is in shared/room.ts.
+ *
+ * How the world is, which is whether there is gravity and what time it is, is the
+ * same for all of them, and any of them can change it. They hear of it from the
+ * host in the order that the host did, so they all end with the same one.
  *
  * Nothing in the town itself is shared. Each has a town of their own, with its
  * own horses and karts, and is shown where the others are in theirs. So nobody
@@ -29,9 +35,20 @@ export interface Someone {
   look: Look;
 }
 
+/** What is the same for everybody. */
+export interface World {
+  gravity: boolean;
+  moment: Moment;
+}
+
+/** And how many times it has been changed, to know the later of two by. */
+type Told = World & {rev: number};
+
 type Said =
-  | {kind: "hello"; id: string; name: string; look: Look}
-  | {kind: "welcome"; seat: number}
+  | {kind: "hello"; id: string; name: string; look: Look; world: Told | null}
+  | {kind: "welcome"; seat: number; world: Told | null}
+  /** `by` is the seat of whoever changed it. */
+  | {kind: "world"; by: number; world: Told}
   | {kind: "roster"; people: Array<Someone>}
   | {kind: "me"; name: string; look: Look}
   /** Going for good, and not only lost. */
@@ -41,6 +58,22 @@ type Said =
 const isSeat = (n: unknown): n is number =>
   Number.isInteger(n) && (n as number) >= 0 && (n as number) < TOGETHER.most;
 
+function tidyWorld(value: unknown): Told | null {
+  const {gravity, moment, rev} = (value ?? {}) as Partial<Told>;
+  if (typeof gravity !== "boolean" || !isMoment(moment)) {
+    return null;
+  }
+  const {year, month, day, minutes} = moment;
+  return {
+    gravity,
+    moment: {year, month, day, minutes},
+    rev: Number.isSafeInteger(rev) ? Math.max(0, rev!) : 0,
+  };
+}
+
+/** Nobody is unseen while they are with others: it would be no fun for them. */
+const lookOf = (value: unknown): Look => seenOrNot(tidyLook(value), false);
+
 /** What came from another screen, held to what it can be. */
 function tidy(value: unknown): Said | null {
   const msg = (value ?? {}) as Record<string, unknown>;
@@ -48,12 +81,26 @@ function tidy(value: unknown): Said | null {
   switch (msg.kind) {
     case "hello":
       return typeof msg.id === "string" && msg.id.length < 64 && name
-        ? {kind: "hello", id: msg.id, name, look: tidyLook(msg.look)}
+        ? {
+            kind: "hello",
+            id: msg.id,
+            name,
+            look: lookOf(msg.look),
+            world: tidyWorld(msg.world),
+          }
         : null;
     case "me":
-      return name ? {kind: "me", name, look: tidyLook(msg.look)} : null;
+      return name ? {kind: "me", name, look: lookOf(msg.look)} : null;
     case "welcome":
-      return isSeat(msg.seat) ? {kind: "welcome", seat: msg.seat} : null;
+      return isSeat(msg.seat)
+        ? {kind: "welcome", seat: msg.seat, world: tidyWorld(msg.world)}
+        : null;
+    case "world": {
+      const world = tidyWorld(msg.world);
+      return world && isSeat(msg.by)
+        ? {kind: "world", by: msg.by, world}
+        : null;
+    }
     case "roster":
       return {
         kind: "roster",
@@ -63,7 +110,7 @@ function tidy(value: unknown): Said | null {
           .map(({seat, name, look}) => ({
             seat,
             name: tidyName(name),
-            look: tidyLook(look),
+            look: lookOf(look),
           })),
       };
     case "bye":
@@ -97,6 +144,8 @@ interface Kept {
   code: string;
   host: boolean;
   id: string;
+  /** How many times the world had been changed. */
+  rev: number;
   /** When they were last in it, by the clock on the wall. */
   at: number;
 }
@@ -127,6 +176,9 @@ export class Party {
   onNews: (what: News, who: string) => void = () => {};
   /** Told when they get into somebody else's for the first time. */
   onJoined: () => void = () => {};
+  /** Told that the world is another way now, and who did it: nobody, if it is
+   *  how it was when they came. */
+  onWorld: (world: World, who: string) => void = () => {};
   onState: (seat: number, at: number, state: State) => void = () => {};
 
   private room: Room<Said> | null = null;
@@ -137,11 +189,29 @@ export class Party {
   private go = 0;
   private due = 0;
   private told = "";
+  private rev = 0;
+  /** They have changed the world, and it has still to be said. */
+  private news = false;
+  /** How many times they have said so, and not had it back from the host. What
+   *  the others did in the meantime came before, and is not to be gone by. */
+  private unheard = 0;
 
-  constructor(private readonly look: () => Look) {}
+  constructor(
+    private readonly look: () => Look,
+    private readonly world: () => World,
+  ) {}
 
   get on(): boolean {
     return this.stage === "on";
+  }
+
+  /** They are with others, if only waiting to be again. */
+  get together(): boolean {
+    return this.stage === "on" || this.stage === "lost";
+  }
+
+  private get toTell(): Told {
+    return {...this.world(), rev: this.rev};
   }
 
   /** The clock that they all go by. */
@@ -150,7 +220,8 @@ export class Party {
   }
 
   private get me(): Someone {
-    return {seat: this.seat, name: myName(), look: this.look()};
+    const look = seenOrNot(this.look(), false);
+    return {seat: this.seat, name: myName(), look};
   }
 
   async invite(): Promise<void> {
@@ -171,6 +242,7 @@ export class Party {
     this.id = kept.id;
     this.code = kept.code;
     this.isHost = kept.host;
+    this.rev = Number(kept.rev) || 0;
     void this.recover();
     return true;
   }
@@ -181,6 +253,8 @@ export class Party {
     this.stage = "busy";
     this.failed = "none";
     this.isHost = host;
+    this.rev = 0;
+    this.news = false;
     this.id = crypto.getRandomValues(new Uint32Array(3)).join("-");
     this.onChange();
     try {
@@ -211,6 +285,7 @@ export class Party {
     this.room = room;
     this.code = room.code;
     this.whose.clear();
+    this.unheard = 0;
     if (this.isHost) {
       this.seat = 0;
       room.handlers = {
@@ -256,7 +331,17 @@ export class Party {
         onControl: (_from, msg) => {
           if (msg.kind === "welcome") {
             this.seat = msg.seat;
+            if (msg.world) {
+              this.hear(msg.world, "");
+            }
             settle();
+          } else if (msg.kind === "world") {
+            if (msg.by === this.seat) {
+              this.unheard = Math.max(0, this.unheard - 1);
+              this.rev = Math.max(this.rev, msg.world.rev);
+            } else {
+              this.hear(msg.world, this.others.get(msg.by)?.name ?? "");
+            }
           } else if (msg.kind === "full") {
             settle(new Error("full"));
           } else if (msg.kind === "roster") {
@@ -275,7 +360,11 @@ export class Party {
         },
       };
       const {name, look} = this.me;
-      room.say({kind: "hello", id: this.id, name, look});
+      // If it was changed here while the host was away, that is the newest. But
+      // whoever is only now joining finds it as it is.
+      const world = this.stage === "lost" ? this.toTell : null;
+      this.news = false;
+      room.say({kind: "hello", id: this.id, name, look, world});
     });
   }
 
@@ -368,6 +457,35 @@ export class Party {
     }
   }
 
+  /** They have changed the world. */
+  worldChanged(): void {
+    if (this.together) {
+      this.rev++;
+      this.news = true;
+    }
+  }
+
+  /** It was changed by somebody else. */
+  private hear(world: Told, who: string): void {
+    if (!this.news && !this.unheard) {
+      this.rev = world.rev;
+      this.onWorld(world, who);
+      this.keep();
+    }
+  }
+
+  /** Not at once, as there is a great deal of it while the sun is dragged. */
+  private sayWorld(room: Room<Said>): void {
+    if (this.news) {
+      this.news = false;
+      if (!this.isHost) {
+        this.unheard++;
+      }
+      room.say({kind: "world", by: this.seat, world: this.toTell});
+      this.keep();
+    }
+  }
+
   /** Once for every picture: says where they are, when it is time to. */
   tick(dt: number, state: () => State): void {
     if (!this.on || !this.room) {
@@ -383,6 +501,7 @@ export class Party {
       return;
     }
     this.due = Math.max(0, this.due + 1 / TOGETHER.rate);
+    this.sayWorld(this.room);
     if (this.others.size > 0) {
       this.room.send(pack(this.seat, this.now(), state()));
     }
@@ -411,7 +530,16 @@ export class Party {
       }
       whose.set(from, {seat, id: msg.id});
       others.set(seat, {seat, name: msg.name, look: msg.look});
-      room.say({kind: "welcome", seat}, from);
+      const {world} = msg;
+      if (world && world.rev > this.rev && !this.news) {
+        this.hear(world, msg.name);
+        for (const id of whose.keys()) {
+          if (id !== from) {
+            room.say({kind: "world", by: seat, world}, id);
+          }
+        }
+      }
+      room.say({kind: "welcome", seat, world: this.toTell}, from);
       this.callRoll();
       if (!was) {
         this.onNews("came", msg.name);
@@ -422,6 +550,11 @@ export class Party {
       others.set(known.seat, {seat: known.seat, name, look});
       this.callRoll();
       this.onChange();
+    } else if (msg.kind === "world" && known) {
+      const world = {...msg.world, rev: Math.max(this.rev, msg.world.rev) + 1};
+      this.hear(world, others.get(known.seat)?.name ?? "");
+      // To whoever it was as well, who then knows that it has been heard.
+      room.say({kind: "world", by: known.seat, world});
     } else if (msg.kind === "bye") {
       this.left(from);
       room.turnAway(from);
@@ -506,8 +639,8 @@ export class Party {
   // So that a page that is opened again knows.
 
   private keep(): void {
-    const {code, isHost: host, id} = this;
-    const one: Kept = {code, host, id, at: Date.now()};
+    const {code, isHost: host, id, rev} = this;
+    const one: Kept = {code, host, id, rev, at: Date.now()};
     try {
       // For this tab alone: two of them side by side are two people.
       sessionStorage.setItem(KEPT, JSON.stringify(one));
