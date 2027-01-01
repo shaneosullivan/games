@@ -137,7 +137,7 @@ import {Ease} from "./render/ease";
 import {Picture} from "./render/picture";
 import {picturesAt, tickUpClose} from "./render/upClose";
 import {Sharpness} from "./render/sharpness";
-import {Sun} from "./render/sun";
+import {Sun, castAgain, tooLow} from "./render/sun";
 import {daylight} from "./render/daylight";
 import {type Bearing, type Moment, sunAt} from "./render/solar";
 import {keepMoment, keptMoment} from "./core/clock";
@@ -2577,15 +2577,27 @@ async function build(
       !herd.under && garage.now.bike ? BIKES.shadow.ridden : undefined,
     );
     person.inFront(!inside);
+    let low: Array<THREE.Mesh> = [];
     sun.draw(renderer, scene, camera, which => {
       const share = SHADOW.detail[which];
+      const {least, trees, ground} = SHADOW.wide;
+      const less = which === 2 && quality !== QUALITY.high;
       gauge.shadow(which);
-      thinOut(camera.position, quality.crumbs * detail * share);
-      terrain.update(camera.position, detail * share);
+      const tall = less ? sun.dotOf(which) * least : 0;
+      thinOut(camera.position, quality.crumbs * detail * share, tall);
+      terrain.update(camera.position, detail * share * (less ? ground : 1));
+      greenery.fewer(less ? trees : 1);
+      if (less) {
+        // It is the last of the three, so the others have had theirs.
+        low = tooLow(solidParts, tall);
+        low.push(...tooLow(greenery.hedged.children, Infinity));
+      }
       // At anchor, and a dot or two long.
       harbour.group.visible = afloat && which < 2;
     });
     harbour.group.visible = afloat;
+    greenery.fewer(1);
+    castAgain(low);
     gauge.lap("shadows");
     // Before the reflection as well: that is what would be seen from down at
     // the water, and whatever is behind something from up here is behind it

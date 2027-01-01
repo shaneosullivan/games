@@ -1,6 +1,41 @@
 import * as THREE from "three";
 import {SHADOW, SKY} from "../config";
 import {air, bearingTo} from "./air";
+/** Keeps whatever is not to be seen in a shadow picture from being drawn for
+ *  it: what has had every triangle left off, which is still a thing to draw as
+ *  far as the card knows, and what is not `tall` enough to throw a shadow one
+ *  dot long. Gives back what it put out, for `castAgain`. */
+export function tooLow(
+  meshes: Iterable<THREE.Object3D>,
+  tall: number,
+): Array<THREE.Mesh> {
+  const put: Array<THREE.Mesh> = [];
+  for (const mesh of meshes) {
+    if (
+      !(mesh instanceof THREE.Mesh) ||
+      // Its box is only that of one of them.
+      mesh instanceof THREE.InstancedMesh ||
+      !mesh.castShadow
+    ) {
+      continue;
+    }
+    const {drawRange, boundingBox} = mesh.geometry as THREE.BufferGeometry;
+    if (
+      !drawRange.count ||
+      (boundingBox && boundingBox.max.y - boundingBox.min.y < tall)
+    ) {
+      mesh.castShadow = false;
+      put.push(mesh);
+    }
+  }
+  return put;
+}
+
+export function castAgain(put: ReadonlyArray<THREE.Mesh>): void {
+  for (const mesh of put) {
+    mesh.castShadow = true;
+  }
+}
 
 /**
  * The sun, and its shadows.
@@ -41,6 +76,11 @@ export class Sun {
       scene.add(light, light.target);
       this.lights.push(light);
     }
+  }
+
+  /** How big a dot of one of the pictures is on the ground, metres. */
+  dotOf(which: number): number {
+    return (2 * this.lights[which].shadow.camera.right) / this.size;
   }
 
   /** The shadow picture's own axes, for moving it by whole pixels. */

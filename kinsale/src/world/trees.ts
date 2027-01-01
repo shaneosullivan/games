@@ -45,6 +45,9 @@ export interface Trees {
   group: THREE.Group;
   /** Sorts out which trees are near. Cheap unless the camera has moved. */
   update(camera: THREE.PerspectiveCamera): void;
+  /** For a shadow picture with big dots: only this share of those far off,
+   *  each as much bigger as makes up for it. Until it is told 1 again. */
+  fewer(share: number): void;
 }
 
 /** Rounded lumps a crown is made of: x, y, z, radius, squash. */
@@ -770,6 +773,8 @@ export async function buildTrees(
     mesh: THREE.Mesh;
     sphere: THREE.Sphere;
     box: THREE.Box3;
+    /** How many of them there are to be seen from here. */
+    seen: number;
   }> = [];
   for (const mine of whole.values()) {
     await breathe();
@@ -798,7 +803,7 @@ export async function buildTrees(
     const mesh = pictures.mesh({spots, looks, sphere});
     mesh.userData.box = box;
     group.add(mesh);
-    flats.push({mesh, sphere, box});
+    flats.push({mesh, sphere, box, seen: mine.length});
   }
 
   const last = new THREE.Vector3(1e9, 0, 0);
@@ -851,11 +856,12 @@ export async function buildTrees(
       // shadows are, and one shadow each is enough.
       plain.castShadow = !far.visible;
     }
-    for (const {mesh, sphere, box} of flats) {
+    for (const flat of flats) {
+      const {mesh, sphere, box} = flat;
       const away = sphere.center.distanceTo(eye);
       mesh.visible = away + sphere.radius + spare >= nearest * begins;
       const all = mesh.geometry as THREE.InstancedBufferGeometry;
-      all.instanceCount = Math.ceil(
+      all.instanceCount = flat.seen = Math.ceil(
         // By the nearest that any of them can be: all that are left out here
         // have shrunk to nothing by then.
         all.getAttribute("tree").count *
@@ -933,5 +939,12 @@ export async function buildTrees(
       }
     });
   };
-  return {group, update};
+  const fewer = (share: number): void => {
+    pictures.bulk.value = 1 / Math.sqrt(share);
+    for (const {mesh, seen} of flats) {
+      (mesh.geometry as THREE.InstancedBufferGeometry).instanceCount =
+        Math.ceil(seen * share);
+    }
+  };
+  return {group, update, fewer};
 }

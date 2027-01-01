@@ -1322,6 +1322,11 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
 - What is loaded after the town is got ready for the graphics card before it is
   seen (`Picture.warm()`). **Anything new that comes late needs that too**, or
   everything stops the first time somebody looks at it.
+- The widest of them has nothing in it that is smaller than one of its own dots,
+  on every level but `high` (`SHADOW.wide`): no small parts of buildings, no
+  hedges, nothing low, half the far trees, each bigger to make up for it, and
+  coarser ground. It is drawn in one go, so its size is felt as a stutter.
+  Whatever is put out for it must be put back before the picture is drawn.
 - A shadow picture is redrawn only once the camera has gone far enough to need a
   different one (`SHADOW.slack`). **A game that adds things that move must have
   the nearest one redrawn every frame**, or their shadows will stay behind.

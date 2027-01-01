@@ -371,8 +371,9 @@ function bigFirst(
 const tiled: Array<THREE.Mesh> = [];
 
 /** Leaves the small parts off whatever is far enough away: `metres` for each
- *  metre that they are long. */
-export function thinOut(eye: THREE.Vector3, metres: number): void {
+ *  metre that they are long. And what is smaller than `least` is left off
+ *  however near it is. */
+export function thinOut(eye: THREE.Vector3, metres: number, least = 0): void {
   for (const mesh of tiled) {
     const {boundingSphere, userData, drawRange} = mesh.geometry;
     const upTo = userData.upTo as Crumbs;
@@ -382,7 +383,7 @@ export function thinOut(eye: THREE.Vector3, metres: number): void {
     const y = center.y + at[13] - eye.y;
     const z = center.z + at[14] - eye.z;
     const away = Math.sqrt(x * x + y * y + z * z) - radius;
-    const kind = SMALL.findIndex(l => away > l * metres);
+    const kind = SMALL.findIndex(l => l <= least || away > l * metres);
     drawRange.count = upTo[kind < 0 ? SMALL.length : kind];
   }
 }

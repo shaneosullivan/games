@@ -227,7 +227,7 @@ const facing = (kinds: number, sunward: boolean): string => /* glsl */ `
     vAcross = mat3(viewMatrix) * across * flip;
     vUpward = mat3(viewMatrix) * upward;
     vToward = mat3(viewMatrix) * toEye;
-    float reach = melt(off, frame.z, 1e9) ? frame.y * big : 0.0;
+    float reach = melt(off, frame.z, 1e9) ? frame.y * big${sunward ? " * bulk" : ""} : 0.0;
     vReach = reach;
     transformed = tree.xyz + vec3(0.0, frame.x * big, 0.0)
       + (across * position.x + upward * position.y) * reach;
@@ -241,6 +241,7 @@ const facingPars = (kinds: number): string => /* glsl */ `
   uniform vec3 frames[${kinds}];
   uniform vec3 nearFrom;
   uniform vec3 thins;
+  uniform float bulk;
   uniform vec3 farEye;
   varying vec3 vStain;
   varying vec3 vPicture;
@@ -278,6 +279,8 @@ export interface FarTrees {
   /** How many of those that are all at least this far off are to be seen at
    *  all, as a share of them. */
   shareAt(metres: number): number;
+  /** How much bigger their shadows are drawn than they are. */
+  bulk: THREE.IUniform<number>;
 }
 
 export function buildFarTrees(
@@ -303,6 +306,7 @@ export function buildFarTrees(
     nearFrom,
     thins: {value: new THREE.Vector3(from, to, woods)},
     farEye: {value: eye},
+    bulk: {value: 1},
   };
   const material = dress(
     new THREE.MeshStandardMaterial({
@@ -360,6 +364,7 @@ export function buildFarTrees(
   const quad = new THREE.PlaneGeometry(2, 2);
   return {
     eye,
+    bulk: uniforms.bulk,
     shareAt(metres) {
       const gone = THREE.MathUtils.smoothstep(metres, from, to);
       const left = 1 + (woods - 1) * gone;

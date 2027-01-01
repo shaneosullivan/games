@@ -13433,6 +13433,14 @@ export const SHADOW = {
    *  ground's own detail are kept in it, as a share of what the picture has. A
    *  dot of the widest is metres across, and most of them are far less. */
   detail: [1, 0.5, 0.2] as const,
+  /** All that there is for a kilometre and a half each way goes in the widest,
+   *  in one go, and the picture waits for it: that was felt as a stutter every
+   *  hundred metres. So but for the best device there is less of it: none of
+   *  the parts of buildings that are smaller than this many of its dots, this
+   *  share of the trees, each the bigger for it, and the ground with this share
+   *  of the detail it would have. Nothing is drawn at all that is not as tall
+   *  as `least` from top to bottom, nor the hedges, which are not either. */
+  wide: {least: 1, trees: 0.5, ground: 0.4},
 };
 
 /** The person you are, in front of the camera: src/person. Metres, seconds and

@@ -54,6 +54,8 @@ export interface Greenery {
   /** The hedges along the roads: metres of them, and where the gates are. */
   hedges: {long: number; gates: ReadonlyArray<{x: number; z: number}>};
   update(camera: THREE.PerspectiveCamera): void;
+  /** See `Trees` in world/trees.ts. */
+  fewer(share: number): void;
 }
 
 /** A coarse picture of where buildings and roads are, so that nothing is
@@ -874,5 +876,6 @@ export async function buildGreenery(
     spots,
     hedges: {long: roadside.long, gates: roadside.gates},
     update: trees.update,
+    fewer: trees.fewer,
   };
 }
