@@ -30,23 +30,15 @@ const TRIES: Readonly<Record<Experience, Line>> = {
 /** And the rest of what comes out of the places. */
 const GOES: ReadonlyArray<Line> = [
   ["🏰", "visit forts and beaches"],
-  ["🍀", "land somewhere lucky"],
   ["📜", "make a tour for friends"],
   ["🔗", "share where you are"],
 ];
 
-/** What is in the settings: how they look and how the world is by turns, so that
- *  there is some of each in any few of them. */
+/** What is in the settings. */
 const SETS: ReadonlyArray<Line> = [
-  ["💇", "pick a new hairstyle"],
-  ["🌙", "make it night time"],
-  ["👕", "change your clothes"],
-  ["🌅", "watch the sunset"],
-  ["🦸", "wear a cape"],
-  ["🧗", "climb, not fly"],
-  ["👻", "turn invisible"],
-  ["⏩", "get speed buttons"],
-  ["🎲", "get a surprise look"],
+  ["👕", "change your look"],
+  ["🌙", "set the time of day"],
+  ["🦸", "defy gravity"],
 ];
 
 const {each, swap, after, apart} = ARRIVAL.tips;
