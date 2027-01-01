@@ -13634,7 +13634,19 @@ export const PERSON = {
    *  edge, how dark, and how far it falls before it has faded away. */
   /** The picture of theirs is this many dots across: fewer, and the tubes of a
    *  bicycle come out as crumbs. */
-  shadow: {size: 512, reach: 1.7, dark: 0.92, fades: [5, 26] as const},
+  shadow: {
+    size: 512,
+    reach: 1.7,
+    dark: 0.92,
+    fades: [5, 26] as const,
+    /** And how high up they are as it begins to go, metres, and when it is
+     *  gone and not drawn any more. */
+    aloft: [8, 14] as const,
+    /** It is drawn of the same thing made of pieces about this big, metres:
+     *  render/rough.ts. That is from a twentieth to a third of the
+     *  triangles, and moves the edge of it by a dot or two. */
+    rough: 0.05,
+  },
 };
 
 /** Coming down from high up with the down button held: core/flyCamera.ts for
