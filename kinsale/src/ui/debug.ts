@@ -1,6 +1,7 @@
 import {GAUGE} from "../config";
 import {t} from "../core/words";
 import {buildDialog} from "./dialog";
+import {nextStrip, stripAsLeft} from "./noBlur";
 import {copyText} from "./sharing";
 
 // The card of figures for whoever is making the game: how quickly it is drawn,
@@ -60,7 +61,15 @@ export function buildDebug(
   });
   const row = document.createElement("div");
   row.className = "k-debug-row";
-  row.append(copy, edge);
+  const strip = document.createElement("button");
+  strip.type = "button";
+  strip.className = "ui-interactive";
+  const call = (name: string): void => {
+    strip.textContent = `${t("Strip at the top")}: ${name}`;
+  };
+  call(stripAsLeft());
+  strip.addEventListener("click", () => call(nextStrip()));
+  row.append(copy, edge, strip);
   dialog.body.append(words, row);
   return from => {
     words.textContent = write();

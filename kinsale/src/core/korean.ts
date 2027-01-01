@@ -282,6 +282,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "How well it is running": "게임이 잘 돌아가는지",
   "Debug info": "디버그 정보",
   "Copy to clipboard": "클립보드에 복사",
+  "Strip at the top": "위쪽 띠",
   "Show the edges of the screen": "화면 가장자리 보기",
   "Hide the edges of the screen": "화면 가장자리 숨기기",
   FPS: "FPS",

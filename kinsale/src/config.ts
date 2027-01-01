@@ -332,10 +332,16 @@ export const LIGHT = {
   cornerDark: 1.15,
 };
 
-/** How much is drawn. "high" is a laptop or a desktop; "fine" is the
- *  quickest phones there are; "tablet" is what a good phone or one of the newest iPad Pros is given; "light" is for cheaper
+/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what a good phone or one of the newest iPad Pros is given; "light" is for cheaper
  *  phones, every other iPad, and any that ran out of memory with that; and "least" for when even that was
  *  too much: see core/careful.ts.
+ *
+ *  "fine" is for an iPhone, and is mostly "light" in what has to be kept and
+ *  "tablet" in what is only drawn. Even the quickest closes the page if it takes
+ *  too much memory: a 17 Pro did, twice, with more, and "tablet" is a gigabyte on the
+ *  graphics card. What makes the picture sharp is a tenth of that, and how far
+ *  off things are drawn in full is next to nothing. They go in order of memory,
+ *  as it is to have less of that that one is gone down to the next.
  *
  *  `pixelRatio` is how many dots are drawn to each point of the screen, and
  *  `dots` is how many millions there may be in all, where that comes to more: a
@@ -404,34 +410,6 @@ export const QUALITY = {
     reflection: 1024,
     mirrors: 1,
   },
-  fine: {
-    surface: 1024,
-    ground: 4096,
-    made: 2048,
-    trimmed: 0.02,
-    pixelRatio: 1.25,
-    dots: 2,
-    samples: 4,
-    shadow: 2048,
-    clouds: 0.34,
-    corners: 10,
-    lettering: 0.7,
-    hedge: 2,
-    road: 1.5,
-    pots: 8,
-    flat: 0,
-    edge: 1,
-    grass: 50000,
-    fur: 1,
-    trees: 0.75,
-    detail: 0.6,
-    crumbs: 1500,
-    leaves: 0.9,
-    woods: 1,
-    slack: 1,
-    reflection: 1024,
-    mirrors: 1,
-  },
   tablet: {
     surface: 512,
     ground: 4096,
@@ -453,6 +431,34 @@ export const QUALITY = {
     fur: 0.8,
     trees: 0.55,
     detail: 0.35,
+    crumbs: 1000,
+    leaves: 0.7,
+    woods: 1,
+    slack: 1,
+    reflection: 768,
+    mirrors: 1,
+  },
+  fine: {
+    surface: 512,
+    ground: 2048,
+    made: 1024,
+    trimmed: 2,
+    pixelRatio: 1.25,
+    dots: 1.8,
+    samples: 2,
+    shadow: 1536,
+    clouds: 0.34,
+    corners: 10,
+    lettering: 0.5,
+    hedge: 4,
+    road: 3,
+    pots: 4,
+    flat: 0.5,
+    edge: 2,
+    grass: 24000,
+    fur: 0.8,
+    trees: 0.6,
+    detail: 0.4,
     crumbs: 1000,
     leaves: 0.7,
     woods: 1,

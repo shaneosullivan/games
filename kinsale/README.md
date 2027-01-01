@@ -162,7 +162,7 @@ was turned on its side: a black strip along the top, and the sticks off the
 bottom. The page is told nothing of that, so it cannot be put right from inside.
 Under the clock, iOS can say that the page is shorter than the screen, so `html`
 is made taller by as much. iOS 26 also blurs the top of a page that is under the
-clock, and `#no-blur`, a strip too faint to see, is what stops it. An iPad is left below its clock. iOS only looks at this
+clock, and `#no-blur`, a strip that is hard to see, is to stop it (`ui/noBlur.ts` has others to try, from "Debug info"). An iPad is left below its clock. iOS only looks at this
 when the game is added, so **a copy from before has to be removed and added
 again**.
 
@@ -1118,12 +1118,12 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
   new objects. Which of the five towns in
   `QUALITY` a device begins with goes by its graphics chip and its memory
   (`src/core/device.ts`), or on an iPad by the shape of its screen: only the
-  Pros with an M4 or better begin with more than `light`. An iPhone goes by its
-  screen too: those that only the 16 Pro, the 17 and later have begin with `fine`.
-  Any that fails part way gets the next one down when it tries again, and begins
+  Pros with an M4 or better begin with more than `light`. An iPhone begins
+  with `fine`, which is as sharp as an iPad's and keeps little more than `light`: even
+  a 17 Pro closed the page when it was given more. Any that fails, loading or later, gets the next one down when it tries again, and begins
   there for two weeks before it is tried with more, twice as long each time that
   is too much (`src/core/careful.ts`). Add
-  `?quality=high`, `fine`, `tablet`, `light` or `least` to the address to try one. The simulator does not
+  `?quality=high`, `tablet`, `fine`, `light` or `least` to the address to try one. The simulator does not
   enforce the limit: measure there, but try it on a real one. What would do
   away with it is keeping only the part of town near the camera.
 

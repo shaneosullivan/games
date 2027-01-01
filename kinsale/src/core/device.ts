@@ -7,9 +7,9 @@
 import type {Quality} from "../config";
 
 /** The ways the town can be drawn, best first. */
-export const LEVELS = ["high", "fine", "tablet", "light", "least"] as const;
+export const LEVELS = ["high", "tablet", "fine", "light", "least"] as const;
 export const LAST = LEVELS.length - 1;
-export const FINE = LEVELS.indexOf("fine");
+const FINE = LEVELS.indexOf("fine");
 const TABLET = LEVELS.indexOf("tablet");
 const LIGHT = LEVELS.indexOf("light");
 
@@ -86,30 +86,10 @@ const QUICK_IPADS = ["834x1210", "1032x1376"];
  *  so this goes by the screen; the M4 iPad Air has the same one as those
  *  before it, and so is counted here too. */
 function isSlowIpad(): boolean {
-  return (
-    !/iPhone|iPod/.test(navigator.userAgent) && !QUICK_IPADS.includes(shape())
-  );
-}
-
-/** The screen in points, short side first. */
-function shape(): string {
   const {width, height} = screen;
-  return `${Math.min(width, height)}x${Math.max(width, height)}`;
-}
-
-/** The screens of the iPhone 16 Pro and 17 and since, the biggest of each, and
- *  the Air: none slower has one of them. The plain 16 is as quick, but has the
- *  same one as a 14 Pro. */
-const QUICK_IPHONES = ["402x874", "440x956", "420x912"];
-/** And the Androids to match: the chips of 2025 and since. */
-const QUICKEST = /adreno.*\b8[3-9]\d\b|immortalis-g9[2-9]\d/i;
-
-/** Whether it can be given more than an iPad can. */
-function isQuickest(d: Device): boolean {
-  if (/iPhone/.test(navigator.userAgent)) {
-    return QUICK_IPHONES.includes(shape());
-  }
-  return !d.apple && QUICKEST.test(d.gpu) && d.memory >= 8;
+  return !QUICK_IPADS.includes(
+    `${Math.min(width, height)}x${Math.max(width, height)}`,
+  );
 }
 
 /** How many dots to draw to each point of a page this big. */
@@ -133,7 +113,7 @@ export function firstLevel(d: Device, slowIpad = isSlowIpad()): number {
   if (!d.touch) {
     return small || memory <= 4 || SPARE.test(d.gpu) ? TABLET : 0;
   }
-  if (isQuickest(d)) {
+  if (/iPhone|iPod/.test(navigator.userAgent)) {
     return FINE;
   }
   if (d.apple) {
