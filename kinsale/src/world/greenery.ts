@@ -7,6 +7,8 @@ import {
   FARM_LANE,
   GREEN,
   Quality,
+  ROADS,
+  STICK,
   STREETS,
   SUMMERCOVE,
   WATER,
@@ -32,7 +34,7 @@ import {gardenBushes, inLane} from "./frontGardens";
 import {buildHedgerows} from "./hedgerows";
 import {Drop, drawDropWalls} from "./dropWalls";
 import {drawRoadWalls, roadWallRuns} from "./roadWalls";
-import {type Shore, offShore} from "./shore";
+import {type Shore, offShore, within} from "./shore";
 import {bushes, stems} from "./stems";
 import {BUSH, CONIFER, Plant, buildTrees, crownTop} from "./trees";
 import {AREA_KINDS, LINE, MapData, heightAt, inGround} from "./mapData";
@@ -244,6 +246,44 @@ function cutBack(p: Plant, streets: Streets): Plant {
   const fits = (Math.max(room(x, z), here) - clear) / reach;
   const size = Math.min(p.size, Math.max(least, fits));
   return {...p, x, z, size};
+}
+
+/** Whether something reaches over the deck of a bridge. The streets know
+ *  nothing of those, which are drawn by themselves, so a bush that kept clear
+ *  of every road was up through the middle of one. The old Eastern Bridge is
+ *  given up, and is meant to be grown over. */
+function bridgeDecks(map: MapData): (p: Plant) => boolean {
+  const {coords, starts, counts, meta} = map.roads;
+  const decks: Array<readonly [number, number, number, number, number]> = [];
+  for (let i = 0; i < map.roads.count; i++) {
+    const a = starts[i] * 2;
+    if (
+      (meta.flags[i] & 1) === 0 ||
+      within(STICK.old, coords[a], coords[a + 1])
+    ) {
+      continue;
+    }
+    const half = ROADS.widths[meta.kind[i]] / 2;
+    for (let k = a; k + 3 < a + counts[i] * 2; k += 2) {
+      decks.push([
+        coords[k],
+        coords[k + 1],
+        coords[k + 2],
+        coords[k + 3],
+        half,
+      ]);
+    }
+  }
+  return ({x, z, size, shape}) => {
+    const wide = shape === BUSH ? size * GREEN.cutBack.reach : GREEN.trunkRoom;
+    return decks.some(([ax, az, bx, bz, half]) => {
+      const [dx, dz] = [bx - ax, bz - az];
+      const long = dx * dx + dz * dz || 1;
+      const t = ((x - ax) * dx + (z - az) * dz) / long;
+      const off = Math.abs((x - ax) * dz - (z - az) * dx) / Math.sqrt(long);
+      return t > 0 && t < 1 && off < half + wide;
+    });
+  };
 }
 
 export async function buildGreenery(
@@ -779,13 +819,14 @@ export async function buildGreenery(
   const inStables = ({x, z}: Plant): boolean =>
     byStables(x, z, GREEN.stableRoom);
   // Not the bushes along the brink, which are put there to lean out over it.
+  const onBridge = bridgeDecks(map);
   const plants: Array<Plant> = [];
   for (const p of spots) {
     if (import.meta.env.DEV && leftOut(p.x, p.z)) {
       continue;
     }
     await breathe();
-    if (!overWater(p)) {
+    if (!overWater(p) && !onBridge(p)) {
       plants.push(p.shape === BUSH ? cutBack(p, streets) : p);
     }
   }
@@ -794,7 +835,7 @@ export async function buildGreenery(
       continue;
     }
     await breathe();
-    if (inStables(p)) {
+    if (inStables(p) || onBridge(p)) {
       continue;
     }
     if (p.shape === BUSH ? !onFootpath(p) : !overWater(p)) {
@@ -808,7 +849,7 @@ export async function buildGreenery(
       continue;
     }
     await breathe();
-    if (!inStables(p)) {
+    if (!inStables(p) && !onBridge(p)) {
       plants.push(cutBack(p, streets));
     }
   }
