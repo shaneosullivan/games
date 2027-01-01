@@ -22,7 +22,10 @@ export function tooLow(
     const {drawRange, boundingBox} = mesh.geometry as THREE.BufferGeometry;
     if (
       !drawRange.count ||
-      (boundingBox && boundingBox.max.y - boundingBox.min.y < tall)
+      (boundingBox &&
+        // Its own numbers may be stretched: see render/packing.ts.
+        (boundingBox.max.y - boundingBox.min.y) * mesh.matrixWorld.elements[5] <
+          tall)
     ) {
       mesh.castShadow = false;
       put.push(mesh);

@@ -216,7 +216,7 @@ export async function buildYellowLines<S extends Asked>(
 ): Promise<THREE.Object3D> {
   const {inset, ribbon, proud, shortest, step} = STREETS.yellow;
   const {measure, spot, lie} = kerbside;
-  const b = new MeshBuilder({cell: 360, castShadow: false});
+  const b = new MeshBuilder({cell: 360, castShadow: false, measured: true});
   const white = new THREE.Color(1, 1, 1);
   const linesAt = (p: Dot): number =>
     measure(p.x, p.z, spot) ? spot.lines : 0;
@@ -299,6 +299,7 @@ function paint(stacks: Surfaces): THREE.MeshStandardMaterial {
         surfaceColour: {value: stacks.colour},
         surfaceRelief: {value: stacks.relief},
       },
+      packed: true,
       vertexPars: "attribute vec4 aux; varying vec3 vPaint;",
       vertex: "vPaint = vec3(uv, aux.z);",
       fragmentPars: /* glsl */ `

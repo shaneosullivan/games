@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {PEEP, PEEP_PARS, peepUniforms} from "./peephole";
 import {COVER_GLSL, FIGURES, QUAKE_GLSL, air, figure, quake} from "./air";
 import {BEAMS, BEAMS_PARS, beams} from "./beams";
+import {MEASURED, PACKED, PACKED_PARS, UV_STEPS} from "./packing";
 import {LAYER, Surfaces} from "./surfaces";
 import {CLOUDS, LIGHT, PERSON, TREMOR} from "../config";
 
@@ -102,6 +103,8 @@ export interface Dressing {
   /** The ground, or laid on it: never to have a hole in it. See
    *  render/peephole.ts. */
   whole?: boolean;
+  /** For what a `MeshBuilder` cuts into squares: see render/packing.ts. */
+  packed?: boolean;
   uniforms?: Record<string, THREE.IUniform>;
   vertexPars?: string;
   /** After the corner's position is known in its own space: `transformed`. */
@@ -151,7 +154,13 @@ export function dress<M extends THREE.MeshStandardMaterial>(
         varying vec3 vWorld;
         uniform float airTime;
         ${QUAKE_GLSL}
+        ${d.packed ? PACKED_PARS : ""}
         ${d.vertexPars ?? ""}`,
+      )
+      .replace(
+        "#include <beginnormal_vertex>",
+        `#include <beginnormal_vertex>
+        ${d.packed ? PACKED : ""}`,
       )
       .replace(
         "#include <begin_vertex>",
@@ -201,6 +210,7 @@ export function dress<M extends THREE.MeshStandardMaterial>(
   };
   // Two materials with different code must not be taken for the same one.
   const key = JSON.stringify([
+    d.packed,
     d.vertexPars,
     d.vertex,
     d.colour,
@@ -285,6 +295,7 @@ export function townMaterial(stacks?: Surfaces): THREE.MeshStandardMaterial {
   town = dress(
     new THREE.MeshStandardMaterial({vertexColors: true, roughness: 1}),
     {
+      packed: true,
       uniforms: {
         surfaceColour: {value: stacks.colour},
         surfaceRelief: {value: stacks.relief},
@@ -293,7 +304,14 @@ export function townMaterial(stacks?: Surfaces): THREE.MeshStandardMaterial {
         attribute vec4 aux;
         varying vec2 vSurf;
         varying vec4 vAux;`,
-      vertex: "vSurf = uv; vAux = aux;",
+      vertex: /* glsl */ `
+        vSurf = uv;
+        vAux = aux;
+        #ifdef MAY_BE_PACKED
+          if (packedAs < ${MEASURED}.0) {
+            vSurf = vec2(uv.x / ${UV_STEPS.across}.0, uv.y / ${UV_STEPS.up}.0 + (packedAs + 0.5) * ${BAND}.0);
+          }
+        #endif`,
       fragmentPars: /* glsl */ `
         varying vec2 vSurf;
         varying vec4 vAux;

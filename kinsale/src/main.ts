@@ -2555,10 +2555,9 @@ async function build(
       [greenery.hedged, SPECK.hedge * quality.crumbs * detail],
     ] as const) {
       for (const tile of group.children) {
-        const {boundingSphere} = (tile as THREE.Mesh).geometry;
+        const {about} = (tile as THREE.Mesh).geometry.userData;
         tile.visible =
-          boundingSphere !== null &&
-          boundingSphere.distanceToPoint(camera.position) < reach;
+          (about as THREE.Sphere).distanceToPoint(camera.position) < reach;
       }
     }
     greenery.update(camera);

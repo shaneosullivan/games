@@ -604,7 +604,7 @@ export async function buildStreets(
   const width = Math.floor(((ground.width - 1) * ground.cell) / s) + 1;
   const height = Math.floor(((ground.height - 1) * ground.cell) / s) + 1;
   const far = new Uint8Array(width * height).fill(255);
-  const b = new MeshBuilder({cell: 360, castShadow: false});
+  const b = new MeshBuilder({cell: 360, castShadow: false, measured: true});
   b.finish = LAYER.plain;
   const PER = 48;
 
@@ -1451,6 +1451,7 @@ function streetMaterial(stacks: Surfaces): THREE.MeshStandardMaterial {
         surfaceColour: {value: stacks.colour},
         surfaceRelief: {value: stacks.relief},
       },
+      packed: true,
       vertexPars: `attribute vec4 aux; varying vec2 vEdge; varying vec4 vAux;`,
       vertex: "vEdge = uv; vAux = aux;",
       fragmentPars: /* glsl */ `

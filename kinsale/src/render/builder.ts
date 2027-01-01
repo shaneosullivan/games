@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {BAND} from "./lit";
 import {LAYER, TILE} from "./surfaces";
+import {MEASURED, STAYS, UV_STEPS, leaning, stepsFor} from "./packing";
 import {lowWalls} from "../world/lowWalls";
 import {solids} from "../world/solids";
 
@@ -21,7 +22,12 @@ export class Paint extends THREE.Color {
 }
 
 type Numbers =
-  Float32Array | Int8Array | Uint8Array | Uint16Array | Uint32Array;
+  | Float32Array
+  | Int16Array
+  | Int8Array
+  | Uint8Array
+  | Uint16Array
+  | Uint32Array;
 
 /**
  * Lists that have been finished with, by kind and length, for the next thing
@@ -172,6 +178,9 @@ export interface TileOptions {
   /** Whether all of it is drawn from however far off. For a long face made of
    *  small parts, which are holes in it if they are left out: see `thinOut`. */
   whole?: boolean;
+  /** Whether its texture coordinates are some other kind of number, which a
+   *  material of its own reads, and are to be left just as they are. */
+  measured?: boolean;
 }
 
 /** The corners and triangles of one square of ground. */
@@ -211,7 +220,10 @@ function joinUp<T extends Numbers>(
  * six for each square of town came to fifteen thousand of them, most of which
  * were nearly empty.
  */
-function shapesOf(squares: ReadonlyArray<Square>): Array<THREE.BufferGeometry> {
+function shapesOf(
+  squares: ReadonlyArray<Square>,
+  pack: "all" | "measured" | null = null,
+): Array<THREE.BufferGeometry> {
   const corners = squares.reduce((n, s) => n + s.corners, 0);
   // Counted in two bytes, where there are few enough to.
   const index = new Store<Uint16Array | Uint32Array>(
@@ -222,6 +234,7 @@ function shapesOf(squares: ReadonlyArray<Square>): Array<THREE.BufferGeometry> {
     count: number;
     box: THREE.Box3;
     upTo: Crumbs;
+    grid: Grid | null;
   }> = [];
   let before = 0;
   for (const s of squares) {
@@ -231,31 +244,145 @@ function shapesOf(squares: ReadonlyArray<Square>): Array<THREE.BufferGeometry> {
     s.index.giveBack();
     before += s.corners;
     const box = new THREE.Box3().setFromArray(s.pos.all);
-    parts.push({start, count, box, upTo});
+    parts.push({start, count, box, upTo, grid: pack && gridFor(box)});
   }
+  // They share their lists, so it is all of them or none.
+  const packed = pack !== null && parts.every(p => p.grid);
   const from = <K extends "pos" | "uv" | "nor" | "col" | "aux">(
     name: K,
   ): Array<Square[K]> => squares.map(s => s[name]);
-  const shared = {
-    position: joinUp(Float32Array, from("pos"), 3),
-    normal: joinUp(Int8Array, from("nor"), 4, true),
-    color: joinUp(Uint8Array, from("col"), 4, true),
-    uv: joinUp(Float32Array, from("uv"), 2),
-    aux: joinUp(Uint8Array, from("aux"), 4, true),
-  };
+  const shared: Record<string, THREE.BufferAttribute> = {};
+  if (packed) {
+    // The same list twice: the second name is for what is beside the position,
+    // which three does not hand on. See `packed` in render/lit.ts.
+    shared.position = shared.place = places(
+      squares,
+      parts.map(p => p.grid as Grid),
+    );
+    shared.uv =
+      (pack === "all" && coordinates(squares)) ||
+      joinUp(Float32Array, from("uv"), 2);
+  } else {
+    for (const {col} of squares) {
+      for (let k = 3; k < col.used; k += 4) {
+        col.data[k] = STAYS;
+      }
+    }
+    shared.position = joinUp(Float32Array, from("pos"), 3);
+    shared.normal = joinUp(Int8Array, from("nor"), 4, true);
+    shared.uv = joinUp(Float32Array, from("uv"), 2);
+  }
+  shared.color = joinUp(Uint8Array, from("col"), 4, true);
+  shared.aux = joinUp(Uint8Array, from("aux"), 4, true);
   const triangles = onCard(index.all, 1, false, () => index.giveBack());
-  return parts.map(({start, count, box, upTo}) => {
+  return parts.map(({start, count, box, upTo, grid}) => {
     const g = new THREE.BufferGeometry();
     for (const [name, attribute] of Object.entries(shared)) {
       g.setAttribute(name, attribute);
     }
     g.setIndex(triangles);
     g.setDrawRange(start, count);
-    g.boundingBox = box;
     g.userData.upTo = upTo;
-    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const about = box.getBoundingSphere(new THREE.Sphere());
+    g.userData.about = about;
+    g.boundingBox = box;
+    g.boundingSphere = about;
+    if (packed && grid) {
+      const {at, step} = grid;
+      g.userData.grid = grid;
+      g.boundingBox = new THREE.Box3(
+        box.min.clone().sub(at).divide(step),
+        box.max.clone().sub(at).divide(step),
+      );
+      // three makes this bigger by the largest of the three steps.
+      g.boundingSphere = new THREE.Sphere(
+        about.center.clone().sub(at).divide(step),
+        about.radius / Math.max(step.x, step.y, step.z),
+      );
+    }
     return g;
   });
+}
+
+/** Where the corners of a square are counted from, and in steps of how many
+ *  metres each way. Its mesh is moved and stretched to put them back. */
+interface Grid {
+  at: THREE.Vector3;
+  step: THREE.Vector3;
+}
+
+function gridFor(box: THREE.Box3): Grid | null {
+  const at = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const step = new THREE.Vector3();
+  for (const k of ["x", "y", "z"] as const) {
+    const fits = stepsFor(size[k]);
+    if (!fits) {
+      return null;
+    }
+    step[k] = 1 / fits;
+    // On the same grid as the next square, or there would be a crack between.
+    at[k] = Math.round(at[k] * fits) / fits;
+  }
+  return {at, step};
+}
+
+/** Positions in steps of their grids, with which way each corner leans in the
+ *  two bytes left over. */
+function places(
+  squares: ReadonlyArray<Square>,
+  grids: ReadonlyArray<Grid>,
+): THREE.BufferAttribute {
+  const all = new Store(Int16Array);
+  squares.forEach(({pos, nor, corners}, n) => {
+    const {at, step} = grids[n];
+    let to = all.room(corners * 4);
+    const {data} = all;
+    for (let v = 0; v < corners; v++) {
+      data[to++] = Math.round((pos.data[v * 3] - at.x) / step.x);
+      data[to++] = Math.round((pos.data[v * 3 + 1] - at.y) / step.y);
+      data[to++] = Math.round((pos.data[v * 3 + 2] - at.z) / step.z);
+      data[to++] = leaning(
+        nor.data[v * 4],
+        nor.data[v * 4 + 1],
+        nor.data[v * 4 + 2],
+      );
+    }
+    pos.giveBack();
+    nor.giveBack();
+  });
+  return onCard(all.all, 4, false, () => all.giveBack());
+}
+
+/** Texture coordinates in two bytes each, with the layer moved to where the
+ *  colour had nothing to say. Null, and nothing moved, if any is too big. */
+function coordinates(
+  squares: ReadonlyArray<Square>,
+): THREE.BufferAttribute | null {
+  const most = 32767 / UV_STEPS.across;
+  for (const {uv} of squares) {
+    for (let k = 0; k < uv.used; k += 2) {
+      if (Math.abs(uv.data[k]) > most || uv.data[k + 1] < 0) {
+        return null;
+      }
+    }
+  }
+  const all = new Store(Int16Array);
+  for (const {uv, col, corners} of squares) {
+    let to = all.room(corners * 2);
+    for (let v = 0; v < corners; v++) {
+      const up = uv.data[v * 2 + 1];
+      const layer = Math.floor(up / BAND);
+      all.data[to++] = Math.round(uv.data[v * 2] * UV_STEPS.across);
+      all.data[to++] = Math.min(
+        32767,
+        Math.round((up - (layer + 0.5) * BAND) * UV_STEPS.up),
+      );
+      col.data[v * 4 + 3] = layer;
+    }
+    uv.giveBack();
+  }
+  return onCard(all.all, 2, false, () => all.giveBack());
 }
 
 /** Nothing that throws a shadow has a triangle in it with all its sides shorter
@@ -370,6 +497,8 @@ function bigFirst(
  *  out. */
 const tiled: Array<THREE.Mesh> = [];
 
+const middle = new THREE.Vector3();
+
 /** Leaves the small parts off whatever is far enough away: `metres` for each
  *  metre that they are long. And what is smaller than `least` is left off
  *  however near it is. */
@@ -377,11 +506,9 @@ export function thinOut(eye: THREE.Vector3, metres: number, least = 0): void {
   for (const mesh of tiled) {
     const {boundingSphere, userData, drawRange} = mesh.geometry;
     const upTo = userData.upTo as Crumbs;
-    const {center, radius} = boundingSphere as THREE.Sphere;
-    const at = mesh.matrixWorld.elements;
-    const x = center.x + at[12] - eye.x;
-    const y = center.y + at[13] - eye.y;
-    const z = center.z + at[14] - eye.z;
+    const {radius} = userData.about as THREE.Sphere;
+    middle.copy((boundingSphere as THREE.Sphere).center);
+    const {x, y, z} = middle.applyMatrix4(mesh.matrixWorld).sub(eye);
     const away = Math.sqrt(x * x + y * y + z * z) - radius;
     const kind = SMALL.findIndex(l => l <= least || away > l * metres);
     drawRange.count = upTo[kind < 0 ? SMALL.length : kind];
@@ -424,6 +551,7 @@ export class MeshBuilder {
   private readonly roofs: boolean;
   private readonly low: boolean;
   private readonly whole: boolean;
+  private readonly measured: boolean;
 
   /** A `cell` of Infinity is for something small that is to be one shape. */
   constructor(options: TileOptions = {}) {
@@ -434,6 +562,7 @@ export class MeshBuilder {
     this.roofs = options.roofs ?? (castShadow && cell < Infinity);
     this.low = options.low ?? (castShadow && cell < Infinity);
     this.whole = options.whole ?? !castShadow;
+    this.measured = options.measured ?? false;
   }
 
   private foot = -1e6;
@@ -515,7 +644,7 @@ export class MeshBuilder {
       groups[groups.length - 1].push(square);
     }
     for (const group of groups) {
-      const shapes = shapesOf(group);
+      const shapes = shapesOf(group, this.measured ? "measured" : "all");
       // They share their lists, so one takes the others' with it.
       sendToCard(shapes.slice(0, 1));
       this.made.push(...shapes);
@@ -571,7 +700,10 @@ export class MeshBuilder {
     );
     // The second number has to stay inside the layer's own band.
     const low = Math.floor(Math.min(...raw.map(r => r[1])));
-    return raw.map(([u, v]) => [u, layer * BAND + 1 + (v - low)]);
+    // And the first is small, to be told in two bytes: it is the same picture
+    // over again each time.
+    const left = Math.floor(Math.min(...raw.map(r => r[0])));
+    return raw.map(([u, v]) => [u - left, layer * BAND + 1 + (v - low)]);
   }
 
   /** A corner by itself, to be joined up with `face`: for sheets, where one
@@ -617,7 +749,7 @@ export class MeshBuilder {
     s.col.data[at] = byte(Math.sqrt(color.r));
     s.col.data[at + 1] = byte(Math.sqrt(color.g));
     s.col.data[at + 2] = byte(Math.sqrt(color.b));
-    s.col.data[at + 3] = 255;
+    s.col.data[at + 3] = MEASURED;
     at = s.aux.room(4);
     if (this.fixed) {
       s.aux.data[at] = byte(this.fixed[0]);
@@ -862,6 +994,12 @@ export class MeshBuilder {
       const mesh = new THREE.Mesh(g, material);
       mesh.castShadow = this.castShadow;
       mesh.receiveShadow = this.receiveShadow;
+      const grid = g.userData.grid as Grid | undefined;
+      if (grid) {
+        mesh.position.copy(grid.at);
+        mesh.scale.copy(grid.step);
+        mesh.updateMatrix();
+      }
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
       if (!this.whole) {

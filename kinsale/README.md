@@ -1336,6 +1336,15 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   people's are copied from what is in that.
 - With `light` and `least` a blade of grass is one triangle and not three
   (`bent` in `QUALITY`).
+- **A corner of the town is twenty bytes on the graphics card and not
+  thirty-two** (`render/packing.ts`), which for eight million of them is ninety
+  megabytes. Where it is is counted in steps of 1 to 8 mm from the middle of its
+  square, so each square's mesh is moved and stretched, and **its geometry's own
+  box and sphere are in those steps**: `geometry.userData.about` is the sphere in
+  metres. A material that is given to `MeshBuilder.tiles()` has to say `packed`
+  to `dress()`, or it is lit as if it faced nowhere; and if it reads texture
+  coordinates of its own, the builder has to be told they are `measured`. What
+  does not fit is left as it was.
 - A shadow picture is redrawn only once the camera has gone far enough to need a
   different one (`SHADOW.slack`). **A game that adds things that move must have
   the nearest one redrawn every frame**, or their shadows will stay behind.
