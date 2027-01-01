@@ -41,6 +41,7 @@ import {
   SAILING,
   REFLECTED,
   STABLES,
+  TOGETHER,
   TOURS,
   TRIM,
   UNREFLECTED,
@@ -85,6 +86,10 @@ import {
   lonOf,
 } from "./core/placeLink";
 import {tourIn} from "./core/tours";
+import {Friends, besideOf} from "./together/friends";
+import {Party, invitedTo} from "./together/party";
+import {stateOf} from "./together/state";
+import {buildTogether} from "./ui/together";
 import {
   keepSpeeds,
   keepSpeedsShown,
@@ -1039,6 +1044,13 @@ async function build(
     sees: (x, z) => sees(x, 0, z),
   });
   scene.add(fleet.group);
+  fleet.onBump = (hard, {x, z}) => {
+    const {feet} = flyer.doing;
+    const far = Math.hypot(x - feet.x, z - feet.z);
+    if (hard > 0.4) {
+      sound.bump(hard * Math.max(0, 1 - far / BALLOON.heard));
+    }
+  };
   const riding = buildRiding(
     app,
     () => {
@@ -1547,6 +1559,7 @@ async function build(
     putOut(from, off);
     const spot = spotIn(flyer.whereabouts);
     renderer.forceContextLoss();
+    party.leaving();
     goIndoors(room, spot);
   };
   const pub = new Pub(
@@ -1695,12 +1708,19 @@ async function build(
       sound.home(race.news.record);
     }
   };
-  const soundButton = new SoundButton({
-    muted: sound.muted,
-    onToggle: quiet => sound.mute(quiet),
-    className: "ui-interactive k-sound",
-  });
-  app.appendChild(soundButton.root);
+  /** In the row along the top, and in the settings for where that has no room. */
+  const switches = ["k-sound", ""].map(
+    className =>
+      new SoundButton({
+        muted: sound.muted,
+        onToggle: quiet => {
+          sound.mute(quiet);
+          switches.forEach(one => one.set(quiet));
+        },
+        className: `ui-interactive ${className}`,
+      }),
+  );
+  app.appendChild(switches[0].root);
   const showDriving = buildDriving(app);
   const carSounds = buildCarSounds(
     app,
@@ -1710,7 +1730,7 @@ async function build(
       if (sound.muted) {
         // With all of it off, one of these brings back that and not the other.
         sound.mute(false);
-        soundButton.set(false);
+        switches.forEach(one => one.set(false));
         sound.hear(what === "engine" ? "voice" : "engine", false);
       }
       sound.hear(what, on);
@@ -1722,6 +1742,15 @@ async function build(
   /** What they chose to look like, while a link has them otherwise: until they
    *  next see to it. */
   let themselves: Look | null = null;
+  /** What they are to look like, and then that on them: while they are with
+   *  others, with a body, whatever they chose. */
+  let worn = person.wears;
+  let mustBeSeen = false;
+  const putOn = (look: Look): void => {
+    worn = look;
+    person.wear(mustBeSeen ? seenOrNot(look, false) : look);
+    flyer.bare = person.bare;
+  };
   flyer.gravity = keptGravity();
   flyer.bare = person.bare;
   const readout = new Readout(hud);
@@ -1745,7 +1774,7 @@ async function build(
       window.navigator.userAgent,
     ].join("\n");
   });
-  buildDressing(
+  const settings = buildDressing(
     app,
     keptLook(),
     flyer.gravity,
@@ -1753,6 +1782,7 @@ async function build(
     keptDev(),
     moment,
     {picked: pickedDetail(), level},
+    switches[1].root,
     {
       detail: to => {
         keepDetail(to);
@@ -1774,6 +1804,7 @@ async function build(
       time: when => {
         moment = when;
         keepMoment(when);
+        party.worldChanged();
         sweep = null;
         shown = sunAt(when);
         sun.shineFrom(daylight(shown));
@@ -1788,6 +1819,7 @@ async function build(
       weigh: on => {
         flyer.gravity = on;
         keepGravity(on);
+        party.worldChanged();
       },
       open: on => {
         race.stop();
@@ -1797,8 +1829,7 @@ async function build(
           herd.hold();
           garage.now.hold();
           if (themselves) {
-            person.wear(themselves);
-            flyer.bare = person.bare;
+            putOn(themselves);
             themselves = null;
           }
         }
@@ -1809,12 +1840,123 @@ async function build(
         }
       },
       wear: look => {
-        person.wear(look);
-        flyer.bare = person.bare;
+        putOn(look);
         keepLook(look);
       },
     },
   );
+  // Whoever else is here: see src/together.
+  const party = new Party(
+    () => themselves ?? worn,
+    () => ({gravity: flyer.gravity, moment}),
+  );
+  const friends = new Friends(
+    party,
+    {floor: under, garage, balloons, fleet},
+    app,
+  );
+  scene.add(friends.group);
+  const goToFriend = (seat: number): void => {
+    const one = friends.find(seat);
+    if (!one?.here || flyer.dressing) {
+      return;
+    }
+    getOff();
+    const {x, y, z} = one.at;
+    if (one.aloft) {
+      // Behind them, as there is nothing up there to stand on. With gravity it
+      // is from the ground, and further off the higher they are, looking up.
+      const {back, up, off, most, nod} = TOGETHER.behind;
+      const high = y - under(x, z, y);
+      const far = flyer.gravity
+        ? THREE.MathUtils.clamp(high * off, back, most)
+        : back;
+      flyer.goBack({
+        x: x + Math.sin(one.yaw) * far,
+        y: y + up,
+        z: z + Math.cos(one.yaw) * far,
+        yaw: one.yaw,
+        flies: true,
+        pitch: null,
+        zoom: null,
+        unseen: null,
+      });
+      if (flyer.gravity) {
+        // Wherever there was ground for them, which may be the nearest shore.
+        const [dx, dz] = [x - flyer.position.x, z - flyer.position.z];
+        flyer.yaw = flyer.doing.yaw = Math.atan2(-dx, -dz);
+        flyer.pitch = THREE.MathUtils.clamp(
+          Math.atan2(y - flyer.doing.feet.y, Math.hypot(dx, dz)),
+          -0.1,
+          nod,
+        );
+      }
+    } else {
+      flyer.flyBeside(one, besideOf(one));
+    }
+  };
+  const talk = buildTogether(app, hud, party, friends, goToFriend);
+  party.onWorld = (world, who) => {
+    const {gravity, moment: when} = world;
+    const said = (words: string): void => {
+      if (who) {
+        talk.say(t(words, who));
+      }
+    };
+    if (JSON.stringify(sunAt(when)) !== JSON.stringify(sunAt(moment))) {
+      said("{} changed the time.");
+    }
+    moment = when;
+    keepMoment(when);
+    // Across the sky, and not in one jump that nobody here asked for.
+    turnTo(when);
+    if (gravity !== flyer.gravity) {
+      flyer.gravity = gravity;
+      keepGravity(gravity);
+      said(gravity ? "{} turned gravity on." : "{} turned gravity off.");
+    }
+    settings.world(gravity, when);
+  };
+  /** They have only just joined, and are to be taken to whoever it was. */
+  let joins = false;
+  const joinIn = async (code: string): Promise<void> => {
+    // Out of the address, or opening the page again tomorrow would be to look
+    // for a game that is long over.
+    history.replaceState(null, "", location.pathname + location.search);
+    await party.join(code);
+    if (!party.on) {
+      talk.open();
+    }
+  };
+  party.onJoined = () => {
+    joins = true;
+    talk.shut();
+  };
+  window.addEventListener("pagehide", () => party.leaving());
+  const doingNow = (indoors: boolean) => () =>
+    stateOf(flyer, herd, garage, balloons, fleet, person.wornOver, indoors);
+  const meetFriends = (dt: number): void => {
+    party.tick(dt, doingNow(false));
+    if (mustBeSeen !== party.together) {
+      mustBeSeen = party.together;
+      settings.seen(mustBeSeen);
+      putOn(worn);
+    }
+    friends.update(camera, !flyer.dressing, dt);
+    talk.update();
+    const {present} = friends;
+    miniMap.others = present.map(({at, who}) => ({
+      x: at.x,
+      z: at.z,
+      colour: TOGETHER.colours[who.seat],
+    }));
+    if (joins && down && present.length > 0) {
+      joins = false;
+      goToFriend(present[0].who.seat);
+    }
+  };
+  /** The way in from space is over, and they can be taken anywhere. */
+  let down = false;
   let eased = 1;
   let detail = 1;
   const fit = (share: number): void => {
@@ -1903,6 +2045,9 @@ async function build(
   };
 
   const draw = (dt: number): void => {
+    if (pub.on || salon.on) {
+      party.tick(dt, doingNow(true));
+    }
     if (pub.on) {
       pub.draw(dt);
       return;
@@ -1984,6 +2129,7 @@ async function build(
         camera,
       );
     }
+    meetFriends(dt);
     balloons.update(flyer, camera, dt);
     fleet.update(flyer, dt);
     sound.burner(balloons.heard);
@@ -2205,6 +2351,11 @@ async function build(
   const tourCode = tourIn(location.hash);
   let landed: () => void = () => {};
   const onLanding = new Promise<void>(done => (landed = done));
+  void onLanding.then(() => (down = true));
+  const invited = invitedTo(location.hash);
+  if (!party.resume(invited) && invited) {
+    void joinIn(invited);
+  }
   if (tourCode) {
     void tours.open(tourCode, onLanding);
   } else {
@@ -2212,11 +2363,10 @@ async function build(
   }
   const goBack = (to: Whereabouts): void => {
     if (to.unseen !== null) {
-      const own = themselves ?? person.wears;
+      const own = themselves ?? worn;
       const look = seenOrNot(own, to.unseen);
       themselves = look === own ? null : own;
-      person.wear(look);
-      flyer.bare = person.bare;
+      putOn(look);
     }
     flyer.goBack(to);
   };
@@ -2232,6 +2382,13 @@ async function build(
     const code = tourIn(location.hash);
     if (code) {
       void tours.open(code, Promise.resolve());
+      return;
+    }
+    const invited = invitedTo(location.hash);
+    if (invited) {
+      if (party.code !== invited) {
+        void joinIn(invited);
+      }
       return;
     }
     const next = placeIn(location.hash);
@@ -2328,6 +2485,9 @@ async function build(
         roger,
         kart,
         garage,
+        party,
+        friends,
+        settings,
         pub,
         salon,
         karting,

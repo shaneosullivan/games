@@ -12,6 +12,8 @@
     "models": "blender -b --factory-startup --python-exit-code 1 -P models/kart.py && blender -b --factory-startup --python-exit-code 1 -P models/horse.py && blender -b --factory-startup --python-exit-code 1 -P models/biscuit.py && blender -b --factory-startup --python-exit-code 1 -P models/rally.py && blender -b --factory-startup --python-exit-code 1 -P models/driver.py"
   },
   "dependencies": {
+    "peerjs": "^1.5.5",
+    "qrcode-generator": "^2.0.4",
     "three": "^0.169.0"
   },
   "devDependencies": {

@@ -209,6 +209,7 @@ src/
   core/climber.ts    climbing, for when there is gravity
   core/gravity.ts    remembers whether there is
   core/clock.ts      remembers the day and the time that were chosen
+  together/          other people's games on the same wi-fi, and them in this one
   render/solar.ts    where the sun really is over Kinsale, at any time
   render/beams.ts    what headlights light up
   render/daylight.ts what colour that makes the light and the sky
@@ -531,6 +532,12 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   the map takes it to the water there. Left somewhere, it is back on its mooring
   once it is out of sight. Every berth has a lane of open water ahead of it
   (`HARBOUR.fairway`), or the boat there could not get out.
+  The steering wheel and the rudder turn (`Fleet.helmed()`), and going ahead is
+  what fills the sails (`SAILING.fills`). A boat that is hit is knocked off its
+  mooring (`Vessel.hit()`): a push through where they touch, by what each weighs
+  (`weighs`), which shoves it, swings it round and rocks it until the water has
+  stopped it. So boats do not stop each other as walls do: `afloat` in
+  `world/solids.ts`.
 - **Hair that hangs is kept out of their back** by `person/hang.ts`, which goes
   by the rings of the torso in `person/body.ts`: change one, change the other.
 - **Swimming sends out rings** (`SWIM`), one to a stroke, weaker than the wake of
@@ -803,6 +810,54 @@ address all along.
 - The clothes, the time of day, the sound, the language and a tour are all kept by
   the browser already. A horse, or a kart left at the kerb, is back where it lives.
 - To try it on a computer: `?quality=light`.
+
+## Playing together
+
+The two people along the top (`ui/together.ts`, `together/`, `TOGETHER` in
+`config.ts`) let up to four play on the same wi-fi. One of them invites, and the
+rest join from a list of who is near, by a five-letter code, or by scanning it.
+Everybody has a name, made up for them until they change it.
+
+- **Each has their own town.** Nothing in it is shared but the people, and what
+  they are on, which is a copy: two can ride the same horse. So nobody waits for
+  anybody, and no game can be spoilt by another. The dogs and the races are each
+  player's own.
+- **How the world is, is the same for all of them**: gravity, and the day and time.
+  Whoever joins gets what the others have, and anybody can change it in the
+  settings. It goes by way of the host, so if two change it at once they all end
+  with the same (`World` in `together/party.ts`). Anything new under World in the
+  settings that is about the town, and not about one player's screen, goes in
+  there.
+- **Anything new to ride needs a `Ride`** in `together/friends.ts` and its numbers
+  in `together/state.ts`, or the others see somebody sat on nothing. Horses,
+  karts, cars, bicycles, balloons and boats have one.
+- **Everybody can be seen.** The body called None cannot be chosen while they are
+  together, and whoever had it has one until they leave.
+- **It is Vroom's way of meeting** (`shared/room.ts`, and its README): the devices
+  talk straight to each other, and only need the internet to be introduced. Here
+  `sameNetwork` is on, so nobody from outside can get in at all.
+- **What is sent** is `together/state.ts`, twenty times a second: all that a
+  `Person` is drawn by. Anything new in `Doing` that shows has to go in there,
+  or the others will not see it. They are drawn `smooth` seconds ago
+  (`together/friends.ts`), so that they glide.
+- **The page being opened again is not the end of it**, as a tablet does that to go
+  indoors (above). The code is in `sessionStorage`, and it is looked for until it
+  is back; a host gets the same code again. Meanwhile the others are told that
+  they are being waited for.
+- **Who is near** is from `api/kinsale/nearby.js`, as a browser cannot look round
+  its own network. Everybody in a house has one address on the internet, and
+  whoever has invited is listed under a scrambled form of it, in `kinsale-nearby/`
+  in R2, for `FRESH` after they last said so. Nobody is listed who has not pressed
+  Invite. With a phone company that puts many homes behind one address there may
+  be a stranger's name there, who cannot be joined. It keeps to `NAME` and `CODE`
+  there, which have to match `TOGETHER`.
+- The old files there are cleared away by R2 itself, a day after they were last
+  written: a lifecycle rule on the bucket called `kinsale-nearby-cleanup`, for that
+  folder only. Nothing else in the bucket goes by age, as links to tours and dogs
+  are for good.
+- To try it on one computer, open `localhost` in one tab and `127.0.0.1` in
+  another, which do not share a name. Both have to be in sight, as a hidden tab
+  stops drawing and sends nothing. `window.kinsale.party` is all of it.
 
 ## Jenny's Grooming Salon
 

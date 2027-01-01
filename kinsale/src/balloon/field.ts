@@ -29,14 +29,19 @@ export class Balloons {
   private readonly push = new THREE.Vector3();
 
   constructor(
-    sky: Sky,
-    land: Sky["top"],
+    private readonly sky: Sky,
+    private readonly land: Sky["top"],
     /** Whether something on the ground there can be seen, with nothing in the
      *  way of it. */
     private readonly sees: (x: number, y: number, z: number) => boolean,
   ) {
     this.all = BALLOON.all.map(spec => new Balloon(spec, sky, land));
     this.group.add(...this.all.map(one => one.group));
+  }
+
+  /** Another just like one of them, for somebody else to be up in. */
+  another(which: number): Balloon {
+    return new Balloon(this.all[which].spec, this.sky, this.land);
   }
 
   /** All of them back, for somebody who is on their way there. */

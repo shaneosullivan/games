@@ -57,18 +57,14 @@ const CSS = `
   width: 52px; height: 52px; padding: 0; }
 .k-thanks img { display: block; width: 36px; height: 36px;
   pointer-events: none; }
-/* On a phone held upright the two ends of the row all but meet. */
-@media (max-width: 400px) {
-  .k-sound { right: calc(max(12px, env(safe-area-inset-right)) + 58px); }
+/* On a phone held upright the sound is not there, and there is less room. */
+@media (orientation: portrait) and (max-width: 640px) {
   .k-hud .k-thanks { right: calc(max(12px, env(safe-area-inset-right)) +
-    116px); }
+    64px); }
 }
-/* And on the smallest they would, with the way home there too: it goes under
-   the settings, and the button for getting off moves over for it. */
-@media (max-width: 370px) {
-  .k-hud.k-among .k-thanks { right: max(12px, env(safe-area-inset-right));
-    top: calc(max(12px, env(safe-area-inset-top)) + 62px); }
-  .k-among ~ .k-ride.up { padding-right: 62px; }
+@media (max-width: 400px) {
+  .k-hud .k-thanks { right: calc(max(12px, env(safe-area-inset-right)) +
+    58px); }
 }
 .k-friends { display: flex; flex-direction: column; gap: 12px; min-height: 0;
   padding: 4px 16px 18px; overflow: hidden auto; touch-action: pan-y;

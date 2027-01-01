@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {HARBOUR} from "../config";
+import {HARBOUR, SAILING} from "../config";
 import {UP, rng} from "../render/builder";
 import {Shell, Stuff, shellMaterial} from "../render/shell";
 import {Solid, solids} from "./solids";
@@ -20,6 +20,9 @@ export interface Berth {
  *  own size with the bow toward +x. */
 export interface Boat {
   geometry: THREE.BufferGeometry;
+  /** The same with no steering wheel or rudder, for one that has somebody at
+   *  it: those turn, and are drawn by themselves. */
+  bare(): THREE.BufferGeometry;
   /** Round the edge of the deck, and how high that is so far along. */
   ring: ReadonlyArray<[number, number]>;
   deck(x: number): number;
@@ -57,6 +60,8 @@ const TEAK: Stuff = {color: 0x9a7248, rough: 0.75};
 const WHITE: Stuff = {color: 0xf0eee8, rough: 0.28};
 const GLASS: Stuff = {color: 0x0b0f14, rough: 0.06};
 const ALLOY: Stuff = {color: 0xb9bdc0, rough: 0.35, metal: 0.7};
+const RUDDER: Stuff = {color: 0xb5402c, rough: 0.5};
+const BRASS: Stuff = {color: 0xc79a3c, rough: 0.3, metal: 0.8};
 const WIRE: Stuff = {color: 0x8b8f92, rough: 0.4, metal: 0.6};
 const RUBBER: Stuff = {color: 0x17181a, rough: 0.8};
 
@@ -211,7 +216,86 @@ function rail(
   }
 }
 
-function yacht(): Boat {
+/** A steering wheel facing the stern, with a handle on the end of each spoke.
+ *  There are hundreds of them in the harbour, so they are only as round as they
+ *  have to be: the one that somebody has hold of is rounder. */
+export function steeringWheel(
+  s: Shell,
+  [x, y]: readonly [number, number],
+  r: number,
+  parts: number,
+  sides: number,
+): void {
+  const at = (a: number, far: number): [number, number, number] => [
+    x,
+    y + Math.cos(a) * far,
+    Math.sin(a) * far,
+  ];
+  const round = Math.PI * 2;
+  for (let k = 0; k < parts; k++) {
+    const a = (k / parts) * round;
+    const b = ((k + 1) / parts) * round;
+    s.bar(at(a, r), at(b, r), 0.026, 0.026, sides, TEAK);
+  }
+  const {spokes} = SAILING.wheel;
+  for (let k = 0; k < spokes; k++) {
+    const a = (k / spokes) * round;
+    s.bar(at(a, 0), at(a, r * 1.28), 0.017, 0.02, sides, TEAK);
+  }
+  s.bar([x - 0.05, y, 0], [x + 0.06, y, 0], 0.07, 0.07, sides + 3, BRASS);
+}
+
+/** The rudder, from what it hangs on back along the boat: wide at the bottom,
+ *  with its head up out of the water for anyone to see. */
+export function rudder(
+  s: Shell,
+  [x, y]: readonly [number, number],
+  {head, foot, wide}: {head: number; foot: number; wide: number},
+): void {
+  const side: Array<[number, number]> = [
+    [0, head],
+    [-wide * 0.5, head],
+    [-wide * 0.62, 0.15],
+    [-wide, -0.1],
+    [-wide * 0.9, foot],
+    [0, foot],
+  ];
+  const t = 0.045;
+  const at = (k: number, z: number): [number, number, number] => {
+    const [u, v] = side[k % side.length];
+    return [x + u, y + v, z];
+  };
+  for (const z of [-t, t]) {
+    for (const k of [1, 3]) {
+      s.quad(at(0, z), at(k, z), at(k + 1, z), at(k + 2, z), [0, 0, z], RUDDER);
+    }
+  }
+  side.forEach((_, k) => {
+    const [a, b] = [at(k, 0), at(k + 1, 0)];
+    s.quad(
+      at(k, -t),
+      at(k + 1, -t),
+      at(k + 1, t),
+      at(k, t),
+      [b[1] - a[1], a[0] - b[0], 0],
+      RUDDER,
+    );
+  });
+  s.bar([x, y + foot, 0], [x, y + head + 0.08, 0], 0.045, 0.045, 5, BRASS);
+}
+
+/** The wheel of a boat of some kind, and what it is on; and its rudder. */
+function helm(s: Shell, kind: number, wheel: boolean): void {
+  const {at, r, post, hangs, blade} = SAILING.kinds[kind];
+  const [x, y] = at;
+  s.bar([x + 0.04, y, 0], [x + post[0], y + post[1], 0], 0.05, 0.06, 6, WHITE);
+  if (wheel) {
+    steeringWheel(s, at, r, 12, 4);
+    rudder(s, hangs, blade);
+  }
+}
+
+function yacht(wheel = true): Boat {
   const s = new Shell();
   const long = 9.6;
   const shape = hull(s, long, 3.1, 1.02, 0.68, {color: 0x1c2c4a, rough: 0.3});
@@ -221,7 +305,7 @@ function yacht(): Boat {
   for (const z of [-0.86, 0.86]) {
     s.box(-3.0, 1.06, z, 2.5, 0.26, 0.2, WHITE);
   }
-  s.bar([-3.7, 0.95, 0], [-3.7, 1.7, 0], 0.05, 0.04, 6, WHITE);
+  helm(s, 0, wheel);
   s.loft(
     [0, 1].map(t =>
       [-1, -0.6, 0, 0.6, 1].map((a): [number, number, number] => [
@@ -276,11 +360,17 @@ function yacht(): Boat {
       rough: 0.5,
     });
   }
-  return {geometry: s.geometry(), ...edge(shape, long), mast: [mast, high]};
+  return {
+    geometry: s.geometry(),
+    bare: () => yacht(false).geometry,
+    ...edge(shape, long),
+    mast: [mast, high],
+  };
 }
 
-function cruiser(): Boat {
+function cruiser(wheel = true): Boat {
   const s = new Shell();
+  helm(s, 1, wheel);
   const long = 8.4;
   const shape = hull(s, long, 3.0, 1.15, 0.9, {color: 0x20262c, rough: 0.3});
   cabin(s, -0.9, 2.2, 0.98, 0.5, 1.12, 0.6, 0.8, [0.3, 0.75]);
@@ -293,13 +383,15 @@ function cruiser(): Boat {
   rail(s, shape, long, 0.45, 0.97);
   return {
     geometry: s.geometry(),
+    bare: () => cruiser(false).geometry,
     ...edge(shape, long),
     house: [-1.5, 0.7, 1.05, 2.61],
   };
 }
 
-function trawler(): Boat {
+function trawler(wheel = true): Boat {
   const s = new Shell();
+  helm(s, 2, wheel);
   const long = 9.0;
   const shape = hull(s, long, 3.5, 1.45, 0.84, {color: 0xe8e2d2, rough: 0.45});
   // The wheelhouse forward of the middle, upright, windows all round.
@@ -341,6 +433,7 @@ function trawler(): Boat {
   }
   return {
     geometry: s.geometry(),
+    bare: () => trawler(false).geometry,
     ...edge(shape, long),
     house: [0.1, 2.3, 0.96, 3.41],
     mast: [0.3, 6.1],
@@ -383,7 +476,7 @@ export function solidify(
     boat.ring.map(out),
     (px, pz) => boat.deck(((px - x) * cos - (pz - z) * sin) / s) * s,
     Infinity,
-    {guard},
+    {guard, afloat: true},
   );
   all.push(deck);
   if (boat.house) {
@@ -394,7 +487,9 @@ export function solidify(
       [to, half],
       [from, half],
     ];
-    all.push(solids.add(corners.map(out), top * s, Infinity, {guard}));
+    all.push(
+      solids.add(corners.map(out), top * s, Infinity, {guard, afloat: true}),
+    );
   }
   if (boat.mast) {
     const [at, top] = boat.mast;
@@ -405,7 +500,12 @@ export function solidify(
       [at + r, 0],
       [at, r],
     ];
-    all.push(solids.add(corners.map(out), top * s, Infinity, {slim: true}));
+    all.push(
+      solids.add(corners.map(out), top * s, Infinity, {
+        slim: true,
+        afloat: true,
+      }),
+    );
   }
   return all;
 }

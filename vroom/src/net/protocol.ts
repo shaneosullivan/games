@@ -79,12 +79,6 @@ export type Control =
   | {kind: "done"; time: number}
   /** Host to everybody, once the race is settled. */
   | {kind: "results"; places: Array<{seat: number; time: number}>}
-  /** The clocks, and the only reason the countdown can be trusted to land on
-   *  every screen at once. Guests ask; the host answers with its own clock. */
-  | {kind: "ping"; t: number}
-  | {kind: "pong"; t: number; clock: number}
-  /** A guest telling the host what it measured, so the lobby can show it. */
-  | {kind: "lag"; ms: number}
   /** No room, or a code that does not match: the guest is turned away with a
    *  reason rather than left waiting. */
   | {kind: "no"; why: string};
@@ -332,22 +326,6 @@ export function tidyControl(value: unknown): Control | null {
         }
       }
       return {kind: "results", places: kept};
-    }
-    case "ping": {
-      const t = number((value as {t?: unknown}).t);
-      return t === null ? null : {kind: "ping", t};
-    }
-    case "pong": {
-      const {t, clock} = value as {t?: unknown; clock?: unknown};
-      const sent = number(t);
-      const theirs = number(clock);
-      return sent === null || theirs === null
-        ? null
-        : {kind: "pong", t: sent, clock: theirs};
-    }
-    case "lag": {
-      const ms = number((value as {ms?: unknown}).ms);
-      return ms === null ? null : {kind: "lag", ms: Math.max(0, ms)};
     }
     case "no": {
       const why = (value as {why?: unknown}).why;

@@ -71,6 +71,8 @@ export class MiniMap {
   private last = "";
   /** Where the map was last tapped, and when. */
   private tapped: {x: number; y: number; t: number} | null = null;
+  /** Whoever else is about, for a dot each: see src/together. */
+  others: ReadonlyArray<{x: number; z: number; colour: string}> = [];
   /** Told where on the map they tapped twice, metres. */
   onPick: (x: number, z: number) => void = () => {};
 
@@ -176,16 +178,37 @@ export class MiniMap {
     }
     // As big on the glass however small the map has had to be.
     const k = this.over.height / (this.frame.clientHeight || M.tall);
-    const x = ((this.x - x0) / ((width - 1) * cell)) * this.over.width;
-    const y = ((this.z - z0) / ((height - 1) * cell)) * this.over.height;
+    const over = (at: number): number =>
+      ((at - x0) / ((width - 1) * cell)) * this.over.width;
+    const down = (at: number): number =>
+      ((at - z0) / ((height - 1) * cell)) * this.over.height;
+    const [x, y] = [over(this.x), down(this.z)];
+    const others = this.others.map(one => ({
+      x: over(one.x),
+      y: down(one.z),
+      colour: one.colour,
+    }));
     const [tx, ty] = [this.tailX * k, this.tailY * k];
-    const now = [x, y, tx, ty].map(n => n.toFixed(1)).join();
+    const now = [x, y, tx, ty, ...others.flatMap(one => [one.x, one.y])]
+      .map(n => n.toFixed(1))
+      .join();
     if (now === this.last) {
       return;
     }
     this.last = now;
     c.clearRect(0, 0, this.over.width, this.over.height);
     const r = M.dot * k;
+    const spot = (x: number, y: number, colour: string): void => {
+      c.fillStyle = colour;
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = 1.5 * k;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    };
+    // Under their own, which is the one that they look for.
+    others.forEach(one => spot(one.x, one.y, one.colour));
     const long = Math.sqrt(tx * tx + ty * ty);
     if (long > r) {
       // From each side of the dot to a point, and bent the way they turned.
@@ -213,13 +236,7 @@ export class MiniMap {
       );
       c.fill();
     }
-    c.fillStyle = M.red;
-    c.strokeStyle = "#ffffff";
-    c.lineWidth = 1.5 * k;
-    c.beginPath();
-    c.arc(x, y, r, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
+    spot(x, y, M.red);
   }
 
   private draw(): void {

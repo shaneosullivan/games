@@ -24,6 +24,8 @@ shared/         the few things the games have in common. No build of its own.
   tapAnyway.ts      a button that works with a thumb already on the stick
   particles.ts      the instanced motes: pollen puffs and fireworks
   words.ts          says it in Korean or English, as chosen on the front page
+  room.ts           devices talking straight to each other: Vroom and Kinsale
+  qr.ts             a QR code, and the address of a game to join
 api/            a few Vercel functions, for sharing a dog from Pets. No deps: a
                 deploy installs nothing at the root. See site/README.md § Sharing
 site/           the gallery. Zero dependencies, no build step of its own.
@@ -46,6 +48,10 @@ exception, and something earns a place in it one of two ways:
   a second copy is a second thing to get wrong — which is exactly what had
   happened: one game's copy had been fixed and the other's had not.
 
+`room.ts` is machinery of that sort: two channels that arrive in either order, a
+clock to agree on, and a broker to be reconnected to. What a game _says_ over it
+is its own, in its `net/` or `together/`.
+
 `words.ts` is furniture of a kind: one language, chosen once by the flags on the
 front page, that every game has to read from the same place. Each game keeps its
 own Korean in `src/core/korean.ts`, by the English for it, and says everything a
@@ -64,7 +70,9 @@ import from above them would resolve to the one at the repo root and bundle a
 second three into the game — where nothing is quite the same class as anything
 else. Each game's `vite.config.ts` therefore **aliases `three` to its own
 copy**, which pins any import made from up here to the three that game is
-already bundling. Each game's tsconfig pins the _types_ the same way, at its own
+already bundling. (Vroom and Kinsale do the same with `peerjs` and
+`qrcode-generator`, for `room.ts` and `qr.ts`.) Each game's tsconfig pins the
+_types_ the same way, at its own
 `@types/three` — TypeScript otherwise walks up to the repo root, which a
 deploy never installs, and a green local build becomes a red one on Vercel.
 

@@ -138,8 +138,8 @@ outside the device:
 - Two browsers cannot find each other on their own, so the _introduction_ — a few
   hundred bytes of "here is how to reach me" — goes through PeerJS's free broker
   before the race. That is the one moment the internet is needed; after it, the
-  broker has no part in it. `net/room.ts` is where to point this at a broker of
-  our own if that ever matters.
+  broker has no part in it. `shared/room.ts`, which Kinsale meets by as well, is
+  where to point this at a broker of our own if that ever matters.
 - **Your own car is never waiting for the network.** Every screen simulates the
   car its own child is driving, exactly as in a race on your own, so the stick
   answers in the same frame however bad the wi-fi is. What travels is where the

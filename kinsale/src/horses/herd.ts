@@ -3,7 +3,7 @@ import type {Machine} from "../kart/physics";
 import {HOP, HORSES, WINGS} from "../config";
 import type {KART} from "../config";
 import {type FlyCamera, drawnSize} from "../core/flyCamera";
-import type {Landing} from "../person/person";
+import type {Doing, Landing} from "../person/person";
 import {Fidgets} from "./fidgets";
 import {Going, Horse} from "./horse";
 import type {Coat} from "./coat";
@@ -197,6 +197,107 @@ export interface Mount {
   };
 }
 
+/** A horse, where it is, and what there is to see of it. */
+export interface Steed {
+  horse: Horse;
+  at: THREE.Vector3;
+  yaw: number;
+  going: Going;
+  shadow: THREE.Object3D;
+}
+
+/** What it has to know of whoever is up on it: see FlyCamera. */
+export interface Up {
+  readonly doing: Doing;
+  readonly airborne: boolean;
+  readonly winging: boolean;
+}
+
+const ease = (now: number, to: number, much: number): number =>
+  now + (to - now) * (1 - Math.exp(-much));
+
+/** Puts one where it stands, along whatever slope that is. */
+function stand(one: Steed, floor: Underfoot["floor"], dt = Infinity): void {
+  const {at, yaw, horse, going, shadow} = one;
+  const x = -Math.sin(yaw) * 0.6;
+  const z = -Math.cos(yaw) * 0.6;
+  const y = at.y;
+  const rise = floor(at.x + x, at.z + z, y) - floor(at.x - x, at.z - z, y);
+  // Half over the edge of a wall is not a slope.
+  const slope =
+    Math.abs(rise) < 1.1 && going.swim < 0.5 && !going.wall
+      ? Math.atan(rise / 1.2)
+      : 0;
+  going.slope += (slope - going.slope) * (1 - Math.exp(-8 * dt));
+  horse.mesh.position.copy(at);
+  // Everything floats with its feet as far down, and a pony that far down is
+  // under the water.
+  horse.mesh.position.y += (1 - horse.size) * HORSES.floats * going.swim;
+  horse.mesh.position.y += HORSES.corner.lifts * Math.abs(Math.sin(going.lean));
+  const wall = ((going.wall ?? 0) * Math.PI) / 2;
+  horse.mesh.rotation.set(0, yaw + Math.PI, -going.lean - wall);
+  shadow.position.set(
+    at.x + HORSES.shade[0],
+    at.y + 0.05,
+    at.z + HORSES.shade[1],
+  );
+  shadow.rotation.set(-going.slope, yaw + Math.PI, 0, "YXZ");
+}
+
+/** One frame of a horse going where whoever is on it goes; and where that has
+ *  them sit. It is the same for somebody else's as for their own. */
+export function carryOn(
+  one: Steed,
+  up: Up,
+  mount: Mount,
+  floor: Underfoot["floor"],
+  dt: number,
+): void {
+  const {doing} = up;
+  const {going, at} = one;
+  const {velocity} = doing;
+  const fast = Math.hypot(velocity.x, velocity.z);
+  going.speed = ease(going.speed, fast, 9 * dt);
+  going.climb = ease(going.climb, velocity.y, 14 * dt);
+  // Along a wall it gallops, as it does along the ground.
+  const walled = Math.abs(doing.wall) > 0.3;
+  going.wall = doing.wall;
+  going.air = ease(going.air, up.airborne && !walled ? 1 : 0, 13 * dt);
+  going.swim = ease(going.swim, doing.way === "swim" ? 1 : 0, 5 * dt);
+  going.ridden = ease(going.ridden ?? 0, 1, 4 * dt);
+  going.fly = ease(going.fly ?? 0, up.winging && !walled ? 1 : 0, 6 * dt);
+  going.stoop = doing.stoop;
+  going.soar = doing.soar;
+  const turn = turnTo(one.yaw, doing.yaw);
+  const {body, leans, over, ease: tilts} = HORSES.corner;
+  const turned = turn * (1 - Math.exp(-body * dt));
+  one.yaw += turned;
+  // Into the corner, as far as it is fast and the corner is tight.
+  const pull = dt > 0 ? (fast * turned) / dt / 9.8 : 0;
+  const lean = THREE.MathUtils.clamp(Math.atan(pull) * leans, -over, over);
+  going.lean = ease(
+    going.lean,
+    doing.way === "swim" || walled ? 0 : lean,
+    tilts * dt,
+  );
+  // It looks where it is about to go.
+  going.look = ease(going.look, THREE.MathUtils.clamp(turn, -0.7, 0.7), 7 * dt);
+  at.copy(doing.feet);
+  at.y += HORSES.surge.lifts * doing.surge;
+  going.fidgets?.update(
+    doing.way === "foot" && !up.airborne && fast < 0.1 && going.speed < 0.3,
+    dt,
+  );
+  // As they are, up high, or they would be a giant on a toy.
+  one.horse.grow(doing.size);
+  stand(one, floor, dt);
+  one.horse.pose(going, dt);
+  mount.tip = one.horse.seat(mount.seat);
+  mount.yaw = one.yaw;
+  mount.lean = going.lean + (doing.wall * Math.PI) / 2;
+  mount.speed = going.speed;
+}
+
 export class Herd {
   readonly group = new THREE.Group();
   private readonly all: ReadonlyArray<One>;
@@ -286,6 +387,11 @@ export class Herd {
   /** The horse that is being ridden, to be in the same shadow. */
   get under(): THREE.Object3D | null {
     return this.ridden?.horse.mesh ?? null;
+  }
+
+  /** Which that is, by its place in HORSES.herd, or -1. */
+  get which(): number {
+    return this.ridden ? this.all.indexOf(this.ridden) : -1;
   }
 
   /** Whether there is one to get up on. */
@@ -464,63 +570,20 @@ export class Herd {
   /** Goes where whoever is on it goes. */
   private carry(one: One, fly: FlyCamera, dt: number): void {
     const {doing} = fly;
-    const {going, at} = one;
-    const {velocity} = doing;
-    const fast = Math.hypot(velocity.x, velocity.z);
-    going.speed += (fast - going.speed) * (1 - Math.exp(-9 * dt));
-    going.climb += (velocity.y - going.climb) * (1 - Math.exp(-14 * dt));
-    const ease = (now: number, to: number, rate: number): number =>
-      now + (to - now) * (1 - Math.exp(-rate * dt));
-    // Along a wall it gallops, as it does along the ground.
-    const walled = Math.abs(doing.wall) > 0.3;
-    going.wall = doing.wall;
-    going.air = ease(going.air, fly.airborne && !walled ? 1 : 0, 13);
-    going.swim = ease(going.swim, doing.way === "swim" ? 1 : 0, 5);
-    going.ridden = ease(going.ridden ?? 0, 1, 4);
-    going.fly = ease(going.fly ?? 0, fly.winging && !walled ? 1 : 0, 6);
-    going.stoop = doing.stoop;
-    going.soar = doing.soar;
+    const {going, at, stall} = one;
+    const {x, z} = doing.velocity;
     // Ridden into its own stable, it has its dinner with them still up.
-    const {stall} = one;
     const feeds =
       stall !== null &&
       doing.way === "foot" &&
-      fast < 0.1 &&
+      Math.hypot(x, z) < 0.1 &&
       within(stall, at) &&
       Math.cos(turnTo(one.yaw, outward(stall))) < -0.7;
     one.wait = feeds ? one.wait + dt : 0;
     const {nods, waits} = HORSES.stabled;
     const dines = one.wait > waits;
-    going.graze = ease(going.graze, dines ? nods : 0, dines ? 1.6 : 5);
-    const turn = turnTo(one.yaw, doing.yaw);
-    const {body, leans, over, ease: tilts} = HORSES.corner;
-    const turned = turn * (1 - Math.exp(-body * dt));
-    one.yaw += turned;
-    // Into the corner, as far as it is fast and the corner is tight.
-    const pull = dt > 0 ? (fast * turned) / dt / 9.8 : 0;
-    const lean = THREE.MathUtils.clamp(Math.atan(pull) * leans, -over, over);
-    going.lean = ease(
-      going.lean,
-      doing.way === "swim" || walled ? 0 : lean,
-      tilts,
-    );
-    // It looks where it is about to go.
-    going.look = ease(going.look, THREE.MathUtils.clamp(turn, -0.7, 0.7), 7);
-    at.copy(doing.feet);
-    at.y += HORSES.surge.lifts * doing.surge;
-    going.fidgets?.update(
-      doing.way === "foot" && !fly.airborne && fast < 0.1 && going.speed < 0.3,
-      dt,
-    );
-    // As they are, up high, or they would be a giant on a toy.
-    one.horse.grow(doing.size);
-    this.place(one, dt);
-    one.horse.pose(going, dt);
-    const {mount} = this;
-    mount.tip = one.horse.seat(mount.seat);
-    mount.yaw = one.yaw;
-    mount.lean = going.lean + (doing.wall * Math.PI) / 2;
-    mount.speed = going.speed;
+    going.graze = ease(going.graze, dines ? nods : 0, dt * (dines ? 1.6 : 5));
+    carryOn(one, fly, this.mount, this.town.floor, dt);
   }
 
   /** Wings away, with nobody up. */
@@ -600,33 +663,7 @@ export class Herd {
 
   /** Stood on the slope, facing the way it does. */
   private place(one: One, dt = Infinity): void {
-    const {at, yaw, horse, going, shadow} = one;
-    const x = -Math.sin(yaw) * 0.6;
-    const z = -Math.cos(yaw) * 0.6;
-    const y = at.y;
-    const rise =
-      this.town.floor(at.x + x, at.z + z, y) -
-      this.town.floor(at.x - x, at.z - z, y);
-    // Half over the edge of a wall is not a slope.
-    const slope =
-      Math.abs(rise) < 1.1 && going.swim < 0.5 && !going.wall
-        ? Math.atan(rise / 1.2)
-        : 0;
-    going.slope += (slope - going.slope) * (1 - Math.exp(-8 * dt));
-    horse.mesh.position.copy(at);
-    // Everything floats with its feet as far down, and a pony that far down is
-    // under the water.
-    horse.mesh.position.y += (1 - horse.size) * HORSES.floats * going.swim;
-    horse.mesh.position.y +=
-      HORSES.corner.lifts * Math.abs(Math.sin(going.lean));
-    const wall = ((going.wall ?? 0) * Math.PI) / 2;
-    horse.mesh.rotation.set(0, yaw + Math.PI, -going.lean - wall);
-    shadow.position.set(
-      at.x + HORSES.shade[0],
-      at.y + 0.05,
-      at.z + HORSES.shade[1],
-    );
-    shadow.rotation.set(-going.slope, yaw + Math.PI, 0, "YXZ");
+    stand(one, this.town.floor, dt);
   }
 
   /** Whether one that is off to its stable, or back, stops for somebody who is

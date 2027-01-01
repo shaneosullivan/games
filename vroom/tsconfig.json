@@ -24,7 +24,9 @@
     "baseUrl": ".",
     "paths": {
       "three": ["./node_modules/@types/three"],
-      "three/*": ["./node_modules/@types/three/*"]
+      "three/*": ["./node_modules/@types/three/*"],
+      "peerjs": ["./node_modules/peerjs"],
+      "qrcode-generator": ["./node_modules/qrcode-generator"]
     }
   },
   "include": ["src"]

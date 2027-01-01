@@ -61,6 +61,8 @@ class Sail {
    *  side, from -1 to 1. */
   shape(up: number, side: number, time: number): void {
     const foot = this.cut(0, 0)[1];
+    // With little wind in it, it flaps.
+    const loose = 1 + 2.5 * (1 - Math.min(1, Math.abs(side) * 1.3));
     let n = 0;
     for (let j = 0; j <= UP; j++) {
       const v = j / UP;
@@ -72,7 +74,7 @@ class Sail {
         // the back one.
         const full = Math.sin(Math.PI * u ** 0.75) * Math.sqrt(1 - v * 0.9);
         const shiver =
-          0.05 * u * u * narrow * Math.sin(time * 7 - u * 5 + v * 9);
+          0.05 * loose * u * u * narrow * Math.sin(time * 7 - u * 5 + v * 9);
         const z =
           side * SAILING.belly * (full + this.loose * u * narrow) + shiver;
         this.at.setXYZ(n++, x, foot + (y - foot) * up, z);
@@ -99,7 +101,7 @@ export class Rig {
         side: THREE.DoubleSide,
       }),
     );
-    this.sails = [new Sail(MAIN, material, 0.15), new Sail(JIB, material, 0.9)];
+    this.sails = [new Sail(MAIN, material, 0.06), new Sail(JIB, material, 0.5)];
     this.group.add(...this.sails.map(one => one.mesh));
     this.group.visible = false;
   }

@@ -8,6 +8,8 @@ import qrcode from "qrcode-generator";
  * layout gives it, and a camera looking at a slightly blurry QR code is the
  * whole reason this would otherwise fail.
  *
+ * Vroom's, and Kinsale's too, beside the room that the code is for.
+ *
  * Error correction M — a quarter of it can be obscured or glared out and it
  * still reads — and a quiet border, which is not decoration: a QR code with
  * nothing around it is one most cameras will not find at all.
@@ -53,7 +55,7 @@ export function qrSquare(text: string): SVGSVGElement {
 }
 
 /**
- * The address to put in the code: this page, with the race's code on the end.
+ * The address to put in the code: this page, with the room's code on the end.
  *
  * Whatever URL this copy of the game was opened from, which is the only thing
  * that can possibly work — the gallery on the internet, a dev server on

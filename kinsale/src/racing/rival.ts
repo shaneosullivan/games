@@ -304,7 +304,11 @@ export class Rival implements Racer {
 }
 
 /** Gives everything made of one thing a colour of its own. */
-function recolour(root: THREE.Object3D, name: string, colour: number): void {
+export function recolour(
+  root: THREE.Object3D,
+  name: string,
+  colour: number,
+): void {
   root.traverse(o => {
     if (o instanceof THREE.Mesh) {
       const was = o.material as THREE.MeshStandardMaterial;
