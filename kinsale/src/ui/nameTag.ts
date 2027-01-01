@@ -11,18 +11,33 @@ const CSS = `
 .k-name.on { opacity: 1; }
 `;
 
+let styled = false;
+
 export class NameTag {
   private readonly root = document.createElement("div");
   private readonly spot = new THREE.Vector3();
 
   private said = "";
 
-  constructor(private readonly host: HTMLElement) {
-    const style = document.createElement("style");
-    style.textContent = CSS;
-    document.head.appendChild(style);
+  constructor(
+    private readonly host: HTMLElement,
+    colour?: string,
+  ) {
+    if (!styled) {
+      styled = true;
+      const style = document.createElement("style");
+      style.textContent = CSS;
+      document.head.appendChild(style);
+    }
     this.root.className = "k-name";
+    if (colour) {
+      this.root.style.background = colour;
+    }
     host.appendChild(this.root);
+  }
+
+  remove(): void {
+    this.root.remove();
   }
 
   /** Over that place, as the camera sees it; or put away, if there is none. */

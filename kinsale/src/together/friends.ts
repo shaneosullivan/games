@@ -1,0 +1,464 @@
+import * as THREE from "three";
+import {HORSES, TOGETHER} from "../config";
+import type {Balloon} from "../balloon/balloon";
+import type {Balloons} from "../balloon/field";
+import {t} from "../core/words";
+import {
+  type Mount,
+  type Steed,
+  type Up,
+  carryOn,
+  shadowPicture,
+} from "../horses/herd";
+import type {Coat} from "../horses/coat";
+import {Horse} from "../horses/horse";
+import type {Garage} from "../kart/garage";
+import {type Kart, type KartParts, partsOf, showKart} from "../kart/kart";
+import {KartBody} from "../kart/physics";
+import {Person} from "../person/person";
+import {recolour} from "../racing/rival";
+import {NameTag} from "../ui/nameTag";
+import type {Party, Someone} from "./party";
+import {
+  type RideKind,
+  type State,
+  between,
+  doingOf,
+  has,
+  kitOf,
+  newDoing,
+  newState,
+  onFrom,
+  rideOn,
+} from "./state";
+
+/** What there is to ask about this player's own town. */
+export interface Here {
+  /** The height of whatever is underfoot there, coming from `y`. */
+  floor(x: number, z: number, y: number): number;
+  garage: Garage;
+  balloons: Balloons;
+}
+
+/** Something that one of them is on. It is a copy of one in this town, which is
+ *  still there for anybody here to ride. */
+interface Ride {
+  readonly group: THREE.Group;
+  /** Goes where that says; and where they are to sit, if they sit. */
+  follow(state: State, up: Up, dt: number): Mount | null;
+}
+
+class HorseRide implements Ride {
+  readonly group = new THREE.Group();
+  private readonly one: Steed;
+  private readonly mount: Mount = {
+    seat: new THREE.Vector3(),
+    yaw: 0,
+    tip: 0,
+    speed: 0,
+  };
+  private fresh = true;
+
+  constructor(
+    which: number,
+    private readonly here: Here,
+  ) {
+    const {breed, coat, scale} = HORSES.herd[which];
+    const horse = new Horse(coat as Coat, scale, breed);
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 3).rotateX(-Math.PI / 2),
+      shadowPicture(),
+    );
+    shadow.renderOrder = 1;
+    shadow.scale.setScalar(horse.size);
+    this.group.add(horse.mesh, shadow);
+    this.one = {
+      horse,
+      shadow,
+      at: new THREE.Vector3(),
+      yaw: 0,
+      going: {
+        speed: 0,
+        climb: 0,
+        air: 0,
+        swim: 0,
+        graze: 0,
+        look: 0,
+        lean: 0,
+        slope: 0,
+      },
+    };
+  }
+
+  follow(_state: State, up: Up, dt: number): Mount {
+    const {one, mount, here} = this;
+    if (this.fresh) {
+      this.fresh = false;
+      one.yaw = up.doing.yaw;
+    }
+    carryOn(one, up, mount, here.floor, dt);
+    one.shadow.visible = !up.airborne && !up.winging;
+    return mount;
+  }
+}
+
+class KartRide implements Ride {
+  readonly group = new THREE.Group();
+  private readonly model = new THREE.Group();
+  private readonly shadow: THREE.Mesh;
+  private readonly body: KartBody;
+  private readonly kart: Kart;
+  private readonly mount: Mount;
+  private parts: KartParts | null = null;
+
+  constructor(which: number, {garage}: Here) {
+    this.kart = garage.all[which];
+    const {spec} = this.kart;
+    this.body = new KartBody(spec);
+    this.shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(...spec.shade).rotateX(-Math.PI / 2),
+      shadowPicture(),
+    );
+    this.shadow.renderOrder = 1;
+    this.group.add(this.model, this.shadow);
+    this.mount = {
+      seat: new THREE.Vector3(),
+      yaw: 0,
+      tip: 0,
+      speed: 0,
+      kart: {
+        fit: spec,
+        shift: 0,
+        cranks: 0,
+        tuck: 0,
+        foot: 0,
+        frame: this.model.quaternion,
+        at: this.model.position,
+        steer: 0,
+        gas: 0,
+        brake: 0,
+      },
+    };
+  }
+
+  follow(s: State, _up: Up, dt: number): Mount {
+    const {body, model, mount, shadow, kart} = this;
+    const {looks} = kart;
+    if (!this.parts && looks) {
+      // It may still have been on its way when they got in.
+      model.add(...looks.children.map(o => o.clone(true)));
+      this.parts = partsOf(model);
+      // Copied in the middle of a bend, it would be straight ahead at an angle.
+      this.parts.upright.copy(kart.upright);
+    }
+    Object.assign(body, {x: s.rideX, y: s.rideY, z: s.rideZ, yaw: s.rideYaw});
+    Object.assign(body, {vx: s.vx, vz: s.vz, pitch: s.pitch, roll: s.roll});
+    Object.assign(body, {lean: s.lean, lock: s.lock, gas: s.gas});
+    Object.assign(body, {braking: s.braking, cranks: s.cranks});
+    Object.assign(body, {tuck: s.crouch});
+    body.turnedFront = s.front;
+    body.turnedBack = s.back;
+    body.locks[0] = s.lockL;
+    body.locks[1] = s.lockR;
+    showKart(body, model, shadow, mount, this.parts);
+    // A foot down to the ground once it has stopped, as in Kart.steady().
+    const stops = Math.abs(body.speed) < 0.6 && s.gas <= 0 ? 1 : 0;
+    const {foot} = mount.kart!;
+    mount.kart!.foot = foot + (stops - foot) * (1 - Math.exp(-8 * dt));
+    return mount;
+  }
+}
+
+class BalloonRide implements Ride {
+  readonly group: THREE.Group;
+  private readonly balloon: Balloon;
+
+  constructor(which: number, {balloons}: Here) {
+    this.balloon = balloons.another(which);
+    this.group = this.balloon.group;
+  }
+
+  /** They are stood up in it, as they would be on the ground. */
+  follow(s: State, {doing}: Up, dt: number): null {
+    this.balloon.follow(s.rideX, s.rideY, s.rideZ, doing.velocity, s, dt);
+    return null;
+  }
+}
+
+const made: Record<
+  Exclude<RideKind, "none">,
+  new (which: number, here: Here) => Ride
+> = {
+  horse: HorseRide,
+  kart: KartRide,
+  balloon: BalloonRide,
+};
+
+/**
+ * Somebody else, in this town.
+ *
+ * They are shown a moment ago, and not now: `TOGETHER.smooth` seconds behind the
+ * last that was heard, so that there is always somewhere for them to be on the
+ * way to. At the newest of it they would stand still between one word and the
+ * next, twenty times a second.
+ */
+export class Friend {
+  readonly group = new THREE.Group();
+  readonly doing = newDoing();
+  /** Where they are, for somebody going to them. */
+  readonly at = this.doing.feet;
+  /** They are in the town, and there has been word of them. */
+  here = false;
+  indoors = false;
+  kind: RideKind = "none";
+  private readonly person: Person;
+  private readonly tag: NameTag;
+  private readonly shade: THREE.Mesh<THREE.PlaneGeometry, THREE.Material>;
+  private readonly frames: Array<{at: number; state: State}> = [];
+  private readonly state = newState();
+  private readonly up = {
+    doing: this.doing,
+    airborne: false,
+    winging: false,
+    paces: false,
+  };
+  /** What they have been on: made once, and kept for when they are back. */
+  private readonly rides = new Map<string, Ride>();
+  private look: string;
+  private hat = false;
+  private quiet = Infinity;
+  private readonly spot = new THREE.Vector3();
+
+  constructor(
+    public who: Someone,
+    private readonly town: Here,
+    app: HTMLElement,
+  ) {
+    this.look = JSON.stringify(who.look);
+    this.person = new Person(who.look);
+    this.tag = new NameTag(app, TOGETHER.colours[who.seat]);
+    const {across} = TOGETHER.shade;
+    this.shade = new THREE.Mesh(
+      new THREE.PlaneGeometry(across, across).rotateX(-Math.PI / 2),
+      shadowPicture(),
+    );
+    this.shade.renderOrder = 1;
+    this.group.add(this.person.group, this.shade);
+    this.group.visible = false;
+  }
+
+  get yaw(): number {
+    return this.doing.yaw;
+  }
+
+  /** Off the ground, where nobody could be put down beside them. */
+  get aloft(): boolean {
+    return (
+      this.kind === "balloon" ||
+      this.up.winging ||
+      (this.kind === "none" && this.doing.way === "air")
+    );
+  }
+
+  /** They are somebody else now, or the same one dressed differently. */
+  become(who: Someone): void {
+    this.who = who;
+    const look = JSON.stringify(who.look);
+    if (look !== this.look) {
+      this.look = look;
+      this.person.wear(who.look);
+    }
+  }
+
+  hear(at: number, state: State): void {
+    const {frames} = this;
+    const last = frames[frames.length - 1];
+    if (last && at < last.at - 1) {
+      // Not late: the clocks have been compared again since, and what was heard
+      // before that goes by another one.
+      frames.length = 0;
+    } else if (last && at <= last.at) {
+      // Overtaken on the way, and no use any more.
+      return;
+    }
+    frames.push({at, state});
+    if (frames.length > TOGETHER.keeps) {
+      frames.shift();
+    }
+    this.quiet = 0;
+  }
+
+  /** Works out how they were at that time. */
+  private settle(when: number): void {
+    const {frames, state} = this;
+    const last = frames[frames.length - 1];
+    for (let k = frames.length - 1; k > 0; k--) {
+      const [from, to] = [frames[k - 1], frames[k]];
+      if (when >= from.at && when <= to.at) {
+        const share = (when - from.at) / Math.max(1e-4, to.at - from.at);
+        between(from.state, to.state, share, state);
+        return;
+      }
+    }
+    if (when < frames[0].at) {
+      Object.assign(state, frames[0].state);
+    } else {
+      onFrom(last.state, Math.min(when - last.at, TOGETHER.carries), state);
+    }
+  }
+
+  update(now: number, camera: THREE.Camera, tags: boolean, dt: number): void {
+    this.quiet += dt;
+    const heard = this.frames.length > 0 && this.quiet < TOGETHER.gone;
+    if (heard) {
+      this.settle(now - TOGETHER.smooth);
+    }
+    const {state, doing, up, group, person, spot} = this;
+    this.indoors = heard && has(state, "indoors");
+    this.here = heard && !this.indoors;
+    if (!this.here) {
+      group.visible = false;
+      this.tag.show("", null, camera);
+      return;
+    }
+    doingOf(state, doing);
+    up.airborne = has(state, "airborne");
+    up.winging = has(state, "winging");
+    up.paces = has(state, "paces");
+    this.kind = rideOn(state);
+    const far = doing.feet.distanceTo(camera.position);
+    group.visible = far < TOGETHER.seenFrom;
+    if (group.visible) {
+      const ride = this.rideOf(state);
+      for (const one of this.rides.values()) {
+        one.group.visible = one === ride;
+      }
+      this.giveHat();
+      person.dressFor(kitOf(state));
+      person.update(doing, dt, ride?.follow(state, up, dt) ?? null);
+      this.cast();
+    }
+    spot.copy(doing.feet);
+    spot.y +=
+      TOGETHER.tag[this.kind === "none" ? "foot" : this.kind] * doing.size;
+    const {name} = this.who;
+    this.tag.show(
+      far > TOGETHER.says ? `${name} · ${t("{} m", Math.round(far))}` : name,
+      tags ? spot : null,
+      camera,
+    );
+  }
+
+  private rideOf(state: State): Ride | null {
+    const kind = rideOn(state);
+    if (kind === "none") {
+      return null;
+    }
+    const key = `${kind} ${state.which}`;
+    let ride = this.rides.get(key);
+    if (!ride) {
+      ride = new made[kind](state.which, this.town);
+      this.rides.set(key, ride);
+      this.group.add(ride.group);
+    }
+    return ride;
+  }
+
+  /** The go-kart's, once that has come: a copy, as it is in their colour. */
+  private giveHat(): void {
+    const {helmet} = this.town.garage.kart;
+    if (!this.hat && helmet) {
+      this.hat = true;
+      const own = helmet.clone(true);
+      recolour(own, "shell", 0xffffff);
+      this.person.giveHat(own);
+    }
+  }
+
+  /** The dark patch under them. The sun's own picture of somebody, in
+   *  person/figure.ts, is only of this player. */
+  private cast(): void {
+    const {shade, doing, person} = this;
+    const {x, y, z} = doing.feet;
+    const floor = this.town.floor(x, z, y);
+    const dark = 1 - (y - floor) / TOGETHER.shade.gone;
+    shade.visible =
+      this.kind === "none" && doing.way !== "swim" && dark > 0 && !person.bare;
+    shade.position.set(x, floor + 0.04, z);
+    shade.material.opacity = Math.min(1, dark);
+  }
+
+  remove(): void {
+    this.tag.remove();
+    this.group.removeFromParent();
+    // What they rode is mostly made of what this town's own is, so it is only
+    // the person that there is anything to be had back from.
+    this.person.group.traverse(o => {
+      if (o instanceof THREE.Mesh) {
+        (o.geometry as THREE.BufferGeometry).dispose();
+      }
+    });
+    this.shade.material.dispose();
+  }
+}
+
+/** All of them, kept up with whoever is in the party. */
+export class Friends {
+  readonly group = new THREE.Group();
+  private readonly all = new Map<number, Friend>();
+
+  constructor(
+    private readonly party: Party,
+    private readonly town: Here,
+    private readonly app: HTMLElement,
+  ) {
+    party.onState = (seat, at, state) => {
+      this.meet();
+      this.all.get(seat)?.hear(at, state);
+    };
+  }
+
+  find(seat: number): Friend | null {
+    return this.all.get(seat) ?? null;
+  }
+
+  /** Whoever there is to be seen, the host before the rest. */
+  get present(): Array<Friend> {
+    return [...this.all.values()]
+      .filter(one => one.here)
+      .sort((a, b) => a.who.seat - b.who.seat);
+  }
+
+  private meet(): void {
+    const {all, party, group} = this;
+    for (const [seat, one] of all) {
+      if (!party.others.has(seat)) {
+        one.remove();
+        all.delete(seat);
+      }
+    }
+    for (const [seat, who] of party.others) {
+      const one = all.get(seat);
+      if (!one) {
+        const made = new Friend(who, this.town, this.app);
+        all.set(seat, made);
+        group.add(made.group);
+      } else if (one.who !== who) {
+        one.become(who);
+      }
+    }
+  }
+
+  /** After the camera has moved. `tags` is whether to put their names up. */
+  update(camera: THREE.Camera, tags: boolean, dt: number): void {
+    this.meet();
+    const now = this.party.now();
+    for (const one of this.all.values()) {
+      one.update(now, camera, tags, dt);
+    }
+  }
+}
+
+/** How far beside one of them to come down. */
+export const besideOf = (one: Friend): number =>
+  one.kind === "none" ? TOGETHER.beside.foot : TOGETHER.beside.ride;

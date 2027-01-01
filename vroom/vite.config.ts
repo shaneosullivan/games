@@ -18,6 +18,13 @@ export default defineConfig({
   resolve: {
     alias: {
       three: fileURLToPath(new URL("./node_modules/three", import.meta.url)),
+      // And for the same reason, what shared/room.ts and shared/qr.ts use.
+      ...Object.fromEntries(
+        ["peerjs", "qrcode-generator"].map(name => [
+          name,
+          fileURLToPath(new URL(`./node_modules/${name}`, import.meta.url)),
+        ]),
+      ),
     },
   },
 

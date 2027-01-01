@@ -430,6 +430,11 @@ export class Person {
     return this.look;
   }
 
+  /** And what that is: see `dressFor`. */
+  get wornOver(): Kit | null {
+    return this.changing ? null : this.kit;
+  }
+
   /** Puts on what there is to wear for riding, or takes it off again: at once,
    *  or with the hat coming down on to their head. */
   dressFor(kit: Kit | null, atOnce = false): void {

@@ -606,6 +606,23 @@ export class Balloon {
     this.show();
   }
 
+  /** Somebody else's: put where they have it, and looking as it does there. */
+  follow(
+    x: number,
+    y: number,
+    z: number,
+    velocity: THREE.Vector3,
+    {burning, crumpled}: {burning: number; crumpled: number},
+    dt: number,
+  ): void {
+    this.at.set(x, y, z);
+    this.velocity.copy(velocity);
+    this.burning = burning;
+    this.crumpled = clamp(crumpled, 0, 1);
+    this.time += dt;
+    this.show();
+  }
+
   private burn(held: boolean, lift: number, dt: number): void {
     this.time += dt;
     this.since += dt;

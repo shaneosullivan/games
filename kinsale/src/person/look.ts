@@ -92,21 +92,27 @@ const FIRST: Readonly<Look> = {
 
 const KEPT = "kinsale.person";
 
-export function keptLook(): Look {
+/** One that can be made, out of whatever was kept, or came from somebody else. */
+export function tidyLook(said: unknown): Look {
   const look = {...FIRST};
-  try {
-    const was = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Look>;
-    for (const key of Object.keys(COUNTS) as Array<Listed>) {
-      const n = was?.[key];
-      // The lists may have got shorter since it was kept.
-      if (Number.isInteger(n) && n! >= 0 && n! < COUNTS[key]) {
-        look[key] = n!;
-      }
+  const was = (said ?? {}) as Partial<Look>;
+  for (const key of Object.keys(COUNTS) as Array<Listed>) {
+    const n = was[key];
+    // The lists may have got shorter since it was kept.
+    if (Number.isInteger(n) && n! >= 0 && n! < COUNTS[key]) {
+      look[key] = n!;
     }
-  } catch {
-    // Nothing kept, or nothing that can be read: as if it were the first time.
   }
   return look;
+}
+
+export function keptLook(): Look {
+  try {
+    return tidyLook(JSON.parse(localStorage.getItem(KEPT) ?? "{}"));
+  } catch {
+    // Nothing kept, or nothing that can be read: as if it were the first time.
+    return {...FIRST};
+  }
 }
 
 export function keepLook(look: Look): void {

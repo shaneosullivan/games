@@ -17013,3 +17013,68 @@ export const DEV = {
   /** Figures after the point in where they are. Five is about a metre. */
   places: 5,
 } as const;
+
+/** Playing with other people on the same wi-fi: src/together. */
+export const TOGETHER = {
+  /** How many there can be, whoever invited them included. Each is as much to
+   *  draw as the player is. */
+  most: 4,
+  /** What a code is made of, as in Vroom: nothing that looks like a figure. */
+  code: 5,
+  alphabet: "ABCDEFGHJKLMNPQRSTVWXY",
+  /** The clocks: see RoomRules in shared/room.ts. */
+  pings: 1,
+  keepPings: 8,
+  waitFor: 10,
+  /** Seconds without a word from a screen before it has gone. It says something
+   *  every second, however little is going on. */
+  quiet: 9,
+  /** How many times a second each says where they are, and how far behind that
+   *  they are shown, seconds: two of those, so that with one lost there is
+   *  still something to go towards. Nobody here is racing them to a line. */
+  rate: 20,
+  smooth: 0.1,
+  /** With no more news they carry on as they were for this long, seconds, and
+   *  after `gone` are not shown at all. */
+  carries: 0.25,
+  gone: 4,
+  /** How many of the last times are kept to go between. */
+  keeps: 8,
+  /** Further than this from one to the next, metres, they did not go there but
+   *  were put there. The fastest dive is about half of it. */
+  jump: 30,
+  /** Somebody whose screen was lost is looked for this often, seconds, and for
+   *  this long: washing a dog takes a while, and on a tablet that is another
+   *  page, which comes back as if it had been lost. */
+  again: 4,
+  tries: 900,
+  /** How long after that a page still knows that it was in a game, seconds. */
+  remembers: 1800,
+  /** Who invites is listed for others near by. They say so this often, seconds,
+   *  and whoever is looking asks this often. FRESH in api/_nearby.js is how
+   *  long it lasts, and has to be longer than the first. */
+  tells: 20,
+  asks: 5,
+  patience: 8,
+  /** The longest name, as in api/_nearby.js. */
+  name: 20,
+  /** A colour for each, for their name, and their dot on the little map. */
+  colours: ["#1f7ae0", "#e2662f", "#8a3fc4", "#1f9d55"],
+  /** Metres: how far off they are still drawn; how far over their feet their
+   *  name is, and over what they ride; and from how far off it says how far. */
+  seenFrom: 700,
+  tag: {foot: 2.15, horse: 2.9, kart: 1.9, balloon: 2.7},
+  says: 60,
+  /** How far beside somebody to come down, metres, when going to them: on
+   *  foot, and by what they are on. */
+  beside: {foot: 1.6, ride: 2.6},
+  /** Or how far behind them and over them, if they are up in the air. With
+   *  gravity it is on the ground, so many times as far off as they are high, up
+   *  to the `most`; and looking up at them, no steeper than `nod`. */
+  behind: {back: 7, up: 2.5, off: 1.6, most: 90, nod: 0.5},
+  /** The dark patch under somebody on foot: metres across, and how far over the
+   *  ground there is none left. */
+  shade: {across: 1.1, gone: 6},
+  /** How long a word about who has come or gone is up, seconds. */
+  news: 4,
+} as const;

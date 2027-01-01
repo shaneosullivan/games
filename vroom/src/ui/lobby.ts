@@ -4,7 +4,7 @@ import chofterUrl from "../assets/chofter.png";
 import {Party} from "../net/party";
 import {Look} from "../net/protocol";
 import {TrackSpec} from "../track/spec";
-import {joinUrl, qrSquare} from "./qr";
+import {joinUrl, qrSquare} from "../../../shared/qr";
 import {hex, swatch} from "./swatch";
 
 /**

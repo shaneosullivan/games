@@ -209,6 +209,7 @@ src/
   core/climber.ts    climbing, for when there is gravity
   core/gravity.ts    remembers whether there is
   core/clock.ts      remembers the day and the time that were chosen
+  together/          other people's games on the same wi-fi, and them in this one
   render/solar.ts    where the sun really is over Kinsale, at any time
   render/beams.ts    what headlights light up
   render/daylight.ts what colour that makes the light and the sky
@@ -785,6 +786,41 @@ address all along.
 - The clothes, the time of day, the sound, the language and a tour are all kept by
   the browser already. A horse, or a kart left at the kerb, is back where it lives.
 - To try it on a computer: `?quality=light`.
+
+## Playing together
+
+The two people along the top (`ui/together.ts`, `together/`, `TOGETHER` in
+`config.ts`) let up to four play on the same wi-fi. One of them invites, and the
+rest join from a list of who is near, by a five-letter code, or by scanning it.
+Everybody has a name, made up for them until they change it.
+
+- **Each has their own town.** Nothing in it is shared but the people, and what
+  they are on, which is a copy: two can ride the same horse. So nobody waits for
+  anybody, and no game can be spoilt by another. The dogs, the races and the time
+  of day are each player's own.
+- **It is Vroom's way of meeting** (`shared/room.ts`, and its README): the devices
+  talk straight to each other, and only need the internet to be introduced. Here
+  `sameNetwork` is on, so nobody from outside can get in at all.
+- **What is sent** is `together/state.ts`, twenty times a second: all that a
+  `Person` is drawn by. Anything new in `Doing` that shows has to go in there,
+  or the others will not see it. They are drawn `smooth` seconds ago
+  (`together/friends.ts`), so that they glide.
+- **The page being opened again is not the end of it**, as a tablet does that to go
+  indoors (above). The code is in `sessionStorage`, and it is looked for until it
+  is back; a host gets the same code again. Meanwhile the others are told that
+  they are being waited for.
+- **Who is near** is from `api/kinsale/nearby.js`, as a browser cannot look round
+  its own network. Everybody in a house has one address on the internet, and
+  whoever has invited is listed under a scrambled form of it, in `kinsale-nearby/`
+  in R2, for `FRESH` after they last said so. Nobody is listed who has not pressed
+  Invite. With a phone company that puts many homes behind one address there may
+  be a stranger's name there, who cannot be joined. It keeps to `NAME` and `CODE`
+  there, which have to match `TOGETHER`.
+- The old files there are tiny but are never cleared away: a lifecycle rule on
+  the bucket, for that folder and a day, would do it.
+- To try it on one computer, open `localhost` in one tab and `127.0.0.1` in
+  another, which do not share a name. Both have to be in sight, as a hidden tab
+  stops drawing and sends nothing. `window.kinsale.party` is all of it.
 
 ## Jenny's Grooming Salon
 

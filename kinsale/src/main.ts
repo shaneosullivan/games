@@ -40,6 +40,7 @@ import {
   RALLY,
   REFLECTED,
   STABLES,
+  TOGETHER,
   TOURS,
   TRIM,
   UNREFLECTED,
@@ -71,6 +72,10 @@ import {
   placeIn,
 } from "./core/placeLink";
 import {tourIn} from "./core/tours";
+import {Friends, besideOf} from "./together/friends";
+import {Party, invitedTo} from "./together/party";
+import {stateOf} from "./together/state";
+import {buildTogether} from "./ui/together";
 import {
   keepSpeeds,
   keepSpeedsShown,
@@ -1480,6 +1485,7 @@ async function build(
     putOut(from, off);
     const spot = spotIn(flyer.whereabouts);
     renderer.forceContextLoss();
+    party.leaving();
     goIndoors(room, spot);
   };
   const pub = new Pub(
@@ -1700,6 +1706,75 @@ async function build(
       },
     },
   );
+  // Whoever else is here: see src/together.
+  const party = new Party(() => themselves ?? person.wears);
+  const friends = new Friends(party, {floor: under, garage, balloons}, app);
+  scene.add(friends.group);
+  const goToFriend = (seat: number): void => {
+    const one = friends.find(seat);
+    if (!one?.here || flyer.dressing) {
+      return;
+    }
+    getOff();
+    const {x, y, z} = one.at;
+    if (one.aloft) {
+      // Behind them, as there is nothing up there to stand on. With gravity it
+      // is from the ground, and further off the higher they are, looking up.
+      const {back, up, off, most, nod} = TOGETHER.behind;
+      const high = y - under(x, z, y);
+      const far = flyer.gravity
+        ? THREE.MathUtils.clamp(high * off, back, most)
+        : back;
+      flyer.goBack({
+        x: x + Math.sin(one.yaw) * far,
+        y: y + up,
+        z: z + Math.cos(one.yaw) * far,
+        yaw: one.yaw,
+        flies: true,
+        pitch: flyer.gravity ? Math.min(nod, Math.atan2(high, far)) : null,
+        zoom: null,
+        unseen: null,
+      });
+    } else {
+      flyer.flyBeside(one, besideOf(one));
+    }
+  };
+  const talk = buildTogether(app, hud, party, friends, goToFriend);
+  /** They have only just joined, and are to be taken to whoever it was. */
+  let joins = false;
+  const joinIn = async (code: string): Promise<void> => {
+    // Out of the address, or opening the page again tomorrow would be to look
+    // for a game that is long over.
+    history.replaceState(null, "", location.pathname + location.search);
+    await party.join(code);
+    if (!party.on) {
+      talk.open();
+    }
+  };
+  party.onJoined = () => {
+    joins = true;
+    talk.shut();
+  };
+  window.addEventListener("pagehide", () => party.leaving());
+  const doingNow = (indoors: boolean) => () =>
+    stateOf(flyer, herd, garage, balloons, person.wornOver, indoors);
+  const meetFriends = (dt: number): void => {
+    party.tick(dt, doingNow(false));
+    friends.update(camera, !flyer.dressing, dt);
+    talk.update();
+    const {present} = friends;
+    miniMap.others = present.map(({at, who}) => ({
+      x: at.x,
+      z: at.z,
+      colour: TOGETHER.colours[who.seat],
+    }));
+    if (joins && down && present.length > 0) {
+      joins = false;
+      goToFriend(present[0].who.seat);
+    }
+  };
+  /** The way in from space is over, and they can be taken anywhere. */
+  let down = false;
   let eased = 1;
   let detail = 1;
   const fit = (share: number): void => {
@@ -1781,6 +1856,9 @@ async function build(
   };
 
   const draw = (dt: number): void => {
+    if (pub.on || salon.on) {
+      party.tick(dt, doingNow(true));
+    }
     if (pub.on) {
       pub.draw(dt);
       return;
@@ -1861,6 +1939,7 @@ async function build(
         camera,
       );
     }
+    meetFriends(dt);
     balloons.update(flyer, camera, dt);
     sound.burner(balloons.heard);
     riding.show(
@@ -2062,6 +2141,11 @@ async function build(
   const tourCode = tourIn(location.hash);
   let landed: () => void = () => {};
   const onLanding = new Promise<void>(done => (landed = done));
+  void onLanding.then(() => (down = true));
+  const invited = invitedTo(location.hash);
+  if (!party.resume(invited) && invited) {
+    void joinIn(invited);
+  }
   if (tourCode) {
     void tours.open(tourCode, onLanding);
   } else {
@@ -2089,6 +2173,13 @@ async function build(
     const code = tourIn(location.hash);
     if (code) {
       void tours.open(code, Promise.resolve());
+      return;
+    }
+    const invited = invitedTo(location.hash);
+    if (invited) {
+      if (party.code !== invited) {
+        void joinIn(invited);
+      }
       return;
     }
     const next = placeIn(location.hash);
@@ -2182,6 +2273,8 @@ async function build(
         roger,
         kart,
         garage,
+        party,
+        friends,
         pub,
         salon,
         karting,

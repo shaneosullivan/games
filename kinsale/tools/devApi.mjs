@@ -69,11 +69,17 @@ async function ready() {
 export async function answer(req, res) {
   const {pathname} = new URL(req.url, "http://here");
   const [what, code, ...more] = pathname.split("/").slice(3);
-  const file = code ? "tours/[code].js" : "tours/index.js";
-  const run =
+  const file =
     what === "tours" && !more.length
-      ? (await import(pathToFileURL(join(API, file)).href))[req.method]
-      : null;
+      ? code
+        ? "tours/[code].js"
+        : "tours/index.js"
+      : what === "nearby" && !code
+        ? "nearby.js"
+        : null;
+  const run = file
+    ? (await import(pathToFileURL(join(API, file)).href))[req.method]
+    : null;
   if (!run) {
     res.writeHead(404).end();
     return;
@@ -82,7 +88,8 @@ export async function answer(req, res) {
   const said = await run(
     new Request(`http://${req.headers.host}${req.url}`, {
       method: req.method,
-      headers: req.headers,
+      // Vercel says where it was asked from, and nobody else may.
+      headers: {...req.headers, "x-real-ip": req.socket.remoteAddress},
       body: body.length ? body : undefined,
     }),
   );
