@@ -161,7 +161,8 @@ Put below it, as the gallery's games are, it stayed 62 points down when the phon
 was turned on its side: a black strip along the top, and the sticks off the
 bottom. The page is told nothing of that, so it cannot be put right from inside.
 Under the clock, iOS can say that the page is shorter than the screen, so `html`
-is made taller by as much. An iPad is left below its clock. iOS only looks at this
+is made taller by as much. iOS 26 also blurs the top of a page that is under the
+clock, and `#no-blur`, a thin black strip above the clock, is what stops it. An iPad is left below its clock. iOS only looks at this
 when the game is added, so **a copy from before has to be removed and added
 again**.
 

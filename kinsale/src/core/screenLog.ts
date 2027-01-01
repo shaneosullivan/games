@@ -152,6 +152,9 @@ export class ScreenLog {
         .filter(c => c instanceof HTMLCanvasElement)
         .map(boxOf)
         .join(", ")}`,
+      `  Strip against the blur: ${[...document.querySelectorAll("#no-blur")]
+        .map(boxOf)
+        .join(", ")}`,
       `  Heights: ${this.talls()}`,
       `  Sizes put right by hand (html, body, game): ${forced}`,
       `  Last touch: ${this.touched}`,

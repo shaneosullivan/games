@@ -46,6 +46,21 @@
           html {
             height: min(100lvh, calc(100% + env(safe-area-inset-top)));
           }
+          /* iOS blurs the top of whatever goes under the clock, and the first
+             of the buttons with it, unless what is fixed there is all of one
+             colour, right across and more than 10px tall. So this is as little
+             of that as will do, up above the clock, and nothing at all where
+             there is no clock over the page. It has to be seen, and to be able
+             to be touched, or it may not be counted. */
+          #no-blur {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: min(12px, env(safe-area-inset-top));
+            background-color: #000;
+            z-index: 100;
+          }
         }
       }
       /* Or what is laid out in it is not cut off at its edges: the settings wait
@@ -73,6 +88,7 @@
   </head>
   <body>
     <div id="app"></div>
+    <div id="no-blur"></div>
     <script type="module" src="/src/main.ts"></script>
     <script
       defer
