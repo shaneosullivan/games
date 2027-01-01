@@ -7,6 +7,7 @@ import {chooseName, inventName, myName} from "../together/names";
 import type {Friends} from "../together/friends";
 import {type News, type Party, codeIn, isCode} from "../together/party";
 import {buildDialog} from "./dialog";
+import {ownKeys} from "./ownKeys";
 
 // The two people in the row along the top, and what they open: what they are
 // called, and a choice of inviting others or going to join them. Once they are
@@ -192,6 +193,7 @@ export function buildTogether(
 
   const dialog = buildDialog(host, "k-party", () => {
     keepName();
+    noKeys();
     lookout.look(false);
     // It has been read, and is not for the next time.
     party.failed = "none";
@@ -266,6 +268,10 @@ export function buildTogether(
     typed,
     make("p", "", t("Everybody has to be on the same wi-fi.")),
   );
+  const noKeys = ownKeys([
+    {box: name, under: label},
+    {box: code, under: typed, only: TOGETHER.alphabet},
+  ]);
 
   const list = (who: Array<Host> | null): void => {
     near.hidden = (who?.length ?? 0) > 0;
@@ -317,6 +323,9 @@ export function buildTogether(
     alone.hidden = stage !== "alone";
     busy.hidden = stage !== "busy" && stage !== "lost";
     on.hidden = stage !== "on";
+    if (alone.hidden) {
+      noKeys();
+    }
     people.classList.toggle("on", stage === "on" || stage === "lost");
     count.textContent = stage === "on" ? String(others.size + 1) : "";
     wait.textContent =
@@ -397,6 +406,7 @@ export function buildTogether(
     say,
     update,
     shut: () => {
+      noKeys();
       lookout.look(false);
       dialog.show(false);
     },
