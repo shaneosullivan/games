@@ -820,6 +820,12 @@ export const TERRACE = {
   drive: 0.16,
   /** Ground within this many metres of a road's edge is the road's. */
   clearOfRoad: 2,
+  /** And past that it is dug no deeper than this, metres, and this much more
+   *  for each metre from the level part of the road. */
+  byRoad: {from: 1, slope: 0.5},
+  /** One that is level with the lowest ground round it is not dug out for, if
+   *  the highest is over it by more than this: it is built into the hill. */
+  deepest: 4,
   /** Floor to floor, for one built down a slope. */
   floor: 2.8,
   /** No house stands lower than this over the tide. */
