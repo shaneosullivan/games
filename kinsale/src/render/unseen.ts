@@ -131,6 +131,9 @@ export class Unseen {
   /** Which way the first sliver is, and how much of a turn they all are. */
   private from = 0;
   private across = 0;
+  /** How far off the nearest of the sea is that is not behind something,
+   *  metres: none if it is further than is looked, or 0 if nobody knows. */
+  sea = 0;
 
   constructor(private readonly blinds: Blinds) {}
 
@@ -166,6 +169,7 @@ export class Unseen {
 
   /** Follows the skyline. False if there is no use in it from here. */
   private look(camera: THREE.PerspectiveCamera, above: number): boolean {
+    this.sea = 0;
     if (above > UNSEEN.below) {
       return false;
     }
@@ -188,6 +192,7 @@ export class Unseen {
       // Indoors.
       return false;
     }
+    let sea = Infinity;
     for (let s = 0; s < UNSEEN.slivers; s++) {
       const a = this.from + ((s + 0.5) / UNSEEN.slivers) * this.across;
       const dx = Math.cos(a);
@@ -195,12 +200,17 @@ export class Unseen {
       let most = -Infinity;
       let ring = 0;
       const row = s * RINGS;
-      for (let d = 2; d < UNSEEN.reach; d += Math.max(1.4, d * 0.03)) {
+      for (let d = 2; d < UNSEEN.reach; d += Math.max(1.8, d * 0.045)) {
         const now = ringOf(d);
         while (ring < now) {
           line[row + ring++] = most;
         }
-        const up = (blinds.at(ex + dx * d, ez + dz * d) - ey) / d;
+        const top = blinds.at(ex + dx * d, ez + dz * d);
+        // Off the edge of the map it is not known what there is.
+        if (top <= 0 && top > -1e3 && d < sea && -ey / d >= most) {
+          sea = d;
+        }
+        const up = (top - ey) / d;
         if (up > most) {
           most = up;
         }
@@ -209,6 +219,7 @@ export class Unseen {
         line[row + ring++] = most;
       }
     }
+    this.sea = sea;
     return true;
   }
 

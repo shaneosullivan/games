@@ -257,10 +257,10 @@ function shapesOf(squares: ReadonlyArray<Square>): Array<THREE.BufferGeometry> {
 
 /** Longest sides, metres, that count as small: nothing of a triangle all of
  *  whose sides are shorter is to be seen from far enough off. */
-const SMALL = [1.6, 0.6] as const;
+const SMALL = [3.2, 1.6, 0.6] as const;
 /** How many numbers of the list there are without anything shorter than each
  *  of those, and then in all. */
-type Crumbs = [number, number, number];
+type Crumbs = [number, number, number, number];
 
 /** Copies a square's list of triangles with the biggest ones first, so that
  *  the small ones can be left off the end of it: see `thinOut`. */
@@ -283,11 +283,12 @@ function bigFirst(
   for (let t = 0; t < kinds.length; t++) {
     const [a, b, c] = [data[t * 3], data[t * 3 + 1], data[t * 3 + 2]];
     const long = Math.max(side(a, b), side(b, c), side(c, a));
-    kinds[t] = long >= limits[0] ? 0 : long >= limits[1] ? 1 : 2;
+    const kind = limits.findIndex(l => long >= l);
+    kinds[t] = kind < 0 ? SMALL.length : kind;
   }
-  const upTo: Crumbs = [0, 0, 0];
+  const upTo: Crumbs = [0, 0, 0, 0];
   let n = start;
-  for (let kind = 0; kind < 3; kind++) {
+  for (let kind = 0; kind <= SMALL.length; kind++) {
     for (let t = 0; t < kinds.length; t++) {
       if (kinds[t] === kind) {
         to[n++] = data[t * 3] + before;
@@ -316,8 +317,8 @@ export function thinOut(eye: THREE.Vector3, metres: number): void {
     const y = center.y + at[13] - eye.y;
     const z = center.z + at[14] - eye.z;
     const away = Math.sqrt(x * x + y * y + z * z) - radius;
-    drawRange.count =
-      upTo[away > SMALL[0] * metres ? 0 : away > SMALL[1] * metres ? 1 : 2];
+    const kind = SMALL.findIndex(l => away > l * metres);
+    drawRange.count = upTo[kind < 0 ? SMALL.length : kind];
   }
 }
 
