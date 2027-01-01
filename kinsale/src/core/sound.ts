@@ -95,6 +95,18 @@ const LIFTS: Record<
   },
 };
 
+/** Water being stirred up: how high the churning of it is and the fizz on top,
+ *  how loud each is, how many bubbles a second there are at first and in the
+ *  end, how high the biggest and the smallest, and how loud one is. */
+const FROTH = {
+  seethe: 480,
+  fizz: 3600,
+  loud: [0.42, 0.13],
+  bubbles: [5, 24],
+  pitch: [190, 900],
+  pop: 0.2,
+} as const;
+
 /** One of those, worked out. Every other one is a clop, and lower. */
 function knock(c: AudioContext, which: number): AudioBuffer {
   const pitch = (which % 2 ? 0.84 : 1.08) * (0.96 + 0.04 * (which >> 1));
@@ -133,6 +145,10 @@ export class Sound {
   private purrs: {all: AudioParam; beat: AudioParam} | null = null;
   private rush: GainNode | null = null;
   private roar: GainNode | null = null;
+  private fizz: Array<AudioParam> | null = null;
+  /** Parts of a bubble still owed, as so many a second is not a whole number a
+   *  frame. */
+  private bubbles = 0;
   private voiced: GainNode | null = null;
   private quiet: boolean;
   private readonly off: Record<CarNoise, boolean> = {
@@ -307,6 +323,8 @@ export class Sound {
       }
     });
     const gain = c.createGain();
+    // Nothing at all until then: left alone it would be wide open.
+    gain.gain.value = 0;
     this.fade(gain.gain, level, 0.015, fall, late);
     o.connect(gain).connect(this.out!);
     o.start(t);
@@ -478,6 +496,55 @@ export class Sound {
     // Not a sound until it is time for it.
     gain.gain.value = 0;
     this.fade(gain.gain, level, rise, fall, late);
+  }
+
+  /** The water frothing and bubbling round somebody who stirs it up, for as
+   *  long as they do: how much, from 0 to 1, once a frame. */
+  froth(much: number, dt: number): void {
+    const c = this.context;
+    if (!c || !this.out || (much === 0 && !this.fizz)) {
+      return;
+    }
+    if (!this.fizz) {
+      this.fizz = [
+        [FROTH.seethe, 0.5],
+        [FROTH.fizz, 0.7],
+      ].map(([pitch, narrow]) => {
+        const {gain} = this.hiss(pitch, narrow, true);
+        gain.gain.value = 0;
+        return gain.gain;
+      });
+    }
+    // Never even, or it would be a tap left running.
+    const t = c.currentTime;
+    for (const [k, gain] of this.fizz.entries()) {
+      // By its root, as the first of the rings is there to be seen at once.
+      const level = Math.sqrt(much) * FROTH.loud[k] * (0.5 + Math.random());
+      gain.setTargetAtTime(level, t, 0.05);
+    }
+    if (much === 0 || !this.ready) {
+      this.bubbles = 0;
+      return;
+    }
+    // One from the first, and then more and more of them.
+    const [few, many] = FROTH.bubbles;
+    this.bubbles += (few + (many - few) * much) * dt * 2 * Math.random();
+    for (; this.bubbles >= 1; this.bubbles--) {
+      // Mostly small ones, which are higher, and now and then a big one.
+      const [low, high] = FROTH.pitch;
+      const pitch = low * (high / low) ** Math.sqrt(Math.random());
+      const long = 0.05 + 18 / pitch;
+      this.note(
+        "sine",
+        [
+          [0, pitch],
+          [long, pitch * 1.9],
+        ],
+        FROTH.pop * (0.4 + 0.6 * much) * (0.4 + 0.6 * Math.random()),
+        long,
+        0.05 * Math.random(),
+      );
+    }
   }
 
   /** How loud the water is that they are skimming, from 0 to 1. */
