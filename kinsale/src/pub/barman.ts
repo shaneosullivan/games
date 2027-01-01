@@ -1,8 +1,6 @@
 import * as THREE from "three";
-import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
-import armsUrl from "../assets/barman.glb";
 import {PUB} from "../config";
-import type {Wear} from "../person/gloves";
+import {Arms, WRIST} from "./arms";
 import {canvas} from "./joinery";
 import type {Brand} from "./stout";
 
@@ -11,23 +9,12 @@ import type {Brand} from "./stout";
 // in models/barman.py. Everything is about the middle of the drip tray, x to the
 // right of whoever is pouring, y up from the counter and z back towards them.
 
-const PINK = new THREE.Color(0xffe4dc);
-const DOWN = new THREE.Vector3(0, -1, 0);
 const ACROSS = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
-const wrist = new THREE.Vector3();
-const shoulder = new THREE.Vector3();
-const elbow = new THREE.Vector3();
 const way = new THREE.Vector3();
 const out = new THREE.Vector3();
 const twist = new THREE.Quaternion();
-
-/** The joint of the wrist in each of the hands. */
-const WRIST = {
-  tap: [0.0235, 0.003, 0.1165],
-  glass: [0.048, -0.0326, 0.0983],
-} as const;
 
 /** The hand on the tap as the model has it (models/barman.py): where its
  *  knuckles are, how far under them the middle of the handle is, and how far
@@ -43,80 +30,14 @@ const PALM = new THREE.Quaternion().setFromRotationMatrix(
   ),
 );
 
-interface Arm {
-  hand: THREE.Object3D;
-  upper: THREE.Object3D;
-  fore: THREE.Object3D;
-}
-
-export class Barman {
-  /** The taps, which stay where they are, and the arms, which go to one or the
-   *  other of them. */
+export class Barman extends Arms {
+  /** They stay where they are, and the arms go to one or the other of them. */
   readonly taps = new THREE.Group();
-  readonly arms = new THREE.Group();
   private readonly handles = new Map<Brand, THREE.Group>();
-  private readonly paints = new Map<string, THREE.MeshStandardMaterial>();
-  private readonly knuckles: Array<THREE.Mesh> = [];
-  private left: Arm | null = null;
-  private right: Arm | null = null;
 
   constructor() {
+    super("tap_hand");
     this.build();
-  }
-
-  async load(): Promise<void> {
-    const {scene} = await new GLTFLoader().loadAsync(armsUrl);
-    scene.traverse(o => {
-      if (o instanceof THREE.Mesh) {
-        const m = o.material as THREE.MeshStandardMaterial;
-        this.paints.set(m.name, m);
-        o.receiveShadow = o.castShadow = true;
-        o.frustumCulled = false;
-      }
-    });
-    const part = (name: string, turned: boolean): THREE.Object3D => {
-      const made = scene.getObjectByName(name)?.clone(true);
-      if (!made) {
-        throw new Error(`barman.glb has no ${name}`);
-      }
-      const one = new THREE.Group();
-      made.scale.x = turned ? -1 : 1;
-      if (name === "upperarm") {
-        made.scale.x *= 0.86;
-        made.scale.z = 0.86;
-        made.scale.y = PUB.pour.upper / 0.225;
-      }
-      one.add(made);
-      this.arms.add(one);
-      return one;
-    };
-    this.left = {
-      hand: part("glass_hand", true),
-      upper: part("upperarm", true),
-      fore: part("forearm", true),
-    };
-    this.right = {
-      hand: part("tap_hand", false),
-      upper: part("upperarm", false),
-      fore: part("forearm", false),
-    };
-    this.right.hand.traverse(o => {
-      if (o instanceof THREE.Mesh) {
-        this.knuckles.push(o);
-      }
-    });
-  }
-
-  /** In the colours of whoever they are. */
-  show({skin, cloth}: Wear): void {
-    // The lights over the bar are bright, and wash out how a hand is shaped.
-    this.paints.get("hand")?.color.copy(skin).multiplyScalar(0.8);
-    this.paints
-      .get("nail")
-      ?.color.copy(skin)
-      .lerp(PINK, 0.35)
-      .multiplyScalar(0.84);
-    this.paints.get("shirt")?.color.copy(cloth).multiplyScalar(0.7);
   }
 
   /** The glass is where `glass` is, and this tap is pulled so far. */
@@ -173,46 +94,6 @@ export class Barman {
       THREE.MathUtils.lerp(up[0], down[0], pull),
       THREE.MathUtils.lerp(up[1], down[1], pull),
     ]);
-  }
-
-  private reach(
-    {hand, upper, fore}: Arm,
-    side: number,
-    at: readonly [number, number, number],
-    from: readonly [number, number, number],
-    /** Which way the elbow goes: out to the side, and up. */
-    bends: readonly [number, number],
-  ): void {
-    wrist
-      .set(at[0] * side, at[1], at[2])
-      .applyQuaternion(hand.quaternion)
-      .add(hand.position);
-    shoulder.set(from[0] * side, from[1], from[2]);
-    const [a, b] = [PUB.pour.upper, PUB.pour.fore];
-    way.copy(wrist).sub(shoulder);
-    let far = way.length();
-    way.divideScalar(far);
-    const most = (a + b) * PUB.pour.straight;
-    if (far > most) {
-      // They lean in with that shoulder, and never have the arm out straight.
-      shoulder.addScaledVector(way, far - most);
-      far = most;
-    }
-    const along = (a * a - b * b + far * far) / (2 * far);
-    const off = Math.sqrt(Math.max(0, a * a - along * along));
-    out.set(side * bends[0], bends[1], 0.1);
-    out.addScaledVector(way, -out.dot(way)).normalize();
-    elbow.copy(shoulder).addScaledVector(way, along).addScaledVector(out, off);
-    upper.position.copy(shoulder);
-    upper.quaternion.setFromUnitVectors(
-      DOWN,
-      out.copy(elbow).sub(shoulder).normalize(),
-    );
-    fore.position.copy(elbow);
-    fore.quaternion.setFromUnitVectors(
-      DOWN,
-      out.copy(wrist).sub(elbow).normalize(),
-    );
   }
 
   private build(): void {

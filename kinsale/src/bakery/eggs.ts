@@ -6,6 +6,7 @@ import {
   type Dish,
   type Finger,
   type Kit,
+  type Meal,
   near,
   starsFor,
 } from "./cook";
@@ -22,6 +23,7 @@ const SHELL = 0xe2a878;
 
 const hit = new THREE.Vector3();
 const spot = new THREE.Vector3();
+const FLAT = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const UPRIGHT = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.03);
 
 /** Half a shell, with a broken edge. `way` is 1 for the top of it. */
@@ -75,6 +77,8 @@ class Shell {
   readonly group = new THREE.Group();
   readonly v = new THREE.Vector3();
   cracked = 0;
+  /** How many bits have come off it. */
+  bits = 0;
   opened = -1;
   private readonly halves = [half(1), half(-1)];
 
@@ -92,6 +96,40 @@ class Shell {
     top.rotation.z = 1.5 * apart + gap * 20;
     low.rotation.z = -1.5 * apart - gap * 12;
   }
+}
+
+/** A bit of shell, with points to it. */
+function chip(): THREE.Mesh {
+  const big = 0.006 + Math.random() * 0.0035;
+  const at: Array<number> = [];
+  const n = 5;
+  for (let k = 0; k < n; k++) {
+    const [a, b] = [k, k + 1].map(i => {
+      const t = ((i % n) / n) * Math.PI * 2;
+      const r = big * (0.6 + 0.4 * Math.sin((i % n) * 2.6 + big * 4e3));
+      return [Math.cos(t) * r, 0, Math.sin(t) * r];
+    });
+    // It is curved, as what it came off was.
+    at.push(0, big * 0.32, 0, ...b, ...a);
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  shape.computeVertexNormals();
+  const one = new THREE.Mesh(
+    shape,
+    new THREE.MeshStandardMaterial({
+      color: SHELL,
+      roughness: 0.6,
+      side: THREE.DoubleSide,
+    }),
+  );
+  one.castShadow = true;
+  one.rotation.set(
+    (Math.random() - 0.5) * 0.9,
+    Math.random() * 6,
+    (Math.random() - 0.5) * 0.9,
+  );
+  return one;
 }
 
 /** One that is in the pan. */
@@ -247,6 +285,10 @@ export class Eggs implements Cook {
   private dragging = false;
   private readonly start = {x: 0, y: 0};
   private readonly home = new THREE.Vector3(-0.2, E.r * 1.2, 0.03);
+  /** Shell in with the eggs, and the bit that they have hold of. */
+  readonly chips: Array<THREE.Mesh> = [];
+  private picked: THREE.Mesh | null = null;
+  private readonly pinch = new THREE.Vector3();
   private knocked = 0;
   private serving = -1;
   private oops = 0;
@@ -274,6 +316,22 @@ export class Eggs implements Cook {
     const {shell} = this;
     this.start.x = finger.x;
     this.start.y = finger.y;
+    let least: number = E.picks;
+    for (const one of this.serving < 0 ? this.chips : []) {
+      const off = finger.ray.distanceToPoint(one.getWorldPosition(spot));
+      if (off < least) {
+        least = off;
+        this.picked = one;
+      }
+    }
+    if (this.picked) {
+      // Out of the egg, and up with the finger.
+      this.group.attach(this.picked);
+      this.pinch.copy(this.picked.position);
+      this.kit.sound.pop();
+      this.move(finger);
+      return;
+    }
     if (shell && shell.opened < 0) {
       const off = finger.ray.distanceToPoint(shell.group.position);
       // A finger is a good bit wider than an egg.
@@ -287,7 +345,12 @@ export class Eggs implements Cook {
   }
 
   move(finger: Finger): void {
-    if (this.held) {
+    if (this.picked) {
+      FLAT.constant = -0.04;
+      if (finger.ray.intersectPlane(FLAT, hit)) {
+        this.pinch.copy(hit);
+      }
+    } else if (this.held) {
       const on = finger.ray.intersectPlane(UPRIGHT, hit);
       if (on) {
         this.held.copy(on);
@@ -302,7 +365,25 @@ export class Eggs implements Cook {
   }
 
   up(): void {
-    const {shell} = this;
+    const {shell, picked} = this;
+    this.picked = null;
+    if (picked) {
+      const {x, z} = picked.position;
+      if (Math.hypot(x, z) > P.r + 0.012) {
+        // Out of the pan, and that is the last of it.
+        this.chips.splice(this.chips.indexOf(picked), 1);
+        this.group.remove(picked);
+        this.kit.sound.clink();
+        this.say(
+          this.chips.length
+            ? "Got a bit! There is more"
+            : "All the shell is out!",
+        );
+      } else {
+        this.sink(picked);
+      }
+      return;
+    }
     if (this.held && shell) {
       const {x, y} = shell.group.position;
       if (shell.cracked >= 1 && Math.hypot(x, 0.03) < P.r * 0.8 && y > 0.03) {
@@ -340,6 +421,7 @@ export class Eggs implements Cook {
     if (all.length === 2 && this.serving < 0) {
       this.part(all[0], all[1]);
     }
+    this.picked?.position.lerp(this.pinch, 1 - Math.exp(-20 * dt));
     if (this.shell) {
       this.handle(this.shell, dt);
     }
@@ -440,6 +522,10 @@ export class Eggs implements Cook {
     } else if (knock > E.cracks && this.knocked === 0) {
       this.knocked = 0.16;
       const was = shell.cracked;
+      // A gentle knock is a clean crack. A hard one, or one too many, is not.
+      shell.bits +=
+        Math.max(0, Math.round((knock - E.chips) * E.chipped)) +
+        (was >= 1 ? 1 : 0);
       shell.cracked += Math.min(1, knock / 0.95);
       this.kit.sound.crack(Math.min(1, fast));
       if (was < 1 && shell.cracked >= 1) {
@@ -470,7 +556,36 @@ export class Eggs implements Cook {
     }
     this.all.push(egg);
     this.pan.group.add(egg.group);
+    const bits = Math.min(5, (this.shell?.bits ?? 0) + (dropped ? 4 : 0));
+    for (let k = 0; k < bits; k++) {
+      const one = chip();
+      const a = Math.random() * 7;
+      const r = 0.024 + Math.random() * 0.016;
+      one.position.set(Math.cos(a) * r, E.thick + 0.0006, Math.sin(a) * r);
+      egg.group.add(one);
+      this.chips.push(one);
+    }
+    if (bits && !dropped) {
+      this.say("Oh no, some shell fell in! Pick it out");
+    }
     this.kit.sound.splat(0.9);
+  }
+
+  /** Let go of in the pan, and it is back in an egg. */
+  private sink(one: THREE.Mesh): void {
+    const near1 = this.all.reduce((a, b) =>
+      a.group.getWorldPosition(hit).distanceTo(one.position) <
+      b.group.getWorldPosition(spot).distanceTo(one.position)
+        ? a
+        : b,
+    );
+    near1.group.attach(one);
+    const {position} = one;
+    const k = Math.min(
+      1,
+      (near1.wide * 0.9) / Math.max(1e-4, Math.hypot(position.x, position.z)),
+    );
+    position.set(position.x * k, E.thick + 0.0006, position.z * k);
   }
 
   /** Over to the plate, and off the end of the pan on to it. */
@@ -530,6 +645,7 @@ export class Eggs implements Cook {
           got: all.filter(e => !e.broken).length / all.length,
         },
         {says: "Two eggs", got: all.length / E.many},
+        {says: "No shell in it", got: Math.max(0, 1 - this.chips.length / 3)},
       ];
       this.dish = {marks, stars: starsFor(marks)};
     }
@@ -554,6 +670,9 @@ export class Eggs implements Cook {
       bad = true;
     } else if (this.oops > 0) {
       hint = this.said;
+    } else if (this.chips.length) {
+      hint = "There is shell in it. Drag it out of the pan";
+      done = waiting ? Math.min(1, least) : undefined;
     } else if (waiting) {
       done = Math.min(1, least);
       hint =
@@ -573,6 +692,23 @@ export class Eggs implements Cook {
               : "Pick up the egg, and knock it on the edge of the pan";
     }
     this.asks = {view, hint, bad, done, heat: this.serving < 0, picks: serve};
+  }
+
+  meal(): Meal {
+    return {
+      parts: this.bases,
+      lies: (x, z) => {
+        for (const egg of this.all) {
+          const at = egg.group.getWorldPosition(spot);
+          if (Math.hypot(x - at.x, z - at.z) < egg.wide * 0.92) {
+            return at.y + E.thick;
+          }
+        }
+        return null;
+      },
+      // It is too thin for anybody to see what it is like in there.
+      inside: null,
+    };
   }
 
   dispose(): void {

@@ -1,17 +1,18 @@
 import * as THREE from "three";
 import {BAKERY} from "../config";
-import {Bits} from "./bits";
 import {
   type Asks,
   type Cook,
   type Dish,
   type Finger,
   type Kit,
+  type Meal,
   near,
   starsFor,
 } from "./cook";
 import {Floppy} from "./floppy";
 import {Pool, Stream, cooks} from "./food";
+import {Garnish, tools} from "./garnish";
 import {Pan} from "./pan";
 
 // Pancakes, three in a pile. Batter is poured for as long as a finger is down,
@@ -25,7 +26,6 @@ const BATTER = 0xf6e3b0;
 
 const from = new THREE.Vector3();
 const spot = new THREE.Vector3();
-const going = new THREE.Vector3();
 
 /** One side of it. `holes` is the bubbles that burst while it was the top. */
 const SIDE = /* glsl */ `
@@ -79,6 +79,11 @@ class Pancake {
     this.pool.mesh.castShadow = true;
   }
 
+  /** How far out it comes that way, as it lies on the plate. */
+  reach(t: number): number {
+    return this.body?.reachAt(PLATE[0], PLATE[2], t) ?? 0;
+  }
+
   /** It has set, and comes away from the pan. */
   loosen(pan: Pan): Floppy {
     const {pool} = this;
@@ -93,13 +98,6 @@ class Pancake {
 
 type Stage = "pour" | "first" | "air" | "second" | "over" | "lost" | "top";
 
-const TOPS = [
-  {id: "lemon", art: "🍋", says: "Lemon"},
-  {id: "sugar", art: "🍚", says: "Sugar"},
-  {id: "berries", art: "🫐", says: "Blueberries"},
-  {id: "chocolate", art: "🍫", says: "Chocolate"},
-];
-
 export class Pancakes implements Cook {
   readonly group = new THREE.Group();
   readonly pan = new Pan();
@@ -109,9 +107,7 @@ export class Pancakes implements Cook {
   now = new Pancake();
   readonly pile: Array<Pancake> = [];
   private readonly stream = new Stream(BATTER);
-  private readonly berries: Bits;
-  private readonly drops: Bits;
-  private readonly sugar: Bits;
+  readonly garnish: Garnish;
   private pouring = false;
   private finger: {x: number; y: number} | null = null;
   private flicked = false;
@@ -122,49 +118,19 @@ export class Pancakes implements Cook {
   private flips = 0;
   private clean = 0;
   private readonly cooked: Array<number> = [];
-  private readonly topped = new Set<string>();
-  private shower: {id: string; left: number; due: number} | null = null;
   private finish = false;
   private folded = 0;
 
   constructor(private readonly kit: Kit) {
-    const floor = (x: number, _y: number, z: number) => this.under(x, z);
-    this.berries = new Bits(
-      {
-        shape: new THREE.IcosahedronGeometry(0.0078, 2),
-        r: 0.0078,
-        bounce: 0.38,
-        rough: 0.45,
-        most: 36,
-      },
-      floor,
-    );
-    this.drops = new Bits(
-      {
-        shape: new THREE.SphereGeometry(0.0042, 10, 8),
-        r: 0.0042,
-        bounce: 0,
-        rough: 0.15,
-        most: 260,
-      },
-      floor,
-    );
-    this.sugar = new Bits(
-      {
-        shape: new THREE.BoxGeometry(0.0017, 0.0017, 0.0017),
-        r: 0.00085,
-        bounce: 0.15,
-        most: 420,
-      },
-      floor,
-    );
-    this.group.add(
-      this.pan.group,
-      this.stream.mesh,
-      this.berries.mesh,
-      this.drops.mesh,
-      this.sugar.mesh,
-    );
+    this.garnish = new Garnish(kit.sound, (x, z) => {
+      const r = Math.hypot(x - PLATE[0], z - PLATE[2]);
+      const one = this.pile.at(-1);
+      const wide = one
+        ? one.reach(Math.atan2(z - PLATE[2], x - PLATE[0])) * 0.97
+        : 0;
+      return r < wide ? this.high + 0.0008 : null;
+    });
+    this.group.add(this.pan.group, this.stream.mesh, this.garnish.group);
     this.pan.group.add(this.now.pool.mesh);
     this.now.pool.mesh.visible = false;
   }
@@ -173,24 +139,11 @@ export class Pancakes implements Cook {
     return 0.011 + this.pile.length * C.thick * 1.25;
   }
 
-  /** What is there for things to land on, over by the plate. */
-  private under(x: number, z: number) {
-    const [dx, dz] = [x - PLATE[0], z - PLATE[2]];
-    const r = Math.hypot(dx, dz);
-    const wide = this.pile.at(-1)?.wide ?? 0;
-    if (r < wide) {
-      // A little higher in the middle, so that berries do roll.
-      const k = 0.02 / wide;
-      return {
-        y: this.high + 0.002 * (1 - (r / wide) ** 2),
-        nx: dx * k,
-        nz: dz * k,
-      };
-    }
-    return r < 0.13 ? {y: 0.011, nx: -dx, nz: -dz} : {y: 0};
-  }
-
   down(finger: Finger): void {
+    if (this.stage === "top") {
+      this.garnish.down(finger);
+      return;
+    }
     this.finger = {x: finger.x, y: finger.y};
     this.flicked = false;
     const {body} = this.now;
@@ -204,7 +157,11 @@ export class Pancakes implements Cook {
 
   move(finger: Finger): void {
     const {finger: start, pan} = this;
-    if (!start || this.stage === "top" || this.stage === "over") {
+    if (this.stage === "top") {
+      this.garnish.move(finger);
+      return;
+    }
+    if (!start || this.stage === "over") {
       return;
     }
     const c = THREE.MathUtils.clamp;
@@ -231,6 +188,7 @@ export class Pancakes implements Cook {
 
   up(): void {
     this.finger = null;
+    this.garnish.up();
     if (this.pouring && this.now.pool.much > 0) {
       this.poured();
     }
@@ -278,14 +236,10 @@ export class Pancakes implements Cook {
       this.stage = "top";
     } else if (id === "eat") {
       this.finish = true;
+      this.garnish.done();
       this.clock = 0;
-    } else if (!this.shower) {
-      this.topped.add(id);
-      this.shower = {
-        id,
-        left: id === "berries" ? 12 : id === "sugar" ? 130 : 170,
-        due: 0,
-      };
+    } else {
+      this.garnish.choose(id);
     }
   }
 
@@ -361,9 +315,8 @@ export class Pancakes implements Cook {
       }
       this.another();
     }
-    this.sprinkle(dt);
-    for (const one of [this.berries, this.drops, this.sugar]) {
-      one.step(dt);
+    if (stage === "top") {
+      this.garnish.step(dt);
     }
     if (this.finish && this.clock > 0.5 && !this.dish) {
       this.mark();
@@ -479,60 +432,6 @@ export class Pancakes implements Cook {
     this.pan.still();
   }
 
-  private sprinkle(dt: number): void {
-    const {shower} = this;
-    if (!shower) {
-      return;
-    }
-    shower.due -= dt;
-    while (shower.due <= 0 && shower.left > 0) {
-      shower.left--;
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * 0.06;
-      const wide = this.pile.at(-1)?.wide ?? 0.07;
-      if (shower.id === "chocolate") {
-        // To and fro over it, like somebody would.
-        const t = shower.left / 170;
-        from.set(
-          PLATE[0] + wide * 0.85 * (2 * t - 1),
-          0.2,
-          PLATE[2] +
-            wide *
-              0.9 *
-              Math.sqrt(1 - 0.72 * (2 * t - 1) ** 2) *
-              Math.sin(t * Math.PI * 12),
-        );
-      } else {
-        from.set(PLATE[0] + Math.cos(a) * r, 0.24, PLATE[2] + Math.sin(a) * r);
-      }
-      going.set(
-        (Math.random() - 0.5) * 0.06,
-        -0.3,
-        (Math.random() - 0.5) * 0.06,
-      );
-      if (shower.id === "berries") {
-        this.berries.drop(from, going, 0x2f3b78, 0.85 + Math.random() * 0.35);
-        shower.due += 0.075;
-        this.kit.sound.pop();
-      } else if (shower.id === "sugar") {
-        this.sugar.drop(from, going, 0xffffff, 0.8 + Math.random() * 0.6);
-        shower.due += 0.008;
-      } else {
-        const lemon = shower.id === "lemon";
-        this.drops.drop(
-          from,
-          going,
-          lemon ? 0xf7e36a : 0x3a1a0c,
-          lemon ? 0.5 : 0.75,
-        );
-        shower.due += 0.007;
-      }
-    }
-    if (shower.left === 0) {
-      this.shower = null;
-    }
-  }
-
   private mark(): void {
     const sides = this.cooked.map(d => near(d, 1, 0.8));
     const marks = [
@@ -542,7 +441,7 @@ export class Pancakes implements Cook {
       },
       {says: "Flipping", got: Math.min(1, this.clean / this.pile.length)},
       {says: "A good pile", got: this.pile.length / C.many},
-      {says: "Something on top", got: this.topped.size ? 1 : 0},
+      {says: "Something on top", got: this.garnish.used.size ? 1 : 0},
     ];
     this.dish = {marks, stars: starsFor(marks)};
   }
@@ -558,10 +457,22 @@ export class Pancakes implements Cook {
     if (stage === "top") {
       asks.view = "plate";
       asks.heat = false;
-      asks.hint = this.finish ? "" : "What would you like on top?";
-      asks.picks = this.finish
-        ? []
-        : [{id: "eat", art: "😋", says: "Ready to eat"}, ...TOPS];
+      if (!this.finish) {
+        asks.hint = this.garnish.hint;
+        asks.picks = [{id: "eat", art: "😋", says: "Ready to eat"}];
+        asks.tools = tools(
+          "lemon",
+          "sugar",
+          "peanut",
+          "nutella",
+          "strawberries",
+          "raspberries",
+          "blueberries",
+          "banana",
+          "sauce",
+        );
+        asks.tool = this.garnish.tool;
+      }
     } else if (stage === "pour") {
       asks.hint = this.pouring
         ? pool.much < C.enough
@@ -608,6 +519,24 @@ export class Pancakes implements Cook {
       asks.done = undefined;
     }
     this.asks = asks;
+  }
+
+  meal(): Meal {
+    return {
+      parts: [
+        ...this.pile.flatMap(one => (one.body ? [one.body.mesh] : [])),
+        this.garnish.group,
+      ],
+      lies: (x, z) => {
+        const r = Math.hypot(x - PLATE[0], z - PLATE[2]);
+        const t = Math.atan2(z - PLATE[2], x - PLATE[0]);
+        // The widest of them, as they do not lie right on top of each other.
+        const wide = Math.max(...this.pile.map(one => one.reach(t)));
+        return r < wide * 0.985 ? this.high - 0.0012 : null;
+      },
+      inside: 0xf3dba2,
+      layers: this.pile.length,
+    };
   }
 
   dispose(): void {

@@ -1,18 +1,24 @@
 import * as THREE from "three";
 import {BAKERY} from "../config";
+import type {Wear} from "../person/gloves";
 import type {Sound} from "../core/sound";
 import {t} from "../core/words";
 import type {Picture} from "../render/picture";
 import {type BakeryGlass, buildBakery} from "../ui/bakery";
+import {Bake} from "./bake";
+import {Cake} from "./cake";
 import type {Cook, Finger, Recipe, View} from "./cook";
+import {Eating, Hands} from "./eating";
 import {Eggs} from "./eggs";
 import {type Kitchen, buildKitchen} from "./kitchen";
 import {KitchenSound} from "./kitchenSound";
+import {Loaf} from "./loaf";
 import {Muffins} from "./muffins";
 import {Pancakes} from "./pancakes";
+import {Pizza} from "./pizza";
 
 // A visit to the Lemon Leaf: in at the door and straight into the kitchen, to cook
-// one of three things. The kitchen is a scene of its own, and while they are in it
+// something. The kitchen is a scene of its own, and while they are in it
 // nothing of the town is drawn or goes on, as at Sam's.
 
 const BEST = "kinsale.cooked";
@@ -28,6 +34,9 @@ export class Bakery {
   readonly camera = new THREE.PerspectiveCamera(BAKERY.fov, 1, 0.03, 12);
   readonly glass: BakeryGlass;
   cook: Cook | null = null;
+  /** Once it is made, and they are having it. */
+  eating: Eating | null = null;
+  private readonly hands = new Hands();
   private recipe: Recipe = "eggs";
   private readonly noises: KitchenSound;
   private kitchen: Kitchen | null = null;
@@ -40,6 +49,7 @@ export class Bakery {
   private heat = 0;
   private time = 0;
   private shown = false;
+  private emptied = false;
   private owed = 0;
   private shifted = 0;
   private readonly caster = new THREE.Raycaster();
@@ -57,6 +67,7 @@ export class Bakery {
     private readonly renderer: THREE.WebGLRenderer,
     private readonly picture: Picture,
     sound: Sound,
+    private readonly wear: () => Wear,
     private readonly door: {
       opened(): void;
       left(): void;
@@ -72,7 +83,8 @@ export class Bakery {
       back: () => void this.glass.behind(() => this.choose()),
       cook: which => void this.glass.behind(() => this.start(which)),
       again: () => void this.glass.behind(() => this.start(this.recipe)),
-      pick: id => this.cook?.pick(id),
+      eat: () => void this.eat(),
+      pick: id => (this.eating ? this.eating.eat() : this.cook?.pick(id)),
       finger: (kind, e) => this.touch(kind, e),
       best: which => this.best()[which] ?? 0,
     });
@@ -155,6 +167,12 @@ export class Bakery {
   private drop(): void {
     const {cook, scene} = this;
     this.noises.quiet();
+    if (this.eating) {
+      this.eating.dispose();
+      scene.remove(this.eating.group);
+      this.eating = null;
+      this.renderer.localClippingEnabled = false;
+    }
     if (cook) {
       cook.dispose();
       scene.remove(cook.group);
@@ -180,16 +198,36 @@ export class Bakery {
     this.drop();
     this.recipe = which;
     const kit = {sound: this.noises};
-    this.cook =
-      which === "eggs"
-        ? new Eggs(kit)
-        : which === "pancakes"
-          ? new Pancakes(kit)
-          : new Muffins(kit);
+    const Made = {
+      eggs: Eggs,
+      pancakes: Pancakes,
+      muffins: Muffins,
+      loaf: Loaf,
+      cake: Cake,
+      pizza: Pizza,
+    }[which];
+    this.cook = new Made(kit);
     this.scene.add(this.cook.group);
-    this.settled = this.shown = false;
+    this.settled = this.shown = this.emptied = false;
     this.glass.heat.set(0.5);
     this.heat = 0.5;
+    this.glass.show("cook");
+  }
+
+  /** Has what was made, with their own hands. */
+  private async eat(): Promise<void> {
+    const {cook, hands, scene, camera, noises} = this;
+    if (!cook?.dish || this.eating) {
+      return;
+    }
+    await hands.prepare(this.wear());
+    if (this.cook !== cook || this.eating) {
+      return;
+    }
+    scene.add(hands.arms);
+    this.renderer.localClippingEnabled = true;
+    this.eating = new Eating(cook.meal(), hands, camera, noises);
+    scene.add(this.eating.group);
     this.glass.show("cook");
   }
 
@@ -202,8 +240,9 @@ export class Bakery {
   }
 
   private touch(kind: "down" | "move" | "up", e: PointerEvent): void {
-    const {cook, finger, host} = this;
-    if (!cook || cook.dish) {
+    const {finger, host} = this;
+    const cook = this.eating ?? this.cook;
+    if (!cook || (cook === this.cook && this.cook.dish)) {
       return;
     }
     if (kind === "up") {
@@ -251,18 +290,27 @@ export class Bakery {
       const each = 1 / 90;
       while (this.owed >= each) {
         this.owed -= each;
-        cook.step(each, this.heat);
+        // What was made stays as it is while it is being eaten.
+        if (this.eating) {
+          this.eating.step(each);
+        } else {
+          cook.step(each, this.heat);
+        }
       }
-      glass.asks(cook.asks);
+      glass.asks(this.eating?.asks ?? cook.asks);
+      if (this.eating?.over && !this.emptied) {
+        this.emptied = true;
+        glass.dish(this.recipe, cook.dish!, true);
+      }
       if (cook.dish && !this.shown) {
         this.shown = true;
         this.noises.quiet();
         this.finish();
       }
     }
-    const asks = cook?.asks;
+    const asks = this.eating?.asks ?? cook?.asks;
     kitchen?.flame(asks?.heat ? this.heat : 0, this.time);
-    const oven = cook instanceof Muffins ? cook.oven : {open: 0, lit: 0};
+    const oven = cook instanceof Bake ? cook.oven : {open: 0, lit: 0};
     kitchen?.oven(oven.open, oven.lit);
     this.aim(asks?.view ?? "all", asks?.lift ?? 0, dt);
     this.camera.updateMatrixWorld();
@@ -308,7 +356,9 @@ export class Bakery {
     camera.aspect = aspect;
     // The card with the stars is beside it, or under it on a tall screen, and
     // what was made is to be seen past that.
-    this.shifted += ((this.shown ? 1 : 0) - this.shifted) * k;
+    this.shifted +=
+      ((this.shown && (!this.eating || this.emptied) ? 1 : 0) - this.shifted) *
+      k;
     const {clientWidth: w, clientHeight: h} = host;
     const beside = w > h * 1.1;
     camera.setViewOffset(

@@ -931,8 +931,10 @@ Everybody has a name, made up for them until they change it.
 
 The bakery on Main Street has a kitchen: `bakery/visit.ts` is going in and out of
 it, `kitchen.ts` the room, and each thing to cook is one file that is a `Cook`
-(`cook.ts`): `eggs.ts`, `pancakes.ts` and `muffins.ts`. A `Cook` says what there is
-to press and read and where to look from, and `ui/bakery.ts` puts that up.
+(`cook.ts`): `eggs.ts`, `pancakes.ts`, and four that go in the oven and are a
+`Bake` (`bake.ts`): `muffins.ts`, `loaf.ts`, `cake.ts` and `pizza.ts`. A `Cook`
+says what there is to press and read and where to look from, and `ui/bakery.ts`
+puts that up.
 
 - **Gravity is less than it should be** (`BAKERY.gravity`), so a pancake is in the
   air for long enough to be watched.
@@ -943,6 +945,23 @@ to press and read and where to look from, and `ui/bakery.ts` puts that up.
 - A flick is watched for `BAKERY.pancake.winds` before it is a toss, or a hard one
   and a gentle one are the same: a finger has hardly begun to move by then. How far
   it turns is helped along, and how far sideways it goes is not.
+- **What is poured is how deep it is at each place**, and runs level: `dough.ts` in
+  a tin, and `layers.ts` for a pizza, which has no tin and so has whatever shape,
+  size and height it was given. Sauce and cheese are two more of the same on top.
+- **Everything on top is put there by hand** (`garnish.ts`), and where a finger is
+  on it is found by following that down from above (`meets` in `cook.ts`), or it
+  would be on the far side of anything tall. Peanut butter is spread with a knife
+  (`spread.ts`), and what goes on a pizza is thrown, as fast as the finger was
+  going (`thrown.ts`).
+- There is no limit to the cheese. Only the last `BAKERY.pizza.strands` bits of it
+  are drawn, and the heap under them goes on growing.
+- **The bag finds the next muffin case that is not full** by itself. On a phone a
+  case is as small as a finger and hidden by it.
+- A hard knock leaves shell in the egg (`BAKERY.egg.chips`), to be picked out.
+- **Cutting and eating** (`eating.ts`) is the same for all of them: a `Cook` says
+  what there is on the plate, its `meal`. Each piece is all of the food over again
+  with what is past the cuts left out, by clipping planes, and a wall put in where
+  the knife went. The hands are the ones from the pub (`pub/arms.ts`).
 - The best stars for each are kept under `kinsale.cooked`.
 
 ## Jenny's Grooming Salon

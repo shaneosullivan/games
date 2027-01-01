@@ -101,7 +101,14 @@ function intoRoom(room: RoomName, app: HTMLElement): void {
   };
   const sound = new Sound();
   if (room === "bakery") {
-    const bakery = new Bakery(app, renderer, picture, sound, street);
+    const bakery = new Bakery(
+      app,
+      renderer,
+      picture,
+      sound,
+      () => sleevesOf(keptLook()),
+      street,
+    );
     party.resume(null);
     window.addEventListener("pagehide", () => party.leaving());
     keepDrawing(dt => {

@@ -167,6 +167,34 @@ export class KitchenSound {
     this.blip(pitch, pitch * 1.8, 0.05, 0.05);
   }
 
+  /** Through something with a knife. */
+  slice(): void {
+    this.puff(2600, 4200, 0.16, 0.12);
+    this.puff(480, 220, 0.25, 0.1, 0.1);
+  }
+
+  /** A bite, and a few chews of it, each of them softer. */
+  munch(last: boolean): void {
+    this.puff(2400, 700, 0.5, 0.07);
+    this.puff(520, 180, 0.5, 0.1);
+    for (let k = 0; k < 3; k++) {
+      const late = 0.16 + k * 0.12 + Math.random() * 0.02;
+      const soft = 0.3 - k * 0.07;
+      this.puff(1500 + Math.random() * 900, 500, soft, 0.06, late);
+      this.puff(360, 150, soft, 0.08, late);
+    }
+    if (last) {
+      // Down it goes.
+      this.blip(210, 90, 0.22, 0.14, 0.62);
+    }
+  }
+
+  /** Mmm! */
+  yum(): void {
+    this.blip(196, 262, 0.2, 0.3);
+    this.blip(262, 196, 0.2, 0.5, 0.26);
+  }
+
   whoosh(): void {
     this.puff(420, 1500, 0.22, 0.26);
   }

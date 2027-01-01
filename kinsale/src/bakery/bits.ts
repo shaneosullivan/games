@@ -49,6 +49,9 @@ export class Bits {
   private next = 0;
   /** Told of one that was eaten. */
   onLand: () => void = () => {};
+  /** ...and of one that has come to lie where it is. */
+  onRest: (at: THREE.Vector3) => void = () => {};
+  private shrunk = 1;
 
   constructor(
     private readonly kind: BitKind,
@@ -124,21 +127,29 @@ export class Bits {
 
   step(dt: number): void {
     let any = false;
+    let first = true;
     const {r, bounce} = this.kind;
-    for (const b of this.all) {
+    for (let k = 0; k < this.all.length; k++) {
+      const b = this.all[k];
       if (!b.live || b.still) {
         continue;
       }
       any = true;
+      if (first) {
+        first = false;
+        this.mesh.instanceMatrix.needsUpdate = true;
+      }
       b.v.y -= BAKERY.gravity * dt;
       b.p.addScaledVector(b.v, dt);
       const half = r * b.size;
       const {y, nx = 0, nz = 0, eats} = this.floor(b.p.x, b.p.y, b.p.z);
       if (b.p.y - half > y) {
+        this.put(b, k);
         continue;
       }
       if (eats) {
         b.live = false;
+        this.put(b, k);
         this.onLand();
         continue;
       }
@@ -146,6 +157,8 @@ export class Bits {
       if (bounce === 0) {
         b.still = true;
         b.flat = 0.45;
+        this.onRest(b.p);
+        this.put(b, k);
         continue;
       }
       // Off it the way that it faces.
@@ -159,13 +172,12 @@ export class Bits {
       if (b.v.lengthSq() < 0.0009 && Math.hypot(nx, nz) < 0.5) {
         b.still = true;
       }
+      this.put(b, k);
     }
     // They do not go through each other. Only those that bounce are big enough
     // for anybody to see it.
     if (any && bounce > 0.2) {
       this.part();
-    }
-    if (any) {
       this.lay();
     }
   }
@@ -191,26 +203,35 @@ export class Bits {
     }
   }
 
+  /** All of them smaller, down to nothing. */
+  shrink(to: number): void {
+    if (to !== this.shrunk) {
+      this.shrunk = to;
+      this.mesh.visible = to > 0;
+      this.lay();
+    }
+  }
+
   private lay(): void {
-    this.all.forEach((b, k) => {
-      if (!b.live) {
-        this.mesh.setMatrixAt(k, NONE);
-        return;
-      }
-      const t = b.p.x * 60 + b.p.z * 50;
-      about.set(b.spin.x + t, b.spin.y, b.spin.z + t);
-      turn.setFromEuler(b.flat < 1 ? about.set(0, b.spin.y, 0) : about);
-      lies.compose(
-        b.p,
-        turn,
-        big.set(
-          b.size / b.flat ** 0.4,
-          b.size * b.flat,
-          b.size / b.flat ** 0.4,
-        ),
-      );
-      this.mesh.setMatrixAt(k, lies);
-    });
+    this.all.forEach((b, k) => this.put(b, k));
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Only those that go anywhere, as there can be thousands that do not. */
+  private put(b: Bit, k: number): void {
+    if (!b.live || this.shrunk <= 0) {
+      this.mesh.setMatrixAt(k, NONE);
+      return;
+    }
+    const t = b.p.x * 60 + b.p.z * 50;
+    about.set(b.spin.x + t, b.spin.y, b.spin.z + t);
+    turn.setFromEuler(b.flat < 1 ? about.set(0, b.spin.y, 0) : about);
+    const wide = b.size / b.flat ** 0.4;
+    lies.compose(
+      b.p,
+      turn,
+      big.set(wide, b.size * b.flat, wide).multiplyScalar(this.shrunk),
+    );
+    this.mesh.setMatrixAt(k, lies);
   }
 }

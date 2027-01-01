@@ -16389,8 +16389,9 @@ export const BAKERY = {
     tins: {
       at: [-1.0, 0.04, 0.05],
       from: [0, 0.74, 0.67],
-      wide: 0.56,
-      tall: 0.5,
+      // No wider than what stands there, as a phone is narrow and a case small.
+      wide: 0.37,
+      tall: 0.43,
     },
     oven: {
       at: [1.25, 0.34, -0.25],
@@ -16423,6 +16424,12 @@ export const BAKERY = {
     r: 0.0235,
     cracks: 0.22,
     smashes: 1.25,
+    /** Harder than `chips`, metres a second, and bits of the shell come off it,
+     *  so many more for each one faster; and how near to a bit a finger has to
+     *  be to pick it up again, metres. */
+    chips: 0.56,
+    chipped: 10,
+    picks: 0.024,
     white: 4.9e-5,
     thick: 0.0042,
     yolk: 0.0195,
@@ -16453,16 +16460,134 @@ export const BAKERY = {
     helps: 0.42,
     many: 3,
   },
+  /** Anything that goes in the oven: turns of the spoon to mix it. */
+  bakes: {
+    stirs: 7,
+    /** How much lower the plate is looked at, metres, as there is a shelf of
+     *  things to put on it under there. */
+    lift: -0.03,
+  },
   /** What the muffins want, as shares of the bowl, and how the rest of it goes:
-   *  turns of the spoon to mix it; how long it takes to fill a case, seconds, and
-   *  how full is best; and seconds in the oven to be done. */
+   *  how long it takes to fill a case, seconds, and how full is best; seconds in
+   *  the oven to be done; and how many are iced in a second. */
   muffins: {
     wants: {flour: 0.36, sugar: 0.16, butter: 0.1, milk: 0.22, berries: 0.1},
-    stirs: 7,
-    fills: 1.5,
+    fills: 1.1,
     best: [0.55, 0.85] as const,
+    /** No more goes in one than this. */
+    enough: 0.78,
     takes: 13,
+    ices: 1.25,
   },
+  /** Banana bread: the tin, half as wide and as deep as it is and how tall,
+   *  metres; how much comes out of the bag in a second, cubic metres, and how much
+   *  of the tin that is best to fill. `banana` is how much of the bowl they are,
+   *  `rounds` how many pieces, each of them `squash` more flat every time. */
+  loaf: {
+    wants: {flour: 0.34, sugar: 0.14, butter: 0.12, chips: 0.14},
+    banana: 0.22,
+    rounds: 13,
+    squash: 0.42,
+    reach: 0.047,
+    pumps: 0.26,
+    tin: {wide: 0.112, deep: 0.056, tall: 0.062, round: 0.22, runs: 2},
+    pours: 1.25e-4,
+    best: [0.5, 0.8] as const,
+    takes: 14,
+  },
+  /** ...and a chocolate cake. What is piped on with the bag is dabs `apart`
+   *  metres, `least` big, and up to `most` as one is held still. */
+  cake: {
+    wants: {flour: 0.34, sugar: 0.15, butter: 0.1, milk: 0.24, cocoa: 0.12},
+    tin: {wide: 0.096, deep: 0.096, tall: 0.056, round: 1, runs: 3.5},
+    pours: 1.9e-4,
+    best: [0.5, 0.8] as const,
+    takes: 14,
+    ices: 0.55,
+    piped: {
+      apart: 0.0052,
+      least: 0.0062,
+      most: 0.0165,
+      grows: 0.0125,
+      tall: 1.25,
+      folds: 0.15,
+    },
+  },
+  /** Chocolate sauce, which is thinner than icing and lies flatter. */
+  sauce: {
+    apart: 0.0026,
+    least: 0.0031,
+    most: 0.0075,
+    grows: 0.006,
+    tall: 0.5,
+    folds: 0,
+  },
+  /** Peanut butter and the like: how far from the middle of the plate there can be
+   *  any, half as wide as the blade is, and how thick that leaves it, metres; and
+   *  how much there is on the knife each time, cubic metres. */
+  spread: {
+    reach: 0.125,
+    blade: 0.0155,
+    thick: 0.0024,
+    load: 1.6e-5,
+    least: 0.00022,
+  },
+  /** A pizza: how far from the middle of the stone the dough can go and how wide
+   *  that is, metres; how much comes out of the bag in a second and how much there
+   *  is, cubic metres, which is one that covers it all or one that is a tower; how
+   *  fast it runs, square metres a second, and how deep it `stands`. */
+  pizza: {
+    reach: 0.15,
+    stone: 0.16,
+    pours: 1.9e-4,
+    most: 1.1e-3,
+    runs: 2.4e-4,
+    stands: 0.007,
+    takes: 14,
+    /** The sauce: half as wide as the ladle is and how thick that leaves it,
+     *  metres, and how much is in it each time, cubic metres. */
+    ladle: 0.021,
+    sauce: 0.0017,
+    load: 2.4e-5,
+    /** Cheese: bits a second, and how much one of them comes to once there is a
+     *  heap, cubic metres; how many of them are ever drawn, though the heap goes
+     *  on growing after that; and how many are enough. */
+    grates: 190,
+    strand: 9e-8,
+    strands: 2400,
+    enough: 420,
+    /** How hard it can be thrown, metres a second, and how many pieces make it
+     *  what it is called. */
+    throws: 0.9,
+    pieces: 5,
+    lift: -0.035,
+  },
+  /** Eating it. The most cuts there can be, the shortest that is one, metres, and
+   *  how far apart that leaves the pieces. Then, in seconds from when they press:
+   *  the hands have come, it is at their mouth, each bite, and the hands are gone
+   *  again. `mouth` is how far in front of where they see from it is held, and how
+   *  far up from that. */
+  eating: {
+    cuts: 5,
+    least: 0.035,
+    apart: 0.0035,
+    comes: 0.5,
+    lifted: 1.15,
+    bite: 0.55,
+    bites: 3,
+    ends: 3.2,
+    mouth: [0.36, -0.045] as const,
+    hands: {
+      grip: [0.037, 0.0, 0.01] as const,
+      turns: 0.5,
+      tips: 0.1,
+      shoulders: [0.2, -0.32, 0.02] as const,
+      elbows: [0.9, -0.8] as const,
+    },
+  },
+  /** The most things there can be on one plate, and how high up they are let go
+   *  of, metres. */
+  tops: {most: 60, from: 0.05},
 } as const;
 
 /** Inside it: src/pub/. The room is a scene of its own, with the street door in

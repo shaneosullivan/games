@@ -119,6 +119,23 @@ export class Floppy {
     this.flatten = 0.55;
   }
 
+  /** How far out from a place it comes, the way that `t` is round that. */
+  reachAt(x: number, z: number, t: number): number {
+    let best = -2;
+    let far = 0;
+    for (let k = 0; k < RAYS; k++) {
+      const n = id(RINGS, k) * 3;
+      const [dx, dz] = [this.p[n] - x, this.p[n + 2] - z];
+      const off = Math.hypot(dx, dz);
+      const so = (dx * Math.cos(t) + dz * Math.sin(t)) / off;
+      if (so > best) {
+        best = so;
+        far = off;
+      }
+    }
+    return far;
+  }
+
   step(dt: number, pan: Pan | null, aside = 0): void {
     const h = dt / 4;
     this.each = h;

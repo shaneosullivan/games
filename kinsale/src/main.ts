@@ -1701,23 +1701,30 @@ async function build(
     without: tight ? () => goWithout("salon", jennys, SALON.leaves) : undefined,
     quiet: () => sound.muted,
   });
-  const bakery = new Bakery(app, renderer, picture, sound, {
-    opened: hush,
-    left: () => {
-      sound.clap(0.25);
-      putOut(lemonLeaf, BAKERY.leaves);
-    },
-    // As with the pub.
-    without: tight
-      ? async () => {
-          if (!(await canReach(location.pathname))) {
-            return false;
+  const bakery = new Bakery(
+    app,
+    renderer,
+    picture,
+    sound,
+    () => sleevesOf(person.wears),
+    {
+      opened: hush,
+      left: () => {
+        sound.clap(0.25);
+        putOut(lemonLeaf, BAKERY.leaves);
+      },
+      // As with the pub.
+      without: tight
+        ? async () => {
+            if (!(await canReach(location.pathname))) {
+              return false;
+            }
+            goWithout("bakery", lemonLeaf, BAKERY.leaves);
+            return true;
           }
-          goWithout("bakery", lemonLeaf, BAKERY.leaves);
-          return true;
-        }
-      : undefined,
-  });
+        : undefined,
+    },
+  );
   /** How far they are from a door, on their own two feet. */
   const farFrom = (at: THREE.Vector3): number => {
     const {feet, way} = flyer.doing;

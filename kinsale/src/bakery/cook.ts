@@ -1,11 +1,18 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import type {BAKERY} from "../config";
 import type {KitchenSound} from "./kitchenSound";
 
-// What the three recipes have in common: what each is told, and what each says it
+// What the recipes have in common: what each is told, and what each says it
 // wants on the glass.
 
-export const RECIPES = ["eggs", "pancakes", "muffins"] as const;
+export const RECIPES = [
+  "eggs",
+  "pancakes",
+  "muffins",
+  "loaf",
+  "cake",
+  "pizza",
+] as const;
 export type Recipe = (typeof RECIPES)[number];
 export type View = keyof typeof BAKERY.views;
 
@@ -36,8 +43,13 @@ export interface Asks {
   done?: number;
   /** The knob for the ring. */
   heat?: boolean;
+  /** No one of the buttons is any bigger than the rest. */
+  level?: boolean;
   /** Buttons along the bottom. The first is the big one. */
   picks?: ReadonlyArray<Pick>;
+  /** What there is to take in the hand, and which of them is in it. */
+  tools?: ReadonlyArray<Pick>;
+  tool?: string | null;
 }
 
 /** What it was worth: each thing it is marked on, from 0 to 1. */
@@ -45,6 +57,20 @@ export interface Dish {
   marks: ReadonlyArray<{says: string; got: number}>;
   /** In the end, from 1 to 3. */
   stars: number;
+}
+
+/** What is on the plate, for it to be cut up and eaten. */
+export interface Meal {
+  /** Everything that is to be seen of it. */
+  parts: ReadonlyArray<THREE.Object3D>;
+  /** How high the top of it is there, or nothing where there is none of it. */
+  lies(x: number, z: number): number | null;
+  /** What colour it is all through, or nothing if it is too thin for that. */
+  inside: number | null;
+  /** How many of them there are, one on top of the other. */
+  layers?: number;
+  /** In pieces already: a place on each line between two, and the way across. */
+  cuts?: ReadonlyArray<{x: number; z: number; nx: number; nz: number}>;
 }
 
 export interface Cook {
@@ -58,11 +84,41 @@ export interface Cook {
   move(finger: Finger): void;
   up(): void;
   pick(id: string): void;
+  /** Once it is on the plate. */
+  meal(): Meal;
   dispose(): void;
 }
 
 export interface Kit {
   sound: KitchenSound;
+}
+
+const HIGHEST = 0.16;
+const met = new THREE.Vector3();
+
+/** Where a finger comes down on what is there, for how high that is at each
+ *  place. It is followed in from above, as something tall hides what is behind
+ *  it. */
+export function meets(
+  ray: THREE.Ray,
+  lies: (x: number, z: number) => number,
+): THREE.Vector3 | null {
+  const {origin, direction: way} = ray;
+  if (way.y > -0.02) {
+    return null;
+  }
+  let t = Math.max(0, (HIGHEST - origin.y) / way.y);
+  const end = (-0.02 - origin.y) / way.y;
+  const each = 0.003;
+  for (; t < end; t += each) {
+    met.copy(way).multiplyScalar(t).add(origin);
+    const high = lies(met.x, met.z);
+    if (met.y <= high) {
+      met.y = high;
+      return met;
+    }
+  }
+  return null;
 }
 
 /** As the marks say, and nobody gets none. */

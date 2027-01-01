@@ -1,0 +1,411 @@
+import * as THREE from "three";
+import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import {BAKERY} from "../config";
+import {cooks} from "./food";
+
+// What goes on top: icing that runs down the sides, icing that is piped on with
+// the bag, and things that are dropped on one at a time.
+
+export const ICES: Record<string, number> = {
+  lemon: 0xfbe98a,
+  pink: 0xf7a8c4,
+  chocolate: 0x5a2d18,
+};
+
+/** Runs out over the top of something in a tin, and down the sides in drips:
+ *  for the same shape as that, a little bigger. */
+export function runny(colour: number): {
+  material: THREE.MeshPhysicalMaterial;
+  spread: THREE.IUniform<number>;
+} {
+  const spread = {value: 0};
+  const {material} = cooks(
+    /* glsl */ `
+    if (vFood.y < 1.5) {
+      float out1 = length(vFood - 0.5) * 2.0 + 0.16 * fMany(vFood * 9.0);
+      if (out1 > spread * 3.4) discard;
+    } else {
+      float x = vFood.x * 23.0, f = fract(x) - 0.5;
+      float ran = smoothstep(0.35, 1.0, spread);
+      float drip = sqrt(max(0.0, 1.0 - f * f * 5.5));
+      float low = (0.1 + (0.12 + 0.62 * fHash(vec2(floor(x), 3.0))) * drip) * ran;
+      if (vFood.y - 2.0 > low) discard;
+    }`,
+    {spread},
+    {color: colour, roughness: 0.28, clearcoat: 0.5, clearcoatRoughness: 0.3},
+  );
+  return {material, spread};
+}
+
+const lies = new THREE.Matrix4();
+const turn = new THREE.Quaternion();
+const big = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Icing out of the bag, in dabs, close enough together to be a rope. */
+export class Piped {
+  readonly mesh: THREE.InstancedMesh;
+  many = 0;
+  private readonly last = new THREE.Vector3();
+  private lastTurn = 0;
+  private size = 0;
+
+  constructor(
+    private readonly kind: {
+      apart: number;
+      least: number;
+      most: number;
+      grows: number;
+      /** How tall it is for how wide, and how deep the folds in it are. */
+      tall: number;
+      folds: number;
+    },
+    private readonly most = 900,
+  ) {
+    const rows: Array<THREE.Vector2> = [];
+    for (let k = 0; k <= 9; k++) {
+      const s = k / 9;
+      rows.push(
+        new THREE.Vector2(
+          Math.max(1e-3, (1 - s ** 1.7) ** 0.75),
+          s * kind.tall,
+        ),
+      );
+    }
+    const shape = new THREE.LatheGeometry(rows, 35);
+    const at = shape.getAttribute("position");
+    for (let k = 0; k < at.count; k++) {
+      // As the teeth of the nozzle made it, and with a twist.
+      const [x, y, z] = [at.getX(k), at.getY(k), at.getZ(k)];
+      const by = 1 + kind.folds * Math.cos(Math.atan2(z, x) * 7 + y * 1.6);
+      at.setX(k, x * by);
+      at.setZ(k, z * by);
+    }
+    shape.computeVertexNormals();
+    this.mesh = new THREE.InstancedMesh(
+      shape,
+      new THREE.MeshPhysicalMaterial({
+        roughness: 0.42,
+        clearcoat: 0.25,
+        side: THREE.DoubleSide,
+      }),
+      this.most,
+    );
+    this.mesh.count = 0;
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+  }
+
+  /** Lifted: what comes next is not joined on to this. */
+  stop(): void {
+    this.size = 0;
+  }
+
+  /** So long of it, out at a place: a longer one if that is where it was, and
+   *  otherwise on along the way. Whether any came. */
+  squeeze(
+    x: number,
+    y: number,
+    z: number,
+    dt: number,
+    colour: number,
+  ): boolean {
+    const P = this.kind;
+    const {last, mesh} = this;
+    const off = Math.hypot(x - last.x, z - last.z);
+    if (this.size > 0 && off < P.apart) {
+      if (this.size >= P.most) {
+        return false;
+      }
+      // Bigger and bigger for as long as it is held there.
+      this.size += P.grows * dt;
+      this.lay(this.many - 1);
+      return true;
+    }
+    const steps = this.size > 0 ? Math.min(12, Math.ceil(off / P.apart)) : 1;
+    const was = last.clone();
+    for (let k = 1; k <= steps && this.many < this.most; k++) {
+      const s = k / steps;
+      last.set(
+        was.x + (x - was.x) * (steps > 1 ? s : 1),
+        y,
+        was.z + (z - was.z) * (steps > 1 ? s : 1),
+      );
+      this.size = P.least;
+      this.lastTurn += 0.5;
+      this.many++;
+      mesh.count = this.many;
+      mesh.setColorAt(this.many - 1, new THREE.Color(colour));
+      this.lay(this.many - 1);
+    }
+    mesh.instanceColor!.needsUpdate = true;
+    return true;
+  }
+
+  private lay(k: number): void {
+    const {size, mesh} = this;
+    const tall = size * (1 + 14 * Math.max(0, size - 0.009));
+    mesh.setMatrixAt(
+      k,
+      lies.compose(
+        this.last,
+        turn.setFromAxisAngle(UP, this.lastTurn),
+        big.set(size, tall, size),
+      ),
+    );
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+interface Falling {
+  one: THREE.Object3D;
+  to: number;
+  v: number;
+  r: number;
+}
+
+/** Things that were let go of: they fall, and bounce a bit where they land, and
+ *  nudge over whatever they come down on. */
+export class Dropped {
+  readonly group = new THREE.Group();
+  private readonly all: Array<Falling> = [];
+
+  constructor(
+    private readonly lies: (x: number, z: number) => number,
+    private readonly landed: () => void,
+  ) {}
+
+  get many(): number {
+    return this.all.length;
+  }
+
+  /** From wherever it is now. `r` is how much room it takes up. */
+  drop(one: THREE.Object3D, r: number): void {
+    this.group.add(one);
+    const {x, z} = one.position;
+    this.all.push({one, to: this.lies(x, z), v: -0.01, r});
+  }
+
+  step(dt: number): void {
+    for (const f of this.all) {
+      const at = f.one.position;
+      if (f.v === 0) {
+        continue;
+      }
+      f.v -= BAKERY.gravity * dt;
+      at.y += f.v * dt;
+      if (at.y > f.to) {
+        continue;
+      }
+      if (f.v < -0.5) {
+        this.landed();
+        this.part(f);
+      }
+      at.y = f.to;
+      f.v = f.v < -0.35 ? f.v * -0.25 : 0;
+    }
+  }
+
+  private part(f: Falling): void {
+    for (let k = 0; k < 4; k++) {
+      for (const g of this.all) {
+        const [a, b] = [f.one.position, g.one.position];
+        const [dx, dz] = [b.x - a.x, b.z - a.z];
+        const off = Math.hypot(dx, dz);
+        const reach = (f.r + g.r) * 0.92;
+        if (g === f || off >= reach) {
+          continue;
+        }
+        const by = (reach - off) / 2 / Math.max(off, 1e-4);
+        const [mx, mz] = off < 1e-4 ? [reach / 2, 0] : [dx * by, dz * by];
+        for (const [one, way] of [
+          [f, -1],
+          [g, 1],
+        ] as const) {
+          const {position} = one.one;
+          position.x += mx * way;
+          position.z += mz * way;
+          one.to = this.lies(position.x, position.z);
+          if (one === g && g.v === 0) {
+            // It may have been pushed off the edge of something.
+            g.v = position.y > one.to + 0.002 ? -0.01 : 0;
+            position.y = Math.max(position.y, one.to);
+          }
+        }
+      }
+    }
+  }
+}
+
+/** One that stands on its wide end. */
+export function strawberry(): THREE.Group {
+  const g = new THREE.Group();
+  const shape = new THREE.LatheGeometry(
+    [
+      [0.0001, 0],
+      [0.008, 0.0005],
+      [0.0115, 0.005],
+      [0.0105, 0.012],
+      [0.006, 0.02],
+      [0.0001, 0.0245],
+    ].map(([r, y]) => new THREE.Vector2(r, y)),
+    26,
+  );
+  const red = cooks(
+    /* glsl */ `
+    vec2 p = vFood * vec2(13.0, 7.0);
+    p.x += 0.5 * mod(floor(p.y), 2.0);
+    vec2 f = (fract(p) - 0.5) * vec2(1.0, 0.8);
+    c = mix(c, vec3(0.98, 0.8, 0.36), 1.0 - smoothstep(0.09, 0.15, length(f)));`,
+    {},
+    {color: 0xd6201f, roughness: 0.3, clearcoat: 0.5},
+  ).material;
+  const berry = new THREE.Mesh(shape, red);
+  berry.castShadow = true;
+  const leaf = new THREE.Mesh(
+    new THREE.CircleGeometry(0.0135, 15).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({
+      color: 0x4f9a3a,
+      roughness: 0.7,
+      side: THREE.DoubleSide,
+    }),
+  );
+  const at = leaf.geometry.getAttribute("position");
+  for (let k = 1; k < at.count; k++) {
+    // A star of five or so.
+    const by = k % 3 === 1 ? 1 : 0.5;
+    at.setXYZ(k, at.getX(k) * by, k % 3 === 1 ? 0.002 : 0, at.getZ(k) * by);
+  }
+  leaf.geometry.computeVertexNormals();
+  leaf.position.y = 0.0006;
+  g.add(berry, leaf);
+  return g;
+}
+
+/** A round of banana, lying flat. */
+export function slice(r = 0.0155, tall = 0.005): THREE.Group {
+  const g = new THREE.Group();
+  const side = new THREE.Mesh(
+    new THREE.CylinderGeometry(r, r, tall, 30, 1, true),
+    new THREE.MeshStandardMaterial({color: 0xf6e6ae, roughness: 0.6}),
+  );
+  const top = new THREE.Mesh(
+    new THREE.CircleGeometry(r, 30).rotateX(-Math.PI / 2),
+    cooks(
+      /* glsl */ `
+      vec2 q = vFood - 0.5;
+      float r1 = length(q) * 2.0, t = atan(q.y, q.x);
+      c = mix(vec3(0.95, 0.84, 0.5), vec3(0.98, 0.92, 0.68), smoothstep(0.2, 0.5, r1));
+      float three = abs(fract(t / 6.2832 * 3.0) - 0.5) * 2.0;
+      float seed = (1.0 - smoothstep(0.0, 0.34, three)) * step(0.14, r1) * step(r1, 0.4)
+        * step(0.45, fHash(floor(q * 46.0)));
+      c = mix(c, vec3(0.3, 0.2, 0.1), seed * 0.85);
+      c = mix(c, vec3(0.9, 0.76, 0.38), smoothstep(0.88, 1.0, r1));`,
+      {},
+      {roughness: 0.5},
+    ).material,
+  );
+  top.position.y = tall / 2;
+  side.castShadow = top.castShadow = true;
+  const both = new THREE.Group();
+  both.add(side, top);
+  both.position.y = tall / 2;
+  g.add(both);
+  return g;
+}
+
+export interface Candle {
+  group: THREE.Group;
+  flame: THREE.Mesh;
+  lit: boolean;
+}
+
+export function candle(colour: number): Candle {
+  const group = new THREE.Group();
+  const wax = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0026, 0.0026, 0.042, 14),
+    cooks(
+      /* glsl */ `
+      c = mix(c, vec3(1.0, 0.98, 0.94), step(0.5, fract(vFood.y * 4.0 + vFood.x)));`,
+      {},
+      {color: colour, roughness: 0.4},
+    ).material,
+  );
+  wax.position.y = 0.016;
+  wax.castShadow = true;
+  const wick = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0005, 0.0005, 0.005, 6),
+    new THREE.MeshStandardMaterial({color: 0x2a2320}),
+  );
+  wick.position.y = 0.039;
+  const flame = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [
+        [0.0001, 0],
+        [0.0024, 0.003],
+        [0.0021, 0.0065],
+        [0.0001, 0.0145],
+      ].map(([r, y]) => new THREE.Vector2(r, y)),
+      12,
+    ),
+    new THREE.MeshBasicMaterial({color: new THREE.Color(3.2, 1.7, 0.45)}),
+  );
+  flame.position.y = 0.0395;
+  group.add(wax, wick, flame);
+  return {group, flame, lit: true};
+}
+
+/** Lots of little round ones, in rings, and hollow where it came off. */
+export function raspberry(): THREE.Group {
+  const g = new THREE.Group();
+  const parts: Array<THREE.BufferGeometry> = [];
+  [
+    [0.0066, 0.003, 9],
+    [0.0072, 0.0068, 9],
+    [0.0058, 0.0104, 8],
+    [0.0032, 0.0132, 5],
+    [0, 0.0144, 1],
+  ].forEach(([r, y, n], row) => {
+    for (let k = 0; k < n; k++) {
+      const a = ((k + row * 0.5) / n) * Math.PI * 2;
+      parts.push(
+        new THREE.IcosahedronGeometry(0.0027, 2).translate(
+          Math.cos(a) * r,
+          y,
+          Math.sin(a) * r,
+        ),
+      );
+    }
+  });
+  const mesh = new THREE.Mesh(
+    mergeGeometries(parts),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xc4164a,
+      roughness: 0.35,
+      clearcoat: 0.3,
+    }),
+  );
+  mesh.castShadow = true;
+  g.add(mesh);
+  return g;
+}
+
+export function blueberry(): THREE.Group {
+  const g = new THREE.Group();
+  const blue = new THREE.MeshStandardMaterial({
+    color: 0x36437f,
+    roughness: 0.55,
+  });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0078, 20, 14), blue);
+  ball.scale.y = 0.9;
+  ball.position.y = 0.007;
+  const crown = new THREE.Mesh(
+    new THREE.TorusGeometry(0.0023, 0.0008, 6, 10).rotateX(Math.PI / 2),
+    new THREE.MeshStandardMaterial({color: 0x232b56, roughness: 0.8}),
+  );
+  crown.position.y = 0.014;
+  ball.castShadow = true;
+  g.add(ball, crown);
+  g.rotation.set(0.5, 0, 0.3);
+  return g;
+}

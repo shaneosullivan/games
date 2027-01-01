@@ -3,8 +3,7 @@ import {type Asks, type Dish, RECIPES, type Recipe} from "../bakery/cook";
 import {t} from "../core/words";
 import {Slide} from "./slide";
 
-// The Lemon Leaf, on the glass: the button to go in, the three things there are to
-// cook, what to do next, and how it came out. The class k-in-bakery on whatever
+// The Lemon Leaf, on the glass: the button to go in, what there is to cook, what to do next, and how it came out. The class k-in-bakery on whatever
 // everything is in puts away all that belongs to the town.
 
 const CSS = `
@@ -47,7 +46,20 @@ const CSS = `
   box-shadow: 0 4px 16px rgba(60,40,10,0.3); }
 .k-cook .k-cook-picks button.first { background: #d9542b; color: #fff;
   font-size: 21px; padding: 0 28px; }
-.k-cook-picks i { flex-basis: 100%; }
+.k-cook-foot { position: absolute; left: 0; right: 0; margin: auto;
+  bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: 10px;
+  flex-direction: column; align-items: center; pointer-events: none; }
+.k-cook-foot .k-cook-picks { position: static; }
+.k-cook-tools { display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 6px; max-width: calc(100% - 16px); }
+.k-cook .k-cook-tools button { width: 78px; padding: 6px 2px 7px;
+  border-radius: 20px; background: rgba(255,250,240,0.94); color: #2c2a1c;
+  font-size: 12px; line-height: 1.1; box-shadow: 0 3px 12px rgba(60,40,10,0.28);
+  display: flex; flex-direction: column; align-items: center; }
+.k-cook-tools b { font-size: 29px; line-height: 1.15; }
+.k-cook-tools span { min-height: 2.2em; display: grid; place-items: center; }
+.k-cook .k-cook-tools button.on { background: #5f7a2c; color: #fff;
+  box-shadow: 0 0 0 3px #fff, 0 4px 16px rgba(60,40,10,0.4); }
 .k-cook-menu { position: absolute; inset: 0; display: flex; flex-wrap: wrap;
   align-content: flex-end; justify-content: center; gap: 14px;
   padding: 80px max(16px, env(safe-area-inset-right))
@@ -83,7 +95,8 @@ const CSS = `
   text-decoration: none; overflow: hidden; }
 .k-cook-card li u::after { content: ""; display: block; height: 100%;
   width: calc(var(--done) * 100%); border-radius: 6px; background: #7f9f2f; }
-.k-cook-card footer { display: flex; gap: 10px; }
+.k-cook-card footer { display: flex; gap: 10px; flex-wrap: wrap; }
+.k-cook .k-cook-card footer button.eat { flex-basis: 100%; font-size: 23px; }
 .k-cook .k-cook-card footer button { flex: 1; min-height: 58px;
   border-radius: 999px; font-size: 19px; background: #7a6a3a; }
 .k-cook .k-cook-card footer button.first { background: #d9542b; }
@@ -101,6 +114,10 @@ const CSS = `
   .k-cook-hint { top: calc(env(safe-area-inset-top) + 12px); }
 }
 @media (min-aspect-ratio: 11/10) {
+  /* All in the one row. */
+  .k-cook .k-cook-menu .k-cook-dish { min-width: 0; font-size: 18px;
+    width: min(176px, calc(calc(100% - 70px) / 6)); }
+  .k-cook-menu button b { font-size: min(66px, 8vw); }
   .k-cook-card { place-items: center end; padding-right: 4%; }
   .k-cook-card > div { width: min(380px, 42%); }
 }
@@ -108,7 +125,14 @@ const CSS = `
   .k-cook-hint { top: max(8px, env(safe-area-inset-top)); font-size: 16px;
     max-width: calc(100% - 320px); padding: 7px 18px; }
   .k-cook .k-cook-picks button { min-height: 50px; font-size: 16px; }
-  .k-cook-picks i { display: none; }
+  /* The one that goes on to the next thing is up in the corner. */
+  .k-cook-foot.busy .k-cook-picks { position: fixed; left: auto; margin: 0;
+    top: max(8px, env(safe-area-inset-top)); bottom: auto;
+    right: max(70px, calc(env(safe-area-inset-right) + 60px)); }
+  .k-cook .k-cook-tools button { width: 60px; font-size: 9.5px;
+    padding: 4px 1px; border-radius: 16px; }
+  .k-cook-tools b { font-size: 23px; }
+  .k-cook .k-cook-picks button.first { font-size: 15px; padding: 0 14px; }
   .k-cook-menu { padding-top: 60px; }
   .k-cook-menu button b { font-size: 50px; }
   .k-cook-menu h2 { font-size: 24px; }
@@ -130,6 +154,9 @@ const DISHES: Readonly<Record<Recipe, readonly [string, string]>> = {
   eggs: ["🍳", "Fried eggs"],
   pancakes: ["🥞", "Pancakes"],
   muffins: ["🧁", "Muffins"],
+  loaf: ["🍌", "Banana bread"],
+  cake: ["🎂", "Cake"],
+  pizza: ["🍕", "Pizza"],
 };
 
 const SAYS = ["", "A good start!", "Delicious!", "Perfect!"] as const;
@@ -143,6 +170,8 @@ export interface BakeryDoes {
   back(): void;
   cook(which: Recipe): void;
   again(): void;
+  /** Sits down to what they have made. */
+  eat(): void;
   pick(id: string): void;
   finger(kind: "down" | "move" | "up", e: PointerEvent): void;
   /** The most stars there have been for one, or 0. */
@@ -248,7 +277,9 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
   hint.setAttribute("role", "status");
   const hinted = make("span", "", hint);
   const bar = make("i", "", hint);
-  const picks = make("div", "k-cook-picks", cooking);
+  const foot = make("div", "k-cook-foot", cooking);
+  const picks = make("div", "k-cook-picks", foot);
+  const shelf = make("div", "k-cook-tools", foot);
 
   const card = make("div", "k-cook-card ui-interactive", indoors);
   card.setAttribute("role", "dialog");
@@ -260,6 +291,7 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
   let mode: "town" | "choose" | "cook" = "town";
   let closing = false;
   let offered = "";
+  let laid = "";
   window.addEventListener("keydown", e => {
     if (e.repeat || e.metaKey || e.ctrlKey) {
       return;
@@ -303,7 +335,9 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
       finger = null;
       heat.letGo();
       offered = "";
+      laid = "";
       picks.replaceChildren();
+      shelf.replaceChildren();
       for (const {id, stars} of dishes) {
         stars.textContent = "⭐".repeat(does.best(id));
       }
@@ -321,6 +355,9 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
       done,
       heat: hot,
       picks: all = [],
+      tools: kit = [],
+      tool,
+      level = false,
     }: Asks): void {
       hint.hidden = says === "";
       const words = says && t(says);
@@ -333,23 +370,36 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
         bar.style.setProperty("--done", done.toFixed(3));
       }
       heat.root.hidden = !hot;
+      const shown = kit.map(p => p.id + p.says).join();
+      if (shown !== laid) {
+        laid = shown;
+        shelf.replaceChildren();
+        foot.classList.toggle("busy", kit.length > 0);
+        for (const {id, art, says: name} of kit) {
+          const one = button("", "", shelf, () => does.pick(id));
+          one.dataset.tool = id;
+          make("b", "", one, art);
+          make("span", "", one, t(name));
+        }
+      }
+      for (const one of shelf.children as Iterable<HTMLElement>) {
+        const on = one.dataset.tool === tool;
+        one.classList.toggle("on", on);
+        one.setAttribute("aria-pressed", `${on}`);
+      }
       const ids = all.map(p => p.id).join();
       if (ids !== offered) {
         offered = ids;
         picks.replaceChildren();
         all.forEach(({id, art, says: name}, k) => {
-          button(k ? "" : "first", `${art} ${t(name)}`, picks, () =>
+          button(k || level ? "" : "first", `${art} ${t(name)}`, picks, () =>
             does.pick(id),
           );
-          if (k === 0 && all.length > 2) {
-            // That one on a line of its own.
-            make("i", "", picks);
-          }
         });
       }
     },
     /** How it came out. What was made is still there to be seen, over it. */
-    dish(which: Recipe, {marks, stars}: Dish): void {
+    dish(which: Recipe, {marks, stars}: Dish, eaten = false): void {
       cooking.hidden = true;
       page.replaceChildren();
       const [art, name] = DISHES[which];
@@ -359,7 +409,12 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
         const one = make("span", k < stars ? "got" : "", row, "⭐");
         one.style.animationDelay = `${0.25 + k * 0.28}s`;
       }
-      make("div", "", page, t(SAYS[stars]));
+      make(
+        "div",
+        "",
+        page,
+        t(eaten ? "All gone! That was yummy" : SAYS[stars]),
+      );
       const list = make("ul", "", page);
       for (const {says, got} of marks) {
         const one = make("li", "", list);
@@ -367,7 +422,14 @@ export function buildBakery(host: HTMLElement, does: BakeryDoes) {
         make("u", "", one).style.setProperty("--done", got.toFixed(2));
       }
       const foot = make("footer", "", page);
-      button("first", t("Cook again"), foot, () => does.again());
+      if (!eaten) {
+        const eat = button("first eat", `😋 ${t("Eat")}`, foot, () => {
+          // It may be a moment before they have their hands.
+          eat.disabled = true;
+          does.eat();
+        });
+      }
+      button(eaten ? "first" : "", t("Cook again"), foot, () => does.again());
       button("", t("Something else"), foot, () => does.back());
       card.hidden = false;
     },

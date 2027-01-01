@@ -1,0 +1,440 @@
+import * as THREE from "three";
+import {BAKERY} from "../config";
+import {Bits} from "./bits";
+import {turned, vessel} from "./bowl";
+import {type Finger, type Pick, meets} from "./cook";
+import {Spring, Stream} from "./food";
+import type {KitchenSound} from "./kitchenSound";
+import {Spread} from "./spread";
+import {
+  type Candle,
+  Dropped,
+  ICES,
+  Piped,
+  blueberry,
+  candle,
+  raspberry,
+  slice,
+  strawberry,
+} from "./toppings";
+
+// Everything that goes on top, and it is all put there by hand: fruit is let go of
+// one at a time, what pours does that for as long as a finger is down, and what is
+// spread is spread with a knife. Whichever was pressed last is what is in the hand.
+
+const PLATE = BAKERY.views.plate.at;
+const SPRINKLES = [0xe8453c, 0xf2b632, 0x3fa9dd, 0x5dbb63, 0xee6fae, 0xffffff];
+const WAXES = [0xee6fae, 0x3fa9dd, 0xf2b632, 0x5dbb63, 0xe8453c];
+const SPREADS: Record<string, number> = {peanut: 0xc98d45, nutella: 0x4a2412};
+
+const FRUIT: Record<string, {r: number; make(): THREE.Object3D}> = {
+  strawberries: {r: 0.0115, make: strawberry},
+  raspberries: {r: 0.0092, make: raspberry},
+  blueberries: {r: 0.0078, make: blueberry},
+  banana: {r: 0.0165, make: () => slice(0.0165, 0.005)},
+};
+
+export const TOOLS = {
+  lemon: {art: "🍋", says: "Lemon"},
+  sugar: {art: "🍚", says: "Sugar"},
+  sprinkles: {art: "✨", says: "Sprinkles"},
+  sauce: {art: "🍫", says: "Chocolate"},
+  strawberries: {art: "🍓", says: "Strawberries"},
+  raspberries: {art: "🔴", says: "Raspberries"},
+  blueberries: {art: "🫐", says: "Blueberries"},
+  banana: {art: "🍌", says: "Banana"},
+  candles: {art: "🕯️", says: "Candles"},
+  peanut: {art: "🥜", says: "Peanut butter"},
+  nutella: {art: "🌰", says: "Nutella"},
+  "ice:lemon": {art: "🍋", says: "Lemon icing"},
+  "ice:pink": {art: "🩷", says: "Pink icing"},
+  "ice:chocolate": {art: "🍫", says: "Chocolate icing"},
+} as const;
+export type Tool = keyof typeof TOOLS;
+
+export const tools = (...ids: ReadonlyArray<Tool>): Array<Pick> =>
+  ids.map(id => ({id, ...TOOLS[id]}));
+
+const hit = new THREE.Vector3();
+const from = new THREE.Vector3();
+const going = new THREE.Vector3();
+
+/** What pours, hanging with its mouth at nothing. */
+function pourer(id: string): THREE.Object3D {
+  const g = new THREE.Group();
+  if (id === "lemon") {
+    const peel = new THREE.Mesh(
+      new THREE.SphereGeometry(0.026, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({color: 0xf6d32d, roughness: 0.5}),
+    );
+    peel.scale.y = 1.25;
+    const cut = new THREE.Mesh(
+      new THREE.CircleGeometry(0.0258, 28).rotateX(Math.PI / 2),
+      new THREE.MeshStandardMaterial({color: 0xfbeb8e, roughness: 0.3}),
+    );
+    g.add(peel, cut);
+  } else if (id === "sauce") {
+    g.add(
+      turned(
+        [
+          [0.0022, 0],
+          [0.006, 0.024],
+          [0.0145, 0.03],
+          [0.019, 0.042],
+          [0.0195, 0.096],
+          [0, 0.1],
+        ],
+        {color: 0x5a2d18, roughness: 0.35},
+      ),
+    );
+  } else {
+    // A shaker, upside down.
+    g.add(
+      turned(
+        [
+          [0, 0],
+          [0.0165, 0.001],
+          [0.018, 0.012],
+        ],
+        {color: 0xcfd3d6, roughness: 0.25, metalness: 0.9},
+      ),
+      turned(
+        [
+          [0.0165, 0.012],
+          [0.0185, 0.05],
+          [0.017, 0.066],
+          [0, 0.068],
+        ],
+        {color: id === "sugar" ? 0xfafafa : 0xf7a8c4, roughness: 0.3},
+      ),
+    );
+  }
+  g.traverse(one => (one.castShadow = true));
+  return g;
+}
+
+export class Garnish {
+  readonly group = new THREE.Group();
+  tool: string | null = null;
+  /** What they have put any of on. */
+  readonly used = new Set<string>();
+  readonly candles: Array<Candle> = [];
+  /** All of the candles have been blown out. */
+  wished = false;
+  /** Where the finger is, on whatever is there. */
+  readonly hand = new THREE.Vector3(PLATE[0], 0.03, PLATE[2]);
+  pressed = false;
+  private readonly x = new Spring(PLATE[0], 320, 30);
+  private readonly z = new Spring(PLATE[2], 320, 30);
+  private held: THREE.Object3D | null = null;
+  private readonly pourers = new Map<string, THREE.Object3D>();
+  private readonly squash = new Spring(1, 300, 14);
+  private readonly juice: Bits;
+  private readonly sugar: Bits;
+  private readonly hundreds: Bits;
+  private readonly sauce = new Piped(BAKERY.sauce, 1400);
+  private readonly stream = new Stream(0x4a2412);
+  private readonly spread: Spread;
+  private readonly dropped: Dropped;
+  private readonly glow = new THREE.PointLight(0xffb35a, 0, 0.6, 1.6);
+  private owed = 0;
+  private time = 0;
+
+  constructor(
+    private readonly sound: KitchenSound,
+    /** How high it is on the food there, or nothing if that is not food. */
+    private readonly food: (x: number, z: number) => number | null,
+    /** Icing is being poured over it. Nothing, if that goes on in another way. */
+    private readonly cover?: (colour: number, dt: number) => void,
+  ) {
+    const floor = (x: number, _y: number, z: number) => ({y: this.lies(x, z)});
+    this.juice = new Bits(
+      {
+        shape: new THREE.SphereGeometry(0.0026, 10, 8),
+        r: 0.0026,
+        bounce: 0,
+        rough: 0.08,
+        most: 260,
+      },
+      floor,
+    );
+    this.sugar = new Bits(
+      {
+        shape: new THREE.BoxGeometry(0.0017, 0.0017, 0.0017),
+        r: 0.00085,
+        bounce: 0.15,
+        most: 900,
+      },
+      floor,
+    );
+    this.hundreds = new Bits(
+      {
+        shape: new THREE.CapsuleGeometry(0.0016, 0.0058, 3, 6),
+        r: 0.0018,
+        bounce: 0.12,
+        rough: 0.35,
+        most: 500,
+      },
+      floor,
+    );
+    this.spread = new Spread(PLATE[0], PLATE[2], food);
+    this.dropped = new Dropped(
+      (x, z) => this.lies(x, z),
+      () => sound.splat(0.15),
+    );
+    this.glow.position.set(PLATE[0], 0.17, PLATE[2]);
+    this.group.add(
+      this.juice.mesh,
+      this.sugar.mesh,
+      this.hundreds.mesh,
+      this.sauce.mesh,
+      this.stream.mesh,
+      this.spread.group,
+      this.dropped.group,
+      this.glow,
+    );
+  }
+
+  /** How high whatever there is there comes: the food and what is spread on it,
+   *  the plate, or the worktop. */
+  lies(x: number, z: number): number {
+    const on = this.food(x, z);
+    return on !== null
+      ? on + this.spread.over(x, z)
+      : Math.hypot(x - PLATE[0], z - PLATE[2]) < 0.15
+        ? 0.011
+        : 0;
+  }
+
+  choose(id: string): void {
+    this.tool = id;
+    this.letGo();
+    this.sound.clink();
+  }
+
+  get hint(): string {
+    const {tool} = this;
+    if (this.candles.some(c => c.lit) && tool === "candles") {
+      return "Make a wish, and tap the candles to blow them out";
+    }
+    return !tool
+      ? "What would you like on top?"
+      : tool in FRUIT || tool === "candles"
+        ? "Touch where you want it, and let go"
+        : tool in SPREADS
+          ? "Spread it all over with the butter knife"
+          : "Hold your finger down to pour it, and move about";
+  }
+
+  down(finger: Finger): void {
+    for (const one of this.candles) {
+      one.flame.getWorldPosition(hit);
+      if (one.lit && finger.ray.distanceToPoint(hit) < 0.016) {
+        one.lit = false;
+        this.sound.whoosh();
+        if (this.candles.every(c => !c.lit)) {
+          this.wished = true;
+          this.sound.cheer();
+        }
+        return;
+      }
+    }
+    this.pressed = true;
+    this.move(finger);
+    const {tool, hand} = this;
+    if (!tool || this.dropped.many >= BAKERY.tops.most) {
+      return;
+    }
+    if (tool in FRUIT) {
+      this.held = FRUIT[tool].make();
+      this.held.rotation.y = Math.random() * 6;
+    } else if (tool === "candles") {
+      const one = candle(WAXES[this.candles.length % WAXES.length]);
+      this.candles.push(one);
+      this.wished = false;
+      this.held = one.group;
+    }
+    if (this.held) {
+      this.held.position.copy(hand).setY(hand.y + BAKERY.tops.from);
+      this.group.add(this.held);
+      this.sound.pop();
+    }
+  }
+
+  move(finger: Finger): void {
+    const at = meets(finger.ray, (x, z) => this.lies(x, z));
+    if (at) {
+      this.hand.copy(at);
+    }
+  }
+
+  up(): void {
+    this.letGo();
+  }
+
+  private letGo(): void {
+    this.pressed = false;
+    this.sauce.stop();
+    const {held, tool} = this;
+    this.held = null;
+    if (held && tool) {
+      this.dropped.drop(held, FRUIT[tool]?.r ?? 0.004);
+      this.used.add(tool);
+    }
+  }
+
+  step(dt: number): void {
+    this.time += dt;
+    const {tool, hand, pressed, held} = this;
+    const x = this.x.step(hand.x, dt);
+    const z = this.z.step(hand.z, dt);
+    if (held) {
+      held.position.x = x;
+      held.position.z = z;
+      held.position.y +=
+        (hand.y + BAKERY.tops.from - held.position.y) *
+        (1 - Math.exp(-20 * dt));
+    }
+    const colour = tool ? SPREADS[tool] : undefined;
+    const spread = this.spread.step(
+      dt,
+      colour === undefined ? null : from.set(x, this.lies(x, z), z),
+      pressed,
+      colour ?? 0,
+    );
+    if (spread && tool) {
+      this.used.add(tool);
+      if (Math.random() < dt * 14) {
+        this.sound.splat(0.12);
+      }
+    }
+    this.pour(dt, x, z);
+    for (const one of [this.juice, this.sugar, this.hundreds]) {
+      one.step(dt);
+    }
+    this.dropped.step(dt);
+    this.burn();
+  }
+
+  private pour(dt: number, x: number, z: number): void {
+    const {tool, pressed, hand, pourers, sound} = this;
+    const ice = tool?.startsWith("ice:") && this.cover;
+    const pours =
+      ice || ["lemon", "sugar", "sprinkles", "sauce"].includes(tool ?? "");
+    pourers.forEach((one, id) => (one.visible = pours && id === tool));
+    this.stream.show(null);
+    if (!tool || !pours) {
+      return;
+    }
+    let one = pourers.get(tool);
+    if (!one) {
+      one = ice ? jug() : pourer(tool);
+      pourers.set(tool, one);
+      this.group.add(one);
+    }
+    const shakes = tool === "sugar" || tool === "sprinkles";
+    const high = hand.y + (tool === "sauce" ? 0.028 : ice ? 0.1 : 0.075);
+    const t = this.time * 34;
+    one.position.set(
+      x,
+      high +
+        (pressed ? 0 : 0.03) +
+        (pressed && shakes ? 0.004 * Math.sin(t) : 0),
+      z,
+    );
+    // It leans back out of the way, as the bag does.
+    one.rotation.set(-0.5, 0, pressed ? -0.45 : -0.75);
+    const wide = this.squash.step(pressed && !shakes && !ice ? 0.78 : 1, dt);
+    one.scale.set(wide, 1, 1);
+    if (!pressed) {
+      return;
+    }
+    const there = this.lies(x, z);
+    from.set(x, high, z);
+    if (ice) {
+      const c = ICES[tool.slice(4)];
+      this.stream.show(from, there, 0.007, c);
+      sound.pouring(0.5);
+      if (this.food(x, z) !== null) {
+        this.cover!(c, dt);
+        this.used.add("ice");
+      }
+      return;
+    }
+    if (this.food(x, z) !== null) {
+      this.used.add(tool);
+    }
+    if (tool === "sauce") {
+      this.stream.show(from, there, 0.0019, 0x3a1a0c);
+      this.sauce.squeeze(x, there - 0.0004, z, dt, 0x3a1a0c);
+      sound.pouring(0.2);
+      return;
+    }
+    this.owed += dt * {lemon: 42, sugar: 150, sprinkles: 75}[tool as "lemon"];
+    const broad = tool === "lemon" ? 0.014 : 0.02;
+    while (this.owed > 1) {
+      this.owed--;
+      const a = Math.random() * 7;
+      const r = Math.sqrt(Math.random()) * broad;
+      hit.set(x + Math.cos(a) * r, high - 0.003, z + Math.sin(a) * r);
+      going.set(
+        (Math.random() - 0.5) * 0.12,
+        -0.25,
+        (Math.random() - 0.5) * 0.12,
+      );
+      if (tool === "lemon") {
+        this.juice.drop(hit, going, 0xf7e36a, 0.7 + Math.random() * 0.6);
+      } else if (tool === "sugar") {
+        this.sugar.drop(hit, going, 0xffffff, 0.8 + Math.random() * 0.6);
+      } else {
+        this.hundreds.drop(
+          hit,
+          going,
+          SPRINKLES[Math.floor(Math.random() * SPRINKLES.length)],
+        );
+      }
+    }
+    sound.pouring(tool === "lemon" ? 0.25 : 0.2, tool !== "lemon");
+  }
+
+  private burn(): void {
+    let lit = 0;
+    this.candles.forEach(({flame, lit: on}, k) => {
+      flame.visible = on;
+      if (on) {
+        lit++;
+        const t = this.time * 9 + k * 2;
+        flame.scale.set(
+          1 + 0.08 * Math.sin(t * 1.7),
+          1 + 0.14 * Math.sin(t) + 0.08 * Math.sin(t * 2.3),
+          1,
+        );
+        flame.rotation.z = 0.1 * Math.sin(t * 0.8);
+      }
+    });
+    const much = Math.min(8, lit) * 0.012;
+    this.glow.intensity = much * (1 + 0.1 * Math.sin(this.time * 13));
+  }
+
+  /** All of the candles at once. */
+  blow(): void {
+    this.candles.forEach(c => (c.lit = false));
+    this.burn();
+  }
+
+  /** Nothing in the hand any more. */
+  done(): void {
+    this.letGo();
+    this.tool = null;
+  }
+}
+
+/** The milk jug again, tipped over, with its lip at nothing. */
+function jug(): THREE.Object3D {
+  const g = new THREE.Group();
+  const one = vessel("milk");
+  one.rotation.z = 1.85;
+  one.position.set(0.118, 0.008, 0);
+  g.add(one);
+  return g;
+}

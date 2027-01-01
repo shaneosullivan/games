@@ -71,7 +71,7 @@ const board: Draw = (g, w, h) => {
   g.font = `italic 700 ${h * 0.2}px Georgia, serif`;
   g.fillText("The Lemon Leaf", w / 2, h * 0.28, w * 0.86);
   g.font = `${h * 0.19}px system-ui, sans-serif`;
-  g.fillText("🍳  🥞  🧁", w / 2, h * 0.62);
+  g.fillText("🍳 🥞 🧁 🍌 🎂", w / 2, h * 0.62, w * 0.9);
   g.strokeStyle = "#f6d32d";
   g.lineWidth = h * 0.012;
   g.beginPath();
