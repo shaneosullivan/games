@@ -7,6 +7,7 @@ import {
   KART,
   PREVIEW,
   RALLY,
+  SAILING,
 } from "../config";
 import {balloonModel} from "../balloon/balloon";
 import {wearAlike} from "../render/upClose";
@@ -17,6 +18,7 @@ import {shadowPicture} from "../horses/herd";
 import {Horse} from "../horses/horse";
 import {partsOf} from "../kart/kart";
 import type {Coat} from "../horses/coat";
+import {speedboat} from "../world/boats";
 import {Experience, HUD} from "./hud";
 import {Pint} from "../pub/pint";
 import {Levels, Stout} from "../pub/stout";
@@ -68,7 +70,12 @@ const backdrop = (low: number): THREE.Texture =>
     }
   });
 
-const GROUND = {road: "#a2a3a4", field: "#79a24c", gravel: "#b79f7a"};
+const GROUND = {
+  road: "#a2a3a4",
+  field: "#79a24c",
+  gravel: "#b79f7a",
+  water: "#3f7f9c",
+};
 type Ground = keyof typeof GROUND;
 
 /** What is under them, `PREVIEW.tile` metres each way. */
@@ -389,6 +396,36 @@ function balloonScene(): Scene {
   return made;
 }
 
+/** A speedboat with its bow up, and the water flying behind it. */
+function boatScene(): Scene {
+  const look = PREVIEW.boat;
+  const shape = speedboat().geometry.clone();
+  // What it is made of is for the town's own paint, which is not for in here.
+  shape.setAttribute("color", shape.getAttribute("shade"));
+  const hull = new THREE.Mesh(
+    shape,
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.4,
+      side: THREE.DoubleSide,
+    }),
+  );
+  const {lifts} = SAILING.kinds[3];
+  return new Scene(
+    "water",
+    look.speed,
+    look.dust,
+    look,
+    [7, 2.6],
+    hull,
+    (_, time) => {
+      hull.position.y = 0.1 + 0.06 * Math.sin(time * 5.3);
+      hull.rotation.z = lifts + 0.02 * Math.sin(time * 4.1);
+      hull.rotation.x = 0.03 * Math.sin(time * 1.7);
+    },
+  );
+}
+
 /** What there is behind one of the buttons, whatever it is of. */
 type Card = Pick<Scene, "scene" | "camera" | "target" | "step"> &
   Partial<Pick<Scene, "paints">>;
@@ -620,6 +657,7 @@ export class Previews {
     this.add("horse", horseScene());
     this.add("pint", pintScene());
     this.add("balloon", balloonScene());
+    this.add("boat", boatScene());
   }
 
   /** Once it is known what the kart looks like. Its button comes with it. */

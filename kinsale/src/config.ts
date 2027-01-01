@@ -12799,8 +12799,6 @@ export const PARKING = {
 };
 
 export const HARBOUR = {
-  /** Working boats are painted, and not in white. */
-  workHulls: [0x1f4f8a, 0x2f6a4a, 0xa8322a, 0x22262b, 0x2c6f8f, 0xd98a2c],
   /** Top of a stone pier or quay above the tide, metres. */
   pierTop: 2.6,
   pierColor: 0x9c988c,
@@ -12838,10 +12836,21 @@ export const HARBOUR = {
   /** Moorings are only laid in the sheltered water: x and z ranges. Up the
    *  harbour from the forts, and the reach below the bridge. */
   mooringBox: {x0: -1700, x1: 1750, z0: -300, z1: 1750},
-  hulls: [
-    0xf3f1ea, 0xf3f1ea, 0xf3f1ea, 0xf3f1ea, 0xeeeade, 0x1c2f52, 0x7c1f24,
-    0x1f4a3a,
-  ],
+  /** They all go together: white, or near it, with a navy stripe. */
+  hulls: [0xf6f4ee, 0xf1eee4, 0xeaeff3],
+  /** Of those with no sails, this share are speedboats, and up to this are
+   *  motor boats; the rest fish. */
+  share: {fast: 0.34, motor: 0.66},
+  /** The little Titanic: where it lies, which way, how far off the others are
+   *  kept, metres, what it is painted, and how big it is for how it is drawn,
+   *  which has it as long as the yachts. */
+  liner: {
+    at: [414, 384] as const,
+    heading: -1.84,
+    clear: 20,
+    size: 0.42,
+    paint: 0x15171b,
+  },
 };
 
 export const FORTS = {
@@ -15677,8 +15686,11 @@ export const SAILING = {
    *  boat's own size: where the middle of it is, along it and up, how big it is,
    *  and where what it is on goes to from there; and how high the floor is.
    *  After that is where there is room for anybody who is along with whoever is
-   *  sailing it, along it and across. Then where its rudder hangs, and how far up and down and back it goes from
-   *  there; and what it weighs, kilos. */
+   *  sailing it, along it and across. Then where its rudder hangs, and how far up
+   *  and down and back it goes from there; what it weighs, kilos; the quickest it
+   *  comes round, radians a second; how much water it throws up behind; and how
+   *  far off the camera is, in times of how far it is when they walk, and how
+   *  much higher. */
   kinds: [
     {
       most: 10,
@@ -15696,6 +15708,9 @@ export const SAILING = {
       hangs: [-5.03, 0],
       blade: {head: 0.8, foot: -0.95, wide: 0.62},
       weighs: 5000,
+      comes: 0.62,
+      throws: 0,
+      camera: {out: 2.9, up: 1.6},
     },
     {
       most: 14,
@@ -15713,6 +15728,9 @@ export const SAILING = {
       hangs: [-4.7, 0],
       blade: {head: 0.62, foot: -0.7, wide: 0.5},
       weighs: 3800,
+      comes: 0.62,
+      throws: 0,
+      camera: {out: 2.9, up: 1.6},
     },
     {
       most: 8.5,
@@ -15730,8 +15748,69 @@ export const SAILING = {
       hangs: [-4.74, 0],
       blade: {head: 1.1, foot: -0.9, wide: 0.75},
       weighs: 8500,
+      comes: 0.62,
+      throws: 0,
+      camera: {out: 2.9, up: 1.6},
+    },
+    {
+      most: 23,
+      banks: 0.16,
+      lifts: 0.07,
+      at: [-0.32, 1.6],
+      r: 0.25,
+      post: [0.45, -0.3],
+      floor: 0.79,
+      crew: [
+        [-1.05, 0.6],
+        [-1.05, -0.6],
+        [-1.88, 0.45],
+      ],
+      hangs: [-3.24, 0],
+      blade: {head: 0.5, foot: -0.6, wide: 0.45},
+      weighs: 1600,
+      comes: 1,
+      throws: 1,
+      camera: {out: 2.7, up: 1.3},
+    },
+    {
+      most: 9,
+      banks: -0.03,
+      lifts: 0.004,
+      at: [-8.6, 5.3],
+      r: 0.72,
+      post: [0.2, -1.9],
+      floor: 3.3,
+      crew: [
+        [-9.9, 1.25],
+        [-9.9, -1.25],
+        [-10.6, 0.5],
+      ],
+      hangs: [-12.52, 0],
+      blade: {head: 1.3, foot: -1, wide: 1.1},
+      weighs: 75000,
+      comes: 0.5,
+      throws: 0,
+      camera: {out: 2.9, up: 1.7},
     },
   ] as const,
+  /** The water that flies up behind one that `throws` it, going fast: how many
+   *  drops a second flat out, and puffs of mist; how high they are thrown and
+   *  how far out to each side, metres a second; how much of the boat's own speed
+   *  they keep; how big each is, metres; and from what share of flat out. */
+  plume: {
+    drops: 620,
+    mist: 95,
+    up: [5, 14] as const,
+    out: 2.4,
+    keeps: [0.25, 0.5] as const,
+    size: [0.014, 0.055] as const,
+    puff: [0.5, 1.25] as const,
+    from: 0.2,
+  },
+  /** Where somebody is put down to ride one, on the town's marina with the
+   *  little Titanic out in front of them; and within how far of there they are
+   *  all sent home first, metres. Whatever is tied up there is a speedboat. */
+  stand: {at: [368, 356.9] as const, yaw: -1.84, pitch: -0.02, clears: 30},
   /** How many spokes, how far round it goes with the stick right over, radians,
    *  and how far behind it they stand, metres, whatever size the boat is. Somebody
    *  else's is taken to be this high above their feet. */
@@ -15763,10 +15842,8 @@ export const SAILING = {
   /** Stick to one side and not forward, it still goes along at this share, or
    *  it would only spin. */
   creeps: 0.35,
-  /** The quickest it comes round, radians a second, the share of that it has
-   *  when it is stopped, and how quickly it takes up a turn. A boat slides a
+  /** The share of how quickly it comes round that it has when it is stopped, and how quickly it takes up a turn. A boat slides a
    *  little sideways in one, and this is how soon that is gone. */
-  turn: 0.62,
   turnsStill: 0.35,
   swings: 1.6,
   grips: 1.3,
@@ -15800,9 +15877,8 @@ export const SAILING = {
    *  it is going when they are as full as they get, as a share of flat out. */
   fills: {slack: 0.12, full: 0.6},
   cloth: 0xf3efe2,
-  /** How far off the camera is, in times of how far it is when they walk; how
-   *  much higher; how far it looks down; and how quickly it comes round. */
-  camera: {out: 2.9, up: 1.6, pitch: -0.14, turn: 1.5},
+  /** How far down the camera looks, and how quickly it comes round. */
+  camera: {pitch: -0.14, turn: 1.5},
 };
 
 export const BALLOON = {
@@ -15961,6 +16037,7 @@ export const EXPERIENCES = [
   {id: "pint", name: "Pour a pint"},
   {id: "groom", name: "Dog grooming"},
   {id: "balloon", name: "Hot air balloon"},
+  {id: "boat", name: "Ride a boat"},
 ] as const;
 
 /** The clothes to pick from once they are up on a horse. */
@@ -16032,6 +16109,13 @@ export const PREVIEW = {
     from: [0.4, 1.5, 7.6],
     at: [0, 2.05, 0],
     dust: {from: [0, 0], each: 0, size: 0, colour: 0xffffff},
+  },
+  /** A speedboat, flat out. */
+  boat: {
+    speed: 12,
+    from: [4.2, 3, 7.6],
+    at: [-0.4, 0.5, 0],
+    dust: {from: [3.3, 0.5], each: 75, size: 1.7, colour: 0xffffff},
   },
   /** And which of BIKES.all. */
   cycle: {
@@ -17642,3 +17726,119 @@ export const TOGETHER = {
   /** How long a word about who has come or gone is up, seconds. */
   news: 4,
 } as const;
+
+/** What is put up in the town on a day that is a celebration: world/celebrations.ts.
+ *  It is the day in the game that counts, and the real one as well. */
+export const CELEBRATIONS = {
+  /** The first that it is, so those of one day come before those of many. Each
+   *  is from a month and a day to another, or so many days before and after
+   *  Easter Sunday. */
+  all: [
+    {
+      id: "newYear",
+      says: "Happy New Year!",
+      days: [12, 31, 1, 1],
+      flags: [0xe8b93c, 0xf4f1e6, 0x24356b],
+      cloth: "#1d2b5c",
+      ink: "#ffd75e",
+    },
+    {
+      id: "brigid",
+      says: "Happy St Brigid's Day!",
+      days: [2, 1, 2, 1],
+      flags: [0x3f9a5a, 0xf7f3e3, 0xe3c56a],
+      cloth: "#f7f3e3",
+      ink: "#2c7a45",
+    },
+    {
+      id: "valentine",
+      says: "Happy Valentine's Day!",
+      days: [2, 14, 2, 14],
+      flags: [0xd92b4b, 0xffffff, 0xf58fb0],
+      cloth: "#d92b4b",
+      ink: "#ffffff",
+    },
+    {
+      id: "patrick",
+      says: "Happy St Patrick's Day!",
+      days: [3, 17, 3, 17],
+      flags: [0x169b62, 0xffffff, 0xff883e],
+      cloth: "#14804f",
+      ink: "#ffffff",
+    },
+    {
+      id: "easter",
+      says: "Happy Easter!",
+      easter: [-2, 1],
+      flags: [0xf7d14c, 0xb79be0, 0x8fd3a8, 0xf7a8c4, 0x8cc8ee],
+      cloth: "#fff3b8",
+      ink: "#7a4fb5",
+    },
+    {
+      id: "bonfire",
+      says: "Happy Bonfire Night!",
+      days: [6, 23, 6, 23],
+      flags: [0xe2452b, 0xf59a23, 0xffd84a],
+      cloth: "#c93a1f",
+      ink: "#ffe27a",
+    },
+    {
+      id: "halloween",
+      says: "Happy Halloween!",
+      days: [10, 25, 10, 31],
+      flags: [0xf07d1a, 0x1d1a22, 0x6b3fa0],
+      cloth: "#1d1a22",
+      ink: "#ff9430",
+      lights: [0xff8a1f, 0xa060ff],
+    },
+    {
+      id: "christmas",
+      says: "Happy Christmas!",
+      days: [12, 1, 1, 6],
+      flags: [0xc8202f, 0xffffff, 0x1c7a3e],
+      cloth: "#b81c2b",
+      ink: "#ffffff",
+      lights: [0xffd27a, 0xff4a3d, 0x4fd66a, 0x5aa8ff],
+    },
+  ] as ReadonlyArray<Celebration>,
+  /** Across the streets of the town: within so far of the middle of it, metres;
+   *  how far apart; how wide a street is from one front to the other; how high
+   *  up, and how much higher the houses have to be. */
+  middle: [-130, -40] as const,
+  within: 260,
+  apart: 19,
+  across: [4, 15] as const,
+  up: 5.3,
+  spare: 0.5,
+  /** How far it sags for every metre of it; and the flags on it: how far from
+   *  one to the next, how wide each is as a share of that, and how long. */
+  sags: 0.045,
+  flag: {every: 0.44, wide: 0.8, long: 0.4},
+  /** Little lights between them, metres across. */
+  light: 0.05,
+  /** The ones with words on: the nearest to each of these that are at least so
+   *  wide. How big the cloth is, and how much of the street it can take up. */
+  banner: {
+    near: [
+      [-121, -57],
+      [-60, 20],
+      [-200, 0],
+      [-20, -60],
+    ] as ReadonlyArray<readonly [number, number]>,
+    least: 6,
+    wide: 6,
+    high: 0.85,
+    share: 0.8,
+  },
+};
+
+export interface Celebration {
+  id: string;
+  says: string;
+  days?: readonly [number, number, number, number];
+  easter?: readonly [number, number];
+  flags: ReadonlyArray<number>;
+  cloth: string;
+  ink: string;
+  lights?: ReadonlyArray<number>;
+}

@@ -3463,6 +3463,7 @@ export class FlyCamera {
   /** And how much higher it looks than at them, to have all of it in. */
   private lookedUp(dt: number): number {
     const {up, flat, full} = BALLOON.camera;
+    const boat = this.sails ?? this.crews;
     if (this.floats) {
       const {above, crumpled} = this.floats;
       const {lerp, smoothstep} = THREE.MathUtils;
@@ -3472,8 +3473,8 @@ export class FlyCamera {
         crumpled,
       );
       this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
-    } else if (this.sails || this.crews) {
-      const to = SAILING.camera.up;
+    } else if (boat) {
+      const to = boat.camera.up;
       this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
     }
     return this.higher;
@@ -3483,11 +3484,12 @@ export class FlyCamera {
    *  boat; and it comes in again from there when they have got out. */
   private outTo(): number {
     const {near, far, full} = BALLOON.camera;
+    const boat = this.sails ?? this.crews;
     if (this.floats) {
       const up = THREE.MathUtils.smoothstep(this.floats.above, 0, full);
       this.outs = THREE.MathUtils.lerp(near, far, up);
-    } else if (this.sails || this.crews) {
-      this.outs = SAILING.camera.out;
+    } else if (boat) {
+      this.outs = boat.camera.out;
     }
     return this.outs;
   }

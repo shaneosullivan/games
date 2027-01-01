@@ -138,7 +138,32 @@ export class Shell {
     g.dispose();
   }
 
+  /** Every face wound the way that its light says it looks. Both sides of them
+   *  are drawn, and one seen from behind is lit from behind. */
+  private wind(): void {
+    const {position: p, normal: n, color, stuff} = this;
+    const [a, b, c, m] = [0, 1, 2, 3].map(() => new THREE.Vector3());
+    for (let k = 0; k < p.length; k += 9) {
+      a.fromArray(p, k);
+      b.fromArray(p, k + 3).sub(a);
+      c.fromArray(p, k + 6).sub(a);
+      m.set(0, 0, 0);
+      for (const v of [0, 3, 6]) {
+        m.add(a.fromArray(n, k + v));
+      }
+      if (b.cross(c).dot(m) >= 0) {
+        continue;
+      }
+      for (const all of [p, n, color, stuff]) {
+        for (let q = k + 3; q < k + 6; q++) {
+          [all[q], all[q + 3]] = [all[q + 3], all[q]];
+        }
+      }
+    }
+  }
+
   geometry(): THREE.BufferGeometry {
+    this.wind();
     const g = new THREE.BufferGeometry();
     const set = (name: string, data: Array<number>): void => {
       g.setAttribute(
@@ -184,7 +209,8 @@ export function shellMaterial(afloat: boolean): THREE.MeshStandardMaterial {
         }`,
     fragmentPars: "varying vec3 vShade; varying vec3 vStuff;",
     colour: /* glsl */ `
-        #ifdef USE_INSTANCING_COLOR
+        // Not USE_INSTANCING_COLOR: the fragment stage is never told that.
+        #ifdef USE_COLOR
           diffuseColor.rgb = mix(vShade, vColor.rgb * vShade, step(0.5, vStuff.x));
         #else
           diffuseColor.rgb = vShade;

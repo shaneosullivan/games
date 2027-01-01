@@ -28,6 +28,7 @@ import {type Moment, sunTimes} from "../render/solar";
 import {keptLanguage} from "../../../shared/words";
 import {Scrolls} from "../play/scrolls";
 import {buildDialog} from "./dialog";
+import {ownKeys} from "./ownKeys";
 import {copyText} from "./sharing";
 import {tapAnyway} from "../../../shared/tapAnyway";
 
@@ -515,6 +516,10 @@ export class Tours {
         : button(t("Don't add it"), "kt-quiet", away),
     );
     point.body.replaceChildren(title.label, note.label, when.root, wrong, row);
+    ownKeys([
+      {box: title.box, under: title.label, prose: true},
+      {box: note.box, under: note.label, prose: true},
+    ]);
     point.show(true, this.list.open ? undefined : this.go);
   }
 
@@ -625,6 +630,18 @@ export class Tours {
       }),
     );
     root.append(days, times, quick);
+    ownKeys([
+      {box: dayBox, under: days, digits: true},
+      {box: yearBox, under: days, digits: true},
+    ]);
+    for (const box of [dayBox, yearBox]) {
+      // There is no "change" from our own keys.
+      box.addEventListener("input", e => {
+        if (!e.isTrusted) {
+          look();
+        }
+      });
+    }
     look();
     return {root, read};
   }
@@ -749,6 +766,10 @@ export class Tours {
         ),
       ),
     );
+    ownKeys([
+      {box: name.box, under: name.label, prose: true},
+      {box: author.box, under: author.label, prose: true},
+    ]);
     for (const one of list.body.querySelectorAll("input, button")) {
       (one as HTMLInputElement | HTMLButtonElement).disabled = sending;
     }

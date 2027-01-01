@@ -272,6 +272,7 @@ src/
                      and, on its other tab, how the world is
   ui/dialog.ts       the card in the middle of the screen that the next two are on
   ui/ownKeys.ts      letters to tap, when an iPad's own keyboard does not come
+  ui/slideRows.ts    the rest of a card moving over for them
   ui/plaque.ts       what a plaque says once it is tapped
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
   ui/debug.ts        a card of how well it is running, to copy and send
@@ -565,6 +566,15 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   (`weighs`), which shoves it, swings it round and rocks it until the water has
   stopped it. So boats do not stop each other as walls do: `afloat` in
   `world/solids.ts`.
+  A kind of boat is a function in `KINDS` in `world/boats.ts` and its numbers in
+  `SAILING.kinds`, in the same order. One that `throws` has water fly up behind
+  it (`sailing/plume.ts`). The one Titanic is at `HARBOUR.liner`, in sight of
+  where **Ride a boat** puts them down (`SAILING.stand`).
+- **There are flags across the streets on a celebration** (`CELEBRATIONS`,
+  `world/celebrations.ts`), by the day in the settings or by the real one. They
+  hang wherever there is a house high enough on each side, which is worked out the
+  first time there is one. A new one is a line in `CELEBRATIONS.all`, and what it
+  says in `core/korean.ts`.
 - **Hair that hangs is kept out of their back** by `person/hang.ts`, which goes
   by the rings of the torso in `person/body.ts`: change one, change the other.
 - **Swimming sends out rings** (`SWIM`), one to a stroke, weaker than the wake of
@@ -878,12 +888,13 @@ Everybody has a name, made up for them until they change it.
   glows. More than one does if they are level.
 - **Where they all are** is on the little map, by name, and in the list behind the
   two people, where Go to flies there (`FlyCamera.flyBack`).
-- **How the world is, is the same for all of them**: gravity, and the day and time.
+- **The day and the time are the same for all of them.**
   Whoever joins gets what the others have, and anybody can change it in the
   settings. It goes by way of the host, so if two change it at once they all end
   with the same (`World` in `together/party.ts`). Anything new under World in the
-  settings that is about the town, and not about one player's screen, goes in
-  there.
+  settings that is about the town, and not about one player, goes in there.
+  Gravity is each player's own: somebody turning it on would have dropped the
+  others out of the sky.
 - **Anything new to ride needs a `Ride`** in `together/friends.ts` and its numbers
   in `together/state.ts`, or the others see somebody sat on nothing. Horses,
   karts, cars, bicycles, balloons and boats have one.
@@ -1041,7 +1052,8 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   taken the first time it is wanted: `ui/portraits.ts`.
 - **And three things to do on it**, by the clothes: just ride, show jumping, or a
   horse race. All of it is `MEETING` and `src/meeting/`, in the big field across
-  the road from the stables.
+  the road from the stables. It is only there for somebody on a horse: to
+  anybody else that is a field, with nothing in it to jump.
   - `oval.ts` is the racecourse, as how far round and how far across, which is
     all that the others in the race (`rider.ts`) go by. `fences.ts` is the show
     jumping in the middle of it, in the course's own metres.

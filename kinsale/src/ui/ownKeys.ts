@@ -1,4 +1,5 @@
 import {t} from "../core/words";
+import {slideRows} from "./slideRows";
 
 // Letters to tap, for when the iPad's own do not come. In a game opened from
 // the home screen a box can be tapped, and have the line blinking in it, and
@@ -15,6 +16,8 @@ const PATIENCE = 1200;
 const LEAST = 80;
 
 const ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+const DIGITS = "1234567890";
+const MARKS = ",.'!?-";
 
 const CSS = `
 .k-keys { display: grid; gap: 6px; margin: 0 -10px 16px; padding: 8px 6px;
@@ -28,15 +31,24 @@ const CSS = `
   box-shadow: 0 1px 0 rgba(0,20,40,0.3); }
 .k-keys div button:active { background: #b9d4f3; }
 .k-keys div button.wide { flex: 1 1 0; font-size: 17px; }
-.k-party input.by-hand { border-color: #1f7ae0; }
+.k-keys div button.on { background: #1f7ae0; color: #fff; }
+.k-keys.small .letter { text-transform: lowercase; }
+.k-thanking .by-hand { border-color: #1f7ae0; }
 `;
 
+type Typed = HTMLInputElement | HTMLTextAreaElement;
+
 export interface Box {
-  box: HTMLInputElement;
+  box: Typed;
   /** What they come up underneath. */
   under: HTMLElement;
   /** The only letters it takes, if not all of them; and then no spaces. */
   only?: string;
+  /** For a number, and nothing else. */
+  digits?: boolean;
+  /** For things to be read, and not only a name: with numbers, commas and
+   *  capitals to be had as well. */
+  prose?: boolean;
 }
 
 /** Whether there is a keyboard over the page. An iPad says so nowhere but in
@@ -52,35 +64,69 @@ const mayFail = (): boolean =>
   /iPhone|iPad|iPod|Mac/.test(navigator.userAgent) &&
   navigator.maxTouchPoints > 1;
 
-/** Watches over some boxes for typing in. What comes back puts the letters
- *  away. */
+let styled = false;
+let waiting = 0;
+// Somebody has a keyboard plugged in, and wants none on the glass.
+let plugged = false;
+/** The ones that are up. There are never two lots at once. */
+let up: {box: Typed; keys: HTMLElement} | null = null;
+
+/** Puts these up, in place of any others; or none. */
+function change(next: typeof up): void {
+  const was = up;
+  up = next;
+  if (was) {
+    was.keys.hidden = true;
+    was.box.classList.remove("by-hand");
+  }
+  if (next) {
+    next.keys.hidden = false;
+    next.box.classList.add("by-hand");
+    next.keys.scrollIntoView({block: "nearest"});
+  }
+}
+
+/** And has the rest of the card move over for them. */
+function slide(next: typeof up): void {
+  const keys = (next ?? up)?.keys;
+  if (keys) {
+    slideRows(keys, () => change(next));
+  }
+}
+
+/** At once, as the card is going too, or is moving for another reason. */
+function away(): void {
+  window.clearTimeout(waiting);
+  change(null);
+}
+
+/** Only once, however often a card with boxes in it is made afresh. */
+function begin(): void {
+  if (styled) {
+    return;
+  }
+  styled = true;
+  const sheet = document.createElement("style");
+  sheet.textContent = CSS;
+  document.head.append(sheet);
+  // The real one was only slow.
+  window.visualViewport?.addEventListener("resize", () => {
+    if (up && keyboardUp()) {
+      away();
+    }
+  });
+}
+
+/** Watches over some boxes for typing in, which are in their places already.
+ *  What comes back puts the letters away. */
 export function ownKeys(boxes: Array<Box>): () => void {
   if (!mayFail()) {
     return () => {};
   }
-  const sheet = document.createElement("style");
-  sheet.textContent = CSS;
-  document.head.append(sheet);
-
-  let waiting = 0;
-  // Somebody has a keyboard plugged in, and wants none on the glass.
-  let plugged = false;
-  let up: {box: HTMLInputElement; keys: HTMLElement} | null = null;
-  const hide = (): void => {
-    if (up) {
-      up.keys.hidden = true;
-      up.box.classList.remove("by-hand");
-      up = null;
-    }
-  };
-  const away = (): void => {
-    window.clearTimeout(waiting);
-    hide();
-  };
-
+  begin();
   for (const one of boxes) {
     const {box} = one;
-    const keys = buildKeys(one, away);
+    const keys = buildKeys(one);
     one.under.after(keys);
     // The tap, and not the focus: when it goes wrong there may be none.
     box.addEventListener("pointerup", () => {
@@ -89,13 +135,11 @@ export function ownKeys(boxes: Array<Box>): () => void {
         return;
       }
       waiting = window.setTimeout(() => {
-        hide();
         // The card may have been shut in the meantime, or its page changed.
         if (!keyboardUp() && box.checkVisibility({visibilityProperty: true})) {
-          up = {box, keys};
-          keys.hidden = false;
-          box.classList.add("by-hand");
-          keys.scrollIntoView({block: "nearest"});
+          slide({box, keys});
+        } else {
+          change(null);
         }
       }, PATIENCE);
     });
@@ -104,7 +148,7 @@ export function ownKeys(boxes: Array<Box>): () => void {
     // which shuts it.
     box.addEventListener("click", () => {
       if (up && up.box !== box) {
-        hide();
+        slide(null);
       }
     });
     box.addEventListener("input", e => {
@@ -115,19 +159,14 @@ export function ownKeys(boxes: Array<Box>): () => void {
       }
     });
   }
-  // The real one was only slow.
-  window.visualViewport?.addEventListener("resize", () => {
-    if (up && keyboardUp()) {
-      away();
-    }
-  });
   return away;
 }
 
-function buildKeys({box, only}: Box, away: () => void): HTMLElement {
+function buildKeys({box, only, digits, prose}: Box): HTMLElement {
   const keys = document.createElement("div");
   keys.className = "k-keys";
   keys.hidden = true;
+  const long = box instanceof HTMLTextAreaElement;
   /** Where the line is blinking, and how much is picked out; or the end, if it
    *  is not in there at all. */
   const at = (): [number, number] => {
@@ -137,7 +176,13 @@ function buildKeys({box, only}: Box, away: () => void): HTMLElement {
       : [end, end];
   };
   const put = (words: string, from: number, to: number): void => {
+    const last = to === box.value.length;
     box.setRangeText(words, from, to, "end");
+    // It does not follow what is written by itself, as it would for a keyboard.
+    if (last) {
+      box.scrollTop = box.scrollHeight;
+      box.scrollLeft = box.scrollWidth;
+    }
     box.dispatchEvent(new Event("input", {bubbles: true}));
   };
   const key = (words: string, press: () => void): HTMLButtonElement => {
@@ -153,43 +198,101 @@ function buildKeys({box, only}: Box, away: () => void): HTMLElement {
     });
     return button;
   };
-  const type = (letter: string): void => {
+  const named = (
+    sign: string,
+    name: string,
+    press: () => void,
+  ): HTMLElement => {
+    const button = key(sign, press);
+    button.setAttribute("aria-label", name);
+    button.className = "wide";
+    return button;
+  };
+  const type = (sign: string): void => {
     const {value, maxLength} = box;
     const [from, to] = at();
-    if (maxLength >= 0 && value.length - (to - from) >= maxLength) {
-      return;
+    if (maxLength < 0 || value.length - (to - from) < maxLength) {
+      put(sign, from, to);
     }
-    // A capital to begin each word of a name, so there is no shift to find.
-    const capital = only || from === 0 || value[from - 1] === " ";
-    put(capital ? letter : letter.toLowerCase(), from, to);
   };
-  const rubOut = key("⌫", () => {
+  // Capitals come by themselves, at the beginning of each word of a name or of
+  // each sentence of a note. The arrow is for when that is wrong.
+  let other = false;
+  const capital = (): boolean => {
+    const before = box.value.slice(0, at()[0]);
+    const begins = long ? /(^|[.!?]\s+|\n)$/ : /(^|\s)$/;
+    return Boolean(only) || begins.test(before) !== other;
+  };
+  const row = (...those: Array<HTMLElement>): HTMLElement => {
+    const line = document.createElement("div");
+    line.append(...those);
+    return line;
+  };
+  const each = (signs: string): Array<HTMLElement> =>
+    [...signs].map(sign => key(sign, () => type(sign)));
+  const letters = (signs: string): Array<HTMLElement> =>
+    [...signs]
+      .filter(letter => !only || only.includes(letter))
+      .map(letter => {
+        const button = key(letter, () => {
+          const sign = capital() ? letter : letter.toLowerCase();
+          other = false;
+          type(sign);
+        });
+        button.className = "letter";
+        return button;
+      });
+
+  const rubOut = named("⌫", t("Rub out"), () => {
     const [from, to] = at();
     // The whole of the last one: a smiley is two to a computer.
     const last = [...box.value.slice(0, from)].pop() ?? "";
     put("", from === to ? from - last.length : from, to);
   });
-  rubOut.setAttribute("aria-label", t("Rub out"));
-  rubOut.className = "wide";
-  const rows = ROWS.map(letters => {
-    const row = document.createElement("div");
-    for (const letter of letters) {
-      if (!only || only.includes(letter)) {
-        row.append(key(letter, () => type(letter)));
-      }
-    }
-    return row;
-  });
-  rows[2].append(rubOut);
-  const last = document.createElement("div");
-  if (!only) {
-    const space = key(t("Space"), () => type(" "));
-    space.className = "wide";
-    last.append(space);
+  const hideThem = key(
+    t(digits ? "Hide the numbers" : "Hide the letters"),
+    () => slide(null),
+  );
+  hideThem.className = "wide";
+  if (digits) {
+    keys.append(row(...each(DIGITS)), row(rubOut, hideThem));
+    return keys;
   }
-  const hide = key(t("Hide the letters"), away);
-  hide.className = "wide";
-  last.append(hide);
-  keys.append(...rows, last);
+  const space = key(t("Space"), () => type(" "));
+  space.className = "wide";
+  const [top, middle, bottom] = ROWS.map(letters);
+  if (!prose) {
+    keys.append(
+      row(...top),
+      row(...middle),
+      row(...bottom, rubOut),
+      row(...(only ? [] : [space]), hideThem),
+    );
+    return keys;
+  }
+
+  const shift = named("⇧", t("Capital letter"), () => {
+    other = !other;
+    show();
+  });
+  /** What is on them is what would be written. */
+  const show = (): void => {
+    const big = capital();
+    keys.classList.toggle("small", !big);
+    shift.classList.toggle("on", big);
+  };
+  box.addEventListener("input", show);
+  // The line may have been put somewhere else in it.
+  box.addEventListener("click", show);
+  show();
+  const newLine = named("↵", t("New line"), () => type("\n"));
+  keys.append(
+    row(...each(DIGITS)),
+    row(...top),
+    row(...middle),
+    row(shift, ...bottom, rubOut),
+    row(...each(MARKS), space, ...(long ? [newLine] : [])),
+    row(hideThem),
+  );
   return keys;
 }

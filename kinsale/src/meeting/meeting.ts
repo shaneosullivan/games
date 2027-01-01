@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {MEETING, RACING} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
 import {Time, keepTime, keptTimes} from "../racing/times";
+import {lowWalls} from "../world/lowWalls";
 import type {Streets} from "../world/streets";
 import {Fences} from "./fences";
 import {
@@ -9,6 +10,7 @@ import {
   betweenRails,
   buildOval,
   insideRails,
+  onCourse,
   onOval,
   overOval,
   toWorld,
@@ -79,6 +81,8 @@ export class Meeting {
   ) {
     this.fences = new Fences(streets);
     this.group.add(buildOval(streets), this.fences.group);
+    // It is not to be seen then, and nobody trips over what is not there.
+    lowWalls.away = (x, z) => !flyer.riding && onCourse(x, z);
   }
 
   get on(): boolean {
@@ -173,21 +177,18 @@ export class Meeting {
     const {flyer, stage} = this;
     const {middle} = MEETING.oval;
     const far = Math.hypot(eye.x - middle[0], eye.z - middle[1]);
-    this.group.visible = this.on || far < MEETING.seenFrom;
     if (this.on && !flyer.riding) {
       this.stop();
     }
+    // To anybody else it is only a field.
+    this.group.visible = flyer.riding && (this.on || far < MEETING.seenFrom);
     if (!this.group.visible || dt === 0) {
       return;
     }
     const {doing} = flyer;
     const fast = Math.hypot(doing.velocity.x, doing.velocity.z);
-    const over = this.fences.update(
-      flyer.riding || doing.way === "foot" ? doing.feet : null,
-      fast,
-      dt,
-    );
-    if (over && over.k < this.count && (flyer.riding || !over.clear)) {
+    const over = this.fences.update(doing.feet, fast, dt);
+    if (over && over.k < this.count) {
       this.tell.over(over.clear);
     }
     if (stage === "grid") {
