@@ -16,6 +16,7 @@ export const FUN = [
   "horse",
   "balloon",
   "groom",
+  "cook",
 ] as const;
 export type Fun = (typeof FUN)[number];
 

@@ -20,6 +20,7 @@ import {Picture} from "./render/picture";
 import {buildRenderer} from "./render/renderer";
 import {Sharpness} from "./render/sharpness";
 import {sunAt} from "./render/solar";
+import {Bakery} from "./bakery/visit";
 import {Salon} from "./salon/visit";
 import {BarRound} from "./together/barRound";
 import {Party, type World} from "./together/party";
@@ -41,11 +42,11 @@ export function goInto(room: RoomName, app: HTMLElement): void {
     });
     void salon.enter(true);
   } else {
-    intoPub(app);
+    intoRoom(room, app);
   }
 }
 
-function intoPub(app: HTMLElement): void {
+function intoRoom(room: RoomName, app: HTMLElement): void {
   const device = lookAtDevice();
   if (!device) {
     sayTrouble("cannot");
@@ -86,24 +87,45 @@ function intoPub(app: HTMLElement): void {
   party.onWorld = keep;
   const door = placeIn(location.hash);
   const here = indoorsAt(door?.x ?? 0, door?.z ?? 0);
+  const street = {
+    opened() {},
+    left() {
+      out = true;
+      party.pulls(null);
+      party.leaving();
+      // The town is to have all of it.
+      renderer.domElement.remove();
+      renderer.forceContextLoss();
+      goOutdoors();
+    },
+  };
+  const sound = new Sound();
+  if (room === "bakery") {
+    const bakery = new Bakery(app, renderer, picture, sound, street);
+    party.resume(null);
+    window.addEventListener("pagehide", () => party.leaving());
+    keepDrawing(dt => {
+      party.tick(dt, () => here);
+      if (bakery.on) {
+        renderer.info.reset();
+        bakery.draw(dt);
+        sharpness.frame(performance.now());
+      }
+      return !out;
+    });
+    void bakery.enter();
+    if (import.meta.env.DEV) {
+      Object.assign(window, {kinsale: {bakery, renderer, picture, party}});
+    }
+    return;
+  }
   const pub = new Pub(
     app,
     renderer,
     picture,
-    new Sound(),
+    sound,
     () => sleevesOf(keptLook()),
-    {
-      opened() {},
-      left() {
-        out = true;
-        party.pulls(null);
-        party.leaving();
-        // The town is to have all of it.
-        renderer.domElement.remove();
-        renderer.forceContextLoss();
-        goOutdoors();
-      },
-    },
+    street,
   );
   const plays = new Plays(party, {
     join: ({what, n}) => {
@@ -122,13 +144,7 @@ function intoPub(app: HTMLElement): void {
   const bar = new BarRound(party, plays, pub);
   party.resume(null);
   window.addEventListener("pagehide", () => party.leaving());
-  let last = performance.now();
-  const frame = (now: number): void => {
-    if (out) {
-      return;
-    }
-    const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
-    last = now;
+  keepDrawing(dt => {
     party.tick(dt, () => here);
     plays.tick(dt);
     bar.update(dt);
@@ -136,13 +152,26 @@ function intoPub(app: HTMLElement): void {
     if (pub.on) {
       renderer.info.reset();
       pub.draw(dt);
-      sharpness.frame(now);
+      sharpness.frame(performance.now());
     }
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+    return !out;
+  });
   void pub.enter();
   if (import.meta.env.DEV) {
     Object.assign(window, {kinsale: {pub, renderer, picture, party, plays}});
   }
+}
+
+/** `frame` for every frame, with the seconds since the last, until it says that
+ *  they have gone. */
+function keepDrawing(frame: (dt: number) => boolean): void {
+  let last = performance.now();
+  const next = (now: number): void => {
+    const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
+    last = now;
+    if (frame(dt)) {
+      requestAnimationFrame(next);
+    }
+  };
+  requestAnimationFrame(next);
 }

@@ -16027,6 +16027,7 @@ export const EXPERIENCES = [
   {id: "cycle", name: "Cycling"},
   {id: "pint", name: "Pour a pint"},
   {id: "groom", name: "Dog grooming"},
+  {id: "cook", name: "Cooking"},
   {id: "balloon", name: "Hot air balloon"},
   {id: "boat", name: "Ride a boat"},
 ] as const;
@@ -16107,6 +16108,15 @@ export const PREVIEW = {
     from: [4.2, 3, 7.6],
     at: [-0.4, 0.5, 0],
     dust: {from: [3.3, 0.5], each: 75, size: 1.7, colour: 0xffffff},
+  },
+  /** A pancake over the pan: how high it goes, metres, how long it is up and how
+   *  long it is down, seconds. */
+  cook: {
+    from: [0, 0.52, 0.86],
+    at: [0, 0.085, 0.03],
+    high: 0.2,
+    air: 0.75,
+    rests: 0.9,
   },
   /** And which of BIKES.all. */
   cycle: {
@@ -16319,6 +16329,108 @@ export const SALON = {
   /** Seconds: the least that the dog in the bath is there for, or it would only
    *  be a flash; and how long until it has to be that the game is not coming. */
   waits: {least: 1.6, most: 40},
+} as const;
+
+/** The Lemon Leaf, Main Street: cooking in its kitchen, src/bakery/. The house is
+ *  the map's own, with its name over the shop already. */
+export const BAKERY = {
+  /** Right outside the door, and the way that is out of it. */
+  door: [-96.25, 27.69] as const,
+  out: [0.504, -0.864] as const,
+  /** As in SAMS. */
+  asks: 3.4,
+  leaves: 2.9,
+  /** In the kitchen everything is in metres from the middle of the ring that is
+   *  lit, with the top of the cooker at nothing and the cook at +z. Where each
+   *  thing is done: what is looked at, from which way, and how wide and how tall
+   *  a piece of it has to be seen, whatever shape the screen is. */
+  views: {
+    all: {at: [0.05, 0.42, -0.3], from: [0, 0.2, 0.98], wide: 2.3, tall: 1.7},
+    pan: {at: [0, 0.07, 0.03], from: [0, 0.62, 0.78], wide: 0.5, tall: 0.5},
+    plate: {
+      at: [0.44, 0.05, 0.03],
+      from: [0, 0.5, 0.86],
+      wide: 0.42,
+      tall: 0.4,
+    },
+    mix: {at: [-1.0, 0.09, -0.02], from: [0, 0.6, 0.8], wide: 0.72, tall: 0.5},
+    tins: {
+      at: [-1.0, 0.04, 0.05],
+      from: [0, 0.74, 0.67],
+      wide: 0.56,
+      tall: 0.5,
+    },
+    oven: {
+      at: [1.25, 0.34, -0.25],
+      from: [0, 0.12, 0.99],
+      wide: 0.66,
+      tall: 0.62,
+    },
+  },
+  fov: 34,
+  /** How quickly the cook looks round to another of them, one over seconds. */
+  turns: 3.4,
+  /** Everything falls a little slower than it does, metres a second a second, or
+   *  a pancake is round and down again before anybody has seen it. */
+  gravity: 6.4,
+  /** The frying pan: how wide the flat of it is and how high the edge, metres, and
+   *  how far back from the middle of it the hand is that it swings about. It is
+   *  kept to `roams` of the ring, and how stiff the arm is. */
+  pan: {
+    r: 0.135,
+    rim: 0.034,
+    lean: 0.022,
+    hand: 0.36,
+    roams: 0.16,
+    arm: 190,
+    held: 22,
+  },
+  /** An egg: how wide; how hard a knock cracks it, metres a second, and smashes
+   *  it; how much white there is, in cubic metres, and how thick that lies. */
+  egg: {
+    r: 0.0235,
+    cracks: 0.22,
+    smashes: 1.25,
+    white: 4.9e-5,
+    thick: 0.0042,
+    yolk: 0.0195,
+    /** Seconds to be done with the ring at half; done at 1 and burnt by 2.2. A
+     *  knock this hard, metres a second, breaks a yolk that is still soft. */
+    takes: 15,
+    breaks: 1.15,
+    many: 2,
+  },
+  /** A pancake: how much is poured a second and how much is enough and too much,
+   *  cubic metres; how thick it lies; and seconds to do a side. `flick` is how
+   *  quick a finger has to go up to toss it, screens a second, and `swing` how
+   *  fast the pan comes round then, radians a second: at 4.6 it goes over once. */
+  pancake: {
+    pours: 8.5e-5,
+    enough: 1.1e-4,
+    most: 2.2e-4,
+    thick: 0.0056,
+    takes: 8,
+    flick: 0.75,
+    swing: {least: 3.2, just: 4.6, most: 6.6},
+    /** How much faster for each screen a second more; how long a flick is
+     *  watched to see how hard it is, seconds; and how high is high, metres. */
+    harder: 1.15,
+    winds: 0.06,
+    high: 0.33,
+    /** How far it is helped towards `just`. */
+    helps: 0.42,
+    many: 3,
+  },
+  /** What the muffins want, as shares of the bowl, and how the rest of it goes:
+   *  turns of the spoon to mix it; how long it takes to fill a case, seconds, and
+   *  how full is best; and seconds in the oven to be done. */
+  muffins: {
+    wants: {flour: 0.36, sugar: 0.16, butter: 0.1, milk: 0.22, berries: 0.1},
+    stirs: 7,
+    fills: 1.5,
+    best: [0.55, 0.85] as const,
+    takes: 13,
+  },
 } as const;
 
 /** Inside it: src/pub/. The room is a scene of its own, with the street door in

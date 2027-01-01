@@ -63,6 +63,7 @@ const SAYS: Record<Fun, readonly [string, string]> = {
   horse: ["🐴", "{} is going horse riding!"],
   balloon: ["🎈", "{} is going up in a balloon!"],
   groom: ["🐶", "{} is off to wash a dog!"],
+  cook: ["🥞", "{} is off to cook something!"],
 };
 
 export interface Asking {

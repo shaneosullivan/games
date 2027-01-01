@@ -10,7 +10,7 @@ import {TRIP} from "../config";
 // is opened as ever, by a link to the door. A page that goes takes all it had
 // with it, which is more than could be picked out and let go by hand.
 
-export const ROOMS = ["pub", "salon"] as const;
+export const ROOMS = ["pub", "salon", "bakery"] as const;
 export type RoomName = (typeof ROOMS)[number];
 
 const ASK = "inside";

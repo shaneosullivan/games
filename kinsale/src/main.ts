@@ -16,6 +16,7 @@ import {Roger} from "./horses/roger";
 import {Meeting, Sport} from "./meeting/meeting";
 import {Herd} from "./horses/herd";
 import {
+  BAKERY,
   ROGER,
   DAYLIGHT,
   ARRIVAL,
@@ -118,6 +119,7 @@ import {
 import {type Look, Kit, keepLook, keptLook, seenOrNot} from "./person/look";
 import {Pub, sleevesOf} from "./pub/visit";
 import {Salon} from "./salon/visit";
+import {Bakery} from "./bakery/visit";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
 import {Person} from "./person/person";
@@ -625,6 +627,12 @@ async function build(
   const dockBar = buildDockBar(streets);
   const samsBar = buildSamsBar(streets);
   const jennys = buildGroomingSalon(streets);
+  // The map has the whole of this one but for the going in.
+  const [bx, bz] = BAKERY.door;
+  const lemonLeaf: Doorway = {
+    door: new THREE.Vector3(bx, streets.top(bx, bz), bz),
+    out: new THREE.Vector3(BAKERY.out[0], 0, BAKERY.out[1]),
+  };
   const hamlets = buildHamlets(streets);
   await breathe();
   const dockBeach = buildDockBeach(streets);
@@ -1593,7 +1601,7 @@ async function build(
     getOff();
     // In a kart there is still a choice of what to do, and at the bar they are
     // asked once they are in there.
-    if (what === "horse" || what === "balloon" || what === "groom") {
+    if (["horse", "balloon", "groom", "cook"].includes(what)) {
       plays.ask(what);
     }
     if (what === "kart") {
@@ -1621,7 +1629,8 @@ async function build(
       flyer.standAt(...at, yaw);
       flyer.pitch = pitch;
     } else {
-      flyer.flyToDoor(what === "pint" ? samsBar : jennys);
+      const doors = {pint: samsBar, groom: jennys, cook: lemonLeaf};
+      flyer.flyToDoor(doors[what]);
     }
   };
   /** Indoors, where nothing of the town is to be heard. */
@@ -1690,6 +1699,23 @@ async function build(
     without: tight ? () => goWithout("salon", jennys, SALON.leaves) : undefined,
     quiet: () => sound.muted,
   });
+  const bakery = new Bakery(app, renderer, picture, sound, {
+    opened: hush,
+    left: () => {
+      sound.clap(0.25);
+      putOut(lemonLeaf, BAKERY.leaves);
+    },
+    // As with the pub.
+    without: tight
+      ? async () => {
+          if (!(await canReach(location.pathname))) {
+            return false;
+          }
+          goWithout("bakery", lemonLeaf, BAKERY.leaves);
+          return true;
+        }
+      : undefined,
+  });
   /** How far they are from a door, on their own two feet. */
   const farFrom = (at: THREE.Vector3): number => {
     const {feet, way} = flyer.doing;
@@ -1716,6 +1742,11 @@ async function build(
     }
     pub.glass.door(canGoIn(far, SAMS.asks));
     salon.door(canGoIn(farFrom(jennys.door), SALON.asks));
+    const off = farFrom(lemonLeaf.door);
+    if (!tight && off < BAKERY.asks * 2.5) {
+      void bakery.prepare();
+    }
+    bakery.glass.door(canGoIn(off, BAKERY.asks));
   };
   goAnywhere = () => {
     if (flyer.lucky(map.roads.coords)) {
@@ -1747,6 +1778,7 @@ async function build(
   // got ready in the middle of a drive when they come over the hill.
   warmUp(balloons.group);
   void previews.groom();
+  previews.cook();
   // And as quietly for each of the others.
   garage.all.slice(1).forEach(one => {
     void one
@@ -2168,6 +2200,7 @@ async function build(
     asking.update(
       !flyer.dressing &&
         !salon.on &&
+        !bakery.on &&
         karting.stage !== "grid" &&
         karting.stage !== "run",
     );
@@ -2275,7 +2308,7 @@ async function build(
   };
 
   const draw = (dt: number): void => {
-    if (pub.on || salon.on) {
+    if (pub.on || salon.on || bakery.on) {
       party.tick(dt, doingNow(true));
       plays.tick(dt);
     }
@@ -2283,6 +2316,10 @@ async function build(
       bar.update(dt);
       asking.update(true, "pint");
       pub.draw(dt);
+      return;
+    }
+    if (bakery.on) {
+      bakery.draw(dt);
       return;
     }
     if (salon.on) {
@@ -2753,6 +2790,7 @@ async function build(
         settings,
         pub,
         salon,
+        bakery,
         karting,
         navigator,
         sound,

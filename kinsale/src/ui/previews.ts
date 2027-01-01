@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {Pan} from "../bakery/pan";
 import {
   BIKES,
   DOGS,
@@ -403,6 +404,74 @@ function boatScene(): Scene {
 /** What there is behind one of the buttons, whatever it is of. */
 type Card = Pick<Scene, "scene" | "camera" | "target" | "step">;
 
+/** A pancake being tossed, and always caught. */
+function cookScene(): Card {
+  const {from, at, high, air, rests} = PREVIEW.cook;
+  const scene = new THREE.Scene();
+  scene.background = painted(128, 128, g => {
+    g.fillStyle = "#cfe0b4";
+    g.fillRect(0, 0, 128, 128);
+    for (let j = 0; j < 8; j++) {
+      for (let i = -1; i < 5; i++) {
+        g.fillStyle = (i + j) % 3 ? "#f7f2df" : "#eef3d9";
+        g.fillRect(i * 32 + (j % 2) * 16 + 1, j * 16 + 1, 30, 14);
+      }
+    }
+  });
+  const key = new THREE.DirectionalLight(0xfff0d8, PREVIEW.sun);
+  key.position.set(-1.5, 3, 2);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb79c74, PREVIEW.sky), key);
+  const camera = new THREE.PerspectiveCamera(PREVIEW.fov, 1, 0.05, 8);
+  camera.position.set(...from);
+  camera.lookAt(...at);
+  const pan = new Pan();
+  const r = 0.11;
+  const cake = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [
+        [0.0001, -0.007],
+        [r - 0.005, -0.007],
+        [r, 0],
+        [r - 0.005, 0.007],
+        [0.0001, 0.007],
+      ].map(([x, y]) => new THREE.Vector2(x, y)),
+      36,
+    ),
+    new THREE.MeshStandardMaterial({
+      roughness: 0.7,
+      map: painted(64, 64, g => {
+        // Brown but for the edge of it, which is where v is a half.
+        const way = g.createLinearGradient(0, 0, 0, 64);
+        way.addColorStop(0, "#b9702c");
+        way.addColorStop(0.38, "#d1883a");
+        way.addColorStop(0.45, "#f6dfa6");
+        way.addColorStop(0.55, "#f6dfa6");
+        way.addColorStop(0.62, "#d1883a");
+        way.addColorStop(1, "#c27a30");
+        g.fillStyle = way;
+        g.fillRect(0, 0, 64, 64);
+      }),
+    }),
+  );
+  scene.add(pan.group, cake);
+  let time = 0;
+  const step = (dt: number): void => {
+    time = (time + dt) % (air + rests);
+    const t = Math.min(1, time / air);
+    const late = time - air - rests + 0.14;
+    // Down a little first, and then up with it.
+    pan.to.up = late > 0 ? -0.12 : t < 0.3 ? 0.4 * (1 - t / 0.3) : 0;
+    pan.step(Math.max(0.001, dt));
+    cake.position.set(0, 0.009 + 4 * high * t * (1 - t), 0);
+    cake.rotation.x = Math.PI * t;
+  };
+  const target = new THREE.WebGLRenderTarget(4, 4, {
+    type: THREE.HalfFloatType,
+    samples: 4,
+  });
+  return {scene, camera, target, step};
+}
+
 /** A pint on the bar, settling: over and over. */
 function pintScene(): Card {
   const {which, from, at, each} = PREVIEW.pint;
@@ -660,6 +729,10 @@ export class Previews {
   /** The dog takes a while to make, so its button comes when it is done. */
   async groom(): Promise<void> {
     this.add("groom", await groomScene());
+  }
+
+  cook(): void {
+    this.add("cook", cookScene());
   }
 
   private add(id: Experience, scene: Card): void {

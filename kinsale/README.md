@@ -321,6 +321,7 @@ src/
   core/trip.ts       how that page is gone to, and come back from
   core/fitted.ts     keeps the picture and the page the size of the screen
   render/renderer.ts what draws it all, in the town or indoors
+  bakery/            cooking in the Lemon Leaf: see Going indoors
   salon/visit.ts     a visit to Jenny's Grooming Salon, which is all of Pets in a
                      frame
   salon/waiting.ts   the dog in the bath, until that has come
@@ -837,8 +838,8 @@ without the town. All the numbers are `PUB` in `config.ts`.
 A tablet closes the page if it is asked for the town and for another game at
 once, and the town cannot be put by: nothing of it is kept once it is on the
 graphics card. So on a phone, a tablet, or a computer with little to spare
-(`tight` in `main.ts`), going in to Jenny's or to Sam's opens this same page again
-with `?inside=salon` or `?inside=pub` (`core/trip.ts`), and `indoors.ts` makes only
+(`tight` in `main.ts`), going in to Jenny's, to Sam's or to the Lemon Leaf opens this same page again
+with `?inside=salon`, `?inside=pub` or `?inside=bakery` (`core/trip.ts`), and `indoors.ts` makes only
 the room. Coming out is a reload, to a place link at the door that was on the
 address all along.
 
@@ -925,6 +926,24 @@ Everybody has a name, made up for them until they change it.
 - To try it on one computer, open `localhost` in one tab and `127.0.0.1` in
   another, which do not share a name. Both have to be in sight, as a hidden tab
   stops drawing and sends nothing. `window.kinsale.party` is all of it.
+
+## Cooking in the Lemon Leaf
+
+The bakery on Main Street has a kitchen: `bakery/visit.ts` is going in and out of
+it, `kitchen.ts` the room, and each thing to cook is one file that is a `Cook`
+(`cook.ts`): `eggs.ts`, `pancakes.ts` and `muffins.ts`. A `Cook` says what there is
+to press and read and where to look from, and `ui/bakery.ts` puts that up.
+
+- **Gravity is less than it should be** (`BAKERY.gravity`), so a pancake is in the
+  air for long enough to be watched.
+- **The pancake is a soft thing of its own** (`floppy.ts`): points held apart by
+  how far apart they were, a few times over. It is thrown by the pan and not by the
+  finger, so what is touching the pan has to be given the pan's own speed. Without
+  that it never leaves it.
+- A flick is watched for `BAKERY.pancake.winds` before it is a toss, or a hard one
+  and a gentle one are the same: a finger has hardly begun to move by then. How far
+  it turns is helped along, and how far sideways it goes is not.
+- The best stars for each are kept under `kinsale.cooked`.
 
 ## Jenny's Grooming Salon
 
