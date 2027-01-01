@@ -122,6 +122,7 @@ import {Salon} from "./salon/visit";
 import {Bakery} from "./bakery/visit";
 import {Rush} from "./person/rush";
 import {Figure} from "./person/figure";
+import {peopleAt} from "./person/shapes";
 import {Person} from "./person/person";
 import {Burst} from "./play/burst";
 import {Drops} from "./play/drops";
@@ -518,6 +519,7 @@ async function build(
   potsWith(quality.pots);
   leaveOut(quality.specks);
   picturesAt(quality.made);
+  peopleAt(quality.people);
   const {map, land, hedges, cuts, drops: falls} = await readTown(packed);
   const {roads: roadHeights, field} = land;
   const shore = await standShore(map.ground, land.pieces);
@@ -1273,6 +1275,7 @@ async function build(
     RACING.home.waits,
   );
   const dressToRide = (): void => {
+    person.closeUp(flyer.dressing);
     if (flyer.dressing) {
       // Their own clothes are what is being looked at. What they ride in is for
       // when they are back on.

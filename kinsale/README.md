@@ -1242,6 +1242,8 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
 - Further off again each is one flat picture of itself, turned to face the
   camera and lit like the rest (`GREEN.flatBush`, `flatTree`;
   `world/farTrees.ts`).
+- With `least` people are cut half as finely, which is a third of the triangles
+  (`people` in `QUALITY`, `person/shapes.ts`), but for you while you dress.
 - From `fine` down there are fewer of those the further off they are (`thins` and
   `woods` in `QUALITY`). Each shrinks away at a distance of its own, and the rest
   are bigger for it, so that none is seen to go and no wood goes bald.

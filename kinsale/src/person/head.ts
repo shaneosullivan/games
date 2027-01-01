@@ -38,7 +38,9 @@ export function headAt(way: THREE.Vector3): number {
 /** The head with the face's picture laid flat on the front of it; everywhere
  *  else is the colour of the picture's corner, which is skin. */
 export function headShape(): THREE.BufferGeometry {
-  const g = shell((_, __, way) => headAt(way), paint(0xffffff), 48, 36);
+  // Never any coarser: the face stops at the sides of it, and would be smeared
+  // over the whole of whatever is between one part of the way round and the next.
+  const g = shell((_, __, way) => headAt(way), paint(0xffffff), 48, 36, true);
   const at = g.attributes.position;
   const uv = new Float32Array(at.count * 2);
   for (let k = 0; k < at.count; k++) {
