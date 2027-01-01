@@ -321,20 +321,18 @@ export class Wings {
 
   pose(going: Going, dt: number): void {
     const {climb, speed} = going;
-    const {fly = 0, ridden = 0, stoop = 0, soar = 0, folds = 0} = going;
+    const {fly = 0, ridden = 0, stoop = 0, soar = 0} = going;
     this.time += dt;
     const ease = (now: number, to: number, rate: number): number =>
       now + (to - now) * (1 - Math.exp(-rate * dt));
-    const {beats, open, stretch} = WINGS;
-    // By itself it stretches them now and then.
+    const {beats, stretch} = WINGS;
+    // On the ground they are folded, however fast it runs. Stood by itself it
+    // stretches them now and then.
     const itself = Math.max(0, Math.sin(this.time * stretch.often)) ** 40;
-    const airs = Math.max(fly, itself * 0.8 * (1 - ridden) * (1 - folds));
-    // Going along they are out of the way of whoever is sat there, held up and
-    // half open; but not in a race, or over the jumps.
-    const trots = ridden * (1 - folds) * smoothstep(speed, 0.4, 2.5);
-    const spread = Math.max(airs, trots * open);
-    this.open = ease(this.open, lerp(spread, WINGS.dive.open, stoop), 9);
-    this.raised = ease(this.raised, trots * (1 - fly) * 0.75 + 0.16 * airs, 5);
+    const stood = (1 - ridden) * (1 - smoothstep(speed, 0.2, 1));
+    const airs = Math.max(fly, itself * 0.8 * stood);
+    this.open = ease(this.open, lerp(airs, WINGS.dive.open, stoop), 9);
+    this.raised = ease(this.raised, 0.16 * airs, 5);
     // It glides, going down, or on the level once it is going fast.
     const rests = smoothstep(Math.sin(this.time * 0.75), 0, 0.5);
     const glides = Math.max(

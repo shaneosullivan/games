@@ -2958,9 +2958,7 @@ export const WINGS = {
   /** Beats a second, on the level and going straight up; and how far up and
    *  down each goes, radians. */
   beats: {slow: 1.15, fast: 2.3, big: 0.62},
-  /** How far open they are with somebody up, once it is going along the
-   *  ground. Stood still it folds them. */
-  open: 0.7,
+  /** How often it stretches them, stood by itself: radians a second. */
   stretch: {often: 0.16},
   /** Metres a second near the ground, for each speed there is to pick. As for
    *  anybody who flies, it is faster the higher they are, up to the most. */

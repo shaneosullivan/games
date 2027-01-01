@@ -907,7 +907,8 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   (`HORSES.surge`), with a wake and the camera further back. With the stick it
   only swims, or nobody could keep it off the boats.
 - **The unicorn, Tír na nÓg, flies** (`WINGS`, and `magic` in its coat). `horses/wings.ts` is its
-  wings and horn, and `coat.ts` its rainbow mane and tail and gold hooves. In the air it goes by
+  wings and horn, and `coat.ts` its rainbow mane and tail and gold hooves. Its wings are folded
+  on the ground, however fast it runs. In the air it goes by
   the same rules as somebody flying without one, ▲ and ▼ and a double tap, even
   with gravity on (`winging` in `flyCamera.ts`). Got down from, it flies home over
   the roofs: `soar` in `herd.ts`. With ▼ held it folds its wings and dives, and
