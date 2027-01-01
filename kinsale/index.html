@@ -43,22 +43,22 @@
          Only Apple's know of touch-callout. */
       @supports (-webkit-touch-callout: none) {
         @media (display-mode: standalone), (display-mode: fullscreen) {
-          html {
+          #app {
             height: min(100lvh, calc(100% + env(safe-area-inset-top)));
           }
-          /* iOS blurs the top of whatever goes under the clock, and the first
-             of the buttons with it, unless what is fixed there is all of one
-             colour, right across and more than 10px tall. This is that, and
-             nothing at all where there is no clock over the page. It is hard
-             to see, but at a hundredth it was too faint for iOS. ui/noBlur.ts
-             has others to try, from the debug card. It is not to let touches through either, or it may not be counted. */
+          /* iOS blurs the top of whatever scrolls under the clock, and the
+             first of the buttons with it, unless what is fixed there is all of
+             one colour. This is, as far as iOS looks: the mask has none of it
+             drawn. ui/noBlur.ts has others to try, from the debug card. */
           #no-blur {
             position: fixed;
             top: 0;
             left: 0;
             width: 100%;
             height: env(safe-area-inset-top);
-            background-color: rgba(0, 0, 0, 0.12);
+            background-color: #000;
+            -webkit-mask-image: linear-gradient(transparent, transparent);
+            mask-image: linear-gradient(transparent, transparent);
             z-index: 100;
           }
         }
@@ -67,7 +67,12 @@
          off to one side when they are shut, and a tablet zooms the whole page
          out to fit them in, with black round it. */
       #app {
-        position: relative;
+        /* To the glass, as in Bee Quest, and the page no taller than it is: one
+           that is taller is scrolled, and iOS blurs what scrolls. */
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
       }
       /* Every touch belongs to the game. Without this a thumb sliding on the
          stick looks like somebody scrolling, and Chrome on a tablet takes

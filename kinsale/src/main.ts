@@ -67,7 +67,9 @@ import {
 } from "./core/device";
 import {keepDetail, pickedDetail} from "./core/detail";
 import {Gauge} from "./core/gauge";
+import {Hung} from "./render/hung";
 import {buildDebug} from "./ui/debug";
+import {boxReport, happened, keepBox, openBox} from "./core/blackBox";
 import {buildEdges} from "./ui/edges";
 import {ScreenLog} from "./core/screenLog";
 import {FlyCamera} from "./core/flyCamera";
@@ -291,6 +293,7 @@ async function start(): Promise<void> {
     return;
   }
 
+  openBox();
   // From the very start, as which way up it was opened may be what matters.
   const screenLog = new ScreenLog(app);
   // What the device can be asked for.
@@ -337,6 +340,7 @@ async function start(): Promise<void> {
    *  less, or say so. */
   let given = false;
   const giveWay = (): void => {
+    happened("gives way");
     given = true;
     if (picked !== null) {
       keepDetail(null);
@@ -439,8 +443,10 @@ async function build(
     if (away) {
       return;
     }
-    if (!steady) {
-      // Taken back while the town was still going up.
+    happened("graphics card taken back");
+    if (!steady || !document.hidden) {
+      // Taken back while the town was still going up, or while it was being
+      // looked at: which is for having asked too much of it.
       giveWay();
       return;
     }
@@ -1827,6 +1833,8 @@ async function build(
         `At ${latOf(z).toFixed(5)}, ${lonOf(x).toFixed(5)}, ${y.toFixed(0)} m up, ${flyer.riding ? "on a horse" : flyer.driven ? "driving" : flyer.doing.way}`,
         `Up for ${Math.round(performance.now() / 1000)} s`,
         "",
+        ...boxReport(),
+        "",
         ...screenLog.report(),
         "",
         ...gauge.report(),
@@ -2150,6 +2158,7 @@ async function build(
   let eased = 1;
   let detail = 1;
   const fit = (share: number): void => {
+    happened(`sharpness ${share}`);
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const all = share * eased;
     picture.resize(Math.round(size.x * all), Math.round(size.y * all));
@@ -2613,6 +2622,11 @@ async function build(
   }
 
   const address = new Address();
+  const hung = new Hung(renderer.getContext() as WebGL2RenderingContext);
+  keepBox(
+    () =>
+      `${LEVELS[level]}, drawn at ${picture.size.x}x${picture.size.y}, eased ${ease.step}, ${gauge.short}`,
+  );
   let last = performance.now();
   const frame = (now: number): void => {
     if (away) {
@@ -2620,10 +2634,15 @@ async function build(
     }
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
+    // Asked for first: one that goes wrong would otherwise be the last.
+    requestAnimationFrame(frame);
     gauge.begin(now);
     draw(dt);
     gauge.end();
-    requestAnimationFrame(frame);
+    if (hung.since(now)) {
+      giveWay();
+      return;
+    }
     // How quickly the dogs are drawn says nothing about the town.
     if (salon.on) {
       return;

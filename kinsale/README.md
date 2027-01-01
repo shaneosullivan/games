@@ -160,9 +160,11 @@ On an iPhone the game goes under the clock (`black-translucent` in `index.html`)
 Put below it, as the gallery's games are, it stayed 62 points down when the phone
 was turned on its side: a black strip along the top, and the sticks off the
 bottom. The page is told nothing of that, so it cannot be put right from inside.
-Under the clock, iOS can say that the page is shorter than the screen, so `html`
-is made taller by as much. iOS 26 also blurs the top of a page that is under the
-clock, and `#no-blur`, a strip that is hard to see, is to stop it (`ui/noBlur.ts` has others to try, from "Debug info"). An iPad is left below its clock. iOS only looks at this
+Under the clock, iOS can say that the page is shorter than the screen, so `#app` is
+made taller by as much; and not the page, which would then be one that scrolls.
+iOS 26 blurs what scrolls under the clock. So `#app` is fixed to the glass, as in
+Bee Quest, and `#no-blur` is a strip over it that iOS can find and nobody can see
+(`ui/noBlur.ts` has others to try, from "Debug info"). An iPad is left below its clock. iOS only looks at this
 when the game is added, so **a copy from before has to be removed and added
 again**.
 
@@ -269,6 +271,8 @@ src/
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
   ui/debug.ts        a card of how well it is running, to copy and send
   ui/edges.ts        lines round the page and the game, to take a picture of
+  core/blackBox.ts   how the last visit went, for when it stopped
+  render/hung.ts     notices that the graphics card has stopped
   core/screenLog.ts  how big the page has said it is, each time that changed
   ui/readout.ts      frames a second, where you are, which way you face and where
                      a double tap is taking you, for whoever is making it:
@@ -1119,8 +1123,8 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
   `QUALITY` a device begins with goes by its graphics chip and its memory
   (`src/core/device.ts`), or on an iPad by the shape of its screen: only the
   Pros with an M4 or better begin with more than `light`. An iPhone begins
-  with `fine`, which is as sharp as an iPad's and keeps little more than `light`: even
-  a 17 Pro closed the page when it was given more. Any that fails, loading or later, gets the next one down when it tries again, and begins
+  with `fine`, which is `light` drawn sharper: a 17 Pro closed the page, or froze,
+  when it was given more. Any that fails, loading or later, gets the next one down when it tries again, and begins
   there for two weeks before it is tried with more, twice as long each time that
   is too much (`src/core/careful.ts`). Add
   `?quality=high`, `tablet`, `fine`, `light` or `least` to the address to try one. The simulator does not
