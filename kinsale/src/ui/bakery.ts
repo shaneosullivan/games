@@ -122,8 +122,11 @@ const CSS = `
 }
 @media (min-aspect-ratio: 11/10) {
   /* All in the one row. */
-  .k-cook .k-cook-menu .k-cook-dish { min-width: 0; font-size: 18px;
-    width: min(176px, calc(calc(100% - 100px) / 7)); }
+  .k-cook-menu { gap: 14px min(14px, 1vw); }
+  .k-cook .k-cook-menu .k-cook-dish { min-width: 0;
+    font-size: min(18px, 1.9vw); padding: 14px 4px 16px; align-self: stretch;
+    width: min(176px, calc(calc(100% - 6 * min(14px, 1vw)) / 7)); }
+  .k-cook-menu button small { font-size: min(18px, 1.8vw); }
   .k-cook-menu button b { font-size: min(66px, 8vw); }
   .k-cook-card { place-items: center end; padding-right: 4%; }
   .k-cook-card > div { width: min(380px, 42%); }
@@ -133,6 +136,19 @@ const CSS = `
   .k-cook .k-cook-menu .k-cook-dish { width: calc(calc(100% - 60px) / 4);
     padding: 6px 4px; font-size: 15px; min-height: 0; }
   .k-cook .k-cook-menu .k-cook-dish b { font-size: 36px; }
+}
+@media (max-width: 480px) {
+  .k-cook .k-cook-menu .k-cook-dish { min-width: 0; font-size: 18px;
+    padding: 14px 4px 16px; }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 690px) {
+  /* Three rows of them, on a phone that is not tall. */
+  .k-cook-menu { gap: 8px 10px; padding-top: 64px; padding-bottom: 12px; }
+  .k-cook-menu h2 { font-size: 24px; }
+  .k-cook .k-cook-menu .k-cook-dish { padding: 6px 4px; font-size: 16px;
+    border-radius: 20px; }
+  .k-cook-menu button b { font-size: 46px; }
+  .k-cook-menu button small { margin-top: 0; font-size: 16px; }
 }
 @media (max-height: 520px) {
   .k-cook-hint { top: max(8px, env(safe-area-inset-top)); font-size: 16px;

@@ -9,7 +9,14 @@ export const WIDE = 0.115;
 export const DEEP = 0.1;
 
 export type What =
-  "flour" | "sugar" | "butter" | "milk" | "berries" | "cocoa" | "chips";
+  | "flour"
+  | "sugar"
+  | "butter"
+  | "milk"
+  | "berries"
+  | "cocoa"
+  | "chips"
+  | "oats";
 
 export const KINDS: Record<What, {says: string; colour: number; rate: number}> =
   {
@@ -20,10 +27,11 @@ export const KINDS: Record<What, {says: string; colour: number; rate: number}> =
     berries: {says: "Blueberries", colour: 0x2f3b78, rate: 12},
     cocoa: {says: "Cocoa", colour: 0x5a3218, rate: 90},
     chips: {says: "Chocolate chips", colour: 0x3f2112, rate: 14},
+    oats: {says: "Oats", colour: 0xe6d3a4, rate: 80},
   };
 
 /** What is fine enough to be poured, and comes down as powder. */
-export const FINE: ReadonlyArray<What> = ["flour", "sugar", "cocoa"];
+export const FINE: ReadonlyArray<What> = ["flour", "sugar", "cocoa", "oats"];
 
 /** Where they stand, round the back of the bowl. */
 export const SLOTS = [
@@ -105,6 +113,7 @@ export function vessel(what: What): THREE.Group {
       berries: 0xf0ead8,
       cocoa: 0xd99aa6,
       chips: 0x8fb4c4,
+      oats: 0x6f9fb0,
     }[what];
     g.add(
       turned(
@@ -165,6 +174,8 @@ export const batter = (
   even: Colour,
   dots: Colour,
   uniforms: ReturnType<typeof unmixed>,
+  /** It never goes smooth, but to crumbs. */
+  crumbly = false,
 ): THREE.Material =>
   cooks(
     /* glsl */ `
@@ -182,7 +193,7 @@ export const batter = (
       raw = mix(raw, vec3(0.99, 0.985, 0.97), flour * step(0.5, n));
       raw = mix(raw, vec3(0.92, 0.9, 0.85), milk * smoothstep(0.52, 0.6, m));
       raw = mix(raw, vec3(0.98, 0.8, 0.3), butter * smoothstep(0.6, 0.64, fMany(q * 11.0 + 21.0)));
-      raw = mix(raw, vec3(0.9, 0.78, 0.42), banana * smoothstep(0.36, 0.56, fMany(q * 13.0 + 31.0)));
+      raw = mix(raw, vec3(0.95, 0.78, 0.33), banana * smoothstep(0.12, 0.42, fMany(q * 13.0 + 31.0)));
       raw = mix(raw, vec3(0.3, 0.16, 0.08), cocoa * smoothstep(0.5, 0.56, fMany(q * 8.0 + 41.0)));
       float streak = smoothstep(0.35, 0.65, n);
       c = mix(mix(raw, even, mixed * streak), even, mixed * mixed);
@@ -191,7 +202,19 @@ export const batter = (
       vec2 cell = floor(whole * 15.0), in1 = fract(whole * 15.0) - 0.5;
       float one = fHash(cell + 2.0);
       float berry = step(one, dots * 0.3) * (1.0 - smoothstep(0.28, 0.36, length(in1)));
-      c = mix(c, ${glsl(dots)}, berry);`,
+      c = mix(c, ${glsl(dots)}, berry);
+      ${
+        crumbly
+          ? `vec2 lump = whole * 34.0;
+      float far = 1.0;
+      for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+        vec2 g = floor(lump) + vec2(float(i), float(j));
+        vec2 d = g + vec2(fHash(g), fHash(g + 7.7)) - lump;
+        far = min(far, length(d) / (0.55 + 0.5 * fHash(g + 3.3)));
+      }
+      c *= mix(1.0, 1.12 - 0.6 * smoothstep(0.3, 1.0, far), mixed);`
+          : ""
+      }`,
     uniforms,
     {roughness: 0.45},
   ).material;

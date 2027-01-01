@@ -578,6 +578,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Cream: "생크림",
   "Look from another side": "다른 쪽에서 보기",
   "Banana bread": "바나나 빵",
+  Oats: "귀리",
   Cake: "케이크",
   Eat: "먹기",
   Pizza: "피자",
@@ -628,7 +629,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Strawberries: "딸기",
   "Spread it all over with the butter knife": "버터나이프로 골고루 바르세요",
   "Tap where you want it": "놓고 싶은 곳을 톡 누르세요",
-  "Squash the bananas! Press down all over them":
+  "Squash the banana! Press down all along it":
     "바나나를 으깨요! 골고루 꾹꾹 누르세요",
   "Hold the bag over a muffin to ice it":
     "머핀 위에서 짤주머니를 꾹 누르고 있으세요",

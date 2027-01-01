@@ -16706,12 +16706,13 @@ export const BAKERY = {
   },
   /** Banana bread: the tin, half as wide and as deep as it is and how tall,
    *  metres; how much comes out of the bag in a second, cubic metres, and how much
-   *  of the tin that is best to fill. `banana` is how much of the bowl they are,
-   *  `rounds` how many pieces, each of them `squash` more flat every time. */
+   *  of the tin that is best to fill. The one big `banana` is so much of the bowl
+   *  once it is squashed; it is bent round so much of a circle, either way of the
+   *  middle, radians, of that `round`, and `r` thick, metres; and each of its `parts`
+   *  is `squash` more flat every time. */
   loaf: {
     wants: {flour: 0.34, sugar: 0.14, butter: 0.12, chips: 0.14},
-    banana: 0.22,
-    rounds: 13,
+    banana: {level: 0.22, bend: 0.92, round: 0.106, r: 0.03, parts: 14},
     squash: 0.42,
     reach: 0.047,
     pumps: 0.26,
@@ -16745,7 +16746,7 @@ export const BAKERY = {
    *  which `most` are ever drawn; and it is best with that much of it covered so
    *  deep. */
   crumble: {
-    wants: {flour: 0.4, sugar: 0.2, butter: 0.2},
+    wants: {flour: 0.34, oats: 0.14, sugar: 0.16, butter: 0.16},
     chops: 3,
     dish: {wide: 0.103, deep: 0.076, tall: 0.062, round: 0.45, brim: 0.036},
     apples: 0.03,

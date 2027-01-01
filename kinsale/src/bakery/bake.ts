@@ -24,7 +24,8 @@ import {Garnish} from "./garnish";
 // Whatever goes in the oven. All of it is picked up and held over the bowl, and
 // tips out for as long as it is there; then it is stirred with a finger, put in
 // its tin with the piping bag, and baked. What tin that is, and what goes on top
-// of it once it is out, is for each of them to say: muffins, banana bread, cake.
+// of it once it is out, is for each of them to say: muffins, banana bread, cake,
+// crumble.
 
 const B = BAKERY.bakes;
 const TINS = BAKERY.views.tins.at;
@@ -66,6 +67,8 @@ export interface Plan {
   dressed?: boolean;
   /** Whether icing is poured over it, and not put on with the bag. */
   covers: boolean;
+  /** Whether it is never smooth, but crumbs. */
+  crumbly?: boolean;
   /** Where the tip of the bag is held, over whatever the tin stands on. */
   tip: number;
   says: {
@@ -162,7 +165,7 @@ export abstract class Bake implements Cook {
     this.bowl.position.set(BOWL[0], 0, BOWL[1]);
     this.surface = new THREE.Mesh(
       new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
-      batter(plan.even, plan.dots, this.mix),
+      batter(plan.even, plan.dots, this.mix, plan.crumbly),
     );
     this.surface.receiveShadow = true;
     this.surface.position.set(BOWL[0], 0, BOWL[1]);
@@ -393,7 +396,7 @@ export abstract class Bake implements Cook {
       this.stir(dt);
     } else if (this.stage === "fill") {
       squeezed = this.fill(dt);
-      bag = going.copy(this.over());
+      bag = this.plan.byHand ? null : going.copy(this.over());
     } else if (this.stage !== "tip") {
       this.spoon.visible = false;
       this.stream.show(null);
@@ -509,7 +512,7 @@ export abstract class Bake implements Cook {
           this.kit.sound.pop();
         }
       }
-      if (what === "berries" || what === "chips") {
+      if (what === "berries" || what === "chips" || what === "oats") {
         this.mix.dots.value = thing.in;
       } else if (what in this.mix) {
         this.mix[what as "flour"].value = thing.in;

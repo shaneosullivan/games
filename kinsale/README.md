@@ -990,6 +990,10 @@ puts that up.
   going (`thrown.ts`).
 - There is no limit to the cheese. Only the last `BAKERY.pizza.strands` bits of it
   are drawn, and the heap under them goes on growing.
+- **Crumble is sprinkled by hand** (`BAKERY.crumble`), over apples that have been
+  chopped. It is a `dough.ts` that the crumbs heap up into as they land, with the
+  last of them drawn on top, and it is done when nine tenths of the apples are
+  under it.
 - **The bag finds the next muffin case that is not full** by itself. On a phone a
   case is as small as a finger and hidden by it.
 - A hard knock leaves shell in the egg (`BAKERY.egg.chips`), to be picked out.
@@ -1005,6 +1009,8 @@ puts that up.
 - **A finger that starts off the plate goes round it** (`BAKERY.round`), and so do
   two anywhere, or the button. Whatever one finger had begun is taken back when a
   second comes down (`never`). The hand comes from wherever they are looking from.
+- **The banana** is one big one (`banana.ts`), kept as how flat each bit of it is
+  along from one end, and squashed only where the masher comes down.
 - **The crust of a pizza** is how far in from the edge each place is (`round` in
   `layers.ts`), whatever shape that is, and it only comes up in the oven.
 - **The pan on the way in** is in `index.html` and not in `ui/bakery.ts`, as on a

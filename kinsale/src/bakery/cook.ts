@@ -68,6 +68,8 @@ export interface Meal {
   lies(x: number, z: number): number | null;
   /** What colour it is all through, or nothing if it is too thin for that. */
   inside: number | null;
+  /** ...and another up to so high, if it is not the same there. */
+  below?: {colour: number; high: number};
   /** How many of them there are, one on top of the other. */
   layers?: number;
   /** In pieces already: a place on each line between two, and the way across. */

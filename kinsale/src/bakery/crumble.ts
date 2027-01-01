@@ -166,6 +166,7 @@ export class Crumble extends Bake {
       takes: C.takes,
       covers: true,
       byHand: true,
+      crumbly: true,
       tip: 0.1,
       says: {
         stir: "Rub the butter in, until it is all crumbs",
@@ -734,7 +735,15 @@ export class Crumble extends Bake {
   protected tops() {
     return {
       hint: this.garnish.hint,
-      tools: tools("ice:custard", "icecream", "cream", "sugar", "raspberries"),
+      tools: tools(
+        "ice:custard",
+        "icecream",
+        "cream",
+        "sugar",
+        "strawberries",
+        "raspberries",
+        "blueberries",
+      ),
     };
   }
 
@@ -753,6 +762,8 @@ export class Crumble extends Bake {
         const high = this.within(a, b) ? this.on(a, b) : null;
         return high === null ? null : high + 0.011;
       },
+      // Apples underneath, and then crumbs.
+      below: {colour: 0xfff0b4, high: C.apples},
       spoon: true,
       cuts: [
         {x: PLATE[0] - wide / 3, ...way},
