@@ -717,6 +717,12 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   A photograph of one that is ours to show is in `src/assets/plaque-*.webp`.
 - **The stone sails on the Pier Road are slides** (`world/slides.ts`), with gravity
   or without: run up one and let go.
+- **The low sail is a ramp** (`RAMP`, `world/slides.ts`), from either end, for a kart,
+  a car, a bicycle, a horse and somebody on foot. Going up it costs speed, and with
+  enough left at the top they are shot off it and come down as anything thrown
+  does, at 9.8 and not at the brisker `HOP.gravity`. Too slow, they roll back or go
+  over. On wheels that is in `kart/physics.ts`, and otherwise `shoot` in
+  `core/flyCamera.ts`. Its sides are still a wall. The other two sails are too steep.
 - **The seat under the pergola at Robin Rise swings** (`world/gardenSwing.ts`). A
   seat with `hung` set takes whoever is on it along with it.
 - **They sink in the grain in the hopper** (`GRAIN`, and `soft` in

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {TOWN_PARK} from "../config";
+import {RAMP, TOWN_PARK} from "../config";
 import {MeshBuilder, Paint, rng, UP} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -494,14 +494,12 @@ export function buildTownPark(streets: Streets, shore: Shore): THREE.Group {
     // each spot along it, so that the low end of one is a ramp to run up.
     const [front, prop] = sail.slabs;
     const height = (x: number, z: number): number => {
-      const d =
-        (x - centre[0]) * dx + (z - centre[1]) * dz + long / 2 - front.foot;
-      const run = front.head - front.foot;
-      const fall = prop.foot - front.head;
-      const t = d < run ? d / run : 1 - (d - run) / fall;
-      return (
-        y + front.tall * (1 - (1 - Math.min(1, Math.max(0, t))) ** front.bow)
-      );
+      const d = (x - centre[0]) * dx + (z - centre[1]) * dz + long / 2;
+      // Up whichever slab is on that side: `lean` the other way about.
+      const one = d * 2 < front.head + prop.head ? front : prop;
+      const share = (d - one.foot) / (one.head - one.foot);
+      const left = 1 - Math.min(1, Math.max(0, share));
+      return y + one.tall * (1 - left ** (1 / one.bow));
     };
     const corner = (d: number, u: number): {x: number; z: number} => {
       const p = place(d, 0, u);
@@ -513,8 +511,11 @@ export function buildTownPark(streets: Streets, shore: Shore): THREE.Group {
       corner(long, wide / 2),
       corner(0, wide / 2),
     ];
-    solids.add(ring, height);
-    slides.add(ring, height);
+    const ramp = sail.slabs.every(
+      s => s.bow === 1 && s.tall < Math.abs(s.head - s.foot) * RAMP.steepest,
+    );
+    solids.add(ring, height, Infinity, {ramp});
+    slides.add(ring, height, ramp);
   }
 
   // What stands about on the paving.

@@ -1,4 +1,4 @@
-import {KART} from "../config";
+import {KART, RAMP} from "../config";
 import type {BIKES} from "../config";
 
 // How the go-kart goes. This knows nothing of the town or of what it looks
@@ -118,6 +118,10 @@ export class KartBody {
    *  side up. With its front wheels up on a kerb it is tipped as if on a steep
    *  hill, and is not on one: it would stop there, or roll back. */
   hill: readonly [number, number] | null = null;
+  /** Set from outside: it is on something to be shot off the top of. */
+  ramp = false;
+  /** It has been on one, and has not yet settled on the level again. */
+  ramped = false;
   /** All four are off the ground. */
   flying = false;
   /** How hard the engine is being asked to pull, from 0 to 1. */
@@ -554,8 +558,11 @@ export class KartBody {
     this.pushB = (sumB - air * w) / this.spec.weight;
     // And downhill.
     const {hill} = this;
+    // On the steepest of them only a part of its weight pulls it along.
+    const steep = this.ramped ? 1 + this.slopeA * this.slopeA : 1;
     const da =
-      this.pushA - (this.flying ? 0 : g * gentler(this.slopeA, hill?.[0]));
+      this.pushA -
+      (this.flying ? 0 : (g * gentler(this.slopeA, hill?.[0])) / steep);
     const db =
       this.pushB - (this.flying ? 0 : g * gentler(this.slopeB, hill?.[1]));
     this.vx += (-da * sin - db * cos) * dt;
@@ -654,7 +661,7 @@ export class KartBody {
       this.slopeB = slopeB;
       this.pitch = Math.atan(slopeA);
       this.roll = Math.atan(slopeB);
-      this.flying = false;
+      this.flying = this.ramped = false;
       return;
     }
     if (dt <= 0) {
@@ -668,19 +675,42 @@ export class KartBody {
     this.vy -= this.spec.gravity * dt;
     this.y += this.vy * dt;
     const clear = this.y - base;
-    if (clear <= 0 || (!this.flying && clear < this.spec.hugs)) {
+    this.ramped ||= this.ramp;
+    const {ramped} = this;
+    const hugs = ramped ? RAMP.lets * dt : this.spec.hugs;
+    if (clear <= 0 || (!this.flying && clear < hugs)) {
       // It is thrown up off the top of a hill, but not by every kerb.
       this.thump = this.flying ? Math.max(0, this.rate - this.vy) : 0;
       this.y = base;
-      this.vy = Math.min(this.rate, fast * this.spec.leaps);
+      const leaps = ramped ? RAMP.steepest : this.spec.leaps;
+      this.vy = Math.min(this.rate, fast * leaps);
       this.flying = false;
+      const was = this.slopeA;
       this.slopeA += (slopeA - this.slopeA) * ease;
+      if (ramped) {
+        if (this.thump > RAMP.hard) {
+          this.vy = Math.max(this.vy, this.thump * RAMP.bounce);
+        } else if (this.thump === 0) {
+          // It goes on as fast as it was, and not as fast over the map: some of
+          // that is upward now.
+          const turns = Math.sqrt((1 + was * was) / (1 + this.slopeA ** 2));
+          this.vx *= turns;
+          this.vz *= turns;
+          this.drive *= turns;
+        }
+        this.ramped = this.ramp || Math.abs(this.slopeA) > 0.05;
+      }
       this.slopeB += (slopeB - this.slopeB) * ease;
     } else {
       this.thump = 0;
       this.flying = true;
       const level = Math.exp(-0.8 * dt);
-      this.slopeA *= level;
+      if (ramped) {
+        const way = clamp(this.vy / Math.max(fast, 2), -1, 1) * RAMP.follows;
+        this.slopeA += (way - this.slopeA) * (1 - Math.exp(-RAMP.noses * dt));
+      } else {
+        this.slopeA *= level;
+      }
       this.slopeB *= level;
     }
     this.pitch = Math.atan(this.slopeA);

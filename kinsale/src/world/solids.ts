@@ -33,6 +33,8 @@ export interface Solid {
   slim: boolean;
   /** Set for a boat, which another boat does not stop dead against. */
   afloat: boolean;
+  /** Set for what wheels go up, and only its sides stop them: see slides.ts. */
+  ramp: boolean;
 }
 
 /** Heights in centimetres on a grid, for a roof. */
@@ -108,7 +110,7 @@ export class Solids {
     ring: ReadonlyArray<P>,
     top: number | ((x: number, z: number) => number),
     thick = Infinity,
-    {guard = 0, slim = false, afloat = false} = {},
+    {guard = 0, slim = false, afloat = false, ramp = false} = {},
   ): Solid {
     const xs = ring.map(p => p.x);
     const zs = ring.map(p => p.z);
@@ -123,6 +125,7 @@ export class Solids {
       guard,
       slim,
       afloat,
+      ramp,
     };
     this.file(solid);
     return solid;
@@ -417,9 +420,15 @@ export class Solids {
     return true;
   }
 
-  /** Pushes a ball out of everything, or everything but boats. False if there
-   *  is no room for it. */
-  clear(p: THREE.Vector3, radius: number, touch: Touch, boats = true): boolean {
+  /** Pushes a ball out of everything, or everything but boats or ramps. False if
+   *  there is no room for it. */
+  clear(
+    p: THREE.Vector3,
+    radius: number,
+    touch: Touch,
+    boats = true,
+    ramps = true,
+  ): boolean {
     for (let again = 0; again < 8; again++) {
       let moved = false;
       for (const s of this.around(
@@ -429,7 +438,11 @@ export class Solids {
         p.z + radius,
       )) {
         // A hair less than what it is pushed out to, or it never settles.
-        if ((boats || !s.afloat) && this.touches(s, p, radius - 0.002)) {
+        if (
+          (boats || !s.afloat) &&
+          (ramps || !s.ramp) &&
+          this.touches(s, p, radius - 0.002)
+        ) {
           moved = this.pushOut(s, p, radius, touch) || moved;
         }
       }

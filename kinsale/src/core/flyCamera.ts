@@ -26,6 +26,7 @@ import {
   LUCKY,
   MOUNTED,
   PERSON,
+  RAMP,
   RALLY,
   ROAD_GRAPH,
   SAILING,
@@ -368,6 +369,14 @@ export class FlyCamera {
     return this.knelt < LAUNCH.within && this.charged >= LAUNCH.charge;
   }
 
+  /** How steep the ramp is that they are going up, if they are on one, and was
+   *  a step ago; how much
+   *  slower they are over the map for it; and whether they have been shot off
+   *  the top of it. */
+  private steep = 0;
+  private steeper = 0;
+  private slowed = 1;
+  private shot = false;
   /** On their feet, or falling back on to them; and how fast they fall. */
   private standing = false;
   private falling = 0;
@@ -1546,13 +1555,15 @@ export class FlyCamera {
         Math.exp(
           -(course
             ? ERRAND.response
-            : riding
-              ? this.standing
-                ? HORSES.response
-                : WINGS.response
-              : gravity && !this.grounded
-                ? CLIMB.drift
-                : FLY.response) * dt,
+            : this.shot
+              ? RAMP.drift
+              : riding
+                ? this.standing
+                  ? HORSES.response
+                  : WINGS.response
+                : gravity && !this.grounded
+                  ? CLIMB.drift
+                  : FLY.response) * dt,
         ),
     );
     const runs = this.findWall(
@@ -1621,6 +1632,9 @@ export class FlyCamera {
     by.copy(this.velocity).multiplyScalar(dt);
     if (this.standing) {
       by.y = 0;
+      this.slowed = this.upRamp(by.x, by.z, dt);
+      by.x *= this.slowed;
+      by.z *= this.slowed;
     }
     // On a way that has been worked out they are not also shown the way round
     // each wall, which may be the other way.
@@ -1641,6 +1655,55 @@ export class FlyCamera {
     this.rails?.(this.position);
 
     this.place(dt);
+  }
+
+  /** How much of a step over the map they get, as on a ramp some of it goes
+   *  upward. */
+  private upRamp(x: number, z: number, dt: number): number {
+    // The step that takes them over the top begins just short of it, or just past.
+    this.steeper = this.steep;
+    this.steep = 0;
+    const far = Math.hypot(x, z);
+    const {position, grounded} = this;
+    const on = slides.ramp(position.x, position.z);
+    if (
+      !grounded ||
+      this.climber.out ||
+      far < 1e-4 ||
+      Math.abs(on - position.y + FLY.eyeHeight) > 0.3
+    ) {
+      return 1;
+    }
+    // By what is just behind them, as at the top there is nothing in front.
+    const by = 0.1 / far;
+    const behind = slides.ramp(position.x - x * by, position.z - z * by);
+    const ahead = slides.ramp(position.x + x * by, position.z + z * by);
+    const steep = (behind > -Infinity ? on - behind : ahead - on) / 0.1;
+    if (Math.abs(steep) > RAMP.steepest) {
+      return 1;
+    }
+    this.steep = steep;
+    const along = Math.min(1, (RAMP.most * dt) / far);
+    return along / Math.sqrt(1 + steep * steep);
+  }
+
+  /** Off the top of a ramp, if they are going up it fast enough and it goes no
+   *  further. `floor` is where their eyes would be on what is under them. */
+  private shoot(floor: number, dt: number): void {
+    const {position, velocity, was} = this;
+    if (dt <= 0) {
+      return;
+    }
+    const went = Math.hypot(position.x - was.x, position.z - was.z);
+    const up = (Math.max(this.steep, this.steeper) * went) / dt;
+    const rise = (floor - was.y) / dt;
+    if (this.grounded && !this.hop && up > RAMP.least && rise < up * 0.6) {
+      this.hop = {up, pull: RAMP.gravity};
+      this.shot = true;
+      velocity.x *= this.slowed;
+      velocity.z *= this.slowed;
+      this.slip = this.slide = null;
+    }
   }
 
   /** The wall that it is to run along, if it is flown at one or is on one
@@ -1953,6 +2016,8 @@ export class FlyCamera {
       !this.standing ||
       this.slide ||
       this.paces ||
+      // Shot off a ramp, they come down where they come down.
+      this.shot ||
       pace < 0.5 ||
       (!hop && (!this.grounded || this.doing.way !== "foot"))
     ) {
@@ -2381,8 +2446,13 @@ export class FlyCamera {
     const floor = this.floor() + FLY.eyeHeight;
     const water = floor - FLY.eyeHeight <= PERSON.floats + 0.12;
     const along = Math.hypot(this.velocity.x, this.velocity.z);
-    const {hop, climber} = this;
+    const {climber} = this;
     const climbing = climber.out !== null;
+    if (this.standing && !climbing) {
+      this.shoot(floor, dt);
+    }
+    const {hop} = this;
+    this.shot &&= hop !== null && this.standing;
     if (climbing) {
       // Where it has them.
     } else if (hop && this.standing) {
@@ -2403,7 +2473,9 @@ export class FlyCamera {
       // As they come down it is a fall like any other.
       this.falling = Math.max(0, -hop.up);
       if (hop.up < 0) {
-        hop.pull = Math.max(HOP.gravity, hop.pull * 0.9);
+        if (!this.shot) {
+          hop.pull = Math.max(HOP.gravity, hop.pull * 0.9);
+        }
         if (position.y <= floor) {
           this.hop = null;
         }

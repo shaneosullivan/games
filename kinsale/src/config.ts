@@ -4958,8 +4958,10 @@ export const TOWN_PARK = {
       ],
     },
     {
+      // And so is the tall one: they lean back to back at the top.
       at: [45.1, 9],
       heading: 15,
+      twin: true,
       slabs: [
         {
           foot: 0,
@@ -4970,12 +4972,12 @@ export const TOWN_PARK = {
           wide: [2.6, 0.45],
         },
         {
-          foot: 4.4,
-          head: 2.95,
+          foot: 6.12,
+          head: 3.32,
           tall: 5.6,
-          bow: 0.8,
-          thick: 0.28,
-          wide: [1.7, 0.4],
+          bow: 1.8,
+          thick: 0.32,
+          wide: [2.6, 0.45],
         },
       ],
     },
@@ -13522,6 +13524,35 @@ export const BARRIER = {
   sky: 600,
   /** In front of the water and behind the spray. */
   order: 5,
+};
+
+/** The low stone sail on the Pier Road, which is gentle enough to be ridden up
+ *  and shot off the top of: world/slides.ts has which ones are. */
+export const RAMP = {
+  /** One that rises more than this for each metre along is only a wall. */
+  steepest: 1,
+  /** On foot and on a horse: how fast they have to be going up it at the top to
+   *  leave it, metres a second, or they only go over. A walk is 1.5 and a run is
+   *  4.8. And how fast they go up it at the very most, along the slope: a horse
+   *  at a full gallop would be over the top of the town. */
+  least: 2.6,
+  most: 18,
+  /** What pulls them down again, which is only what there really is: HOP.gravity
+   *  is brisker, to have a jump over and done with. And how much they can steer
+   *  up there, which is hardly. */
+  gravity: 9.81,
+  drift: 0.35,
+  /** On wheels: how much faster the ground has to be dropping away than they are,
+   *  metres a second, to leave it. */
+  lets: 1,
+  /** How soon the nose comes round to the way it is going in the air, a second,
+   *  and how much of the way. It lands on the back wheels, or flat. */
+  noses: 1.6,
+  follows: 0.55,
+  /** How much of the speed it lands with it bounces up again with, if that is as
+   *  much as this, metres a second. */
+  bounce: 0.16,
+  hard: 3,
 };
 
 export const HOP = {

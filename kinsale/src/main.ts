@@ -1341,13 +1341,13 @@ async function build(
     {
       // It steps up a kerb, and not on to a table.
       floor: (x, z, y) =>
-        // The stone sails on the quay are for riding up. They are solid as
-        // well, but only their sides keep anybody out.
+        // The low stone sail on the quay is for riding up. It is solid as well,
+        // but only its sides keep anybody out.
         Math.max(
           PERSON.floats,
           streets.top(x, z),
           decks.top(x, z, y + 0.45),
-          slides.top(x, z, y + 0.45),
+          slides.ramp(x, z, y + 0.45),
         ),
       kind: loose,
       wet: (x, z, floor) =>
@@ -2720,6 +2720,7 @@ async function build(
         sound,
         doors,
         stems,
+        slides,
         greenery,
         harbour,
         fleet,
