@@ -966,10 +966,10 @@ Everybody has a name, made up for them until they change it.
 
 The bakery on Main Street has a kitchen: `bakery/visit.ts` is going in and out of
 it, `kitchen.ts` the room, and each thing to cook is one file that is a `Cook`
-(`cook.ts`): `eggs.ts`, `pancakes.ts`, and four that go in the oven and are a
-`Bake` (`bake.ts`): `muffins.ts`, `loaf.ts`, `cake.ts` and `pizza.ts`. A `Cook`
-says what there is to press and read and where to look from, and `ui/bakery.ts`
-puts that up.
+(`cook.ts`): `eggs.ts`, `pancakes.ts`, and five that go in the oven and are a
+`Bake` (`bake.ts`): `muffins.ts`, `loaf.ts`, `cake.ts`, `crumble.ts` and
+`pizza.ts`. A `Cook` says what there is to press and read and where to look from,
+and `ui/bakery.ts` puts that up.
 
 - **Gravity is less than it should be** (`BAKERY.gravity`), so a pancake is in the
   air for long enough to be watched.
@@ -990,6 +990,10 @@ puts that up.
   going (`thrown.ts`).
 - There is no limit to the cheese. Only the last `BAKERY.pizza.strands` bits of it
   are drawn, and the heap under them goes on growing.
+- **Crumble is sprinkled by hand** (`BAKERY.crumble`), over apples that have been
+  chopped. It is a `dough.ts` that the crumbs heap up into as they land, with the
+  last of them drawn on top, and it is done when nine tenths of the apples are
+  under it.
 - **The bag finds the next muffin case that is not full** by itself. On a phone a
   case is as small as a finger and hidden by it.
 - A hard knock leaves shell in the egg (`BAKERY.egg.chips`), to be picked out.

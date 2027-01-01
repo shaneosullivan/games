@@ -10,6 +10,7 @@ export const ICES: Record<string, number> = {
   lemon: 0xfbe98a,
   pink: 0xf7a8c4,
   chocolate: 0x5a2d18,
+  custard: 0xfbd35a,
 };
 
 /** Runs out over the top of something in a tin, and down the sides in drips:
@@ -229,6 +230,31 @@ export class Dropped {
       }
     }
   }
+}
+
+/** A scoop of vanilla, with the skirt that the scoop leaves it. */
+export function scoop(): THREE.Group {
+  const g = new THREE.Group();
+  const shape = new THREE.SphereGeometry(0.0185, 30, 18);
+  const at = shape.getAttribute("position");
+  for (let k = 0; k < at.count; k++) {
+    const [x, y, z] = [at.getX(k), at.getY(k), at.getZ(k)];
+    const t = Math.atan2(z, x);
+    const low = THREE.MathUtils.smoothstep(-y, 0.002, 0.011);
+    const by =
+      1 +
+      0.018 * Math.sin(y * 900 + Math.sin(t * 3) * 2) +
+      low * (0.2 + 0.09 * Math.sin(t * 7) + 0.05 * Math.sin(t * 13 + 1));
+    at.setXYZ(k, x * by, Math.max(y, -0.0105) + 0.0105, z * by);
+  }
+  shape.computeVertexNormals();
+  const one = new THREE.Mesh(
+    shape,
+    new THREE.MeshStandardMaterial({color: 0xfff3cf, roughness: 0.55}),
+  );
+  one.castShadow = one.receiveShadow = true;
+  g.add(one);
+  return g;
 }
 
 /** One that stands on its wide end. */

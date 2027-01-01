@@ -8,6 +8,7 @@ import {type BakeryGlass, buildBakery} from "../ui/bakery";
 import {Bake} from "./bake";
 import {Cake} from "./cake";
 import type {Cook, Finger, Recipe, View} from "./cook";
+import {Crumble} from "./crumble";
 import {Eating, Hands} from "./eating";
 import {Eggs} from "./eggs";
 import {type Kitchen, buildKitchen} from "./kitchen";
@@ -204,6 +205,7 @@ export class Bakery {
       muffins: Muffins,
       loaf: Loaf,
       cake: Cake,
+      crumble: Crumble,
       pizza: Pizza,
     }[which];
     this.cook = new Made(kit);

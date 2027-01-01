@@ -3,6 +3,7 @@ import {BAKERY} from "../config";
 import type {Wear} from "../person/gloves";
 import {Arms, WRIST} from "../pub/arms";
 import {Bits} from "./bits";
+import {glsl} from "./bowl";
 import {type Asks, type Finger, type Meal, meets} from "./cook";
 import {cooks} from "./food";
 import type {KitchenSound} from "./kitchenSound";
@@ -55,7 +56,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const twist = new THREE.Quaternion();
 
 /** With its edge at nothing, and the handle along +x from there. */
-function knife(): THREE.Group {
+export function knife(): THREE.Group {
   const g = new THREE.Group();
   const line = new THREE.Shape();
   line.moveTo(-0.075, 0);
@@ -596,12 +597,20 @@ export class Eating {
       group.add(one);
     }
     if (meal.inside !== null) {
+      const {below} = meal;
+      const [r, g, b] = new THREE.Color(below?.colour).toArray();
       const {material} = cooks(
         /* glsl */ `
         float n = fMany(vFood * 210.0);
         c *= 0.84 + 0.3 * n;
         float hole = smoothstep(0.62, 0.72, fNoise(vFood * 420.0));
         c *= 1.0 - 0.16 * hole;
+        ${
+          below
+            ? `c = mix(${glsl([r, g, b])} * (0.8 + 0.4 * n), c,
+          smoothstep(-0.002, 0.002, vFood.y - ${(below.high - 0.0006).toFixed(4)} + 0.006 * (n - 0.5)));`
+            : ""
+        }
         if (layers > 1.5) {
           float l = fract(vFood.y / (0.0067)) ;
           c *= mix(0.62, 1.0, smoothstep(0.0, 0.2, l) * (1.0 - smoothstep(0.86, 1.0, l)));

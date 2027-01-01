@@ -13,6 +13,7 @@ import {
   blueberry,
   candle,
   raspberry,
+  scoop,
   slice,
   strawberry,
 } from "./toppings";
@@ -31,6 +32,7 @@ const FRUIT: Record<string, {r: number; make(): THREE.Object3D}> = {
   raspberries: {r: 0.0092, make: raspberry},
   blueberries: {r: 0.0078, make: blueberry},
   banana: {r: 0.0165, make: () => slice(0.0165, 0.005)},
+  icecream: {r: 0.021, make: scoop},
 };
 
 export const TOOLS = {
@@ -42,10 +44,12 @@ export const TOOLS = {
   raspberries: {art: "🔴", says: "Raspberries"},
   blueberries: {art: "🫐", says: "Blueberries"},
   banana: {art: "🍌", says: "Banana"},
+  icecream: {art: "🍨", says: "Ice cream"},
   candles: {art: "🕯️", says: "Candles"},
   peanut: {art: "🥜", says: "Peanut butter"},
   nutella: {art: "🌰", says: "Nutella"},
   "ice:lemon": {art: "🍋", says: "Lemon icing"},
+  "ice:custard": {art: "🍮", says: "Custard"},
   "ice:pink": {art: "🩷", says: "Pink icing"},
   "ice:chocolate": {art: "🍫", says: "Chocolate icing"},
 } as const;

@@ -16722,6 +16722,33 @@ export const BAKERY = {
       folds: 0.15,
     },
   },
+  /** Apple crumble: where the apples are on the board, which is so thick, metres,
+   *  and how long a chop of the knife takes, seconds. The crumbs lie over the
+   *  apples, which come up to `apple`: `falls` of them a second from a hand that is
+   *  so wide, and how much one of those comes to, and all of them, cubic metres;
+   *  how many are ever drawn; and how deep it has to be to count as covered. */
+  crumble: {
+    wants: {flour: 0.32, oats: 0.14, butter: 0.14, sugar: 0.14, cinnamon: 0.03},
+    apples: [
+      [-0.1, 0.005],
+      [0, -0.012],
+      [0.1, 0.005],
+    ] as const,
+    board: 0.016,
+    chops: 0.3,
+    dish: {wide: 0.1, deep: 0.1, tall: 0.03, round: 1, runs: 0.35},
+    apple: 0.022,
+    hand: 0.026,
+    falls: 190,
+    crumb: 5.2e-7,
+    most: 7.4e-4,
+    bits: 1100,
+    covers: 0.008,
+    /** How far over the crumbs the custard lies, metres. */
+    over: 0.0034,
+    bubbles: 22,
+    takes: 13,
+  },
   /** Peanut butter and the like: how far from the middle of the plate there can be
    *  any, half as wide as the blade is, and how thick that leaves it, metres; and
    *  how much there is on the knife each time, cubic metres. */
