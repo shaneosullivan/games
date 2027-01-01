@@ -7458,7 +7458,9 @@ export const SAINT_ELTINS = {
    *  a photograph, with the height of somebody's knee to go by. It has the plot
    *  for one that is nearest to `near`. */
   marble: {
-    near: [1493, -338] as const,
+    /** On the left as you walk in, three rows from the avenue and about half
+     *  way down it. */
+    near: [1546.9, -318.6] as const,
     name: "HARE",
     /** Down the grave from the head of it, and across. */
     roses: [1.02, 0.14] as const,
