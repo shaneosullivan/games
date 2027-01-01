@@ -276,6 +276,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Detail (loads the town again)": "그래픽 품질 (마을을 다시 불러와요)",
   Automatic: "자동",
   High: "높음",
+  Good: "좋음",
   Low: "낮음",
   Lowest: "가장 낮음",
   "How well it is running": "게임이 잘 돌아가는지",

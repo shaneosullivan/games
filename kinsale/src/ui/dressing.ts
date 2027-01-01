@@ -137,7 +137,7 @@ const CHOICES: ReadonlyArray<
 ];
 
 /** The ways the town can be drawn, in the order of LEVELS in core/device.ts. */
-const LEVEL_NAMES = ["High", "Medium", "Low", "Lowest"] as const;
+const LEVEL_NAMES = ["High", "Good", "Medium", "Low", "Lowest"] as const;
 
 /** How wide the knob of a slider is, about, in pixels. */
 const KNOB = 22;

@@ -1115,12 +1115,15 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
 - **Memory.** iOS closes a page that uses too much, without a word. So shapes
   go to the graphics card as they are made and are not kept in the page
   (`src/render/builder.ts`), and code run for every square of the map makes no
-  new objects. Which of the four towns in
+  new objects. Which of the five towns in
   `QUALITY` a device begins with goes by its graphics chip and its memory
   (`src/core/device.ts`), or on an iPad by the shape of its screen: only the
-  Pros with an M4 or better begin with more than `light`. Any that fails part way gets the next one down when it
-  tries again, and begins there from then on (`src/core/careful.ts`). Add
-  `?quality=high`, `tablet`, `light` or `least` to the address to try one. The simulator does not
+  Pros with an M4 or better begin with more than `light`. An iPhone goes by its
+  screen too: those that only the 16 Pro, the 17 and later have begin with `fine`.
+  Any that fails part way gets the next one down when it tries again, and begins
+  there for two weeks before it is tried with more, twice as long each time that
+  is too much (`src/core/careful.ts`). Add
+  `?quality=high`, `fine`, `tablet`, `light` or `least` to the address to try one. The simulator does not
   enforce the limit: measure there, but try it on a real one. What would do
   away with it is keeping only the part of town near the camera.
 
@@ -1194,6 +1197,9 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   (`render/unseen.ts`). It is given everything on the frames that a shadow is
   drawn afresh, as what cannot be seen may still throw one.
 - Trees are only made when somebody comes near them, and thrown away after.
+- How sharp it is goes by how many dots there are in all (`dots`), and not only by
+  how many to a point: at 1.25 to each, a phone had a third of an iPad's picture,
+  on the sharper screen.
 - When frames still come slowly the picture is drawn at a smaller size, and put
   back once they do not (`SHARPNESS`, `render/sharpness.ts`). If the smallest is
   slow too, reflections, grass and the shade in corners go, a step at a time

@@ -332,10 +332,15 @@ export const LIGHT = {
   cornerDark: 1.15,
 };
 
-/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what a
- *  good phone or one of the newest iPad Pros is given; "light" is for cheaper
+/** How much is drawn. "high" is a laptop or a desktop; "fine" is the
+ *  quickest phones there are; "tablet" is what a good phone or one of the newest iPad Pros is given; "light" is for cheaper
  *  phones, every other iPad, and any that ran out of memory with that; and "least" for when even that was
  *  too much: see core/careful.ts.
+ *
+ *  `pixelRatio` is how many dots are drawn to each point of the screen, and
+ *  `dots` is how many millions there may be in all, where that comes to more: a
+ *  phone has a third of the points that an iPad has, and at so many to each it
+ *  was given a third of the picture, on the sharper screen of the two.
  *
  *  `ground` is the width of the painted ground, pixels. 8192 over 5.3 km is
  *  0.65 m a pixel: enough for a field or a car park, and roads are real
@@ -376,6 +381,7 @@ export const QUALITY = {
     made: 4096,
     trimmed: 0,
     pixelRatio: 2,
+    dots: 0,
     samples: 4,
     shadow: 3072,
     clouds: 0.5,
@@ -398,12 +404,41 @@ export const QUALITY = {
     reflection: 1024,
     mirrors: 1,
   },
+  fine: {
+    surface: 1024,
+    ground: 4096,
+    made: 2048,
+    trimmed: 0.02,
+    pixelRatio: 1.25,
+    dots: 2,
+    samples: 4,
+    shadow: 2048,
+    clouds: 0.34,
+    corners: 10,
+    lettering: 0.7,
+    hedge: 2,
+    road: 1.5,
+    pots: 8,
+    flat: 0,
+    edge: 1,
+    grass: 50000,
+    fur: 1,
+    trees: 0.75,
+    detail: 0.6,
+    crumbs: 1500,
+    leaves: 0.9,
+    woods: 1,
+    slack: 1,
+    reflection: 1024,
+    mirrors: 1,
+  },
   tablet: {
     surface: 512,
     ground: 4096,
     made: 2048,
     trimmed: 0.02,
     pixelRatio: 1.25,
+    dots: 1.25,
     samples: 2,
     shadow: 1536,
     clouds: 0.34,
@@ -431,6 +466,7 @@ export const QUALITY = {
     made: 1024,
     trimmed: 2,
     pixelRatio: 1,
+    dots: 0.5,
     samples: 2,
     shadow: 1024,
     clouds: 0.34,
@@ -458,6 +494,7 @@ export const QUALITY = {
     made: 512,
     trimmed: 2,
     pixelRatio: 1,
+    dots: 0,
     samples: 0,
     shadow: 512,
     clouds: 0.25,
@@ -520,6 +557,11 @@ export const UNSEEN = {
 export const CAREFUL = {
   /** Days that it is remembered for that it was slow. */
   slowFor: 14,
+  /** Days before one that ran out of memory is tried with a little more again,
+   *  doubling each time that is too much; and the most it comes to. What the
+   *  town takes changes, and a phone may only have been full that day. */
+  heldFor: 14,
+  mostHeld: 224,
   /** Seconds of building after which somebody who leaves has given up on it,
    *  and it counts as too much. */
   givenUp: 60,
@@ -580,6 +622,9 @@ export const SHARPNESS = {
   rest: 20,
   mostRest: 320,
   away: 1,
+  /** The slowest of the frames that are left out of it, as a share of them: one
+   *  that stuck while something was fetched is not for want of fewer dots. */
+  stuck: 0.1,
 };
 
 export const GROUND = {

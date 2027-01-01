@@ -56,11 +56,12 @@ import {
 import {noBubble} from "./core/noBubble";
 import {Address} from "./core/address";
 import {breathe} from "./core/breathe";
-import {levelToTry, tooMuch, tooSlow, trying} from "./core/careful";
+import {levelToTry, remembered, tooMuch, tooSlow, trying} from "./core/careful";
 import {
   type Device,
   LEVELS,
   askedFor,
+  dotsToPoint,
   firstLevel,
   lookAtDevice,
 } from "./core/device";
@@ -1821,6 +1822,7 @@ async function build(
       return [
         `Kinsale, ${new Date().toISOString()}`,
         `Detail: ${LEVELS[level]} (${askedFor() !== null ? "asked for" : pickedDetail() === null ? "automatic" : "picked"}), eased ${ease.step} of ${EASE.length}, sharpness ${sharpness.share}`,
+        `Begins at ${LEVELS[firstLevel(device)]}; before: ${remembered()}`,
         `Drawn at ${size.x}x${size.y}, screen ${screen.width}x${screen.height} at ${window.devicePixelRatio}`,
         `At ${latOf(z).toFixed(5)}, ${lonOf(x).toFixed(5)}, ${y.toFixed(0)} m up, ${flyer.riding ? "on a horse" : flyer.driven ? "driving" : flyer.doing.way}`,
         `Up for ${Math.round(performance.now() / 1000)} s`,
@@ -2172,7 +2174,7 @@ async function build(
 
   const resize = (): void => {
     renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, quality.pixelRatio),
+      dotsToPoint(quality, app.clientWidth, app.clientHeight),
     );
     // Not the window's own width, which on Android is of the whole page and
     // of anything that sticks out of it.
