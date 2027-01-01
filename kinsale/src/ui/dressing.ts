@@ -248,8 +248,8 @@ function askWhen(
 
 /** For when it is not in here that something is changed: see src/together. */
 export interface Settings {
-  /** Somebody else has changed the world. */
-  world(heavy: boolean, when: Moment): void;
+  /** Somebody else has changed the time. */
+  world(when: Moment): void;
   /** Whether everybody has to have a body, as there are others to see them. */
   seen(must: boolean): void;
 }
@@ -461,7 +461,7 @@ export function buildDressing(
   }
   choices = world;
   const setWhen = askWhen(ask, button, firstMoment, on.time);
-  const setHeavy = either(
+  either(
     "Gravity",
     heavy,
     [
@@ -507,10 +507,7 @@ export function buildDressing(
   root.append(cog, panel);
   host.append(root);
   return {
-    world: (is, when) => {
-      setHeavy(is);
-      setWhen(when);
-    },
+    world: setWhen,
     seen: is => {
       must = is;
       mark();

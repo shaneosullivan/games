@@ -3366,7 +3366,7 @@ export class FlyCamera {
       );
       this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
     } else if (this.sails) {
-      const to = SAILING.camera.up;
+      const to = this.sails.camera.up;
       this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
     }
     return this.higher;
@@ -3380,7 +3380,7 @@ export class FlyCamera {
       const up = THREE.MathUtils.smoothstep(this.floats.above, 0, full);
       this.outs = THREE.MathUtils.lerp(near, far, up);
     } else if (this.sails) {
-      this.outs = SAILING.camera.out;
+      this.outs = this.sails.camera.out;
     }
     return this.outs;
   }

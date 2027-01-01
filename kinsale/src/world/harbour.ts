@@ -241,7 +241,15 @@ export function buildHarbour(map: MapData): Harbour {
     });
   }
 
-  const {meshes, boats} = buildBoats(roomy(berths));
+  const {at, heading, clear} = HARBOUR.liner;
+  const [x, z] = at;
+  const others = roomy(berths).filter(
+    b => Math.hypot(b.x - x, b.z - z) > clear,
+  );
+  const {meshes, boats} = buildBoats([
+    ...others,
+    {x, z, heading, mast: true, tied: false, liner: true},
+  ]);
   group.add(b.tiles(townMaterial()), ...meshes);
   return {group, boats};
 }

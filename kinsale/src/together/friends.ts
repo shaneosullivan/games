@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {HORSES, TOGETHER} from "../config";
+import {HORSES, SAILING, TOGETHER} from "../config";
 import type {Balloon} from "../balloon/balloon";
 import type {Balloons} from "../balloon/field";
 import {t} from "../core/words";
@@ -14,6 +14,7 @@ import type {Coat} from "../horses/coat";
 import {Horse} from "../horses/horse";
 import {Wake} from "../play/spray";
 import type {Fleet} from "../sailing/fleet";
+import type {Plume} from "../sailing/plume";
 import {Rig} from "../sailing/rig";
 import {lieAs} from "../sailing/vessel";
 import type {Garage} from "../kart/garage";
@@ -195,6 +196,8 @@ class BoatRide implements Ride {
   private readonly hull = new THREE.Group();
   private readonly rig = new Rig();
   private readonly wake = new Wake();
+  private readonly plume: Plume;
+  private readonly most: number;
   private readonly going = {
     way: "foot" as const,
     velocity: new THREE.Vector3(),
@@ -213,6 +216,9 @@ class BoatRide implements Ride {
     const hull = made?.hull;
     const one = fleet.all[hull ? which : 0];
     this.sails = one.moored.kind === 0;
+    this.plume = fleet.newPlume();
+    const {most, throws} = SAILING.kinds[one.moored.kind];
+    this.most = throws > 0 ? most / throws : Infinity;
     this.size = one.moored.size;
     this.long = one.long;
     this.hull.matrixAutoUpdate = false;
@@ -243,6 +249,13 @@ class BoatRide implements Ride {
     was.set(x, z);
     going.skim = Math.min(1, going.velocity.length() / TOGETHER.froths);
     const back = this.long * 0.42;
+    this.plume.update(
+      x - (Math.cos(heading) * this.long) / 2,
+      z + (Math.sin(heading) * this.long) / 2,
+      going.velocity,
+      Math.min(1, going.velocity.length() / this.most),
+      dt,
+    );
     this.wake.update(
       going,
       x - Math.cos(heading) * back,

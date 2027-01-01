@@ -21,6 +21,9 @@ export interface Waters {
 /** Where along it, from the stern to the bow, it is felt for what it is going
  *  into. A ball at each of them fills the hull. */
 const STATIONS = [-0.42, -0.22, 0, 0.22, 0.38, 0.5];
+/** And along one that is much longer than it is wide. */
+const LONG = [-0.47, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5];
+const SLIM = 5;
 const ROUND = 8;
 const BOW = new THREE.Vector3(1, 0, 0);
 const ABEAM = new THREE.Vector3(0, 0, 1);
@@ -91,7 +94,8 @@ export class Vessel {
     this.beam = Math.max(...half.map(p => p[1])) * size * 2;
     // Twice as long is eight times the boat.
     this.mass = this.kind.weighs * size ** 3;
-    this.stations = STATIONS.map(share => {
+    const stations = this.long > this.beam * SLIM ? LONG : STATIONS;
+    this.stations = stations.map(share => {
       const at = (stern + bow) / 2 + share * (bow - stern);
       const k = Math.max(
         1,
@@ -114,6 +118,15 @@ export class Vessel {
   /** How high the middle of the wheel is above their feet, metres. */
   get wheelHigh(): number {
     return (this.kind.at[1] - this.kind.floor) * this.moored.size;
+  }
+
+  /** Where it is looked at from, and how much water it throws up behind. */
+  get camera(): {out: number; up: number} {
+    return this.kind.camera;
+  }
+
+  get throws(): number {
+    return this.kind.throws;
   }
 
   /** The way it points, as the camera's is measured. */
@@ -234,7 +247,7 @@ export class Vessel {
     along += (to - along) * (1 - Math.exp(-rate * dt));
     aside *= Math.exp(-grips * dt);
     const fast = Math.min(1, Math.abs(along) / (kind.most * 0.5));
-    const most = SAILING.turn * (turnsStill + (1 - turnsStill) * fast);
+    const most = kind.comes * (turnsStill + (1 - turnsStill) * fast);
     this.spin += (-turn * most - this.spin) * (1 - Math.exp(-swings * dt));
     this.wheel += (turn - this.wheel) * (1 - Math.exp(-5 * dt));
     velocity.set(along * cos + aside * sin, 0, -along * sin + aside * cos);
@@ -262,7 +275,7 @@ export class Vessel {
         : 0;
     const roll =
       heels -
-      (this.spin / SAILING.turn) * kind.banks * share +
+      (this.spin / kind.comes) * kind.banks * share +
       0.018 * Math.sin(t * 1.1) +
       0.01 * Math.sin(t * 0.73);
     const pitch =
