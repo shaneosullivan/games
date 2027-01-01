@@ -503,7 +503,10 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   like `swimming()` in `person/person.ts`.
 - **Their shadow is a picture of its own.** The town's shadows are only redrawn
   when the camera has moved, so nothing that moves can be in them. Anything else
-  that moves and wants a shadow needs the same.
+  that moves and wants a shadow needs the same. It goes as they get high up
+  (`PERSON.shadow.aloft`), and in a kart or a car only that has one.
+  Only the outline counts, so it is drawn of the same thing with far fewer
+  triangles (`render/rough.ts`), all but a bicycle, which is thin enough to be lost.
 - **Up high they are drawn bigger and further off**, which looks the same,
   because nothing close to the camera can be drawn from there: `FOLLOW.grow`.
 - **Whatever is laid over the ground has to be put in `decks`** (`world/decks.ts`)

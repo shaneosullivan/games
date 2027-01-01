@@ -2564,6 +2564,8 @@ async function build(
     figure.draw(
       renderer,
       flyer.doing.size,
+      flyer.offGround,
+      herd.under ? null : garage.now.bike ? "thin" : "deep",
       under,
       !herd.under && garage.now.bike ? BIKES.shadow.ridden : undefined,
     );
