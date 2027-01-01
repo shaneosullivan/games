@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {BIKES, HORSES, PERSON} from "../config";
 import {FIGURES, air, figure} from "../render/air";
+import {roughOf} from "../render/rough";
 import type {Person} from "./person";
 
 /**
@@ -48,26 +49,34 @@ export class Figure {
   }
 
   /** `under` is the horse they are on, or what they are driving, and `reach`
-   *  half as far across as the two of them are. */
+   *  half as far across as the two of them are. They are `aloft` so many
+   *  metres. In something "deep" it is only that which has a shadow, as hardly
+   *  any of theirs would be outside it; and something "thin" is drawn as it
+   *  is, as there would be nothing left of the tubes of a rough one. */
   draw(
     renderer: THREE.WebGLRenderer,
     size: number,
+    aloft: number,
+    shape: "deep" | "thin" | null,
     under: THREE.Object3D | null = null,
     reach: number = HORSES.shadowReach,
   ): void {
     const {group, bare} = this.person;
     const {middle} = this;
     const dark = figure.dark.value;
+    const share = 1 - THREE.MathUtils.smoothstep(aloft, ...PERSON.shadow.aloft);
     dark[0] = 0;
-    if (group.visible && (!bare || under)) {
-      dark[0] = PERSON.shadow.dark;
+    if (share > 0 && group.visible && (!bare || under)) {
+      dark[0] = PERSON.shadow.dark * share;
       middle.copy(group.position).y += 0.85 * size;
       this.take(
         renderer,
         0,
-        under ? [group, under] : [group],
+        under ? (shape === "deep" ? [under] : [group, under]) : [group],
         (under ? reach : PERSON.shadow.reach) * size,
         size,
+        PERSON.shadow.rough * size,
+        shape === "thin" ? under : null,
       );
     }
     this.stood.slice(0, FIGURES - 1).forEach(({model, casts}, k) => {
@@ -96,10 +105,28 @@ export class Figure {
     what: Array<THREE.Object3D>,
     reach: number,
     size: number,
+    /** How big the pieces may be that it is drawn of, metres, all but one of
+     *  them: or as it is. */
+    rough = 0,
+    but: THREE.Object3D | null = null,
   ): void {
     const {alone, camera, middle, target} = this;
     alone.children = what;
-    what.forEach(one => one.updateMatrixWorld(true));
+    const lent: Array<[THREE.Mesh, THREE.BufferGeometry]> = [];
+    for (const one of what) {
+      one.updateMatrixWorld(true);
+      if (rough && one !== but) {
+        one.traverseVisible(o => {
+          if (o instanceof THREE.Mesh) {
+            lent.push([o, o.geometry]);
+            o.geometry = roughOf(
+              o.geometry,
+              rough / o.matrixWorld.getMaxScaleOnAxis(),
+            );
+          }
+        });
+      }
+    }
     camera.left = camera.bottom = -reach;
     camera.right = camera.top = reach;
     camera.near = 0;
@@ -126,5 +153,6 @@ export class Figure {
     renderer.render(alone, camera);
     renderer.setRenderTarget(null);
     renderer.setClearColor(this.was, alpha);
+    lent.forEach(([mesh, whole]) => (mesh.geometry = whole));
   }
 }

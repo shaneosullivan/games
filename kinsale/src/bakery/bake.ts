@@ -209,7 +209,7 @@ export abstract class Bake implements Cook {
           this.stage === "top" ? this.on(x - PLATE[0], z - PLATE[2]) : null;
         return on === null ? null : on + 0.011;
       },
-      plan.covers ? (colour, much) => this.pourOver(colour, much) : undefined,
+      plan.covers ? {cover: (colour, much) => this.pourOver(colour, much)} : {},
     );
     this.tray.add(this.spills);
     this.tray.position.set(...this.shelf);

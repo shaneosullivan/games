@@ -202,6 +202,9 @@ town is baked), and the shore and the roads leave those nearly alone.
   roads are in (`settleWalls` in `world/grading.ts`). No shelf is made there.
 - **A drop from one post to the next** comes out as a row of peaks if it runs at
   a slant. Make it a slope that goes by how far it is from the edge.
+- **A yard at the foot of a street's wall** cannot be right while the posts under
+  the street are: let those sink, as nobody sees them, and fit the yard to the
+  survey's own 2 m readings (`world/actonsYard.ts`).
 - **A height set by hand** (`floor`, `foot`, `stands`) does not move with the
   ground. After any change to the ground they all want looking at again.
 
@@ -503,7 +506,10 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   like `swimming()` in `person/person.ts`.
 - **Their shadow is a picture of its own.** The town's shadows are only redrawn
   when the camera has moved, so nothing that moves can be in them. Anything else
-  that moves and wants a shadow needs the same.
+  that moves and wants a shadow needs the same. It goes as they get high up
+  (`PERSON.shadow.aloft`), and in a kart or a car only that has one.
+  Only the outline counts, so it is drawn of the same thing with far fewer
+  triangles (`render/rough.ts`), all but a bicycle, which is thin enough to be lost.
 - **Up high they are drawn bigger and further off**, which looks the same,
   because nothing close to the camera can be drawn from there: `FOLLOW.grow`.
 - **Whatever is laid over the ground has to be put in `decks`** (`world/decks.ts`)
@@ -962,6 +968,9 @@ puts that up.
   what there is on the plate, its `meal`. Each piece is all of the food over again
   with what is past the cuts left out, by clipping planes, and a wall put in where
   the knife went. The hands are the ones from the pub (`pub/arms.ts`).
+- **Lemon juice and chocolate are poured, not dropped** (`sauce.ts`,
+  `BAKERY.sauces`): how deep it lies is kept on a grid, laid over the top pancake
+  as a skin, and it runs down the side where it gets to the edge.
 - The best stars for each are kept under `kinsale.cooked`.
 
 ## Jenny's Grooming Salon
@@ -1258,6 +1267,8 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
 - Further off again each is one flat picture of itself, turned to face the
   camera and lit like the rest (`GREEN.flatBush`, `flatTree`;
   `world/farTrees.ts`).
+- With `least` people are cut half as finely, which is a third of the triangles
+  (`people` in `QUALITY`, `person/shapes.ts`), but for you while you dress.
 - From `fine` down there are fewer of those the further off they are (`thins` and
   `woods` in `QUALITY`). Each shrinks away at a distance of its own, and the rest
   are bigger for it, so that none is seen to go and no wood goes bald.

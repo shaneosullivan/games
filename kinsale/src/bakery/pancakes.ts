@@ -14,6 +14,7 @@ import {Floppy} from "./floppy";
 import {Pool, Stream, cooks} from "./food";
 import {Garnish, tools} from "./garnish";
 import {Pan} from "./pan";
+import {Sauce} from "./sauce";
 
 // Pancakes, three in a pile. Batter is poured for as long as a finger is down,
 // and cooks until it bubbles. Then a flick tosses it: the pan is swung, the
@@ -23,9 +24,13 @@ const C = BAKERY.pancake;
 const P = BAKERY.pan;
 const PLATE = BAKERY.views.plate.at;
 const BATTER = 0xf6e3b0;
+const {lemon: LEMON, chocolate: CHOCOLATE, lies: LIES} = BAKERY.sauces;
 
 const from = new THREE.Vector3();
 const spot = new THREE.Vector3();
+const going = new THREE.Vector3();
+const up = new THREE.Vector3();
+const at = new THREE.Vector3();
 
 /** One side of it. `holes` is the bubbles that burst while it was the top. */
 const SIDE = /* glsl */ `
@@ -98,6 +103,21 @@ class Pancake {
 
 type Stage = "pour" | "first" | "air" | "second" | "over" | "lost" | "top";
 
+/** How far out the edge of one is that way, and where, left in `rim`. */
+function rimAt(body: Floppy, turned: number, rim: THREE.Vector3): number {
+  let best = Infinity;
+  for (let k = 0; k < 56; k++) {
+    body.over(1, k / 56, at, up);
+    const [x, z] = [at.x - body.middle.x, at.z - body.middle.z];
+    const off = Math.abs(Math.sin((Math.atan2(z, x) - turned) / 2));
+    if (off < best) {
+      best = off;
+      rim.copy(at);
+    }
+  }
+  return Math.hypot(rim.x - body.middle.x, rim.z - body.middle.z);
+}
+
 export class Pancakes implements Cook {
   readonly group = new THREE.Group();
   readonly pan = new Pan();
@@ -107,6 +127,10 @@ export class Pancakes implements Cook {
   now = new Pancake();
   readonly pile: Array<Pancake> = [];
   private readonly stream = new Stream(BATTER);
+  private readonly sauces = {
+    lemon: new Sauce(LEMON, PLATE[0], PLATE[2], LIES),
+    chocolate: new Sauce(CHOCOLATE, PLATE[0], PLATE[2], LIES * 2),
+  };
   readonly garnish: Garnish;
   private pouring = false;
   private finger: {x: number; y: number} | null = null;
@@ -122,15 +146,39 @@ export class Pancakes implements Cook {
   private folded = 0;
 
   constructor(private readonly kit: Kit) {
-    this.garnish = new Garnish(kit.sound, (x, z) => {
-      const r = Math.hypot(x - PLATE[0], z - PLATE[2]);
-      const one = this.pile.at(-1);
-      const wide = one
-        ? one.reach(Math.atan2(z - PLATE[2], x - PLATE[0])) * 0.97
-        : 0;
-      return r < wide ? this.high + 0.0008 : null;
-    });
-    this.group.add(this.pan.group, this.stream.mesh, this.garnish.group);
+    this.garnish = new Garnish(
+      kit.sound,
+      (x, z) => {
+        const r = Math.hypot(x - PLATE[0], z - PLATE[2]);
+        const one = this.pile.at(-1);
+        const wide = one
+          ? one.reach(Math.atan2(z - PLATE[2], x - PLATE[0])) * 0.97
+          : 0;
+        return r < wide ? this.high + 0.0008 : null;
+      },
+      {
+        pours: {
+          begin: id => {
+            const top = this.pile.at(-1)?.body;
+            if (top) {
+              this.sauces[id].lay(top, (x, z) => this.garnish.spreadOn(x, z));
+            }
+          },
+          land: (id, x, z, share) => {
+            const {middle} = this.pile.at(-1)!.body!;
+            this.sauces[id].land(x, z, share);
+            this.edge(this.sauces[id], x - middle.x, z - middle.z);
+          },
+        },
+      },
+    );
+    this.group.add(
+      this.pan.group,
+      this.stream.mesh,
+      this.garnish.group,
+      this.sauces.lemon.group,
+      this.sauces.chocolate.group,
+    );
     this.pan.group.add(this.now.pool.mesh);
     this.now.pool.mesh.visible = false;
   }
@@ -317,6 +365,8 @@ export class Pancakes implements Cook {
     }
     if (stage === "top") {
       this.garnish.step(dt);
+      this.sauces.lemon.step(dt);
+      this.sauces.chocolate.step(dt);
     }
     if (this.finish && this.clock > 0.5 && !this.dish) {
       this.mark();
@@ -432,6 +482,37 @@ export class Pancakes implements Cook {
     this.pan.still();
   }
 
+  /** What has got to the edge of the top one there runs down the side, as far as
+   *  the plate or one further down that sticks out. */
+  private edge(it: Sauce, dx: number, dz: number): void {
+    const {pile} = this;
+    const top = pile.at(-1)?.body;
+    if (!top) {
+      return;
+    }
+    const {middle} = top;
+    const turned = Math.atan2(dz, dx);
+    const rim = rimAt(top, turned, from);
+    if (Math.hypot(dx, dz) < rim - 0.008) {
+      return;
+    }
+    let low = 0.012;
+    for (const {body} of pile.slice(0, -1)) {
+      if (!body) {
+        continue;
+      }
+      // Each as far out as it is there, seen from the middle of the top one.
+      const far =
+        rimAt(body, turned, going) +
+        (body.middle.x - middle.x) * Math.cos(turned) +
+        (body.middle.z - middle.z) * Math.sin(turned);
+      if (far > rim + 0.003) {
+        low = Math.max(low, going.y);
+      }
+    }
+    it.drip(from, -turned, low);
+  }
+
   private mark(): void {
     const sides = this.cooked.map(d => near(d, 1, 0.8));
     const marks = [
@@ -469,7 +550,7 @@ export class Pancakes implements Cook {
           "raspberries",
           "blueberries",
           "banana",
-          "sauce",
+          "chocolate",
         );
         asks.tool = this.garnish.tool;
       }
@@ -525,6 +606,8 @@ export class Pancakes implements Cook {
     return {
       parts: [
         ...this.pile.flatMap(one => (one.body ? [one.body.mesh] : [])),
+        this.sauces.lemon.group,
+        this.sauces.chocolate.group,
         this.garnish.group,
       ],
       lies: (x, z) => {
@@ -540,6 +623,8 @@ export class Pancakes implements Cook {
   }
 
   dispose(): void {
+    this.sauces.lemon.dispose();
+    this.sauces.chocolate.dispose();
     this.kit.sound.sizzle(0, false);
   }
 }

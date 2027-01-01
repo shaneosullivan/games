@@ -114,6 +114,40 @@ export class Floppy {
   }
   private each = 1 / 240;
 
+  /** A spot on whichever side of it is up: `share` of the way from its middle to
+   *  its edge, and `round` of the way round it. Puts where that is in `spot`, and
+   *  which way it faces there in `up`. */
+  over(
+    share: number,
+    round: number,
+    spot: THREE.Vector3,
+    up: THREE.Vector3,
+  ): void {
+    const side = this.faces.y > 0 ? 0 : COUNT;
+    const [i, k] = [
+      Math.min(RINGS - 1, Math.floor(share * RINGS)),
+      round * RAYS,
+    ];
+    const [u, v] = [share * RINGS - i, k - Math.floor(k)];
+    spot.set(0, 0, 0);
+    up.set(0, 0, 0);
+    for (const [n, much] of [
+      [id(i, Math.floor(k)), (1 - u) * (1 - v)],
+      [id(i, Math.floor(k) + 1), (1 - u) * v],
+      [id(i + 1, Math.floor(k)), u * (1 - v)],
+      [id(i + 1, Math.floor(k) + 1), u * v],
+    ]) {
+      for (const [name, to] of [
+        ["position", spot],
+        ["normal", up],
+      ] as const) {
+        const from = this.shape.getAttribute(name).array;
+        to.addScaledVector(at.fromArray(from, (side + n) * 3), much);
+      }
+    }
+    up.normalize();
+  }
+
   /** Patted flat again, for a while. */
   pat(): void {
     this.flatten = 0.55;

@@ -1,4 +1,5 @@
 import {FORTS, ROADS, SITES} from "../config";
+import {levelActonsYard} from "./actonsYard";
 import {levelGreen} from "./bowlingGreen";
 import {levelDockBeach} from "./dockBeach";
 import {levelGaa} from "./gaaGrounds";
@@ -81,6 +82,7 @@ export function layLand(map: MapData): Land {
   // After the pavements, which would lift the ground between it and the hill.
   levelBrickLane(map, roads);
   levelLayBy(map, roads);
+  levelActonsYard(map);
   return {roads, pieces: shore.pieces, field};
 }
 

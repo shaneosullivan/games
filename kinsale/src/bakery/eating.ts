@@ -327,6 +327,7 @@ export class Eating {
       one.castShadow = from.castShadow;
       one.receiveShadow = from.receiveShadow;
       one.frustumCulled = false;
+      one.renderOrder = from.renderOrder;
       one.matrixAutoUpdate = false;
       one.matrix.copy(from.matrixWorld);
       group.add(one);

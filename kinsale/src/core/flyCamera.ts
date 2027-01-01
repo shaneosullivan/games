@@ -1032,6 +1032,18 @@ export class FlyCamera {
     position.y = this.under(x, z, position.y) + FLY.eyeHeight;
   }
 
+  /** How far there is under their feet, or under the feet of what they are on,
+   *  metres. None of it counts while they hold on to something. */
+  get offGround(): number {
+    const {way, feet} = this.doing;
+    return way === "climb" || way === "swim"
+      ? 0
+      : Math.max(
+          0,
+          feet.y - this.under(feet.x, feet.z, feet.y + FLY.eyeHeight),
+        );
+  }
+
   /** In the air, and not only stepping down off a kerb. */
   get airborne(): boolean {
     return this.hop !== null || (!this.grounded && this.falling > 3);

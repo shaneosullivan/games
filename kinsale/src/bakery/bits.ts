@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {BAKERY} from "../config";
 
-// Small things that fall: flour, sugar, berries, drops of batter and lemon,
+// Small things that fall: flour, sugar, berries, drops of batter,
 // sprinkles. Each falls, bounces off whatever `floor` says is under it, and
 // either rolls to a stop or sticks.
 

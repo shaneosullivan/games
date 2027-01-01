@@ -10,7 +10,6 @@ import {
   type Candle,
   Dropped,
   ICES,
-  Piped,
   blueberry,
   candle,
   raspberry,
@@ -38,7 +37,7 @@ export const TOOLS = {
   lemon: {art: "🍋", says: "Lemon"},
   sugar: {art: "🍚", says: "Sugar"},
   sprinkles: {art: "✨", says: "Sprinkles"},
-  sauce: {art: "🍫", says: "Chocolate"},
+  chocolate: {art: "🍫", says: "Chocolate"},
   strawberries: {art: "🍓", says: "Strawberries"},
   raspberries: {art: "🔴", says: "Raspberries"},
   blueberries: {art: "🫐", says: "Blueberries"},
@@ -73,7 +72,7 @@ function pourer(id: string): THREE.Object3D {
       new THREE.MeshStandardMaterial({color: 0xfbeb8e, roughness: 0.3}),
     );
     g.add(peel, cut);
-  } else if (id === "sauce") {
+  } else if (id === "chocolate") {
     g.add(
       turned(
         [
@@ -129,35 +128,39 @@ export class Garnish {
   private held: THREE.Object3D | null = null;
   private readonly pourers = new Map<string, THREE.Object3D>();
   private readonly squash = new Spring(1, 300, 14);
-  private readonly juice: Bits;
   private readonly sugar: Bits;
   private readonly hundreds: Bits;
-  private readonly sauce = new Piped(BAKERY.sauce, 1400);
   private readonly stream = new Stream(0x4a2412);
   private readonly spread: Spread;
   private readonly dropped: Dropped;
   private readonly glow = new THREE.PointLight(0xffb35a, 0, 0.6, 1.6);
   private owed = 0;
+  /** Where what is running out came down last. */
+  private readonly last = new THREE.Vector2();
+  private running = false;
   private time = 0;
 
   constructor(
     private readonly sound: KitchenSound,
     /** How high it is on the food there, or nothing if that is not food. */
     private readonly food: (x: number, z: number) => number | null,
-    /** Icing is being poured over it. Nothing, if that goes on in another way. */
-    private readonly cover?: (colour: number, dt: number) => void,
+    private readonly does: {
+      /** Icing is being poured over it. Nothing, if that goes on in another
+       *  way. */
+      cover?: (colour: number, dt: number) => void;
+      /** What is runny goes on that is there already, and lands there. */
+      pours?: {
+        begin(id: "lemon" | "chocolate"): void;
+        land(
+          id: "lemon" | "chocolate",
+          x: number,
+          z: number,
+          share: number,
+        ): void;
+      };
+    } = {},
   ) {
     const floor = (x: number, _y: number, z: number) => ({y: this.lies(x, z)});
-    this.juice = new Bits(
-      {
-        shape: new THREE.SphereGeometry(0.0026, 10, 8),
-        r: 0.0026,
-        bounce: 0,
-        rough: 0.08,
-        most: 260,
-      },
-      floor,
-    );
     this.sugar = new Bits(
       {
         shape: new THREE.BoxGeometry(0.0017, 0.0017, 0.0017),
@@ -184,10 +187,8 @@ export class Garnish {
     );
     this.glow.position.set(PLATE[0], 0.17, PLATE[2]);
     this.group.add(
-      this.juice.mesh,
       this.sugar.mesh,
       this.hundreds.mesh,
-      this.sauce.mesh,
       this.stream.mesh,
       this.spread.group,
       this.dropped.group,
@@ -204,6 +205,11 @@ export class Garnish {
       : Math.hypot(x - PLATE[0], z - PLATE[2]) < 0.15
         ? 0.011
         : 0;
+  }
+
+  /** How deep what is spread on it is there. */
+  spreadOn(x: number, z: number): number {
+    return this.spread.over(x, z);
   }
 
   choose(id: string): void {
@@ -274,7 +280,6 @@ export class Garnish {
 
   private letGo(): void {
     this.pressed = false;
-    this.sauce.stop();
     const {held, tool} = this;
     this.held = null;
     if (held && tool) {
@@ -309,7 +314,7 @@ export class Garnish {
       }
     }
     this.pour(dt, x, z);
-    for (const one of [this.juice, this.sugar, this.hundreds]) {
+    for (const one of [this.sugar, this.hundreds]) {
       one.step(dt);
     }
     this.dropped.step(dt);
@@ -318,11 +323,12 @@ export class Garnish {
 
   private pour(dt: number, x: number, z: number): void {
     const {tool, pressed, hand, pourers, sound} = this;
-    const ice = tool?.startsWith("ice:") && this.cover;
+    const ice = tool?.startsWith("ice:") && this.does.cover;
     const pours =
-      ice || ["lemon", "sugar", "sprinkles", "sauce"].includes(tool ?? "");
+      ice || ["lemon", "sugar", "sprinkles", "chocolate"].includes(tool ?? "");
     pourers.forEach((one, id) => (one.visible = pours && id === tool));
     this.stream.show(null);
+    this.running &&= pressed;
     if (!tool || !pours) {
       return;
     }
@@ -333,7 +339,7 @@ export class Garnish {
       this.group.add(one);
     }
     const shakes = tool === "sugar" || tool === "sprinkles";
-    const high = hand.y + (tool === "sauce" ? 0.028 : ice ? 0.1 : 0.075);
+    const high = hand.y + (tool === "chocolate" ? 0.028 : ice ? 0.1 : 0.075);
     const t = this.time * 34;
     one.position.set(
       x,
@@ -356,7 +362,7 @@ export class Garnish {
       this.stream.show(from, there, 0.007, c);
       sound.pouring(0.5);
       if (this.food(x, z) !== null) {
-        this.cover!(c, dt);
+        this.does.cover!(c, dt);
         this.used.add("ice");
       }
       return;
@@ -364,14 +370,12 @@ export class Garnish {
     if (this.food(x, z) !== null) {
       this.used.add(tool);
     }
-    if (tool === "sauce") {
-      this.stream.show(from, there, 0.0019, 0x3a1a0c);
-      this.sauce.squeeze(x, there - 0.0004, z, dt, 0x3a1a0c);
-      sound.pouring(0.2);
+    if (tool === "lemon" || tool === "chocolate") {
+      this.runs(tool, x, z, there);
       return;
     }
-    this.owed += dt * {lemon: 42, sugar: 150, sprinkles: 75}[tool as "lemon"];
-    const broad = tool === "lemon" ? 0.014 : 0.02;
+    this.owed += dt * (tool === "sugar" ? 150 : 75);
+    const broad = 0.02;
     while (this.owed > 1) {
       this.owed--;
       const a = Math.random() * 7;
@@ -382,9 +386,7 @@ export class Garnish {
         -0.25,
         (Math.random() - 0.5) * 0.12,
       );
-      if (tool === "lemon") {
-        this.juice.drop(hit, going, 0xf7e36a, 0.7 + Math.random() * 0.6);
-      } else if (tool === "sugar") {
+      if (tool === "sugar") {
         this.sugar.drop(hit, going, 0xffffff, 0.8 + Math.random() * 0.6);
       } else {
         this.hundreds.drop(
@@ -394,7 +396,47 @@ export class Garnish {
         );
       }
     }
-    sound.pouring(tool === "lemon" ? 0.25 : 0.2, tool !== "lemon");
+    sound.pouring(0.2, true);
+  }
+
+  /** Juice or chocolate, all along the way from where it last was. */
+  private runs(
+    tool: "lemon" | "chocolate",
+    x: number,
+    z: number,
+    there: number,
+  ): void {
+    const {last, does} = this;
+    const {colour, stream} = BAKERY.sauces[tool];
+    this.stream.show(from, there, stream, colour);
+    this.sound.pouring(tool === "lemon" ? 0.35 : 0.2);
+    if (!this.running) {
+      this.running = true;
+      last.set(x, z);
+      does.pours?.begin(tool);
+    }
+    const [dx, dz] = [x - last.x, z - last.y];
+    const many = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.0012));
+    for (let n = 1; n <= many; n++) {
+      const [px, pz] = [last.x + (dx * n) / many, last.y + (dz * n) / many];
+      if (this.food(px, pz) === null) {
+        continue;
+      }
+      const wild = tool === "lemon";
+      does.pours?.land(tool, px, pz, wild ? 0.6 + 0.4 * Math.random() : 1);
+      if (wild && Math.random() < 0.06) {
+        // It spatters.
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.01 + Math.random() * 0.018;
+        does.pours?.land(
+          tool,
+          px + Math.cos(a) * r,
+          pz + Math.sin(a) * r,
+          0.45,
+        );
+      }
+    }
+    last.set(x, z);
   }
 
   private burn(): void {

@@ -5,6 +5,26 @@ import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 // and anywhere, smoothed from each to the next and closed at both ends. A
 // body, a sleeve, a shoe and a ponytail are all that.
 
+/** How finely they are cut, as a share of what each asks for both ways. */
+let fine = 1;
+let whole = false;
+
+/** From here on everybody is made this finely. Cut half as fine they are a
+ *  quarter of the triangles, of which somebody has more than a street does. */
+export function peopleAt(share: number): void {
+  fine = share;
+}
+
+export const cutDown = (): boolean => fine < 1;
+
+/** Whatever is made until this is taken back is as fine as it can be. */
+export function finest(on: boolean): void {
+  whole = on;
+}
+
+const cut = (most: number, least: number): number =>
+  whole ? most : Math.min(most, Math.max(least, Math.round(most * fine)));
+
 /** A ring of a tube: where its middle is, and half its width and depth. */
 export interface Ring {
   x?: number;
@@ -35,7 +55,11 @@ export function tube(
   colour: Colour,
   around = 16,
   between = 5,
+  /** Never fewer round than this, for what is striped all the way round. */
+  least = 6,
 ): THREE.BufferGeometry {
+  around = cut(around, least);
+  between = cut(between, 2);
   const at: Array<number> = [];
   const col: Array<number> = [];
   const index: Array<number> = [];
@@ -126,9 +150,10 @@ export function ball(
   z: number,
   r: readonly [number, number, number],
   colour: THREE.Color,
-  fine = 12,
+  around = 12,
 ): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(1, fine, Math.ceil(fine * 0.7));
+  const sides = cut(around, 5);
+  const g = new THREE.SphereGeometry(1, sides, Math.ceil(sides * 0.7));
   g.scale(...r).translate(x, y, z);
   g.deleteAttribute("uv");
   const n = g.attributes.position.count;
@@ -145,9 +170,15 @@ export function ball(
 export function shell(
   out: (round: number, up: number, way: THREE.Vector3) => number,
   colour: THREE.Color,
-  around = 72,
-  down = 48,
+  around: number,
+  down: number,
+  /** Or just so, whatever anybody has asked for. */
+  exactly = false,
 ): THREE.BufferGeometry {
+  if (!exactly) {
+    around = cut(around, 24);
+    down = cut(down, 16);
+  }
   const at: Array<number> = [];
   const col: Array<number> = [];
   const index: Array<number> = [];
@@ -184,6 +215,8 @@ export function sheet(
   around: number,
   along: number,
 ): THREE.BufferGeometry {
+  around = cut(around, 24);
+  along = cut(along, 4);
   const at: Array<number> = [];
   const col: Array<number> = [];
   const index: Array<number> = [];
