@@ -169,6 +169,9 @@ export interface TileOptions {
   roofs?: boolean;
   /** Whether it may have low walls in it, for world/lowWalls.ts. */
   low?: boolean;
+  /** Whether all of it is drawn from however far off. For a long face made of
+   *  small parts, which are holes in it if they are left out: see `thinOut`. */
+  whole?: boolean;
 }
 
 /** The corners and triangles of one square of ground. */
@@ -362,8 +365,9 @@ function bigFirst(
   return upTo;
 }
 
-/** Every square there is of something that throws a shadow. What does not is
- *  the streets, whose small parts are holes if they are left out. */
+/** Every square there is but those that are to be drawn whole: the streets and
+ *  the rocks along the shore, whose small parts are holes if they are left
+ *  out. */
 const tiled: Array<THREE.Mesh> = [];
 
 /** Leaves the small parts off whatever is far enough away: `metres` for each
@@ -418,6 +422,7 @@ export class MeshBuilder {
   private readonly receiveShadow: boolean;
   private readonly roofs: boolean;
   private readonly low: boolean;
+  private readonly whole: boolean;
 
   /** A `cell` of Infinity is for something small that is to be one shape. */
   constructor(options: TileOptions = {}) {
@@ -427,6 +432,7 @@ export class MeshBuilder {
     this.receiveShadow = receiveShadow;
     this.roofs = options.roofs ?? (castShadow && cell < Infinity);
     this.low = options.low ?? (castShadow && cell < Infinity);
+    this.whole = options.whole ?? !castShadow;
   }
 
   private foot = -1e6;
@@ -494,7 +500,7 @@ export class MeshBuilder {
       }
       // Not before: what is solid is the same on every device. And not what
       // throws no shadow, which is the streets, or there would be holes.
-      if (speck > 0 && this.castShadow) {
+      if (speck > 0 && !this.whole) {
         sift(square);
         if (square.index.used === 0) {
           continue;
@@ -857,7 +863,7 @@ export class MeshBuilder {
       mesh.receiveShadow = this.receiveShadow;
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
-      if (this.castShadow) {
+      if (!this.whole) {
         tiled.push(mesh);
       }
     }

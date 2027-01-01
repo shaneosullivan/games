@@ -181,6 +181,11 @@ roads that are walled whatever the elevation data says, `SHORE.natural` the few
 with only a bank below them, and `SHORE.banks` the steep wooded slopes with a
 path along the foot, from Scilly round to Summercove.
 
+From far off, whatever is made of small parts is left out (`thinOut` in
+`render/builder.ts`). The face of the shore is all small parts, and without it
+there is surf to be seen under the fields: so it is built `whole`, as anything
+else should be that there is nothing behind.
+
 ## Where the ground was measured
 
 `measured` in `tools/build-map.mjs` puts the LiDAR into the ground, which is a
