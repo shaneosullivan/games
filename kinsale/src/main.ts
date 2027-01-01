@@ -41,11 +41,13 @@ import {
   RALLY,
   SAILING,
   REFLECTED,
+  SPECK,
   STABLES,
   TOGETHER,
   TOURS,
   TRIM,
   UNREFLECTED,
+  WATER,
   SALON,
   SAMS,
   UNSEEN,
@@ -781,6 +783,7 @@ async function build(
     thing.updateMatrixWorld();
     thing.updateMatrixWorld = () => {};
   }
+  const moorings = new THREE.Box3().setFromObject(harbour.group);
   const unseen = new Unseen(blindsOf(map.ground));
   const parts = new Set<THREE.Mesh>();
   for (const thing of [
@@ -1713,6 +1716,9 @@ async function build(
     .catch(() => {
       // Then there is no kart, and everything else is as it was.
     });
+  // Made of paint and not fetched, but they hang a long way off, and would be
+  // got ready in the middle of a drive when they come over the hill.
+  warmUp(balloons.group);
   void previews.groom();
   // And as quietly for each of the others.
   garage.all.slice(1).forEach(one => {
@@ -2472,6 +2478,7 @@ async function build(
       [buildings.edges, TRIM.edgesFrom],
       [kerbs, TRIM.kerbsFrom],
       [duggan.fine, TRIM.seenFrom],
+      [greenery.hedged, SPECK.hedge * quality.crumbs * detail],
     ] as const) {
       for (const tile of group.children) {
         const {boundingSphere} = (tile as THREE.Mesh).geometry;
@@ -2480,7 +2487,10 @@ async function build(
           boundingSphere.distanceToPoint(camera.position) < reach;
       }
     }
-    greenery.update(camera.position);
+    greenery.update(camera);
+    const afloat =
+      moorings.distanceToPoint(camera.position) <
+      SPECK.boat * quality.crumbs * detail;
     grass.update(camera.position, above);
     gauge.lap("plants");
     renderer.info.reset();
@@ -2498,21 +2508,26 @@ async function build(
       thinOut(camera.position, quality.crumbs * detail * share);
       terrain.update(camera.position, detail * share);
       // At anchor, and a dot or two long.
-      harbour.group.visible = which < 2;
+      harbour.group.visible = afloat && which < 2;
     });
-    harbour.group.visible = true;
+    harbour.group.visible = afloat;
     gauge.lap("shadows");
-    terrain.update(camera.position, detail * REFLECTED);
-    // The ripples hide what is missing from it.
-    thinOut(camera.position, quality.crumbs * detail * REFLECTED);
-    if (water.reflect(renderer, scene, camera)) {
-      gauge.mirror();
-    }
-    terrain.update(camera.position, detail);
-    gauge.lap("reflection");
-    thinOut(camera.position, quality.crumbs * detail);
+    // Before the reflection as well: that is what would be seen from down at
+    // the water, and whatever is behind something from up here is behind it
+    // from there too.
     unseen.hide(camera, above, [solidParts, greenery.planted.children]);
     gauge.lap("hiding");
+    water.reflect(renderer, scene, camera, unseen.sea, () => {
+      // The ripples hide what is missing from it.
+      const share =
+        unseen.sea > WATER.distant.from ? WATER.distant.share : REFLECTED;
+      terrain.update(camera.position, detail * share);
+      thinOut(camera.position, quality.crumbs * detail * share);
+      gauge.mirror();
+    });
+    terrain.update(camera.position, detail);
+    thinOut(camera.position, quality.crumbs * detail);
+    gauge.lap("reflection");
     const hole = flyer.driven
       ? PEEPHOLE.kart
       : flyer.riding

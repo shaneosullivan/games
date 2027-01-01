@@ -685,6 +685,11 @@ export const WATER = {
    *  A game that puts moving boats in will want the second lower. */
   reflectEvery: 2,
   reflectStillEvery: 10,
+  /** When all that can be seen of it is further off than this, metres, as from
+   *  a hill inland, this many times less often, and with small parts left out
+   *  this much sooner. It is smeared over more of the picture the further off
+   *  it is, and from here on is down to some fifty dots across. */
+  distant: {from: 600, times: 4, share: 0.12},
   /** Drawn this much wider than the view, so that there is some to spare at
    *  the edges when the camera turns between one and the next. */
   reflectWider: 1.08,
@@ -713,6 +718,10 @@ export const WATER = {
 export const UNREFLECTED = 1;
 /** And of what is in it, small parts are left out this much sooner. */
 export const REFLECTED = 0.4;
+/** Hedges and moored boats are not drawn at all from further off than small
+ *  parts of this size would be, metres: see `crumbs`. By then a hedge is half
+ *  a dot tall, and a boat two or three long. */
+export const SPECK = {hedge: 5, boat: 5};
 
 /** Not going through buildings: world/solids.ts. */
 export const BUMP = {
@@ -12496,6 +12505,11 @@ export const GREEN = {
   /** Room to leave above the ground for any tree, metres. */
   tallest: 14,
   nearStep: 6,
+  /** Those near are sorted out again after the camera has gone that far,
+   *  metres, or turned this far, radians; and how far out from its trunk any
+   *  crown of size 1 comes. */
+  nearTurn: 0.1,
+  crown: 5.5,
   nearMost: 4000,
   /** Blades of grass reach this far from the camera, metres. */
   grassReach: 34,

@@ -39,7 +39,7 @@ export interface Plant {
 export interface Trees {
   group: THREE.Group;
   /** Sorts out which trees are near. Cheap unless the camera has moved. */
-  update(eye: THREE.Vector3): void;
+  update(camera: THREE.PerspectiveCamera): void;
 }
 
 /** Rounded lumps a crown is made of: x, y, z, radius, squash. */
@@ -792,13 +792,24 @@ export async function buildTrees(
   }
 
   const last = new THREE.Vector3(1e9, 0, 0);
-  const update = (eye: THREE.Vector3): void => {
+  const ahead = new THREE.Vector3();
+  const lastAhead = new THREE.Vector3();
+  const update = (camera: THREE.PerspectiveCamera): void => {
+    const eye = camera.position;
     pictures.eye.copy(eye);
     from.value.copy(eye);
-    if (eye.distanceTo(last) < GREEN.nearStep) {
-      return;
+    camera.getWorldDirection(ahead);
+    const moved = eye.distanceTo(last) >= GREEN.nearStep;
+    if (moved) {
+      last.copy(eye);
+      sortSquares(eye);
     }
-    last.copy(eye);
+    if (moved || ahead.angleTo(lastAhead) > GREEN.nearTurn) {
+      lastAhead.copy(ahead);
+      fillNear(camera);
+    }
+  };
+  const sortSquares = (eye: THREE.Vector3): void => {
     // What is sorted out here has to do until the camera has moved this far.
     const spare = GREEN.nearStep;
     const begins = 1 - GREEN.melt;
@@ -839,6 +850,24 @@ export async function buildTrees(
         all.getAttribute("tree").count * (far ? quality.woods : 1),
       );
     }
+  };
+  /** The real ones are all in one list, which the card draws the whole of. So
+   *  only those in front of the camera go in it, or in a lane with trees along
+   *  both sides half of the work is for what is behind you. */
+  const fillNear = (camera: THREE.PerspectiveCamera): void => {
+    const eye = camera.position;
+    const spare = GREEN.nearStep;
+    const level = Math.hypot(ahead.x, ahead.z);
+    const e = camera.projectionMatrix.elements;
+    // Corner to corner, and what it may turn before this is done again.
+    const half =
+      Math.atan(Math.hypot(1 / e[0], 1 / e[5])) + GREEN.nearTurn * 1.5;
+    // Looking well up or down, all the way round comes into it; and where the
+    // real ones throw the shadows, one behind you may throw one in front.
+    const all =
+      level < 0.8 || half > 1.5 || close.some(mesh => mesh.castShadow);
+    const [fx, fz] = [ahead.x / level, ahead.z / level];
+    const [sin, cos] = [Math.sin(half), Math.cos(half)];
     const counts = close.map(() => 0);
     const reach = Math.ceil((near + spare) / CELL);
     const ci = Math.floor(eye.x / CELL);
@@ -849,6 +878,14 @@ export async function buildTrees(
           const p = plants[k];
           const off = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
           if (off >= near + spare) {
+            continue;
+          }
+          const dx = p.x - eye.x;
+          const dz = p.z - eye.z;
+          // How far out past the side of the picture.
+          const out =
+            Math.abs(dx * fz - dz * fx) * cos - (dx * fx + dz * fz) * sin;
+          if (!all && out > spare + GREEN.crown * p.size) {
             continue;
           }
           const mesh = close[p.shape];

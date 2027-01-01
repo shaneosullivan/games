@@ -1204,13 +1204,21 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
 - The water's reflection is drawn every second frame, every tenth while the
   camera is still, and not at all where no sea can be seen (`WATER.reflectEvery`,
   `reflectStillEvery`). **A game with moving boats will want the second lower.**
+  When all that can be seen of the sea is far off, as from the hills that the
+  rally goes over, it is drawn a quarter as often and from much less
+  (`WATER.distant`). How far off it is comes from `Unseen.sea`.
 - What a tablet is slow at is triangles, not dots: a sixteenth of the dots took
   it as long. So each `QUALITY` says how far off things are drawn from fewer of
   them: trees, the ground (`detail`), small parts of buildings (`crumbs`, by
   `thinOut()` in `render/builder.ts`), and what is in the water's reflection.
 - Down among the houses, whatever is wholly behind a roof or a hill is not drawn
   (`render/unseen.ts`). It is given everything on the frames that a shadow is
-  drawn afresh, as what cannot be seen may still throw one.
+  drawn afresh, as what cannot be seen may still throw one. The reflection goes
+  without it too: that is the view from down at the water, where whatever is
+  behind something from up here is behind it as well.
+- Hedges and moored boats stop altogether once they are specks (`SPECK`), and of
+  the real trees only those in front of the camera are drawn (`fillNear()` in
+  `world/trees.ts`). A rally is all lanes with trees down both sides.
 - Trees are only made when somebody comes near them, and thrown away after.
 - How sharp it is goes by how many dots there are in all (`dots`), and not only by
   how many to a point: at 1.25 to each, a phone had a third of an iPad's picture,
