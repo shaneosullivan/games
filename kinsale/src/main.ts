@@ -70,6 +70,7 @@ import {Gauge} from "./core/gauge";
 import {Hung} from "./render/hung";
 import {buildDebug} from "./ui/debug";
 import {boxReport, happened, keepBox, openBox} from "./core/blackBox";
+import {paintPage} from "./render/page";
 import {buildEdges} from "./ui/edges";
 import {ScreenLog} from "./core/screenLog";
 import {FlyCamera} from "./core/flyCamera";
@@ -1149,6 +1150,7 @@ async function build(
       elevation: from.elevation + (to.elevation - from.elevation) * k,
     };
     sun.shineFrom(daylight(shown));
+    paintPage();
     if (sweep.t >= 1) {
       sweep = null;
       relight();
@@ -1880,6 +1882,7 @@ async function build(
         sweep = null;
         shown = sunAt(when);
         sun.shineFrom(daylight(shown));
+        paintPage();
         // What takes longest is only done once the finger has stopped.
         clearTimeout(settling);
         settling = setTimeout(relight, 90);
@@ -2657,7 +2660,13 @@ async function build(
   };
   requestAnimationFrame(frame);
   void peephole.prepare(() => picture.prepare(scene, camera));
-  requestAnimationFrame(() => requestAnimationFrame(() => arrival.leave()));
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      // Not before: on the way in from space the sky is black.
+      paintPage();
+      arrival.leave();
+    }),
+  );
   setTimeout(
     landed,
     sentTo || arrival.still ? 0 : ARRIVAL.swoop.seconds * 1000,

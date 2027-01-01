@@ -22,13 +22,13 @@ const ICON = `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"
 
 const CSS = `
 .k-hud .k-map-button { position: absolute; display: grid; place-items: center;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   left: calc(max(12px, env(safe-area-inset-left)) + var(--home) + 62px);
   width: 52px; height: 52px; padding: 0; }
 .k-hud .k-map-button[aria-pressed="true"] { background: #fff; color: #1f5c86; }
 .k-map { position: absolute; pointer-events: auto; touch-action: none;
   overflow: hidden;
-  top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
   left: max(12px, env(safe-area-inset-left)); box-sizing: content-box;
   height: min(${MINI_MAP.tall}px, ${MINI_MAP.share * 100}vh);
   border: 3px solid rgba(255,255,255,0.9); border-radius: 16px;
@@ -42,7 +42,7 @@ const CSS = `
     opacity 160ms ease-in, visibility 0s 200ms; }
 /* A phone on its side: below the buttons it would be on the stick. */
 @media (max-height: 480px) {
-  .k-map { top: max(12px, env(safe-area-inset-top));
+  .k-map { top: calc(env(safe-area-inset-top) + 12px);
     left: calc(max(12px, env(safe-area-inset-left)) + var(--home) + 126px);
     transform-origin: -26px 26px; }
   .k-places { padding-left: calc(max(12px, env(safe-area-inset-left)) + 124px +

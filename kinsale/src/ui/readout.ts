@@ -51,7 +51,7 @@ function facing(yaw: number): string {
 // there, or a switch would seem to have done nothing.
 const CSS = `
 .k-readout { position: absolute; pointer-events: none; visibility: visible;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   left: calc(max(12px, env(safe-area-inset-left)) + var(--home) + 126px);
   padding: 6px 10px; border-radius: 12px; background: rgba(10,25,40,0.66);
   color: #fff; font: 600 14px/1.35 ui-monospace, Menlo, monospace;
@@ -59,12 +59,12 @@ const CSS = `
 .k-readout[hidden] { display: none; }
 /* Nor is there room along the top of one held upright. */
 @media (max-width: 480px) {
-  .k-readout { top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  .k-readout { top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
     left: max(12px, env(safe-area-inset-left)); }
 }
 /* A phone on its side has the little map there. */
 @media (max-height: 480px) {
-  .k-readout { top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  .k-readout { top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
     left: max(12px, env(safe-area-inset-left)); }
 }
 `;

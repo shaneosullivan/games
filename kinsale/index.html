@@ -39,27 +39,14 @@
       }
       /* Under the clock, an iPhone can say that the page is shorter than the
          screen by as much as the clock takes, which would be a strip along the
-         bottom. 100lvh is all of the screen, so that it is never more than that.
+         bottom. It has to be the page that is made taller: with
+         only the game in it, iOS cut that off all the same. 100lvh is all of the
+         screen, so that it is never more than that.
          Only Apple's know of touch-callout. */
       @supports (-webkit-touch-callout: none) {
         @media (display-mode: standalone), (display-mode: fullscreen) {
-          #app {
+          html {
             height: min(100lvh, calc(100% + env(safe-area-inset-top)));
-          }
-          /* iOS blurs the top of whatever scrolls under the clock, and the
-             first of the buttons with it, unless what is fixed there is all of
-             one colour. This is, as far as iOS looks: the mask has none of it
-             drawn. ui/noBlur.ts has others to try, from the debug card. */
-          #no-blur {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: env(safe-area-inset-top);
-            background-color: #000;
-            -webkit-mask-image: linear-gradient(transparent, transparent);
-            mask-image: linear-gradient(transparent, transparent);
-            z-index: 100;
           }
         }
       }
@@ -67,12 +54,7 @@
          off to one side when they are shut, and a tablet zooms the whole page
          out to fit them in, with black round it. */
       #app {
-        /* To the glass, as in Bee Quest, and the page no taller than it is: one
-           that is taller is scrolled, and iOS blurs what scrolls. */
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
+        position: relative;
       }
       /* Every touch belongs to the game. Without this a thumb sliding on the
          stick looks like somebody scrolling, and Chrome on a tablet takes
@@ -93,7 +75,6 @@
   </head>
   <body>
     <div id="app"></div>
-    <div id="no-blur"></div>
     <script type="module" src="/src/main.ts"></script>
     <script
       defer

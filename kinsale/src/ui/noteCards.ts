@@ -7,7 +7,7 @@ import type {Corner} from "../racing/paceNotes";
 
 const CSS = `
 .k-notes { position: absolute; left: 0; right: 0; margin: auto;
-  top: calc(max(12px, env(safe-area-inset-top)) + 70px); width: fit-content;
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 70px); width: fit-content;
   display: flex; align-items: center; gap: 8px; pointer-events: none;
   color: #fff; font: 900 34px/1 system-ui, -apple-system, sans-serif; }
 .k-notes[hidden], .k-notes [hidden] { display: none; }
@@ -21,7 +21,7 @@ const CSS = `
 .k-notes small { font-size: 15px; font-weight: 800; line-height: 1.15;
   white-space: pre; }
 @media (max-height: 480px) {
-  .k-notes { top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+  .k-notes { top: calc(calc(env(safe-area-inset-top) + 12px) + 56px);
     font-size: 26px; }
   .k-notes > div { height: 50px; }
   .k-notes svg { width: 36px; height: 36px; }

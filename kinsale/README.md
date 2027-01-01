@@ -160,11 +160,15 @@ On an iPhone the game goes under the clock (`black-translucent` in `index.html`)
 Put below it, as the gallery's games are, it stayed 62 points down when the phone
 was turned on its side: a black strip along the top, and the sticks off the
 bottom. The page is told nothing of that, so it cannot be put right from inside.
-Under the clock, iOS can say that the page is shorter than the screen, so `#app` is
-made taller by as much; and not the page, which would then be one that scrolls.
-iOS 26 blurs what scrolls under the clock. So `#app` is fixed to the glass, as in
-Bee Quest, and `#no-blur` is a strip over it that iOS can find and nobody can see
-(`ui/noBlur.ts` has others to try, from "Debug info"). An iPad is left below its clock. iOS only looks at this
+Under the clock, iOS can say that the page is shorter than the screen, so `html`
+is made taller by as much. It has to be that and not `#app`, or the bottom of the
+game is cut off.
+
+iOS 26 also blurs what is under the clock, and a little below it. Nothing fixed
+there puts a stop to that: a strip was tried faint, black, hidden and masked. So
+whatever is along the top stands 12px below the clock, out of the way of it, and the
+page is kept the colour of the sky (`render/page.ts`), which iOS tints it with.
+An iPad is left below its clock. iOS only looks at this
 when the game is added, so **a copy from before has to be removed and added
 again**.
 
@@ -272,6 +276,7 @@ src/
   ui/debug.ts        a card of how well it is running, to copy and send
   ui/edges.ts        lines round the page and the game, to take a picture of
   core/blackBox.ts   how the last visit went, for when it stopped
+  render/page.ts     the page behind the game, the same colour as the sky
   render/hung.ts     notices that the graphics card has stopped
   core/screenLog.ts  how big the page has said it is, each time that changed
   ui/readout.ts      frames a second, where you are, which way you face and where

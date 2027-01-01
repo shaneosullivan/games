@@ -11,7 +11,7 @@ const CSS = `
   top: var(--from, 0px); height: var(--shown, 100%); box-sizing: border-box;
   display: grid;
   place-items: center; grid-template-rows: minmax(0, 1fr); overflow: hidden;
-  padding: max(12px, env(safe-area-inset-top)) 12px
+  padding: calc(env(safe-area-inset-top) + 12px) 12px
     max(12px, env(safe-area-inset-bottom));
   font: 600 17px/1.1 system-ui, -apple-system, sans-serif; color: #1d2b3a;
   background: rgba(8,28,50,0.45); touch-action: none;

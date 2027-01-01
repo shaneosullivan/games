@@ -40,7 +40,7 @@ const CSS = `
 .k-dress button { font: inherit; color: inherit; pointer-events: auto;
   -webkit-tap-highlight-color: transparent; }
 .k-cog { position: absolute; display: grid; place-items: center; padding: 0;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   right: max(12px, env(safe-area-inset-right)); width: 52px; height: 52px;
   border: 2px solid rgba(255,255,255,0.55); border-radius: 50%;
   background: rgba(20,40,60,0.42); touch-action: none; }
@@ -48,7 +48,7 @@ const CSS = `
 .k-panel { position: absolute; display: flex; flex-direction: column;
   box-sizing: border-box; pointer-events: auto; color: #1d2b3a;
   background: rgba(247,250,253,0.96); box-shadow: 0 8px 40px rgba(0,20,40,0.35);
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   width: min(400px, 48vw); border-radius: 26px; overflow: hidden;

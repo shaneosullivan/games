@@ -12,7 +12,7 @@ import type {Asked, Plays} from "../together/plays";
 
 const CSS = `
 .k-asking { position: absolute; left: 0; right: 0; margin: auto; z-index: 2;
-  top: calc(max(12px, env(safe-area-inset-top)) + 66px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 66px);
   width: fit-content; max-width: min(460px, calc(100% - 24px));
   box-sizing: border-box; padding: 14px 18px 16px; border-radius: 26px;
   color: #1d2b3a; background: #f7fafd; text-align: center;
@@ -36,11 +36,11 @@ const CSS = `
 .k-asking button.no:active { background: #c9d6e3; }
 .k-asking ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid;
   gap: 4px; font-size: 18px; font-weight: 600; }
-.k-in-pub .k-asking { top: max(12px, env(safe-area-inset-top)); }
+.k-in-pub .k-asking { top: calc(env(safe-area-inset-top) + 12px); }
 /* There is little height on a phone held sideways, so it is all on one line, and
    still under the buttons along the top. */
 @media (max-height: 480px) {
-  .k-asking { top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+  .k-asking { top: calc(calc(env(safe-area-inset-top) + 12px) + 58px);
     max-width: min(560px, calc(100% - 24px)); padding: 8px 14px 10px;
     font-size: 17px; }
   .k-asking p { margin-bottom: 6px; }

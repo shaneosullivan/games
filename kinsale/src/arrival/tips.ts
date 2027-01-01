@@ -46,7 +46,7 @@ const {each, swap, after, apart} = ARRIVAL.tips;
 const CSS = `
 .k-tips { position: absolute; left: 12px; right: 12px; display: flex;
   flex-direction: column; align-items: center; gap: 10px;
-  top: max(14px, env(safe-area-inset-top)); }
+  top: calc(env(safe-area-inset-top) + 14px); }
 /* On a phone held sideways, one under the other would be half of the screen. */
 @media (max-height: 480px) and (min-width: 700px) {
   .k-tips { flex-direction: row; justify-content: center; }

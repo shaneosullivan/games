@@ -31,17 +31,17 @@ const CSS = `
 .k-pub button { font: inherit; color: #fff; border: 0; touch-action: none;
   pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .k-pub-ask { position: absolute; left: 0; right: 0; margin: auto;
-  width: fit-content; top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  width: fit-content; top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
   min-height: 60px; padding: 0 30px; border-radius: 999px; font-size: 22px;
   background: #e2552f; box-shadow: 0 6px 24px rgba(0,20,40,0.35);
   animation: k-pub-in 260ms cubic-bezier(0.34,1.7,0.5,1); }
 .k-pub .k-pub-ask:active { background: #c2431f; }
 .k-pub-out { position: absolute; left: max(12px, env(safe-area-inset-left));
-  top: max(12px, env(safe-area-inset-top)); min-height: 48px; padding: 0 20px;
+  top: calc(env(safe-area-inset-top) + 12px); min-height: 48px; padding: 0 20px;
   border-radius: 999px; background: rgba(20,12,8,0.62); }
 .k-pub-brands { position: absolute; left: 0; right: 0; margin: auto;
   width: fit-content; display: flex; gap: 6px; padding: 5px;
-  top: calc(max(12px, env(safe-area-inset-top)) + 122px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 122px);
   border-radius: 20px; background: rgba(20,12,8,0.78);
   box-shadow: 0 0 0 2px rgba(255,255,255,0.6); }
 .k-pub .k-pub-brands button { min-height: 50px; padding: 0 20px;
@@ -51,7 +51,7 @@ const CSS = `
 .k-pub-hint { position: absolute; left: 0; right: 0; margin: auto;
   width: fit-content; max-width: min(430px, calc(100% - 40px));
   box-sizing: border-box; text-align: center; padding: 11px 22px;
-  top: calc(max(12px, env(safe-area-inset-top)) + 58px); text-wrap: balance;
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 58px); text-wrap: balance;
   border-radius: 22px; background: rgba(20,12,8,0.72); font-size: 19px; }
 .k-pub-hint.bad { background: #c42a20; }
 .k-pub-hint i { display: block; height: 6px; margin-top: 8px;
@@ -85,7 +85,7 @@ const CSS = `
   55%, 100% { transform: none; } }
 .k-pub-card { position: absolute; inset: 0; display: grid;
   place-items: center; pointer-events: auto; background: rgba(12,6,3,0.42);
-  padding: max(12px, env(safe-area-inset-top)) 12px
+  padding: calc(env(safe-area-inset-top) + 12px) 12px
     max(12px, env(safe-area-inset-bottom)); }
 .k-pub-card > div { box-sizing: border-box; width: min(430px, 100%);
   max-height: 100%; overflow-y: auto; padding: 22px; border-radius: 28px;
@@ -169,12 +169,12 @@ const CSS = `
 .k-pub-curtain p:empty { display: none; }
 @keyframes k-pub-wait { from { opacity: 0; } 40%, to { opacity: 1; } }
 @media (min-width: 720px) {
-  .k-pub-hint { top: max(12px, env(safe-area-inset-top)); }
+  .k-pub-hint { top: calc(env(safe-area-inset-top) + 12px); }
   .k-pub-brands { top: auto; bottom: max(24px, env(safe-area-inset-bottom)); }
 }
 @media (max-height: 520px) {
   .k-pub-brands { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); }
-  .k-pub-hint { top: max(8px, env(safe-area-inset-top));
+  .k-pub-hint { top: calc(env(safe-area-inset-top) + 8px);
     max-width: calc(100% - 300px); font-size: 16px; padding: 7px 18px; }
   .k-slide { height: 56%; }
   .k-pub-card > div { padding: 14px 20px; width: min(620px, 100%); }

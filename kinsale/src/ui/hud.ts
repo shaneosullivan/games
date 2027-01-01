@@ -48,7 +48,7 @@ const CSS = `
    of the things to do can have of it, with every one of them on it at once: what
    is left under the heading, less the gaps between them and the edges. */
 .k-hud { --home: 0px; --tall: 100vh; --gap: 12px;
-  --over: calc(max(12px, env(safe-area-inset-top)) + 91px);
+  --over: calc(calc(env(safe-area-inset-top) + 12px) + 91px);
   --each: calc((var(--tall) - var(--over) -
     max(12px, env(safe-area-inset-bottom)) -
     ${EXPERIENCES.length - 1} * var(--gap)) / ${EXPERIENCES.length});
@@ -61,7 +61,7 @@ const CSS = `
 @supports (height: 100dvh) { .k-hud { --tall: 100dvh; } }
 .k-hud.k-among { --home: 62px; }
 .k-home { position: absolute; display: grid; place-items: center;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   left: max(12px, env(safe-area-inset-left));
   width: 52px; height: 52px; pointer-events: auto;
   -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
@@ -69,7 +69,7 @@ const CSS = `
   box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
 .k-home:active { transform: scale(0.94); }
 .k-hud .k-toggle { display: grid; place-items: center; position: absolute;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   left: calc(max(12px, env(safe-area-inset-left)) + var(--home));
   width: 52px; height: 52px; padding: 0; }
 .k-toggle svg { transition: transform 380ms cubic-bezier(0.34,1.7,0.5,1); }
@@ -77,7 +77,7 @@ const CSS = `
 /* What there is to do on the left, and where there is to go on the right. */
 .k-places { position: absolute; left: 0; right: 0; display: flex;
   gap: 22px; align-items: flex-start; box-sizing: border-box;
-  top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
   padding: 0 max(12px, env(safe-area-inset-right)) 0
     max(12px, env(safe-area-inset-left)); }
 .k-places h2 { margin: 0 0 10px; font: inherit; font-size: 15px;
@@ -161,8 +161,8 @@ const CSS = `
     opacity 140ms ease-out var(--wait, 0ms), visibility 0s; }
 /* Sideways there is no height to spare, but there is room beside the pin. */
 @media (max-height: 480px) {
-  .k-hud { --gap: 8px; --over: calc(max(12px, env(safe-area-inset-top)) + 29px); }
-  .k-places { top: max(12px, env(safe-area-inset-top));
+  .k-hud { --gap: 8px; --over: calc(calc(env(safe-area-inset-top) + 12px) + 29px); }
+  .k-places { top: calc(env(safe-area-inset-top) + 12px);
     padding-left: calc(max(12px, env(safe-area-inset-left)) + 62px +
       var(--home));
     /* And the thanks, the sound and the settings are at the other end. */
@@ -190,7 +190,7 @@ const CSS = `
 }
 /* The switch all the games have, beside the settings. */
 .k-sound { position: absolute; width: 52px; height: 52px;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   right: calc(max(12px, env(safe-area-inset-right)) + 64px);
   -webkit-tap-highlight-color: transparent; }
 /* A phone held upright has no room for it, and it is in the settings there. But
