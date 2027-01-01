@@ -11,7 +11,7 @@ import {PLACES, spread} from "./karting";
 
 const CSS = `
 .k-karting .k-rides {
-  top: calc(max(12px, env(safe-area-inset-top)) + 214px); }
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 214px); }
 .k-karting .k-rides button { width: 112px; height: 106px; font-size: 15px; }
 .k-karting .k-rides svg { width: 58px; height: 58px; top: 10px; }
 .k-karting .k-rides span { bottom: 9px; }
@@ -23,7 +23,7 @@ const CSS = `
   text-shadow: 0 2px 8px rgba(0,20,40,0.8); }
 @media (max-width: 560px) {
   .k-karting .k-rides { gap: 10px;
-    top: calc(max(12px, env(safe-area-inset-top)) + 276px); }
+    top: calc(calc(env(safe-area-inset-top) + 12px) + 276px); }
   .k-meeting .k-count { font-size: 26px; }
   .k-meeting .k-jump { bottom: 25%; }
 }
@@ -31,7 +31,7 @@ const CSS = `
 @media (max-height: 480px) {
   .k-riding .k-outfits { right: calc(50% + 8px); justify-content: flex-end; }
   .k-karting .k-rides { left: calc(50% + 8px); justify-content: flex-start;
-    top: calc(max(12px, env(safe-area-inset-top)) + 62px); }
+    top: calc(calc(env(safe-area-inset-top) + 12px) + 62px); }
   .k-karting .k-rides button { width: 98px; height: 116px; font-size: 13px; }
 }
 `;

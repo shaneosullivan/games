@@ -52,7 +52,7 @@ const SURVEYS = [
 
 const CSS = `
 .k-hud .k-thanks { position: absolute; display: grid; place-items: center;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   right: calc(max(12px, env(safe-area-inset-right)) + 128px);
   width: 52px; height: 52px; padding: 0; }
 .k-thanks img { display: block; width: 36px; height: 36px;

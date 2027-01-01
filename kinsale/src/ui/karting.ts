@@ -30,7 +30,7 @@ const CSS = `
 .k-racing .k-thanks, .k-racing .k-map, .k-racing .k-speed, .k-racing .k-ride,
 .k-racing .k-race { display: none !important; }
 .k-cockpit { position: absolute; left: 0; right: 0; margin: auto;
-  top: calc(max(12px, env(safe-area-inset-top)) + 288px); width: fit-content;
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 288px); width: fit-content;
   min-height: 56px; padding: 0 28px; border-radius: 999px; font-size: 20px;
   background: rgba(16,38,60,0.82);
   box-shadow: 0 0 0 2px rgba(255,255,255,0.7), 0 6px 20px rgba(0,20,40,0.35);
@@ -38,21 +38,21 @@ const CSS = `
 /* Nothing else is asked of them up there, so it goes under the one to get out:
    on a narrow phone that is a row lower already. */
 .k-karting .k-cockpit.k-aloft { min-height: 48px; padding: 0 22px;
-  top: calc(max(12px, env(safe-area-inset-top)) + 60px); font-size: 18px; }
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 60px); font-size: 18px; }
 @media (max-width: 560px) {
   .k-karting .k-cockpit.k-aloft { margin: 0; left: auto;
     right: max(12px, env(safe-area-inset-right));
-    top: calc(max(12px, env(safe-area-inset-top)) + 122px); }
+    top: calc(calc(env(safe-area-inset-top) + 12px) + 122px); }
 }
 /* Under the button to stop: the clock and the count are in the middle. */
 .k-racing .k-karting .k-cockpit.k-aloft { margin: 0; left: auto;
   right: max(12px, env(safe-area-inset-right));
-  top: calc(max(12px, env(safe-area-inset-top)) + 64px); }
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 64px); }
 .k-karting .k-cockpit:active { background: #0b1c2e; }
 .k-choosing ~ .k-karting .k-cockpit { visibility: hidden; }
 
 .k-contests { position: absolute; left: 0; right: 0; display: flex;
-  top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
   justify-content: center; gap: 12px; }
 .k-contests button { position: relative; width: 132px; height: 132px;
   padding: 0; border-radius: 22px; overflow: hidden; font-size: 18px;
@@ -68,7 +68,7 @@ const CSS = `
 .k-choosing ~ .k-karting .k-courses { visibility: hidden; }
 
 .k-courses { position: absolute; left: 0; right: 0; margin: auto;
-  top: calc(max(12px, env(safe-area-inset-top)) + 208px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 208px);
   width: fit-content; display: flex; gap: 6px; padding: 5px;
   border-radius: 20px; background: rgba(16,38,60,0.82);
   box-shadow: 0 0 0 2px rgba(255,255,255,0.7), 0 6px 20px rgba(0,20,40,0.35);
@@ -83,7 +83,7 @@ const CSS = `
 
 .k-top { position: absolute; left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
-  top: max(12px, env(safe-area-inset-top)); display: flex; gap: 18px;
+  top: calc(env(safe-area-inset-top) + 12px); display: flex; gap: 18px;
   align-items: center; justify-content: space-between; }
 .k-top .k-exit { min-height: 52px; padding: 0 24px; border-radius: 999px;
   background: #d8231f; box-shadow: 0 4px 16px rgba(0,20,40,0.35); }
@@ -108,7 +108,7 @@ const CSS = `
   text-shadow: 0 2px 8px rgba(0,20,40,0.65); }
 .k-lap small { display: block; margin-top: 5px; font-size: 17px; }
 .k-lost { position: absolute; left: 0; right: 0; margin: auto;
-  top: calc(max(12px, env(safe-area-inset-top)) + 84px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 84px);
   width: fit-content; max-width: calc(100% - 48px); box-sizing: border-box;
   padding: 13px 28px; border-radius: 999px; background: #d8231f;
   border: 3px solid #fff; font-size: 26px; font-weight: 900;
@@ -133,7 +133,7 @@ const CSS = `
 .k-times { position: absolute; inset: 0; display: grid; place-items: center;
   grid-template-rows: minmax(0, 1fr);
   pointer-events: auto; background: rgba(8,28,50,0.45);
-  padding: max(12px, env(safe-area-inset-top)) 12px
+  padding: calc(env(safe-area-inset-top) + 12px) 12px
     max(12px, env(safe-area-inset-bottom)); }
 .k-times > div { box-sizing: border-box; width: min(560px, 100%);
   max-height: 100%; display: flex; flex-direction: column; padding: 22px;
@@ -167,15 +167,15 @@ const CSS = `
 .k-curtain.shut { opacity: 1; }
 @media (max-width: 560px) {
   .k-contests { gap: 9px;
-    top: calc(max(12px, env(safe-area-inset-top)) + 126px); }
+    top: calc(calc(env(safe-area-inset-top) + 12px) + 126px); }
   .k-contests button { width: 106px; height: 112px; font-size: 16px; }
   .k-contests.rally button { width: 146px; }
   .k-contests svg { width: 58px; height: 58px; top: 12px; }
-  .k-courses { top: calc(max(12px, env(safe-area-inset-top)) + 251px); }
+  .k-courses { top: calc(calc(env(safe-area-inset-top) + 12px) + 251px); }
   .k-karting .k-courses button { gap: 6px; padding: 0 12px 0 7px;
     font-size: 16px; }
   .k-courses svg { width: 34px; height: 34px; }
-  .k-cockpit { top: calc(max(12px, env(safe-area-inset-top)) + 329px); }
+  .k-cockpit { top: calc(calc(env(safe-area-inset-top) + 12px) + 329px); }
   .k-top { gap: 14px; }
   .k-top .k-exit { padding: 0 17px; }
   .k-place { min-width: 54px; font-size: 30px; }
@@ -185,10 +185,10 @@ const CSS = `
 @media (max-height: 480px) {
   .k-contests button { width: 112px; height: 100px; font-size: 16px; }
   .k-contests svg { width: 52px; height: 52px; top: 10px; }
-  .k-courses { top: calc(max(12px, env(safe-area-inset-top)) + 173px); }
+  .k-courses { top: calc(calc(env(safe-area-inset-top) + 12px) + 173px); }
   .k-karting .k-courses button { min-height: 44px; }
   .k-courses svg { width: 32px; height: 32px; }
-  .k-cockpit { top: calc(max(12px, env(safe-area-inset-top)) + 238px);
+  .k-cockpit { top: calc(calc(env(safe-area-inset-top) + 12px) + 238px);
     min-height: 46px; }
   .k-contests span { bottom: 9px; }
   .k-times > div { padding: 12px 18px; }
@@ -292,6 +292,8 @@ export interface KartingUi {
   cockpit(inside: boolean | null, from: Ride | "balloon", high: boolean): void;
   count(n: number): void;
   finish(result: RaceResult): void;
+  /** Goes and does that with the curtain shut. */
+  behind(go: () => void): void;
   /** Whether there is something up that is to be read and not driven past. */
   readonly reading: boolean;
   tick(race: KartRace): void;
@@ -343,8 +345,12 @@ export function buildKarting(
   };
   /** Behind a curtain, as they are about to be somewhere else. */
   let closing = false;
+  /** What is to be done behind it after that: it is not to be lost for having
+   *  come while it was shut for something else. */
+  let next: (() => void) | null = null;
   const behind = (go: () => void): void => {
     if (closing) {
+      // A second tap on the same thing.
       return;
     }
     closing = true;
@@ -354,6 +360,11 @@ export function buildKarting(
       setTimeout(() => {
         closing = false;
         curtain.classList.remove("shut");
+        if (next) {
+          const then = next;
+          next = null;
+          behind(then);
+        }
       }, 120);
     }, SHUT);
   };
@@ -483,6 +494,13 @@ export function buildKarting(
   /** What was last on the glass, so as only to touch it when it changes. */
   let was = {on: false, stage: "", clock: "", place: 0};
   return {
+    behind: go => {
+      if (closing) {
+        next = go;
+      } else {
+        behind(go);
+      }
+    },
     get reading() {
       return !times.hidden;
     },
@@ -566,6 +584,10 @@ export function buildKarting(
           dots[k].style.left = `${x.toFixed(1)}px`;
         });
         if (race.place !== was.place) {
+          // There was word of a friend who was home just before them.
+          if (stage === "home" && was.place && end.hidden) {
+            shout(t(PLACES[race.place - 1]), true);
+          }
           was.place = race.place;
           place.textContent = t(PLACES[race.place - 1]);
         }

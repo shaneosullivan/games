@@ -40,7 +40,7 @@ const CSS = `
 .k-dress button { font: inherit; color: inherit; pointer-events: auto;
   -webkit-tap-highlight-color: transparent; }
 .k-cog { position: absolute; display: grid; place-items: center; padding: 0;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   right: max(12px, env(safe-area-inset-right)); width: 52px; height: 52px;
   border: 2px solid rgba(255,255,255,0.55); border-radius: 50%;
   background: rgba(20,40,60,0.42); touch-action: none; }
@@ -48,7 +48,7 @@ const CSS = `
 .k-panel { position: absolute; display: flex; flex-direction: column;
   box-sizing: border-box; pointer-events: auto; color: #1d2b3a;
   background: rgba(247,250,253,0.96); box-shadow: 0 8px 40px rgba(0,20,40,0.35);
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   width: min(400px, 48vw); border-radius: 26px; overflow: hidden;
@@ -135,6 +135,9 @@ const CHOICES: ReadonlyArray<
   ["Bottoms colour", "bottomsColour", CLOTHES],
   ["Shoes", "shoes", CLOTHES],
 ];
+
+/** The ways the town can be drawn, in the order of LEVELS in core/device.ts. */
+const LEVEL_NAMES = ["High", "Medium", "Good", "Low", "Lowest"] as const;
 
 /** How wide the knob of a slider is, about, in pixels. */
 const KNOB = 22;
@@ -270,6 +273,8 @@ export function buildDressing(
   speeds: boolean,
   firstDev: Dev,
   firstMoment: Moment,
+  /** What was picked, if anything was, and what it is being drawn as. */
+  detail: {picked: number | null; level: number},
   hush: HTMLElement,
   on: {
     open(open: boolean): void;
@@ -282,6 +287,11 @@ export function buildDressing(
     time(when: Moment): void;
     /** What is wanted of the settings for whoever is making the game. */
     dev(dev: Dev): void;
+    /** How much detail the town is to have, by its place in LEVELS, or null to
+     *  leave it to the game. The town has to be built again for it. */
+    detail(level: number | null): void;
+    /** The card of figures, out of this button. */
+    debug(from: HTMLElement): void;
   },
 ): Settings {
   const sheet = document.createElement("style");
@@ -366,7 +376,7 @@ export function buildDressing(
   let dev = {...firstDev};
   const making = ask("Developer");
   marks.push(() => {
-    making.parentElement!.hidden = !dev.on;
+    forMakers.forEach(row => (row.parentElement!.hidden = !dev.on));
     panel.classList.toggle("k-dev", dev.on);
   });
   for (const [name, key] of [
@@ -382,6 +392,30 @@ export function buildDressing(
     marks.push(() => b.setAttribute("aria-pressed", String(dev[key])));
     making.append(b);
   }
+  const levels = ask("Detail (loads the town again)");
+  const names = LEVEL_NAMES.map(name => t(name));
+  for (const [name, level] of [
+    [
+      detail.picked === null
+        ? `${t("Automatic")} (${names[detail.level]})`
+        : t("Automatic"),
+      null,
+    ],
+    ...names.map((name, n) => [name, n] as const),
+  ] as const) {
+    const b = button(name, "");
+    b.setAttribute("aria-pressed", String(detail.picked === level));
+    b.addEventListener("click", () => {
+      if (detail.picked !== level) {
+        on.detail(level);
+      }
+    });
+    levels.append(b);
+  }
+  const figures = button(t("Debug info"), "");
+  figures.addEventListener("click", () => on.debug(figures));
+  ask("How well it is running").append(figures);
+  const forMakers = [making, levels, figures.parentElement!];
   let taps = 0;
   let tapped = -Infinity;
   // Not a click: core/noBubble.ts takes those away from quick taps on anything

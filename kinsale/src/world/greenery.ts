@@ -47,11 +47,13 @@ export interface Greenery {
   trees: number;
   /** The trees themselves, in squares that come and go. */
   planted: THREE.Group;
+  /** And the hedges and beds, in squares that do not. */
+  hedged: THREE.Group;
   /** Where each stands, for src/audit.ts. */
   spots: ReadonlyArray<{x: number; y: number; z: number}>;
   /** The hedges along the roads: metres of them, and where the gates are. */
   hedges: {long: number; gates: ReadonlyArray<{x: number; z: number}>};
-  update(eye: THREE.Vector3): void;
+  update(camera: THREE.PerspectiveCamera): void;
 }
 
 /** A coarse picture of where buildings and roads are, so that nothing is
@@ -795,7 +797,8 @@ export async function buildGreenery(
     }
   }
   await breathe();
-  group.add(b.tiles(townMaterial()));
+  const hedged = b.tiles(townMaterial());
+  group.add(hedged);
 
   // The ground's heights carry on out past the face of a quay, though nothing
   // is drawn there: a tree put down by them alone stood over the water.
@@ -867,6 +870,7 @@ export async function buildGreenery(
     group,
     trees: spots.length,
     planted: trees.group,
+    hedged,
     spots,
     hedges: {long: roadside.long, gates: roadside.gates},
     update: trees.update,

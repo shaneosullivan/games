@@ -4,7 +4,7 @@
 // a narrow phone that and the one under it.
 
 const CSS = `
-.k-driving { --home: 0px; --top: max(12px, env(safe-area-inset-top));
+.k-driving { --home: 0px; --top: calc(env(safe-area-inset-top) + 12px);
   --left: max(12px, env(safe-area-inset-left));
   --right: max(12px, env(safe-area-inset-right)); }
 .k-driving:has(.k-among) { --home: 62px; }

@@ -6,7 +6,7 @@ import type {RaceNews, Stage} from "../play/race";
 
 const CSS = `
 .k-race { position: absolute; left: 0; right: 0; pointer-events: none;
-  top: max(12px, env(safe-area-inset-top)); display: flex; color: #fff;
+  top: calc(env(safe-area-inset-top) + 12px); display: flex; color: #fff;
   flex-direction: column; align-items: center; gap: 8px; text-align: center;
   font: 700 20px/1.15 system-ui, -apple-system, sans-serif;
   text-shadow: 0 2px 8px rgba(0,20,40,0.55); }
@@ -24,7 +24,7 @@ const CSS = `
 .k-race [hidden] { display: none; }
 /* No room for it between the buttons in the corners. */
 @media (max-width: 560px) {
-  .k-race { top: calc(max(12px, env(safe-area-inset-top)) + 62px); }
+  .k-race { top: calc(calc(env(safe-area-inset-top) + 12px) + 62px); }
 }
 @keyframes k-pop { from { transform: scale(0.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

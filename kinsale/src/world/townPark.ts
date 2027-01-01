@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {TOWN_PARK} from "../config";
+import {RAMP, TOWN_PARK} from "../config";
 import {MeshBuilder, Paint, rng, UP} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -24,14 +24,14 @@ import {drum} from "./trimmings";
 // The map has the car park, the park's paths and the playground's outline and
 // nothing else, so all of this was grass. From Street View and from the air.
 
-type Spot = readonly [number, number];
-type Lie = (x: number, z: number) => number;
+export type Spot = readonly [number, number];
+export type Lie = (x: number, z: number) => number;
 
 const IRON = new THREE.Color(0x1b1c1e);
 const STEEL = new THREE.Color(0x9aa2a6);
 const WHITE = new THREE.Color(0xf1f0ea);
 
-interface Ruler {
+export interface Ruler {
   /** The spot so far along a line and so far out to its right. */
   at(s: number, o: number): Spot;
   /** Which way the line is going there. */
@@ -40,7 +40,7 @@ interface Ruler {
 
 /** Things beside a road are found by how far along it they are and how far
  *  out, as anybody pacing it out would: turning the road turns them with it. */
-function ruler(line: ReadonlyArray<Spot>): Ruler {
+export function ruler(line: ReadonlyArray<Spot>): Ruler {
   const legs = line.slice(1).map((q, k) => {
     const p = line[k];
     const long = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -148,7 +148,7 @@ function slab(
 
 /** A tall lamp on the kerb with its lantern hung out over the road, or with
  *  no reach, a short one with the lantern on top. */
-function lamp(
+export function lamp(
   b: MeshBuilder,
   p: THREE.Vector3,
   tall: number,
@@ -494,14 +494,12 @@ export function buildTownPark(streets: Streets, shore: Shore): THREE.Group {
     // each spot along it, so that the low end of one is a ramp to run up.
     const [front, prop] = sail.slabs;
     const height = (x: number, z: number): number => {
-      const d =
-        (x - centre[0]) * dx + (z - centre[1]) * dz + long / 2 - front.foot;
-      const run = front.head - front.foot;
-      const fall = prop.foot - front.head;
-      const t = d < run ? d / run : 1 - (d - run) / fall;
-      return (
-        y + front.tall * (1 - (1 - Math.min(1, Math.max(0, t))) ** front.bow)
-      );
+      const d = (x - centre[0]) * dx + (z - centre[1]) * dz + long / 2;
+      // Up whichever slab is on that side: `lean` the other way about.
+      const one = d * 2 < front.head + prop.head ? front : prop;
+      const share = (d - one.foot) / (one.head - one.foot);
+      const left = 1 - Math.min(1, Math.max(0, share));
+      return y + one.tall * (1 - left ** (1 / one.bow));
     };
     const corner = (d: number, u: number): {x: number; z: number} => {
       const p = place(d, 0, u);
@@ -513,8 +511,11 @@ export function buildTownPark(streets: Streets, shore: Shore): THREE.Group {
       corner(long, wide / 2),
       corner(0, wide / 2),
     ];
-    solids.add(ring, height);
-    slides.add(ring, height);
+    const ramp = sail.slabs.every(
+      s => s.bow === 1 && s.tall < Math.abs(s.head - s.foot) * RAMP.steepest,
+    );
+    solids.add(ring, height, Infinity, {ramp});
+    slides.add(ring, height, ramp);
   }
 
   // What stands about on the paving.

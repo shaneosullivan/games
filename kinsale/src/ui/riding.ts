@@ -9,7 +9,7 @@ import {t} from "../core/words";
 
 const CSS = `
 .k-ride { position: absolute; left: 0; right: 0; pointer-events: none;
-  top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
   display: flex; flex-flow: row wrap; gap: 10px; justify-content: center;
   font: 700 22px/1.15 system-ui, -apple-system, sans-serif; }
 .k-ride button { pointer-events: auto; font: inherit; color: #fff; border: 0;
@@ -20,13 +20,13 @@ const CSS = `
 .k-ride.up button { font-size: 18px; min-height: 48px; padding: 0 22px;
   background: rgba(20,40,60,0.55); }
 .k-ride button:active { background: #c2431f; }
-.k-ride.up { top: max(12px, env(safe-area-inset-top)); }
+.k-ride.up { top: calc(env(safe-area-inset-top) + 12px); }
 .k-ride [hidden] { display: none; }
 @media (max-width: 560px) {
-  .k-ride { top: calc(max(12px, env(safe-area-inset-top)) + 130px); }
+  .k-ride { top: calc(calc(env(safe-area-inset-top) + 12px) + 130px); }
   /* No room between the buttons in the corners. This is under the ones on the
      right, as the little map comes out under the ones on the left. */
-  .k-ride.up { top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  .k-ride.up { top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
     right: max(12px, env(safe-area-inset-right));
     justify-content: flex-end; }
 }

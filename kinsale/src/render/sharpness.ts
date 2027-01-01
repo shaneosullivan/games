@@ -21,7 +21,8 @@ import {SHARPNESS} from "../config";
 export class Sharpness {
   private step = 0;
   private last = -Infinity;
-  private frames = 0;
+  /** How long each took since it was last judged, seconds. */
+  private readonly each: Array<number> = [];
   private seconds = -SHARPNESS.settle;
   /** Seconds it has been quick for, and must be before going up a step. */
   private quick = 0;
@@ -49,7 +50,7 @@ export class Sharpness {
     this.step = step;
     this.quick = 0;
     this.seconds = -SHARPNESS.settle;
-    this.frames = 0;
+    this.each.length = 0;
     this.set(this.share);
   }
 
@@ -59,7 +60,7 @@ export class Sharpness {
     this.last = now;
     if (dt > SHARPNESS.away) {
       // A tab that was put away, and not a slow frame.
-      this.frames = 0;
+      this.each.length = 0;
       this.seconds = -SHARPNESS.settle;
       return;
     }
@@ -69,13 +70,16 @@ export class Sharpness {
       return;
     }
     this.seconds += dt;
-    this.frames++;
+    this.each.push(dt);
     if (this.seconds < SHARPNESS.watch) {
       return;
     }
-    const each = (this.seconds / this.frames) * 1000;
+    // How they mostly were, without the few that stuck.
+    const most = this.each.sort((a, b) => a - b);
+    most.length = Math.ceil(most.length * (1 - SHARPNESS.stuck));
+    const each = (most.reduce((a, b) => a + b, 0) / most.length) * 1000;
     const watched = this.seconds;
-    this.frames = this.seconds = 0;
+    this.each.length = this.seconds = 0;
 
     const {rose} = this;
     this.rose = false;

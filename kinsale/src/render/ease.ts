@@ -32,6 +32,11 @@ export class Ease {
     private readonly spent: () => void,
   ) {}
 
+  /** How many steps have been given up. */
+  get step(): number {
+    return Math.min(this.at, EASE.length);
+  }
+
   /** It is still slow: gives something up, if there is anything left to. */
   more(): boolean {
     if (this.at === EASE.length) {

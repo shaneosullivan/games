@@ -154,6 +154,24 @@ We acknowledge the use of imagery provided by services from NASA's Global Imager
 Browse Services (GIBS), part of NASA's Earth Science Data and Information System
 (ESDIS).
 
+## On the home screen
+
+On an iPhone the game goes under the clock (`black-translucent` in `index.html`).
+Put below it, as the gallery's games are, it stayed 62 points down when the phone
+was turned on its side: a black strip along the top, and the sticks off the
+bottom. The page is told nothing of that, so it cannot be put right from inside.
+Under the clock, iOS can say that the page is shorter than the screen, so `html`
+is made taller by as much. It has to be that and not `#app`, or the bottom of the
+game is cut off.
+
+iOS 26 also blurs what is under the clock, and a little below it. Nothing fixed
+there puts a stop to that: a strip was tried faint, black, hidden and masked. So
+whatever is along the top stands 12px below the clock, out of the way of it, and the
+page is kept the colour of the sky (`render/page.ts`), which iOS tints it with.
+An iPad is left below its clock. iOS only looks at this
+when the game is added, so **a copy from before has to be removed and added
+again**.
+
 ## Where the land meets the water
 
 `src/world/shore.ts`. Where a road or a house stands by the tide line there is
@@ -224,8 +242,11 @@ src/
   person/rush.ts     the wind in a dive, and what flies up from the ground
   core/device.ts     what it is running on, and so how much to begin with
   core/careful.ts    remembers what was too much for it
+  core/detail.ts     remembers how much was asked for by hand, in the settings
+  core/gauge.ts      how hard it is working, and why a picture was late
   core/breathe.ts    lets the screen be drawn in the middle of long work
   render/ease.ts     gives things up, a step at a time, where it is still slow
+  render/warm.ts     gets a model that came late ready before it is seen
   render/unseen.ts   does not draw what is behind the houses and hills
   render/peephole.ts the round hole in whatever is in front of the person
   ui/trouble.ts      says so when the town cannot be shown
@@ -250,8 +271,15 @@ src/
   ui/dressing.ts     the settings button, and the panel for choosing their looks
                      and, on its other tab, how the world is
   ui/dialog.ts       the card in the middle of the screen that the next two are on
+  ui/ownKeys.ts      letters to tap, when an iPad's own keyboard does not come
   ui/plaque.ts       what a plaque says once it is tapped
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
+  ui/debug.ts        a card of how well it is running, to copy and send
+  ui/edges.ts        lines round the page and the game, to take a picture of
+  core/blackBox.ts   how the last visit went, for when it stopped
+  render/page.ts     the page behind the game, the same colour as the sky
+  render/hung.ts     notices that the graphics card has stopped
+  core/screenLog.ts  how big the page has said it is, each time that changed
   ui/readout.ts      frames a second, where you are, which way you face and where
                      a double tap is taking you, for whoever is making it:
                      five quick taps on the word "Settings" bring out the switches
@@ -428,6 +456,9 @@ src/
   world/townPark.ts  Pier Road by the Town Car Park: the coach bay, the wide
                      footpath and its three stone sails; and the Town Park,
                      with its wall, flagpoles, fountain and playground
+  world/pierRoad.ts  the rest of it, past Actons to Denis Quay: its walls,
+                     hedges, gates and lamps, and the quay across from them
+                     with its mast
   world/frame.ts     walls, roofs and windows for buildings built by hand
   world/frontGardens.ts gardens of Cork Street and Barrack Street, and the lane
   world/planting.ts  garden walls, railings and clipped bushes for all of those
@@ -699,6 +730,12 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
   A photograph of one that is ours to show is in `src/assets/plaque-*.webp`.
 - **The stone sails on the Pier Road are slides** (`world/slides.ts`), with gravity
   or without: run up one and let go.
+- **The low sail is a ramp** (`RAMP`, `world/slides.ts`), from either end, for a kart,
+  a car, a bicycle, a horse and somebody on foot. Going up it costs speed, and with
+  enough left at the top they are shot off it and come down as anything thrown
+  does, at 9.8 and not at the brisker `HOP.gravity`. Too slow, they roll back or go
+  over. On wheels that is in `kart/physics.ts`, and otherwise `shoot` in
+  `core/flyCamera.ts`. Its sides are still a wall. The other two sails are too steep.
 - **The seat under the pergola at Robin Rise swings** (`world/gardenSwing.ts`). A
   seat with `hung` set takes whoever is on it along with it.
 - **They sink in the grain in the hopper** (`GRAIN`, and `soft` in
@@ -825,8 +862,31 @@ Everybody has a name, made up for them until they change it.
 
 - **Each has their own town.** Nothing in it is shared but the people, and what
   they are on, which is a copy: two can ride the same horse. So nobody waits for
-  anybody, and no game can be spoilt by another. The dogs and the races are each
-  player's own.
+  anybody, and no game can be spoilt by another. The dogs are each player's own.
+- **Whatever one of them starts, the rest are asked along to** (`together/plays.ts`,
+  `ui/asking.ts`): a card with Join in and Not now, which stops nobody doing what
+  they are at. The same thing is not asked again for a while
+  (`TOGETHER.asking`), and nobody is shown one in the middle of a race. Anything
+  new to do needs a line in `Fun` (`together/play.ts`) and in `SAYS`, and
+  somewhere in `main.ts` that asks. Races, boats and pints are more than that,
+  below; for the rest, joining in is being taken to where it is.
+- **A race is the same race** (`together/sharedRace.ts`). It starts at one moment by
+  the host's clock, with the players on the grid first and computer drivers in the
+  places left. Each drives on their own screen and says how far round they are.
+  The computer drivers are driven by whoever asked, and by the next of them if
+  that one goes quiet. Who won goes by each one's own time over the line, so a
+  slow connection costs nobody a place. If two ask at once there is one race.
+- **On somebody else's boat** they are stood on its deck (`sailing/deck.ts`), and
+  every screen puts them there from where it draws the boat, and not from where
+  they say they are, or they would slide about on it. Sailing their own, they get
+  one of the same kind `SAILING.after` behind. Boats go through each other.
+- **A round of pints** (`together/barRound.ts`) is a number and a score card that
+  goes with each one's name, so it is still there after a tablet has opened the
+  page again to go indoors. The pub's own page (`indoors.ts`) finds the others for
+  itself. When nobody is left to wait for, all the cards are shown, and the best
+  glows. More than one does if they are level.
+- **Where they all are** is on the little map, by name, and in the list behind the
+  two people, where Go to flies there (`FlyCamera.flyBack`).
 - **The day and the time are the same for all of them.**
   Whoever joins gets what the others have, and anybody can change it in the
   settings. It goes by way of the host, so if two change it at once they all end
@@ -991,7 +1051,8 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   taken the first time it is wanted: `ui/portraits.ts`.
 - **And three things to do on it**, by the clothes: just ride, show jumping, or a
   horse race. All of it is `MEETING` and `src/meeting/`, in the big field across
-  the road from the stables.
+  the road from the stables. It is only there for somebody on a horse: to
+  anybody else that is a field, with nothing in it to jump.
   - `oval.ts` is the racecourse, as how far round and how far across, which is
     all that the others in the race (`rider.ts`) go by. `fences.ts` is the show
     jumping in the middle of it, in the course's own metres.
@@ -1084,12 +1145,15 @@ and the things stood on it are comes from `gardenAt` in `world/backGardens.ts`.
 - **Memory.** iOS closes a page that uses too much, without a word. So shapes
   go to the graphics card as they are made and are not kept in the page
   (`src/render/builder.ts`), and code run for every square of the map makes no
-  new objects. Which of the four towns in
+  new objects. Which of the five towns in
   `QUALITY` a device begins with goes by its graphics chip and its memory
   (`src/core/device.ts`), or on an iPad by the shape of its screen: only the
-  Pros with an M4 or better begin with more than `light`. Any that fails part way gets the next one down when it
-  tries again, and begins there from then on (`src/core/careful.ts`). Add
-  `?quality=high`, `tablet`, `light` or `least` to the address to try one. The simulator does not
+  Pros with an M4 or better begin with more than `light`. An iPhone begins
+  with `fine`, which is `light` drawn sharper: a 17 Pro closed the page, or froze,
+  when it was given more. Any that fails, loading or later, gets the next one down when it tries again, and begins
+  there for two weeks before it is tried with more, twice as long each time that
+  is too much (`src/core/careful.ts`). Add
+  `?quality=high`, `tablet`, `fine`, `light` or `least` to the address to try one. The simulator does not
   enforce the limit: measure there, but try it on a real one. What would do
   away with it is keeping only the part of town near the camera.
 
@@ -1121,6 +1185,26 @@ It is in [src/core/nearby.ts](src/core/nearby.ts), and none of it is in the buil
 game. `kinsale.audit()` needs the whole town, so not with this. To see where the time goes,
 `performance.getEntriesByType("mark")` has each step of the loading.
 
+## How well it is running
+
+Tap the word "Settings" five times, and the developer's settings have a button
+for each way the town can be drawn, which loads it again that way, and one for
+"Debug info": how quickly it is drawn, what the graphics card has been given to
+keep, and the last forty frames that came late with what was going on in each
+([src/core/gauge.ts](src/core/gauge.ts)). It can be copied and sent, which is how
+to find out about a device that is not here. Safari tells a page nothing about
+memory or how long the graphics card took, so the memory is added up from what it
+is handed, and a late frame that took little script was the graphics card's.
+
+It also has how big the page, the game and the screen say they are, and each
+change to that since it was opened, for a strip along an edge that should not be
+there. "Show the edges of the screen" draws round them, for a screenshot:
+
+- **Pink** is page that the game does not reach, which is for the page to mend.
+- **Black outside the red line** is not the page's. The phone has put the page
+  somewhere else, and only what it is told when the game is added can help.
+- **No red line on one side** is page that is off the screen there.
+
 ## Keeping it quick
 
 The whole town is on show at once from up in the air, so what matters is not
@@ -1135,14 +1219,25 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
 - The water's reflection is drawn every second frame, every tenth while the
   camera is still, and not at all where no sea can be seen (`WATER.reflectEvery`,
   `reflectStillEvery`). **A game with moving boats will want the second lower.**
+  When all that can be seen of the sea is far off, as from the hills that the
+  rally goes over, it is drawn a quarter as often and from much less
+  (`WATER.distant`). How far off it is comes from `Unseen.sea`.
 - What a tablet is slow at is triangles, not dots: a sixteenth of the dots took
   it as long. So each `QUALITY` says how far off things are drawn from fewer of
   them: trees, the ground (`detail`), small parts of buildings (`crumbs`, by
   `thinOut()` in `render/builder.ts`), and what is in the water's reflection.
 - Down among the houses, whatever is wholly behind a roof or a hill is not drawn
   (`render/unseen.ts`). It is given everything on the frames that a shadow is
-  drawn afresh, as what cannot be seen may still throw one.
+  drawn afresh, as what cannot be seen may still throw one. The reflection goes
+  without it too: that is the view from down at the water, where whatever is
+  behind something from up here is behind it as well.
+- Hedges and moored boats stop altogether once they are specks (`SPECK`), and of
+  the real trees only those in front of the camera are drawn (`fillNear()` in
+  `world/trees.ts`). A rally is all lanes with trees down both sides.
 - Trees are only made when somebody comes near them, and thrown away after.
+- How sharp it is goes by how many dots there are in all (`dots`), and not only by
+  how many to a point: at 1.25 to each, a phone had a third of an iPad's picture,
+  on the sharper screen.
 - When frames still come slowly the picture is drawn at a smaller size, and put
   back once they do not (`SHARPNESS`, `render/sharpness.ts`). If the smallest is
   slow too, reflections, grass and the shade in corners go, a step at a time
@@ -1151,6 +1246,14 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   each stop at their own distance (`TRIM`).
 - The ground uses fewer posts wherever that moves it by less than a third of a
   pixel, and no grain beyond `GROUND.plainFrom`.
+- Shadow pictures are drawn by themselves, before the picture (`Sun.draw()`), one
+  a frame and a few frames apart (`SHADOW.apart`). All three at once, or with
+  all that the picture has in it, was ten million triangles in one frame, and an
+  iPad stuck each time. The wider ones leave out what is less than a dot in them
+  (`SHADOW.detail`).
+- What is loaded after the town is got ready for the graphics card before it is
+  seen (`Picture.warm()`). **Anything new that comes late needs that too**, or
+  everything stops the first time somebody looks at it.
 - A shadow picture is redrawn only once the camera has gone far enough to need a
   different one (`SHADOW.slack`). **A game that adds things that move must have
   the nearest one redrawn every frame**, or their shadows will stay behind.

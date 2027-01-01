@@ -7,11 +7,16 @@ interface Spot {
 }
 
 class Slides {
-  private readonly all: Array<{ring: ReadonlyArray<Spot>; top: Top}> = [];
+  private readonly all: Array<{
+    ring: ReadonlyArray<Spot>;
+    top: Top;
+    ramp: boolean;
+  }> = [];
 
-  /** The outline of one, and how high it is at a spot. */
-  add(ring: ReadonlyArray<Spot>, top: Top): void {
-    this.all.push({ring, top});
+  /** The outline of one, and how high it is at a spot; and whether it is gentle
+   *  enough to be ridden up. */
+  add(ring: ReadonlyArray<Spot>, top: Top, ramp = false): void {
+    this.all.push({ring, top, ramp});
   }
 
   /** Whether somebody with their feet there is on one. */
@@ -21,16 +26,53 @@ class Slides {
     );
   }
 
-  /** How high the highest one at a spot is, if it is no higher than `most`. */
-  top(x: number, z: number, most: number): number {
+  /** How high a ramp is at a spot, if there is one and it is no higher than
+   *  `most`; or else -Infinity. */
+  ramp(x: number, z: number, most = Infinity): number {
     let high = -Infinity;
-    for (const {ring, top} of this.all) {
-      if (within(ring, x, z)) {
+    for (const {ring, top, ramp} of this.all) {
+      if (ramp && within(ring, x, z)) {
         const y = top(x, z);
         high = y <= most ? Math.max(high, y) : high;
       }
     }
     return high;
+  }
+
+  /** What is met going from one spot to another, at a height of `y`, if that is
+   *  the side of a ramp and not its foot: how much of the way it is, and the
+   *  way out from it. */
+  side(
+    from: Spot,
+    to: Spot,
+    y: number,
+  ): {share: number; nx: number; nz: number} | null {
+    for (const {ring, top, ramp} of this.all) {
+      if (!ramp || within(ring, from.x, from.z) || !within(ring, to.x, to.z)) {
+        continue;
+      }
+      const dx = to.x - from.x;
+      const dz = to.z - from.z;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [a, b] = [ring[i], ring[j]];
+        const ex = b.x - a.x;
+        const ez = b.z - a.z;
+        const area = dx * ez - dz * ex;
+        const share = ((a.x - from.x) * ez - (a.z - from.z) * ex) / area;
+        const along = ((a.x - from.x) * dz - (a.z - from.z) * dx) / area;
+        if (!(share >= 0 && share <= 1 && along >= 0 && along <= 1)) {
+          continue;
+        }
+        // Right on the edge may be in it or not.
+        const in2 = share + 0.02;
+        if (top(from.x + dx * in2, from.z + dz * in2) < y) {
+          return null;
+        }
+        const size = Math.hypot(ex, ez) * Math.sign(area);
+        return {share, nx: -ez / size, nz: ex / size};
+      }
+    }
+    return null;
   }
 }
 

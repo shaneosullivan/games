@@ -210,12 +210,21 @@ export class Vessel {
     );
   }
 
+  /** Where somebody stands on it who is not steering: there is a spot for each.
+   *  `how` is how it lies, which may be how somebody else's does. */
+  standOn(spot: number, how: Lie, out: THREE.Vector3): void {
+    const {floor, crew} = this.kind;
+    const [x, z] = crew[spot % crew.length];
+    lieAs(stood, how, this.moored.size);
+    out.set(x, floor, z).applyMatrix4(stood);
+  }
+
   /** Spots just off it all round, the nearest to the wheel first. */
-  *beside(): Generator<readonly [number, number]> {
-    const [cos, sin] = [Math.cos(this.heading), Math.sin(this.heading)];
+  *beside(how: Lie = this): Generator<readonly [number, number]> {
+    const [cos, sin] = [Math.cos(how.heading), Math.sin(how.heading)];
     const out = (u: number, v: number): readonly [number, number] => [
-      this.x + u * cos + v * sin,
-      this.z - u * sin + v * cos,
+      how.x + u * cos + v * sin,
+      how.z - u * sin + v * cos,
     ];
     const wide = this.beam / 2;
     const aft = this.kind.at[0] * this.moored.size;
@@ -597,6 +606,32 @@ export class Vessel {
     return false;
   }
 
+  /** Puts it down on the water behind another and going along with it, as near
+   *  as there is room for. Its place in the line is from 1. */
+  comesAfter(how: Lie, velocity: THREE.Vector3, line: number): boolean {
+    const was = [this.x, this.z, this.heading] as const;
+    const {x0, z0, x1, z1} = this.waters.bounds;
+    const edge = this.long;
+    const {back, each, tries, aside} = SAILING.after;
+    const [cos, sin] = [Math.cos(how.heading), Math.sin(how.heading)];
+    this.heading = how.heading;
+    for (let k = 0; k < tries; k++) {
+      const u = -(back + each * (line - 1 + k / 2));
+      for (const v of [0, aside, -aside]) {
+        this.x = clamp(how.x + u * cos + v * sin, x0 + edge, x1 - edge);
+        this.z = clamp(how.z - u * sin + v * cos, z0 + edge, z1 - edge);
+        if (this.stuck(0, true) === 0 && !this.tooTall()) {
+          this.velocity.copy(velocity).setY(0);
+          this.spin = 0;
+          this.lie();
+          return true;
+        }
+      }
+    }
+    [this.x, this.z, this.heading] = was;
+    return false;
+  }
+
   private lie(): void {
     this.rise = 0.05 * Math.sin(this.time * 0.8);
     lieAs(this.matrix, this, this.moored.size);
@@ -608,15 +643,15 @@ export class Vessel {
 
 const tilt = new THREE.Quaternion();
 const LEVEL = {roll: 0, pitch: 0};
+const stood = new THREE.Matrix4();
+
+/** Where a boat is, and how it lies on the water. */
+export type Lie = Readonly<
+  Record<"x" | "rise" | "z" | "heading" | "pitch" | "roll", number>
+>;
 
 /** Puts a boat of that size as it says. */
-export function lieAs(
-  matrix: THREE.Matrix4,
-  how: Readonly<
-    Record<"x" | "rise" | "z" | "heading" | "pitch" | "roll", number>
-  >,
-  size: number,
-): void {
+export function lieAs(matrix: THREE.Matrix4, how: Lie, size: number): void {
   turnBy
     .setFromAxisAngle(UP as THREE.Vector3, how.heading)
     .multiply(tilt.setFromAxisAngle(ABEAM, how.pitch))

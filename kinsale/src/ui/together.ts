@@ -7,6 +7,7 @@ import {chooseName, inventName, myName} from "../together/names";
 import type {Friends} from "../together/friends";
 import {type News, type Party, codeIn, isCode} from "../together/party";
 import {buildDialog} from "./dialog";
+import {ownKeys} from "./ownKeys";
 
 // The two people in the row along the top, and what they open: what they are
 // called, and a choice of inviting others or going to join them. Once they are
@@ -22,7 +23,7 @@ const PEOPLE = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="tru
 
 const CSS = `
 .k-hud .k-together { position: absolute; display: grid; place-items: center;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   right: calc(max(12px, env(safe-area-inset-right)) + 192px);
   width: 52px; height: 52px; padding: 0; }
 .k-hud .k-together.on { background: #1f9d55; border-color: #c9f2d9; }
@@ -46,7 +47,7 @@ const CSS = `
    and the button for getting off moves over for it. */
 @media (max-width: 370px) {
   .k-hud.k-among .k-together { right: max(12px, env(safe-area-inset-right));
-    top: calc(max(12px, env(safe-area-inset-top)) + 62px); }
+    top: calc(calc(env(safe-area-inset-top) + 12px) + 62px); }
   .k-among ~ .k-ride.up { padding-right: 62px; }
   .k-choosing.k-among .k-together { visibility: hidden; }
 }
@@ -192,6 +193,7 @@ export function buildTogether(
 
   const dialog = buildDialog(host, "k-party", () => {
     keepName();
+    noKeys();
     lookout.look(false);
     // It has been read, and is not for the next time.
     party.failed = "none";
@@ -266,6 +268,10 @@ export function buildTogether(
     typed,
     make("p", "", t("Everybody has to be on the same wi-fi.")),
   );
+  const noKeys = ownKeys([
+    {box: name, under: label},
+    {box: code, under: typed, only: TOGETHER.alphabet},
+  ]);
 
   const list = (who: Array<Host> | null): void => {
     near.hidden = (who?.length ?? 0) > 0;
@@ -317,6 +323,9 @@ export function buildTogether(
     alone.hidden = stage !== "alone";
     busy.hidden = stage !== "busy" && stage !== "lost";
     on.hidden = stage !== "on";
+    if (alone.hidden) {
+      noKeys();
+    }
     people.classList.toggle("on", stage === "on" || stage === "lost");
     count.textContent = stage === "on" ? String(others.size + 1) : "";
     wait.textContent =
@@ -336,7 +345,13 @@ export function buildTogether(
       come.replaceChildren(qrSquare(joinUrl(drawn)), invites);
     }
     empty.hidden = others.size > 0;
+    // Everybody, and this player first: it is a list of who is in the game.
+    const own = make("li");
+    const mine = make("i");
+    mine.style.background = TOGETHER.colours[party.seat];
+    own.append(mine, make("span", "", myName()), make("small", "", t("You")));
     here.replaceChildren(
+      own,
       ...[...others.values()].map(one => {
         const row = make("li");
         const dot = make("i");
@@ -391,6 +406,7 @@ export function buildTogether(
     say,
     update,
     shut: () => {
+      noKeys();
       lookout.look(false);
       dialog.show(false);
     },

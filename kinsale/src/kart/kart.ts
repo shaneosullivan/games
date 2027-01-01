@@ -4,7 +4,7 @@ import deltaUrl from "../assets/delta.glb";
 import fulviaUrl from "../assets/fulvia.glb";
 import kartUrl from "../assets/kart.glb";
 import stratosUrl from "../assets/stratos.glb";
-import {BIKES, HEADLIGHTS, KART, KARTS, RALLY} from "../config";
+import {BIKES, HEADLIGHTS, KART, KARTS, RALLY, RAMP} from "../config";
 import type {Driven, FlyCamera} from "../core/flyCamera";
 import {shadowPicture} from "../horses/herd";
 import type {Mount} from "../horses/herd";
@@ -13,6 +13,7 @@ import type {Loose} from "../play/skid";
 import {dress} from "../render/lit";
 import type {Bounds} from "../world/forceField";
 import {InTheWay, banks, lowWalls} from "../world/lowWalls";
+import {slides} from "../world/slides";
 import {Touch, solids} from "../world/solids";
 import {stems} from "../world/stems";
 import {Marks} from "./marks";
@@ -647,6 +648,14 @@ export class Kart implements Driven {
     }
   }
 
+  /** In it from wherever they are: they are off to a race. */
+  seat(fly: FlyCamera): void {
+    this.held = false;
+    this.waitFor(0);
+    this.offered = true;
+    this.getIn(fly);
+  }
+
   /** They are about to be out of it, but only for a moment: it is not to go
    *  back to where it is kept. */
   hold(): void {
@@ -814,7 +823,22 @@ export class Kart implements Driven {
     const {body, town} = this;
     const sin = Math.sin(body.yaw);
     const cos = Math.cos(body.yaw);
-    body.belly = Math.min(town.floor(body.x, body.z, body.y), body.y + 0.3);
+    // A ramp is so steep that the wheels in front are well over the rest of it,
+    // further than it would ever step up.
+    const {axles} = this.spec;
+    const most = body.y + 0.5 + axles * RAMP.steepest;
+    body.ramp = [-axles, 0, axles].some(
+      a => slides.ramp(body.x - sin * a, body.z - cos * a, most) > body.y - 0.6,
+    );
+    const floor = (x: number, z: number): number =>
+      Math.max(
+        town.floor(x, z, body.y),
+        body.ramp ? slides.ramp(x, z, most) : -Infinity,
+      );
+    body.belly = Math.min(
+      floor(body.x, body.z),
+      body.y + (body.ramp ? 1 : 0.3),
+    );
     const far = this.spec.hill;
     const at = (a: number, b: number): number =>
       THREE.MathUtils.clamp(
@@ -830,14 +854,18 @@ export class Kart implements Driven {
       (at(far, 0) - at(-far, 0)) / (2 * far),
       (at(0, far) - at(0, -far)) / (2 * far),
     ];
+    if (body.ramp || body.ramped) {
+      // That is no kerb, though it is no longer than one.
+      body.hill = null;
+    }
     for (const w of body.wheels) {
       const x = body.x - sin * w.a - cos * w.b;
       const z = body.z - cos * w.a + sin * w.b;
-      const high = town.floor(x, z, body.y);
+      const high = floor(x, z);
       // The bottom of a drop that it is only looking over, or up a wall that
       // it is only touching, is not under the wheel yet.
       w.high = THREE.MathUtils.clamp(high, body.y - 0.5, body.y + 0.3);
-      if (body.flying) {
+      if (body.flying || body.ramp) {
         w.high = high;
       }
       const kind = town.kind(x, z, high);
@@ -874,7 +902,8 @@ export class Kart implements Driven {
       const x = body.x + fx * a;
       const z = body.z + fz * a;
       ball.set(x, body.y + over, z);
-      stuck = !solids.clear(ball, radius, touch) || stuck;
+      // What there is to run up is for the wheels: its sides are below.
+      stuck = !solids.clear(ball, radius, touch, true, false) || stuck;
       const dx = ball.x - x;
       const dz = ball.z - z;
       const deep = Math.sqrt(dx * dx + dz * dz);
@@ -915,6 +944,13 @@ export class Kart implements Driven {
       const kept = this.fence?.(x, z);
       if (kept) {
         hit(x, z, kept.nx, kept.nz, kept.deep);
+        continue;
+      }
+      const side = slides.side(body, {x, z}, body.y + this.spec.bumpers.ledge);
+      if (side) {
+        const {nx, nz, share} = side;
+        const into = -((x - body.x) * nx + (z - body.z) * nz);
+        hit(x, z, nx, nz, into * (1 - share));
         continue;
       }
       // Off the ground as well, or it would hop into the middle of a hedge

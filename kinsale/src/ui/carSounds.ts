@@ -22,7 +22,7 @@ const CSS = `
 /* Against the clock the corner is empty, and the notes come down the middle. */
 .k-racing .k-car-sounds { right: auto;
   left: max(12px, env(safe-area-inset-left));
-  top: max(12px, env(safe-area-inset-top)); }
+  top: calc(env(safe-area-inset-top) + 12px); }
 .k-racing:has(.k-car-sounds:not([hidden])) .k-top { padding-left: 112px; }
 @media (max-width: 560px) {
   .k-racing .k-car-sounds { gap: 6px; }

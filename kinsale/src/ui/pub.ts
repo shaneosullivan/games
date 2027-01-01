@@ -9,6 +9,7 @@ import {
   shown,
   verdictOf,
 } from "../pub/stout";
+import type {Card} from "../together/play";
 import {share} from "./sharing";
 import {Slide} from "./slide";
 
@@ -22,7 +23,7 @@ const CSS = `
   font: 700 18px/1.25 system-ui, -apple-system, sans-serif;
   user-select: none; -webkit-user-select: none; }
 .k-pub [hidden] { display: none !important; }
-.k-in-pub > :not(canvas):not(.k-pub):not(.k-sound) { display: none !important; }
+.k-in-pub > :not(canvas):not(.k-pub):not(.k-sound):not(.k-asking) { display: none !important; }
 .k-in-pub:has(.k-pub-card:not([hidden])) .k-sound {
   display: none !important; }
 .k-pub-air { position: absolute; inset: 0; pointer-events: auto;
@@ -30,17 +31,17 @@ const CSS = `
 .k-pub button { font: inherit; color: #fff; border: 0; touch-action: none;
   pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .k-pub-ask { position: absolute; left: 0; right: 0; margin: auto;
-  width: fit-content; top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  width: fit-content; top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
   min-height: 60px; padding: 0 30px; border-radius: 999px; font-size: 22px;
   background: #e2552f; box-shadow: 0 6px 24px rgba(0,20,40,0.35);
   animation: k-pub-in 260ms cubic-bezier(0.34,1.7,0.5,1); }
 .k-pub .k-pub-ask:active { background: #c2431f; }
 .k-pub-out { position: absolute; left: max(12px, env(safe-area-inset-left));
-  top: max(12px, env(safe-area-inset-top)); min-height: 48px; padding: 0 20px;
+  top: calc(env(safe-area-inset-top) + 12px); min-height: 48px; padding: 0 20px;
   border-radius: 999px; background: rgba(20,12,8,0.62); }
 .k-pub-brands { position: absolute; left: 0; right: 0; margin: auto;
   width: fit-content; display: flex; gap: 6px; padding: 5px;
-  top: calc(max(12px, env(safe-area-inset-top)) + 122px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 122px);
   border-radius: 20px; background: rgba(20,12,8,0.78);
   box-shadow: 0 0 0 2px rgba(255,255,255,0.6); }
 .k-pub .k-pub-brands button { min-height: 50px; padding: 0 20px;
@@ -50,7 +51,7 @@ const CSS = `
 .k-pub-hint { position: absolute; left: 0; right: 0; margin: auto;
   width: fit-content; max-width: min(430px, calc(100% - 40px));
   box-sizing: border-box; text-align: center; padding: 11px 22px;
-  top: calc(max(12px, env(safe-area-inset-top)) + 58px); text-wrap: balance;
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 58px); text-wrap: balance;
   border-radius: 22px; background: rgba(20,12,8,0.72); font-size: 19px; }
 .k-pub-hint.bad { background: #c42a20; }
 .k-pub-hint i { display: block; height: 6px; margin-top: 8px;
@@ -84,7 +85,7 @@ const CSS = `
   55%, 100% { transform: none; } }
 .k-pub-card { position: absolute; inset: 0; display: grid;
   place-items: center; pointer-events: auto; background: rgba(12,6,3,0.42);
-  padding: max(12px, env(safe-area-inset-top)) 12px
+  padding: calc(env(safe-area-inset-top) + 12px) 12px
     max(12px, env(safe-area-inset-bottom)); }
 .k-pub-card > div { box-sizing: border-box; width: min(430px, 100%);
   max-height: 100%; overflow-y: auto; padding: 22px; border-radius: 28px;
@@ -119,6 +120,41 @@ const CSS = `
 .k-pub-card img { display: block; margin: 8px auto; max-width: 100%;
   max-height: 46vh; border-radius: 12px; -webkit-touch-callout: default;
   -webkit-user-select: auto; user-select: auto; touch-action: auto; }
+.k-pub-waits { margin: 0 0 12px; padding: 10px 14px; border-radius: 16px;
+  font-size: 18px; color: #6a4700; background: #ffe9ad; }
+.k-pub-card.waits footer button:not(.back):not(.share) { display: none; }
+.k-pub-card.all > div { width: min(940px, 100%); }
+.k-pub-all { display: grid; gap: 16px; margin: 18px 4px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.k-pub-all section { position: relative; padding: 14px; border-radius: 22px;
+  background: #f3e9d6; box-shadow: 0 0 0 2px #e0d2b8; }
+.k-pub-all h3 { display: flex; align-items: center; justify-content: center;
+  gap: 8px; margin: 0; font-size: 18px; line-height: 1.2; }
+.k-pub-all h3 i { flex: none; width: 14px; height: 14px; border-radius: 50%; }
+.k-pub-all p { margin: 0; }
+.k-pub-card .k-pub-all .k-pub-total { font-size: 46px; }
+.k-pub-card .k-pub-all .k-pub-total small { font-size: 20px; }
+.k-pub-card .k-pub-all ul { columns: auto; margin: 6px 0 0; }
+.k-pub-card .k-pub-all li { grid-template-columns: 1fr 54px; gap: 8px;
+  padding: 3px 0; font-size: 14px; }
+.k-pub-all .won { background: #fff6cf; box-shadow: 0 0 0 4px #ffc83a,
+  0 0 26px 8px rgba(255,190,40,0.75);
+  animation: k-pub-won 1.3s ease-in-out infinite alternate; }
+.k-pub-all .won::before { content: "👑"; position: absolute; left: 0; right: 0;
+  top: -22px; font-size: 30px; line-height: 1; }
+@keyframes k-pub-won { to { box-shadow: 0 0 0 5px #ffdb70,
+  0 0 46px 18px rgba(255,190,40,0.95); } }
+/* Four go two and two, and not three and one. */
+@media (max-width: 900px) and (min-height: 521px) {
+  .k-pub-card .k-pub-all:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; }
+}
+/* On a phone there is only room for who it was and what they got. */
+@media (max-width: 560px), (max-height: 520px) {
+  .k-pub-all { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
+  .k-pub-card .k-pub-all ul { display: none; }
+  .k-pub-all h3 { font-size: 16px; }
+  .k-pub-card .k-pub-all .k-pub-total { font-size: 38px; }
+}
 .k-pub button:active { filter: brightness(0.87); }
 .k-pub-curtain { position: absolute; inset: 0; background: #0c0705;
   opacity: 0; transition: opacity 260ms; }
@@ -133,12 +169,12 @@ const CSS = `
 .k-pub-curtain p:empty { display: none; }
 @keyframes k-pub-wait { from { opacity: 0; } 40%, to { opacity: 1; } }
 @media (min-width: 720px) {
-  .k-pub-hint { top: max(12px, env(safe-area-inset-top)); }
+  .k-pub-hint { top: calc(env(safe-area-inset-top) + 12px); }
   .k-pub-brands { top: auto; bottom: max(24px, env(safe-area-inset-bottom)); }
 }
 @media (max-height: 520px) {
   .k-pub-brands { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); }
-  .k-pub-hint { top: max(8px, env(safe-area-inset-top));
+  .k-pub-hint { top: calc(env(safe-area-inset-top) + 8px);
     max-width: calc(100% - 300px); font-size: 16px; padding: 7px 18px; }
   .k-slide { height: 56%; }
   .k-pub-card > div { padding: 14px 20px; width: min(620px, 100%); }
@@ -151,7 +187,7 @@ const CSS = `
 }
 @keyframes k-pub-in { from { transform: scale(0.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .k-pub-ask, .k-pub-card > div, .k-pub-turn svg { animation: none; } }
+  .k-pub-ask, .k-pub-card > div, .k-pub-turn svg, .k-pub-all .won { animation: none; } }
 `;
 
 const GLASS = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 5h18l-3 30H14zM12 12h16"/></svg>`;
@@ -173,6 +209,15 @@ export interface PubDoes {
   again(): void;
   /** A finger moved on nothing in particular, this many points. */
   look(x: number, y: number): void;
+}
+
+/** What one of them got for their pint, for the cards side by side. */
+export interface Pulled {
+  name: string;
+  colour: string;
+  own: boolean;
+  won: boolean;
+  card: Card;
 }
 
 export type Mode = "town" | "walk" | "pour" | "drink";
@@ -312,6 +357,8 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
   const meanwhile = make("p", "", curtain);
   meanwhile.setAttribute("role", "status");
 
+  /** Where it says who the round is waiting for. */
+  let waiting: HTMLElement | null = null;
   let mode: Mode = "town";
   let closing = false;
   const keys = new Set<string>();
@@ -450,6 +497,10 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
     /** What it was worth, the most one has been, and a picture of it all. */
     score({marks, total}: Score, best: number, picture: Promise<Blob>): void {
       page.replaceChildren();
+      card.classList.remove("all", "waits");
+      waiting = make("p", "k-pub-waits", page);
+      waiting.setAttribute("role", "status");
+      waiting.hidden = true;
       make("h2", "", page, t(verdictOf(total)));
       const sum = make("div", "k-pub-total", page, total.toFixed(1));
       make("small", "", sum, " / 10");
@@ -497,13 +548,80 @@ export function buildPub(host: HTMLElement, does: PubDoes) {
         void share(picture, told, list);
       });
       button("", t("Pour another"), foot, () => does.again());
-      button("", t("Back to the bar"), foot, () => does.back());
+      button("back", t("Back to the bar"), foot, () => does.back());
       card.hidden = false;
       hint.hidden = true;
       pulling.hidden = true;
     },
+    /** Who in the round is still pulling theirs, on the card with their own. */
+    waits(names: ReadonlyArray<string>): void {
+      if (waiting) {
+        const words =
+          names.length > 0
+            ? `⏳ ${t("Waiting for {} to finish…", names.join(", "))}`
+            : "";
+        if (waiting.textContent !== words) {
+          waiting.textContent = words;
+          waiting.hidden = words === "";
+          card.classList.toggle("waits", words !== "");
+        }
+      }
+    },
+    /** Everybody's, once the last of them is done: the best of them first. */
+    cards(all: ReadonlyArray<Pulled>): void {
+      page.replaceChildren();
+      waiting = null;
+      card.classList.remove("waits");
+      card.classList.add("all");
+      const won = all.filter(one => one.won);
+      make(
+        "h2",
+        "",
+        page,
+        won.length > 1
+          ? t("It is a draw!")
+          : won[0].own
+            ? t("You win!")
+            : t("{} wins!", won[0].name),
+      );
+      const grid = make("div", "k-pub-all", page);
+      for (const {name, colour, own, won, card: theirs} of all) {
+        const one = make("section", won ? "won" : "", grid);
+        const who = make("h3", "", one);
+        make("i", "", who).style.background = colour;
+        make("span", "", who, own ? `${name} (${t("You")})` : name);
+        const sum = make("div", "k-pub-total", one, theirs.total.toFixed(1));
+        make("small", "", sum, " / 10");
+        make("p", "", one, NAMES[theirs.brand]);
+        const list = make("ul", "", one);
+        for (const {id, part} of theirs.marks) {
+          if (id in MARKS) {
+            const row = make("li", "", list);
+            make("span", "", row, t(MARKS[id as keyof typeof MARKS]));
+            const line = make("u", "", row);
+            line.style.setProperty("--done", part.toFixed(2));
+            line.style.setProperty(
+              "--how",
+              part > 0.8 ? "#2f8f4e" : part > 0.4 ? "#e0a021" : "#c8362b",
+            );
+          }
+        }
+      }
+      const foot = make("footer", "", page);
+      button("first", `🍺 ${t("Another round")}`, foot, () => does.again());
+      if (mode === "pour") {
+        button("", t("Drink it"), foot, () => does.drink());
+      }
+      button("", t("Back to the bar"), foot, () => does.back());
+      card.hidden = false;
+      hint.hidden = true;
+      pulling.hidden = true;
+      serve.hidden = true;
+    },
     empty(): void {
       page.replaceChildren();
+      waiting = null;
+      card.classList.remove("all", "waits");
       make("h2", "", page, "Sláinte! 🍺");
       make("p", "", page, t("Not a drop left."));
       const foot = make("footer", "", page);

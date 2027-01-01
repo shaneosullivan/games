@@ -411,10 +411,11 @@ for (const [id, {at, drop = 1, spots}] of Object.entries(CREEK_HEAD)) {
 // And the hedges and walls of Haven Hill (src/world/havenHill.ts).
 // The old road to the Eastern Bridge, given up, is a line of scrub along the
 // edge of the mud: drawn, it ran out over the water.
+// The middle drive of the houses past Actons is a pair of shut garage gates.
 for (const id of [
-  665028323, 1500754246, 1500754247, 628293706, 724878709, 974621415, 974621416,
-  974621417, 974621418, 974621419, 974621420, 974621423, 974620724, 345559329,
-  345559330,
+  878610700, 665028323, 1500754246, 1500754247, 628293706, 724878709, 974621415,
+  974621416, 974621417, 974621418, 974621419, 974621420, 974621423, 974620724,
+  345559329, 345559330,
 ]) {
   ways.delete(id);
 }
@@ -4818,6 +4819,30 @@ EXTRA_AREAS.push({
     [62.9, 125.1],
   ],
 });
+// Across from Actons: the quay from the slip to the mast, which has no grass on
+// it anywhere. Tarmac by the slip, and setts past that (src/world/pierRoad.ts).
+EXTRA_AREAS.push(
+  {
+    kind: "tarmac",
+    ring: [
+      [156.9, 212.5],
+      [167.5, 231.8],
+      [176, 227.1],
+      [170.6, 217.4],
+      [158.4, 211.7],
+    ],
+  },
+  {
+    kind: "yard",
+    ring: [
+      [167.5, 231.8],
+      [177.9, 251.1],
+      [183, 248.4],
+      [187.9, 236.6],
+      [177.8, 226.2],
+    ],
+  },
+);
 // Farm Lane: the yard of the mill, from its gates to the sheds; the one in the
 // middle of the old farm; and the ground in front of the first unit down the
 // lane to the business park.
@@ -6657,6 +6682,14 @@ for (const way of ways.values()) {
   }
   if (way.id === 885538909) {
     pts[0] = [-69.6, -111.7];
+  }
+  // Pier Road, past Actons: the gates of the first house and the third are not
+  // quite where the map has them. Each is in a gap in src/world/pierRoad.ts.
+  if (way.id === 878610699) {
+    pts.splice(0, pts.length, [180.7, 290.5], [186, 287.7], [192.2, 284.3]);
+  }
+  if (way.id === 878610701) {
+    pts.splice(pts.length - 2, 2, [199.4, 310.5], [204.7, 307.7]);
   }
   // Robin Rise: the tarmac stops where its paved court begins.
   if (way.id === 752939377) {

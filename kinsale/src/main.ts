@@ -27,6 +27,7 @@ import {
   CLOUDS,
   DOGS,
   FIRST_LOOK,
+  FLY,
   GULLS,
   JAEGER,
   KART,
@@ -40,21 +41,40 @@ import {
   RALLY,
   SAILING,
   REFLECTED,
+  SPECK,
   STABLES,
   TOGETHER,
   TOURS,
   TRIM,
   UNREFLECTED,
+  WATER,
   SALON,
   SAMS,
   UNSEEN,
   VIEW,
+  EASE,
+  SHADOW,
 } from "./config";
 import {noBubble} from "./core/noBubble";
 import {Address} from "./core/address";
 import {breathe} from "./core/breathe";
-import {levelToTry, tooMuch, tooSlow, trying} from "./core/careful";
-import {LEVELS, askedFor, firstLevel, lookAtDevice} from "./core/device";
+import {levelToTry, remembered, tooMuch, tooSlow, trying} from "./core/careful";
+import {
+  type Device,
+  LEVELS,
+  askedFor,
+  dotsToPoint,
+  firstLevel,
+  lookAtDevice,
+} from "./core/device";
+import {keepDetail, pickedDetail} from "./core/detail";
+import {Gauge} from "./core/gauge";
+import {Hung} from "./render/hung";
+import {buildDebug} from "./ui/debug";
+import {boxReport, happened, keepBox, openBox} from "./core/blackBox";
+import {paintPage} from "./render/page";
+import {buildEdges} from "./ui/edges";
+import {ScreenLog} from "./core/screenLog";
 import {FlyCamera} from "./core/flyCamera";
 import {ForceField} from "./world/forceField";
 import {Sound, type From} from "./core/sound";
@@ -71,11 +91,17 @@ import {
   nearIn,
   placeAt,
   placeIn,
+  latOf,
+  lonOf,
 } from "./core/placeLink";
 import {tourIn} from "./core/tours";
-import {Friends, besideOf} from "./together/friends";
+import {BarRound} from "./together/barRound";
+import {type Friend, Friends, besideOf, placeOf} from "./together/friends";
 import {Party, invitedTo} from "./together/party";
+import {type Asked, Plays} from "./together/plays";
+import {SharedRace, machineOf} from "./together/sharedRace";
 import {stateOf} from "./together/state";
+import {buildAsking} from "./ui/asking";
 import {buildTogether} from "./ui/together";
 import {
   keepSpeeds,
@@ -244,6 +270,7 @@ import {plaques} from "./world/plaques";
 import {seats} from "./world/seats";
 import {buildTerrain} from "./world/terrain";
 import {fetchTown, readTown} from "./world/town";
+import {buildPierRoad} from "./world/pierRoad";
 import {buildTownPark} from "./world/townPark";
 import {buildWater, heightTexture} from "./world/water";
 
@@ -271,14 +298,21 @@ async function start(): Promise<void> {
     return;
   }
 
+  openBox();
+  // From the very start, as which way up it was opened may be what matters.
+  const screenLog = new ScreenLog(app);
   // What the device can be asked for.
   const device = lookAtDevice();
   if (!device) {
     sayTrouble("cannot");
     return;
   }
-  const asked = askedFor();
   const tried = levelToTry(firstLevel(device));
+  if (tried.fell) {
+    keepDetail(null);
+  }
+  const picked = pickedDetail();
+  const asked = askedFor() ?? picked;
   const level = asked ?? tried.level;
   const quality: Quality = QUALITY[LEVELS[level]];
 
@@ -304,13 +338,19 @@ async function start(): Promise<void> {
   await arrival.open();
   // From here on it may be more than the device can hold. If it was asked for
   // by name, though, that says nothing about what it should be given.
-  const standing = asked === null ? trying(level) : () => {};
+  // One picked in the settings is tried every time, and so has to be noted.
+  const noted = askedFor() === null;
+  const standing = noted ? trying(level) : () => {};
   /** It is more than the device can hold: again with less, if there is any
    *  less, or say so. */
   let given = false;
   const giveWay = (): void => {
+    happened("gives way");
     given = true;
-    if (asked === null && tooMuch(level)) {
+    if (picked !== null) {
+      keepDetail(null);
+    }
+    if (noted && tooMuch(level)) {
       location.reload();
     } else {
       sayTrouble("stopped");
@@ -319,7 +359,18 @@ async function start(): Promise<void> {
   try {
     // Whether there is no room for the town and for a room as well.
     const tight = (device.touch || level > 0) && !near;
-    await build(app, arrival, packed, quality, level, tight, standing, giveWay);
+    await build(
+      screenLog,
+      app,
+      arrival,
+      packed,
+      device,
+      quality,
+      level,
+      tight,
+      standing,
+      giveWay,
+    );
   } catch (e) {
     if (given) {
       // Already seen to: this is only what was going on at the time.
@@ -370,9 +421,11 @@ function blindsOf(g: Grid): Blinds {
 }
 
 async function build(
+  screenLog: ScreenLog,
   app: HTMLElement,
   arrival: Arrival,
   packed: ArrayBuffer,
+  device: Device,
   quality: Quality,
   level: number,
   tight: boolean,
@@ -381,6 +434,7 @@ async function build(
 ): Promise<void> {
   const DONE = ARRIVAL.done;
   const renderer = buildRenderer(app);
+  const gauge = new Gauge(renderer);
   // A tablet may take the graphics card back while the game is put away. The
   // town is not kept in memory once it is on the card (see `onCard` in
   // render/builder.ts), so there is nothing to put back: build it again.
@@ -394,8 +448,10 @@ async function build(
     if (away) {
       return;
     }
-    if (!steady) {
-      // Taken back while the town was still going up.
+    happened("graphics card taken back");
+    if (!steady || !document.hidden) {
+      // Taken back while the town was still going up, or while it was being
+      // looked at: which is for having asked too much of it.
       giveWay();
       return;
     }
@@ -686,6 +742,7 @@ async function build(
     () => buildMunicipalHall(streets),
     () => buildBowlingGreen(streets),
     () => buildTownPark(streets, shore),
+    () => buildPierRoad(streets, shore),
     () => buildConvent(streets),
     () => buildLongQuayHouse(streets),
     () => buildRobinRise(streets),
@@ -729,6 +786,7 @@ async function build(
     thing.updateMatrixWorld();
     thing.updateMatrixWorld = () => {};
   }
+  const moorings = new THREE.Box3().setFromObject(harbour.group);
   const unseen = new Unseen(blindsOf(map.ground));
   const parts = new Set<THREE.Mesh>();
   for (const thing of [
@@ -1034,6 +1092,7 @@ async function build(
         return;
       }
       if (fleet.near) {
+        plays.ask("boat", {which: fleet.all.indexOf(fleet.near)});
         fleet.take(fleet.near);
         flyer.sail(fleet.near);
         return;
@@ -1101,6 +1160,7 @@ async function build(
       elevation: from.elevation + (to.elevation - from.elevation) * k,
     };
     sun.shineFrom(daylight(shown));
+    paintPage();
     if (sweep.t >= 1) {
       sweep = null;
       relight();
@@ -1291,13 +1351,13 @@ async function build(
     {
       // It steps up a kerb, and not on to a table.
       floor: (x, z, y) =>
-        // The stone sails on the quay are for riding up. They are solid as
-        // well, but only their sides keep anybody out.
+        // The low stone sail on the quay is for riding up. It is solid as well,
+        // but only its sides keep anybody out.
         Math.max(
           PERSON.floats,
           streets.top(x, z),
           decks.top(x, z, y + 0.45),
-          slides.top(x, z, y + 0.45),
+          slides.ramp(x, z, y + 0.45),
         ),
       kind: loose,
       wet: (x, z, floor) =>
@@ -1371,11 +1431,33 @@ async function build(
     karting.stop();
     setSpeeds();
   };
+  /** A race: with the others, if there are any and they would like to. */
+  const racing = (course: string): void => {
+    if (!flyer.driven) {
+      return;
+    }
+    picking = false;
+    if (plays.askRace(course, garage.now.bike ? "bike" : "kart")) {
+      leave();
+    } else {
+      enter("race", course);
+    }
+  };
+  /** And only driving about in it, which they may like to do as well. */
+  const alongInThis = (): void => {
+    const {car, bike} = garage.now;
+    plays.ask(car ? "rally" : bike ? "cycle" : "kart");
+  };
   const contests = buildKarting(
     app,
     {
       choose: (what, course) => {
         picking = false;
+        if (what === "race") {
+          racing(course);
+          return;
+        }
+        alongInThis();
         if (what !== "drive") {
           enter(what, course);
         }
@@ -1385,7 +1467,14 @@ async function build(
         garage.now.hopOut();
       },
       done: leave,
-      again: contest => enter(contest, karting.track?.plan.id),
+      again: contest => {
+        const course = karting.track?.plan.id;
+        if (contest === "race" && course) {
+          racing(course);
+        } else {
+          enter(contest, course);
+        }
+      },
       look: () => {
         flyer.cockpit = !flyer.cockpit;
       },
@@ -1402,6 +1491,10 @@ async function build(
     const {x, z} = now.velocity;
     const still = Math.hypot(x, z) < OUTFIT.moving;
     if (!flyer.driven || !still) {
+      if (picking && flyer.driven) {
+        // Off in it with nothing picked.
+        alongInThis();
+      }
       picking = false;
     }
     contests.offer(picking && !flyer.dressing, rideOf(now));
@@ -1485,6 +1578,11 @@ async function build(
       return;
     }
     getOff();
+    // In a kart there is still a choice of what to do, and at the bar they are
+    // asked once they are in there.
+    if (what === "horse" || what === "balloon" || what === "groom") {
+      plays.ask(what);
+    }
     if (what === "kart") {
       kart.waitFor(BESIDE.waits);
       flyer.flyBeside(kart, BESIDE.kart);
@@ -1547,8 +1645,14 @@ async function build(
     sound,
     () => sleevesOf(person.wears),
     {
-      opened: hush,
+      opened: () => {
+        hush();
+        if (!party.round) {
+          bar.start();
+        }
+      },
       left: () => {
+        party.pulls(null);
         sound.clap(0.25);
         putOut(samsBar, SAMS.leaves);
       },
@@ -1605,10 +1709,17 @@ async function build(
       sound.puff();
     }
   };
+  /** Each comes when it comes, and may be looked at as soon as it has. */
+  const warmUp = (thing: THREE.Object3D): void => {
+    void picture.warm(thing, scene, camera).catch(() => {
+      // Then it is got ready when it is first seen, as it would have been.
+    });
+  };
   // Nobody waits for it: it is there by the time they have walked over.
   void kart
     .load()
     .then(() => {
+      warmUp(kart.group);
       if (kart.helmet) {
         person.giveHat(kart.helmet);
       }
@@ -1619,12 +1730,16 @@ async function build(
     .catch(() => {
       // Then there is no kart, and everything else is as it was.
     });
+  // Made of paint and not fetched, but they hang a long way off, and would be
+  // got ready in the middle of a drive when they come over the hill.
+  warmUp(balloons.group);
   void previews.groom();
   // And as quietly for each of the others.
   garage.all.slice(1).forEach(one => {
     void one
       .load()
       .then(() => {
+        warmUp(one.group);
         if (one.looks && one.car?.id === PREVIEW.rally.which) {
           previews.rally(one.looks);
         }
@@ -1731,6 +1846,32 @@ async function build(
   readout.show(keptDev());
   buildThanks(app, hud);
   flyer.onRead = buildPlaque(app);
+  const debug = buildDebug(
+    app,
+    () => {
+      const {x, y, z} = camera.position;
+      const size = picture.size;
+      return [
+        `Kinsale, ${new Date().toISOString()}`,
+        `Detail: ${LEVELS[level]} (${askedFor() !== null ? "asked for" : pickedDetail() === null ? "automatic" : "picked"}), eased ${ease.step} of ${EASE.length}, sharpness ${sharpness.share}`,
+        `Begins at ${LEVELS[firstLevel(device)]}; before: ${remembered()}`,
+        `Drawn at ${size.x}x${size.y}, screen ${screen.width}x${screen.height} at ${window.devicePixelRatio}`,
+        `At ${latOf(z).toFixed(5)}, ${lonOf(x).toFixed(5)}, ${y.toFixed(0)} m up, ${flyer.riding ? "on a horse" : flyer.driven ? "driving" : flyer.doing.way}`,
+        `Up for ${Math.round(performance.now() / 1000)} s`,
+        "",
+        ...boxReport(),
+        "",
+        ...screenLog.report(),
+        "",
+        ...gauge.report(),
+        "",
+        `GPU: ${device.gpu}, pictures up to ${device.widest}`,
+        `Processors ${window.navigator.hardwareConcurrency ?? "?"}, memory ${device.memory ? `${device.memory} GB` : "not said"}`,
+        window.navigator.userAgent,
+      ].join("\n");
+    },
+    buildEdges(app, screenLog),
+  );
   const settings = buildDressing(
     app,
     keptLook(),
@@ -1738,8 +1879,21 @@ async function build(
     speedsShown,
     keptDev(),
     moment,
+    {picked: pickedDetail(), level},
     switches[1].root,
     {
+      detail: to => {
+        keepDetail(to);
+        // To come back to where they are, and not by way of space; and one
+        // that is asked for in the address would be in place of this.
+        history.replaceState(
+          history.state,
+          "",
+          `${location.pathname}#${spotIn(flyer.whereabouts)}`,
+        );
+        location.reload();
+      },
+      debug,
       speeds: shown => {
         speedsShown = shown;
         keepSpeedsShown(shown);
@@ -1753,6 +1907,7 @@ async function build(
         sweep = null;
         shown = sunAt(when);
         sun.shineFrom(daylight(shown));
+        paintPage();
         // What takes longest is only done once the finger has stopped.
         clearTimeout(settling);
         settling = setTimeout(relight, 90);
@@ -1796,50 +1951,158 @@ async function build(
   );
   const friends = new Friends(
     party,
-    {floor: under, garage, balloons, fleet},
+    {floor: under, garage, balloons, fleet, mine: () => flyer.sails},
     app,
   );
   scene.add(friends.group);
-  const goToFriend = (seat: number): void => {
+  /** Who they are to be looking at once they have come down. */
+  let faces: Friend | null = null;
+  const face = (one: Friend): void => {
+    // Wherever there was ground for them, which may be the nearest shore.
+    const {x, y, z} = one.at;
+    const [dx, dz] = [x - flyer.position.x, z - flyer.position.z];
+    flyer.yaw = flyer.doing.yaw = Math.atan2(-dx, -dz);
+    flyer.pitch = THREE.MathUtils.clamp(
+      Math.atan2(y - flyer.doing.feet.y, Math.hypot(dx, dz)),
+      -0.1,
+      TOGETHER.behind.nod,
+    );
+  };
+  /** Flies there; or is put there `atOnce`, for somebody who has only just come
+   *  in from space. */
+  const goToFriend = (seat: number, atOnce = false): void => {
     const one = friends.find(seat);
     if (!one?.here || flyer.dressing) {
       return;
     }
     getOff();
-    const {x, y, z} = one.at;
-    if (one.aloft) {
-      // Behind them, as there is nothing up there to stand on. With gravity it
-      // is from the ground, and further off the higher they are, looking up.
-      const {back, up, off, most, nod} = TOGETHER.behind;
-      const high = y - under(x, z, y);
-      const far = flyer.gravity
-        ? THREE.MathUtils.clamp(high * off, back, most)
-        : back;
-      flyer.goBack({
-        x: x + Math.sin(one.yaw) * far,
-        y: y + up,
-        z: z + Math.cos(one.yaw) * far,
-        yaw: one.yaw,
-        flies: true,
-        pitch: null,
-        zoom: null,
-        unseen: null,
-      });
-      if (flyer.gravity) {
-        // Wherever there was ground for them, which may be the nearest shore.
-        const [dx, dz] = [x - flyer.position.x, z - flyer.position.z];
-        flyer.yaw = flyer.doing.yaw = Math.atan2(-dx, -dz);
-        flyer.pitch = THREE.MathUtils.clamp(
-          Math.atan2(y - flyer.doing.feet.y, Math.hypot(dx, dz)),
-          -0.1,
-          nod,
-        );
-      }
-    } else {
+    faces = null;
+    if (!one.aloft) {
       flyer.flyBeside(one, besideOf(one));
+      return;
+    }
+    // Behind them, as there is nothing up there to stand on. With gravity it is
+    // from the ground, and further off the higher they are, looking up. They
+    // will have gone on by then, so it is to where they look to be off to.
+    const far = Math.hypot(
+      one.at.x - flyer.position.x,
+      one.at.z - flyer.position.z,
+    );
+    const takes = atOnce
+      ? 0
+      : Math.min(
+          FLY.swoopLongest,
+          FLY.swoopSeconds + (far / 1000) * FLY.swoopSecondsPerKm,
+        );
+    const {x, y, z} = one.at.clone().addScaledVector(one.going, takes);
+    const {back, up, off, most} = TOGETHER.behind;
+    const behind = flyer.gravity
+      ? THREE.MathUtils.clamp((y - under(x, z, y)) * off, back, most)
+      : back;
+    const to: Whereabouts = {
+      x: x + Math.sin(one.yaw) * behind,
+      y: y + up,
+      z: z + Math.cos(one.yaw) * behind,
+      yaw: one.yaw,
+      flies: true,
+      pitch: null,
+      zoom: null,
+      unseen: null,
+    };
+    if (atOnce) {
+      flyer.goBack(to);
+    } else {
+      flyer.flyBack(to);
+    }
+    faces = flyer.gravity ? one : null;
+  };
+  const talk = buildTogether(app, hud, party, friends, seat =>
+    goToFriend(seat),
+  );
+  /** The race they are all in, if they are. */
+  let shared: SharedRace | null = null;
+  party.onRivals = (n, at, all) => {
+    if (shared?.n === n) {
+      shared.hearRivals(at, all);
     }
   };
-  const talk = buildTogether(app, hud, party, friends, goToFriend);
+  /** On to the boat of whoever asked, or out behind it in another. */
+  const sailWith = ({by, name, which}: Asked, own: boolean): void => {
+    const lead = friends.lieOf(by);
+    const deck = own ? null : friends.deckOf(by);
+    const boat = own ? fleet.like(which) : null;
+    if (!lead || !(deck || boat)) {
+      talk.say(t("{} is not sailing any more.", name));
+      return;
+    }
+    getOff();
+    const {x, z, heading} = lead.lies;
+    flyer.standAt(x, z, heading - Math.PI / 2);
+    if (deck) {
+      flyer.crew(deck);
+      return;
+    }
+    fleet.take(boat!);
+    const going = friends.find(by)?.going ?? new THREE.Vector3();
+    boat!.comesAfter(lead.lies, going, placeOf(by, party.seat) + 1);
+    flyer.standAt(boat!.helm.x, boat!.helm.z, boat!.yaw);
+    flyer.sail(boat!);
+  };
+  const plays = new Plays(party, {
+    join: (asked, own) => {
+      if (asked.what === "boat") {
+        sailWith(asked, own);
+      } else if (asked.what === "pint") {
+        bar.join(asked.n);
+        if (!pub.on) {
+          getOff();
+          void pub.enter();
+        } else {
+          pub.again();
+        }
+      } else if (asked.what !== "race") {
+        goTry(asked.what);
+      }
+    },
+    start: start => {
+      if (flyer.dressing) {
+        return;
+      }
+      talk.shut();
+      contests.behind(() => {
+        getOff();
+        const {ride} = start;
+        const which = machineOf(ride, party.seat);
+        const one = (
+          ride === "kart" ? garage.karts : garage.all.filter(k => k.bike)
+        )[which];
+        garage.now = one;
+        one.seat(flyer);
+        picking = false;
+        shared = new SharedRace(party, friends, start);
+        karting.start("race", one, start.course, shared);
+        setSpeeds();
+        karting.update(camera.position, 0);
+      });
+    },
+    alone: ({course}) => {
+      talk.say(t("Nobody else can race just now."));
+      contests.behind(() => enter("race", course));
+    },
+    coming: (name, what) => {
+      if (what !== "pint") {
+        talk.say(`👋 ${t("{} is coming too!", name)}`);
+      }
+    },
+    home: (seat, n, time) => {
+      if (shared?.n === n) {
+        shared.hearHome(seat, time);
+      }
+    },
+    has: ({what, n}) => what === "pint" && party.round?.n === n,
+  });
+  const asking = buildAsking(app, party, plays);
+  const bar = new BarRound(party, plays, pub);
   party.onWorld = (world, who) => {
     const {moment: when} = world;
     if (who && JSON.stringify(sunAt(when)) !== JSON.stringify(sunAt(moment))) {
@@ -1869,7 +2132,10 @@ async function build(
   };
   window.addEventListener("pagehide", () => party.leaving());
   const doingNow = (indoors: boolean) => () =>
-    stateOf(flyer, herd, garage, balloons, fleet, person.wornOver, indoors);
+    stateOf(
+      ...([flyer, herd, garage, balloons, fleet] as const),
+      ...([person.wornOver, indoors, karting.sharing] as const),
+    );
   const meetFriends = (dt: number): void => {
     party.tick(dt, doingNow(false));
     if (mustBeSeen !== party.together) {
@@ -1879,15 +2145,30 @@ async function build(
     }
     friends.update(camera, !flyer.dressing, dt);
     talk.update();
+    if (faces && !flyer.swooping) {
+      if (faces.here) {
+        face(faces);
+      }
+      faces = null;
+    }
+    plays.tick(dt);
+    asking.update(
+      !flyer.dressing &&
+        !salon.on &&
+        karting.stage !== "grid" &&
+        karting.stage !== "run",
+    );
     const {present} = friends;
-    miniMap.others = present.map(({at, who}) => ({
-      x: at.x,
-      z: at.z,
+    // Whoever has gone in somewhere as well, at the door of it.
+    miniMap.others = friends.about.map(({seen, who}) => ({
+      x: seen.x,
+      z: seen.y,
       colour: TOGETHER.colours[who.seat],
+      name: who.name,
     }));
     if (joins && down && present.length > 0) {
       joins = false;
-      goToFriend(present[0].who.seat);
+      goToFriend(present[0].who.seat, true);
     }
   };
   /** The way in from space is over, and they can be taken anywhere. */
@@ -1895,6 +2176,7 @@ async function build(
   let eased = 1;
   let detail = 1;
   const fit = (share: number): void => {
+    happened(`sharpness ${share}`);
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const all = share * eased;
     picture.resize(Math.round(size.x * all), Math.round(size.y * all));
@@ -1908,13 +2190,18 @@ async function build(
       eased = less.size;
       fit(sharpness.share);
     },
-    () => tooSlow(level),
+    () => {
+      // One that was asked for says nothing about what it should be given.
+      if (askedFor() === null && pickedDetail() === null) {
+        tooSlow(level);
+      }
+    },
   );
   const sharpness: Sharpness = new Sharpness(fit, () => ease.more());
 
   const resize = (): void => {
     renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, quality.pixelRatio),
+      dotsToPoint(quality, app.clientWidth, app.clientHeight),
     );
     // Not the window's own width, which on Android is of the whole page and
     // of anything that sticks out of it.
@@ -1977,8 +2264,11 @@ async function build(
   const draw = (dt: number): void => {
     if (pub.on || salon.on) {
       party.tick(dt, doingNow(true));
+      plays.tick(dt);
     }
     if (pub.on) {
+      bar.update(dt);
+      asking.update(true, "pint");
       pub.draw(dt);
       return;
     }
@@ -1986,7 +2276,9 @@ async function build(
       return;
     }
     atDoors();
+    friends.begin(dt);
     flyer.update(dt);
+    gauge.lap("moving");
     herd.update(flyer, camera.position, dt);
     const {doing} = flyer;
     guest.yaw = doing.yaw;
@@ -2067,7 +2359,7 @@ async function build(
         ? null
         : flyer.floats
           ? "out"
-          : flyer.sails
+          : flyer.sails || flyer.crews
             ? "down"
             : balloons.near
               ? "balloon"
@@ -2145,7 +2437,9 @@ async function build(
           }
         : null,
     );
+    gauge.lap("animals and cars");
     play(dt);
+    gauge.lap("the rest");
     person.group.visible = !flyer.tooClose;
     leafGap.value += (flyer.gap - leafGap.value) * (1 - Math.exp(-6 * dt));
     const under = herd.under ?? garage.now.under;
@@ -2193,6 +2487,7 @@ async function build(
       [buildings.edges, TRIM.edgesFrom],
       [kerbs, TRIM.kerbsFrom],
       [duggan.fine, TRIM.seenFrom],
+      [greenery.hedged, SPECK.hedge * quality.crumbs * detail],
     ] as const) {
       for (const tile of group.children) {
         const {boundingSphere} = (tile as THREE.Mesh).geometry;
@@ -2201,9 +2496,12 @@ async function build(
           boundingSphere.distanceToPoint(camera.position) < reach;
       }
     }
-    terrain.update(camera.position, detail);
-    greenery.update(camera.position);
+    greenery.update(camera);
+    const afloat =
+      moorings.distanceToPoint(camera.position) <
+      SPECK.boat * quality.crumbs * detail;
     grass.update(camera.position, above);
+    gauge.lap("plants");
     renderer.info.reset();
     person.inFront(true);
     figure.draw(
@@ -2213,15 +2511,32 @@ async function build(
       !herd.under && garage.now.bike ? BIKES.shadow.ridden : undefined,
     );
     person.inFront(!inside);
-    // The ripples hide what is missing from it.
-    thinOut(camera.position, quality.crumbs * detail * REFLECTED);
-    water.reflect(renderer, scene, camera);
+    sun.draw(renderer, scene, camera, which => {
+      const share = SHADOW.detail[which];
+      gauge.shadow(which);
+      thinOut(camera.position, quality.crumbs * detail * share);
+      terrain.update(camera.position, detail * share);
+      // At anchor, and a dot or two long.
+      harbour.group.visible = afloat && which < 2;
+    });
+    harbour.group.visible = afloat;
+    gauge.lap("shadows");
+    // Before the reflection as well: that is what would be seen from down at
+    // the water, and whatever is behind something from up here is behind it
+    // from there too.
+    unseen.hide(camera, above, [solidParts, greenery.planted.children]);
+    gauge.lap("hiding");
+    water.reflect(renderer, scene, camera, unseen.sea, () => {
+      // The ripples hide what is missing from it.
+      const share =
+        unseen.sea > WATER.distant.from ? WATER.distant.share : REFLECTED;
+      terrain.update(camera.position, detail * share);
+      thinOut(camera.position, quality.crumbs * detail * share);
+      gauge.mirror();
+    });
+    terrain.update(camera.position, detail);
     thinOut(camera.position, quality.crumbs * detail);
-    // A shadow is drawn with what the camera could see, so when one is due it
-    // has to be shown everything.
-    if (!sun.lights.some(l => l.shadow.needsUpdate)) {
-      unseen.hide(camera, above, [solidParts, greenery.planted.children]);
-    }
+    gauge.lap("reflection");
     const hole = flyer.driven
       ? PEEPHOLE.kart
       : flyer.riding
@@ -2244,6 +2559,7 @@ async function build(
       flyer.tooClose || flyer.bare || inside ? 0 : wide,
     );
     picture.draw(scene, camera);
+    gauge.lap("drawing");
     peephole.close();
     unseen.restore();
     dim();
@@ -2270,6 +2586,8 @@ async function build(
   if (!party.resume(invited) && invited) {
     void joinIn(invited);
   }
+  // It may have been in the bar that they last were. They are not now.
+  party.pulls(null);
   if (tourCode) {
     void tours.open(tourCode, onLanding);
   } else {
@@ -2331,6 +2649,11 @@ async function build(
   }
 
   const address = new Address();
+  const hung = new Hung(renderer.getContext() as WebGL2RenderingContext);
+  keepBox(
+    () =>
+      `${LEVELS[level]}, drawn at ${picture.size.x}x${picture.size.y}, eased ${ease.step}, ${gauge.short}`,
+  );
   let last = performance.now();
   const frame = (now: number): void => {
     if (away) {
@@ -2338,8 +2661,15 @@ async function build(
     }
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
-    draw(dt);
+    // Asked for first: one that goes wrong would otherwise be the last.
     requestAnimationFrame(frame);
+    gauge.begin(now);
+    draw(dt);
+    gauge.end();
+    if (hung.since(now)) {
+      giveWay();
+      return;
+    }
     // How quickly the dogs are drawn says nothing about the town.
     if (salon.on) {
       return;
@@ -2354,7 +2684,13 @@ async function build(
   };
   requestAnimationFrame(frame);
   void peephole.prepare(() => picture.prepare(scene, camera));
-  requestAnimationFrame(() => requestAnimationFrame(() => arrival.leave()));
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      // Not before: on the way in from space the sky is black.
+      paintPage();
+      arrival.leave();
+    }),
+  );
   setTimeout(
     landed,
     sentTo || arrival.still ? 0 : ARRIVAL.swoop.seconds * 1000,
@@ -2372,6 +2708,7 @@ async function build(
         scene,
         camera,
         fly,
+        gauge,
         person,
         race,
         gulls,
@@ -2398,6 +2735,7 @@ async function build(
         garage,
         party,
         friends,
+        plays,
         settings,
         pub,
         salon,
@@ -2406,6 +2744,7 @@ async function build(
         sound,
         doors,
         stems,
+        slides,
         greenery,
         harbour,
         fleet,

@@ -332,10 +332,21 @@ export const LIGHT = {
   cornerDark: 1.15,
 };
 
-/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what a
- *  good phone or one of the newest iPad Pros is given; "light" is for cheaper
+/** How much is drawn. "high" is a laptop or a desktop; "tablet" is what a good phone or one of the newest iPad Pros is given; "light" is for cheaper
  *  phones, every other iPad, and any that ran out of memory with that; and "least" for when even that was
  *  too much: see core/careful.ts.
+ *
+ *  "fine" is for an iPhone: "light", with twice the dots and a little more to be
+ *  seen far off. Even a 17 Pro closed the page with "tablet", which is a gigabyte
+ *  on the graphics card, and froze soon after it came in from space with 1.8
+ *  million dots. **Go up from here a step at a time, on a real one**: what it did
+ *  is in the debug card (core/blackBox.ts). They go in order of memory, as it is
+ *  to have less of that that one is gone down to the next.
+ *
+ *  `pixelRatio` is how many dots are drawn to each point of the screen, and
+ *  `dots` is how many millions there may be in all, where that comes to more: a
+ *  phone has a third of the points that an iPad has, and at so many to each it
+ *  was given a third of the picture, on the sharper screen of the two.
  *
  *  `ground` is the width of the painted ground, pixels. 8192 over 5.3 km is
  *  0.65 m a pixel: enough for a field or a car park, and roads are real
@@ -376,6 +387,7 @@ export const QUALITY = {
     made: 4096,
     trimmed: 0,
     pixelRatio: 2,
+    dots: 0,
     samples: 4,
     shadow: 3072,
     clouds: 0.5,
@@ -404,6 +416,7 @@ export const QUALITY = {
     made: 2048,
     trimmed: 0.02,
     pixelRatio: 1.25,
+    dots: 1.25,
     samples: 2,
     shadow: 1536,
     clouds: 0.34,
@@ -425,12 +438,41 @@ export const QUALITY = {
     reflection: 768,
     mirrors: 1,
   },
+  fine: {
+    surface: 256,
+    ground: 2048,
+    made: 1024,
+    trimmed: 2,
+    pixelRatio: 1,
+    dots: 0.9,
+    samples: 2,
+    shadow: 1024,
+    clouds: 0.25,
+    corners: 8,
+    lettering: 0.35,
+    hedge: 4,
+    road: 3,
+    pots: 4,
+    flat: 0.5,
+    edge: 2,
+    grass: 12000,
+    fur: 0.55,
+    trees: 0.45,
+    detail: 0.2,
+    crumbs: 600,
+    leaves: 0.5,
+    woods: 0.7,
+    slack: 1,
+    reflection: 512,
+    mirrors: 1.5,
+  },
   light: {
     surface: 256,
     ground: 2048,
     made: 1024,
     trimmed: 2,
     pixelRatio: 1,
+    dots: 0.5,
     samples: 2,
     shadow: 1024,
     clouds: 0.34,
@@ -458,6 +500,7 @@ export const QUALITY = {
     made: 512,
     trimmed: 2,
     pixelRatio: 1,
+    dots: 0,
     samples: 0,
     shadow: 512,
     clouds: 0.25,
@@ -516,10 +559,24 @@ export const UNSEEN = {
   slivers: 320,
 };
 
+/** What is kept of how a visit went: core/blackBox.ts. */
+export const BOX = {
+  every: 1000,
+  events: 16,
+  /** The graphics card has hung if what it was given has not been drawn in
+   *  this long, milliseconds. */
+  hung: 12000,
+};
+
 /** What is remembered about a device: see core/careful.ts. */
 export const CAREFUL = {
   /** Days that it is remembered for that it was slow. */
   slowFor: 14,
+  /** Days before one that ran out of memory is tried with a little more again,
+   *  doubling each time that is too much; and the most it comes to. What the
+   *  town takes changes, and a phone may only have been full that day. */
+  heldFor: 14,
+  mostHeld: 224,
   /** Seconds of building after which somebody who leaves has given up on it,
    *  and it counts as too much. */
   givenUp: 60,
@@ -580,6 +637,9 @@ export const SHARPNESS = {
   rest: 20,
   mostRest: 320,
   away: 1,
+  /** The slowest of the frames that are left out of it, as a share of them: one
+   *  that stuck while something was fetched is not for want of fewer dots. */
+  stuck: 0.1,
 };
 
 export const GROUND = {
@@ -625,6 +685,11 @@ export const WATER = {
    *  A game that puts moving boats in will want the second lower. */
   reflectEvery: 2,
   reflectStillEvery: 10,
+  /** When all that can be seen of it is further off than this, metres, as from
+   *  a hill inland, this many times less often, and with small parts left out
+   *  this much sooner. It is smeared over more of the picture the further off
+   *  it is, and from here on is down to some fifty dots across. */
+  distant: {from: 600, times: 4, share: 0.12},
   /** Drawn this much wider than the view, so that there is some to spare at
    *  the edges when the camera turns between one and the next. */
   reflectWider: 1.08,
@@ -653,6 +718,10 @@ export const WATER = {
 export const UNREFLECTED = 1;
 /** And of what is in it, small parts are left out this much sooner. */
 export const REFLECTED = 0.4;
+/** Hedges and moored boats are not drawn at all from further off than small
+ *  parts of this size would be, metres: see `crumbs`. By then a hedge is half
+ *  a dot tall, and a boat two or three long. */
+export const SPECK = {hedge: 5, boat: 5};
 
 /** Not going through buildings: world/solids.ts. */
 export const BUMP = {
@@ -1717,6 +1786,15 @@ export const STREETS = {
       away: [-900, 700],
       wide: 2,
       brick: false,
+    },
+    // From Actons to Denis Quay, on the side of the hotel; across from it the
+    // quay is all setts, out to the water.
+    {
+      road: "Pier Road",
+      box: [150, 209, 236, 369],
+      away: [260, 250],
+      wide: 2.3,
+      brick: true,
     },
     // Farm Lane: past the mill, the field, the shop and Cluain Mara, and all
     // on the one side. The first is the lane down to the business park.
@@ -4898,8 +4976,10 @@ export const TOWN_PARK = {
       ],
     },
     {
+      // And so is the tall one: they lean back to back at the top.
       at: [45.1, 9],
       heading: 15,
+      twin: true,
       slabs: [
         {
           foot: 0,
@@ -4910,12 +4990,12 @@ export const TOWN_PARK = {
           wide: [2.6, 0.45],
         },
         {
-          foot: 4.4,
-          head: 2.95,
+          foot: 6.12,
+          head: 3.32,
           tall: 5.6,
-          bow: 0.8,
-          thick: 0.28,
-          wide: [1.7, 0.4],
+          bow: 1.8,
+          thick: 0.32,
+          wide: [2.6, 0.45],
         },
       ],
     },
@@ -5067,6 +5147,177 @@ export const TOWN_PARK = {
     slide: 0xe8b820,
     red: 0xc8322c,
     blue: 0x2f68b4,
+  },
+} as const;
+
+/** Pier Road from the lane by the playground to Denis Quay: the walls, hedges
+ *  and gates down the side of Actons, all but the one wall that is in
+ *  ROAD_WALLS, and the quay across from them. See world/pierRoad.ts. Everything
+ *  is placed by how far along the road it is, in metres from the first spot in
+ *  `line`, and how far out from the middle of it: more than nothing is the side
+ *  of the hotel. Measured off Street View, October 2025, where the same gates are
+ *  in view from one spot and the next. */
+export const PIER_ROAD = {
+  line: [
+    [153, 212.3],
+    [154.6, 215.3],
+    [163.7, 231.7],
+    [186.4, 273.7],
+    [194.5, 288.7],
+    [201, 300.8],
+    [205.8, 309.7],
+    [217.9, 331.8],
+    [234.1, 367.2],
+  ] as ReadonlyArray<readonly [number, number]>,
+  edge: 3.6,
+  /** The middle of the walls. */
+  wall: 6.45,
+  /** Actons' wall: from where to where, how tall, and how far it goes back in
+   *  along the drive; and the stones on edge along the top of it: how far from
+   *  one to the next, and the least and the most one stands up. */
+  actons: {from: 6.7, to: 67.5, tall: 0.95, back: 9.5},
+  cocks: {every: 0.24, tall: [0.12, 0.26], deep: 0.34, long: 0.13},
+  stone: 0x8b867a,
+  /** The garden walls: from where to where, of what, how tall, how tall the
+   *  railings on them are, and how high the hedge behind them is. */
+  walls: [
+    // The white house: a low wall, and a hedge over your head.
+    [73.9, 79, "stone", 1, 0, 2.9],
+    [84.8, 89.2, "stone", 1, 0, 2.9],
+    // The dark one: a wall too high to see over, and then a blue one.
+    [90.5, 95.4, "stone", 2.2, 0, 0],
+    [102.6, 105.7, "blue", 0.55, 0.5, 2.5],
+    [111.2, 132.6, "blue", 0.55, 0.5, 2.5],
+    // The garden on the corner: brick, and clipped.
+    [155.8, 159.3, "brick", 0.4, 0, 2.1],
+    [160, 166.2, "brick", 0.55, 0, 1.7],
+  ] as ReadonlyArray<
+    readonly [
+      number,
+      number,
+      "stone" | "blue" | "brick",
+      number,
+      number,
+      number,
+    ]
+  >,
+  /** How thick they are and the hedge is, and how far behind the wall the
+   *  middle of the hedge is. */
+  thick: 0.4,
+  hedge: {thick: 0.95, back: 0.7},
+  /** The colour of each, and of its cap. */
+  faces: {
+    stone: [0x8b867a, 0x9a968b],
+    blue: [0x59687a, 0x4f5c6b],
+    brick: [0x9a5a45, 0x8f5340],
+  },
+  /** From where to where, how tall, and of what. */
+  piers: [
+    [73.3, 73.9, 1.5, "stone"],
+    [79, 79.8, 1.75, "stone"],
+    [84, 84.8, 1.75, "stone"],
+    [89.2, 90.5, 2.3, "stone"],
+    [95.4, 97, 2.35, "stone"],
+    [99.5, 100.4, 2.35, "stone"],
+    [100.4, 101.2, 2.45, "blue"],
+    [102, 102.6, 2.35, "blue"],
+    [105.7, 106.6, 2.45, "blue"],
+    [110.4, 111.2, 2.45, "blue"],
+    [155, 155.8, 1.75, "brick"],
+    [159.3, 160, 1.45, "brick"],
+    [166.2, 166.9, 1.6, "brick"],
+  ] as ReadonlyArray<
+    readonly [number, number, number, "stone" | "blue" | "brick"]
+  >,
+  pierDeep: 0.7,
+  /** From where to where, how tall, what colour, and whether its two leaves
+   *  stand open, folded back into the drive. */
+  gates: [
+    {from: 79.8, to: 84, tall: 1.9, color: 0x4a2c26, open: false},
+    {from: 97, to: 99.5, tall: 2.1, color: 0x57302a, open: false},
+    {from: 101.2, to: 102, tall: 2.1, color: 0xa29a8a, open: false},
+    {from: 106.6, to: 110.4, tall: 1.9, color: 0xa29a8a, open: true},
+  ] as ReadonlyArray<{
+    from: number;
+    to: number;
+    tall: number;
+    color: number;
+    open: boolean;
+  }>,
+  board: 0.14,
+  lamps: [21.3, 58.6, 88.9, 126, 158],
+  lampOut: 5.5,
+  lampTall: 7,
+  /** What divides the car park and the gardens, in metres east and south; and
+   *  the brick and hedge round the corner into Denis Quay. */
+  between: [
+    {
+      line: [
+        [183, 280.5],
+        [180.5, 285.8],
+        [174, 292],
+        [150, 304.7],
+      ],
+      tall: 2.3,
+    },
+    {
+      line: [
+        [191, 299.6],
+        [181.4, 302.6],
+        [169.5, 308.6],
+      ],
+      tall: 1.9,
+    },
+  ] as ReadonlyArray<{
+    line: ReadonlyArray<readonly [number, number]>;
+    tall: number;
+  }>,
+  corner: {long: 20, brick: 0.55, hedge: 1.7},
+  /** The bed behind Actons' wall in front of the pool: from, to and how far
+   *  out, russet bushes this far apart; and the cabbage palm in it. */
+  bed: {from: 13, to: 27, out: 7.9, every: 1.15, palm: [19.6, 9]},
+  russet: [0x7b5236, 0x8a5f3a, 0x6c6a35],
+  /** The setts of the quay: from where to where, how near the edge of it they
+   *  stop, and how far over the road they are. */
+  quay: {
+    from: 25,
+    to: 101,
+    step: 1.5,
+    wall: 0.55,
+    furthest: 20,
+    kerb: 0.12,
+    proud: 0.045,
+    setts: 0x6f6c68,
+    kerbStone: 0x9a968c,
+  },
+  /** Tarmac over the corner between the road and the slip, level with the one
+   *  and the other: from where to where, and how far out. The map has a kerb
+   *  all round it, as if it were a lawn. */
+  slip: {from: 0, to: 20, out: [3.4, 8.8], step: 2, proud: 0.03},
+  /** Bollards at the kerb in front of the mast. */
+  bollards: {from: 26, to: 41, every: 3.5, out: 4.1, tall: 1},
+  /** The ship's mast: where; how tall; the height and the length of each of
+   *  its yards, which lie across the corner; and the height of its top. */
+  mast: {
+    at: [37, -10.8],
+    tall: 21.5,
+    yards: [
+      [7, 10],
+      [16.4, 8.4],
+    ],
+    top: 8.6,
+    pole: 0x4a4744,
+    plinth: 0x8d877a,
+  },
+  /** The little boat of steel and wood, sailing on a block of stone. */
+  boat: {
+    at: [28.4, -11],
+    block: [3.4, 2, 1],
+    long: 3,
+    wide: 1.1,
+    sail: 2.4,
+    hull: 0x4b2a22,
+    steel: 0x8b9092,
   },
 } as const;
 
@@ -6776,6 +7027,18 @@ export const ROAD_WALLS = {
       cover: 2,
       leaf: 0.6,
       ivy: 0.8,
+    },
+    // ---- Pier Road, from Actons to Denis Quay ----
+    // The stone house, behind its high wall with a door in it. Actons' wall and
+    // those of the gardens are in world/pierRoad.ts with their gates: they are in
+    // bits too near to the drives to be found from here.
+    {
+      from: [216.4, 329.1],
+      to: [225.7, 348.8],
+      side: "right",
+      tall: 2.3,
+      face: "rubble",
+      door: {at: [214.1, 338.4], wide: 0.95, tall: 2.05, color: 0x5a2b27},
     },
   ] as ReadonlyArray<RoadWall>,
 };
@@ -12434,6 +12697,11 @@ export const GREEN = {
   /** Room to leave above the ground for any tree, metres. */
   tallest: 14,
   nearStep: 6,
+  /** Those near are sorted out again after the camera has gone that far,
+   *  metres, or turned this far, radians; and how far out from its trunk any
+   *  crown of size 1 comes. */
+  nearTurn: 0.1,
+  crown: 5.5,
   nearMost: 4000,
   /** Blades of grass reach this far from the camera, metres. */
   grassReach: 34,
@@ -13062,6 +13330,18 @@ export const SHADOW = {
   /** How far ahead of the camera a square is centred, as a share of its
    *  half-width, so most of it is in front and little is wasted behind. */
   ahead: 0.72,
+  /** Going quickly, one would be due nearly every picture. So there are this
+   *  many pictures between one and the next, unless the camera has gone this
+   *  share of the half-width, when it would soon be out of the square. */
+  apart: 6,
+  soonest: 0.3,
+  /** Coming down, a square halves only this much lower than where it doubled,
+   *  or flying along at that height would have it made over and over. */
+  settles: 0.85,
+  /** For each of the three, how far off small parts of buildings and the
+   *  ground's own detail are kept in it, as a share of what the picture has. A
+   *  dot of the widest is metres across, and most of them are far less. */
+  detail: [1, 0.5, 0.2] as const,
 };
 
 /** The person you are, in front of the camera: src/person. Metres, seconds and
@@ -13459,6 +13739,35 @@ export const BARRIER = {
   sky: 600,
   /** In front of the water and behind the spray. */
   order: 5,
+};
+
+/** The low stone sail on the Pier Road, which is gentle enough to be ridden up
+ *  and shot off the top of: world/slides.ts has which ones are. */
+export const RAMP = {
+  /** One that rises more than this for each metre along is only a wall. */
+  steepest: 1,
+  /** On foot and on a horse: how fast they have to be going up it at the top to
+   *  leave it, metres a second, or they only go over. A walk is 1.5 and a run is
+   *  4.8. And how fast they go up it at the very most, along the slope: a horse
+   *  at a full gallop would be over the top of the town. */
+  least: 2.6,
+  most: 18,
+  /** What pulls them down again, which is only what there really is: HOP.gravity
+   *  is brisker, to have a jump over and done with. And how much they can steer
+   *  up there, which is hardly. */
+  gravity: 9.81,
+  drift: 0.35,
+  /** On wheels: how much faster the ground has to be dropping away than they are,
+   *  metres a second, to leave it. */
+  lets: 1,
+  /** How soon the nose comes round to the way it is going in the air, a second,
+   *  and how much of the way. It lands on the back wheels, or flat. */
+  noses: 1.6,
+  follows: 0.55,
+  /** How much of the speed it lands with it bounces up again with, if that is as
+   *  much as this, metres a second. */
+  bounce: 0.16,
+  hard: 3,
 };
 
 export const HOP = {
@@ -13973,6 +14282,12 @@ export const RACING = {
   grid: {from: 3.2, apart: 3.6, aside: 1.25},
   /** Seconds between the numbers before the start. */
   count: 0.9,
+  /** In a race with friends, each screen has the others where it last heard that
+   *  they were, and one of them drives whoever nobody is playing. How many times
+   *  a second it says where those are; how quickly they are eased there, and from
+   *  how far off they are just put there, metres; and how long after the last
+   *  word of them another screen drives them for itself, seconds. */
+  shared: {rate: 15, eases: 6, jump: 12, alone: 1},
   /** The other three: the colour of the kart, what whoever is in it has on, as
    *  the places in the lists in person/look.ts, how good they are, of 1, and
    *  where on the road they like to be, of 1 each way. */
@@ -14934,6 +15249,8 @@ export const MINI_MAP = {
    *  main, through, street, pedestrian and service. */
   roads: [34, 26, 18, 14, 9] as const,
   road: "#fffdf5",
+  /** How big the names of the others are on it, pixels. */
+  letters: 12,
   /** The dot, pixels across half of it, and its tail: how long at a walk, for
    *  each metre a second more, and at most. */
   dot: 5,
@@ -15353,10 +15670,12 @@ export const SAILING = {
    *  radians; and how far its bow comes up. Then its steering wheel, at the
    *  boat's own size: where the middle of it is, along it and up, how big it is,
    *  and where what it is on goes to from there; and how high the floor is.
-   *  Then where its rudder hangs, and how far up and down and back it goes from
-   *  there; what it weighs, kilos; the quickest it comes round, radians a
-   *  second; how much water it throws up behind; and how far off the camera is,
-   *  in times of how far it is when they walk, and how much higher. */
+   *  After that is where there is room for anybody who is along with whoever is
+   *  sailing it, along it and across. Then where its rudder hangs, and how far up
+   *  and down and back it goes from there; what it weighs, kilos; the quickest it
+   *  comes round, radians a second; how much water it throws up behind; and how
+   *  far off the camera is, in times of how far it is when they walk, and how
+   *  much higher. */
   kinds: [
     {
       most: 10,
@@ -15366,6 +15685,11 @@ export const SAILING = {
       r: 0.42,
       post: [0.12, -0.85],
       floor: 0.98,
+      crew: [
+        [-3.3, 0.85],
+        [-3.3, -0.85],
+        [-4.5, 0.75],
+      ],
       hangs: [-5.03, 0],
       blade: {head: 0.8, foot: -0.95, wide: 0.62},
       weighs: 5000,
@@ -15381,6 +15705,11 @@ export const SAILING = {
       r: 0.3,
       post: [0.4, 0],
       floor: 1.04,
+      crew: [
+        [-2.5, 0.85],
+        [-2.5, -0.85],
+        [-3.3, 0],
+      ],
       hangs: [-4.7, 0],
       blade: {head: 0.62, foot: -0.7, wide: 0.5},
       weighs: 3800,
@@ -15396,6 +15725,11 @@ export const SAILING = {
       r: 0.34,
       post: [0.4, 0],
       floor: 1.28,
+      crew: [
+        [-1.5, 0.9],
+        [-1.5, -0.9],
+        [-2.3, 0],
+      ],
       hangs: [-4.74, 0],
       blade: {head: 1.1, foot: -0.9, wide: 0.75},
       weighs: 8500,
@@ -15411,6 +15745,11 @@ export const SAILING = {
       r: 0.25,
       post: [0.45, -0.3],
       floor: 0.79,
+      crew: [
+        [-1.05, 0.6],
+        [-1.05, -0.6],
+        [-1.88, 0.45],
+      ],
       hangs: [-3.24, 0],
       blade: {head: 0.5, foot: -0.6, wide: 0.45},
       weighs: 1600,
@@ -15426,6 +15765,11 @@ export const SAILING = {
       r: 0.72,
       post: [0.2, -1.9],
       floor: 3.3,
+      crew: [
+        [-9.9, 1.25],
+        [-9.9, -1.25],
+        [-10.6, 0.5],
+      ],
       hangs: [-12.52, 0],
       blade: {head: 1.3, foot: -1, wide: 1.1},
       weighs: 75000,
@@ -15500,6 +15844,14 @@ export const SAILING = {
   /** With nobody in it or anywhere near it, and out of their sight, it is back
    *  on its mooring after so many seconds. */
   back: {near: 60, after: 6},
+  /** Somebody who sails along with another is put down this far behind them,
+   *  metres from the middle of one to the middle of the other, and `each` more
+   *  for everybody before them; or further back if there is no room, or that far
+   *  to one side. */
+  after: {back: 19, each: 15, tries: 9, aside: 9},
+  /** Aboard somebody else's, with no more word of it, they stay on it for so
+   *  many seconds. */
+  waitsFor: 4,
   /** How far it heels over in the wind, radians, and how soon; how long the
    *  sails take to go up and come down, seconds; and how full they are, metres. */
   heels: 0.13,
@@ -17253,6 +17605,20 @@ export const BALLINACUBBY = {
 } as const;
 
 /** The hidden settings for whoever is making the game: ui/readout.ts. */
+/** What is kept of how hard the game is working: see core/gauge.ts. */
+export const GAUGE = {
+  /** Pictures that are looked back over: half a minute at sixty a second. */
+  frames: 1800,
+  /** A picture this late, milliseconds, can be felt, and is written down with
+   *  all that was going on; and how many of those are kept. */
+  late: 50,
+  kept: 40,
+  /** Later than this is a tab that was put away. */
+  away: 3000,
+  /** How long the button says that it has copied, milliseconds. */
+  says: 1800,
+} as const;
+
 export const DEV = {
   /** So many taps on the word "Settings", each within so many seconds of the
    *  last, open them; and the same again puts them away. */
@@ -17310,10 +17676,24 @@ export const TOGETHER = {
   name: 20,
   /** A colour for each, for their name, and their dot on the little map. */
   colours: ["#1f7ae0", "#e2662f", "#8a3fc4", "#1f9d55"],
+  /** And which of KARTS each has in a race with the others, the nearest there is
+   *  to that. */
+  karts: [3, 2, 1, 0],
+  /** Asking the others along. How long an invitation is up, seconds, and how
+   *  long whoever asked them to a race waits for the last of them to say; how
+   *  long after that it starts, for everybody to be there by; and how soon the
+   *  same person can ask for the same thing again without being a pest. */
+  asking: {up: 25, waits: 20, starts: 5.5, again: 45},
+  /** Somebody who was at the bar with them and has gone may only be between one
+   *  page and the next. They are waited for this long, seconds. */
+  pulling: 30,
   /** Metres: how far off they are still drawn; how far over their feet their
    *  name is, and over what they ride; and from how far off it says how far. */
   seenFrom: 700,
-  tag: {foot: 2.15, horse: 2.9, kart: 1.9, balloon: 2.7, boat: 2.15},
+  tag: {
+    ...{foot: 2.15, horse: 2.9, kart: 1.9, balloon: 2.7},
+    ...{boat: 2.15, crew: 2.15},
+  },
   /** How fast somebody else's boat goes for the most froth behind it, metres a
    *  second. */
   froths: 6,

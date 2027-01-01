@@ -16,15 +16,19 @@ import {SHORE_GLSL} from "./shore";
 
 export interface Sea {
   mesh: THREE.Mesh;
-  /** Draws the scene upside down into what the sea shows. Call it before the
-   *  scene itself is drawn. */
   /** Draw the reflection this many times less often. */
   ease(times: number): void;
+  /** Draws the scene upside down into what the sea shows. Call it before the
+   *  scene itself is drawn. Whether it did: the last one may still do.
+   *  `off` is how far away the nearest of the sea is, metres, and `ready` is
+   *  called first if it is to be drawn. */
   reflect(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
-  ): void;
+    off: number,
+    ready: () => void,
+  ): boolean;
 }
 
 /** The ground's heights as something a shader can look up. */
@@ -354,7 +358,7 @@ export function buildWater(
     ease(times) {
       rarely = kept * times;
     },
-    reflect(renderer, scene, camera) {
+    reflect(renderer, scene, camera, off, ready) {
       bent.visible = splash.value.z < CANNON.hollow.lasts;
       camera.updateMatrixWorld();
       since++;
@@ -364,11 +368,14 @@ export function buildWater(
       // Another time of day: no sunset in the sea at midnight.
       const relit = !lastLight.equals(zenith.value);
       const every =
-        rarely * (still ? WATER.reflectStillEvery : WATER.reflectEvery);
+        rarely *
+        (still ? WATER.reflectStillEvery : WATER.reflectEvery) *
+        (off > WATER.distant.from ? WATER.distant.times : 1);
       if (!jumped && !relit && (!seen || since < every)) {
-        return;
+        return false;
       }
       since = 0;
+      ready();
       lastLight.copy(zenith.value);
       lastAt.copy(camera.position);
       lastTurn.copy(camera.quaternion);
@@ -430,6 +437,7 @@ export function buildWater(
       shadowMap.autoUpdate = true;
       renderer.setRenderTarget(null);
       mesh.visible = true;
+      return true;
     },
   };
 }

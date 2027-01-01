@@ -1,9 +1,16 @@
 import * as THREE from "three";
 import {QUALITY} from "./config";
 import {levelToTry} from "./core/careful";
-import {keptMoment} from "./core/clock";
-import {LEVELS, askedFor, firstLevel, lookAtDevice} from "./core/device";
+import {keepMoment, keptMoment} from "./core/clock";
+import {
+  LEVELS,
+  askedFor,
+  dotsToPoint,
+  firstLevel,
+  lookAtDevice,
+} from "./core/device";
 import {keepFitted} from "./core/fitted";
+import {placeIn} from "./core/placeLink";
 import {Sound} from "./core/sound";
 import {type RoomName, goOutdoors} from "./core/trip";
 import {keptLook} from "./person/look";
@@ -14,6 +21,11 @@ import {buildRenderer} from "./render/renderer";
 import {Sharpness} from "./render/sharpness";
 import {sunAt} from "./render/solar";
 import {Salon} from "./salon/visit";
+import {BarRound} from "./together/barRound";
+import {Party, type World} from "./together/party";
+import {Plays} from "./together/plays";
+import {indoorsAt} from "./together/state";
+import {buildAsking} from "./ui/asking";
 import {sayTrouble} from "./ui/trouble";
 
 // The page with only a room in it, and none of the town: see core/trip.ts.
@@ -59,11 +71,21 @@ function intoPub(app: HTMLElement): void {
   const sharpness: Sharpness = new Sharpness(fit, () => false);
   keepFitted(app, () => {
     renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, quality.pixelRatio),
+      dotsToPoint(quality, app.clientWidth, app.clientHeight),
     );
     renderer.setSize(app.clientWidth, app.clientHeight);
     fit(sharpness.share);
   });
+  // Still with the others, if they were: each page has to find them again.
+  const keep = ({moment}: World): void => {
+    keepMoment(moment);
+  };
+  const party = new Party(keptLook, () => ({
+    moment: keptMoment(),
+  }));
+  party.onWorld = keep;
+  const door = placeIn(location.hash);
+  const here = indoorsAt(door?.x ?? 0, door?.z ?? 0);
   const pub = new Pub(
     app,
     renderer,
@@ -74,6 +96,8 @@ function intoPub(app: HTMLElement): void {
       opened() {},
       left() {
         out = true;
+        party.pulls(null);
+        party.leaving();
         // The town is to have all of it.
         renderer.domElement.remove();
         renderer.forceContextLoss();
@@ -81,6 +105,23 @@ function intoPub(app: HTMLElement): void {
       },
     },
   );
+  const plays = new Plays(party, {
+    join: ({what, n}) => {
+      if (what === "pint") {
+        bar.join(n);
+        pub.again();
+      }
+    },
+    start() {},
+    alone() {},
+    coming() {},
+    home() {},
+    has: ({n}) => party.round?.n === n,
+  });
+  const asking = buildAsking(app, party, plays);
+  const bar = new BarRound(party, plays, pub);
+  party.resume(null);
+  window.addEventListener("pagehide", () => party.leaving());
   let last = performance.now();
   const frame = (now: number): void => {
     if (out) {
@@ -88,6 +129,10 @@ function intoPub(app: HTMLElement): void {
     }
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
+    party.tick(dt, () => here);
+    plays.tick(dt);
+    bar.update(dt);
+    asking.update(pub.on, "pint");
     if (pub.on) {
       renderer.info.reset();
       pub.draw(dt);
@@ -98,6 +143,6 @@ function intoPub(app: HTMLElement): void {
   requestAnimationFrame(frame);
   void pub.enter();
   if (import.meta.env.DEV) {
-    Object.assign(window, {kinsale: {pub, renderer, picture}});
+    Object.assign(window, {kinsale: {pub, renderer, picture, party, plays}});
   }
 }

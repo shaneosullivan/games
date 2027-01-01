@@ -22,13 +22,13 @@ const ICON = `<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"
 
 const CSS = `
 .k-hud .k-map-button { position: absolute; display: grid; place-items: center;
-  top: max(12px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top) + 12px);
   left: calc(max(12px, env(safe-area-inset-left)) + var(--home) + 62px);
   width: 52px; height: 52px; padding: 0; }
 .k-hud .k-map-button[aria-pressed="true"] { background: #fff; color: #1f5c86; }
 .k-map { position: absolute; pointer-events: auto; touch-action: none;
   overflow: hidden;
-  top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  top: calc(calc(env(safe-area-inset-top) + 12px) + 62px);
   left: max(12px, env(safe-area-inset-left)); box-sizing: content-box;
   height: min(${MINI_MAP.tall}px, ${MINI_MAP.share * 100}vh);
   border: 3px solid rgba(255,255,255,0.9); border-radius: 16px;
@@ -42,7 +42,7 @@ const CSS = `
     opacity 160ms ease-in, visibility 0s 200ms; }
 /* A phone on its side: below the buttons it would be on the stick. */
 @media (max-height: 480px) {
-  .k-map { top: max(12px, env(safe-area-inset-top));
+  .k-map { top: calc(env(safe-area-inset-top) + 12px);
     left: calc(max(12px, env(safe-area-inset-left)) + var(--home) + 126px);
     transform-origin: -26px 26px; }
   .k-places { padding-left: calc(max(12px, env(safe-area-inset-left)) + 124px +
@@ -72,7 +72,12 @@ export class MiniMap {
   /** Where the map was last tapped, and when. */
   private tapped: {x: number; y: number; t: number} | null = null;
   /** Whoever else is about, for a dot each: see src/together. */
-  others: ReadonlyArray<{x: number; z: number; colour: string}> = [];
+  others: ReadonlyArray<{
+    x: number;
+    z: number;
+    colour: string;
+    name: string;
+  }> = [];
   /** Told where on the map they tapped twice, metres. */
   onPick: (x: number, z: number) => void = () => {};
 
@@ -187,10 +192,12 @@ export class MiniMap {
       x: over(one.x),
       y: down(one.z),
       colour: one.colour,
+      name: one.name,
     }));
     const [tx, ty] = [this.tailX * k, this.tailY * k];
     const now = [x, y, tx, ty, ...others.flatMap(one => [one.x, one.y])]
       .map(n => n.toFixed(1))
+      .concat(others.map(one => one.name))
       .join();
     if (now === this.last) {
       return;
@@ -208,7 +215,21 @@ export class MiniMap {
       c.stroke();
     };
     // Under their own, which is the one that they look for.
-    others.forEach(one => spot(one.x, one.y, one.colour));
+    others.forEach(one => {
+      spot(one.x, one.y, one.colour);
+      // Who it is, on whichever side there is room.
+      c.font = `700 ${M.letters * k}px system-ui, sans-serif`;
+      c.textBaseline = "middle";
+      const left = one.x > this.over.width / 2;
+      c.textAlign = left ? "right" : "left";
+      const at = one.x + (left ? -1 : 1) * (r + 3 * k);
+      c.lineWidth = 3 * k;
+      c.lineJoin = "round";
+      c.strokeStyle = "rgba(255,255,255,0.9)";
+      c.strokeText(one.name, at, one.y);
+      c.fillStyle = one.colour;
+      c.fillText(one.name, at, one.y);
+    });
     const long = Math.sqrt(tx * tx + ty * ty);
     if (long > r) {
       // From each side of the dot to a point, and bent the way they turned.

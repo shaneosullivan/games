@@ -11,6 +11,23 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Kinsale" />
+    <!-- Under the clock on an iPhone, and not below it. One that is put below it
+         stays that far down when the phone is turned on its side, where there is
+         no clock: a black strip along the top, and the bottom of the game off the
+         screen. An iPad has its clock whichever way up it is, and is left below.
+         They only look at this when the game is added to the home screen. -->
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent" />
+    <script>
+      if (!/iPhone|iPod/.test(navigator.userAgent)) {
+        const bar = "meta[name=apple-mobile-web-app-status-bar-style]";
+        document.querySelector(bar)?.setAttribute("content", "default");
+      }
+    </script>
     <style>
       html,
       body,
@@ -19,6 +36,19 @@
         height: 100%;
         overflow: hidden;
         background: #000;
+      }
+      /* Under the clock, an iPhone can say that the page is shorter than the
+         screen by as much as the clock takes, which would be a strip along the
+         bottom. It has to be the page that is made taller: with
+         only the game in it, iOS cut that off all the same. 100lvh is all of the
+         screen, so that it is never more than that.
+         Only Apple's know of touch-callout. */
+      @supports (-webkit-touch-callout: none) {
+        @media (display-mode: standalone), (display-mode: fullscreen) {
+          html {
+            height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+          }
+        }
       }
       /* Or what is laid out in it is not cut off at its edges: the settings wait
          off to one side when they are shut, and a tablet zooms the whole page
