@@ -16255,6 +16255,8 @@ export const PREVIEW = {
   /** How much of the end of the list fades away when there is more of it past
    *  there, points. */
   fringe: 44,
+  /** Milliseconds after the list last moved that the pictures are still for. */
+  settles: 180,
   fov: 30,
   haze: "#d5e6f0",
   sun: 3,

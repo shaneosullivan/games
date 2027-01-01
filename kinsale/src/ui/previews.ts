@@ -673,6 +673,12 @@ export class Previews {
   private readonly sheet: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly list: HTMLElement | null;
   private shown = 0;
+  /** What a still of each goes on, in its button. */
+  private readonly stills = new Map<Experience, HTMLCanvasElement>();
+  /** They are still, as the list is being pushed or has only just stopped. */
+  private held = false;
+  private touched = false;
+  private moved = 0;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(
@@ -684,8 +690,12 @@ export class Previews {
       const button = hud.querySelector<HTMLElement>(`[data-try="${id}"]`);
       if (button) {
         this.buttons.set(id, button);
+        const canvas = document.createElement("canvas");
+        button.prepend(canvas);
+        this.stills.set(id, canvas);
       }
     }
+    this.watch();
     this.sheet = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
       new THREE.ShaderMaterial({
@@ -702,7 +712,12 @@ export class Previews {
           // How far over and under its middle the list is cut off, and how much
           // of each end of that fades, in points.
           ends: {value: new THREE.Vector4()},
+          // 1 for a still of it, which the page shows and not the canvas: so it
+          // is in the page's colors, with the border on.
+          still: {value: 0},
         },
+        // A still is drawn upside down, as that is the way up it is read.
+        side: THREE.DoubleSide,
         vertexShader: /* glsl */ `
           uniform vec4 place;
           varying vec2 vAt;
@@ -715,6 +730,7 @@ export class Previews {
           uniform vec3 box;
           uniform float shown;
           uniform vec4 ends;
+          uniform float still;
           varying vec2 vAt;
           void main() {
             vec2 q = abs(vAt * box.xy) - box.xy + box.z;
@@ -727,10 +743,25 @@ export class Previews {
             gl_FragColor = vec4(c * (1.0 - dark), left.x * left.y *
               shown * (1.0 - smoothstep(-0.7, 0.3, off)));
             #include <colorspace_fragment>
+            if (still > 0.5) {
+              c = clamp(c * (1.0 - dark), 0.0, 1.0);
+              c = mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92,
+                vec3(lessThan(c, vec3(0.0031308))));
+              gl_FragColor =
+                vec4(mix(c, vec3(1.0), 0.55 * smoothstep(-2.5, -1.5, off)), 1.0);
+            }
           }`,
       }),
     );
     this.sheet.frustumCulled = false;
+    // Now, or the first finger on the list would wait for it. What it is drawn on
+    // matters to it: see `takeStills`.
+    const page = new THREE.WebGLRenderTarget(1, 1, {depthBuffer: false});
+    renderer.setRenderTarget(page);
+    void renderer
+      .compileAsync(this.sheet, this.lens)
+      .then(() => page.dispose());
+    renderer.setRenderTarget(null);
     this.add("horse", horseScene());
     this.add("pint", pintScene());
     this.add("balloon", balloonScene());
@@ -781,6 +812,149 @@ export class Previews {
     this.buttons.get(id)?.removeAttribute("hidden");
   }
 
+  /**
+   * The names are scrolled by the browser, as smoothly as the screen can go, but
+   * the pictures are only ever where they were when the town was last drawn. On
+   * a phone having a hard time of it that was half a button behind. So from when
+   * a finger goes down on the list until it has stopped, each button has a still
+   * of its picture in it, which goes with it.
+   */
+  private watch(): void {
+    const {list} = this;
+    const quiet = {passive: true, capture: true};
+    list?.addEventListener(
+      "touchstart",
+      () => {
+        this.touched = true;
+        this.hold();
+      },
+      quiet,
+    );
+    for (const kind of ["touchend", "touchcancel"] as const) {
+      list?.addEventListener(
+        kind,
+        e => {
+          this.touched = e.targetTouches.length > 0;
+          this.moved = performance.now();
+        },
+        quiet,
+      );
+    }
+    for (const kind of ["wheel", "scroll"] as const) {
+      list?.addEventListener(
+        kind,
+        () => {
+          this.moved = performance.now();
+          this.hold();
+        },
+        quiet,
+      );
+    }
+  }
+
+  private hold(): void {
+    const {list} = this;
+    if (
+      this.held ||
+      !list ||
+      !this.hud.classList.contains(HUD.open) ||
+      getComputedStyle(list).overflowY !== "auto" ||
+      list.scrollHeight <= list.clientHeight
+    ) {
+      return;
+    }
+    this.held = true;
+    this.takeStills();
+    list.classList.add(HUD.still);
+  }
+
+  /** All in one picture, as it is the asking for one back that takes the time. */
+  private takeStills(): void {
+    const {renderer, sheet} = this;
+    const all = [...this.made].flatMap(([id, card]) => {
+      const button = this.buttons.get(id);
+      const canvas = this.stills.get(id);
+      return button?.offsetWidth && canvas ? [{card, button, canvas}] : [];
+    });
+    if (all.length === 0) {
+      return;
+    }
+    // Those that are scrolled out of sight have not been drawn lately.
+    all.forEach(({card, button}) => this.take(card, button));
+    const wide = Math.max(...all.map(({card}) => card.target.width));
+    const tall = Math.max(...all.map(({card}) => card.target.height));
+    const page = new THREE.WebGLRenderTarget(wide, tall * all.length, {
+      depthBuffer: false,
+    });
+    const u = sheet.material.uniforms;
+    u.still.value = 1;
+    u.place.value.set(0, 0, 1, -1);
+    const kept = renderer.autoClear;
+    renderer.autoClear = false;
+    all.forEach(({card: {target}, button}, i) => {
+      u.picture.value = target.texture;
+      u.box.value.set(
+        button.offsetWidth / 2,
+        button.offsetHeight / 2,
+        HUD.round,
+      );
+      page.viewport.set(0, i * tall, target.width, target.height);
+      renderer.setRenderTarget(page);
+      renderer.render(sheet, this.lens);
+    });
+    renderer.autoClear = kept;
+    renderer.setRenderTarget(null);
+    u.still.value = 0;
+    all.forEach(({card: {target}, canvas}, i) => {
+      const {width, height} = target;
+      const dots = new Uint8ClampedArray(width * height * 4);
+      renderer.readRenderTargetPixels(page, 0, i * tall, width, height, dots);
+      canvas.width = width;
+      canvas.height = height;
+      canvas
+        .getContext("2d")
+        ?.putImageData(new ImageData(dots, width, height), 0, 0);
+    });
+    page.dispose();
+  }
+
+  /** One of them, as big as its button. */
+  private take({scene, camera, target, paints}: Card, on: HTMLElement): void {
+    const {renderer} = this;
+    paints?.forEach(one => one.seenFrom(0));
+    const {offsetWidth, offsetHeight} = on;
+    const sharp = Math.min(2, window.devicePixelRatio);
+    target.setSize(offsetWidth * sharp, offsetHeight * sharp);
+    camera.aspect = offsetWidth / offsetHeight;
+    const {over, by} = PREVIEW.aside;
+    const aside = camera.aspect > over ? -by * offsetWidth : 0;
+    camera.setViewOffset(
+      offsetWidth,
+      offsetHeight,
+      aside,
+      0,
+      offsetWidth,
+      offsetHeight,
+    );
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+  }
+
+  /** Whether the stills are what there is to see. */
+  private stilled(): boolean {
+    const shut = this.shown === 0;
+    if (this.held) {
+      const over =
+        !this.touched && performance.now() - this.moved > PREVIEW.settles;
+      this.held = !shut && !over;
+      // They stay for one more, until the moving ones are there behind them.
+    } else {
+      this.list?.classList.remove(HUD.still);
+    }
+    return this.held;
+  }
+
   /** Where the list of them is cut off, and how much of each end fades. The
    *  page does it to the names and the borders, but these are behind it. */
   private listed(): {
@@ -812,12 +986,16 @@ export class Previews {
     this.shown = open
       ? Math.min(1, this.shown + dt / PREVIEW.fades[0])
       : Math.max(0, this.shown - dt / PREVIEW.fades[1]);
+    const stilled = this.stilled();
     if (this.shown === 0) {
       return;
     }
     const all = renderer.domElement.getBoundingClientRect();
     const list = this.listed();
-    for (const [id, {scene, camera, target, paints}] of this.made) {
+    if (stilled) {
+      return;
+    }
+    for (const [id, card] of this.made) {
       const button = this.buttons.get(id);
       if (!button || button.offsetWidth === 0) {
         continue;
@@ -827,30 +1005,12 @@ export class Previews {
       if (at.bottom <= list.top || at.top >= list.bottom) {
         continue;
       }
-      paints?.forEach(one => one.seenFrom(0));
       if (open && !this.still.matches) {
-        this.made.get(id)?.step(dt);
+        card.step(dt);
       }
-      const {offsetWidth, offsetHeight} = button;
-      const sharp = Math.min(2, window.devicePixelRatio);
-      target.setSize(offsetWidth * sharp, offsetHeight * sharp);
-      camera.aspect = offsetWidth / offsetHeight;
-      const {over, by} = PREVIEW.aside;
-      const aside = camera.aspect > over ? -by * offsetWidth : 0;
-      camera.setViewOffset(
-        offsetWidth,
-        offsetHeight,
-        aside,
-        0,
-        offsetWidth,
-        offsetHeight,
-      );
-      renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
-      renderer.setRenderTarget(null);
-
+      this.take(card, button);
       const u = sheet.material.uniforms;
-      u.picture.value = target.texture;
+      u.picture.value = card.target.texture;
       u.shown.value = this.shown;
       u.place.value.set(
         ((at.left + at.width / 2 - all.left) / all.width) * 2 - 1,
@@ -861,7 +1021,7 @@ export class Previews {
       u.box.value.set(
         at.width / 2,
         at.height / 2,
-        (HUD.round * at.width) / offsetWidth,
+        (HUD.round * at.width) / button.offsetWidth,
       );
       const middle = at.top + at.height / 2;
       u.ends.value.set(

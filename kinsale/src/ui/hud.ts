@@ -20,7 +20,13 @@ const SLID = 12;
 
 /** For ui/previews.ts, which draws the pictures on the big buttons: the mark
  *  that they are out, and how round their corners are. */
-export const HUD = {open: "k-choosing", primed: "k-primed", round: 20} as const;
+export const HUD = {
+  open: "k-choosing",
+  primed: "k-primed",
+  round: 20,
+  /** The list of them is being pushed: each has a still of its picture. */
+  still: "k-stills",
+} as const;
 
 /** A pin on a map. It is on the card in arrival/tips.ts too. */
 export const PIN = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
@@ -159,6 +165,11 @@ const CSS = `
   box-shadow: 0 6px 20px rgba(0,20,40,0.3); }
 .k-hud .k-tries button:active { background: rgba(255,255,255,0.25); }
 .k-hud .k-tries button[hidden] { display: none; }
+/* Over its border, which is in the still as well. */
+.k-tries canvas { display: none; position: absolute; inset: -2px;
+  width: calc(100% + 4px); height: calc(100% + 4px);
+  border-radius: ${HUD.round}px; pointer-events: none; }
+.k-tries.${HUD.still} canvas { display: block; }
 .k-tries span { position: absolute; left: 14px; bottom: 12px; font-size: 18px;
   text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
 @media (max-width: 560px) {

@@ -2885,6 +2885,7 @@ async function build(
         picture,
         unseen,
         peephole,
+        previews,
         solidParts,
         sharpness,
         ease,
