@@ -37,7 +37,8 @@ export type From =
  *  loud, and how long. `burst` is what breaks with it, and `fall` what comes
  *  down again after: how high a noise, how narrow, how loud, and how long.
  *  `bits` are what can be told apart as they land: how many, how high the
- *  lowest and the highest, how loud, and how long each rings. */
+ *  lowest and the highest, how loud, and how long each rings. A `swish` is the
+ *  same of dry rustles, and `bloops` of bubbles, which go up as they burst. */
 const LIFTS: Record<
   Exclude<From, "air">,
   {
@@ -45,6 +46,8 @@ const LIFTS: Record<
     burst: readonly [number, number, number, number];
     fall: readonly [number, number, number, number];
     bits?: readonly [number, number, number, number, number];
+    swish?: readonly [number, number, number, number, number];
+    bloops?: readonly [number, number, number, number, number];
   }
 > = {
   // A crack, and chips of the road skittering about.
@@ -54,11 +57,13 @@ const LIFTS: Record<
     fall: [2400, 0.8, 0.26, 1.05],
     bits: [9, 1500, 3200, 0.12, 0.09],
   },
-  // Soft and dull, with the blades of it torn and fluttering.
+  // One short dull thud, as turf has no ring to it, and then the dry swish of
+  // what was torn up. Nothing long or hissing, or it would be water.
   grass: {
-    boom: [85, 32, 1, 0.77],
-    burst: [420, 0.6, 0.7, 0.32],
-    fall: [3800, 0.5, 0.34, 1.35],
+    boom: [66, 40, 1.3, 0.3],
+    burst: [210, 0.9, 1.1, 0.12],
+    fall: [1500, 1.2, 0.05, 0.3],
+    swish: [7, 2600, 5200, 0.5, 0.07],
   },
   // No crack to it at all, and then a long hiss as it rains down.
   sand: {
@@ -80,11 +85,13 @@ const LIFTS: Record<
     fall: [1900, 1, 0.26, 0.9],
     bits: [14, 800, 1900, 0.24, 0.18],
   },
-  // A great slap, and all of it coming down again.
+  // A great wide slap with little weight under it, that goes on and on as it
+  // all comes down again, and bubbles.
   water: {
-    boom: [110, 30, 1, 0.94],
-    burst: [650, 0.4, 1.3, 0.96],
-    fall: [3200, 0.5, 0.91, 2.25],
+    boom: [210, 60, 0.45, 0.4],
+    burst: [1150, 0.3, 1.9, 1.3],
+    fall: [2500, 0.35, 1.3, 2.6],
+    bloops: [16, 260, 760, 0.3, 0.11],
   },
 };
 
@@ -363,14 +370,15 @@ export class Sound {
       return;
     }
     // The air that goes up with them, which is all there is in the middle of it.
-    this.sweep([350, 1900], 0.7, from === "air" ? 2.4 : 1.3, 0.22, {
+    // Anywhere else it is kept down, or they would all sound like it.
+    this.sweep([350, 1900], 0.7, from === "air" ? 2.4 : 0.6, 0.22, {
       fall: 1.9,
     });
     if (from === "air") {
       return;
     }
     const loud = Math.min(1.2, 0.5 + power * 0.25);
-    const {boom, burst, fall, bits} = LIFTS[from];
+    const {boom, burst, fall, bits, swish, bloops} = LIFTS[from];
     const [high, low, thump, long] = boom;
     this.note(
       "sine",
@@ -402,6 +410,37 @@ export class Sound {
           ],
           level * loud * (1 - (0.6 * k) / many),
           rings,
+          late,
+        );
+      }
+    }
+    if (swish) {
+      const [many, least, most, level, long] = swish;
+      for (let k = 0; k < many; k++) {
+        const pitch = least + (most - least) * Math.random();
+        const late = 0.06 + 0.09 * k + 0.05 * Math.random();
+        this.sweep(
+          [pitch, pitch * 0.7],
+          1.4,
+          level * loud * (1 - (0.7 * k) / many),
+          0.02,
+          {fall: long, late},
+        );
+      }
+    }
+    if (bloops) {
+      const [many, least, most, level, long] = bloops;
+      for (let k = 0; k < many; k++) {
+        const pitch = least + (most - least) * Math.random();
+        const late = 0.25 + 1.9 * (k / many) + 0.1 * Math.random();
+        this.note(
+          "sine",
+          [
+            [0, pitch],
+            [long, pitch * 2.1],
+          ],
+          level * loud * (0.5 + 0.5 * Math.random()),
+          long,
           late,
         );
       }
