@@ -193,6 +193,11 @@ const CSS = `
   top: max(12px, env(safe-area-inset-top));
   right: calc(max(12px, env(safe-area-inset-right)) + 64px);
   -webkit-tap-highlight-color: transparent; }
+/* A phone held upright has no room for it, and it is in the settings there. But
+   not in a kart or in the pub, where there are no settings to be got at. */
+@media (orientation: portrait) and (max-width: 640px) {
+  :not(.k-driving, .k-in-pub) > .k-sound { display: none; }
+}
 .k-hud button:active, .k-hud button.held { background: rgba(255,255,255,0.35); }
 .k-lift { position: absolute; right: max(18px, env(safe-area-inset-right));
   bottom: max(26px, env(safe-area-inset-bottom)); display: flex;

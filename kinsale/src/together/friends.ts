@@ -12,6 +12,10 @@ import {
 } from "../horses/herd";
 import type {Coat} from "../horses/coat";
 import {Horse} from "../horses/horse";
+import {Wake} from "../play/spray";
+import type {Fleet} from "../sailing/fleet";
+import {Rig} from "../sailing/rig";
+import {lieAs} from "../sailing/vessel";
 import type {Garage} from "../kart/garage";
 import {type Kart, type KartParts, partsOf, showKart} from "../kart/kart";
 import {KartBody} from "../kart/physics";
@@ -38,6 +42,7 @@ export interface Here {
   floor(x: number, z: number, y: number): number;
   garage: Garage;
   balloons: Balloons;
+  fleet: Fleet;
 }
 
 /** Something that one of them is on. It is a copy of one in this town, which is
@@ -185,6 +190,65 @@ class BalloonRide implements Ride {
   }
 }
 
+class BoatRide implements Ride {
+  readonly group = new THREE.Group();
+  private readonly hull = new THREE.Group();
+  private readonly rig = new Rig();
+  private readonly wake = new Wake();
+  private readonly going = {
+    way: "foot" as const,
+    velocity: new THREE.Vector3(),
+    skim: 0,
+    surge: 0.55,
+  };
+  private readonly was = new THREE.Vector2(NaN, NaN);
+  private readonly sails: boolean;
+  private readonly size: number;
+  private readonly long: number;
+
+  constructor(which: number, {fleet}: Here) {
+    const hull = fleet.another(which);
+    const one = fleet.all[hull ? which : 0];
+    this.sails = one.moored.kind === 0;
+    this.size = one.moored.size;
+    this.long = one.long;
+    this.hull.matrixAutoUpdate = false;
+    this.hull.add(this.rig.group);
+    if (hull) {
+      this.hull.add(hull);
+    }
+    this.group.add(this.hull, this.wake.mesh);
+  }
+
+  /** They are stood at the wheel, which is where their feet already are. */
+  follow(s: State, _up: Up, dt: number): null {
+    const {hull, going, was} = this;
+    const {rideX: x, rideY: rise, rideZ: z, rideYaw: heading} = s;
+    lieAs(hull.matrix, {...s, x, rise, z, heading}, this.size);
+    hull.matrixWorldNeedsUpdate = true;
+    this.rig.update(this.sails, s.wind, dt);
+    // How fast is not said, as somebody stood still on it is not going anywhere.
+    const far = Math.hypot(x - was.x, z - was.y);
+    if (dt > 0 && far < TOGETHER.jump) {
+      const k = 1 - Math.exp(-4 * dt);
+      going.velocity.x += ((x - was.x) / dt - going.velocity.x) * k;
+      going.velocity.z += ((z - was.y) / dt - going.velocity.z) * k;
+    } else {
+      going.velocity.set(0, 0, 0);
+    }
+    was.set(x, z);
+    going.skim = Math.min(1, going.velocity.length() / TOGETHER.froths);
+    const back = this.long * 0.42;
+    this.wake.update(
+      going,
+      x - Math.cos(heading) * back,
+      z + Math.sin(heading) * back,
+      dt,
+    );
+    return null;
+  }
+}
+
 const made: Record<
   Exclude<RideKind, "none">,
   new (which: number, here: Here) => Ride
@@ -192,6 +256,7 @@ const made: Record<
   horse: HorseRide,
   kart: KartRide,
   balloon: BalloonRide,
+  boat: BoatRide,
 };
 
 /**
@@ -220,7 +285,6 @@ export class Friend {
     doing: this.doing,
     airborne: false,
     winging: false,
-    paces: false,
   };
   /** What they have been on: made once, and kept for when they are back. */
   private readonly rides = new Map<string, Ride>();
@@ -251,10 +315,11 @@ export class Friend {
     return this.doing.yaw;
   }
 
-  /** Off the ground, where nobody could be put down beside them. */
+  /** Off the ground or out on the water, where nobody could be put down beside them. */
   get aloft(): boolean {
     return (
       this.kind === "balloon" ||
+      this.kind === "boat" ||
       this.up.winging ||
       (this.kind === "none" && this.doing.way === "air")
     );
@@ -324,7 +389,6 @@ export class Friend {
     doingOf(state, doing);
     up.airborne = has(state, "airborne");
     up.winging = has(state, "winging");
-    up.paces = has(state, "paces");
     this.kind = rideOn(state);
     const far = doing.feet.distanceTo(camera.position);
     group.visible = far < TOGETHER.seenFrom;

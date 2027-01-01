@@ -164,6 +164,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Horse riding": "승마",
   "Hot air balloon": "열기구",
   "Fly it": "타기",
+  "Sail the boat": "배 타기",
   "Look out": "밖을 보기",
   "Rider's eyes": "내 눈으로 보기",
   Rainbow: "무지개",

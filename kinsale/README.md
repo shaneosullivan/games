@@ -436,6 +436,7 @@ src/
   world/grass.ts     blades of grass near the camera
   world/harbour.ts   piers, pontoons
   world/boats.ts     the boats
+  sailing/           going off in one of them
   world/sky.ts       the sky and the light it gives
   world/water.ts     the sea (the frog game's reflecting water)
   render/picture.ts  the finished picture: sun, moving clouds, haze, bloom
@@ -518,6 +519,15 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   Tapped twice it flies them there; on a horse it gallops
   there by `runTo`, and the kart is put there with them.
 - **Boats are solid**, and can be stood on: `solidify` in `world/boats.ts`.
+- **Any boat can be sailed** (`SAILING`, `sailing/`): walk, swim or fly up to one
+  and press the button. Across the stick is the wheel, forward is faster, and
+  let go it glides to a stop. The one being sailed is taken out of the many that
+  are drawn at once and drawn by itself (`fleet.ts`), with its sails up if it has
+  a mast (`rig.ts`). It slides along quays and other boats and never goes into
+  them or aground (`vessel.ts`), and a mast does not go under a bridge. A tap on
+  the map takes it to the water there. Left somewhere, it is back on its mooring
+  once it is out of sight. Every berth has a lane of open water ahead of it
+  (`HARBOUR.fairway`), or the boat there could not get out.
 - **Hair that hangs is kept out of their back** by `person/hang.ts`, which goes
   by the rings of the torso in `person/body.ts`: change one, change the other.
 - **Swimming sends out rings** (`SWIM`), one to a stroke, weaker than the wake of
@@ -808,6 +818,9 @@ Everybody has a name, made up for them until they change it.
   with the same (`World` in `together/party.ts`). Anything new under World in the
   settings that is about the town, and not about one player's screen, goes in
   there.
+- **Anything new to ride needs a `Ride`** in `together/friends.ts` and its numbers
+  in `together/state.ts`, or the others see somebody sat on nothing. Horses,
+  karts, cars, bicycles, balloons and boats have one.
 - **Everybody can be seen.** The body called None cannot be chosen while they are
   together, and whoever had it has one until they leave.
 - **It is Vroom's way of meeting** (`shared/room.ts`, and its README): the devices
@@ -941,7 +954,8 @@ models`, as for the kart. `horses/horse.ts` mixes the gaits by how fast it is
   (`HORSES.surge`), with a wake and the camera further back. With the stick it
   only swims, or nobody could keep it off the boats.
 - **The unicorn, Tír na nÓg, flies** (`WINGS`, and `magic` in its coat). `horses/wings.ts` is its
-  wings and horn, and `coat.ts` its rainbow mane and tail and gold hooves. In the air it goes by
+  wings and horn, and `coat.ts` its rainbow mane and tail and gold hooves. Its wings are folded
+  on the ground, however fast it runs. In the air it goes by
   the same rules as somebody flying without one, ▲ and ▼ and a double tap, even
   with gravity on (`winging` in `flyCamera.ts`). Got down from, it flies home over
   the roofs: `soar` in `herd.ts`. With ▼ held it folds its wings and dives, and

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {BALLOON, BIKES, HORSES, KARTS, RALLY, TOGETHER} from "../config";
 import type {Balloons} from "../balloon/field";
 import type {FlyCamera} from "../core/flyCamera";
+import type {Fleet} from "../sailing/fleet";
 import type {Herd} from "../horses/herd";
 import type {Garage} from "../kart/garage";
 import {OUTFITS} from "../person/look";
@@ -55,7 +56,7 @@ const FIELDS = {
   ride: "once",
   which: "once",
   kit: "once",
-  // Where that is, for a kart or a balloon; a horse is where their feet are.
+  // Where that is, for a kart, a balloon or a boat; a horse is where their feet are.
   rideX: "part",
   rideY: "part",
   rideZ: "part",
@@ -74,6 +75,8 @@ const FIELDS = {
   back: "part",
   burning: "part",
   crumpled: "part",
+  wheel: "part",
+  wind: "part",
 } as const satisfies Record<string, Way>;
 
 type Field = keyof typeof FIELDS;
@@ -81,7 +84,7 @@ const NAMES = Object.keys(FIELDS) as Array<Field>;
 export type State = Record<Field, number>;
 
 export const WAYS = ["foot", "swim", "air", "climb"] as const;
-export const RIDES = ["none", "horse", "kart", "balloon"] as const;
+export const RIDES = ["none", "horse", "kart", "balloon", "boat"] as const;
 export type RideKind = (typeof RIDES)[number];
 const KITS: ReadonlyArray<Kit | null> = [null, "helmet", ...OUTFITS];
 
@@ -94,7 +97,6 @@ const FLAGS = [
   "bench",
   "airborne",
   "winging",
-  "paces",
   "indoors",
 ] as const;
 type Flag = (typeof FLAGS)[number];
@@ -113,6 +115,8 @@ const HOW_MANY: Record<RideKind, number> = {
   horse: HORSES.herd.length,
   kart: KARTS.length + RALLY.cars.length + BIKES.all.length,
   balloon: BALLOON.all.length,
+  // Of boats only the harbour knows: whoever draws one sees to that.
+  boat: Infinity,
 };
 
 /** What this player is doing, just now. */
@@ -121,6 +125,7 @@ export function stateOf(
   herd: Herd,
   garage: Garage,
   balloons: Balloons,
+  fleet: Fleet,
   kit: Kit | null,
   indoors: boolean,
 ): State {
@@ -170,7 +175,6 @@ export function stateOf(
     bench: bench !== null,
     airborne: fly.airborne,
     winging: fly.winging,
-    paces: fly.paces !== null,
     indoors,
   };
   FLAGS.forEach((flag, k) => (s.flags |= on[flag] ? 1 << k : 0));
@@ -186,6 +190,11 @@ export function stateOf(
     ride("balloon", balloons.all.indexOf(fly.floats));
     [s.rideX, s.rideY, s.rideZ] = at.toArray();
     Object.assign(s, {burning, crumpled});
+  } else if (fly.sails) {
+    const {x, z, heading, pitch, roll, wheel, wind, rise} = fly.sails;
+    ride("boat", fleet.all.indexOf(fly.sails));
+    [s.rideX, s.rideY, s.rideZ, s.rideYaw] = [x, rise, z, heading];
+    Object.assign(s, {pitch, roll, wheel, wind});
   } else if (fly.driven) {
     const {body} = garage.now;
     ride("kart", garage.all.indexOf(garage.now));
@@ -254,6 +263,7 @@ export function doingOf(s: State, doing: Doing): void {
   doing.header.much = s.headMuch;
   doing.header.over = s.headOver;
   doing.header.bent = s.headBent;
+  doing.helm = rideOn(s) === "boat" ? s.wheel : undefined;
   doing.bench = has(s, "bench")
     ? {x: s.benchX, y: s.benchY, z: s.benchZ, yaw, long: 1}
     : null;

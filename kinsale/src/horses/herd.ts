@@ -211,7 +211,6 @@ export interface Up {
   readonly doing: Doing;
   readonly airborne: boolean;
   readonly winging: boolean;
-  readonly paces: unknown;
 }
 
 const ease = (now: number, to: number, much: number): number =>
@@ -269,7 +268,6 @@ export function carryOn(
   going.fly = ease(going.fly ?? 0, up.winging && !walled ? 1 : 0, 6 * dt);
   going.stoop = doing.stoop;
   going.soar = doing.soar;
-  going.folds = ease(going.folds ?? 0, up.paces ? 1 : 0, 5 * dt);
   const turn = turnTo(one.yaw, doing.yaw);
   const {body, leans, over, ease: tilts} = HORSES.corner;
   const turned = turn * (1 - Math.exp(-body * dt));
@@ -491,7 +489,7 @@ export class Herd {
     const {doing} = fly;
     this.ear.copy(doing.feet);
     const afoot =
-      doing.way === "foot" && !fly.riding && !fly.driven && !fly.floats;
+      doing.way === "foot" && !fly.riding && !fly.driven && !fly.aboard;
     this.offered = null;
     let least = HORSES.reach;
     for (const one of this.all) {
@@ -595,7 +593,6 @@ export class Herd {
     going.fly = (going.fly ?? 0) * less;
     going.stoop = (going.stoop ?? 0) * less;
     going.soar = (going.soar ?? 0) * less;
-    going.folds = (going.folds ?? 0) * less;
     going.wall = (going.wall ?? 0) * less;
   }
 

@@ -32,18 +32,23 @@ const CSS = `
   text-align: center; }
 .k-together i:empty { display: none; }
 .k-driving .k-hud .k-together, .k-racing .k-hud .k-together { display: none; }
-/* Held upright, the row is full: it is under the settings. */
-@media (max-width: 640px) {
-  .k-hud .k-together { right: max(12px, env(safe-area-inset-right));
-    top: calc(max(12px, env(safe-area-inset-top)) + 62px); }
-  .k-choosing .k-together { visibility: hidden; }
+/* On a phone held upright the sound is in the settings, and so everything
+   else moves up one: see ui/hud.ts. */
+@media (orientation: portrait) and (max-width: 640px) {
+  .k-hud .k-together {
+    right: calc(max(12px, env(safe-area-inset-right)) + 128px); }
 }
-/* What is there on a phone moves over for it. */
-@media (max-width: 560px) { .k-hud ~ .k-ride.up { padding-right: 62px; } }
+@media (max-width: 400px) {
+  .k-hud .k-together {
+    right: calc(max(12px, env(safe-area-inset-right)) + 116px); }
+}
+/* And on the smallest, with the way home there too, it goes under the settings,
+   and the button for getting off moves over for it. */
 @media (max-width: 370px) {
-  .k-hud.k-among .k-together {
-    right: calc(max(12px, env(safe-area-inset-right)) + 62px); }
-  .k-hud.k-among ~ .k-ride.up { padding-right: 124px; }
+  .k-hud.k-among .k-together { right: max(12px, env(safe-area-inset-right));
+    top: calc(max(12px, env(safe-area-inset-top)) + 62px); }
+  .k-among ~ .k-ride.up { padding-right: 62px; }
+  .k-choosing.k-among .k-together { visibility: hidden; }
 }
 @media (max-height: 480px) and (min-width: 821px) {
   .k-places { padding-right:

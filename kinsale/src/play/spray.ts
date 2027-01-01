@@ -18,7 +18,7 @@ const some = (from: number, to: number): number =>
   from + Math.random() * (to - from);
 
 /** The froth left behind on the water, as a strip laid along where they went. */
-class Wake {
+export class Wake {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** x, z, the way across it, when, and how much: the oldest first. */
   private readonly points: Array<{
@@ -110,7 +110,12 @@ class Wake {
     this.mesh.renderOrder = 6;
   }
 
-  update(doing: Doing, x: number, z: number, dt: number): void {
+  update(
+    doing: Pick<Doing, "way" | "velocity" | "skim" | "surge">,
+    x: number,
+    z: number,
+    dt: number,
+  ): void {
     const {points} = this;
     const {every, points: most, lasts, wide, spread, widest} = SKIM.wake;
     const swims = doing.way === "swim";

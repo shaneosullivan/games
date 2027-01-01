@@ -247,6 +247,9 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
       continue;
     }
     let y = seen?.low ? lo : (lo + hi) / 2;
+    // So was a big one that is level with the foot of a steep slope: dug out
+    // for, the Community School stood in a pit seven metres deep.
+    const sunk = seen?.low === true && hi - lo > TERRACE.deepest;
     const way = ways.get(i);
     if (view) {
       y = Math.max(lo, hi - ((seen?.storeys ?? 1) - 1) * TERRACE.floor - 0.3);
@@ -272,7 +275,7 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
         if (d < best[k]) {
           best[k] = d;
           shelf[k] = y;
-          upOnly[k] = view ? 1 : 0;
+          upOnly[k] = view || sunk ? 1 : 0;
         }
       }
     }
@@ -295,7 +298,11 @@ function terraces(map: MapData, smooth: Grid, road: Float32Array): void {
       continue;
     }
     const t = Math.min(1, Math.max(0, (d - pad) / bank));
-    g.h[k] += (shelf[k] - g.h[k]) * (1 - t * t * (3 - 2 * t));
+    const by = (shelf[k] - g.h[k]) * (1 - t * t * (3 - 2 * t));
+    // Never so deep beside a road that it is left standing over a hole, and
+    // anyone who got down there could see out under the town.
+    const {from, slope} = TERRACE.byRoad;
+    g.h[k] += Math.max(by, -from - Math.max(0, road[k]) * slope);
   }
 }
 

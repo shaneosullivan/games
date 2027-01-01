@@ -100,6 +100,8 @@ export interface Doing {
   cuddle: boolean;
   /** Down on one knee, petting a dog. */
   pets: boolean;
+  /** At the wheel of a boat, and how far over it is, from -1 to 1. */
+  helm?: number;
   /** The bench they are sat on, and just where on it. */
   bench: Seat | null;
   /** What that is doing to the ground, the longer they wait. */
@@ -688,6 +690,9 @@ export class Person {
       }
       if (this.benched > 0) {
         this.resting(w, this.benched);
+      }
+      if (doing.helm !== undefined) {
+        this.steering(w, doing.helm);
       }
     } else if (way === "climb") {
       this.climbing(w, doing.climbed);
@@ -1373,6 +1378,18 @@ export class Person {
   }
 
   /** One hand down in the water, and looking along it. */
+  /** Stood up at the wheel of a boat, both hands on it. */
+  private steering(w: Pose, over: number): void {
+    w.armLx = -0.95 - 0.28 * over;
+    w.armRx = -0.95 + 0.28 * over;
+    w.armLz = -0.12;
+    w.armRz = 0.12;
+    w.elbowL = w.elbowR = -0.45;
+    w.legsZ = 0.16;
+    w.twist = 0.1 * over;
+    w.roll = 0.05 * over;
+  }
+
   private skimming(w: Pose, much: number): void {
     const to = (joint: Joint, angle: number): void => {
       w[joint] = lerp(w[joint], angle, much);

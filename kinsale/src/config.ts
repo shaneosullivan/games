@@ -820,6 +820,12 @@ export const TERRACE = {
   drive: 0.16,
   /** Ground within this many metres of a road's edge is the road's. */
   clearOfRoad: 2,
+  /** And past that it is dug no deeper than this, metres, and this much more
+   *  for each metre from the level part of the road. */
+  byRoad: {from: 1, slope: 0.5},
+  /** One that is level with the lowest ground round it is not dug out for, if
+   *  the highest is over it by more than this: it is built into the hill. */
+  deepest: 4,
   /** Floor to floor, for one built down a slope. */
   floor: 2.8,
   /** No house stands lower than this over the tide. */
@@ -2958,9 +2964,7 @@ export const WINGS = {
   /** Beats a second, on the level and going straight up; and how far up and
    *  down each goes, radians. */
   beats: {slow: 1.15, fast: 2.3, big: 0.62},
-  /** How far open they are with somebody up, once it is going along the
-   *  ground. Stood still it folds them. */
-  open: 0.7,
+  /** How often it stretches them, stood by itself: radians a second. */
   stretch: {often: 0.16},
   /** Metres a second near the ground, for each speed there is to pick. As for
    *  anybody who flies, it is faster the higher they are, up to the most. */
@@ -12537,6 +12541,9 @@ export const HARBOUR = {
   mastThick: 0.12,
   /** The most room any boat takes up, metres. */
   largest: {long: 12.6, beam: 3.6},
+  /** Open water there has to be ahead of one that is tied up, and how far that
+   *  is kept clear of other boats each side of its middle, metres. */
+  fairway: {long: 9, wide: 7},
   /** Metres of pontoon to one berth on each side. */
   berth: 8.5,
   /** Boats swinging on moorings: how many, how far apart at least, and the
@@ -12544,6 +12551,8 @@ export const HARBOUR = {
    *  20 to 60 m off the shore, which is where moorings are. */
   moorings: 170,
   mooringGap: 26,
+  /** Where the wind is that they all lie head to: a boat's own heading. */
+  wind: 3.9,
   mooringDepth: [-12, -4] as const,
   /** Moorings are only laid in the sheltered water: x and z ranges. Up the
    *  harbour from the forts, and the reach below the bridge. */
@@ -15329,6 +15338,55 @@ export interface BalloonSpec {
 }
 
 /** The hot air balloons: balloon/. Metres, and seconds. */
+export const SAILING = {
+  /** The boats: world/boats.ts. How fast each goes flat out, metres a second;
+   *  how far into a turn it leans, or out of one if it is less than nothing,
+   *  radians; how far its bow comes up; and where they stand to steer it, along
+   *  it and up, at the boat's own size. */
+  kinds: [
+    {most: 10, banks: -0.05, lifts: 0.01, helm: [-4.1, 0.98]},
+    {most: 14, banks: 0.11, lifts: 0.07, helm: [-2.15, 1.04]},
+    {most: 8.5, banks: -0.05, lifts: 0.03, helm: [-0.5, 1.28]},
+  ] as const,
+  /** How quickly it gets to that, and how much slower it stops by itself: one
+   *  over seconds. Backward is this share of it. */
+  gathers: 0.55,
+  carries: 0.28,
+  backs: 0.3,
+  /** Stick to one side and not forward, it still goes along at this share, or
+   *  it would only spin. */
+  creeps: 0.35,
+  /** The quickest it comes round, radians a second, the share of that it has
+   *  when it is stopped, and how quickly it takes up a turn. A boat slides a
+   *  little sideways in one, and this is how soon that is gone. */
+  turn: 0.62,
+  turnsStill: 0.35,
+  swings: 1.6,
+  grips: 1.3,
+  /** It needs the water this deep, metres. Nothing it goes under has to be
+   *  higher than this but the mast. */
+  draught: 0.8,
+  freeboard: 3.2,
+  /** How far from a tap on the map there may be room for it, metres, the
+   *  nearest first. */
+  finds: [0, 6, 12, 20, 30] as const,
+  /** How far off the side they can get on from, metres. */
+  reach: 2.6,
+  /** With nobody in it or anywhere near it, and out of their sight, it is back
+   *  on its mooring after so many seconds. */
+  back: {near: 60, after: 6},
+  /** How far it heels over in the wind, radians, and how soon; how long the
+   *  sails take to go up and come down, seconds; and how full they are, metres. */
+  heels: 0.13,
+  eases: 1.1,
+  hoist: 2.6,
+  belly: 0.75,
+  cloth: 0xf3efe2,
+  /** How far off the camera is, in times of how far it is when they walk; how
+   *  much higher; how far it looks down; and how quickly it comes round. */
+  camera: {out: 2.9, up: 1.6, pitch: -0.14, turn: 1.5},
+};
+
 export const BALLOON = {
   /** In a big flat field to the north-west, in a row and far enough apart not
    *  to touch. */
@@ -17120,7 +17178,10 @@ export const TOGETHER = {
   /** Metres: how far off they are still drawn; how far over their feet their
    *  name is, and over what they ride; and from how far off it says how far. */
   seenFrom: 700,
-  tag: {foot: 2.15, horse: 2.9, kart: 1.9, balloon: 2.7},
+  tag: {foot: 2.15, horse: 2.9, kart: 1.9, balloon: 2.7, boat: 2.15},
+  /** How fast somebody else's boat goes for the most froth behind it, metres a
+   *  second. */
+  froths: 6,
   says: 60,
   /** How far beside somebody to come down, metres, when going to them: on
    *  foot, and by what they are on. */

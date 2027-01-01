@@ -2,7 +2,7 @@ import * as THREE from "three";
 import {HARBOUR} from "../config";
 import {UP, rng} from "../render/builder";
 import {Shell, Stuff, shellMaterial} from "../render/shell";
-import {solids} from "./solids";
+import {Solid, solids} from "./solids";
 
 // The boats: a sailing yacht, a motor cruiser and a small fishing boat.
 
@@ -18,7 +18,7 @@ export interface Berth {
 
 /** One kind of boat: how it looks, and what of it is solid, all of it at its
  *  own size with the bow toward +x. */
-interface Boat {
+export interface Boat {
   geometry: THREE.BufferGeometry;
   /** Round the edge of the deck, and how high that is so far along. */
   ring: ReadonlyArray<[number, number]>;
@@ -347,8 +347,30 @@ function trawler(): Boat {
   };
 }
 
+/** One of them, where it is kept. */
+export interface Moored {
+  boat: Boat;
+  /** Which of the three: a yacht, a cruiser or a fishing boat. */
+  kind: number;
+  x: number;
+  z: number;
+  heading: number;
+  size: number;
+  color: THREE.Color;
+  /** What draws it, and which in there it is. */
+  mesh: THREE.InstancedMesh;
+  index: number;
+  solid: Array<Solid>;
+}
+
 /** Makes a boat something to bump into, and to stand on. */
-function solidify(boat: Boat, x: number, z: number, turn: number, s: number) {
+export function solidify(
+  boat: Boat,
+  x: number,
+  z: number,
+  turn: number,
+  s: number,
+): Array<Solid> {
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
   const out = ([a, c]: readonly [number, number]): {x: number; z: number} => ({
@@ -356,12 +378,14 @@ function solidify(boat: Boat, x: number, z: number, turn: number, s: number) {
     z: z + (c * cos - a * sin) * s,
   });
   const guard = HARBOUR.boatGuard;
-  solids.add(
+  const all: Array<Solid> = [];
+  const deck = solids.add(
     boat.ring.map(out),
     (px, pz) => boat.deck(((px - x) * cos - (pz - z) * sin) / s) * s,
     Infinity,
     {guard},
   );
+  all.push(deck);
   if (boat.house) {
     const [from, to, half, top] = boat.house;
     const corners: Array<[number, number]> = [
@@ -370,7 +394,7 @@ function solidify(boat: Boat, x: number, z: number, turn: number, s: number) {
       [to, half],
       [from, half],
     ];
-    solids.add(corners.map(out), top * s, Infinity, {guard});
+    all.push(solids.add(corners.map(out), top * s, Infinity, {guard}));
   }
   if (boat.mast) {
     const [at, top] = boat.mast;
@@ -381,13 +405,16 @@ function solidify(boat: Boat, x: number, z: number, turn: number, s: number) {
       [at + r, 0],
       [at, r],
     ];
-    solids.add(corners.map(out), top * s, Infinity, {slim: true});
+    all.push(solids.add(corners.map(out), top * s, Infinity, {slim: true}));
   }
+  return all;
 }
 
-export function boatMeshes(
-  berths: ReadonlyArray<Berth>,
-): Array<THREE.InstancedMesh> {
+export function buildBoats(berths: ReadonlyArray<Berth>): {
+  meshes: Array<THREE.InstancedMesh>;
+  boats: Array<Moored>;
+} {
+  const boats: Array<Moored> = [];
   const material = shellMaterial(true);
   const random = rng(808);
   const matrix = new THREE.Matrix4();
@@ -395,16 +422,18 @@ export function boatMeshes(
   const scale = new THREE.Vector3();
   const at = new THREE.Vector3();
   const kinds = berths.map(b => (b.mast ? 0 : random() < 0.62 ? 1 : 2));
-  return [yacht(), cruiser(), trawler()].flatMap((boat, kind) => {
+  const meshes = [yacht(), cruiser(), trawler()].flatMap((boat, kind) => {
     const mine = berths.filter((_, i) => kinds[i] === kind);
-    const squares = new Map<string, Array<[THREE.Matrix4, THREE.Color]>>();
+    const squares = new Map<
+      string,
+      Array<[THREE.Matrix4, Omit<Moored, "mesh" | "index">]>
+    >();
     const size = HARBOUR.boatSquare;
     mine.forEach(({x, z, heading, tied}) => {
       turn.setFromAxisAngle(UP as THREE.Vector3, heading);
       const s = 0.82 + random() * 0.5;
       const stern = tied ? -boat.ring[0][0] * s : 0;
       at.set(x + Math.cos(heading) * stern, 0, z - Math.sin(heading) * stern);
-      solidify(boat, at.x, at.z, heading, s);
       matrix.compose(at, turn, scale.set(s, s, s));
       const hulls = kind === 2 ? HARBOUR.workHulls : HARBOUR.hulls;
       const key = `${Math.floor(x / size)},${Math.floor(z / size)}`;
@@ -412,18 +441,29 @@ export function boatMeshes(
       squares.set(key, square);
       square.push([
         matrix.clone(),
-        new THREE.Color(hulls[Math.floor(random() * hulls.length)]),
+        {
+          boat,
+          kind,
+          x: at.x,
+          z: at.z,
+          heading,
+          size: s,
+          color: new THREE.Color(hulls[Math.floor(random() * hulls.length)]),
+          solid: solidify(boat, at.x, at.z, heading, s),
+        },
       ]);
     });
     return [...squares.values()].map(all => {
       const mesh = new THREE.InstancedMesh(boat.geometry, material, all.length);
-      all.forEach(([m, color], i) => {
+      all.forEach(([m, one], i) => {
         mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, color);
+        mesh.setColorAt(i, one.color);
+        boats.push({...one, mesh, index: i});
       });
       mesh.computeBoundingSphere();
       mesh.castShadow = mesh.receiveShadow = true;
       return mesh;
     });
   });
+  return {meshes, boats};
 }

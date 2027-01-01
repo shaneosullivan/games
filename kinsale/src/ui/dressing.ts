@@ -254,6 +254,15 @@ export interface Settings {
   seen(must: boolean): void;
 }
 
+/** Only where it is not in the row along the top: see .k-sound in ui/hud.ts. */
+const SOUND_CSS = `
+.k-dress .k-hush { flex: none; width: 46px; height: 46px; margin-left: auto;
+  color: #1d2b3a; background: #dfe8f1; border: 0; display: none; }
+@media (orientation: portrait) and (max-width: 640px) {
+  .k-dress .k-hush { display: grid; }
+}
+`;
+
 export function buildDressing(
   host: HTMLElement,
   first: Look,
@@ -261,6 +270,7 @@ export function buildDressing(
   speeds: boolean,
   firstDev: Dev,
   firstMoment: Moment,
+  hush: HTMLElement,
   on: {
     open(open: boolean): void;
     wear(look: Look): void;
@@ -275,7 +285,7 @@ export function buildDressing(
   },
 ): Settings {
   const sheet = document.createElement("style");
-  sheet.textContent = CSS;
+  sheet.textContent = CSS + SOUND_CSS;
   document.head.append(sheet);
 
   let look = {...first};
@@ -306,7 +316,8 @@ export function buildDressing(
   title.textContent = t("Settings");
   const any = button(t("Surprise me"), "k-any");
   const done = button(t("Done"), "k-done");
-  header.append(title, done);
+  hush.classList.add("k-hush");
+  header.append(title, hush, done);
 
   const marks: Array<() => void> = [];
   const tabs = document.createElement("div");
