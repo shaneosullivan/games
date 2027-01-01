@@ -112,7 +112,7 @@
     "wall": "#7f786c",
     "finish": "stone",
     "upper": "casement",
-    "roof": "hip",
+    "roof": "gable-end",
     "roofColour": "#4a4d53",
     "pitch": 0.65,
     "ground": "house",
@@ -120,7 +120,8 @@
     "balconies": true,
     "trim": "#e8e0c8",
     "chimneys": false,
-    "notes": "Street View, Oct 2025: the north wing of the stone house: rubble, a balcony across the front, a slate roof hipped to the road."
+    "notes": "Street View, Oct 2025: the north wing of the stone house: rubble, a balcony across the front, a slate roof, its gable to the road with the point cut off.",
+    "clipped": 0.65
   },
   {
     "id": 8786107031,
@@ -149,7 +150,7 @@
     "wall": "#7f786c",
     "finish": "stone",
     "upper": "casement",
-    "roof": "hip",
+    "roof": "gable-end",
     "roofColour": "#4a4d53",
     "pitch": 0.65,
     "ground": "house",
@@ -157,7 +158,8 @@
     "balconies": true,
     "trim": "#e8e0c8",
     "chimneys": false,
-    "notes": "Street View, Oct 2025: the south wing of the stone house, the same as the north."
+    "notes": "Street View, Oct 2025: the south wing of the stone house, the same as the north.",
+    "clipped": 0.65
   },
   {
     "id": 878610704,

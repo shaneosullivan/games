@@ -207,6 +207,8 @@ interface Style {
   fasciaDeep: number;
   verge: THREE.Color | null;
   gableWindows: boolean;
+  /** How much of the top of a gable is cut off, of 1: see Survey. */
+  clipped: number;
   metalRoof: boolean;
   /** Compass bearing the big windows face, or null. */
   view: number | null;
@@ -293,6 +295,7 @@ function styleOf(
     fasciaDeep: 1,
     verge: null,
     gableWindows: false,
+    clipped: 0,
     metalRoof: false,
     view: null,
     band: null,
@@ -579,6 +582,7 @@ function applySurvey(s: Style, seen: Survey, random: () => number): void {
   s.fasciaDeep = seen.fasciaDeep ?? s.fasciaDeep;
   s.verge = hex(seen.verge);
   s.gableWindows = seen.gableWindows === true;
+  s.clipped = seen.clipped ?? 0;
   s.metalRoof = seen.roofFinish === "metal";
   s.view = seen.view ?? null;
   s.band = hex(seen.band);
@@ -1615,6 +1619,7 @@ export async function buildBuildings(
     const hangs = (1 - frame.fill) * frame.hu * frame.hv * 4;
     const cut =
       gabled &&
+      !style.clipped &&
       wings.length === 1 &&
       frame.fill < 1 &&
       hangs > BUILD.hangs &&
@@ -1631,13 +1636,27 @@ export async function buildBuildings(
       (x - w.box.cx) * w.box.ux + (z - w.box.cz) * w.box.uz,
       (z - w.box.cz) * w.box.ux - (x - w.box.cx) * w.box.uz,
     ];
+    /** How far back from one end of a roof its ridge stops, if the point of
+     *  the gable there is cut off. The slope up to it is as steep as the sides,
+     *  so that is also half the width of the cut. */
+    const clip = (w: Wing, su: number): number => {
+      const bearing = ((style.view ?? 0) * Math.PI) / 180;
+      const to =
+        (w.box.ux * Math.sin(bearing) - w.box.uz * Math.cos(bearing)) * su;
+      return style.view === null || to > 0.5 ? style.clipped * w.box.hv : 0;
+    };
     /** The height of the underside of the roof over a spot on a wall. */
     const roofOver = (x: number, z: number): number => {
       let y = eave;
       for (const w of wings) {
         const [u, a] = inWing(w, x, z);
         if (Math.abs(u) < w.box.hu + 0.35) {
-          y = Math.max(y, eave + w.rise * (1 - Math.abs(a) / w.box.hv));
+          const back = clip(w, Math.sign(u));
+          const off = Math.max(
+            Math.abs(a),
+            back ? Math.abs(u) - w.box.hu + back : 0,
+          );
+          y = Math.max(y, eave + w.rise * (1 - off / w.box.hv));
         }
       }
       return y;
@@ -2110,7 +2129,10 @@ export async function buildBuildings(
         for (const w of wings) {
           const vp = inWing(w, p.x, p.z)[1];
           const vq = inWing(w, q.x, q.z)[1];
-          for (const line of [-w.box.hv, 0, w.box.hv]) {
+          const corners = style.clipped
+            ? [-1, 1].map(side => side * style.clipped * w.box.hv)
+            : [];
+          for (const line of [-w.box.hv, 0, w.box.hv, ...corners]) {
             const t = (line - vp) / (vq - vp);
             if (t > 0.001 && t < 0.999) {
               stops.push(t * len);
@@ -2243,12 +2265,12 @@ export async function buildBuildings(
             frame.uz * su * (frame.hu + past(su)) +
             vz * sv * (frame.hv + extra),
         );
-      const ridge = (su: number): THREE.Vector3 =>
-        v(
-          frame.cx + frame.ux * su * (frame.hu + past(su)),
-          top,
-          frame.cz + frame.uz * su * (frame.hu + past(su)),
-        );
+      const ends = [clip(wing, -1), clip(wing, 1)];
+      const ridge = (su: number): THREE.Vector3 => {
+        const back = ends[su < 0 ? 0 : 1];
+        const out = su * (frame.hu + (back ? -back : past(su)));
+        return v(frame.cx + frame.ux * out, top, frame.cz + frame.uz * out);
+      };
       const slope = Math.hypot(rise, frame.hv);
       const tile = TILE[roofLayer];
       const across0 = (frame.hu + o) / tile;
@@ -2326,7 +2348,115 @@ export async function buildBuildings(
           hu: (span[1] - span[0]) / 2 - verge,
         };
       }
-      for (const sv of style.shell || (cut && span) ? [] : [-1, 1]) {
+      const snipped = ends.some(back => back > 0);
+      if (snipped && !style.shell) {
+        const {hu, hv, ux, uz} = frame;
+        const edge =
+          style.verge ?? style.trim ?? (seed < 0.6 ? frameWhite : gutter);
+        const under = (p: THREE.Vector3): THREE.Vector3 =>
+          v(p.x, p.y - TRIM.roofThick, p.z);
+        /** One end of the cut: out at the verge, where the two slopes meet. */
+        const snip = (su: number, sv: number): THREE.Vector3 => {
+          const wide = ends[su < 0 ? 0 : 1] + past(su);
+          return corner(su, sv, top - (wide / hv) * rise, wide - hv);
+        };
+        /** One slope, whatever its shape: its slates, its underside and the
+         *  edges of it that are not up against another. */
+        const face = (
+          spots: ReadonlyArray<THREE.Vector3>,
+          n: THREE.Vector3Like,
+          uv: (p: THREE.Vector3) => ReturnType<typeof tiled>,
+          bare: number,
+        ): void => {
+          const down = {x: -n.x, y: -n.y, z: -n.z};
+          const dark = edge.clone().multiplyScalar(0.8);
+          for (let k = 1; k + 1 < spots.length; k++) {
+            const [p, q, r] = [spots[0], spots[k], spots[k + 1]];
+            b.tri(p, q, r, n, style.roofColor, uv(p), uv(q), uv(r));
+            b.tri(under(p), under(q), under(r), down, dark);
+          }
+          for (let k = 0; k < bare; k++) {
+            const [p, q] = [spots[k], spots[k + 1]];
+            const long = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+            const out = {x: (q.z - p.z) / long, y: 0, z: -(q.x - p.x) / long};
+            // Away from the middle of the roof, whichever way round this goes.
+            const way =
+              out.x * (p.x - frame.cx) + out.z * (p.z - frame.cz) < 0 ? -1 : 1;
+            b.quad(
+              p,
+              q,
+              under(q),
+              under(p),
+              {x: out.x * way, y: 0, z: out.z * way},
+              edge,
+            );
+          }
+        };
+        const spot = (p: THREE.Vector3): [number, number] => [
+          (p.x - frame.cx) * ux + (p.z - frame.cz) * uz,
+          Math.abs((p.x - frame.cx) * vx + (p.z - frame.cz) * vz),
+        ];
+        for (const sv of [-1, 1]) {
+          const low = (su: number): THREE.Vector3 =>
+            corner(su, sv, eave - drop, o);
+          // Up one end, along the gutter and up the other, then the ridge.
+          const spots = [
+            ...(ends[0] ? [snip(-1, sv)] : [ridge(-1)]),
+            low(-1),
+            low(1),
+            ...(ends[1] ? [snip(1, sv)] : [ridge(1)]),
+          ];
+          const bare = spots.length - 1;
+          if (ends[1]) {
+            spots.push(ridge(1));
+          }
+          if (ends[0]) {
+            spots.push(ridge(-1));
+          }
+          face(
+            spots,
+            {
+              x: (vx * sv * rise) / slope,
+              y: hv / slope,
+              z: (vz * sv * rise) / slope,
+            },
+            p => {
+              const [u, off] = spot(p);
+              return tiled(
+                roofLayer,
+                (u + hu + o) / tile,
+                (off * slope) / hv / tile,
+              );
+            },
+            bare,
+          );
+        }
+        for (const su of [-1, 1]) {
+          const back = ends[su < 0 ? 0 : 1];
+          if (!back) {
+            continue;
+          }
+          face(
+            [snip(su, -1), snip(su, 1), ridge(su)],
+            {
+              x: (ux * su * rise) / slope,
+              y: hv / slope,
+              z: (uz * su * rise) / slope,
+            },
+            p => {
+              const [u] = spot(p);
+              const side = (p.x - frame.cx) * vx + (p.z - frame.cz) * vz + hv;
+              return tiled(
+                roofLayer,
+                side / tile,
+                ((Math.abs(u) - hu + back) * slope) / hv / tile,
+              );
+            },
+            1,
+          );
+        }
+      }
+      for (const sv of style.shell || snipped || (cut && span) ? [] : [-1, 1]) {
         b.quad(
           corner(-1, sv, eave - drop, o),
           corner(1, sv, eave - drop, o),

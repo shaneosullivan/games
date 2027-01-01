@@ -97,6 +97,10 @@ export interface Survey {
   verge?: string;
   /** Its gable ends have as many windows as the other walls. */
   gableWindows?: boolean;
+  /** The point of the gable is cut off, and a little slope goes up from there to
+   *  the ridge: how much of the height of the roof that is, of 1. At the end
+   *  that `view` is, or at both if there is none. */
+  clipped?: number;
   /** Its ground floor is level with the lowest ground round it, or this many
    *  metres over it. */
   low?: boolean | number;
