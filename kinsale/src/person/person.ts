@@ -35,7 +35,7 @@ import {
   bodiless,
 } from "./look";
 import {reach} from "./reach";
-import {paint} from "./shapes";
+import {cutDown, finest, paint} from "./shapes";
 import type {Seat} from "../world/seats";
 import type {Mount} from "../horses/herd";
 
@@ -269,6 +269,7 @@ export class Person {
   private lidded = 0;
   private changing = false;
   private look: Look;
+  private near = false;
   /** In the kart, or on the way out of it. */
   private driving = false;
   /** And whether that is a bicycle. */
@@ -325,6 +326,16 @@ export class Person {
     this.wear(look);
   }
 
+  /** Whether they are being looked at from right in front, as they dress. Then
+   *  they are made as finely as can be, even where the rest of the time they
+   *  are not: the edges of a stripe are ragged on a coarse one. */
+  closeUp(on: boolean): void {
+    if (on !== this.near && cutDown()) {
+      this.near = on;
+      this.wear(this.look);
+    }
+  }
+
   /** Makes them over. Quick enough to be done at every press of a button. */
   wear(look: Look): void {
     this.look = look;
@@ -361,6 +372,7 @@ export class Person {
       return;
     }
     this.group.add(this.tilt);
+    finest(this.near);
     this.topColour = CLOTHES[look.top];
     this.paintHat();
 
@@ -430,6 +442,7 @@ export class Person {
     if (!HEIGHTS[look.height]) {
       this.height = 1;
     }
+    finest(false);
   }
 
   /** What was chosen for them, whatever they have on over it. */

@@ -149,6 +149,7 @@ export function bodyOf(look: Look, kit: Kit | null = null): Body {
                 .multiplyScalar(Math.sin(round * 16) > 0 ? 1 : 0.78),
         64,
         6,
+        64,
       ),
     );
   }
