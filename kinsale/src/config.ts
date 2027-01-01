@@ -13053,6 +13053,18 @@ export const SHADOW = {
   /** How far ahead of the camera a square is centred, as a share of its
    *  half-width, so most of it is in front and little is wasted behind. */
   ahead: 0.72,
+  /** Going quickly, one would be due nearly every picture. So there are this
+   *  many pictures between one and the next, unless the camera has gone this
+   *  share of the half-width, when it would soon be out of the square. */
+  apart: 6,
+  soonest: 0.3,
+  /** Coming down, a square halves only this much lower than where it doubled,
+   *  or flying along at that height would have it made over and over. */
+  settles: 0.85,
+  /** For each of the three, how far off small parts of buildings and the
+   *  ground's own detail are kept in it, as a share of what the picture has. A
+   *  dot of the widest is metres across, and most of them are far less. */
+  detail: [1, 0.5, 0.2] as const,
 };
 
 /** The person you are, in front of the camera: src/person. Metres, seconds and
@@ -17118,6 +17130,20 @@ export const BALLINACUBBY = {
 } as const;
 
 /** The hidden settings for whoever is making the game: ui/readout.ts. */
+/** What is kept of how hard the game is working: see core/gauge.ts. */
+export const GAUGE = {
+  /** Pictures that are looked back over: half a minute at sixty a second. */
+  frames: 1800,
+  /** A picture this late, milliseconds, can be felt, and is written down with
+   *  all that was going on; and how many of those are kept. */
+  late: 50,
+  kept: 40,
+  /** Later than this is a tab that was put away. */
+  away: 3000,
+  /** How long the button says that it has copied, milliseconds. */
+  says: 1800,
+} as const;
+
 export const DEV = {
   /** So many taps on the word "Settings", each within so many seconds of the
    *  last, open them; and the same again puts them away. */

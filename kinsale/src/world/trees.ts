@@ -870,9 +870,17 @@ export async function buildTrees(
     }
     close.forEach((mesh, s) => {
       mesh.count = counts[s];
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) {
-        mesh.instanceColor.needsUpdate = true;
+      if (!counts[s]) {
+        return;
+      }
+      // Only as far as it is filled: there is room for thousands, and all of
+      // it would be sent every few steps.
+      for (const list of [mesh.instanceMatrix, mesh.instanceColor]) {
+        if (list) {
+          list.clearUpdateRanges();
+          list.addUpdateRange(0, counts[s] * list.itemSize);
+          list.needsUpdate = true;
+        }
       }
     });
   };

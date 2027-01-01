@@ -223,8 +223,11 @@ src/
   person/rush.ts     the wind in a dive, and what flies up from the ground
   core/device.ts     what it is running on, and so how much to begin with
   core/careful.ts    remembers what was too much for it
+  core/detail.ts     remembers how much was asked for by hand, in the settings
+  core/gauge.ts      how hard it is working, and why a picture was late
   core/breathe.ts    lets the screen be drawn in the middle of long work
   render/ease.ts     gives things up, a step at a time, where it is still slow
+  render/warm.ts     gets a model that came late ready before it is seen
   render/unseen.ts   does not draw what is behind the houses and hills
   render/peephole.ts the round hole in whatever is in front of the person
   ui/trouble.ts      says so when the town cannot be shown
@@ -251,6 +254,7 @@ src/
   ui/dialog.ts       the card in the middle of the screen that the next two are on
   ui/plaque.ts       what a plaque says once it is tapped
   ui/thanks.ts       the hands along the top, and the logos of who is thanked
+  ui/debug.ts        a card of how well it is running, to copy and send
   ui/readout.ts      frames a second, where you are, which way you face and where
                      a double tap is taking you, for whoever is making it:
                      five quick taps on the word "Settings" bring out the switches
@@ -1056,6 +1060,17 @@ It is in [src/core/nearby.ts](src/core/nearby.ts), and none of it is in the buil
 game. `kinsale.audit()` needs the whole town, so not with this. To see where the time goes,
 `performance.getEntriesByType("mark")` has each step of the loading.
 
+## How well it is running
+
+Tap the word "Settings" five times, and the developer's settings have a button
+for each way the town can be drawn, which loads it again that way, and one for
+"Debug info": how quickly it is drawn, what the graphics card has been given to
+keep, and the last forty frames that came late with what was going on in each
+([src/core/gauge.ts](src/core/gauge.ts)). It can be copied and sent, which is how
+to find out about a device that is not here. Safari tells a page nothing about
+memory or how long the graphics card took, so the memory is added up from what it
+is handed, and a late frame that took little script was the graphics card's.
+
 ## Keeping it quick
 
 The whole town is on show at once from up in the air, so what matters is not
@@ -1086,6 +1101,14 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   each stop at their own distance (`TRIM`).
 - The ground uses fewer posts wherever that moves it by less than a third of a
   pixel, and no grain beyond `GROUND.plainFrom`.
+- Shadow pictures are drawn by themselves, before the picture (`Sun.draw()`), one
+  a frame and a few frames apart (`SHADOW.apart`). All three at once, or with
+  all that the picture has in it, was ten million triangles in one frame, and an
+  iPad stuck each time. The wider ones leave out what is less than a dot in them
+  (`SHADOW.detail`).
+- What is loaded after the town is got ready for the graphics card before it is
+  seen (`Picture.warm()`). **Anything new that comes late needs that too**, or
+  everything stops the first time somebody looks at it.
 - A shadow picture is redrawn only once the camera has gone far enough to need a
   different one (`SHADOW.slack`). **A game that adds things that move must have
   the nearest one redrawn every frame**, or their shadows will stay behind.

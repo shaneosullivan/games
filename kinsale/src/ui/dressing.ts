@@ -135,6 +135,9 @@ const CHOICES: ReadonlyArray<
   ["Shoes", "shoes", CLOTHES],
 ];
 
+/** The ways the town can be drawn, in the order of LEVELS in core/device.ts. */
+const LEVEL_NAMES = ["High", "Medium", "Low", "Lowest"] as const;
+
 /** How wide the knob of a slider is, about, in pixels. */
 const KNOB = 22;
 
@@ -247,6 +250,8 @@ export function buildDressing(
   speeds: boolean,
   firstDev: Dev,
   firstMoment: Moment,
+  /** What was picked, if anything was, and what it is being drawn as. */
+  detail: {picked: number | null; level: number},
   on: {
     open(open: boolean): void;
     wear(look: Look): void;
@@ -258,6 +263,11 @@ export function buildDressing(
     time(when: Moment): void;
     /** What is wanted of the settings for whoever is making the game. */
     dev(dev: Dev): void;
+    /** How much detail the town is to have, by its place in LEVELS, or null to
+     *  leave it to the game. The town has to be built again for it. */
+    detail(level: number | null): void;
+    /** The card of figures, out of this button. */
+    debug(from: HTMLElement): void;
   },
 ): void {
   const sheet = document.createElement("style");
@@ -338,7 +348,7 @@ export function buildDressing(
   let dev = {...firstDev};
   const making = ask("Developer");
   marks.push(() => {
-    making.parentElement!.hidden = !dev.on;
+    forMakers.forEach(row => (row.parentElement!.hidden = !dev.on));
     panel.classList.toggle("k-dev", dev.on);
   });
   for (const [name, key] of [
@@ -354,6 +364,30 @@ export function buildDressing(
     marks.push(() => b.setAttribute("aria-pressed", String(dev[key])));
     making.append(b);
   }
+  const levels = ask("Detail (loads the town again)");
+  const names = LEVEL_NAMES.map(name => t(name));
+  for (const [name, level] of [
+    [
+      detail.picked === null
+        ? `${t("Automatic")} (${names[detail.level]})`
+        : t("Automatic"),
+      null,
+    ],
+    ...names.map((name, n) => [name, n] as const),
+  ] as const) {
+    const b = button(name, "");
+    b.setAttribute("aria-pressed", String(detail.picked === level));
+    b.addEventListener("click", () => {
+      if (detail.picked !== level) {
+        on.detail(level);
+      }
+    });
+    levels.append(b);
+  }
+  const figures = button(t("Debug info"), "");
+  figures.addEventListener("click", () => on.debug(figures));
+  ask("How well it is running").append(figures);
+  const forMakers = [making, levels, figures.parentElement!];
   let taps = 0;
   let tapped = -Infinity;
   // Not a click: core/noBubble.ts takes those away from quick taps on anything

@@ -48,12 +48,23 @@ import {
   SAMS,
   UNSEEN,
   VIEW,
+  EASE,
+  SHADOW,
 } from "./config";
 import {noBubble} from "./core/noBubble";
 import {Address} from "./core/address";
 import {breathe} from "./core/breathe";
 import {levelToTry, tooMuch, tooSlow, trying} from "./core/careful";
-import {LEVELS, askedFor, firstLevel, lookAtDevice} from "./core/device";
+import {
+  type Device,
+  LEVELS,
+  askedFor,
+  firstLevel,
+  lookAtDevice,
+} from "./core/device";
+import {keepDetail, pickedDetail} from "./core/detail";
+import {Gauge} from "./core/gauge";
+import {buildDebug} from "./ui/debug";
 import {FlyCamera} from "./core/flyCamera";
 import {ForceField} from "./world/forceField";
 import {Sound, type From} from "./core/sound";
@@ -70,6 +81,8 @@ import {
   nearIn,
   placeAt,
   placeIn,
+  latOf,
+  lonOf,
 } from "./core/placeLink";
 import {tourIn} from "./core/tours";
 import {
@@ -271,8 +284,12 @@ async function start(): Promise<void> {
     sayTrouble("cannot");
     return;
   }
-  const asked = askedFor();
   const tried = levelToTry(firstLevel(device));
+  if (tried.fell) {
+    keepDetail(null);
+  }
+  const picked = pickedDetail();
+  const asked = askedFor() ?? picked;
   const level = asked ?? tried.level;
   const quality: Quality = QUALITY[LEVELS[level]];
 
@@ -298,13 +315,18 @@ async function start(): Promise<void> {
   await arrival.open();
   // From here on it may be more than the device can hold. If it was asked for
   // by name, though, that says nothing about what it should be given.
-  const standing = asked === null ? trying(level) : () => {};
+  // One picked in the settings is tried every time, and so has to be noted.
+  const noted = askedFor() === null;
+  const standing = noted ? trying(level) : () => {};
   /** It is more than the device can hold: again with less, if there is any
    *  less, or say so. */
   let given = false;
   const giveWay = (): void => {
     given = true;
-    if (asked === null && tooMuch(level)) {
+    if (picked !== null) {
+      keepDetail(null);
+    }
+    if (noted && tooMuch(level)) {
       location.reload();
     } else {
       sayTrouble("stopped");
@@ -313,7 +335,17 @@ async function start(): Promise<void> {
   try {
     // Whether there is no room for the town and for a room as well.
     const tight = (device.touch || level > 0) && !near;
-    await build(app, arrival, packed, quality, level, tight, standing, giveWay);
+    await build(
+      app,
+      arrival,
+      packed,
+      device,
+      quality,
+      level,
+      tight,
+      standing,
+      giveWay,
+    );
   } catch (e) {
     if (given) {
       // Already seen to: this is only what was going on at the time.
@@ -367,6 +399,7 @@ async function build(
   app: HTMLElement,
   arrival: Arrival,
   packed: ArrayBuffer,
+  device: Device,
   quality: Quality,
   level: number,
   tight: boolean,
@@ -375,6 +408,7 @@ async function build(
 ): Promise<void> {
   const DONE = ARRIVAL.done;
   const renderer = buildRenderer(app);
+  const gauge = new Gauge(renderer);
   // A tablet may take the graphics card back while the game is put away. The
   // town is not kept in memory once it is on the card (see `onCard` in
   // render/builder.ts), so there is nothing to put back: build it again.
@@ -1580,10 +1614,17 @@ async function build(
       sound.puff();
     }
   };
+  /** Each comes when it comes, and may be looked at as soon as it has. */
+  const warmUp = (thing: THREE.Object3D): void => {
+    void picture.warm(thing, scene, camera).catch(() => {
+      // Then it is got ready when it is first seen, as it would have been.
+    });
+  };
   // Nobody waits for it: it is there by the time they have walked over.
   void kart
     .load()
     .then(() => {
+      warmUp(kart.group);
       if (kart.helmet) {
         person.giveHat(kart.helmet);
       }
@@ -1600,6 +1641,7 @@ async function build(
     void one
       .load()
       .then(() => {
+        warmUp(one.group);
         if (one.looks && one.car?.id === PREVIEW.rally.which) {
           previews.rally(one.looks);
         }
@@ -1686,6 +1728,23 @@ async function build(
   readout.show(keptDev());
   buildThanks(app, hud);
   flyer.onRead = buildPlaque(app);
+  const debug = buildDebug(app, () => {
+    const {x, y, z} = camera.position;
+    const size = picture.size;
+    return [
+      `Kinsale, ${new Date().toISOString()}`,
+      `Detail: ${LEVELS[level]} (${askedFor() !== null ? "asked for" : pickedDetail() === null ? "automatic" : "picked"}), eased ${ease.step} of ${EASE.length}, sharpness ${sharpness.share}`,
+      `Drawn at ${size.x}x${size.y}, screen ${screen.width}x${screen.height} at ${window.devicePixelRatio}`,
+      `At ${latOf(z).toFixed(5)}, ${lonOf(x).toFixed(5)}, ${y.toFixed(0)} m up, ${flyer.riding ? "on a horse" : flyer.driven ? "driving" : flyer.doing.way}`,
+      `Up for ${Math.round(performance.now() / 1000)} s`,
+      "",
+      ...gauge.report(),
+      "",
+      `GPU: ${device.gpu}, pictures up to ${device.widest}`,
+      `Processors ${window.navigator.hardwareConcurrency ?? "?"}, memory ${device.memory ? `${device.memory} GB` : "not said"}`,
+      window.navigator.userAgent,
+    ].join("\n");
+  });
   buildDressing(
     app,
     keptLook(),
@@ -1693,7 +1752,20 @@ async function build(
     speedsShown,
     keptDev(),
     moment,
+    {picked: pickedDetail(), level},
     {
+      detail: to => {
+        keepDetail(to);
+        // To come back to where they are, and not by way of space; and one
+        // that is asked for in the address would be in place of this.
+        history.replaceState(
+          history.state,
+          "",
+          `${location.pathname}#${spotIn(flyer.whereabouts)}`,
+        );
+        location.reload();
+      },
+      debug,
       speeds: shown => {
         speedsShown = shown;
         keepSpeedsShown(shown);
@@ -1759,7 +1831,12 @@ async function build(
       eased = less.size;
       fit(sharpness.share);
     },
-    () => tooSlow(level),
+    () => {
+      // One that was asked for says nothing about what it should be given.
+      if (askedFor() === null && pickedDetail() === null) {
+        tooSlow(level);
+      }
+    },
   );
   const sharpness: Sharpness = new Sharpness(fit, () => ease.more());
 
@@ -1835,6 +1912,7 @@ async function build(
     }
     atDoors();
     flyer.update(dt);
+    gauge.lap("moving");
     herd.update(flyer, camera.position, dt);
     const {doing} = flyer;
     guest.yaw = doing.yaw;
@@ -1992,7 +2070,9 @@ async function build(
           }
         : null,
     );
+    gauge.lap("animals and cars");
     play(dt);
+    gauge.lap("the rest");
     person.group.visible = !flyer.tooClose;
     leafGap.value += (flyer.gap - leafGap.value) * (1 - Math.exp(-6 * dt));
     const under = herd.under ?? garage.now.under;
@@ -2048,9 +2128,9 @@ async function build(
           boundingSphere.distanceToPoint(camera.position) < reach;
       }
     }
-    terrain.update(camera.position, detail);
     greenery.update(camera.position);
     grass.update(camera.position, above);
+    gauge.lap("plants");
     renderer.info.reset();
     person.inFront(true);
     figure.draw(
@@ -2060,15 +2140,27 @@ async function build(
       !herd.under && garage.now.bike ? BIKES.shadow.ridden : undefined,
     );
     person.inFront(!inside);
+    sun.draw(renderer, scene, camera, which => {
+      const share = SHADOW.detail[which];
+      gauge.shadow(which);
+      thinOut(camera.position, quality.crumbs * detail * share);
+      terrain.update(camera.position, detail * share);
+      // At anchor, and a dot or two long.
+      harbour.group.visible = which < 2;
+    });
+    harbour.group.visible = true;
+    gauge.lap("shadows");
+    terrain.update(camera.position, detail * REFLECTED);
     // The ripples hide what is missing from it.
     thinOut(camera.position, quality.crumbs * detail * REFLECTED);
-    water.reflect(renderer, scene, camera);
-    thinOut(camera.position, quality.crumbs * detail);
-    // A shadow is drawn with what the camera could see, so when one is due it
-    // has to be shown everything.
-    if (!sun.lights.some(l => l.shadow.needsUpdate)) {
-      unseen.hide(camera, above, [solidParts, greenery.planted.children]);
+    if (water.reflect(renderer, scene, camera)) {
+      gauge.mirror();
     }
+    terrain.update(camera.position, detail);
+    gauge.lap("reflection");
+    thinOut(camera.position, quality.crumbs * detail);
+    unseen.hide(camera, above, [solidParts, greenery.planted.children]);
+    gauge.lap("hiding");
     const hole = flyer.driven
       ? PEEPHOLE.kart
       : flyer.riding
@@ -2091,6 +2183,7 @@ async function build(
       flyer.tooClose || flyer.bare || inside ? 0 : wide,
     );
     picture.draw(scene, camera);
+    gauge.lap("drawing");
     peephole.close();
     unseen.restore();
     dim();
@@ -2174,7 +2267,9 @@ async function build(
     }
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
+    gauge.begin(now);
     draw(dt);
+    gauge.end();
     requestAnimationFrame(frame);
     // How quickly the dogs are drawn says nothing about the town.
     if (salon.on) {
@@ -2208,6 +2303,7 @@ async function build(
         scene,
         camera,
         fly,
+        gauge,
         person,
         race,
         gulls,
