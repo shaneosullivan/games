@@ -39,6 +39,12 @@ const TICK = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none"
   stroke-linejoin="round" aria-hidden="true"><path
   d="M4.5 12.5l5 5 10-11"/></svg>`;
 
+/** The least height of one of the things to do, points, and the height of screen
+ *  under which they may not all fit at that: nine of them, the gaps, the heading
+ *  and the most that a phone keeps for itself at the top and bottom. */
+const LEAST = 50;
+const SHORT = EXPERIENCES.length * (LEAST + 12) + 190;
+
 /** How long it says that it is copied, milliseconds. */
 const TOLD = 2000;
 
@@ -84,6 +90,23 @@ const CSS = `
   text-shadow: 0 1px 4px rgba(0,20,40,0.75); }
 .k-doing { flex: none; width: 216px; }
 .k-tries { display: flex; flex-direction: column; gap: var(--gap); }
+/* Where they may not all fit, that is a list to push up and down too. It goes to
+   the bottom of the screen, with room round it for the shadows. Only there, as
+   on a big screen they would be cut off as they fly out of the pin. How much of
+   each end fades away is set by ui/previews.ts, which has to do the same to the
+   pictures. */
+@media (max-height: ${SHORT}px) {
+  .k-tries { box-sizing: border-box; margin: -8px -12px 0;
+    padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+    max-height: calc(var(--tall) - var(--over) + 8px);
+    overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    --fade: linear-gradient(transparent, #000 var(--above, 0px),
+      #000 calc(100% - var(--below, 0px)), transparent);
+    -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+  .k-tries::-webkit-scrollbar { display: none; }
+  .k-choosing .k-tries { pointer-events: auto; }
+}
 .k-going { flex: 0 1 372px; min-width: 0; }
 /* A list to push up and down, about as tall as what is beside it. It stops in
    the middle of a row and fades away, which is how anybody can tell that there
@@ -129,6 +152,7 @@ const CSS = `
   touch-action: pan-y; }
 /* The picture is behind it, on the canvas: see ui/previews.ts. */
 .k-hud .k-tries button { position: relative; height: min(136px, var(--each));
+  flex: none; min-height: ${LEAST}px;
   padding: 0;
   touch-action: pan-y;
   border-radius: ${HUD.round}px; background: none;
@@ -277,6 +301,7 @@ export function buildHud(
     // Measured each time: turning a phone round lays them out afresh.
     if (open) {
       spots.scrollTop = 0;
+      tries.scrollTop = 0;
     }
     const pin = toggle.getBoundingClientRect();
     const home = places.getBoundingClientRect();
@@ -284,7 +309,8 @@ export function buildHud(
     all.forEach((child, i) => {
       const {style, offsetLeft, offsetTop, offsetWidth, offsetHeight} = child;
       const x = home.left + offsetLeft + offsetWidth / 2;
-      const up = spots.contains(child) ? spots.scrollTop : 0;
+      const up =
+        [spots, tries].find(list => list.contains(child))?.scrollTop ?? 0;
       const y = home.top + offsetTop - up + offsetHeight / 2;
       style.setProperty("--dx", `${pin.left + pin.width / 2 - x}px`);
       style.setProperty("--dy", `${pin.top + pin.height / 2 - y}px`);
@@ -355,7 +381,6 @@ export function buildHud(
     tries.append(button);
   }
   const spots = column("Places", "k-going", "k-spots");
-  spots.classList.add("ui-interactive");
   const share = choice(() => {
     void copyText(linkHere()).then(done => {
       told.innerHTML = TICK;
@@ -392,8 +417,11 @@ export function buildHud(
   pair.append(lucky, touring);
   spots.before(pair);
   // Between them is still the list, and not the town behind it.
-  for (const kind of ["pointerdown", "wheel"]) {
-    spots.addEventListener(kind, e => e.stopPropagation(), {passive: true});
+  for (const list of [spots, tries]) {
+    list.classList.add("ui-interactive");
+    for (const kind of ["pointerdown", "wheel"]) {
+      list.addEventListener(kind, e => e.stopPropagation(), {passive: true});
+    }
   }
   for (const place of PLACES) {
     const button = choice(() => goTo(place));

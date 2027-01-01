@@ -671,6 +671,7 @@ export class Previews {
   private readonly buttons = new Map<Experience, HTMLElement>();
   private readonly lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly sheet: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly list: HTMLElement | null;
   private shown = 0;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -678,6 +679,7 @@ export class Previews {
     private readonly renderer: THREE.WebGLRenderer,
     private readonly hud: HTMLElement,
   ) {
+    this.list = hud.querySelector<HTMLElement>(".k-tries");
     for (const {id} of EXPERIENCES) {
       const button = hud.querySelector<HTMLElement>(`[data-try="${id}"]`);
       if (button) {
@@ -697,6 +699,9 @@ export class Previews {
           place: {value: new THREE.Vector4()},
           box: {value: new THREE.Vector3()},
           shown: {value: 0},
+          // How far over and under its middle the list is cut off, and how much
+          // of each end of that fades, in points.
+          ends: {value: new THREE.Vector4()},
         },
         vertexShader: /* glsl */ `
           uniform vec4 place;
@@ -709,6 +714,7 @@ export class Previews {
           uniform sampler2D picture;
           uniform vec3 box;
           uniform float shown;
+          uniform vec4 ends;
           varying vec2 vAt;
           void main() {
             vec2 q = abs(vAt * box.xy) - box.xy + box.z;
@@ -716,7 +722,9 @@ export class Previews {
             // Darker along the bottom, for the name to be read on.
             float dark = 0.62 * smoothstep(0.0, -1.0, vAt.y);
             vec3 c = texture2D(picture, vAt * 0.5 + 0.5).rgb;
-            gl_FragColor = vec4(c * (1.0 - dark),
+            float up = vAt.y * box.y;
+            vec2 left = clamp(vec2(ends.x - up, ends.y + up) / ends.zw, 0.0, 1.0);
+            gl_FragColor = vec4(c * (1.0 - dark), left.x * left.y *
               shown * (1.0 - smoothstep(-0.7, 0.3, off)));
             #include <colorspace_fragment>
           }`,
@@ -773,6 +781,30 @@ export class Previews {
     this.buttons.get(id)?.removeAttribute("hidden");
   }
 
+  /** Where the list of them is cut off, and how much of each end fades. The
+   *  page does it to the names and the borders, but these are behind it. */
+  private listed(): {
+    top: number;
+    bottom: number;
+    above: number;
+    below: number;
+  } {
+    const {list} = this;
+    if (!list || getComputedStyle(list).overflowY !== "auto") {
+      // They are all on the screen.
+      return {top: -1e5, bottom: 1e5, above: 0, below: 0};
+    }
+    const {scrollTop, scrollHeight, clientHeight} = list;
+    const fringe = (more: number): number =>
+      Math.min(PREVIEW.fringe, Math.max(0, more));
+    const above = fringe(scrollTop);
+    const below = fringe(scrollHeight - clientHeight - scrollTop);
+    list.style.setProperty("--above", `${above}px`);
+    list.style.setProperty("--below", `${below}px`);
+    const {top, bottom} = list.getBoundingClientRect();
+    return {top, bottom, above, below};
+  }
+
   /** Over the top of the town, last of all. */
   draw(dt: number): void {
     const {renderer, hud, sheet} = this;
@@ -784,9 +816,15 @@ export class Previews {
       return;
     }
     const all = renderer.domElement.getBoundingClientRect();
+    const list = this.listed();
     for (const [id, {scene, camera, target, paints}] of this.made) {
       const button = this.buttons.get(id);
       if (!button || button.offsetWidth === 0) {
+        continue;
+      }
+      // Wherever it has sprung to by now, and however small it is yet.
+      const at = button.getBoundingClientRect();
+      if (at.bottom <= list.top || at.top >= list.bottom) {
         continue;
       }
       paints?.forEach(one => one.seenFrom(0));
@@ -811,8 +849,6 @@ export class Previews {
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
 
-      // Wherever it has sprung to by now, and however small it is yet.
-      const at = button.getBoundingClientRect();
       const u = sheet.material.uniforms;
       u.picture.value = target.texture;
       u.shown.value = this.shown;
@@ -826,6 +862,14 @@ export class Previews {
         at.width / 2,
         at.height / 2,
         (HUD.round * at.width) / offsetWidth,
+      );
+      const middle = at.top + at.height / 2;
+      u.ends.value.set(
+        middle - list.top,
+        list.bottom - middle,
+        // Never nothing, as it is divided by.
+        Math.max(0.01, list.above),
+        Math.max(0.01, list.below),
       );
       const kept = renderer.autoClear;
       renderer.autoClear = false;
