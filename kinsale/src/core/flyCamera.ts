@@ -515,7 +515,7 @@ export class FlyCamera {
     private readonly groundAt: (x: number, z: number) => number,
     private readonly solids: Solids,
     private readonly footing: Footing,
-    surface: HTMLElement,
+    private readonly surface: HTMLElement,
   ) {
     this.glider = new Glider(solids);
     this.climber = new Climber(solids, this.glider, {
@@ -3665,7 +3665,7 @@ export class FlyCamera {
       FLY.panFurthest,
     );
     const tall = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const metres = (this.grabbed * tall) / window.innerHeight;
+    const metres = (this.grabbed * tall) / this.surface.clientHeight;
     // Ground seen at a slant is squashed: a pixel up the screen is more of it
     // than a pixel across. Seen edge on it would be no end of it.
     const slant = Math.max(FLY.panSlant, Math.abs(Math.sin(this.pitch)));
@@ -3730,9 +3730,11 @@ export class FlyCamera {
 
   /** The way out from the eye through a spot on the glass. */
   private rayAt(clientX: number, clientY: number): THREE.Vector3 {
+    // Not the window's own size, which an iPhone can give as less than is drawn.
+    const {clientWidth, clientHeight} = this.surface;
     return new THREE.Vector3(
-      (clientX / window.innerWidth) * 2 - 1,
-      1 - (clientY / window.innerHeight) * 2,
+      (clientX / clientWidth) * 2 - 1,
+      1 - (clientY / clientHeight) * 2,
       0.5,
     )
       .unproject(this.camera)

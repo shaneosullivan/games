@@ -154,6 +154,17 @@ We acknowledge the use of imagery provided by services from NASA's Global Imager
 Browse Services (GIBS), part of NASA's Earth Science Data and Information System
 (ESDIS).
 
+## On the home screen
+
+On an iPhone the game goes under the clock (`black-translucent` in `index.html`).
+Put below it, as the gallery's games are, it stayed 62 points down when the phone
+was turned on its side: a black strip along the top, and the sticks off the
+bottom. The page is told nothing of that, so it cannot be put right from inside.
+Under the clock, iOS can say that the page is shorter than the screen, so `html`
+is made taller by as much. An iPad is left below its clock. iOS only looks at this
+when the game is added, so **a copy from before has to be removed and added
+again**.
+
 ## Where the land meets the water
 
 `src/world/shore.ts`. Where a road or a house stands by the tide line there is

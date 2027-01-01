@@ -28,8 +28,10 @@ export function outOfDate(page: Size): Size | null {
   if (!turned || (page.wide <= wide + 1 && page.tall <= tall + 1)) {
     return null;
   }
-  // The bar with the clock in it is as high whichever way up it is.
-  const bar = Math.max(0, wide - page.tall);
+  // The bar with the clock in it is as high whichever way up an iPad is. An
+  // iPhone on its side has none.
+  const clockless = lying && /iPhone|iPod/.test(navigator.userAgent);
+  const bar = clockless ? 0 : Math.max(0, wide - page.tall);
   return {wide, tall: tall - bar};
 }
 
