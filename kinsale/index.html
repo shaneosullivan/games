@@ -48,17 +48,18 @@
           }
           /* iOS blurs the top of whatever goes under the clock, and the first
              of the buttons with it, unless what is fixed there is all of one
-             colour, right across and more than 10px tall. So this is as little
-             of that as will do, up above the clock, and nothing at all where
-             there is no clock over the page. It has to be seen, and to be able
-             to be touched, or it may not be counted. */
+             colour, right across and more than 10px tall. This is that, and
+             nothing at all where there is no clock over the page. Nobody can
+             see it, but it is the colour that is faint: with no colour, or with
+             `opacity` or `visibility` in place of it, iOS looks past it. It is
+             not to let touches through either, or it may not be counted. */
           #no-blur {
             position: fixed;
             top: 0;
             left: 0;
             width: 100%;
             height: min(12px, env(safe-area-inset-top));
-            background-color: #000;
+            background-color: rgba(0, 0, 0, 0.01);
             z-index: 100;
           }
         }
