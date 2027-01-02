@@ -74,6 +74,19 @@ const RED: Stuff = {color: 0xd8281c, rough: 0.35};
 const NAVY: Stuff = {color: 0x1c2c4a, rough: 0.3};
 const CLOTH: Stuff = {color: 0x1b2c50, rough: 0.85};
 
+/** What the rest of a boat is fitted to: how high its side is and how wide it
+ *  is so far along, and the line of its deck across each of its ribs. */
+interface Hull {
+  sheer(t: number): number;
+  wide(t: number): number;
+  /** Where each rib is along the boat, how high the edge of the deck is there,
+   *  and how far out. */
+  ribs: ReadonlyArray<readonly [number, number, number]>;
+}
+
+/** How much higher the deck is along the middle than at its edges. */
+const CROWN = 0.05;
+
 /**
  * A hull, bow toward +x. Round-bilged, fuller aft, drawn in to a raked stem;
  * the sheer dips amidships and lifts to the bow, which more than anything is
@@ -88,7 +101,7 @@ function hull(
   stripe: Stuff,
   /** Along the water. */
   low = stripe,
-): {sheer(t: number): number; wide(t: number): number} {
+): Hull {
   const wide = (t: number): number => {
     const aft = stern + (1 - stern) * Math.sin(Math.min(1, t / 0.45) * 1.571);
     const fore =
@@ -152,12 +165,52 @@ function hull(
   for (let i = 0; i < n; i++) {
     const a = rings[i];
     const b = rings[i + 1];
-    const ma: [number, number, number] = [a[0][0], a[0][1] + 0.05, 0];
-    const mb: [number, number, number] = [b[0][0], b[0][1] + 0.05, 0];
+    const ma: [number, number, number] = [a[0][0], a[0][1] + CROWN, 0];
+    const mb: [number, number, number] = [b[0][0], b[0][1] + CROWN, 0];
     s.quad(a[0], b[0], mb, ma, [0, 1, -0.05], DECK);
     s.quad(ma, mb, b[last], a[last], [0, 1, 0.05], DECK);
   }
-  return {sheer, wide};
+  return {
+    sheer,
+    wide,
+    ribs: rings.map(ring => [ring[last][0], ring[last][1], ring[last][2]]),
+  };
+}
+
+/** Teak laid on the deck from one rib to another, so far out each side. It
+ *  follows the deck, which rises to the stern and to the middle: a flat board
+ *  goes under it at one end. */
+function planks(
+  s: Shell,
+  {ribs}: Hull,
+  from: number,
+  to: number,
+  half: number,
+): void {
+  const proud = 0.015;
+  const rows = ribs
+    .slice(from, to + 1)
+    .map(([x, y, out]): Array<[number, number, number]> => {
+      const high = y + CROWN + proud;
+      const side = high - (CROWN * half) / out;
+      return [
+        [x, side, -half],
+        [x, high, 0],
+        [x, side, half],
+      ];
+    });
+  for (let i = 0; i + 1 < rows.length; i++) {
+    for (const k of [0, 1]) {
+      s.quad(
+        rows[i][k],
+        rows[i + 1][k],
+        rows[i + 1][k + 1],
+        rows[i][k + 1],
+        [0, 1, 0],
+        TEAK,
+      );
+    }
+  }
 }
 
 /** A cabin that slopes in at the front and sides, with a dark band of
@@ -173,6 +226,9 @@ function cabin(
   rake: number,
   glass: readonly [number, number],
 ): void {
+  // The walls lean and narrow at once, so no side of them is quite flat: glass
+  // laid over a wall has the wall come through it in spikes. It is a band of the
+  // wall instead.
   const ring = (t: number, grow = 0): Array<[number, number, number]> => {
     const a = x0 + rake * 0.25 * t - grow;
     const b = x1 - rake * t + grow;
@@ -193,8 +249,11 @@ function cabin(
     ];
   };
   const inside: [number, number, number] = [(x0 + x1) / 2, y + height / 2, 0];
-  s.loft([ring(0), ring(1)], WHITE, inside);
-  s.loft([ring(glass[0], 0.012), ring(glass[1], 0.012)], GLASS, inside);
+  s.loft(
+    [0, glass[0], glass[1], 1].map(t => ring(t)),
+    band => (band === 1 ? GLASS : WHITE),
+    inside,
+  );
   const top = ring(1, 0.05);
   const mid: [number, number, number] = [inside[0], y + height + 0.06, 0];
   for (let k = 0; k + 1 < top.length; k++) {
@@ -383,19 +442,21 @@ function cruiser(wheel = true): Boat {
   helm(s, 1, wheel);
   const long = 8.4;
   const shape = hull(s, long, 3.0, 1.15, 0.9, NAVY);
-  cabin(s, -0.9, 2.2, 0.98, 0.5, 1.12, 0.6, 0.8, [0.3, 0.75]);
-  cabin(s, -1.5, 0.9, 1.4, 1.15, 1.08, 0.86, 0.75, [0.32, 0.9]);
-  s.box(-2.8, 1.0, 0, 2.2, 0.08, 1.9, TEAK);
+  // The low cabin in the bow comes out of the front of the wheelhouse, which
+  // stands on the deck itself: its back wall is what the wheel is fixed to.
+  cabin(s, 0.3, 2.2, 0.98, 0.66, 0.9, 0.6, 0.6, [0.6, 0.86]);
+  cabin(s, -1.57, 1.17, 0.98, 1.57, 1.1, 0.9, 1.02, [0.5, 0.92]);
+  planks(s, shape, 1, 6, 0.95);
   s.box(-3.95, 1.12, 0, 0.3, 0.5, 2.1, WHITE);
   s.box(-4.45, 0.75, 0, 0.42, 0.95, 0.42, RUBBER);
-  s.bar([-0.9, 2.6, 0], [-1.2, 3.7, 0], 0.03, 0.02, 5, ALLOY);
-  s.box(-0.5, 2.75, 0, 0.5, 0.14, 0.5, WHITE);
+  s.bar([-0.9, 2.55, 0], [-1.2, 3.7, 0], 0.03, 0.02, 5, ALLOY);
+  s.box(-0.5, 2.66, 0, 0.5, 0.14, 0.5, WHITE);
   rail(s, shape, long, 0.45, 0.97);
   return {
     geometry: s.geometry(),
     bare: () => cruiser(false).geometry,
     ...edge(shape, long),
-    houses: [[-1.5, 0.7, 1.05, 2.61]],
+    houses: [[-1.57, 0.7, 1.05, 2.61]],
   };
 }
 
