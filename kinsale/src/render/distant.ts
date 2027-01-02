@@ -33,6 +33,8 @@ export class Afar {
   readonly real: Array<THREE.Mesh> = [];
   kind: DistantKind | null = null;
   start = 0;
+  /** Drawn as if it was near: see `lead`. */
+  held = false;
 
   constructor(
     readonly box: THREE.Box3,
@@ -55,6 +57,7 @@ export interface Ground {
   nor: Int16Array;
   uv: Uint16Array;
   lists: Array<{index: ArrayLike<number>; from: number; start: number}>;
+  held?: boolean;
 }
 
 const squares: Array<Afar> = [];
@@ -303,16 +306,15 @@ class Parts extends THREE.Mesh {
   }
 }
 
-/** A way across the town, all along which is to be as if it was near. */
-export interface Way {
-  from: THREE.Vector3;
-  to: THREE.Vector3;
-}
+/** A way across the town, all along which is to be as if it was near: places
+ *  on it, from first to last. */
+export type Way = ReadonlyArray<THREE.Vector3>;
 
 export interface Distant {
   group: THREE.Group;
   /** Puts the far squares away and the copies out, until `restore`. All along
-   *  `way` is near already, if they are being flown there. */
+   *  `way` is near already, if they are being flown there; and once they are
+   *  there it stays so until it is out of sight, or it would be seen to go. */
   swap(
     camera: THREE.PerspectiveCamera,
     dotsHigh: number,
@@ -484,6 +486,22 @@ export function buildDistant({
       mesh.layers.mask = 0;
     }
   };
+  let led: Way | null = null;
+  /** Everything that will be near somewhere along a way, and all round the end
+   *  of it, as that is what they look at from first to last. */
+  const lead = (way: Way): void => {
+    const last = way.length - 1;
+    const along = (from * DISTANT.strip) ** 2;
+    const end = (from * DISTANT.end) ** 2;
+    for (const square of [...squares, ...grounds]) {
+      const {min, max} = square.box;
+      square.held ||= way.some(({x, z}, k) => {
+        const dx = Math.max(min.x - x, x - max.x, 0);
+        const dz = Math.max(min.z - z, z - max.z, 0);
+        return dx * dx + dz * dz < (k === last ? end : along);
+      });
+    }
+  };
   const view = new THREE.Frustum();
   const both = new THREE.Matrix4();
   const sizes = DISTANT.sizes.slice(0, wanted);
@@ -491,26 +509,23 @@ export function buildDistant({
     group,
     swap(camera, dotsHigh, way, share = 1) {
       const far = from * share;
-      const wide = far * DISTANT.strip;
       const eye = camera.position;
-      // How far off it is, or will be by the time that they are there.
-      const offTo = (box: THREE.Box3): number => {
-        const off = box.distanceToPoint(eye);
-        if (!way || off < far) {
+      // What is near for a flight is so in the picture, and not in the water.
+      const seen = share === 1;
+      if (seen && way !== led) {
+        led = way;
+        if (way) {
+          lead(way);
+        }
+      }
+      /** How far off it is, or nothing if it is to be drawn as if it was near. */
+      const offTo = (square: Afar | Ground): number => {
+        const off = square.box.distanceToPoint(eye);
+        if (!seen || !square.held) {
           return off;
         }
-        const {min, max} = box;
-        const {from: a, to: b} = way;
-        const x = b.x - a.x;
-        const z = b.z - a.z;
-        const along =
-          ((min.x + max.x) / 2 - a.x) * x + ((min.z + max.z) / 2 - a.z) * z;
-        const k = THREE.MathUtils.clamp(along / (x * x + z * z || 1), 0, 1);
-        const px = a.x + x * k;
-        const pz = a.z + z * k;
-        const dx = Math.max(min.x - px, px - max.x, 0);
-        const dz = Math.max(min.z - pz, pz - max.z, 0);
-        return dx * dx + dz * dz < wide * wide ? 0 : off;
+        square.held = way !== null || view.intersectsBox(square.box);
+        return square.held ? 0 : off;
       };
       group.visible = true;
       view.setFromProjectionMatrix(
@@ -521,8 +536,9 @@ export function buildDistant({
       );
       const dot = dotAt(camera.fov, dotsHigh);
       town.clear();
-      for (const {box, real, start, upTo} of squares) {
-        const off = offTo(box);
+      for (const square of squares) {
+        const {box, real, start, upTo} = square;
+        const off = offTo(square);
         if (off < far) {
           continue;
         }
@@ -546,8 +562,9 @@ export function buildDistant({
       town.visible = town._multiDrawCount > 0;
       if (land) {
         land.clear();
-        for (const {box, real, lists} of grounds) {
-          const off = offTo(box);
+        for (const square of grounds) {
+          const {box, real, lists} = square;
+          const off = offTo(square);
           if (off < far) {
             continue;
           }

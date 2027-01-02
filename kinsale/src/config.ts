@@ -633,8 +633,10 @@ export const DISTANT = {
    *  wall has no hole for it now. */
   pane: {counts: 6, out: 0.25},
   /** On the way to where they are being flown, all is near for this many times
-   *  as far to each side as it is otherwise, as they do not go quite straight. */
+   *  as far to each side as it is otherwise, as the camera is not just where
+   *  they are; and so many times as far round where they are to end up. */
   strip: 1.4,
+  end: 2,
   /** And in the water it is only near for this share of it: there are ripples
    *  over all of that. */
   mirrored: 0.25,
@@ -1009,9 +1011,11 @@ export const FLY = {
   swoopOver: 4,
   swoopRoom: 3,
   swoopLookDown: 0.42,
-  /** Sent a long way, they are seen from above for most of it. The camera is up
-   *  there once it has come this share of the way. */
-  surveyed: 0.8,
+  /** Sent a long way, they are seen from above for a moment as they set off: how
+   *  long the camera is going up there, and coming back behind them, seconds. */
+  survey: {up: 0.45, back: 0.9},
+  /** And what they will pass is felt out every so many metres of the way. */
+  surveyEvery: 40,
   /** How far it leans into a turn: radians for each radian a second, and
    *  the most. */
   bank: 0.22,

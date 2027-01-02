@@ -1429,8 +1429,10 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   are not. They are lit by their corners alone (`render/plain.ts`). High over the
   harbour that is 125 things to draw where it was 1,100.
 - So that nobody sees one become the other, somebody sent a long way is looked
-  down on from above until all along the way is near already, and only then does
-  the camera come round behind them (`survey()` in `core/flyCamera.ts`).
+  down on from above for half a second as they set off. All along the way, and
+  all round the end of it, is made near then, and the camera comes back behind
+  them (`survey()` in `core/flyCamera.ts`). It stays near until it is out of
+  sight (`held` in `render/distant.ts`).
 - There is no one thing that is slow. Facing the town no kind of thing takes an
   iPad more than two milliseconds of twenty-two, as without it there is only
   something else behind to be drawn. But just short of keeping up, its graphics
