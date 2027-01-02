@@ -36,22 +36,20 @@ function easter(year: number): number {
   return Date.UTC(year, Math.floor(n / 31) - 1, (n % 31) + 1);
 }
 
-/** What that day is, if it is anything. */
+/** What that day is, or is next to, if it is anything. */
 export function celebrated({year, month, day}: Day): Celebration | null {
-  const now = month * 100 + day;
-  for (const one of CELEBRATIONS.all) {
-    if (one.easter) {
-      const off = (Date.UTC(year, month - 1, day) - easter(year)) / DAY;
-      if (off >= one.easter[0] && off <= one.easter[1]) {
-        return one;
-      }
-    } else if (one.days) {
-      const from = one.days[0] * 100 + one.days[1];
-      const to = one.days[2] * 100 + one.days[3];
-      // Christmas is over in another year than it began in.
-      if (from <= to ? now >= from && now <= to : now >= from || now <= to) {
-        return one;
-      }
+  const {all, around} = CELEBRATIONS;
+  for (let off = -around; off <= around; off++) {
+    // By the day itself, as one side of New Year is in another year.
+    const time = Date.UTC(year, month - 1, day) + off * DAY;
+    const date = new Date(time);
+    const one = all.find(({day: on}) =>
+      on === "easter"
+        ? time === easter(date.getUTCFullYear())
+        : on[0] === date.getUTCMonth() + 1 && on[1] === date.getUTCDate(),
+    );
+    if (one) {
+      return one;
     }
   }
   return null;

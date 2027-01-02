@@ -18312,14 +18312,15 @@ export const TOGETHER = {
 /** What is put up in the town on a day that is a celebration: world/celebrations.ts.
  *  It is the day in the game that counts, and the real one as well. */
 export const CELEBRATIONS = {
-  /** The first that it is, so those of one day come before those of many. Each
-   *  is from a month and a day to another, or so many days before and after
-   *  Easter Sunday. */
+  /** Up this many days before it, and down again so many after: three in all. */
+  around: 1,
+  /** The month and the day that each of them is, and Easter is worked out. They
+   *  are far enough apart that no two are ever up at once. */
   all: [
     {
       id: "newYear",
       says: "Happy New Year!",
-      days: [12, 31, 1, 1],
+      day: [1, 1],
       flags: [0xe8b93c, 0xf4f1e6, 0x24356b],
       cloth: "#1d2b5c",
       ink: "#ffd75e",
@@ -18327,7 +18328,7 @@ export const CELEBRATIONS = {
     {
       id: "brigid",
       says: "Happy St Brigid's Day!",
-      days: [2, 1, 2, 1],
+      day: [2, 1],
       flags: [0x3f9a5a, 0xf7f3e3, 0xe3c56a],
       cloth: "#f7f3e3",
       ink: "#2c7a45",
@@ -18335,7 +18336,7 @@ export const CELEBRATIONS = {
     {
       id: "valentine",
       says: "Happy Valentine's Day!",
-      days: [2, 14, 2, 14],
+      day: [2, 14],
       flags: [0xd92b4b, 0xffffff, 0xf58fb0],
       cloth: "#d92b4b",
       ink: "#ffffff",
@@ -18343,7 +18344,7 @@ export const CELEBRATIONS = {
     {
       id: "patrick",
       says: "Happy St Patrick's Day!",
-      days: [3, 17, 3, 17],
+      day: [3, 17],
       flags: [0x169b62, 0xffffff, 0xff883e],
       cloth: "#14804f",
       ink: "#ffffff",
@@ -18351,7 +18352,7 @@ export const CELEBRATIONS = {
     {
       id: "easter",
       says: "Happy Easter!",
-      easter: [-2, 1],
+      day: "easter",
       flags: [0xf7d14c, 0xb79be0, 0x8fd3a8, 0xf7a8c4, 0x8cc8ee],
       cloth: "#fff3b8",
       ink: "#7a4fb5",
@@ -18359,7 +18360,7 @@ export const CELEBRATIONS = {
     {
       id: "bonfire",
       says: "Happy Bonfire Night!",
-      days: [6, 23, 6, 23],
+      day: [6, 23],
       flags: [0xe2452b, 0xf59a23, 0xffd84a],
       cloth: "#c93a1f",
       ink: "#ffe27a",
@@ -18367,7 +18368,7 @@ export const CELEBRATIONS = {
     {
       id: "halloween",
       says: "Happy Halloween!",
-      days: [10, 25, 10, 31],
+      day: [10, 31],
       flags: [0xf07d1a, 0x1d1a22, 0x6b3fa0],
       cloth: "#1d1a22",
       ink: "#ff9430",
@@ -18376,7 +18377,7 @@ export const CELEBRATIONS = {
     {
       id: "christmas",
       says: "Happy Christmas!",
-      days: [12, 1, 1, 6],
+      day: [12, 25],
       flags: [0xc8202f, 0xffffff, 0x1c7a3e],
       cloth: "#b81c2b",
       ink: "#ffffff",
@@ -18417,8 +18418,7 @@ export const CELEBRATIONS = {
 export interface Celebration {
   id: string;
   says: string;
-  days?: readonly [number, number, number, number];
-  easter?: readonly [number, number];
+  day: readonly [number, number] | "easter";
   flags: ReadonlyArray<number>;
   cloth: string;
   ink: string;

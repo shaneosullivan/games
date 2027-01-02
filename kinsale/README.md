@@ -583,7 +583,8 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   it (`sailing/plume.ts`). The one Titanic is at `HARBOUR.liner`, in sight of
   where **Ride a boat** puts them down (`SAILING.stand`).
 - **There are flags across the streets on a celebration** (`CELEBRATIONS`,
-  `world/celebrations.ts`), by the day in the settings or by the real one. They
+  `world/celebrations.ts`), by the day in the settings or by the real one: the day
+  before it, the day, and the day after (`CELEBRATIONS.around`). They
   hang wherever there is a house high enough on each side, which is worked out the
   first time there is one. A new one is a line in `CELEBRATIONS.all`, and what it
   says in `core/korean.ts`.
