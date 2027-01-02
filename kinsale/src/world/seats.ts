@@ -17,6 +17,11 @@ export interface Seat {
   /** Set for one that swings: where it hangs from, how it is turned about that
    *  just now, and how far forwards that is, radians. */
   hung?: {from: THREE.Vector3; turned: THREE.Quaternion; angle: number};
+  /** Set for one at the fair, which may be going round too fast for them to turn
+   *  by themselves: they are turned with it. And how far up in the air their
+   *  hands are, from 0 to 1. */
+  exact?: boolean;
+  cheer?: number;
 }
 
 interface Spot {

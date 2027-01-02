@@ -13638,13 +13638,24 @@ export const SHADOW = {
 
 /** The person you are, in front of the camera: src/person. Metres, seconds and
  *  radians. */
-/** Stood on the grain in the hopper they go slowly down into it: how deep,
- *  metres, which is up to their chest and never their face; metres a second;
- *  and how deep they are while they wade, how quickly they come up to that, and
- *  how much slower they are for being right in it. */
+/** Stood on the grain in the hopper they go slowly down into it, and quicker
+ *  the deeper they are: metres a second, and how much of that again for every
+ *  metre. At `deep`, metres, the top of their head is well under, and they come
+ *  out of the bottom; and the camera goes down with them only so far as `seen`,
+ *  or it would be in the grain too. Then how deep they are while they wade, how
+ *  quickly they come up to that, and how much slower they are for being right in
+ *  it. Once their head is `under` there is no wading out. */
 export const GRAIN = {
-  deep: 0.85,
+  deep: 2,
+  seen: 0.85,
+  under: 1.7,
+  /** How far under the bottom of it their feet are as they come out. */
+  tall: 1.85,
   sinks: 0.09,
+  faster: 1.3,
+  /** What comes out with them: how many grains, over how long, seconds; how far
+   *  across, metres; and how long it lies there. */
+  falls: {many: 420, takes: 1.5, wide: 0.42, stays: 9, colour: 0xd9b163},
   wades: 0.2,
   rises: 0.5,
   slows: 0.65,
@@ -15960,6 +15971,20 @@ export const PLACES: ReadonlyArray<{
     at: [-1778.5, 85, 1851.9],
     stand: {at: [-1777.9, 1854.9], yaw: 0.34},
   },
+  {
+    name: "Belgooly Fair",
+    from: [2634, 24, -3115],
+    at: [2570, 6, -3048],
+    // Under the arch, looking down the middle: `FAIR.stand`.
+    stand: {at: [2631.9, -3106.4], yaw: -3.962},
+  },
+  {
+    name: "The Sheep",
+    from: [-452, 60, 1885],
+    at: [-452, 40, 1850],
+    // Beside the shears: `SHEEP.fields`.
+    stand: {at: [-450.6, 1853.4], yaw: 0.35},
+  },
   {name: "Sandycove", from: [-10, 48, 3270], at: [-70, 2, 3165]},
 ];
 
@@ -16351,6 +16376,200 @@ export const BALLOON = {
   eyes: {fov: 62, near: 0.1, out: 0.12, leans: 0.62},
 };
 
+/** The sheep out in the fields, and the shears to shear them with: sheep/.
+ *  Metres, seconds and radians. */
+export const SHEEP = {
+  /** The middle of each field, and how far from it they go. All of them are
+   *  open grass, with no wall, tree or road in it. */
+  fields: [
+    [-452, 1850, 15],
+    [2552, -3142, 13],
+    [-350, -2714, 17],
+    [-2034, -2806, 17],
+    [-1718, 1892, 17],
+    [900, -120, 15],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  each: 6,
+  seenFrom: 260,
+  /** How near the shears have to be to be picked up, and a sheep to be shorn;
+   *  and how far from the field the shears are back on their stump. */
+  takes: 2.6,
+  reach: 2.3,
+  leaves: 60,
+  /** Walking, and running off. */
+  walks: 0.55,
+  runs: 3.4,
+  turns: 2.6,
+  /** Seconds of eating at a time, and of looking about. */
+  eats: [5, 14] as const,
+  looks: [1.5, 4] as const,
+  /** Somebody this near without the shears is one to get away from. */
+  shy: 2.1,
+  /** How far apart they keep. */
+  apart: 1.25,
+  /** While it is being shorn it stands so far in front of them; and how long a
+   *  snip takes. */
+  stands: 0.72,
+  snip: 0.34,
+  /** It is seen from their right, where the hand with the shears is. */
+  camera: {round: 0.72, pitch: -0.34, near: 0.9, lasts: 2.5, high: 0.62},
+  /** The wool starts to grow again after so long, and takes this long over it. */
+  bare: 100,
+  grows: 40,
+  /** How far off they are heard, and how often there is one to hear. */
+  heard: 45,
+  baas: [5, 16] as const,
+  wool: [0xf4eee0, 0xefe6d3, 0xf7f3ea],
+  dark: 0x54433a,
+  faces: {pale: 0xf0e4d2, black: 0x3a3330},
+};
+
+/** The fun fair at Belgooly, on the GAA pitch there, where the village's summer
+ *  festival has its own: fair/. Metres, seconds and radians. */
+export const FAIR = {
+  /** The middle of the pitch, and how far round it is turned: along it is
+   *  towards the big wheel, and across it is to the right of that. */
+  middle: [2580, -3058] as const,
+  turned: -2.391,
+  /** Drawn from no further off than this; and going round by themselves from no
+   *  further off than that, as it is not to be seen. */
+  seenFrom: 900,
+  goesFrom: 420,
+  /** How near to the edge of a ride its button comes up. */
+  reach: 3.2,
+  /** How far their feet are below what they sit on. */
+  sat: 0.5,
+  /** How fast the camera comes round behind a bumper car. */
+  turn: 2.2,
+  /** Through their own eyes: how high those are over what they sit on, how far
+   *  forward, and how much of the ride's own leaning they go over with: all of
+   *  it would turn anybody's stomach. */
+  eyes: {fov: 68, near: 0.1, high: 0.82, out: 0.16, leans: 0.5},
+  /** The lights are this bright by day and at night, going on and off by turns
+   *  at so many a second; and how brightly they all light the grass at night. */
+  lights: {day: 0.35, night: 2.6, blinks: 1.6, grass: 0.8, high: 10},
+  /** The organ is heard from this far. */
+  heard: 150,
+  /** Where they come to, from the list of things to do: under the arch. */
+  stand: {at: [-71, 0] as const, pitch: 0.06},
+  /** Each ride's middle, along the pitch and across it, which way it is turned,
+   *  and where the camera goes: in times of how far it is when they walk, how
+   *  much higher it looks than at them, how far down, and how far round from
+   *  behind them. */
+  wheel: {
+    at: [56, 0, 0],
+    camera: {out: 2, up: 0.4, pitch: -0.12},
+    r: 12,
+    high: 14.9,
+    cars: 12,
+    hangs: 1.75,
+    speed: {least: 0, starts: 0.17, most: 0.36, gains: 0.14},
+    rock: {push: 1.9, pull: 7, drag: 0.7, most: 0.5},
+  },
+  carousel: {
+    at: [-44, 25, 0],
+    camera: {out: 1.7, up: 0.3, pitch: -0.2},
+    r: 6.4,
+    floor: 0.45,
+    roof: 4.3,
+    rows: [
+      {r: 5.3, horses: 10},
+      {r: 3.6, horses: 7},
+    ],
+    rises: 0.3,
+    bobs: 2.1,
+    speed: {least: 0.15, starts: 0.55, most: 1.1, gains: 0.3},
+  },
+  chairs: {
+    at: [-17, 27, 0],
+    camera: {out: 1.7, up: 0.3, pitch: -0.16},
+    r: 4.9,
+    top: 9.1,
+    chain: 7.9,
+    chairs: 14,
+    tips: 0.06,
+    speed: {least: 0.2, starts: 0.7, most: 1.12, gains: 0.28},
+  },
+  waltzer: {
+    at: [-20, -26, 0],
+    camera: {out: 1.5, up: 0.2, pitch: -0.5, round: 2.2},
+    r: 8,
+    floor: 1.15,
+    tips: 0.085,
+    cars: 8,
+    from: 5.7,
+    speed: {least: 0.2, starts: 0.75, most: 1.3, gains: 0.35},
+    /** How hard the stick spins a car, and how hard the slope does; and how
+     *  quickly it stops. */
+    spin: {push: 9, slope: 5, drag: 1.1},
+  },
+  cups: {
+    at: [38, -28, 0],
+    camera: {out: 1.5, up: 0.2, pitch: -0.5},
+    r: 7.4,
+    floor: 0.4,
+    saucer: {r: 2.75, from: 4.3, speed: -0.9},
+    from: 1.55,
+    speed: {least: 0.15, starts: 0.5, most: 0.95, gains: 0.25},
+    spin: {push: 7, drag: 1.2},
+  },
+  bumpers: {
+    at: [10, -27, 0],
+    camera: {out: 1.35, up: 0.7, pitch: -0.3},
+    half: [12, 8],
+    floor: 0.3,
+    cars: 9,
+    r: 0.98,
+    most: 4.6,
+    back: 2.2,
+    gas: 5.5,
+    drag: 1.1,
+    /** How much of going sideways is left after a second. */
+    slides: 0.12,
+    steer: 2.3,
+    bounce: 0.75,
+    /** The others go at this share of flat out. */
+    others: 0.62,
+  },
+  ship: {
+    at: [14, 27, 0],
+    camera: {out: 2.9, up: 0.2, pitch: -0.08, round: 1.2},
+    high: 9.9,
+    long: 7.6,
+    pull: 1.15,
+    drag: 0.05,
+    push: 0.42,
+    /** As far as it goes by itself, and the most. */
+    idle: 0.55,
+    most: 1.35,
+  },
+  helter: {
+    at: [-47, -25, 0.9],
+    camera: {out: 2.1, up: 0.5, pitch: -0.3},
+    high: 8.6,
+    r: 3,
+    turns: 2.25,
+    runs: 4.5,
+    wide: 0.62,
+    /** Seconds sat at the top before they go anyway; how hard it pulls, how much
+     *  it rubs, and the least and most they go at. */
+    waits: 3,
+    pull: 2.1,
+    rubs: 0.24,
+    speed: [1.2, 7.5],
+  },
+  castle: {
+    at: [38, 27, Math.PI],
+    camera: {out: 1.9, up: 0.4, pitch: -0.22},
+    half: 4.6,
+    floor: 0.85,
+    pull: 10,
+    /** How fast they leave it: the least, and with ▲ held. */
+    springs: [3.6, 7.6],
+    pace: 3.2,
+  },
+} as const;
+
 export const EXPERIENCES = [
   {id: "kart", name: "Go-kart"},
   {id: "horse", name: "Horse riding"},
@@ -16361,6 +16580,7 @@ export const EXPERIENCES = [
   {id: "cook", name: "Cooking"},
   {id: "balloon", name: "Hot air balloon"},
   {id: "boat", name: "Ride a boat"},
+  {id: "fair", name: "Fun fair"},
 ] as const;
 
 /** The clothes to pick from once they are up on a horse. */
@@ -16444,6 +16664,15 @@ export const PREVIEW = {
     from: [4.2, 3, 7.6],
     at: [-0.4, 0.5, 0],
     dust: {from: [3.3, 0.5], each: 75, size: 1.7, colour: 0xffffff},
+  },
+  /** The big wheel, so many times smaller, and going round faster. */
+  fair: {
+    share: 0.1,
+    turned: 1.15,
+    hurries: 2.4,
+    from: [0.3, 1.1, 6.4],
+    at: [0, 1.32, 0],
+    dust: {from: [0, 0], each: 0, size: 0, colour: 0xffffff},
   },
   /** A pancake over the pan: how high it goes, metres, how long it is up and how
    *  long it is down, seconds. */
@@ -18445,14 +18674,15 @@ export const TOGETHER = {
 /** What is put up in the town on a day that is a celebration: world/celebrations.ts.
  *  It is the day in the game that counts, and the real one as well. */
 export const CELEBRATIONS = {
-  /** The first that it is, so those of one day come before those of many. Each
-   *  is from a month and a day to another, or so many days before and after
-   *  Easter Sunday. */
+  /** Up this many days before it, and down again so many after: three in all. */
+  around: 1,
+  /** The month and the day that each of them is, and Easter is worked out. They
+   *  are far enough apart that no two are ever up at once. */
   all: [
     {
       id: "newYear",
       says: "Happy New Year!",
-      days: [12, 31, 1, 1],
+      day: [1, 1],
       flags: [0xe8b93c, 0xf4f1e6, 0x24356b],
       cloth: "#1d2b5c",
       ink: "#ffd75e",
@@ -18460,7 +18690,7 @@ export const CELEBRATIONS = {
     {
       id: "brigid",
       says: "Happy St Brigid's Day!",
-      days: [2, 1, 2, 1],
+      day: [2, 1],
       flags: [0x3f9a5a, 0xf7f3e3, 0xe3c56a],
       cloth: "#f7f3e3",
       ink: "#2c7a45",
@@ -18468,7 +18698,7 @@ export const CELEBRATIONS = {
     {
       id: "valentine",
       says: "Happy Valentine's Day!",
-      days: [2, 14, 2, 14],
+      day: [2, 14],
       flags: [0xd92b4b, 0xffffff, 0xf58fb0],
       cloth: "#d92b4b",
       ink: "#ffffff",
@@ -18476,7 +18706,7 @@ export const CELEBRATIONS = {
     {
       id: "patrick",
       says: "Happy St Patrick's Day!",
-      days: [3, 17, 3, 17],
+      day: [3, 17],
       flags: [0x169b62, 0xffffff, 0xff883e],
       cloth: "#14804f",
       ink: "#ffffff",
@@ -18484,7 +18714,7 @@ export const CELEBRATIONS = {
     {
       id: "easter",
       says: "Happy Easter!",
-      easter: [-2, 1],
+      day: "easter",
       flags: [0xf7d14c, 0xb79be0, 0x8fd3a8, 0xf7a8c4, 0x8cc8ee],
       cloth: "#fff3b8",
       ink: "#7a4fb5",
@@ -18492,7 +18722,7 @@ export const CELEBRATIONS = {
     {
       id: "bonfire",
       says: "Happy Bonfire Night!",
-      days: [6, 23, 6, 23],
+      day: [6, 23],
       flags: [0xe2452b, 0xf59a23, 0xffd84a],
       cloth: "#c93a1f",
       ink: "#ffe27a",
@@ -18500,7 +18730,7 @@ export const CELEBRATIONS = {
     {
       id: "halloween",
       says: "Happy Halloween!",
-      days: [10, 25, 10, 31],
+      day: [10, 31],
       flags: [0xf07d1a, 0x1d1a22, 0x6b3fa0],
       cloth: "#1d1a22",
       ink: "#ff9430",
@@ -18509,7 +18739,7 @@ export const CELEBRATIONS = {
     {
       id: "christmas",
       says: "Happy Christmas!",
-      days: [12, 1, 1, 6],
+      day: [12, 25],
       flags: [0xc8202f, 0xffffff, 0x1c7a3e],
       cloth: "#b81c2b",
       ink: "#ffffff",
@@ -18550,8 +18780,7 @@ export const CELEBRATIONS = {
 export interface Celebration {
   id: string;
   says: string;
-  days?: readonly [number, number, number, number];
-  easter?: readonly [number, number];
+  day: readonly [number, number] | "easter";
   flags: ReadonlyArray<number>;
   cloth: string;
   ink: string;

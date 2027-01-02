@@ -214,6 +214,8 @@ function grainHalf(): [number, number] {
   return [0.55 + (W - 0.7) * full, 0.55 + (D - 0.7) * full];
 }
 
+const spot = ({x, z}: V): {x: number; z: number} => ({x, z});
+
 /** What of it can be bumped into, and stood on. The way through underneath is
  *  left open, as it is for a lorry. */
 function fence(f: Frame): void {
@@ -232,6 +234,9 @@ function fence(f: Frame): void {
   soft.add(
     [f.at(-gw, -gd, 0), f.at(gw, -gd, 0), f.at(gw, gd, 0), f.at(-gw, gd, 0)],
     top,
+    false,
+    // Where a lorry would have it let down into it.
+    {...spot(f.at(0, 0, 0)), y: f.foot + H.bay - 0.25, way: spot(f.back)},
   );
   solids.add(
     [f.at(-w1, -d1, 0), f.at(w1, -d1, 0), f.at(w1, d1, 0), f.at(-w1, d1, 0)],
@@ -289,10 +294,10 @@ function fence(f: Frame): void {
     .setY(0)
     .normalize();
   over.applyAxisAngle(new THREE.Vector3(0, 1, 0), (-C.turn * Math.PI) / 180);
-  const spot = f.at(cx, cd, 0);
+  const stood = f.at(cx, cd, 0);
   const t = new Frame(
     new MeshBuilder(),
-    [spot.x, spot.z],
+    [stood.x, stood.z],
     [over.x, over.z],
     f.foot,
   );

@@ -479,6 +479,8 @@ src/
   world/grass.ts     blades of grass near the camera
   world/harbour.ts   piers, pontoons
   world/boats.ts     the boats
+  fair/              the fun fair at Belgooly, and every ride at it
+  sheep/             the sheep in the fields, and shearing them
   sailing/           going off in one of them
   world/sky.ts       the sky and the light it gives
   world/water.ts     the sea (the frog game's reflecting water)
@@ -565,6 +567,20 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   Tapped twice it flies them there; on a horse it gallops
   there by `runTo`, and the kart is put there with them.
 - **Boats are solid**, and can be stood on: `solidify` in `world/boats.ts`.
+- **The fun fair at Belgooly** (`FAIR`, `fair/`) is on the GAA pitch there, as the
+  one at the village's summer festival is. No list of what was at that has been
+  published, so the rides are those that the travelling fairs round here bring.
+  Each is a `Ride` (`fair/ride.ts`): it moves its `perch`, which is where they sit,
+  and the seat, the pose and the camera are all worked out from that. Nobody on it,
+  `Fair.update` moves it along; with them on it, `FlyCamera.stepRide` does. Bulbs
+  are in two sets that go on and off by turns (`fair/kit.ts`), and the organ's tune
+  is its own (`fair/organ.ts`).
+- **There are sheep in six of the fields** (`SHEEP`, `sheep/`), and a pair of
+  shears stuck in a stump in the middle of each. With those in hand they can kneel
+  down to any sheep that has its wool, and each press of **Snip!** takes one of the
+  `LUMPS` off. Half way through it turns its other side. It grows again after a
+  couple of minutes, and the shears are back in their stump once they have been
+  taken too far from it.
 - **Any boat can be sailed** (`SAILING`, `sailing/`): walk, swim or fly up to one
   and press the button. Across the stick is the wheel, forward is faster, and
   let go it glides to a stop. The one being sailed is taken out of the many that
@@ -585,7 +601,8 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   it (`sailing/plume.ts`). The one Titanic is at `HARBOUR.liner`, in sight of
   where **Ride a boat** puts them down (`SAILING.stand`).
 - **There are flags across the streets on a celebration** (`CELEBRATIONS`,
-  `world/celebrations.ts`), by the day in the settings or by the real one. They
+  `world/celebrations.ts`), by the day in the settings or by the real one: the day
+  before it, the day, and the day after (`CELEBRATIONS.around`). They
   hang wherever there is a house high enough on each side, which is worked out the
   first time there is one. A new one is a line in `CELEBRATIONS.all`, and what it
   says in `core/korean.ts`.
@@ -754,7 +771,10 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
 - **The seat under the pergola at Robin Rise swings** (`world/gardenSwing.ts`). A
   seat with `hung` set takes whoever is on it along with it.
 - **They sink in the grain in the hopper** (`GRAIN`, and `soft` in
-  `world/slides.ts`), as far as their chest, until they wade or jump out.
+  `world/slides.ts`), slowly and then quicker, until
+  they wade or jump out. Once it is over their head they come out of the bottom
+  (`dropOut`), where the lorry would be, and some of the grain with them
+  (`world/grainFall.ts`).
 - **Down lets them slide, and up while pulling away jumps off.**
 - **The place buttons put them on the ground** near the place, and a double tap
   that cannot be run to does nothing.

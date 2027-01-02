@@ -1,4 +1,5 @@
 import {BLAST} from "../config";
+import {Organ} from "../fair/organ";
 import {CarSound} from "./carSound";
 import type {CarNoise} from "../ui/carSounds";
 import type {Running, Voice} from "./carSound";
@@ -37,7 +38,8 @@ export type From =
  *  loud, and how long. `burst` is what breaks with it, and `fall` what comes
  *  down again after: how high a noise, how narrow, how loud, and how long.
  *  `bits` are what can be told apart as they land: how many, how high the
- *  lowest and the highest, how loud, and how long each rings. A `swish` is the
+ *  lowest and the highest, how loud, and how long each lasts. They are clacks and
+ *  not notes: a note, however short, is a beep. A `swish` is the
  *  same of dry rustles, and `bloops` of bubbles, which go up as they burst. */
 const LIFTS: Record<
   Exclude<From, "air">,
@@ -50,12 +52,13 @@ const LIFTS: Record<
     bloops?: readonly [number, number, number, number, number];
   }
 > = {
-  // A crack, and chips of the road skittering about.
+  // A thump and a crack, and chips of the road skittering about. All of it is
+  // short: anything that hisses on after it is water.
   stones: {
-    boom: [130, 34, 0.9, 0.85],
-    burst: [1700, 0.5, 1, 0.26],
-    fall: [2400, 0.8, 0.26, 1.05],
-    bits: [9, 1500, 3200, 0.12, 0.09],
+    boom: [120, 38, 1.25, 0.5],
+    burst: [820, 0.6, 1.3, 0.09],
+    fall: [480, 0.8, 0.16, 0.45],
+    bits: [13, 700, 2300, 0.9, 0.045],
   },
   // One short dull thud, as turf has no ring to it, and then the dry swish of
   // what was torn up. Nothing long or hissing, or it would be water.
@@ -76,14 +79,14 @@ const LIFTS: Record<
     boom: [105, 27, 1.1, 1.27],
     burst: [1000, 0.5, 1, 0.35],
     fall: [700, 0.7, 0.47, 1.35],
-    bits: [7, 320, 900, 0.34, 0.15],
+    bits: [7, 320, 900, 1.3, 0.07],
   },
   // Hollow, as there is a room under it; and the slates clatter.
   roof: {
-    boom: [190, 75, 0.7, 0.59],
-    burst: [1300, 0.9, 0.7, 0.19],
-    fall: [1900, 1, 0.26, 0.9],
-    bits: [14, 800, 1900, 0.24, 0.18],
+    boom: [150, 62, 1.15, 0.38],
+    burst: [560, 1.1, 1.1, 0.1],
+    fall: [430, 1, 0.16, 0.4],
+    bits: [12, 900, 2400, 1.1, 0.08],
   },
   // A great wide slap with little weight under it, that goes on and on as it
   // all comes down again, and bubbles.
@@ -144,6 +147,7 @@ export class Sound {
   private noise: AudioBuffer | null = null;
   private purrs: {all: AudioParam; beat: AudioParam} | null = null;
   private rush: GainNode | null = null;
+  private pipes: Organ | null = null;
   private roar: GainNode | null = null;
   private fizz: Array<AudioParam> | null = null;
   /** Parts of a bubble still owed, as so many a second is not a whole number a
@@ -395,12 +399,15 @@ export class Sound {
     }
     // The air that goes up with them, which is all there is in the middle of it.
     // Anywhere else it is kept down, or they would all sound like it.
-    this.sweep([350, 1900], 0.7, from === "air" ? 2.4 : 0.6, 0.22, {
-      fall: 1.9,
-    });
     if (from === "air") {
+      this.sweep([350, 1900], 0.7, 2.4, 0.22, {fall: 1.9});
       return;
     }
+    // ...and less again off what is hard, where it was the sea.
+    const hard = LIFTS[from].bits !== undefined;
+    this.sweep([350, hard ? 900 : 1900], 0.7, hard ? 0.3 : 0.6, 0.22, {
+      fall: hard ? 0.7 : 1.9,
+    });
     const loud = Math.min(1.2, 0.5 + power * 0.25);
     const {boom, burst, fall, bits, swish, bloops} = LIFTS[from];
     const [high, low, thump, long] = boom;
@@ -426,15 +433,12 @@ export class Sound {
         const pitch = least + (most - least) * Math.random();
         // Thick and fast, and then the last few of them.
         const late = 0.12 + 1.1 * (k / many) ** 1.5 + 0.06 * Math.random();
-        this.note(
-          "triangle",
-          [
-            [0, pitch],
-            [rings, pitch * 0.8],
-          ],
+        this.sweep(
+          [pitch, pitch * 0.75],
+          3.5,
           level * loud * (1 - (0.6 * k) / many),
-          rings,
-          late,
+          0.002,
+          {fall: rings, late},
         );
       }
     }
@@ -932,6 +936,76 @@ export class Sound {
       this.roar.connect(this.out!);
     }
     this.roar.gain.setTargetAtTime(much * 0.55, c.currentTime, 0.06);
+  }
+
+  /** A sheep, so loud, from 0 to 1; a big one is deeper. */
+  baa(size: number, loud: number): void {
+    if (!this.ready || loud < 0.02) {
+      return;
+    }
+    const c = this.context!;
+    const t = c.currentTime;
+    const long = 0.55 + Math.random() * 0.45;
+    const voice = c.createOscillator();
+    voice.type = "sawtooth";
+    const p = (285 + Math.random() * 40) / size;
+    voice.frequency.setValueAtTime(p * 0.9, t);
+    voice.frequency.linearRampToValueAtTime(p * 1.08, t + 0.12);
+    voice.frequency.linearRampToValueAtTime(p * 0.86, t + long);
+    // It shakes, which is all that makes it a sheep.
+    const shake = c.createOscillator();
+    shake.frequency.value = 8.5;
+    const deep = c.createGain();
+    deep.gain.value = 0.42;
+    const wobble = c.createGain();
+    wobble.gain.value = 0.58;
+    shake.connect(deep).connect(wobble.gain);
+    const all = c.createGain();
+    all.gain.value = 0;
+    this.fade(all.gain, 0.5 * loud, 0.05, long);
+    for (const [pitch, narrow, much] of [
+      [720, 3, 1],
+      [1650, 4, 0.7],
+      [2700, 5, 0.25],
+    ]) {
+      const mouth = c.createBiquadFilter();
+      mouth.type = "bandpass";
+      mouth.frequency.value = pitch;
+      mouth.Q.value = narrow;
+      const gain = c.createGain();
+      gain.gain.value = much;
+      voice.connect(mouth).connect(gain).connect(wobble);
+    }
+    wobble.connect(all).connect(this.out!);
+    for (const one of [voice, shake]) {
+      one.start(t);
+      one.stop(t + long + 0.15);
+    }
+  }
+
+  /** The two blades of the shears, open and shut. */
+  snip(): void {
+    if (!this.ready) {
+      return;
+    }
+    for (const [pitch, late, much] of [
+      [3600, 0, 0.06],
+      [5200, 0.09, 0.11],
+    ]) {
+      const {gain} = this.hiss(pitch, 1.6, false);
+      this.fade(gain.gain, much, 0.006, 0.07, late);
+    }
+  }
+
+  /** The organ of the merry-go-round, so loud, from 0 to 1. Its notes are put
+   *  down a little ahead of when they are to sound: see fair/organ.ts. */
+  organ(much: number): void {
+    const c = this.context;
+    if (!c || c.state !== "running" || (much < 0.01 && !this.pipes)) {
+      return;
+    }
+    this.pipes ??= new Organ(c, this.out!);
+    this.pipes.play(this.quiet ? 0 : much);
   }
 
   /** The hinge of a stable door; and the door swinging past its frame. */

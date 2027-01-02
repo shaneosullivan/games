@@ -27,6 +27,7 @@ const TRIES: Readonly<Record<Experience, Line>> = {
   cook: ["🥞", "cook in a bakery"],
   balloon: ["🎈", "fly in a hot air balloon"],
   boat: ["⛵", "ride a boat"],
+  fair: ["🎡", "go to the fun fair"],
 };
 
 /** And the rest of what comes out of the places. */

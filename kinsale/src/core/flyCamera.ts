@@ -39,11 +39,14 @@ import {
   VIEW,
   DOGS,
   WINGS,
+  FAIR,
+  SHEEP,
 } from "../config";
 import type {Stand} from "../config";
 import type {Balloon} from "../balloon/balloon";
 import type {Deck} from "../sailing/deck";
 import type {Vessel} from "../sailing/vessel";
+import type {Ride} from "../fair/ride";
 import type {Machine} from "../kart/physics";
 import type {Doing, Landing} from "../person/person";
 import {hollowAt} from "../render/air";
@@ -53,7 +56,7 @@ import {chimneys} from "../world/chimneys";
 import {bars} from "../world/bars";
 import {InTheWay, jumpable, lowWalls, overHedge} from "../world/lowWalls";
 import {seats} from "../world/seats";
-import {slides, soft} from "../world/slides";
+import {type Out, slides, soft} from "../world/slides";
 import {bushes, stems} from "../world/stems";
 import {Climber} from "./climber";
 import {afloat, findRoute, longRoute} from "./route";
@@ -270,6 +273,8 @@ export class FlyCamera {
   onRush: () => void = () => {};
   /** Told when they jump out of the water, and when they are back in it. */
   onSplash: (at: THREE.Vector3, power: number) => void = () => {};
+  /** They have come out of the bottom of the grain, and how high the ground is. */
+  onSift: (from: THREE.Vector3, ground: number) => void = () => {};
   /** Told when they ask to go somewhere beyond the edge of the map, with where
    *  the way there goes through it. */
   onEdge: (at: THREE.Vector3) => void = () => {};
@@ -316,6 +321,12 @@ export class FlyCamera {
   sails: Vessel | null = null;
   /** Or the one that they are on, with somebody else at the wheel. */
   crews: Deck | null = null;
+  /** What they are on at the fair; and where there is to get off it. */
+  rides: Ride | null = null;
+  besideRide: (what: Ride) => ReadonlyArray<readonly [number, number]> =
+    () => [];
+  private looked = false;
+  private readonly tipped = new THREE.Quaternion();
   private outs: number = BALLOON.camera.near;
   private wide = 0;
   private higher = 0;
@@ -607,6 +618,7 @@ export class FlyCamera {
     this.riding = false;
     this.driven = null;
     this.floats = null;
+    this.leaveRide();
     this.velocity.set(0, 0, 0);
     this.swoop = null;
     this.stopErrand();
@@ -765,9 +777,14 @@ export class FlyCamera {
     this.floats = what;
   }
 
-  /** In a balloon or a boat. */
+  /** In a balloon or a boat, or on something at the fair. */
   get aboard(): boolean {
-    return this.floats !== null || this.sails !== null || this.crews !== null;
+    return (
+      this.floats !== null ||
+      this.sails !== null ||
+      this.crews !== null ||
+      this.rides !== null
+    );
   }
 
   /** At the wheel of a boat. */
@@ -783,6 +800,87 @@ export class FlyCamera {
     this.mount(what.spot.x, what.spot.z, what.yaw);
     this.riding = false;
     this.crews = what;
+  }
+
+  /** On something at the fair. */
+  ride(what: Ride): void {
+    this.cockpit = false;
+    what.board();
+    const {x, z} = what.seat;
+    this.mount(x, z, what.seat.yaw);
+    this.riding = false;
+    this.rides = what;
+    this.looked = false;
+    // From behind them, or from where there is something to be seen of them.
+    this.yaw = what.seat.yaw + (what.camera.round ?? 0);
+    this.pitch = what.camera.pitch;
+  }
+
+  /** It goes round without them. */
+  private leaveRide(): void {
+    this.rides?.leave();
+    this.rides = null;
+  }
+
+  /** One frame of that. What the stick does is up to the ride. */
+  private stepRide(what: Ride, pressed: number, dt: number): void {
+    const {stick, position, doing} = this;
+    const still = this.dressing || this.hold;
+    const along = pressed - stick.y;
+    what.step(
+      {
+        across: still ? 0 : THREE.MathUtils.clamp(stick.x, -1, 1),
+        along: still ? 0 : THREE.MathUtils.clamp(along, -1, 1),
+        lift: still ? 0 : pressed,
+        yaw: this.yaw,
+      },
+      Math.min(dt, 0.1),
+    );
+    const {seat} = what;
+    const floor = what.stands ? seat.y : seat.y - FAIR.sat;
+    position.set(seat.x, floor + FLY.eyeHeight, seat.z);
+    this.stilled(dt);
+    if (this.cockpit !== this.looked) {
+      // Straight ahead, however they were looked at; and the other way round.
+      this.looked = this.cockpit;
+      this.yaw = seat.yaw + (this.cockpit ? 0 : (what.camera.round ?? 0));
+      this.pitch = this.cockpit ? -0.1 : what.camera.pitch;
+    } else if (what.follows && this.fingers.size === 0) {
+      const k = 1 - Math.exp(-FAIR.turn * dt);
+      this.yaw += angle(seat.yaw - this.yaw) * k;
+    } else {
+      this.yaw += this.cockpit ? what.faced : what.turned;
+    }
+    doing.yaw = seat.yaw;
+    doing.feet.set(seat.x, floor, seat.z);
+    if (what.stands) {
+      doing.hop = what.seat.cheer ?? 0;
+    } else if (!what.mount) {
+      doing.bench = seat;
+    }
+    this.eased = position.y;
+    this.follow(dt, 1);
+    if (what.over) {
+      this.dismount();
+    }
+  }
+
+  /** Down on the grass beside it. */
+  private getDown(what: Ride): void {
+    this.leaveRide();
+    this.doing.bench = null;
+    const {position} = this;
+    for (const [x, z] of this.besideRide(what)) {
+      const ground = this.groundAt(x, z);
+      const spot = this.walk(x, z, ground);
+      if (spot) {
+        position.y = ground + FLY.eyeHeight;
+        this.moveTo(spot.x, spot.z);
+        break;
+      }
+    }
+    this.standing = this.grounded = true;
+    this.was.copy(position);
   }
 
   /** One frame of that: stood where they are on it, and free to look about. */
@@ -1019,6 +1117,10 @@ export class FlyCamera {
       this.climbOut(this.floats);
       return;
     }
+    if (this.rides) {
+      this.getDown(this.rides);
+      return;
+    }
     const boat = this.sails ?? this.crews;
     if (boat) {
       this.stepOff(boat);
@@ -1191,6 +1293,23 @@ export class FlyCamera {
     }
   }
 
+  /** Whether it is to a sheep that they are down on one knee. */
+  private shears = false;
+
+  /** What they are down to, and where it is to be seen from. */
+  private get low(): typeof SHEEP | typeof DOGS.pets | typeof CUDDLE {
+    return !this.doing.pets ? CUDDLE : this.shears ? SHEEP : DOGS.pets;
+  }
+
+  /** Down on one knee to a sheep there, to shear it. */
+  kneelTo(x: number, z: number): void {
+    const {doing, position} = this;
+    doing.pets = this.shears = true;
+    doing.yaw = Math.atan2(position.x - x, position.z - z);
+    this.turning = 0;
+    this.velocity.set(0, 0, 0);
+  }
+
   /** Down with the cat, or up again. What is pressed for that is not also to
    *  kneel, or to jump, so it is kept from the rest of them: this gives back
    *  what is left. */
@@ -1210,6 +1329,7 @@ export class FlyCamera {
       }
       doing.cuddle = this.wanted;
       doing.pets = !this.wanted;
+      this.shears = false;
       if (eager && doing.pets) {
         const {x, z} = this.position;
         doing.yaw = Math.atan2(x - eager.x, z - eager.z);
@@ -1225,7 +1345,7 @@ export class FlyCamera {
       return asked;
     }
     // Round to the front of them, or all there is to see of it is their back.
-    const {camera} = doing.pets ? DOGS.pets : CUDDLE;
+    const {camera} = this.low;
     this.comeRound(doing.yaw, camera, dt);
     return 0;
   }
@@ -1290,7 +1410,7 @@ export class FlyCamera {
     const drawn = this.doing.cuddle
       ? CUDDLE.camera.near
       : this.doing.pets
-        ? DOGS.pets.camera.near
+        ? this.low.camera.near
         : this.doing.bench
           ? BENCH.camera.near
           : this.reads
@@ -1353,6 +1473,10 @@ export class FlyCamera {
       return;
     }
     this.doing.helm = undefined;
+    if (this.rides) {
+      this.stepRide(this.rides, pressed, dt);
+      return;
+    }
     if (this.sails) {
       this.stepSail(this.sails, pressed, dt);
       return;
@@ -2459,7 +2583,8 @@ export class FlyCamera {
   }
 
   /** Slowly down into soft grain while they stand on it, and up again as they
-   *  wade. Only what is drawn goes down: their feet are still on top of it. */
+   *  wade. Only what is drawn goes down: their feet are still on top of it, until
+   *  it has gone over their head, and then they drop out of the bottom. */
   private sink(along: number, climbing: boolean, dt: number): void {
     const {x, y, z} = this.position;
     const on =
@@ -2468,12 +2593,49 @@ export class FlyCamera {
       !this.riding &&
       !this.driven &&
       soft.under(x, y - FLY.eyeHeight, z);
-    const to = !on ? 0 : along > 0.5 ? GRAIN.wades : GRAIN.deep;
+    const wades = along > 0.5 && this.sunk < GRAIN.under;
+    const to = !on ? 0 : wades ? GRAIN.wades : GRAIN.deep;
     this.sunk =
       this.sunk < to
-        ? Math.min(to, this.sunk + GRAIN.sinks * dt)
+        ? Math.min(
+            to,
+            this.sunk + GRAIN.sinks * (1 + GRAIN.faster * this.sunk) * dt,
+          )
         : // Out of it altogether, there is nothing to hold them down.
           Math.max(to, this.sunk - GRAIN.rises * (on ? 1 : 4) * dt);
+    const out =
+      this.sunk >= GRAIN.deep ? soft.outOf(x, y - FLY.eyeHeight, z) : null;
+    if (out) {
+      this.dropOut(out);
+    }
+  }
+
+  /** Out of the bottom of what they sank in, to fall from there. */
+  private dropOut(out: Out): void {
+    const {position, doing} = this;
+    this.sunk = 0;
+    position.set(out.x, out.y - GRAIN.tall + FLY.eyeHeight, out.z);
+    this.was.copy(position);
+    this.from.copy(position);
+    this.velocity.set(0, 0, 0);
+    this.lag.set(0, 0, 0);
+    this.hop = null;
+    this.slip = null;
+    this.letGo();
+    this.grounded = false;
+    this.falling = 0;
+    // The camera is there as well at once, looking along under it, as there is a
+    // wall close by to each side.
+    // And it is down where they will land, to see them come.
+    const ground = this.floor();
+    this.eased = ground + FLY.eyeHeight;
+    this.reach = 1;
+    const {x, z} = out.way;
+    const by = Math.sin(this.yaw) * x + Math.cos(this.yaw) * z < 0 ? -1 : 1;
+    const yaw = Math.atan2(x * by, z * by);
+    doing.yaw += yaw - this.yaw;
+    this.yaw = yaw;
+    this.onSift(new THREE.Vector3(out.x, out.y, out.z), ground);
   }
 
   /** Stand them on whatever is under them, or let them fall to it, and put
@@ -3006,6 +3168,7 @@ export class FlyCamera {
     this.riding = false;
     this.driven = null;
     this.floats = this.sails = this.crews = null;
+    this.leaveRide();
     this.swoop = null;
     this.stopErrand();
     this.diving = false;
@@ -3440,11 +3603,11 @@ export class FlyCamera {
       this.lookUp = bench.y - (position.y - FLY.eyeHeight) + 0.35;
     } else if (this.doing.cuddle || this.doing.pets) {
       this.lookAt.set(0, 0);
-      this.lookUp = (this.doing.pets ? DOGS.pets : CUDDLE).camera.high;
+      this.lookUp = this.low.camera.high;
     }
     const y = mix(
       this.eased -
-        this.sunk +
+        Math.min(this.sunk, GRAIN.seen) +
         (mix(FOLLOW.up, -0.75, k) -
           LAUNCH.lag * up +
           H.up * this.high * (1 - 1.6 * Math.abs(this.doing.wall))) *
@@ -3478,7 +3641,11 @@ export class FlyCamera {
         return false;
       }
       at.y = Math.max(at.y, low);
-      return solids.free(at, FOLLOW.clear, false) && !this.hidden(at);
+      // On a ride they are in the middle of what is solid to everybody else.
+      return (
+        this.rides !== null ||
+        (solids.free(at, FOLLOW.clear, false) && !this.hidden(at))
+      );
     };
     // Back from them a little at a time, until there is something there.
     const steps = 16;
@@ -3526,6 +3693,8 @@ export class FlyCamera {
       this.lookOut(this.driven, dt);
     } else if (this.floats && this.cockpit && !this.dressing) {
       this.lookOver();
+    } else if (this.rides && this.cockpit && !this.dressing) {
+      this.lookFromRide(this.rides);
     }
   }
 
@@ -3542,8 +3711,8 @@ export class FlyCamera {
         crumpled,
       );
       this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
-    } else if (boat) {
-      const to = boat.camera.up;
+    } else if (boat ?? this.rides) {
+      const to = (boat ?? this.rides)!.camera.up;
       this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
     }
     return this.higher;
@@ -3557,10 +3726,32 @@ export class FlyCamera {
     if (this.floats) {
       const up = THREE.MathUtils.smoothstep(this.floats.above, 0, full);
       this.outs = THREE.MathUtils.lerp(near, far, up);
-    } else if (boat) {
-      this.outs = boat.camera.out;
+    } else if (boat ?? this.rides) {
+      this.outs = (boat ?? this.rides)!.camera.out;
     }
     return this.outs;
+  }
+
+  /** Through their own eyes on a ride, going over with it. */
+  private lookFromRide(what: Ride): void {
+    const {camera} = this;
+    const {fov, high, out, leans} = FAIR.eyes;
+    const {seat, stands} = what;
+    const {turned} = seat.hung;
+    const yaw = seat.yaw;
+    camera.position
+      .set(
+        -Math.sin(yaw) * out,
+        stands ? FLY.eyeHeight : high,
+        -Math.cos(yaw) * out,
+      )
+      .applyQuaternion(turned)
+      .add(seat.hung.from);
+    camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
+    this.tipped.identity().slerp(turned, leans);
+    camera.quaternion.premultiply(this.tipped);
+    camera.fov = fov;
+    this.tooClose = true;
   }
 
   /** Through their own eyes up in a balloon, leaning out to see down. */
@@ -3928,7 +4119,7 @@ export class FlyCamera {
   /** Go to whatever ground is under a spot on the glass: running, if they are
    *  on their feet, and flying if they are flying. */
   private goToScreen(clientX: number, clientY: number): void {
-    if (this.driven || this.paces || this.sails || this.crews) {
+    if (this.driven || this.paces || this.sails || this.crews || this.rides) {
       return;
     }
     const ray = this.rayAt(clientX, clientY);
@@ -4687,6 +4878,7 @@ export class FlyCamera {
     this.riding = this.flies;
     this.driven = null;
     this.floats = this.sails = this.crews = null;
+    this.leaveRide();
     this.stopErrand();
     const from = this.position.clone();
     const dx = (stop ?? target).x - from.x;

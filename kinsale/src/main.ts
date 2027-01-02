@@ -57,6 +57,8 @@ import {
   VIEW,
   EASE,
   SHADOW,
+  FAIR,
+  SHEEP,
 } from "./config";
 import {noBubble} from "./core/noBubble";
 import {Address} from "./core/address";
@@ -229,6 +231,7 @@ import {buildGlenHouse} from "./world/glenHouse";
 import {buildGrass} from "./world/grass";
 import {buildGreenery} from "./world/greenery";
 import {buildHarbourOffice} from "./world/harbourOffice";
+import {GrainFall} from "./world/grainFall";
 import {buildHopper} from "./world/hopper";
 import {buildTouristOffice} from "./world/touristOffice";
 import {buildHarbour} from "./world/harbour";
@@ -263,6 +266,8 @@ import {buildPonds} from "./world/ponds";
 import {buildBallinacubby} from "./world/ballinacubby";
 import {buildRathbeg} from "./world/rathbeg";
 import {buildSandycove} from "./world/sandycove";
+import {Fair} from "./fair/fair";
+import {Shepherd} from "./sheep/sheep";
 import {GardenSwing} from "./world/gardenSwing";
 import {buildEstateSign} from "./world/estateSign";
 import {Decorations} from "./world/celebrations";
@@ -622,6 +627,8 @@ async function build(
   const parking = buildParking(map, streets);
   await breathe();
   const hopper = buildHopper(streets);
+  const grainFall = new GrainFall();
+  hopper.group.add(grainFall.group);
   await breathe();
   const harbourOffice = buildHarbourOffice(streets);
   await breathe();
@@ -1148,11 +1155,45 @@ async function build(
       sound.bump(hard * Math.max(0, 1 - far / BALLOON.heard));
     }
   };
+  const fair = new Fair((x, z) => heightAt(map.ground, x, z));
+  scene.add(fair.group);
+  flyer.besideRide = ride => fair.beside(ride);
+  fair.onBump = (ride, hard) => {
+    if (ride !== flyer.rides) {
+      return;
+    }
+    if (ride.stands) {
+      sound.boing(hard * 0.8);
+    } else {
+      sound.bump(hard * 1.4);
+    }
+  };
+  const shepherd = new Shepherd((x, z) => heightAt(map.ground, x, z), drops);
+  scene.add(shepherd.group);
+  shepherd.onSnip = () => sound.snip();
+  shepherd.onBaa = (size, at) =>
+    sound.baa(size, 1 - at.distanceTo(flyer.doing.feet) / SHEEP.heard);
+  /** They are on something, or have something, that they were told how to use. */
+  let advised = false;
   const riding = buildRiding(
     app,
     () => {
       if (flyer.aboard) {
         flyer.dismount();
+        return;
+      }
+      if (shepherd.job) {
+        if (shepherd.job === "shears") {
+          riding.hint("Walk up to a woolly sheep");
+        } else {
+          riding.hint(null);
+        }
+        shepherd.press(flyer);
+        return;
+      }
+      if (fair.near && !flyer.riding && !flyer.driven) {
+        flyer.ride(fair.near);
+        riding.hint(fair.near.words.hint);
         return;
       }
       if (balloons.near && !flyer.riding && !flyer.driven) {
@@ -1593,11 +1634,13 @@ async function build(
         !flyer.dressing &&
         karting.stage !== "home"
         ? flyer.cockpit
-        : flyer.floats && !flyer.dressing
+        : (flyer.floats || flyer.rides) && !flyer.dressing
           ? flyer.cockpit
           : null,
-      flyer.floats ? "balloon" : rideOf(now),
-      flyer.floats !== null || (now.bike !== null && !picking),
+      flyer.floats ? "balloon" : flyer.rides ? "fair" : rideOf(now),
+      flyer.floats !== null ||
+        flyer.rides !== null ||
+        (now.bike !== null && !picking),
     );
     // The things to do and the places to go are laid out right over it.
     const free =
@@ -1643,6 +1686,8 @@ async function build(
         return flyer.floats !== null;
       case "boat":
         return flyer.sails !== null;
+      case "fair":
+        return flyer.rides !== null;
       default:
         return false;
     }
@@ -1669,7 +1714,10 @@ async function build(
     getOff();
     // In a kart there is still a choice of what to do, and at the bar they are
     // asked once they are in there.
-    if (["horse", "balloon", "groom", "cook"].includes(what)) {
+    if (
+      what !== "fair" &&
+      ["horse", "balloon", "groom", "cook"].includes(what)
+    ) {
       plays.ask(what);
     }
     if (what === "kart") {
@@ -1698,6 +1746,12 @@ async function build(
       fleet.gather(...at, clears);
       flyer.standAt(...at, yaw);
       flyer.pitch = pitch;
+    } else if (what === "fair") {
+      const {at, pitch} = FAIR.stand;
+      const {x, z} = fair.at(...at);
+      // Down the middle of it, to the big wheel at the other end.
+      flyer.standAt(x, z, FAIR.turned - Math.PI / 2);
+      flyer.pitch = pitch;
     } else {
       const doors = {pint: samsBar, groom: jennys, cook: lemonLeaf};
       flyer.flyToDoor(doors[what]);
@@ -1710,6 +1764,7 @@ async function build(
     sound.skim(0);
     sound.froth(0, 0);
     sound.purr(0);
+    sound.organ(0);
   };
   /** Back out in the street, facing where they have been, as when they came. */
   const putOut = (from: Doorway, off: number): void => {
@@ -1863,8 +1918,10 @@ async function build(
   // Made of paint and not fetched, but they hang a long way off, and would be
   // got ready in the middle of a drive when they come over the hill.
   void warmUp(balloons.group);
+  void warmUp(fair.group);
   void inTurn(() => previews.groom());
   void inTurn(async () => previews.cook());
+  void inTurn(async () => previews.fair());
   // And as quietly for each of the others. The car on the button is the last of
   // them, as it is that which brings up the button, and the race is in any.
   const bringsButton = (one: Kart): boolean =>
@@ -1891,6 +1948,10 @@ async function build(
   flyer.onSplash = (at, power) => {
     spray.cannonball(at, power);
     sound.splash(power);
+  };
+  flyer.onSift = (from, ground) => {
+    grainFall.pour(from, ground);
+    sound.skid("sand");
   };
   flyer.onBang = (bang, leaving) => {
     rush.burst(bang, leaving);
@@ -2458,6 +2519,7 @@ async function build(
     atDoors();
     friends.begin(dt);
     flyer.update(dt);
+    grainFall.step(dt);
     gauge.lap("moving");
     herd.update(flyer, camera.position, dt);
     const {doing} = flyer;
@@ -2536,35 +2598,52 @@ async function build(
     tickUpClose();
     fleet.update(flyer, dt);
     sound.burner(balloons.heard);
+    fair.update(flyer, camera, dt);
+    shepherd.update(flyer, camera, dt);
+    if (shepherd.shearing) {
+      person.stroked = shepherd.stroked;
+    }
+    sound.organ(fair.heard);
+    const told = flyer.rides !== null || shepherd.armed;
+    if (advised && !told) {
+      riding.hint(null);
+    }
+    advised = told;
     riding.show(
       flyer.dressing
         ? null
         : flyer.floats
           ? "out"
-          : flyer.sails || flyer.crews
+          : flyer.sails || flyer.crews || flyer.rides
             ? "down"
-            : balloons.near
-              ? "balloon"
-              : fleet.near
-                ? "boat"
-                : flyer.driven
-                  ? garage.now.bike
-                    ? "down"
-                    : "out"
-                  : flyer.riding
-                    ? "down"
-                    : garage.near
-                      ? garage.near.bike
-                        ? "cycle"
-                        : "in"
-                      : herd.near
-                        ? "up"
-                        : null,
+            : shepherd.job && !flyer.riding && !flyer.driven
+              ? shepherd.job
+              : balloons.near
+                ? "balloon"
+                : fleet.near
+                  ? "boat"
+                  : fair.near
+                    ? "fair"
+                    : flyer.driven
+                      ? garage.now.bike
+                        ? "down"
+                        : "out"
+                      : flyer.riding
+                        ? "down"
+                        : garage.near
+                          ? garage.near.bike
+                            ? "cycle"
+                            : "in"
+                          : herd.near
+                            ? "up"
+                            : null,
       balloons.near
         ? balloons.near.spec.name
-        : garage.near
-          ? garage.near.car?.name
-          : herd.called,
+        : fair.near
+          ? `${fair.near.words.icon} ${t(fair.near.words.name)}`
+          : garage.near
+            ? garage.near.car?.name
+            : herd.called,
     );
     riding.throwing(
       flyer.dressing
@@ -2608,8 +2687,13 @@ async function build(
     person.update(
       flyer.doing,
       dt,
-      flyer.driven ? garage.now.mount : flyer.riding ? herd.mount : null,
+      flyer.driven
+        ? garage.now.mount
+        : flyer.riding
+          ? herd.mount
+          : (flyer.rides?.mount ?? null),
     );
+    shepherd.carry(flyer, person);
     if (flyer.driven && flyer.cockpit && garage.now.bike && !flyer.dressing) {
       person.eyes(camera.position);
     }
@@ -2671,7 +2755,9 @@ async function build(
         : RALLY.cockpit.near
       : flyer.floats && flyer.cockpit && !flyer.dressing
         ? BALLOON.eyes.near
-        : VIEW.near + above * VIEW.nearPerMetre;
+        : flyer.rides && flyer.cockpit && !flyer.dressing
+          ? FAIR.eyes.near
+          : VIEW.near + above * VIEW.nearPerMetre;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     sun.update(camera, above);
@@ -2775,6 +2861,10 @@ async function build(
     const {wall, yaw} = doing;
     const out = -wall * hole.up * doing.size;
     watched.copy(doing.feet);
+    // Down in grain, it is the top of that they are stood on, and it is heaped up
+    // higher than that in front of them.
+    watched.y += flyer.sunk;
+    const heap = Math.min(0.5, flyer.sunk);
     watched.x += Math.cos(yaw) * out;
     watched.y += hole.up * doing.size * (1 - Math.abs(wall));
     watched.z -= Math.sin(yaw) * out;
@@ -2783,8 +2873,7 @@ async function build(
     peephole.update(
       camera.position,
       watched,
-      // Up to their chest in grain, it is the top of that they are stood on.
-      doing.feet.y + flyer.sunk,
+      doing.feet.y + flyer.sunk + heap,
       flyer.tooClose || flyer.bare || inside ? 0 : wide,
     );
     distant.swap(camera, picture.size.y, flyer.opens);
@@ -2959,6 +3048,8 @@ async function build(
         barrier,
         herd,
         balloons,
+        fair,
+        shepherd,
         cat: cats[0].cat,
         jaeger: cats[1].cat,
         dogs,

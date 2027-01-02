@@ -10,6 +10,7 @@ import {
   RALLY,
   SAILING,
 } from "../config";
+import {Wheel} from "../fair/wheel";
 import {balloonModel} from "../balloon/balloon";
 import {wearAlike} from "../render/upClose";
 import type {UpClose} from "../render/upClose";
@@ -395,6 +396,29 @@ function balloonScene(): Scene {
   );
   made.paints = paints;
   return made;
+}
+
+/** The big wheel at the fair, going round. */
+function fairScene(): Scene {
+  const look = PREVIEW.fair;
+  const wheel = new Wheel();
+  // As with the boat, what they are painted in is for the town.
+  const plain = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.5,
+  });
+  wheel.group.traverse(part => {
+    if (part instanceof THREE.Mesh) {
+      part.material = plain;
+    }
+  });
+  const holder = new THREE.Group();
+  holder.add(wheel.group);
+  holder.scale.setScalar(look.share);
+  holder.rotation.y = look.turned;
+  return new Scene("field", 0, look.dust, look, [2.4, 1.6], holder, dt => {
+    wheel.step(null, dt * look.hurries);
+  });
 }
 
 /** A speedboat with its bow up, and the water flying behind it. */
@@ -795,6 +819,10 @@ export class Previews {
   /** The dog takes a while to make, so its button comes when it is done. */
   async groom(): Promise<void> {
     this.add("groom", await groomScene());
+  }
+
+  fair(): void {
+    this.add("fair", fairScene());
   }
 
   cook(): void {
