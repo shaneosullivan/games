@@ -743,6 +743,8 @@ export const CAREFUL = {
   /** Seconds of building after which somebody who leaves has given up on it,
    *  and it counts as too much. */
   givenUp: 60,
+  /** And seconds before it is tried again just as it was, a second time. */
+  againAfter: 600,
 };
 
 /** What is given up on a device that is slow even with the picture at its

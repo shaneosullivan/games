@@ -1372,6 +1372,21 @@ there. "Show the edges of the screen" draws round them, for a screenshot:
   somewhere else, and only what it is told when the game is added can help.
 - **No red line on one side** is page that is off the screen there.
 
+### When it is left and come back to
+
+On an iPad the town takes about 1.3 GB, and Safari keeps the last two pages that
+somebody has left just as they were, in case they go back. So opening it again was
+two towns at once, and now and then the new one was stopped for it. Three things
+keep that from happening:
+
+- The page is sent with `no-store` (`vercel.json`), and Safari does not keep a
+  page that says so. It costs a megabyte more each visit; the map and the models
+  are kept as ever.
+- What it has on the graphics card is handed back as it is left (`pagehide` in
+  `main.ts`), for wherever else it is served from.
+- The first time that the card is taken away, it is tried again just as it was,
+  before being given less for two weeks (`onceMore()` in `core/careful.ts`).
+
 ### Timing it on an iPad
 
 **Not from the dev server by its address on the network.** Safari runs a page

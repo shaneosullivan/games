@@ -64,7 +64,14 @@ import {noBubble} from "./core/noBubble";
 import {Address} from "./core/address";
 import {breathe} from "./core/breathe";
 import {holdBack, inTurn, nearOnesHere} from "./core/inTurn";
-import {levelToTry, remembered, tooMuch, tooSlow, trying} from "./core/careful";
+import {
+  levelToTry,
+  onceMore,
+  remembered,
+  tooMuch,
+  tooSlow,
+  trying,
+} from "./core/careful";
 import {
   type Device,
   LEVELS,
@@ -369,6 +376,11 @@ async function start(): Promise<void> {
   const giveWay = (): void => {
     happened("gives way");
     given = true;
+    if (onceMore()) {
+      happened("once more");
+      location.reload();
+      return;
+    }
     if (picked !== null) {
       keepDetail(null);
     }
@@ -478,8 +490,22 @@ async function build(
   /** The card has been taken back, or has stopped, and everything that was on
    *  it is gone. Even if it is given back there is nothing left to draw. */
   let lost = false;
+  // Safari keeps a page for a while after somebody has left it or loaded it
+  // again, with all that it had on the card. That was two towns at once, and
+  // the card was sometimes taken back from the new one. So it is handed back on
+  // the way out; and a page that is come back to has to be built again.
+  let left = false;
+  window.addEventListener("pagehide", () => {
+    left = true;
+    renderer.getContext().getExtension("WEBGL_lose_context")?.loseContext();
+  });
+  window.addEventListener("pageshow", e => {
+    if (e.persisted) {
+      location.reload();
+    }
+  });
   renderer.domElement.addEventListener("webglcontextlost", () => {
-    if (away) {
+    if (away || left) {
       return;
     }
     happened("graphics card taken back");
@@ -498,6 +524,9 @@ async function build(
     }, 4000);
   });
   renderer.domElement.addEventListener("webglcontextrestored", () => {
+    if (left) {
+      return;
+    }
     if (performance.now() - began > 60000) {
       location.reload();
     } else if (steady) {

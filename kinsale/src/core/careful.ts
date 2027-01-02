@@ -19,6 +19,8 @@ const BUILDING = "kinsale.playing";
  *  how many times it has come to that. */
 const HELD = "kinsale.most";
 const SLOW = "kinsale.slowed";
+/** When it was last tried again just as it was. For this tab only. */
+const AGAIN = "kinsale.again";
 /** What was kept before there was a "fine", when they went by number. Read
  *  once, for whoever has one. */
 const OLD = {
@@ -156,6 +158,23 @@ export function trying(level: number): () => void {
   return () => {
     stands = true;
   };
+}
+
+/** Whether to try again just as it was, before giving it any less. The card may
+ *  only have been full of something else, and is not by now: and less is for two
+ *  weeks. Only once in a while, or what is too much would go round for ever. */
+export function onceMore(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(AGAIN)) || 0;
+    if (Date.now() - last < CAREFUL.againAfter * 1000) {
+      return false;
+    }
+    sessionStorage.setItem(AGAIN, String(Date.now()));
+    // Without it there, this would be every time.
+    return sessionStorage.getItem(AGAIN) !== null;
+  } catch {
+    return false;
+  }
 }
 
 /** It has fallen over now, and the page is still here to say so. Whether
