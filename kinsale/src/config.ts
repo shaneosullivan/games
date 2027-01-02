@@ -16748,10 +16748,20 @@ export const BAKERY = {
     pours: 1.9e-4,
     best: [0.5, 0.8] as const,
     takes: 14,
+    /** How thick each of them is that is under another, and then the top one, from
+     *  when they say two to begin with to when they say the most, or ten would not
+     *  fit in the kitchen. Only the one is baked for those: the first of the others
+     *  drops out from under it after `waits` and then one each `every`, seconds,
+     *  from `over` above where the last is to be. */
+    thick: [0.026, 0.0165] as const,
+    top: [0.05, 0.034] as const,
+    waits: 0.5,
+    every: 0.24,
+    over: 0.06,
     /** The most layers, and seconds in the oven for each after the first. What is
      *  under another has its top cut off level, no higher than `level`, and
      *  `filling` is how deep what was poured over it lies then, metres. */
-    layers: 6,
+    layers: 10,
     again: 8,
     level: 0.026,
     filling: 0.0042,

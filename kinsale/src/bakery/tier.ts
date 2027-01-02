@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {BAKERY} from "../config";
+import type {What} from "./bowl";
 import {Dough} from "./dough";
 import {Spring, cooks} from "./food";
 import {ICES, runny} from "./toppings";
@@ -11,6 +12,7 @@ import {ICES, runny} from "./toppings";
 const C = BAKERY.cake;
 /** How far over the sponge the icing is, where that is the top of it. */
 const OVER = 0.0026;
+const CREAM = 0xfffaf0;
 
 export interface Flavour {
   art: string;
@@ -20,6 +22,8 @@ export interface Flavour {
   /** ...out of the bag, and all through once it is done. */
   runs: number;
   inside: number;
+  /** What goes in the bowl for it. */
+  goes: What;
 }
 
 export const FLAVOURS: ReadonlyArray<Flavour> = [
@@ -29,6 +33,7 @@ export const FLAVOURS: ReadonlyArray<Flavour> = [
     raw: [0.4, 0.2, 0.1],
     runs: 0x6a3a1e,
     inside: 0x5a301a,
+    goes: "cocoa",
   },
   {
     art: "💛",
@@ -36,6 +41,7 @@ export const FLAVOURS: ReadonlyArray<Flavour> = [
     raw: [0.97, 0.85, 0.53],
     runs: 0xf3dc98,
     inside: 0xf2d27e,
+    goes: "vanilla",
   },
   {
     art: "🩷",
@@ -43,6 +49,31 @@ export const FLAVOURS: ReadonlyArray<Flavour> = [
     raw: [0.95, 0.5, 0.55],
     runs: 0xf2a0ab,
     inside: 0xef929e,
+    goes: "strawberries",
+  },
+  {
+    art: "🍋",
+    says: "Lemon",
+    raw: [0.99, 0.86, 0.3],
+    runs: 0xfbe070,
+    inside: 0xf7dc52,
+    goes: "lemon",
+  },
+  {
+    art: "🌿",
+    says: "Mint",
+    raw: [0.56, 0.86, 0.68],
+    runs: 0xa4e0bf,
+    inside: 0x93d6b0,
+    goes: "mint",
+  },
+  {
+    art: "🫐",
+    says: "Blueberry",
+    raw: [0.6, 0.5, 0.82],
+    runs: 0xab98d8,
+    inside: 0x9480c8,
+    goes: "berries",
   },
 ];
 
@@ -71,7 +102,7 @@ export class Tier {
 
   constructor(
     /** How high what it stands on is, over the plate. */
-    readonly base: number,
+    public base: number,
   ) {
     const sponge = cooks(
       /* glsl */ `
@@ -113,6 +144,23 @@ export class Tier {
     this.flavour = flavour;
     const {look} = this;
     [look.rawR.value, look.rawG.value, look.rawB.value] = flavour.raw;
+  }
+
+  /** Another that is just like it, cut so thick and with cream on that. */
+  again(base: number, thick: number): Tier {
+    const one = new Tier(base);
+    one.of(this.flavour);
+    one.dough.copy(this.dough);
+    one.baked = this.baked;
+    one.look.done.value = this.look.done.value;
+    one.trim(thick);
+    one.pour(CREAM, 1);
+    return one;
+  }
+
+  /** The top is cut off it, if it is higher than that. */
+  trim(high: number): void {
+    this.cut = Math.min(high, this.dough.edge * 0.92);
   }
 
   /** How high the top of it is there, over the plate. */

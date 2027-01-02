@@ -7,6 +7,7 @@ import {
   type Colour,
   DEEP,
   FINE,
+  BITS,
   KINDS,
   SLOTS,
   WIDE,
@@ -102,7 +103,7 @@ export abstract class Bake implements Cook {
   dish: Dish | null = null;
   asks: Asks = {view: "mix", hint: ""};
   stage: Stage = "tip";
-  readonly things: Array<Thing>;
+  readonly things: Array<Thing> = [];
   /** The oven's door and its light: the kitchen shows them. */
   readonly oven = {open: 0, lit: 0};
   readonly mix = unmixed();
@@ -124,7 +125,7 @@ export abstract class Bake implements Cook {
   protected readonly bowl: THREE.Mesh;
   private held: Thing | null = null;
   private readonly stream = new Stream(0xfdfdf8);
-  protected readonly surface: THREE.Mesh;
+  protected readonly surface: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   protected readonly spoon = new THREE.Group();
   private stirring: {x: number; z: number} | null = null;
   private readonly spoonAt = new THREE.Vector2(0.05, 0);
@@ -136,16 +137,7 @@ export abstract class Bake implements Cook {
     protected readonly plan: Plan,
   ) {
     const {group} = this;
-    const all = Object.keys(plan.wants) as Array<What>;
-    this.things = all.map((what, k) => {
-      const [x, z] =
-        SLOTS[Math.round((k / (all.length - 1)) * (SLOTS.length - 1))];
-      const one = vessel(what);
-      const home = new THREE.Vector3(x, 0, z);
-      one.position.copy(home);
-      group.add(one);
-      return {what, group: one, home, tip: 0, in: 0, owed: 0};
-    });
+    this.lay();
     this.bowl = turned(
       [
         [0, 0],
@@ -238,6 +230,24 @@ export abstract class Bake implements Cook {
       this.lumps.mesh,
       this.garnish.group,
     );
+  }
+
+  /** Stands everything that it wants round the bowl, in place of what was. */
+  protected lay(): void {
+    const {group, things, plan} = this;
+    for (const thing of things.splice(0)) {
+      group.remove(thing.group);
+    }
+    const all = Object.keys(plan.wants) as Array<What>;
+    all.forEach((what, k) => {
+      const [x, z] =
+        SLOTS[Math.round((k / (all.length - 1)) * (SLOTS.length - 1))];
+      const one = vessel(what);
+      const home = new THREE.Vector3(x, 0, z);
+      one.position.copy(home);
+      group.add(one);
+      things.push({what, group: one, home, tip: 0, in: 0, owed: 0});
+    });
   }
 
   /** Where the bag is over the tin, which is at nothing. */
@@ -556,10 +566,13 @@ export abstract class Bake implements Cook {
           this.kit.sound.pop();
         }
       }
-      if (what === "berries" || what === "chips" || what === "oats") {
+      if (BITS.includes(what)) {
         this.mix.dots.value = thing.in;
       } else if (what in this.mix) {
         this.mix[what as "flour"].value = thing.in;
+      } else if (what !== "sugar") {
+        // Whatever else there is, is for the taste, as cocoa is.
+        this.mix.cocoa.value = thing.in;
       }
       if (thing.in >= 1) {
         this.held = null;

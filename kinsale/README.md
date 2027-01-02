@@ -986,8 +986,13 @@ puts that up.
 - There can be ten in the pile, and three are enough for all of the marks. What is
   taller than most says so (`Asks.more`, `Meal.more`) and is looked at from further
   off.
-- **A cake can have six layers** (`tier.ts`, `BAKERY.cake.layers`). Each is baked by
-  itself, in the same tin. The one under it is then cut off level, and what was
+- **They say what flavour a cake is, and how many layers it has**, before anything goes
+  in the bowl (`FLAVOURS`, which also says what goes in it for that). Only the one is
+  baked: the rest drop out from under it on the plate, with cream on each, and are
+  thinner the more there are (`build`).
+- **A cake can have ten layers** (`tier.ts`, `BAKERY.cake.layers`). More can be added
+  on the plate until there are that many. Each of those is baked by itself, in the
+  same tin. The one under it is then cut off level, and what was
   poured over that is the filling. All of them show where it is cut (`Meal.bands`).
 - Fruit that comes down with its middle past the edge slides off it (`Dropped`), and
   does not fall through what it is half on.

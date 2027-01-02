@@ -150,6 +150,14 @@ export class Dough {
     return this.lift[this.id(i, j)];
   }
 
+  /** The same again as that one. */
+  copy(from: Dough): void {
+    this.h.set(from.h);
+    // As high as that has risen, too, or it would have no height until it is drawn.
+    this.lift.set(from.lift);
+    this.stale = true;
+  }
+
   /** Its top is cut off level, so high. */
   level(high: number): void {
     this.stale ||= high !== this.cap;

@@ -587,6 +587,12 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Pizza: "피자",
   "Chocolate chips": "초콜릿 칩",
   Cocoa: "코코아",
+  "What flavour will your cake be?": "어떤 맛 케이크를 만들까요?",
+  "How many layers will your cake have?": "케이크를 몇 층으로 만들까요?",
+  "Up and up it goes!": "위로 위로 쌓여요!",
+  "What will go all over it?": "무엇을 씌울까요?",
+  Mint: "민트",
+  Blueberry: "블루베리",
   "Another layer": "한 층 더",
   "Pour something over it, or make another layer!":
     "위에 무언가를 붓거나 한 층 더 만들어요!",
