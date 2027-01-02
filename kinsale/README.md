@@ -753,7 +753,10 @@ what they walk off, and let go of the stick on a steep roof they slide down it.
 - **The seat under the pergola at Robin Rise swings** (`world/gardenSwing.ts`). A
   seat with `hung` set takes whoever is on it along with it.
 - **They sink in the grain in the hopper** (`GRAIN`, and `soft` in
-  `world/slides.ts`), as far as their chest, until they wade or jump out.
+  `world/slides.ts`), slowly and then quicker, until
+  they wade or jump out. Once it is over their head they come out of the bottom
+  (`dropOut`), where the lorry would be, and some of the grain with them
+  (`world/grainFall.ts`).
 - **Down lets them slide, and up while pulling away jumps off.**
 - **The place buttons put them on the ground** near the place, and a double tap
   that cannot be run to does nothing.

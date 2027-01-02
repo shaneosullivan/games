@@ -37,7 +37,8 @@ export type From =
  *  loud, and how long. `burst` is what breaks with it, and `fall` what comes
  *  down again after: how high a noise, how narrow, how loud, and how long.
  *  `bits` are what can be told apart as they land: how many, how high the
- *  lowest and the highest, how loud, and how long each rings. A `swish` is the
+ *  lowest and the highest, how loud, and how long each lasts. They are clacks and
+ *  not notes: a note, however short, is a beep. A `swish` is the
  *  same of dry rustles, and `bloops` of bubbles, which go up as they burst. */
 const LIFTS: Record<
   Exclude<From, "air">,
@@ -50,12 +51,13 @@ const LIFTS: Record<
     bloops?: readonly [number, number, number, number, number];
   }
 > = {
-  // A crack, and chips of the road skittering about.
+  // A thump and a crack, and chips of the road skittering about. All of it is
+  // short: anything that hisses on after it is water.
   stones: {
-    boom: [130, 34, 0.9, 0.85],
-    burst: [1700, 0.5, 1, 0.26],
-    fall: [2400, 0.8, 0.26, 1.05],
-    bits: [9, 1500, 3200, 0.12, 0.09],
+    boom: [120, 38, 1.25, 0.5],
+    burst: [820, 0.6, 1.3, 0.09],
+    fall: [480, 0.8, 0.16, 0.45],
+    bits: [13, 700, 2300, 0.9, 0.045],
   },
   // One short dull thud, as turf has no ring to it, and then the dry swish of
   // what was torn up. Nothing long or hissing, or it would be water.
@@ -76,14 +78,14 @@ const LIFTS: Record<
     boom: [105, 27, 1.1, 1.27],
     burst: [1000, 0.5, 1, 0.35],
     fall: [700, 0.7, 0.47, 1.35],
-    bits: [7, 320, 900, 0.34, 0.15],
+    bits: [7, 320, 900, 1.3, 0.07],
   },
   // Hollow, as there is a room under it; and the slates clatter.
   roof: {
-    boom: [190, 75, 0.7, 0.59],
-    burst: [1300, 0.9, 0.7, 0.19],
-    fall: [1900, 1, 0.26, 0.9],
-    bits: [14, 800, 1900, 0.24, 0.18],
+    boom: [150, 62, 1.15, 0.38],
+    burst: [560, 1.1, 1.1, 0.1],
+    fall: [430, 1, 0.16, 0.4],
+    bits: [12, 900, 2400, 1.1, 0.08],
   },
   // A great wide slap with little weight under it, that goes on and on as it
   // all comes down again, and bubbles.
@@ -395,12 +397,15 @@ export class Sound {
     }
     // The air that goes up with them, which is all there is in the middle of it.
     // Anywhere else it is kept down, or they would all sound like it.
-    this.sweep([350, 1900], 0.7, from === "air" ? 2.4 : 0.6, 0.22, {
-      fall: 1.9,
-    });
     if (from === "air") {
+      this.sweep([350, 1900], 0.7, 2.4, 0.22, {fall: 1.9});
       return;
     }
+    // ...and less again off what is hard, where it was the sea.
+    const hard = LIFTS[from].bits !== undefined;
+    this.sweep([350, hard ? 900 : 1900], 0.7, hard ? 0.3 : 0.6, 0.22, {
+      fall: hard ? 0.7 : 1.9,
+    });
     const loud = Math.min(1.2, 0.5 + power * 0.25);
     const {boom, burst, fall, bits, swish, bloops} = LIFTS[from];
     const [high, low, thump, long] = boom;
@@ -426,15 +431,12 @@ export class Sound {
         const pitch = least + (most - least) * Math.random();
         // Thick and fast, and then the last few of them.
         const late = 0.12 + 1.1 * (k / many) ** 1.5 + 0.06 * Math.random();
-        this.note(
-          "triangle",
-          [
-            [0, pitch],
-            [rings, pitch * 0.8],
-          ],
+        this.sweep(
+          [pitch, pitch * 0.75],
+          3.5,
           level * loud * (1 - (0.6 * k) / many),
-          rings,
-          late,
+          0.002,
+          {fall: rings, late},
         );
       }
     }

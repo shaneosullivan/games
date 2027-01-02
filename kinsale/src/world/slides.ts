@@ -11,12 +11,27 @@ class Slides {
     ring: ReadonlyArray<Spot>;
     top: Top;
     ramp: boolean;
+    out: Out | null;
   }> = [];
 
   /** The outline of one, and how high it is at a spot; and whether it is gentle
-   *  enough to be ridden up. */
-  add(ring: ReadonlyArray<Spot>, top: Top, ramp = false): void {
-    this.all.push({ring, top, ramp});
+   *  enough to be ridden up; and for what is soft, where they come out of it. */
+  add(
+    ring: ReadonlyArray<Spot>,
+    top: Top,
+    ramp = false,
+    out: Out | null = null,
+  ): void {
+    this.all.push({ring, top, ramp, out});
+  }
+
+  /** Where they come out of the one that they are on, if they go right through
+   *  it. */
+  outOf(x: number, feet: number, z: number): Out | null {
+    const on = this.all.find(
+      ({ring, top}) => within(ring, x, z) && Math.abs(top(x, z) - feet) < 0.4,
+    );
+    return on?.out ?? null;
   }
 
   /** Whether somebody with their feet there is on one. */
@@ -91,6 +106,13 @@ function within(ring: ReadonlyArray<Spot>, x: number, z: number): boolean {
 }
 
 type Top = (x: number, z: number) => number;
+
+/** Where the bottom of something is open, and the way that there is room to look
+ *  along under it. */
+export interface Out extends Spot {
+  y: number;
+  way: Spot;
+}
 
 export const slides = new Slides();
 

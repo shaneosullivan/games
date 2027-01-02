@@ -52,7 +52,7 @@ import {chimneys} from "../world/chimneys";
 import {bars} from "../world/bars";
 import {InTheWay, jumpable, lowWalls, overHedge} from "../world/lowWalls";
 import {seats} from "../world/seats";
-import {slides, soft} from "../world/slides";
+import {type Out, slides, soft} from "../world/slides";
 import {bushes, stems} from "../world/stems";
 import {Climber} from "./climber";
 import {afloat, findRoute, longRoute} from "./route";
@@ -269,6 +269,8 @@ export class FlyCamera {
   onRush: () => void = () => {};
   /** Told when they jump out of the water, and when they are back in it. */
   onSplash: (at: THREE.Vector3, power: number) => void = () => {};
+  /** They have come out of the bottom of the grain, and how high the ground is. */
+  onSift: (from: THREE.Vector3, ground: number) => void = () => {};
   /** Told when they ask to go somewhere beyond the edge of the map, with where
    *  the way there goes through it. */
   onEdge: (at: THREE.Vector3) => void = () => {};
@@ -2444,7 +2446,8 @@ export class FlyCamera {
   }
 
   /** Slowly down into soft grain while they stand on it, and up again as they
-   *  wade. Only what is drawn goes down: their feet are still on top of it. */
+   *  wade. Only what is drawn goes down: their feet are still on top of it, until
+   *  it has gone over their head, and then they drop out of the bottom. */
   private sink(along: number, climbing: boolean, dt: number): void {
     const {x, y, z} = this.position;
     const on =
@@ -2453,12 +2456,49 @@ export class FlyCamera {
       !this.riding &&
       !this.driven &&
       soft.under(x, y - FLY.eyeHeight, z);
-    const to = !on ? 0 : along > 0.5 ? GRAIN.wades : GRAIN.deep;
+    const wades = along > 0.5 && this.sunk < GRAIN.under;
+    const to = !on ? 0 : wades ? GRAIN.wades : GRAIN.deep;
     this.sunk =
       this.sunk < to
-        ? Math.min(to, this.sunk + GRAIN.sinks * dt)
+        ? Math.min(
+            to,
+            this.sunk + GRAIN.sinks * (1 + GRAIN.faster * this.sunk) * dt,
+          )
         : // Out of it altogether, there is nothing to hold them down.
           Math.max(to, this.sunk - GRAIN.rises * (on ? 1 : 4) * dt);
+    const out =
+      this.sunk >= GRAIN.deep ? soft.outOf(x, y - FLY.eyeHeight, z) : null;
+    if (out) {
+      this.dropOut(out);
+    }
+  }
+
+  /** Out of the bottom of what they sank in, to fall from there. */
+  private dropOut(out: Out): void {
+    const {position, doing} = this;
+    this.sunk = 0;
+    position.set(out.x, out.y - GRAIN.tall + FLY.eyeHeight, out.z);
+    this.was.copy(position);
+    this.from.copy(position);
+    this.velocity.set(0, 0, 0);
+    this.lag.set(0, 0, 0);
+    this.hop = null;
+    this.slip = null;
+    this.letGo();
+    this.grounded = false;
+    this.falling = 0;
+    // The camera is there as well at once, looking along under it, as there is a
+    // wall close by to each side.
+    // And it is down where they will land, to see them come.
+    const ground = this.floor();
+    this.eased = ground + FLY.eyeHeight;
+    this.reach = 1;
+    const {x, z} = out.way;
+    const by = Math.sin(this.yaw) * x + Math.cos(this.yaw) * z < 0 ? -1 : 1;
+    const yaw = Math.atan2(x * by, z * by);
+    doing.yaw += yaw - this.yaw;
+    this.yaw = yaw;
+    this.onSift(new THREE.Vector3(out.x, out.y, out.z), ground);
   }
 
   /** Stand them on whatever is under them, or let them fall to it, and put
@@ -3398,7 +3438,7 @@ export class FlyCamera {
     }
     const y = mix(
       this.eased -
-        this.sunk +
+        Math.min(this.sunk, GRAIN.seen) +
         (mix(FOLLOW.up, -0.75, k) -
           LAUNCH.lag * up +
           H.up * this.high * (1 - 1.6 * Math.abs(this.doing.wall))) *

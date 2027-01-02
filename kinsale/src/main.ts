@@ -226,6 +226,7 @@ import {buildGlenHouse} from "./world/glenHouse";
 import {buildGrass} from "./world/grass";
 import {buildGreenery} from "./world/greenery";
 import {buildHarbourOffice} from "./world/harbourOffice";
+import {GrainFall} from "./world/grainFall";
 import {buildHopper} from "./world/hopper";
 import {buildTouristOffice} from "./world/touristOffice";
 import {buildHarbour} from "./world/harbour";
@@ -617,6 +618,8 @@ async function build(
   const parking = buildParking(map, streets);
   await breathe();
   const hopper = buildHopper(streets);
+  const grainFall = new GrainFall();
+  hopper.group.add(grainFall.group);
   await breathe();
   const harbourOffice = buildHarbourOffice(streets);
   await breathe();
@@ -1863,6 +1866,10 @@ async function build(
     spray.cannonball(at, power);
     sound.splash(power);
   };
+  flyer.onSift = (from, ground) => {
+    grainFall.pour(from, ground);
+    sound.skid("sand");
+  };
   flyer.onBang = (bang, leaving) => {
     rush.burst(bang, leaving);
     herd.scare(bang);
@@ -2429,6 +2436,7 @@ async function build(
     atDoors();
     friends.begin(dt);
     flyer.update(dt);
+    grainFall.step(dt);
     gauge.lap("moving");
     herd.update(flyer, camera.position, dt);
     const {doing} = flyer;
@@ -2730,6 +2738,10 @@ async function build(
     const {wall, yaw} = doing;
     const out = -wall * hole.up * doing.size;
     watched.copy(doing.feet);
+    // Down in grain, it is the top of that they are stood on, and it is heaped up
+    // higher than that in front of them.
+    watched.y += flyer.sunk;
+    const heap = Math.min(0.5, flyer.sunk);
     watched.x += Math.cos(yaw) * out;
     watched.y += hole.up * doing.size * (1 - Math.abs(wall));
     watched.z -= Math.sin(yaw) * out;
@@ -2738,8 +2750,7 @@ async function build(
     peephole.update(
       camera.position,
       watched,
-      // Up to their chest in grain, it is the top of that they are stood on.
-      doing.feet.y + flyer.sunk,
+      doing.feet.y + flyer.sunk + heap,
       flyer.tooClose || flyer.bare || inside ? 0 : wide,
     );
     picture.draw(scene, camera);

@@ -13510,13 +13510,24 @@ export const SHADOW = {
 
 /** The person you are, in front of the camera: src/person. Metres, seconds and
  *  radians. */
-/** Stood on the grain in the hopper they go slowly down into it: how deep,
- *  metres, which is up to their chest and never their face; metres a second;
- *  and how deep they are while they wade, how quickly they come up to that, and
- *  how much slower they are for being right in it. */
+/** Stood on the grain in the hopper they go slowly down into it, and quicker
+ *  the deeper they are: metres a second, and how much of that again for every
+ *  metre. At `deep`, metres, the top of their head is well under, and they come
+ *  out of the bottom; and the camera goes down with them only so far as `seen`,
+ *  or it would be in the grain too. Then how deep they are while they wade, how
+ *  quickly they come up to that, and how much slower they are for being right in
+ *  it. Once their head is `under` there is no wading out. */
 export const GRAIN = {
-  deep: 0.85,
+  deep: 2,
+  seen: 0.85,
+  under: 1.7,
+  /** How far under the bottom of it their feet are as they come out. */
+  tall: 1.85,
   sinks: 0.09,
+  faster: 1.3,
+  /** What comes out with them: how many grains, over how long, seconds; how far
+   *  across, metres; and how long it lies there. */
+  falls: {many: 420, takes: 1.5, wide: 0.42, stays: 9, colour: 0xd9b163},
   wades: 0.2,
   rises: 0.5,
   slows: 0.65,
