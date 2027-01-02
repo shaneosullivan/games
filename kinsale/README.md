@@ -186,6 +186,11 @@ From far off, whatever is made of small parts is left out (`thinOut` in
 there is surf to be seen under the fields: so it is built `whole`, as anything
 else should be that there is nothing behind.
 
+For fifteen metres out from a wall no sea bed is drawn, and the water hides that
+by being as good as solid there. Past the end of the wall there is a bottom to be
+seen again, and the picture of the shore says how near that is (`besideWalls` in
+`world/shore.ts`), so that one goes into the other and does not stop at a line.
+
 ## Where the ground was measured
 
 `measured` in `tools/build-map.mjs` puts the LiDAR into the ground, which is a

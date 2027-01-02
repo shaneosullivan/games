@@ -184,8 +184,12 @@ export function buildWater(
         float depth = mapped ? max(0.0, -groundAt(spot.xz)) : 30.0;
         // At the foot of a wall it is deep straight away: the ground's own
         // height there is the top of the quay's.
-        float wall = mapped ? inlandOf(spot.xz) : 15.0;
-        if (wall < 0.6) depth = max(depth, 4.4);
+        vec2 edge = mapped ? shoreAt(spot.xz) : vec2(15.0, 0.0);
+        float wall = edge.x;
+        // Past the end of one it comes back to the bottom that is drawn there,
+        // but not at the very edge of the land, which would be dark.
+        float walled = edge.y < 1.0 ? edge.y * smoothstep(0.0, 0.8, depth) : step(wall, 0.6);
+        depth = mix(depth, max(depth, ${WATER.wallDeep.toFixed(1)}), walled);
 
         // Swell, waves and ripples. Each is let go as it gets too small to
         // see, before it can turn to glitter.
@@ -266,7 +270,7 @@ export function buildWater(
         still = max(still, step(${WATER.muddy[1]}.0, spot.z) * step(spot.z, ${WATER.muddy[3]}.0)
           * step(${WATER.muddy[0]}.0, spot.x) * smoothstep(${WATER.muddy[2]}.0, ${WATER.muddy[2]}.0 - ${WATER.muddyEase}.0, spot.x));
         float murk = 1.0 - exp(-depth * mix(${WATER.murk.toFixed(2)}, ${MARSH.murk.toFixed(1)}, still));
-        vec3 body = mix(mix(shallow, deep, smoothstep(0.0, 5.0, depth)), brown, still) * skyPower * light * mix(1.9, 0.9, stars);
+        vec3 body = mix(mix(deep, shallow, ${WATER.tint.toFixed(2)} * (1.0 - smoothstep(0.0, ${WATER.tintTo.toFixed(1)}, depth))), brown, still) * skyPower * light * mix(1.9, 0.9, stars);
         // Less light gets down into a hollow that was pressed into it.
         body *= 1.0 - 0.6 * swept * smoothstep(0.0, -1.6, spot.y);
         // Green light through the thin tops of the waves.

@@ -872,6 +872,16 @@ export const WATER = {
   /** The channel, and over the sand at the edge. */
   color: 0x0f3b45,
   shallow: 0x3f8f86,
+  /** How much of that is in the water at the very edge, and how many metres
+   *  down it has gone. The bottom is out of sight by three metres, so any
+   *  green left below that is a bright line drawn round the whole shore. */
+  tint: 0.4,
+  tintTo: 3,
+  /** By a wall it is this deep, metres, whatever the ground says: there is no
+   *  bottom drawn there to be seen. Past the end of one it goes from that to
+   *  as deep as it is over so many metres, or it would stop at a line. */
+  wallDeep: 4.4,
+  wallEase: 12,
   /** It is drawn again every so many frames while the camera is moving, and
    *  while it is still. It is laid on the water by where the camera was when
    *  it was drawn, so an old one is a hair out of date and not out of place.

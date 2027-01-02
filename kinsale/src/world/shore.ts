@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
 import {letGo} from "../core/letGo";
-import {ROADS, SHORE, STICK, STREETS} from "../config";
+import {ROADS, SHORE, STICK, STREETS, WATER} from "../config";
 import {MeshBuilder, Paint, UP, rng, vary} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -84,6 +84,9 @@ interface Shaping {
 /** Metres to a pixel of the edge picture, and how far each way it knows. */
 const CELL = 1.5;
 const KNOWN = 15;
+/** What its second part is right beside the water of a wall, out of 255. Well
+ *  under the half that says it is walled, or the wall would seem to go on. */
+const BESIDE = 90;
 /** Rows of that picture worked out at once. */
 const STRIP = 128;
 /** How many pieces of the shore are looked over together: see `nearest`. */
@@ -93,7 +96,8 @@ const LONGEST = 30;
 
 /** Shader source: metres inland of the nearest sea wall; less than nothing
  *  is out over the water, and KNOWN is nowhere near one. The picture's second
- *  part says whether the shore it is measured from is walled at all. */
+ *  part says whether the shore it is measured from is walled at all; and where
+ *  it is not, how near the water of one that is: 1 is right beside it. */
 /** How many squares of the shore's picture each dot of it stands for, each
  *  way: see `thinEdge`. */
 let every = 1;
@@ -127,11 +131,14 @@ export function thinEdge(edge: THREE.DataTexture, by: number): void {
 
 export const SHORE_GLSL = (g: Grid): string => /* glsl */ `
 uniform sampler2D shoreEdge;
-float inlandOf(vec2 p) {
+vec2 shoreAt(vec2 p) {
   vec2 at = (p - vec2(${g.x0.toFixed(1)}, ${g.z0.toFixed(1)})) / ${(CELL * every).toFixed(1)} + 0.5;
   vec2 e = textureLod(shoreEdge, at / vec2(textureSize(shoreEdge, 0)), 0.0).rg;
-  return e.g > 0.5 ? e.r * ${(KNOWN * 2).toFixed(1)} - ${KNOWN.toFixed(1)} : ${KNOWN.toFixed(1)};
+  return e.g > 0.5
+    ? vec2(e.r * ${(KNOWN * 2).toFixed(1)} - ${KNOWN.toFixed(1)}, 1.0)
+    : vec2(${KNOWN.toFixed(1)}, min(1.0, e.g / ${(BESIDE / 255).toFixed(4)}) * 0.999);
 }
+float inlandOf(vec2 p) { return shoreAt(p).x; }
 `;
 
 export function shapeShore(map: MapData): Shaping {
@@ -405,6 +412,42 @@ export function shapeShore(map: MapData): Shaping {
   };
 }
 
+/** Writes into the picture of the shore how near each dot is to the water off a
+ *  wall, where that stops and there is a bottom to be seen again. */
+function besideWalls(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  off: ReadonlyArray<number>,
+): void {
+  const reach = Math.ceil(WATER.wallEase / CELL);
+  const open = (k: number): boolean => data[k * 2 + 1] <= BESIDE;
+  for (const k of off) {
+    const i = k % width;
+    const j = Math.floor(k / width);
+    if (i < 1 || j < 1 || i > width - 2 || j > height - 2) {
+      continue;
+    }
+    // Only from round the outside of it.
+    if (!open(k - 1) && !open(k + 1) && !open(k - width) && !open(k + width)) {
+      continue;
+    }
+    for (let v = -reach; v <= reach; v++) {
+      for (let u = -reach; u <= reach; u++) {
+        const [x, y] = [i + u, j + v];
+        if (x < 0 || y < 0 || x >= width || y >= height) {
+          continue;
+        }
+        const at = y * width + x;
+        const how = 1 - (Math.hypot(u, v) * CELL) / WATER.wallEase;
+        if (how > 0 && open(at)) {
+          data[at * 2 + 1] = Math.max(data[at * 2 + 1], how * BESIDE);
+        }
+      }
+    }
+  }
+}
+
 /** The shore, once the ground has been shaped to it. */
 export async function standShore(
   g: Grid,
@@ -416,6 +459,8 @@ export async function standShore(
   // A strip at a time. It takes eight times the room that the picture does,
   // which for all of it at once is a quarter of a gigabyte.
   const room = roomFor(width * (STRIP + 2));
+  /** The dots that are out in the water off a wall. */
+  const off: Array<number> = [];
   for (let from = 0; from < height; from += STRIP) {
     await breathe();
     const to = Math.min(height, from + STRIP);
@@ -436,6 +481,9 @@ export async function standShore(
       data[at + 1] = n >= 0 && near[n].edge ? 255 : 0;
       if (n >= 0) {
         data[at] = Math.round(((fine.d[k] + KNOWN) / (KNOWN * 2)) * 255);
+        if (near[n].edge && fine.d[k] < 0) {
+          off.push(at / 2);
+        }
       }
     }
     // Out where nothing is known the picture is blank. Its last pixels over
@@ -457,6 +505,7 @@ export async function standShore(
     }
   }
   letGo(room.piece, room.d, room.best, room.lean);
+  besideWalls(data, width, height, off);
   const edge = new THREE.DataTexture(
     data,
     width,
