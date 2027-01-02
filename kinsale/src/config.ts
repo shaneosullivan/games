@@ -16658,6 +16658,17 @@ export const BAKERY = {
     astray: 0.28,
     many: 3,
   },
+  /** What the batter is poured out of. Where the lip of it is, metres: on the
+   *  worktop, held ready by the pan, and pouring; how far it is tipped for that,
+   *  radians, and how quickly, or a tap would be over before any came out. */
+  jug: {
+    colour: 0x6f9fc4,
+    stands: [0.29, 0.117, -0.2] as const,
+    waits: [0.085, 0.17, -0.01] as const,
+    pours: [0, 0.16, 0] as const,
+    tips: 1.12,
+    quick: 15,
+  },
   /** Anything that goes in the oven: turns of the spoon to mix it. */
   bakes: {
     stirs: 7,

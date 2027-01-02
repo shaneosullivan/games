@@ -12,6 +12,7 @@ import {
 } from "./cook";
 import {Floppy} from "./floppy";
 import {Pool, Stream, cooks} from "./food";
+import {Jug} from "./jug";
 import {Garnish, tools} from "./garnish";
 import {Pan} from "./pan";
 import {Sauce} from "./sauce";
@@ -127,6 +128,7 @@ export class Pancakes implements Cook {
   now = new Pancake();
   readonly pile: Array<Pancake> = [];
   private readonly stream = new Stream(BATTER);
+  private readonly jug = new Jug(BATTER);
   private readonly sauces = {
     lemon: new Sauce(LEMON, PLATE[0], PLATE[2], LIES),
     chocolate: new Sauce(CHOCOLATE, PLATE[0], PLATE[2], LIES * 2),
@@ -182,6 +184,7 @@ export class Pancakes implements Cook {
     this.group.add(
       this.pan.group,
       this.stream.mesh,
+      this.jug.group,
       this.garnish.group,
       this.sauces.lemon.group,
       this.sauces.chocolate.group,
@@ -413,15 +416,22 @@ export class Pancakes implements Cook {
   }
 
   private pour(dt: number): void {
-    const {now, pan, stream} = this;
-    if (!this.pouring) {
+    const {now, pan, stream, jug} = this;
+    const left = C.many - this.pile.length - now.pool.much / C.most;
+    jug.step(
+      dt,
+      this.stage === "pour",
+      this.pouring,
+      THREE.MathUtils.clamp(left / C.many, 0, 1),
+    );
+    if (!this.pouring || !jug.pours) {
       stream.show(null);
       return;
     }
     const {pool} = now;
     pool.mesh.visible = true;
     pool.much += C.pours * dt;
-    from.set(0, 0.2, 0);
+    from.copy(this.jug.group.position);
     stream.show(from, 0.005, 0.0052);
     // Where it falls is where it is, whatever the pan is at.
     pool.x += (-pan.group.position.x - pool.x) * (1 - Math.exp(-4 * dt));

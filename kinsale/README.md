@@ -977,6 +977,9 @@ puts that up.
   how far apart they were, a few times over. It is thrown by the pan and not by the
   finger, so what is touching the pan has to be given the pan's own speed. Without
   that it never leaves it.
+- The batter comes out of a jug (`jug.ts`, `BAKERY.jug`), which is kept by its lip and
+  tips about that, so what is pouring stays over the middle of the pan. None comes
+  out until it is tipped.
 - A flick is watched for `BAKERY.pancake.winds` before it is a toss, or a hard one
   and a gentle one are the same: a finger has hardly begun to move by then. How far
   it turns is helped along, and how far sideways it goes is not.
