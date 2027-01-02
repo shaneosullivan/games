@@ -21,7 +21,10 @@ export const FUN = [
 export type Fun = (typeof FUN)[number];
 
 /** What a race is in. */
-export const RACES_IN = ["kart", "bike"] as const;
+export const RACES_IN = ["kart", "bike", "horse", "foot"] as const;
+/** Those have only the one course each, which has no name. */
+const hasCourse = (ride: Ask["ride"]): boolean =>
+  ride === "kart" || ride === "bike";
 
 export interface Ask {
   do: "ask";
@@ -87,11 +90,12 @@ export function tidyPlay(value: unknown): Play | null {
   }
   const course = isCourse(play.course) ? play.course : "";
   const ride = RACES_IN.find(one => one === play.ride) ?? "kart";
+  const fine = course !== "" || !hasCourse(ride);
   switch (play.do) {
     case "ask": {
       const what = FUN.find(one => one === play.what);
       const which = Number.isInteger(play.which) ? Number(play.which) : 0;
-      return what && (what !== "race" || course)
+      return what && (what !== "race" || fine)
         ? {do: "ask", n, what, course, ride, which}
         : null;
     }
@@ -106,7 +110,7 @@ export function tidyPlay(value: unknown): Play | null {
     case "start": {
       const seats = Array.isArray(play.seats) ? play.seats.filter(isSeat) : [];
       const at = Number(play.at);
-      return course && Number.isFinite(at) && seats.length > 0
+      return fine && Number.isFinite(at) && seats.length > 0
         ? {do: "start", n, course, ride, seats: [...new Set(seats)], at}
         : null;
     }

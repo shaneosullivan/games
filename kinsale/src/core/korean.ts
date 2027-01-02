@@ -312,6 +312,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Town Loop": "시내 한 바퀴",
   "Show jumping": "장애물 넘기",
   "Horse race": "경마 시합",
+  "Running race": "달리기 시합",
   "Jump when the arrow turns gold!": "화살표가 금색이 되면 점프!",
   "Clear round!": "모두 넘었어요!",
   "Fences down": "쓰러뜨린 장애물",

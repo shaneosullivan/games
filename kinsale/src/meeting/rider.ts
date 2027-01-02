@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {HORSES, MEETING} from "../config";
+import {HORSES, MEETING, RACING} from "../config";
 import type {Mount} from "../horses/herd";
 import {shadowPicture} from "../horses/herd";
 import type {Going} from "../horses/horse";
@@ -128,6 +128,21 @@ export class Rider {
       this.v + pull * dt,
     );
     this.gone += this.v * dt;
+    this.stand(dt);
+  }
+
+  /** One frame of being where another screen has them, which is the one that is
+   *  riding them: as `led` in racing/rival.ts. */
+  led(to: {gone: number; off: number; v: number}, dt: number): void {
+    const k = 1 - Math.exp(-RACING.shared.eases * dt);
+    const was = this.off;
+    this.v = to.v;
+    this.gone += to.v * dt;
+    const far = to.gone - this.gone;
+    this.gone += Math.abs(far) > RACING.shared.jump ? far : far * k;
+    this.off += (to.off - this.off) * k;
+    const aside = (this.off - was) / dt;
+    this.aside += (aside - this.aside) * (1 - Math.exp(-4 * dt));
     this.stand(dt);
   }
 

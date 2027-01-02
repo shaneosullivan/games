@@ -465,7 +465,8 @@ export class Friend {
     n: number,
   ): Record<"x" | "z" | "yaw" | "vx" | "vz" | "gone" | "off", number> | null {
     const {state: s} = this;
-    return this.here && s.race === n && rideOn(s) === "kart"
+    const on = rideOn(s);
+    return this.here && s.race === n && (on === "kart" || on === "horse")
       ? {
           ...{x: s.rideX, z: s.rideZ, yaw: s.rideYaw},
           ...{vx: s.vx, vz: s.vz, gone: s.gone, off: s.off},

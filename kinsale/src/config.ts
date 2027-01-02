@@ -18281,6 +18281,11 @@ export const TOGETHER = {
    *  long after that it starts, for everybody to be there by; and how soon the
    *  same person can ask for the same thing again without being a pest. */
   asking: {up: 25, waits: 20, starts: 5.5, again: 45},
+  /** Pushing an invitation up off the screen: how far a finger goes before it is
+   *  that and not a tap, and before letting go is enough, pixels; or how fast it
+   *  is going then, pixels a millisecond; and how long it takes to go or to drop
+   *  back, milliseconds. */
+  swipe: {from: 8, far: 44, fast: 0.45, takes: 180},
   /** Somebody who was at the bar with them and has gone may only be between one
    *  page and the next. They are waited for this long, seconds. */
   pulling: 30,

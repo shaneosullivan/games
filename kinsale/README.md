@@ -880,7 +880,7 @@ Everybody has a name, made up for them until they change it.
   anybody, and no game can be spoilt by another. The dogs are each player's own.
 - **Whatever one of them starts, the rest are asked along to** (`together/plays.ts`,
   `ui/asking.ts`): a card with Join in and Not now, which stops nobody doing what
-  they are at. The same thing is not asked again for a while
+  they are at, and can be pushed up off the screen as well (`TOGETHER.swipe`). The same thing is not asked again for a while
   (`TOGETHER.asking`), and nobody is shown one in the middle of a race. Anything
   new to do needs a line in `Fun` (`together/play.ts`) and in `SAYS`, and
   somewhere in `main.ts` that asks. Races, boats and pints are more than that,
@@ -891,6 +891,10 @@ Everybody has a name, made up for them until they change it.
   The computer drivers are driven by whoever asked, and by the next of them if
   that one goes quiet. Who won goes by each one's own time over the line, so a
   slow connection costs nobody a place. If two ask at once there is one race.
+  Karts, bicycles, the horse race (`meeting/meeting.ts`) and the running track
+  (`play/race.ts`) all go by it: `RACES_IN` in `together/play.ts`. Whoever joins
+  a horse race is put up on the nearest horse. There are no computer runners, and
+  the others' times come up as they finish.
 - **On somebody else's boat** they are stood on its deck (`sailing/deck.ts`), and
   every screen puts them there from where it draws the boat, and not from where
   they say they are, or they would slide about on it. Sailing their own, they get

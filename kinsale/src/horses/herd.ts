@@ -406,7 +406,7 @@ export class Herd {
 
   /** The nearest one that is free to be ridden, which then stands and waits for
    *  so many seconds: somebody is on their way to it. */
-  call(from: THREE.Vector3, waits: number): {at: THREE.Vector3; yaw: number} {
+  call(from: THREE.Vector3, waits: number): One {
     const free = this.all.filter(
       o => o !== this.ridden && !o.homing && !o.housed,
     );
@@ -434,6 +434,12 @@ export class Herd {
       one.housed = false;
       fly.mount(one.at.x, one.at.z, one.yaw, one.winged);
     }
+  }
+
+  /** Up on the nearest that is free, however far off it is. */
+  getUpOnAny(fly: FlyCamera): void {
+    this.offered = this.call(fly.position, 0);
+    this.getUp(fly);
   }
 
   /** Whichever is being ridden is about to be got down from, but they will be
