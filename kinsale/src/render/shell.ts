@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {CANNON} from "../config";
 import {SPLASH_GLSL, splash} from "./air";
 import {dress} from "./lit";
+import {plain} from "./plain";
 
 // Smooth, shiny, made things: the boats. A shape is a row of rings,
 // each joined to the next, with the light rolling round it; and a material
@@ -217,5 +218,36 @@ export function shellMaterial(afloat: boolean): THREE.MeshStandardMaterial {
         #endif`,
     rough: "roughnessFactor = vStuff.y;",
     bend: "metalnessFactor = vStuff.z;",
+  });
+}
+
+/** The same for boats that are a long way off: no shine, and no rocking. */
+export function plainShell(shade: boolean): THREE.ShaderMaterial {
+  return plain({
+    shade,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute vec3 shade;
+      attribute vec3 stuff;
+      varying vec3 vShade;
+      void main() {
+        vShade = shade;
+        mat4 to = modelMatrix;
+        #ifdef USE_INSTANCING
+          to = to * instanceMatrix;
+        #endif
+        #ifdef USE_INSTANCING_COLOR
+          vShade *= mix(vec3(1.0), instanceColor, step(0.5, stuff.x));
+        #endif
+        vec3 at = (to * vec4(position, 1.0)).xyz;
+        vec3 n = normalize(mat3(to) * normal);
+        shine(at, dot(n, cameraPosition - at) < 0.0 ? -n : n);
+        gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vShade;
+      void main() {
+        gl_FragColor = vec4(lit(vShade), 1.0);
+      }`,
   });
 }

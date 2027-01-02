@@ -1,3 +1,5 @@
+import {plain} from "../render/plain";
+import {type Ground, leaveGround} from "../render/distant";
 import * as THREE from "three";
 import {breathe} from "../core/breathe";
 import {letGo} from "../core/letGo";
@@ -265,8 +267,14 @@ export async function buildTerrain(
   // Cut in squares, so that the ones out of sight are not drawn, nor the
   // ones at the bottom of the harbour ever. The hills shade each other, and
   // a cliff shades the beach under it.
+  const few: Array<Ground> = [];
   const pieces = (
-    await squares(map.ground, GROUND.farPerMetre * quality.detail)
+    await squares(
+      map.ground,
+      GROUND.farPerMetre * quality.detail,
+      quality.far.posts,
+      few,
+    )
   ).map(looks =>
     looks.map(({geometry, from}) => {
       const mesh = new THREE.Mesh(geometry, material);
@@ -276,6 +284,10 @@ export async function buildTerrain(
       return {mesh, from};
     }),
   );
+  for (const square of few) {
+    square.real = pieces[square.of].map(({mesh}) => mesh);
+  }
+  leaveGround(few, {map: {value: colour}, madeOf: {value: made}});
   // The ways of drawing each share their lists, so one will do.
   sendToCard(pieces.map(looks => looks[0].mesh.geometry));
   const update = (eye: THREE.Vector3, share: number): void => {
@@ -295,14 +307,9 @@ export async function buildTerrain(
 
   // The country beyond: no hedges are mapped out there, so the shader makes
   // some up — a patchwork of fields, each its own green.
-  const country = sheet(map.far);
-  const plain = dress(
-    new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.95}),
-    {
-      whole: true,
-      uniforms: stacked,
-      fragmentPars: `${SURFACE_GLSL}\n${NOISE_GLSL}`,
-      colour: /* glsl */ `
+  const country = sheet(map.far, quality.far.country);
+  const pars = `${SURFACE_GLSL}\n${NOISE_GLSL}`;
+  const patchwork = /* glsl */ `
           vec3 blots = texture(surfaceColour, vec3(vWorld.xz * 0.0041, ${LAYER.noise}.0)).rgb;
           if (vWorld.y > 0.6) {
             vec4 f = cells((vWorld.xz + (blots.rb - 0.5) * 60.0) / 9600.0, ivec2(64, 80), 0.85, 401);
@@ -312,13 +319,37 @@ export async function buildTerrain(
             float hedge = smoothstep(0.045, 0.02, f.x);
             float wood = step(0.93, r.z);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.065, 0.022) * (0.7 + blots.b), max(hedge * 0.9, wood));
+          }`;
+  const grassy = quality.far.simply
+    ? plain({
+        shade: quality.far.shade,
+        vertexColors: true,
+        uniforms: stacked,
+        vertexShader: /* glsl */ `
+          varying vec3 vWorld, vTint;
+          void main() {
+            vWorld = position;
+            vTint = color;
+            shine(position, normalize(normal));
+            gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
           }`,
-    },
-  );
+        fragmentShader: /* glsl */ `
+          varying vec3 vWorld, vTint;
+          ${pars}
+          void main() {
+            vec4 diffuseColor = vec4(vTint, 1.0);
+            ${patchwork}
+            gl_FragColor = vec4(lit(diffuseColor.rgb), 1.0);
+          }`,
+      })
+    : dress(
+        new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.95}),
+        {whole: true, uniforms: stacked, fragmentPars: pars, colour: patchwork},
+      );
   // They share their lists, so one takes the others' with it.
   sendToCard(country.slice(0, 1));
   for (const geometry of country) {
-    const far = new THREE.Mesh(geometry, plain);
+    const far = new THREE.Mesh(geometry, grassy);
     far.receiveShadow = true;
     far.matrixAutoUpdate = false;
     group.add(far);
@@ -402,6 +433,10 @@ function facing(g: Grid, i: number, j: number, out: THREE.Vector3): void {
 async function squares(
   g: Grid,
   farPerMetre: number,
+  /** Nor from further off than these, metres, from any more than every second,
+   *  fourth and eighth post, whatever that moves. */
+  most: ReadonlyArray<number>,
+  few: Array<Ground>,
 ): Promise<Array<Array<Look>>> {
   const side = 64;
   const out: Array<Array<Look>> = [];
@@ -464,6 +499,27 @@ async function squares(
         known.set(size, index);
       }
       const faces = index;
+      const from = lists.map(({off}, i) =>
+        i ? Math.min(off * farPerMetre, most[i - 1]) : 0,
+      );
+      // One that does not divide up evenly has none to give.
+      const even = lists.length === 4;
+      few.push(
+        even
+          ? fewPosts(positions, normals, uvs, wide, box, out.length, [
+              from[2],
+              from[3],
+            ])
+          : {
+              box,
+              of: out.length,
+              real: [],
+              pos: new Float32Array(0),
+              nor: new Int16Array(0),
+              uv: new Uint16Array(0),
+              lists: [],
+            },
+      );
       const shared = {
         position: onCard(positions, 3),
         normal: onCard(normals, 4, true),
@@ -471,7 +527,7 @@ async function squares(
       };
       let start = 0;
       out.push(
-        lists.map(({list, off}): Look => {
+        lists.map(({list}, i): Look => {
           const geometry = new THREE.BufferGeometry();
           for (const [name, attribute] of Object.entries(shared)) {
             geometry.setAttribute(name, attribute);
@@ -481,13 +537,64 @@ async function squares(
           geometry.boundingBox = box;
           geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
           start += list.length;
-          return {geometry, from: off * farPerMetre};
+          return {geometry, from: from[i]};
         }),
       );
       letGo(...lists.map(({list}) => list));
     }
   }
   return out;
+}
+
+/** Every fourth post of a square, by themselves, for when it is drawn with all
+ *  the rest that is far off: see render/distant.ts. */
+function fewPosts(
+  positions: Float32Array,
+  normals: Int16Array,
+  uvs: Uint16Array,
+  wide: number,
+  box: THREE.Box3,
+  of: number,
+  from: readonly [number, number],
+): Ground {
+  const step = 4;
+  const w = (wide - 1) / step + 1;
+  const h = (positions.length / 3 / wide - 1) / step + 1;
+  const pos = new Float32Array(w * h * 3);
+  const nor = new Int16Array(w * h * 4);
+  const uv = new Uint16Array(w * h * 2);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const k = j * w + i;
+      const a = (j * wide + i) * step;
+      pos.set(positions.subarray(a * 3, a * 3 + 3), k * 3);
+      nor.set(normals.subarray(a * 4, a * 4 + 4), k * 4);
+      uv.set(uvs.subarray(a * 2, a * 2 + 2), k * 2);
+    }
+  }
+  const list = (by: number): Array<number> => {
+    const index: Array<number> = [];
+    for (let j = 0; j < h - 1; j += by) {
+      for (let i = 0; i < w - 1; i += by) {
+        const a = j * w + i;
+        const b = a + w * by;
+        index.push(a, b, a + by, a + by, b, b + by);
+      }
+    }
+    return index;
+  };
+  return {
+    box,
+    of,
+    real: [],
+    pos,
+    nor,
+    uv,
+    lists: [
+      {index: list(2), from: from[1], start: 0},
+      {index: list(1), from: from[0], start: 0},
+    ],
+  };
 }
 
 /** A square of the grid by every `step`th post, and the furthest out, metres,
@@ -569,7 +676,11 @@ const COUNTRY = 6;
 /** The country beyond, which is one coarse grid, coloured by its corners. In
  *  squares, as most of it is behind the camera, and it is more triangles than
  *  a street of houses. */
-function sheet(g: Grid): Array<THREE.BufferGeometry> {
+function sheet(
+  g: Grid,
+  /** From every one of its posts, or every second. */
+  by: number,
+): Array<THREE.BufferGeometry> {
   const n = g.width * g.height;
   const positions = new Float32Array(n * 3);
   const normals = new Float32Array(n * 3);
@@ -600,7 +711,7 @@ function sheet(g: Grid): Array<THREE.BufferGeometry> {
   const all = new Uint32Array(across * down * 6);
   const parts: Array<{start: number; count: number; box: THREE.Box3}> = [];
   const corner = new THREE.Vector3();
-  const side = Math.ceil(Math.max(across, down) / COUNTRY);
+  const side = Math.ceil(Math.max(across, down) / COUNTRY / by) * by;
   let used = 0;
   for (let j0 = 0; j0 < down; j0 += side) {
     for (let i0 = 0; i0 < across; i0 += side) {
@@ -612,9 +723,10 @@ function sheet(g: Grid): Array<THREE.BufferGeometry> {
         for (let i = i0; i <= i1; i++) {
           const a = j * g.width + i;
           box.expandByPoint(corner.fromArray(positions, a * 3));
-          if (i < i1 && j < j1) {
-            const b = a + g.width;
-            all.set([a, b, a + 1, b, b + 1, a + 1], used);
+          if (i < i1 && j < j1 && !((i - i0) % by) && !((j - j0) % by)) {
+            const b = a + g.width * Math.min(by, j1 - j);
+            const on = Math.min(by, i1 - i);
+            all.set([a, b, a + on, b, b + on, a + on], used);
             used += 6;
           }
         }

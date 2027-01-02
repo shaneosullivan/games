@@ -821,6 +821,7 @@ export async function buildTrees(
     from,
     glow("1.0"),
     quality,
+    quality.far.simply ? quality.far : null,
   );
   const nearest = Math.min(...farFrom);
   const whole = sorted(FLAT);

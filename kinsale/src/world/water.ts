@@ -24,10 +24,11 @@ export interface Sea {
    *  called first if it is to be drawn. */
   reflect(
     renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
     off: number,
     ready: () => void,
+    /** Draws it, as the camera it is given would. */
+    draw: (mirror: THREE.PerspectiveCamera) => void,
   ): boolean;
 }
 
@@ -373,7 +374,7 @@ export function buildWater(
     ease(times) {
       rarely = kept * times;
     },
-    reflect(renderer, scene, camera, off, ready) {
+    reflect(renderer, camera, off, ready, draw) {
       bent.visible = splash.value.z < CANNON.hollow.lasts;
       if (!target) {
         return false;
@@ -451,7 +452,7 @@ export function buildWater(
       // or trees go in and out of the shade as you fly.
       const {shadowMap} = renderer;
       shadowMap.autoUpdate = false;
-      renderer.render(scene, mirror);
+      draw(mirror);
       shadowMap.autoUpdate = true;
       renderer.setRenderTarget(null);
       mesh.visible = true;

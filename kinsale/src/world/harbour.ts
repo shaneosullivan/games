@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {HARBOUR} from "../config";
+import {HARBOUR, type Quality} from "../config";
 import {MeshBuilder, Paint, UP, rng} from "../render/builder";
 import {townMaterial} from "../render/lit";
 import {LAYER} from "../render/surfaces";
@@ -15,6 +15,8 @@ export interface Harbour {
   group: THREE.Group;
   /** Every boat there is, for going off in. */
   boats: ReadonlyArray<Moored>;
+  /** See `buildBoats`. */
+  thinOut(eye: THREE.Vector3, metres: number): void;
 }
 
 /** The berths with room for a boat of any size in them. Where two pontoons
@@ -64,7 +66,7 @@ function roomy(berths: ReadonlyArray<Berth>): Array<Berth> {
   });
 }
 
-export function buildHarbour(map: MapData): Harbour {
+export function buildHarbour(map: MapData, beyond: Quality["far"]): Harbour {
   const group = new THREE.Group();
   const b = new MeshBuilder();
   const g = map.ground;
@@ -246,10 +248,10 @@ export function buildHarbour(map: MapData): Harbour {
   const others = roomy(berths).filter(
     b => Math.hypot(b.x - x, b.z - z) > clear,
   );
-  const {meshes, boats} = buildBoats([
-    ...others,
-    {x, z, heading, mast: true, tied: false, liner: true},
-  ]);
+  const {meshes, boats, thinOut} = buildBoats(
+    [...others, {x, z, heading, mast: true, tied: false, liner: true}],
+    beyond,
+  );
   group.add(b.tiles(townMaterial()), ...meshes);
-  return {group, boats};
+  return {group, boats, thinOut};
 }

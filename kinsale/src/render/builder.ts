@@ -1,7 +1,10 @@
 import * as THREE from "three";
+import {DISTANT, ROUGH} from "../config";
 import {letGo} from "../core/letGo";
 import {BAND} from "./lit";
 import {LAYER, TILE} from "./surfaces";
+import {copyOf, leaveCopy, onlyNear} from "./distant";
+import type {Afar} from "./distant";
 import {MEASURED, STAYS, UV_STEPS, leaning, stepsFor} from "./packing";
 import {lowWalls} from "../world/lowWalls";
 import {solids} from "../world/solids";
@@ -232,6 +235,12 @@ export interface TileOptions {
   /** Whether its texture coordinates are some other kind of number, which a
    *  material of its own reads, and are to be left just as they are. */
   measured?: boolean;
+  /** Whether each square has a coarser list of triangles as well, for when it is
+   *  far off: see `roughly`. */
+  rough?: boolean;
+  /** Whether it is to be seen from a long way off, or is put away by then in any
+   *  case: see distant.ts. */
+  afar?: boolean;
 }
 
 /** The corners and triangles of one square of ground. */
@@ -274,6 +283,8 @@ function joinUp<T extends Numbers>(
 function shapesOf(
   squares: ReadonlyArray<Square>,
   pack: "all" | "measured" | null = null,
+  coarse = false,
+  afar = false,
 ): Array<THREE.BufferGeometry> {
   const corners = squares.reduce((n, s) => n + s.corners, 0);
   // Counted in two bytes, where there are few enough to.
@@ -285,17 +296,31 @@ function shapesOf(
     count: number;
     box: THREE.Box3;
     upTo: Crumbs;
+    rough: Part | null;
     grid: Grid | null;
+    copy: Afar | null;
   }> = [];
   let before = 0;
   for (const s of squares) {
     const count = s.index.used;
     const start = index.room(count);
     const upTo = bigFirst(s, before, index.data, start);
+    const rough = coarse ? roughly(s, before, index) : null;
     s.index.giveBack();
-    before += s.corners;
     const box = new THREE.Box3().setFromArray(s.pos.all);
-    parts.push({start, count, box, upTo, grid: pack && gridFor(box)});
+    const from = rough ?? {start, count};
+    const copy = afar
+      ? leaveCopy(
+          {pos: s.pos.all, nor: s.nor.all, col: s.col.all, uv: s.uv.all},
+          index.data.subarray(from.start, from.start + from.count),
+          before,
+          box,
+          rough && index.data.subarray(start, start + count),
+        )
+      : null;
+    before += s.corners;
+    const grid = pack && gridFor(box);
+    parts.push({start, count, box, upTo, rough, grid, copy});
   }
   // They share their lists, so it is all of them or none.
   const packed = pack !== null && parts.every(p => p.grid);
@@ -326,7 +351,7 @@ function shapesOf(
   shared.color = joinUp(Uint8Array, from("col"), 4, true);
   shared.aux = joinUp(Uint8Array, from("aux"), 4, true);
   const triangles = onCard(index.all, 1, false, () => index.giveBack());
-  return parts.map(({start, count, box, upTo, grid}) => {
+  return parts.map(({start, count, box, upTo, rough, grid, copy}) => {
     const g = new THREE.BufferGeometry();
     for (const [name, attribute] of Object.entries(shared)) {
       g.setAttribute(name, attribute);
@@ -334,6 +359,9 @@ function shapesOf(
     g.setIndex(triangles);
     g.setDrawRange(start, count);
     g.userData.upTo = upTo;
+    g.userData.whole = {start, count};
+    g.userData.rough = rough;
+    g.userData.copy = copy;
     const about = box.getBoundingSphere(new THREE.Sphere());
     g.userData.about = about;
     g.boundingBox = box;
@@ -543,6 +571,204 @@ function bigFirst(
   return upTo;
 }
 
+/** Some of a list of triangles. */
+interface Part {
+  start: number;
+  count: number;
+}
+
+/** How finely corners are told apart when looking for those that touch, as a
+ *  share of a metre. */
+const TOUCH = 0.05;
+
+/**
+ * Adds a far coarser list of a square's triangles to the end of `to`, between
+ * corners that the card has already.
+ *
+ * Most of a house is its walls, and most of those are strips round windows that
+ * are themselves left off from far away. So each flat piece that is all one
+ * colour is drawn as its outline and nothing else: a wall with six windows is
+ * two triangles, and a gable three. Dropping what is small cannot do that, and
+ * nor can making near corners one, as in render/rough.ts: either leaves the
+ * strips, as they are long.
+ */
+function roughly(
+  s: Square,
+  before: number,
+  to: Store<Uint16Array | Uint32Array>,
+): Part {
+  const {data, used} = s.index;
+  const pos = s.pos.data;
+  const nor = s.nor.data;
+  const col = s.col.data;
+  const uv = s.uv.data;
+  const count = used / 3;
+  const low = [Infinity, Infinity, Infinity];
+  for (let k = 0; k < s.pos.used; k++) {
+    low[k % 3] = Math.min(low[k % 3], pos[k]);
+  }
+  const of = Int32Array.from({length: count}, (_, t) => t);
+  const pieceOf = (t: number): number => {
+    while (of[t] !== t) {
+      of[t] = of[of[t]];
+      t = of[t];
+    }
+    return t;
+  };
+  /** Every way of facing and colour there is, by number, and the first triangle
+   *  found at each corner of each. */
+  const looks = new Map<number, number>();
+  const found = new Map<number, number>();
+  for (let t = 0; t < count; t++) {
+    for (let k = 0; k < 3; k++) {
+      const v = data[t * 3 + k];
+      const faces =
+        ((nor[v * 4] + 128) * 256 + nor[v * 4 + 1] + 128) * 256 +
+        nor[v * 4 + 2] +
+        128;
+      const shade =
+        ((col[v * 4] >> 2) * 64 + (col[v * 4 + 1] >> 2)) * 64 +
+        (col[v * 4 + 2] >> 2);
+      const layer = Math.floor(uv[v * 2 + 1] / BAND) & 63;
+      const look = (faces * 262144 + shade) * 64 + layer;
+      let n = looks.get(look);
+      if (n === undefined) {
+        n = looks.size;
+        looks.set(look, n);
+      }
+      const at = (axis: number): number =>
+        Math.round((pos[v * 3 + axis] - low[axis]) / TOUCH);
+      const key = ((at(0) * 16384 + at(2)) * 8192 + at(1)) * 8192 + n;
+      const other = found.get(key);
+      if (other === undefined) {
+        found.set(key, t);
+      } else {
+        of[pieceOf(t)] = pieceOf(other);
+      }
+    }
+  }
+  const pieces = new Map<number, Array<number>>();
+  for (let t = 0; t < count; t++) {
+    const piece = pieceOf(t);
+    const list = pieces.get(piece);
+    if (list) {
+      list.push(t);
+    } else {
+      pieces.set(piece, [t]);
+    }
+  }
+  const joins: Array<number> = [];
+  for (const all of pieces.values()) {
+    const first = data[all[0] * 3];
+    const [nx, ny, nz] = [0, 1, 2].map(k => nor[first * 4 + k] / 127);
+    if (ny < ROUGH.under) {
+      continue;
+    }
+    // Laid flat: along the ground, and up the slope of it.
+    const level = Math.hypot(nx, nz);
+    const [ux, uz] = level > 0.05 ? [-nz / level, nx / level] : [1, 0];
+    const [wx, wy, wz] = [ny * uz, nz * ux - nx * uz, -ny * ux];
+    const spots = new Map<number, [number, number, number]>();
+    let area = 0;
+    for (const t of all) {
+      const [a, b, c] = [0, 1, 2].map(k => {
+        const v = data[t * 3 + k];
+        const x = pos[v * 3] - low[0];
+        const y = pos[v * 3 + 1] - low[1];
+        const z = pos[v * 3 + 2] - low[2];
+        const spot: [number, number, number] = [
+          x * ux + z * uz,
+          x * wx + y * wy + z * wz,
+          v,
+        ];
+        spots.set(v, spot);
+        return spot;
+      });
+      area += Math.abs(turnOf(a, b, c)) / 2;
+    }
+    const edge = outline([...spots.values()]);
+    let fills = 0;
+    let long = 0;
+    for (let k = 0; k < edge.length; k++) {
+      const next = edge[(k + 1) % edge.length];
+      long = Math.max(
+        long,
+        Math.hypot(next[0] - edge[k][0], next[1] - edge[k][1]),
+      );
+      if (k > 1) {
+        fills += Math.abs(turnOf(edge[0], edge[k - 1], edge[k])) / 2;
+      }
+    }
+    if (long < SMALL[0] || fills / long < ROUGH.thin) {
+      continue;
+    }
+    const put = (a: number, b: number, c: number): void => {
+      const d = (v: number, k: number): number =>
+        pos[v * 3 + k] - pos[a * 3 + k];
+      const facing =
+        (d(b, 1) * d(c, 2) - d(b, 2) * d(c, 1)) * nx +
+        (d(b, 2) * d(c, 0) - d(b, 0) * d(c, 2)) * ny +
+        (d(b, 0) * d(c, 1) - d(b, 1) * d(c, 0)) * nz;
+      joins.push(
+        a + before,
+        (facing < 0 ? c : b) + before,
+        (facing < 0 ? b : c) + before,
+      );
+    };
+    if (fills <= area * ROUGH.fills && edge.length - 2 < all.length) {
+      for (let k = 2; k < edge.length; k++) {
+        put(edge[0][2], edge[k - 1][2], edge[k][2]);
+      }
+      continue;
+    }
+    // Round a corner, say, so that its outline would cover what it does not.
+    for (const t of all) {
+      const [a, b, c] = [data[t * 3], data[t * 3 + 1], data[t * 3 + 2]];
+      const [p, q, r] = [a, b, c].map(
+        v => spots.get(v) as [number, number, number],
+      );
+      const side = Math.max(
+        Math.hypot(p[0] - q[0], p[1] - q[1]),
+        Math.hypot(q[0] - r[0], q[1] - r[1]),
+        Math.hypot(r[0] - p[0], r[1] - p[1]),
+      );
+      if (side >= SMALL[0]) {
+        put(a, b, c);
+      }
+    }
+  }
+  const start = to.room(joins.length);
+  to.data.set(joins, start);
+  return {start, count: joins.length};
+}
+
+type Flat = readonly [number, number, number];
+
+/** Twice the size of a triangle, and less than nothing if it goes the other way
+ *  round. */
+const turnOf = (a: Flat, b: Flat, c: Flat): number =>
+  (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+
+/** The fewest of these that all the rest are inside, in order round them. */
+function outline(all: Array<Flat>): Array<Flat> {
+  all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (from: ReadonlyArray<Flat>): Array<Flat> => {
+    const out: Array<Flat> = [];
+    for (const p of from) {
+      while (
+        out.length > 1 &&
+        turnOf(out[out.length - 2], out[out.length - 1], p) <= 0.02
+      ) {
+        out.pop();
+      }
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(all), ...half(all.slice().reverse())];
+}
+
 /** Every square there is but those that are to be drawn whole: the streets and
  *  the rocks along the shore, whose small parts are holes if they are left
  *  out. */
@@ -562,7 +788,9 @@ export function thinOut(eye: THREE.Vector3, metres: number, least = 0): void {
     const {x, y, z} = middle.applyMatrix4(mesh.matrixWorld).sub(eye);
     const away = Math.sqrt(x * x + y * y + z * z) - radius;
     const kind = SMALL.findIndex(l => l <= least || away > l * metres);
-    drawRange.count = upTo[kind < 0 ? SMALL.length : kind];
+    const rough = kind === 0 ? (userData.rough as Part | null) : null;
+    drawRange.start = (rough ?? (userData.whole as Part)).start;
+    drawRange.count = rough?.count ?? upTo[kind < 0 ? SMALL.length : kind];
   }
 }
 
@@ -603,6 +831,8 @@ export class MeshBuilder {
   private readonly low: boolean;
   private readonly whole: boolean;
   private readonly measured: boolean;
+  private readonly rough: boolean;
+  private readonly afar: boolean;
 
   /** A `cell` of Infinity is for something small that is to be one shape. */
   constructor(options: TileOptions = {}) {
@@ -614,6 +844,8 @@ export class MeshBuilder {
     this.low = options.low ?? (castShadow && cell < Infinity);
     this.whole = options.whole ?? !castShadow;
     this.measured = options.measured ?? false;
+    this.rough = options.rough ?? false;
+    this.afar = options.afar ?? cell < Infinity;
   }
 
   private foot = -1e6;
@@ -695,7 +927,13 @@ export class MeshBuilder {
       groups[groups.length - 1].push(square);
     }
     for (const group of groups) {
-      const shapes = shapesOf(group, this.measured ? "measured" : "all");
+      const shapes = shapesOf(
+        group,
+        this.measured ? "measured" : "all",
+        this.rough,
+        // Not when it is only being worked out (src/bake.ts).
+        this.afar && card !== null,
+      );
       // They share their lists, so one takes the others' with it.
       sendToCard(shapes.slice(0, 1));
       this.made.push(...shapes);
@@ -1053,6 +1291,15 @@ export class MeshBuilder {
       }
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
+      const kind = material.userData.distant as string | undefined;
+      const {copy, about} = g.userData;
+      g.userData.copy = null;
+      if (kind && copy) {
+        copyOf(copy as Afar, mesh, kind);
+      } else if (this.afar) {
+        // Paint, or too small in every part of it to have left a copy.
+        onlyNear(mesh, about as THREE.Sphere, DISTANT.paint);
+      }
       if (!this.whole) {
         tiled.push(mesh);
       }

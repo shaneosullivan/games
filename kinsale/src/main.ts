@@ -17,6 +17,7 @@ import {Roger} from "./horses/roger";
 import {Meeting, Sport} from "./meeting/meeting";
 import {Herd} from "./horses/herd";
 import {
+  DISTANT,
   BAKERY,
   ROGER,
   DAYLIGHT,
@@ -136,8 +137,10 @@ import {Skid} from "./play/skid";
 import type {Loose} from "./play/skid";
 import {Beacon} from "./play/beacon";
 import {Spray} from "./play/spray";
+import {buildDistant, copyDownTo, onlyNear} from "./render/distant";
 import {Ease} from "./render/ease";
 import {Picture} from "./render/picture";
+import {relightPlain, shinePlain} from "./render/plain";
 import {picturesAt, tickUpClose} from "./render/upClose";
 import {Sharpness} from "./render/sharpness";
 import {Sun, castAgain, tooLow} from "./render/sun";
@@ -531,6 +534,7 @@ async function build(
   letterAt(quality.lettering);
   potsWith(quality.pots);
   leaveOut(quality.specks);
+  copyDownTo(quality.far.least);
   picturesAt(quality.made);
   peopleAt(quality.people);
   const {map, land, hedges, cuts, drops: falls} = await readTown(packed);
@@ -543,7 +547,7 @@ async function build(
   const stacks = surfaces(renderer, quality.surface);
   townMaterial(stacks);
   const cloudOver = paintCover(renderer);
-  const sun = new Sun(scene, quality.shadow, quality.slack);
+  const sun = new Sun(scene, quality.shadow, quality.slack, quality.far.shade);
   const sky = buildSky(camera);
   scene.add(sky);
   let moment = keptMoment();
@@ -558,6 +562,7 @@ async function build(
       DAYLIGHT.shade,
       air.stars.value,
     );
+    relightPlain(scene.environmentIntensity);
     old?.dispose();
   };
   sun.shineFrom(daylight(sunAt(moment)));
@@ -612,7 +617,7 @@ async function build(
     quality,
   );
   await arrival.step(DONE.places);
-  const harbour = buildHarbour(map);
+  const harbour = buildHarbour(map, quality.far);
   await breathe();
   const parking = buildParking(map, streets);
   await breathe();
@@ -850,6 +855,29 @@ async function build(
       }
     });
   }
+  const distant = buildDistant(quality.far);
+  scene.add(distant.group);
+  // Signs, for the most part: each has a picture of its own, and so is drawn by
+  // itself, for a dot or two.
+  for (const mesh of solidParts) {
+    const {geometry, userData} = mesh;
+    const own = mesh instanceof THREE.InstancedMesh ? mesh : geometry;
+    if (!own.boundingSphere && geometry.attributes.position.array) {
+      own.computeBoundingSphere();
+    }
+    if (own.boundingSphere && !userData.copied) {
+      const about = own.boundingSphere.clone().applyMatrix4(mesh.matrixWorld);
+      const each = (userData.each as number | undefined) ?? about.radius;
+      const {index, attributes} = geometry;
+      const heavy =
+        (index ?? attributes.position).count / 3 > DISTANT.heavy.triangles;
+      if (heavy) {
+        onlyNear(mesh, about, each * quality.crumbs * DISTANT.heavy.share);
+      } else if (each < DISTANT.oddment) {
+        onlyNear(mesh, about, each * quality.crumbs);
+      }
+    }
+  }
   const peephole = new Peephole(parts, unseen, greenery.planted);
   const watched = new THREE.Vector3();
   const heights = heightTexture(map.ground);
@@ -916,6 +944,7 @@ async function build(
     },
     renderer.domElement,
   );
+  fly.sharp = quality.far.from;
   // The first look: from over the harbour, back at the town on its hill.
   const {from: firstFrom, at: firstAt} = FIRST_LOOK;
   fly.lookFrom(...firstFrom, ...firstAt);
@@ -2678,6 +2707,11 @@ async function build(
       !herd.under && garage.now.bike ? BIKES.shadow.ridden : undefined,
     );
     person.inFront(!inside);
+    const fewer = (share: number, tall = 0): void => {
+      const metres = quality.crumbs * detail * share;
+      thinOut(camera.position, metres, tall);
+      harbour.thinOut(camera.position, metres);
+    };
     const low: Array<THREE.Mesh> = [];
     sun.draw(renderer, scene, camera, which => {
       const share = SHADOW.detail[which];
@@ -2687,7 +2721,7 @@ async function build(
           : [null, SHADOW.middle, SHADOW.wide][which];
       gauge.shadow(which);
       const tall = less ? sun.dotOf(which) * less.least : 0;
-      thinOut(camera.position, quality.crumbs * detail * share, tall);
+      fewer(share, tall);
       terrain.update(camera.position, detail * share * (less?.ground ?? 1));
       greenery.fewer(less?.trees ?? 1);
       if (less) {
@@ -2710,16 +2744,27 @@ async function build(
     // from there too.
     unseen.hide(camera, above, [solidParts, greenery.planted.children]);
     gauge.lap("hiding");
-    water.reflect(renderer, scene, camera, unseen.sea, () => {
-      // The ripples hide what is missing from it.
-      const share =
-        unseen.sea > WATER.distant.from ? WATER.distant.share : REFLECTED;
-      terrain.update(camera.position, detail * share);
-      thinOut(camera.position, quality.crumbs * detail * share);
-      gauge.mirror();
-    });
+    shinePlain(sun.lights[sun.lights.length - 1]);
+    water.reflect(
+      renderer,
+      camera,
+      unseen.sea,
+      () => {
+        // The ripples hide what is missing from it.
+        const share =
+          unseen.sea > WATER.distant.from ? WATER.distant.share : REFLECTED;
+        terrain.update(camera.position, detail * share);
+        fewer(share);
+        gauge.mirror();
+      },
+      mirror => {
+        distant.swap(mirror, quality.reflection, null, DISTANT.mirrored);
+        renderer.render(scene, mirror);
+        distant.restore();
+      },
+    );
     terrain.update(camera.position, detail);
-    thinOut(camera.position, quality.crumbs * detail);
+    fewer(1);
     gauge.lap("reflection");
     const hole = flyer.driven
       ? PEEPHOLE.kart
@@ -2742,7 +2787,9 @@ async function build(
       doing.feet.y + flyer.sunk,
       flyer.tooClose || flyer.bare || inside ? 0 : wide,
     );
+    distant.swap(camera, picture.size.y, flyer.opens);
     picture.draw(scene, camera);
+    distant.restore();
     gauge.lap("drawing");
     peephole.close();
     unseen.restore();

@@ -383,7 +383,15 @@ export const LIGHT = {
  *  furthest trees, which they come down to between the two distances of
  *  `thins`, metres; and `slack` how much longer a shadow is made to do. `reflection` is the size of the
  *  picture in the water, and `mirrors` how many times longer it is kept. With a
- *  `reflection` of 0 there is only the sky in it, and nothing is drawn twice. */
+ *  `reflection` of 0 there is only the sky in it, and nothing is drawn twice.
+ *
+ *  `far` is for what is a long way off: from how many metres that is, whether it
+ *  has shadows on it, whether the woods and the country beyond are lit as simply,
+ *  how many dots a triangle must cover to be drawn, and how many square metres
+ *  one must be to be kept for that at all. `posts` is from how far off the ground
+ *  is drawn from no more than every second of its posts, fourth and eighth; and
+ *  `country` which of them there are of the country beyond.
+ */
 export const QUALITY = {
   high: {
     surface: 1024,
@@ -419,6 +427,15 @@ export const QUALITY = {
     slack: 1,
     reflection: 1024,
     mirrors: 1,
+    far: {
+      from: 800,
+      shade: true,
+      simply: false,
+      dots: 0.5,
+      least: 0.35,
+      posts: [Infinity, Infinity, Infinity],
+      country: 1,
+    },
   },
   tablet: {
     surface: 512,
@@ -451,6 +468,15 @@ export const QUALITY = {
     slack: 1,
     reflection: 768,
     mirrors: 1,
+    far: {
+      from: 450,
+      shade: true,
+      simply: true,
+      dots: 0.7,
+      least: 0.35,
+      posts: [Infinity, Infinity, Infinity],
+      country: 1,
+    },
   },
   fine: {
     surface: 256,
@@ -483,6 +509,15 @@ export const QUALITY = {
     slack: 1,
     reflection: 512,
     mirrors: 1.5,
+    far: {
+      from: 350,
+      shade: true,
+      simply: true,
+      dots: 1,
+      least: 1,
+      posts: [300, 600, 1600],
+      country: 1,
+    },
   },
   light: {
     surface: 256,
@@ -491,7 +526,9 @@ export const QUALITY = {
     trimmed: 2,
     pixelRatio: 1,
     dots: 0.5,
-    samples: 2,
+    // Its edges are smoothed once the picture is made, as they all are. Twice the
+    // samples as well was the difference between 24 and 37 frames a second.
+    samples: 0,
     shadow: 1024,
     clouds: 0.34,
     corners: 8,
@@ -505,16 +542,25 @@ export const QUALITY = {
     bent: false,
     fur: 0.55,
     people: 1,
-    trees: 0.4,
-    detail: 0.13,
+    trees: 0.3,
+    detail: 0.06,
     crumbs: 480,
     specks: 0,
     leaves: 0.45,
-    woods: 0.6,
-    thins: [700, 1400],
+    woods: 0.4,
+    thins: [350, 1000],
     slack: 1.6,
     reflection: 512,
     mirrors: 1.5,
+    far: {
+      from: 170,
+      shade: false,
+      simply: true,
+      dots: 2,
+      least: 1,
+      posts: [120, 240, 800],
+      country: 2,
+    },
   },
   least: {
     surface: 128,
@@ -538,7 +584,7 @@ export const QUALITY = {
     fur: 0.3,
     people: 0.5,
     trees: 0.28,
-    detail: 0.08,
+    detail: 0.05,
     crumbs: 340,
     specks: 0.2,
     leaves: 0.3,
@@ -547,6 +593,15 @@ export const QUALITY = {
     slack: 2.2,
     reflection: 0,
     mirrors: 2,
+    far: {
+      from: 130,
+      shade: false,
+      simply: true,
+      dots: 2,
+      least: 3,
+      posts: [120, 240, 800],
+      country: 2,
+    },
   },
 };
 export type Quality = (typeof QUALITY)["high"];
@@ -561,6 +616,69 @@ export const FAR_OFF = {
   kart: {from: 55, cube: 0.05},
   car: {from: 140, cube: 0.1},
   back: 0.92,
+};
+
+/**
+ * The town from so far off that it is all drawn as one: render/distant.ts, and
+ * `far` in QUALITY. On an iPad (A16), 150 m up over the harbour, a picture was
+ * 67 ms. Two thirds of that was for asking too much of every dot, and most of the
+ * rest for asking a thousand times; the triangles themselves were the least.
+ */
+export const DISTANT = {
+  /** Triangles are put in order by these, square metres, and the last is the
+   *  smallest that is ever drawn from there. */
+  sizes: [64, 24, 9, 3, 1, 0.35] as const,
+  /** A pane of glass counts for this many times its size, as it is so much darker
+   *  than the wall; and is this far out from where it was, metres, since the
+   *  wall has no hole for it now. */
+  pane: {counts: 6, out: 0.25},
+  /** On the way to where they are being flown, all is near for this many times
+   *  as far to each side as it is otherwise, as they do not go quite straight. */
+  strip: 1.4,
+  /** And in the water it is only near for this share of it: there are ripples
+   *  over all of that. */
+  mirrored: 0.25,
+  /** How far off anything painted on a street is to be seen, metres. */
+  paint: 420,
+  /** Nor is anything by itself that is less than this across, half-way, metres,
+   *  from further off than small parts of buildings are: see `crumbs`. */
+  oddment: 12,
+  /** And one with more triangles than this goes this much sooner, whatever its
+   *  size: one house with everything in it was thirty-six thousand of them,
+   *  three kilometres off. */
+  heavy: {triangles: 20000, share: 0.15},
+  /** What is behind a window, by day or night. */
+  glass: [0.075, 0.07, 0.066] as const,
+  /** What a street comes out as once its stones cannot be told apart. */
+  street: {
+    tar: [0.135, 0.138, 0.145],
+    flags: [0.36, 0.35, 0.33],
+    brick: [0.2, 0.155, 0.135],
+    laid: [0.25, 0.15, 0.125],
+    setts: [0.33, 0.31, 0.28],
+    dirt: [0.34, 0.29, 0.21],
+  } as const,
+};
+
+/** From far off a house and a moored boat are drawn from far fewer triangles,
+ *  which are what an A16 iPad was slow at: it was at eleven frames a second over
+ *  the town. Metres, but for the shares. */
+export const ROUGH = {
+  /** A house changes over where the last of its small parts is left off: then
+   *  each flat piece of it is only its outline. Not one that is narrower than
+   *  `thin`, nor one that faces down by more than `under`; and not if that would
+   *  be more than `fills` times as big as it is, which windows are about a
+   *  quarter of, as it must then go round something. */
+  thin: 0.4,
+  under: -0.3,
+  fills: 1.5,
+  /** Corners of a boat nearer together than this are made into one, from as many
+   *  metres away for each metre of `boatFrom` as `crumbs` in QUALITY says: that
+   *  is when this is about a dot long. */
+  boat: 0.8,
+  boatFrom: 0.5,
+  /** Half as wide as its mast is from there. It would come to nothing. */
+  mast: 0.07,
 };
 
 /** What is painted on the balloons and the rally cars is only there for
@@ -668,11 +786,15 @@ export const NEARBY = {
 /** Drawing the picture smaller when frames come slowly: render/sharpness.ts.
  *  Times are milliseconds a frame for the first two, and then seconds. */
 export const SHARPNESS = {
-  /** Shares of full size, each way, best first. The last is less than half
-   *  the pixels, and about as soft as can go unnoticed on the move. */
-  steps: [1, 0.88, 0.77, 0.67],
-  /** Slower than this and it goes down: 40 frames a second. */
-  slow: 25,
+  /** Shares of full size, each way, best first. The last is a third of the
+   *  pixels: soft if looked for, but facing the town from low down it was what
+   *  kept an iPad from dropping to 24 frames a second. */
+  steps: [1, 0.88, 0.77, 0.67, 0.58],
+  /** Slower than this and it goes down: 45 frames a second. */
+  slow: 22,
+  /** And slower than this, two steps at once: from an easy view to the town in
+   *  one turn of the head was five seconds of stuttering. */
+  hurry: 31,
   /** Quicker than this and it may go back up: 54 a second, near enough all
    *  that most screens will show. */
   quick: 18.5,
@@ -885,6 +1007,9 @@ export const FLY = {
   swoopOver: 4,
   swoopRoom: 3,
   swoopLookDown: 0.42,
+  /** Sent a long way, they are seen from above for most of it. The camera is up
+   *  there once it has come this share of the way. */
+  surveyed: 0.8,
   /** How far it leans into a turn: radians for each radian a second, and
    *  the most. */
   bank: 0.22,
@@ -13469,6 +13594,9 @@ export const SHADOW = {
   /** The last of them grows more slowly, being so big to begin with: by this
    *  much at each step up. */
   farGrows: [1, 1, 1.5, 2.2] as const,
+  /** Where there is none of that one, as nothing far off is in shadow, the
+   *  others double no more often than this: it covers all that is near. */
+  nearGrows: 1,
   /** Nothing in the town moves and nor does the sun, so a shadow picture is
    *  good until the camera has gone somewhere else: it is redrawn once the
    *  square ought to have moved this share of its half-width. A game that

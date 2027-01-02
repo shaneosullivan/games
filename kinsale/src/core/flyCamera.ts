@@ -1,4 +1,5 @@
 import type {Whereabouts} from "./placeLink";
+import type {Way} from "../render/distant";
 import * as THREE from "three";
 import {Reading, plaques} from "../world/plaques";
 import {
@@ -413,6 +414,20 @@ export class FlyCamera {
   private lookUp = 0;
   private diving = false;
   private overhead = 0;
+  /** Everything nearer than this is drawn in full, metres, and not as it is
+   *  from far off: render/distant.ts. Sent further than that, they are seen
+   *  from over the top of them until all that will be near is, so that none of
+   *  it is seen to change. */
+  sharp = Infinity;
+  /** The flight that is so for, whether they are still to be seen from there,
+   *  and whether the camera has got there. */
+  private flight: {to: THREE.Vector3} | null = null;
+  private surveys = false;
+  private surveyed = false;
+  /** What is made near for it. From where they were at the time and not from
+   *  where they are by now: that would swing round as they went, and things at
+   *  the edge of it would change while they were being looked down on. */
+  private readonly way = {from: new THREE.Vector3(), to: new THREE.Vector3()};
   private wet = Infinity;
   /** Where that was, and how big a splash. */
   private readonly struck = {x: 0, z: 0, power: 1};
@@ -3277,6 +3292,35 @@ export class FlyCamera {
     return true;
   }
 
+  /** Whether they are to be looked down on, for having been sent a long way.
+   *  Everything on the way there is made near once nothing but what is under
+   *  them is in view; and what is left of the way has to be as short as that is
+   *  wide before the camera comes back, or it would see past the end of it. */
+  private survey(): void {
+    const flight = this.swoop?.falling ? null : (this.swoop ?? this.skimming);
+    const {x, z} = this.position;
+    const left = flight ? Math.hypot(flight.to.x - x, flight.to.z - z) : 0;
+    if (flight !== this.flight) {
+      this.flight = flight;
+      this.surveys = left > this.sharp;
+      this.surveyed = false;
+    }
+    if (flight && !this.surveyed && this.overhead > FLY.surveyed) {
+      this.surveyed = this.surveys;
+      this.way.from.copy(this.position);
+      this.way.to.copy(flight.to);
+    }
+    if (this.surveyed && left < this.sharp) {
+      this.surveys = false;
+    }
+  }
+
+  /** Where they are being flown, once all along the way there is to be drawn as
+   *  if it was near. */
+  get opens(): Way | null {
+    return this.surveyed && this.flight ? this.way : null;
+  }
+
   /** Puts the camera behind them, or as far behind as there is room for. */
   private follow(dt: number, size: number): void {
     const {position, camera, solids} = this;
@@ -3284,10 +3328,12 @@ export class FlyCamera {
     const {dress} = FOLLOW;
     const tall = window.innerHeight > window.innerWidth;
     const mix = THREE.MathUtils.lerp;
+    this.survey();
     // Over the top of them in a dive, to see where they are going.
+    const tops = this.diving || this.surveys;
     this.overhead +=
-      ((this.diving ? 1 : 0) - this.overhead) *
-      (1 - Math.exp(-(this.diving ? DIVE.over : DIVE.back) * dt));
+      ((tops ? 1 : 0) - this.overhead) *
+      (1 - Math.exp(-(tops ? DIVE.over : DIVE.back) * dt));
     const over = this.overhead * this.overhead * (3 - 2 * this.overhead);
     const up = this.doing.launch;
     const B = BLAST.camera;

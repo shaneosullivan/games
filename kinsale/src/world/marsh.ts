@@ -608,6 +608,8 @@ function stones(map: MapData, way: Way): THREE.InstancedMesh {
   });
   mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
+  // Five thousand of them, and none is as big as this.
+  mesh.userData.each = 0.7;
   return mesh;
 }
 

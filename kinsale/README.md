@@ -255,6 +255,8 @@ src/
   core/breathe.ts    lets the screen be drawn in the middle of long work
   render/ease.ts     gives things up, a step at a time, where it is still slow
   render/warm.ts     gets a model that came late ready before it is seen
+  render/distant.ts  the far town and ground, joined into one cheap piece
+  render/plain.ts    how that is lit: by its corners, with no pictures
   render/unseen.ts   does not draw what is behind the houses and hills
   render/peephole.ts the round hole in whatever is in front of the person
   ui/trouble.ts      says so when the town cannot be shown
@@ -1350,6 +1352,19 @@ there. "Show the edges of the screen" draws round them, for a screenshot:
   somewhere else, and only what it is told when the game is added can help.
 - **No red line on one side** is page that is off the screen there.
 
+### Timing it on an iPad
+
+**Not from the dev server by its address on the network.** Safari runs a page
+that came over plain `http` without its quick compiler, and the same sums took
+sixty times as long: everything measured that way is wrong, and loading takes
+minutes. It has to come over `https`.
+
+And never go by one number. The same view takes 22 ms or 37 from one minute to the
+next, by how fast the graphics card has chosen to run. To see what something
+costs, draw with and without it in turn, over and over, in the one sitting. If it
+is suddenly a perfect 60, look whether it is drawing at all: when the graphics
+card has been taken away the page goes on and the picture stops.
+
 ## Keeping it quick
 
 The whole town is on show at once from up in the air, so what matters is not
@@ -1373,15 +1388,33 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   rally goes over, it is drawn a quarter as often and from much less
   (`WATER.distant`). How far off it is comes from `Unseen.sea`.
   With `least` there is none: the sea has only the colour of the sky in it.
-- What a tablet is slow at is triangles, not dots: a sixteenth of the dots took
-  it as long. So each `QUALITY` says how far off things are drawn from fewer of
-  them: trees, the ground (`detail`), small parts of buildings (`crumbs`, by
+- **Everything far off is one piece, drawn all at once** (`render/distant.ts`).
+  Each square of the town and the ground leaves a rough copy of itself as it is
+  made, and beyond `far.from` in `QUALITY` the copies are drawn and the squares
+  are not. They are lit by their corners alone (`render/plain.ts`). High over the
+  harbour that is 125 things to draw where it was 1,100.
+- So that nobody sees one become the other, somebody sent a long way is looked
+  down on from above until all along the way is near already, and only then does
+  the camera come round behind them (`survey()` in `core/flyCamera.ts`).
+- There is no one thing that is slow. Facing the town no kind of thing takes an
+  iPad more than two milliseconds of twenty-two, as without it there is only
+  something else behind to be drawn. But just short of keeping up, its graphics
+  card settles at a slower speed and stays there: a tenth more to draw was 24
+  frames a second and not 37. So small savings are worth having.
+- Each `QUALITY` says how far off things are drawn from fewer
+  triangles: trees, the ground (`detail`), small parts of buildings (`crumbs`, by
   `thinOut()` in `render/builder.ts`), and what is in the water's reflection.
 - Down among the houses, whatever is wholly behind a roof or a hill is not drawn
   (`render/unseen.ts`). It is given everything on the frames that a shadow is
   drawn afresh, as what cannot be seen may still throw one. The reflection goes
   without it too: that is the view from down at the water, where whatever is
   behind something from up here is behind it as well.
+- From where the last of its small parts is left off, a house is only the outline
+  of each flat piece of it (`ROUGH`, `roughly()` in `render/builder.ts`): a wall
+  was mostly strips round windows that were not drawn from there, and is two
+  triangles. It is a second list of which corners to join, beside the first.
+- Moored boats are a third of their triangles from further off than
+  `ROUGH.boatFrom` says (`fromAfar()` in `world/boats.ts`), a square of them at a time.
 - Hedges and moored boats stop altogether once they are specks (`SPECK`), and of
   the real trees only those in front of the camera are drawn (`fillNear()` in
   `world/trees.ts`). A rally is all lanes with trees down both sides.

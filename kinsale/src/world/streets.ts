@@ -604,7 +604,7 @@ export async function buildStreets(
   const width = Math.floor(((ground.width - 1) * ground.cell) / s) + 1;
   const height = Math.floor(((ground.height - 1) * ground.cell) / s) + 1;
   const far = new Uint8Array(width * height).fill(255);
-  const b = new MeshBuilder({cell: 360, castShadow: false, measured: true});
+  const b = new MeshBuilder({cell: 192, castShadow: false, measured: true});
   b.finish = LAYER.plain;
   const PER = 48;
 
@@ -1437,7 +1437,7 @@ export function builtUpness(map: MapData): (x: number, z: number) => number {
  * pavement is, which is what decides where the gutter and the wear go.
  */
 function streetMaterial(stacks: Surfaces): THREE.MeshStandardMaterial {
-  return dress(
+  const street = dress(
     new THREE.MeshStandardMaterial({
       vertexColors: true,
       // The ground is cut away underneath, but not to the last centimetre.
@@ -1535,4 +1535,6 @@ function streetMaterial(stacks: Surfaces): THREE.MeshStandardMaterial {
         reflectedLight.indirectSpecular *= surfR.a;`,
     },
   );
+  street.userData.distant = "street";
+  return street;
 }

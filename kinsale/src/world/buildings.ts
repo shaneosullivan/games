@@ -1214,10 +1214,27 @@ export async function buildBuildings(
   streets: Streets,
   quality: Quality,
 ): Promise<Buildings> {
-  const b = new MeshBuilder({cell: 260, low: false});
+  // Whatever is not near is all drawn in one go (render/distant.ts), so these
+  // are no bigger than they need be: a whole one is drawn in full for its
+  // nearest corner.
+  const b = new MeshBuilder({
+    cell: 130,
+    low: false,
+    rough: true,
+  });
   /** The small parts, kept apart so they can be left out from far away. */
-  const fine = new MeshBuilder({cell: 80, roofs: false, low: false});
-  b.edges = new MeshBuilder({cell: 120, roofs: false, low: false});
+  const fine = new MeshBuilder({
+    cell: 80,
+    roofs: false,
+    low: false,
+    afar: false,
+  });
+  b.edges = new MeshBuilder({
+    cell: 120,
+    roofs: false,
+    low: false,
+    afar: false,
+  });
   if (quality.trimmed > 0) {
     fine.only = b.edges.only = (x, z) => townness(x, z) >= quality.trimmed;
   }

@@ -21,7 +21,7 @@ const ONE_SUN = /* glsl */ `
 #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
   DirectionalLight directionalLight = directionalLights[ 0 ];
   getDirectionalLightInfo( directionalLight, directLight );
-  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 2
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
     if ( receiveShadow ) {
       float sunlit = 1.0;
       vec2 e0 = abs( vDirectionalShadowCoord[ 0 ].xy - 0.5 ) * 2.0;
@@ -29,14 +29,19 @@ const ONE_SUN = /* glsl */ `
       float m0 = max( e0.x, e0.y );
       float m1 = max( e1.x, e1.y );
       #define SUN_SHADOW( I ) getShadow( directionalShadowMap[ I ], directionalLightShadows[ I ].shadowMapSize, 1.0, directionalLightShadows[ I ].shadowBias, 1.0, vDirectionalShadowCoord[ I ] )
+      #if NUM_DIR_LIGHT_SHADOWS > 2
+        #define WIDEST SUN_SHADOW( 2 )
+      #else
+        #define WIDEST 1.0
+      #endif
       if ( m0 < 1.0 ) {
         sunlit = SUN_SHADOW( 0 );
         if ( m0 > 0.85 ) sunlit = mix( sunlit, SUN_SHADOW( 1 ), ( m0 - 0.85 ) / 0.15 );
       } else if ( m1 < 1.0 ) {
         sunlit = SUN_SHADOW( 1 );
-        if ( m1 > 0.85 ) sunlit = mix( sunlit, SUN_SHADOW( 2 ), ( m1 - 0.85 ) / 0.15 );
+        if ( m1 > 0.85 ) sunlit = mix( sunlit, WIDEST, ( m1 - 0.85 ) / 0.15 );
       } else {
-        sunlit = SUN_SHADOW( 2 );
+        sunlit = WIDEST;
       }
       directLight.color *= sunlit;
     }
@@ -267,6 +272,7 @@ export function townPaint(): THREE.MeshStandardMaterial {
     painted.onBeforeCompile = from.onBeforeCompile;
     painted.customProgramCacheKey = from.customProgramCacheKey;
     painted.userData.cut = false;
+    painted.userData.distant = undefined;
     painted.polygonOffset = true;
     painted.polygonOffsetFactor = -2;
     painted.polygonOffsetUnits = -4;
@@ -381,6 +387,7 @@ export function townMaterial(stacks?: Surfaces): THREE.MeshStandardMaterial {
         reflectedLight.indirectSpecular *= mix(shut, 1.0, glass);`,
     },
   );
+  town.userData.distant = "town";
   return town;
 }
 

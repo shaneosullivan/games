@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import {HARBOUR, SAILING} from "../config";
+import {HARBOUR, type Quality, ROUGH, SAILING} from "../config";
 import {UP, rng} from "../render/builder";
-import {Shell, Stuff, shellMaterial} from "../render/shell";
+import {Shell, Stuff, plainShell, shellMaterial} from "../render/shell";
 import {Solid, solids} from "./solids";
 
 // The boats: a sailing yacht, a motor cruiser, a small fishing boat, a speedboat,
@@ -816,12 +816,131 @@ export function solidify(
   return all;
 }
 
-export function buildBoats(berths: ReadonlyArray<Berth>): {
+/**
+ * A boat in far fewer triangles, for when it is a few dozen dots long. Near
+ * corners are made into one, as in render/rough.ts, but each triangle that is
+ * left is all one colour and faces one way: a corner that is glass to one and
+ * white paint to the next came out as black and blue specks over the harbour.
+ */
+function fromAfar({geometry, mast}: Boat): THREE.BufferGeometry {
+  const from = geometry.attributes;
+  const spots = new Map<string, THREE.Vector3>();
+  const spotOf = (v: number): THREE.Vector3 => {
+    const p = new THREE.Vector3().fromBufferAttribute(from.position, v);
+    const key = p
+      .toArray()
+      .map(n => Math.floor(n / ROUGH.boat))
+      .join();
+    const was = spots.get(key);
+    if (was) {
+      return was;
+    }
+    spots.set(key, p);
+    return p;
+  };
+  const lists: Record<string, Array<number>> = {
+    position: [],
+    normal: [],
+    shade: [],
+    stuff: [],
+  };
+  const put = (
+    corners: ReadonlyArray<THREE.Vector3>,
+    normal: THREE.Vector3,
+    shade: ReadonlyArray<number>,
+    stuff: ReadonlyArray<number>,
+  ): void => {
+    for (const p of corners) {
+      lists.position.push(...p.toArray());
+      lists.normal.push(...normal.toArray());
+      lists.shade.push(...shade);
+      lists.stuff.push(...stuff);
+    }
+  };
+  const real = new THREE.Triangle();
+  const sizes: Array<[number, number]> = [];
+  for (let v = 0; v < from.position.count; v += 3) {
+    real.setFromAttributeAndIndices(from.position, v, v + 1, v + 2);
+    sizes.push([v, real.getArea()]);
+  }
+  // Where several have come down to the same one, it is as the biggest was.
+  sizes.sort((a, b) => b[1] - a[1]);
+  const had = new Set<string>();
+  const normal = new THREE.Vector3();
+  const was = new THREE.Vector3();
+  for (const [v] of sizes) {
+    // Rails and wires, which are too thin to be seen.
+    if (from.stuff.getZ(v) > 0) {
+      continue;
+    }
+    const corners = [spotOf(v), spotOf(v + 1), spotOf(v + 2)];
+    const key = corners
+      .map(p => p.toArray().join())
+      .sort()
+      .join();
+    if (new Set(corners).size < 3 || had.has(key)) {
+      continue;
+    }
+    had.add(key);
+    real.set(corners[0], corners[1], corners[2]).getNormal(normal);
+    was.fromBufferAttribute(from.normal, v);
+    if (normal.dot(was) < 0) {
+      normal.negate();
+      corners.reverse();
+    }
+    put(
+      corners,
+      normal,
+      [from.shade.getX(v), from.shade.getY(v), from.shade.getZ(v)],
+      [from.stuff.getX(v), from.stuff.getY(v), 0],
+    );
+  }
+  // What is as thin as a mast comes to nothing, so that is two flat strips.
+  if (mast) {
+    const [at, top] = mast;
+    const white = new THREE.Color(WHITE.color).toArray();
+    for (const [x, z] of [
+      [ROUGH.mast, 0],
+      [0, ROUGH.mast],
+    ]) {
+      const [a, b, c, d] = [
+        new THREE.Vector3(at - x, 0.5, -z),
+        new THREE.Vector3(at + x, 0.5, z),
+        new THREE.Vector3(at + x, top, z),
+        new THREE.Vector3(at - x, top, -z),
+      ];
+      // Not metal, as the real one is: flat, that is a mirror, and it was black.
+      put(
+        [a, b, c, a, c, d],
+        normal.set(z, 0, x).normalize(),
+        white,
+        [0, 0.6, 0],
+      );
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list] of Object.entries(lists)) {
+    g.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
+  }
+  return g;
+}
+
+export function buildBoats(
+  berths: ReadonlyArray<Berth>,
+  /** How simply those a long way off are lit. */
+  beyond: Quality["far"],
+): {
   meshes: Array<THREE.InstancedMesh>;
   boats: Array<Moored>;
+  /** Draws those further off than this from fewer triangles: `metres` for each
+   *  metre of `ROUGH.boatFrom`. */
+  thinOut(eye: THREE.Vector3, metres: number): void;
 } {
   const boats: Array<Moored> = [];
+  /** The same boats twice, from near to and from far off. */
+  const pairs: Array<[THREE.InstancedMesh, THREE.InstancedMesh]> = [];
   const material = shellMaterial(true);
+  const simple = beyond.simply ? plainShell(beyond.shade) : material;
   const random = rng(808);
   const matrix = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
@@ -841,6 +960,7 @@ export function buildBoats(berths: ReadonlyArray<Berth>): {
   });
   const meshes = KINDS.flatMap((make, kind) => {
     const boat = make();
+    const afar = fromAfar(boat);
     const mine = berths.filter((_, i) => kinds[i] === kind);
     const squares = new Map<
       string,
@@ -873,17 +993,40 @@ export function buildBoats(berths: ReadonlyArray<Berth>): {
         },
       ]);
     });
-    return [...squares.values()].map(all => {
-      const mesh = new THREE.InstancedMesh(boat.geometry, material, all.length);
-      all.forEach(([m, one], i) => {
-        mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, one.color);
-        boats.push({...one, mesh, index: i});
-      });
-      mesh.computeBoundingSphere();
-      mesh.castShadow = mesh.receiveShadow = true;
-      return mesh;
-    });
+    return [...squares.values()]
+      .map(all => {
+        const mesh = new THREE.InstancedMesh(
+          boat.geometry,
+          material,
+          all.length,
+        );
+        all.forEach(([m, one], i) => {
+          mesh.setMatrixAt(i, m);
+          mesh.setColorAt(i, one.color);
+          boats.push({...one, mesh, index: i});
+        });
+        mesh.computeBoundingSphere();
+        const far = new THREE.InstancedMesh(afar, simple, all.length);
+        // One list of where they are does for both, so one that is sailed off is
+        // gone from this as well.
+        far.instanceMatrix = mesh.instanceMatrix;
+        far.instanceColor = mesh.instanceColor;
+        far.boundingSphere = mesh.boundingSphere;
+        far.visible = false;
+        for (const one of [mesh, far]) {
+          one.castShadow = one.receiveShadow = true;
+        }
+        pairs.push([mesh, far]);
+        return [mesh, far];
+      })
+      .flat();
   });
-  return {meshes, boats};
+  const thinOut = (eye: THREE.Vector3, metres: number): void => {
+    for (const [near, far] of pairs) {
+      const {center, radius} = near.boundingSphere as THREE.Sphere;
+      far.visible = center.distanceTo(eye) - radius > ROUGH.boatFrom * metres;
+      near.visible = !far.visible;
+    }
+  };
+  return {meshes, boats, thinOut};
 }

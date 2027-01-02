@@ -68,9 +68,13 @@ export class Sun {
     private readonly size: number,
     /** How many times SHADOW.slack is let go by. */
     private readonly slack: number,
+    /** Whether what is a long way off has shadows on it. If not there is no
+     *  widest picture, which took longer to draw than all the rest, and the
+     *  others need not grow so big. */
+    private readonly afar: boolean,
   ) {
     this.square();
-    for (const reach of SHADOW.reach) {
+    for (const reach of afar ? SHADOW.reach : SHADOW.reach.slice(0, 2)) {
       const light = new THREE.DirectionalLight(SKY.sunColor, SKY.sunIntensity);
       light.castShadow = true;
       light.shadow.mapSize.set(size, size);
@@ -123,7 +127,7 @@ export class Sun {
     return Math.max(
       0,
       Math.min(
-        3,
+        this.afar ? 3 : SHADOW.nearGrows,
         Math.floor(Math.log2(Math.max(1, above / SHADOW.growAt)) + 1),
       ),
     );

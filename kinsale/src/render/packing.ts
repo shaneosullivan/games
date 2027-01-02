@@ -47,16 +47,8 @@ export function leaning(x: number, y: number, z: number): number {
   return Math.round(a * 127) * 256 + Math.round(b * 127);
 }
 
-export const PACKED_PARS = /* glsl */ `
-attribute vec4 place;
-// three only hands on the colour if the material is coloured by it.
-#if defined( USE_COLOR_ALPHA )
-  #define MAY_BE_PACKED
-#elif !defined( USE_COLOR )
-  attribute vec4 color;
-  #define MAY_BE_PACKED
-#endif
-float packedAs = 255.0;
+/** And back again. */
+export const LEANING_GLSL = /* glsl */ `
 vec3 leaning(float both) {
   float a = floor(both / 256.0 + 0.5);
   vec2 f = vec2(a, both - a * 256.0) / 127.0;
@@ -67,6 +59,18 @@ vec3 leaning(float both) {
   return normalize(n);
 }
 `;
+
+export const PACKED_PARS = /* glsl */ `
+attribute vec4 place;
+// three only hands on the colour if the material is coloured by it.
+#if defined( USE_COLOR_ALPHA )
+  #define MAY_BE_PACKED
+#elif !defined( USE_COLOR )
+  attribute vec4 color;
+  #define MAY_BE_PACKED
+#endif
+float packedAs = 255.0;
+${LEANING_GLSL}`;
 
 /** Straight after three has looked up the way it leans. That is about to be
  *  divided by however much the mesh is stretched, so it is stretched first. */

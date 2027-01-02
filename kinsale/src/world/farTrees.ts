@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {GREEN} from "../config";
 import type {Quality} from "../config";
 import {Pass} from "../render/air";
+import {plain} from "../render/plain";
 import {dress} from "../render/lit";
 
 // Trees a long way off: each is one flat picture of itself, turned to face
@@ -291,6 +292,8 @@ export function buildFarTrees(
   /** What light coming through the leaves adds. */
   glow: string,
   {woods, thins}: Pick<Quality, "woods" | "thins">,
+  /** Whether they are lit as the town beyond is, and with shadows on them. */
+  plainly: {shade: boolean} | null,
 ): FarTrees {
   const [from, to] = thins;
   const frames = sitters.map(s => frameOf(s.geometry));
@@ -331,6 +334,41 @@ export function buildFarTrees(
       after: glow,
     },
   );
+  const cheap = plainly
+    ? plain({
+        shade: plainly.shade,
+        side: THREE.DoubleSide,
+        alphaToCoverage: true,
+        uniforms,
+        vertexShader: /* glsl */ `
+          ${facingPars(kinds)}
+          varying vec3 vTowardSun;
+          void main() {
+            vec3 transformed = position;
+            ${facing(kinds, false)}
+            // All of the sun: how each leaf lies to it is in the picture.
+            shine(tree.xyz + sunDir * vReach * ${GREEN.farSunny.toFixed(2)}, sunDir);
+            vTowardSun = (viewMatrix * vec4(sunDir, 0.0)).xyz;
+            gl_Position = projectionMatrix * viewMatrix * vec4(transformed, 1.0);
+          }`,
+        fragmentShader: /* glsl */ `
+          ${PICTURE}
+          ${MELT_GLSL}
+          varying vec3 vTowardSun;
+          void main() {
+            melted();
+            vec4 far = farTree();
+            float solid = smoothstep(0.42, 0.42 + max(fwidth(far.a), 0.001), far.a);
+            if (solid <= 0.0) discard;
+            vec3 c = vec3(0.92, 1.0, 0.62) * vStain * far.b * far.b * ${(BRIGHTEST * GREEN.farShade).toFixed(3)};
+            vec2 farN = far.rg * 2.0 - 1.0;
+            vec3 n = normalize(vAcross * farN.x + vUpward * farN.y + vToward * sqrt(max(0.0, 1.0 - dot(farN, farN))));
+            // And a little through the leaves, whichever way they face.
+            float sun = max(0.0, dot(n, vTowardSun)) + 0.12;
+            gl_FragColor = vec4(c * (vSunny * sun * sunny() + vShady), solid);
+          }`,
+      })
+    : null;
   // A flat tree would stand half in the shadow of its own picture, so where
   // it asks whether the sun can see it is out on its sunny side.
   const dressed = material.onBeforeCompile.bind(material);
@@ -382,7 +420,7 @@ export function buildFarTrees(
       );
       g.instanceCount = spots.length / 4;
       g.boundingSphere = sphere;
-      const mesh = new THREE.Mesh(g, material);
+      const mesh = new THREE.Mesh(g, cheap ?? material);
       mesh.customDepthMaterial = shadow;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
