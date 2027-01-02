@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {MEETING, RACING} from "../config";
 import type {FlyCamera} from "../core/flyCamera";
+import type {Shared} from "../racing/kartRace";
 import {Time, keepTime, keptTimes} from "../racing/times";
 import {lowWalls} from "../world/lowWalls";
 import type {Streets} from "../world/streets";
@@ -64,7 +65,12 @@ export class Meeting {
   readonly fences: Fences;
   /** Going the wrong way round for a while. */
   lost = false;
-  private readonly riders: Array<Rider> = [];
+  private readonly everyone: Array<Rider> = [];
+  /** Those of them who are in this one. */
+  private riders: Array<Rider> = [];
+  /** With friends in it: what it is that they all have. */
+  private shared: Shared | null = null;
+  private clock = 0;
   private readonly me = {gone: 0, off: 0, v: 0};
   private was = 0;
   private left = 0;
@@ -93,33 +99,47 @@ export class Meeting {
     return this.fences.count;
   }
 
+  /** Where they are in a race with friends, for the friends. */
+  get sharing(): {n: number; gone: number; off: number} | null {
+    const {shared, me} = this;
+    return shared && this.on ? {n: shared.n, gone: me.gone, off: me.off} : null;
+  }
+
   /** Somebody on a horse, to the start. */
-  start(sport: Sport): void {
+  start(sport: Sport, shared: Shared | null = null): void {
     this.stop();
+    this.shared = shared;
     const {flyer, me} = this;
     this.sport = sport;
     this.stage = "grid";
     this.time = this.wrong = this.home = this.finished = this.downs = 0;
     this.next = 0;
-    this.left = RACING.count * 1.6;
+    this.clock = shared?.now() ?? 0;
+    // With friends, so that "Go!" is when it is for everybody.
+    this.left = shared
+      ? shared.at - this.clock - RACING.count * 3
+      : RACING.count * 1.6;
     this.counted = 4;
     this.lost = false;
     this.fences.mend();
     if (sport === "racing") {
       const {rivals, gate, paces} = MEETING.race;
-      if (this.riders.length === 0) {
+      if (this.everyone.length === 0) {
         for (const who of rivals) {
           const one = new Rider(who, flyer.doing, this.floor);
-          this.riders.push(one);
+          this.everyone.push(one);
           this.group.add(one.group);
         }
       }
+      // With friends, only as many as there is still room for.
+      const friends = shared?.peers.length ?? 0;
+      this.riders = this.everyone.slice(0, rivals.length - friends);
       this.riders.forEach((one, k) => {
         one.group.visible = true;
         one.place(-gate.back, gate.lanes[k]);
       });
       me.gone = -gate.back;
-      me.off = gate.lanes[rivals.length];
+      me.off = gate.lanes[this.riders.length + (shared?.place ?? 0)];
       const {x, z, yaw} = onOval(me.gone, me.off);
       flyer.restart(x, this.floor(x, z, 1000), z, yaw);
       this.was = overOval(x, z).s;
@@ -146,9 +166,10 @@ export class Meeting {
       flyer.paces = flyer.rails = null;
     }
     this.stage = "off";
+    this.shared = null;
     this.lost = false;
     this.fences.point(-1);
-    this.riders.forEach(r => (r.group.visible = false));
+    this.everyone.forEach(r => (r.group.visible = false));
   }
 
   get runners(): Array<Runner> {
@@ -159,7 +180,16 @@ export class Meeting {
         share: r.gone / all,
         own: false,
       })),
-      {colour: RACING.own, share: this.me.gone / all, own: true},
+      ...(this.shared?.peers ?? []).map(({colour, gone}) => ({
+        colour,
+        share: gone / all,
+        own: false,
+      })),
+      {
+        colour: this.shared?.colour ?? RACING.own,
+        share: this.me.gone / all,
+        own: true,
+      },
     ];
   }
 
@@ -170,7 +200,23 @@ export class Meeting {
   }
 
   private rank(): void {
-    this.place = 1 + this.riders.filter(r => r.gone > this.me.gone).length;
+    const ahead = [...this.riders, ...(this.shared?.peers ?? [])];
+    this.place = 1 + ahead.filter(r => r.gone > this.me.gone).length;
+  }
+
+  /** Once they are home, by each one's own time. It may be a moment before there
+   *  is word of somebody who was there just before them. */
+  private rankHome(all: number): void {
+    const {riders, shared, time} = this;
+    if (shared) {
+      const before = (home: number): boolean => home > 0 && home < time;
+      this.place =
+        1 +
+        riders.filter(r => before(r.time)).length +
+        shared.peers.filter(p =>
+          p.home ? before(p.home) : this.home === 0 && p.gone >= all,
+        ).length;
+    }
   }
 
   update(eye: THREE.Vector3, dt: number): void {
@@ -185,6 +231,12 @@ export class Meeting {
     if (!this.group.visible || dt === 0) {
       return;
     }
+    const {shared} = this;
+    shared?.refresh();
+    // By the clock that they all have, as in racing/kartRace.ts.
+    const now = shared?.now() ?? 0;
+    const passed = shared ? now - this.clock : dt;
+    this.clock = now;
     const {doing} = flyer;
     const fast = Math.hypot(doing.velocity.x, doing.velocity.z);
     const over = this.fences.update(doing.feet, fast, dt);
@@ -192,7 +244,7 @@ export class Meeting {
       this.tell.over(over.clear);
     }
     if (stage === "grid") {
-      this.left -= dt;
+      this.left -= passed;
       if (this.left <= 0) {
         this.left += RACING.count;
         this.counted--;
@@ -210,7 +262,9 @@ export class Meeting {
     if (stage === "off") {
       return;
     }
-    this.time += stage === "run" ? dt : 0;
+    if (stage === "run") {
+      this.time = shared ? Math.max(0, now - shared.at) : this.time + dt;
+    }
     if (this.sport === "racing") {
       this.race(fast, dt);
     } else if (stage === "run" && over?.k === this.next && over.right) {
@@ -240,14 +294,23 @@ export class Meeting {
     me.gone += by;
     me.off = off;
     me.v = by < 0 ? 0 : fast;
-    for (const r of riders) {
+    const peers = this.shared?.peers.filter(p => p.here) ?? [];
+    const led = this.shared?.led() ?? null;
+    // With friends, the pace is set by whoever of them is in front.
+    const first = Math.max(me.gone, ...peers.map(p => p.gone));
+    for (const [k, r] of riders.entries()) {
       if (r.time === 0 && r.gone >= all) {
         r.time = this.time;
         this.finished++;
       }
       const stop = r.time ? all + parks : Infinity;
-      const ahead = this.stage === "home" ? 0 : r.gone - me.gone;
-      r.ride([...riders, me], ahead, stop, dt);
+      const ahead = this.stage === "home" ? 0 : r.gone - first;
+      const to = led?.[k];
+      if (to) {
+        r.led(to, dt);
+      } else {
+        r.ride([...riders, ...peers, me], ahead, stop, dt);
+      }
       // Two horses are not to be in the same place. The other one gives way,
       // or whoever is playing would be held up by it.
       const [dx, dz] = [r.at.x - feet.x, r.at.z - feet.z];
@@ -257,8 +320,12 @@ export class Meeting {
         r.shove(dx * push, dz * push);
       }
     }
+    if (!led) {
+      this.shared?.tell(riders, dt);
+    }
     this.guide(dt);
     if (this.stage === "home") {
+      this.rankHome(all);
       return;
     }
     this.rank();
@@ -289,8 +356,13 @@ export class Meeting {
   }
 
   private over(): void {
-    const {sport, place, downs} = this;
+    const {sport, downs} = this;
     this.stage = "home";
+    if (sport === "racing") {
+      this.shared?.home(this.time);
+      this.rankHome(LAP * MEETING.race.laps);
+    }
+    const {place} = this;
     this.lost = false;
     this.fences.point(-1);
     const jumped = sport === "jumping";

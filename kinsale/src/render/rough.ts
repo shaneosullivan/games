@@ -87,6 +87,13 @@ export function thin(
   for (const [name, list] of Object.entries(whole.attributes)) {
     g.setAttribute(name, list);
   }
+  // And the other ways it can lie, or what is folded up in the real one would be
+  // spread out in this: a unicorn's wings are.
+  const {position} = whole.morphAttributes;
+  if (position) {
+    g.morphAttributes.position = position;
+    g.morphTargetsRelative = whole.morphTargetsRelative;
+  }
   g.setIndex(joins);
   g.boundingSphere = whole.boundingSphere;
   return g;

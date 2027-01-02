@@ -26,6 +26,7 @@ const colourOf = (ride: Start["ride"], seat: number): number =>
  */
 export class SharedRace implements Shared {
   readonly n: number;
+  readonly ride: Start["ride"];
   readonly at: number;
   readonly place: number;
   readonly colour: number;
@@ -40,6 +41,7 @@ export class SharedRace implements Shared {
     {n, at, seats, ride}: Start,
   ) {
     this.n = n;
+    this.ride = ride;
     this.at = at;
     this.place = seats.indexOf(party.seat);
     this.leads = this.place === 0;

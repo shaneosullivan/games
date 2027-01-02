@@ -45,6 +45,12 @@ export interface RaceNews {
   lost: boolean;
 }
 
+/** When the gun is, by a clock that several screens have. */
+export interface Gun {
+  readonly at: number;
+  now(): number;
+}
+
 export class Race {
   readonly news: RaceNews;
   /** Told as each of these happens. */
@@ -53,6 +59,8 @@ export class Race {
   private gone = 0;
   private last = 0;
   private stuck = 0;
+  private shared: Gun | null = null;
+  private clock = 0;
 
   constructor() {
     let best = 0;
@@ -64,14 +72,17 @@ export class Race {
     this.news = {stage: "off", time: 0, best, record: false, lost: false};
   }
 
-  /** Where to stand, and the way to face, as the camera's yaw. */
-  static get line(): {x: number; z: number; yaw: number} {
+  /** Where to stand, and the way to face, as the camera's yaw. With friends each
+   *  has a lane: the middle one, and then those either side of it. */
+  static line(place = 0): {x: number; z: number; yaw: number} {
     const [ux, uz] = FIELD.along;
     // Their toes behind it.
     const u = -FIELD.straight - 0.35;
+    const aside = Math.ceil(place / 2) * (place % 2 ? 1 : -1);
+    const lane = LANE + aside * FIELD.laneWidth;
     return {
-      x: FIELD.x + ux * u - uz * LANE,
-      z: FIELD.z + uz * u + ux * LANE,
+      x: FIELD.x + ux * u - uz * lane,
+      z: FIELD.z + uz * u + ux * lane,
       yaw: Math.atan2(-ux, -uz),
     };
   }
@@ -82,13 +93,21 @@ export class Race {
     this.onStage(stage);
   }
 
-  /** They have asked for one, and are on the line. */
-  start(): void {
+  /** They have asked for one, and are on the line. With friends the gun is at one
+   *  moment for all of them. */
+  start(shared: Gun | null = null): void {
+    this.shared = shared;
+    this.clock = shared?.now() ?? 0;
     Object.assign(this.news, {time: 0, record: false, lost: false});
     this.gone = -0.35;
     this.last = LAP - 0.35;
     this.stuck = 0;
-    this.go("marks", RACE.marks + RACE.set);
+    this.go(
+      "marks",
+      shared
+        ? Math.max(0, shared.at - this.clock - RACE.gun[1])
+        : RACE.marks + RACE.set,
+    );
   }
 
   stop(): void {
@@ -103,7 +122,13 @@ export class Race {
   }
 
   update(at: THREE.Vector3, onFoot: boolean, dt: number): void {
-    const {news} = this;
+    const {news, shared} = this;
+    if (shared) {
+      // By that, a screen that was slow for a moment is not behind from then on.
+      const now = shared.now();
+      dt = now - this.clock;
+      this.clock = now;
+    }
     const here = onFoot && onTrack(at.x, at.z);
     this.left -= dt;
     switch (news.stage) {
@@ -119,12 +144,18 @@ export class Race {
         return;
       case "marks":
         if (this.left < 0) {
-          this.go("set", THREE.MathUtils.lerp(...RACE.gun, Math.random()));
+          this.go(
+            "set",
+            shared
+              ? shared.at - this.clock
+              : THREE.MathUtils.lerp(...RACE.gun, Math.random()),
+          );
         }
         return;
       case "set":
         if (this.left < 0) {
           this.go("run");
+          news.time = shared ? this.clock - shared.at : 0;
         }
         return;
       case "done":

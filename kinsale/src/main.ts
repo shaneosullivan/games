@@ -1267,12 +1267,32 @@ async function build(
     },
   );
   scene.add(meeting.group);
+  const ride = (sport: Sport, friends: SharedRace | null = null): void => {
+    // Dressed for it, if they had not picked anything.
+    kit = picked ? kit : sport;
+    meeting.start(sport, friends);
+  };
+  /** The same for somebody who has only now been put on a horse: they are not to
+   *  be asked what they would like to do on it. */
+  const rideAlong = (friends: SharedRace): void => {
+    if (!flyer.riding) {
+      getOff();
+      herd.getUpOnAny(flyer);
+      picked = false;
+      mounted = true;
+    }
+    choosing = undecided = false;
+    ride("racing", friends);
+  };
   const compete = (sport: Sport): void => {
     // They may have got down while the curtain was closing.
     if (flyer.riding) {
-      // Dressed for it, if they had not picked anything.
-      kit = picked ? kit : sport;
-      meeting.start(sport);
+      // The others may like to be in it: then it starts once they have said.
+      if (sport === "racing" && plays.askRace("", "horse")) {
+        meeting.stop();
+      } else {
+        ride(sport);
+      }
     }
   };
   const rides = buildMeeting(
@@ -1864,10 +1884,17 @@ async function build(
   };
   flyer.onRush = () => sound.lift("air", 0);
   const race = new Race();
-  const board = buildRace(app, race.news, () => {
-    const {x, z, yaw} = Race.line;
+  const run = (friends: SharedRace | null = null): void => {
+    shared = friends;
+    const {x, z, yaw} = Race.line(friends?.place);
     flyer.standAt(x, z, yaw);
-    race.start();
+    race.start(friends);
+  };
+  const board = buildRace(app, race.news, () => {
+    // They may still be waiting for the others to say.
+    if (!plays.mine && !plays.going && !plays.askRace("", "foot")) {
+      run();
+    }
   });
   race.onStage = stage => {
     flyer.hold = race.held;
@@ -1880,6 +1907,9 @@ async function build(
       waders.scare(flyer.position, GULLS.gun);
     } else if (stage === "done") {
       sound.home(race.news.record);
+      if (shared?.ride === "foot") {
+        shared.home(race.news.time);
+      }
     }
   };
   /** In the row along the top, and in the settings for where that has no room. */
@@ -2159,8 +2189,17 @@ async function build(
       }
       talk.shut();
       contests.behind(() => {
-        getOff();
         const {ride} = start;
+        shared = new SharedRace(party, friends, start);
+        if (ride === "horse") {
+          rideAlong(shared);
+          return;
+        }
+        getOff();
+        if (ride === "foot") {
+          run(shared);
+          return;
+        }
         const which = machineOf(ride, party.seat);
         const one = (
           ride === "kart" ? garage.karts : garage.all.filter(k => k.bike)
@@ -2168,15 +2207,22 @@ async function build(
         garage.now = one;
         one.seat(flyer);
         picking = false;
-        shared = new SharedRace(party, friends, start);
         karting.start("race", one, start.course, shared);
         setSpeeds();
         karting.update(camera.position, 0);
       });
     },
-    alone: ({course}) => {
+    alone: ({course, ride: on}) => {
       talk.say(t("Nobody else can race just now."));
-      contests.behind(() => enter("race", course));
+      contests.behind(() => {
+        if (on === "foot") {
+          run();
+        } else if (on !== "horse") {
+          enter("race", course);
+        } else if (flyer.riding) {
+          ride("racing");
+        }
+      });
     },
     coming: (name, what) => {
       if (what !== "pint") {
@@ -2186,6 +2232,11 @@ async function build(
     home: (seat, n, time) => {
       if (shared?.n === n) {
         shared.hearHome(seat, time);
+        // There is nothing along the top in that one to say who is where.
+        const name = friends.find(seat)?.who.name;
+        if (shared.ride === "foot" && name) {
+          talk.say(`🏁 ${name} · ${time.toFixed(2)}`);
+        }
       }
     },
     has: ({what, n}) => what === "pint" && party.round?.n === n,
@@ -2221,11 +2272,13 @@ async function build(
     talk.shut();
   };
   window.addEventListener("pagehide", () => party.leaving());
-  const doingNow = (indoors: boolean) => () =>
-    stateOf(
+  const doingNow = (indoors: boolean) => () => {
+    const sharing = karting.sharing ?? meeting.sharing;
+    return stateOf(
       ...([flyer, herd, garage, balloons, fleet] as const),
-      ...([person.wornOver, indoors, karting.sharing] as const),
+      ...([person.wornOver, indoors, sharing] as const),
     );
+  };
   const meetFriends = (dt: number): void => {
     party.tick(dt, doingNow(false));
     if (mustBeSeen !== party.together) {
@@ -2247,8 +2300,9 @@ async function build(
       !flyer.dressing &&
         !salon.on &&
         !bakery.on &&
-        karting.stage !== "grid" &&
-        karting.stage !== "run",
+        ![karting.stage, meeting.stage, race.news.stage].some(stage =>
+          ["grid", "marks", "set", "run"].includes(stage),
+        ),
     );
     const {present} = friends;
     // Whoever has gone in somewhere as well, at the door of it.
