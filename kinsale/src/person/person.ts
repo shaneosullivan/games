@@ -632,6 +632,10 @@ export class Person {
     );
     const turned = turn * (1 - Math.exp(-PERSON.turn * dt));
     this.yaw += turned;
+    if (doing.bench?.exact) {
+      // Something else is turning them, and may be quicker than they are.
+      this.yaw = doing.yaw;
+    }
     // Into the turn, as far as they are quick and it is tight. It comes and
     // goes slower than the turn does, or they would flick from side to side.
     const {each, most, ease, from, full} = PERSON.bank;
@@ -912,6 +916,25 @@ export class Person {
     to("armRz", -0.1);
     to("elbowL", -0.55);
     to("elbowR", -0.55);
+    if (this.bench?.exact) {
+      this.holdingOn(w, much, this.bench.cheer ?? 0);
+    }
+  }
+
+  /** On a ride: both hands on the bar in front, or up in the air. */
+  private holdingOn(w: Pose, much: number, cheer: number): void {
+    const wave = 0.16 * Math.sin(this.time * 9);
+    const to = (joint: Joint, held: number, up: number): void => {
+      w[joint] = lerp(w[joint], lerp(held, up, cheer), much);
+    };
+    to("headY", 0.25 * Math.sin(this.time * 0.9), 0);
+    to("headX", 0.02, -0.12);
+    to("armLx", -1, -2.85 + wave);
+    to("armRx", -1, -2.85 - wave);
+    to("armLz", 0.06, 0.4);
+    to("armRz", -0.06, -0.4);
+    to("elbowL", -0.35, -0.2);
+    to("elbowR", -0.35, -0.2);
   }
 
   /** Down on one knee, bent over to a dog. */

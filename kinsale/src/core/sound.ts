@@ -1,4 +1,5 @@
 import {BLAST} from "../config";
+import {Organ} from "../fair/organ";
 import {CarSound} from "./carSound";
 import type {CarNoise} from "../ui/carSounds";
 import type {Running, Voice} from "./carSound";
@@ -146,6 +147,7 @@ export class Sound {
   private noise: AudioBuffer | null = null;
   private purrs: {all: AudioParam; beat: AudioParam} | null = null;
   private rush: GainNode | null = null;
+  private pipes: Organ | null = null;
   private roar: GainNode | null = null;
   private fizz: Array<AudioParam> | null = null;
   /** Parts of a bubble still owed, as so many a second is not a whole number a
@@ -934,6 +936,17 @@ export class Sound {
       this.roar.connect(this.out!);
     }
     this.roar.gain.setTargetAtTime(much * 0.55, c.currentTime, 0.06);
+  }
+
+  /** The organ of the merry-go-round, so loud, from 0 to 1. Its notes are put
+   *  down a little ahead of when they are to sound: see fair/organ.ts. */
+  organ(much: number): void {
+    const c = this.context;
+    if (!c || c.state !== "running" || (much < 0.01 && !this.pipes)) {
+      return;
+    }
+    this.pipes ??= new Organ(c, this.out!);
+    this.pipes.play(this.quiet ? 0 : much);
   }
 
   /** The hinge of a stable door; and the door swinging past its frame. */

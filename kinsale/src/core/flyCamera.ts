@@ -38,11 +38,13 @@ import {
   VIEW,
   DOGS,
   WINGS,
+  FAIR,
 } from "../config";
 import type {Stand} from "../config";
 import type {Balloon} from "../balloon/balloon";
 import type {Deck} from "../sailing/deck";
 import type {Vessel} from "../sailing/vessel";
+import type {Ride} from "../fair/ride";
 import type {Machine} from "../kart/physics";
 import type {Doing, Landing} from "../person/person";
 import {hollowAt} from "../render/air";
@@ -317,6 +319,12 @@ export class FlyCamera {
   sails: Vessel | null = null;
   /** Or the one that they are on, with somebody else at the wheel. */
   crews: Deck | null = null;
+  /** What they are on at the fair; and where there is to get off it. */
+  rides: Ride | null = null;
+  besideRide: (what: Ride) => ReadonlyArray<readonly [number, number]> =
+    () => [];
+  private looked = false;
+  private readonly tipped = new THREE.Quaternion();
   private outs: number = BALLOON.camera.near;
   private wide = 0;
   private higher = 0;
@@ -594,6 +602,7 @@ export class FlyCamera {
     this.riding = false;
     this.driven = null;
     this.floats = null;
+    this.leaveRide();
     this.velocity.set(0, 0, 0);
     this.swoop = null;
     this.stopErrand();
@@ -752,9 +761,14 @@ export class FlyCamera {
     this.floats = what;
   }
 
-  /** In a balloon or a boat. */
+  /** In a balloon or a boat, or on something at the fair. */
   get aboard(): boolean {
-    return this.floats !== null || this.sails !== null || this.crews !== null;
+    return (
+      this.floats !== null ||
+      this.sails !== null ||
+      this.crews !== null ||
+      this.rides !== null
+    );
   }
 
   /** At the wheel of a boat. */
@@ -770,6 +784,87 @@ export class FlyCamera {
     this.mount(what.spot.x, what.spot.z, what.yaw);
     this.riding = false;
     this.crews = what;
+  }
+
+  /** On something at the fair. */
+  ride(what: Ride): void {
+    this.cockpit = false;
+    what.board();
+    const {x, z} = what.seat;
+    this.mount(x, z, what.seat.yaw);
+    this.riding = false;
+    this.rides = what;
+    this.looked = false;
+    // From behind them, or from where there is something to be seen of them.
+    this.yaw = what.seat.yaw + (what.camera.round ?? 0);
+    this.pitch = what.camera.pitch;
+  }
+
+  /** It goes round without them. */
+  private leaveRide(): void {
+    this.rides?.leave();
+    this.rides = null;
+  }
+
+  /** One frame of that. What the stick does is up to the ride. */
+  private stepRide(what: Ride, pressed: number, dt: number): void {
+    const {stick, position, doing} = this;
+    const still = this.dressing || this.hold;
+    const along = pressed - stick.y;
+    what.step(
+      {
+        across: still ? 0 : THREE.MathUtils.clamp(stick.x, -1, 1),
+        along: still ? 0 : THREE.MathUtils.clamp(along, -1, 1),
+        lift: still ? 0 : pressed,
+        yaw: this.yaw,
+      },
+      Math.min(dt, 0.1),
+    );
+    const {seat} = what;
+    const floor = what.stands ? seat.y : seat.y - FAIR.sat;
+    position.set(seat.x, floor + FLY.eyeHeight, seat.z);
+    this.stilled(dt);
+    if (this.cockpit !== this.looked) {
+      // Straight ahead, however they were looked at; and the other way round.
+      this.looked = this.cockpit;
+      this.yaw = seat.yaw + (this.cockpit ? 0 : (what.camera.round ?? 0));
+      this.pitch = this.cockpit ? -0.1 : what.camera.pitch;
+    } else if (what.follows && this.fingers.size === 0) {
+      const k = 1 - Math.exp(-FAIR.turn * dt);
+      this.yaw += angle(seat.yaw - this.yaw) * k;
+    } else {
+      this.yaw += this.cockpit ? what.faced : what.turned;
+    }
+    doing.yaw = seat.yaw;
+    doing.feet.set(seat.x, floor, seat.z);
+    if (what.stands) {
+      doing.hop = what.seat.cheer ?? 0;
+    } else if (!what.mount) {
+      doing.bench = seat;
+    }
+    this.eased = position.y;
+    this.follow(dt, 1);
+    if (what.over) {
+      this.dismount();
+    }
+  }
+
+  /** Down on the grass beside it. */
+  private getDown(what: Ride): void {
+    this.leaveRide();
+    this.doing.bench = null;
+    const {position} = this;
+    for (const [x, z] of this.besideRide(what)) {
+      const ground = this.groundAt(x, z);
+      const spot = this.walk(x, z, ground);
+      if (spot) {
+        position.y = ground + FLY.eyeHeight;
+        this.moveTo(spot.x, spot.z);
+        break;
+      }
+    }
+    this.standing = this.grounded = true;
+    this.was.copy(position);
   }
 
   /** One frame of that: stood where they are on it, and free to look about. */
@@ -1004,6 +1099,10 @@ export class FlyCamera {
   dismount(): void {
     if (this.floats) {
       this.climbOut(this.floats);
+      return;
+    }
+    if (this.rides) {
+      this.getDown(this.rides);
       return;
     }
     const boat = this.sails ?? this.crews;
@@ -1340,6 +1439,10 @@ export class FlyCamera {
       return;
     }
     this.doing.helm = undefined;
+    if (this.rides) {
+      this.stepRide(this.rides, pressed, dt);
+      return;
+    }
     if (this.sails) {
       this.stepSail(this.sails, pressed, dt);
       return;
@@ -3031,6 +3134,7 @@ export class FlyCamera {
     this.riding = false;
     this.driven = null;
     this.floats = this.sails = this.crews = null;
+    this.leaveRide();
     this.swoop = null;
     this.stopErrand();
     this.diving = false;
@@ -3472,7 +3576,11 @@ export class FlyCamera {
         return false;
       }
       at.y = Math.max(at.y, low);
-      return solids.free(at, FOLLOW.clear, false) && !this.hidden(at);
+      // On a ride they are in the middle of what is solid to everybody else.
+      return (
+        this.rides !== null ||
+        (solids.free(at, FOLLOW.clear, false) && !this.hidden(at))
+      );
     };
     // Back from them a little at a time, until there is something there.
     const steps = 16;
@@ -3520,6 +3628,8 @@ export class FlyCamera {
       this.lookOut(this.driven, dt);
     } else if (this.floats && this.cockpit && !this.dressing) {
       this.lookOver();
+    } else if (this.rides && this.cockpit && !this.dressing) {
+      this.lookFromRide(this.rides);
     }
   }
 
@@ -3536,8 +3646,8 @@ export class FlyCamera {
         crumpled,
       );
       this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
-    } else if (boat) {
-      const to = boat.camera.up;
+    } else if (boat ?? this.rides) {
+      const to = (boat ?? this.rides)!.camera.up;
       this.higher += (to - this.higher) * (1 - Math.exp(-2.5 * dt));
     }
     return this.higher;
@@ -3551,10 +3661,32 @@ export class FlyCamera {
     if (this.floats) {
       const up = THREE.MathUtils.smoothstep(this.floats.above, 0, full);
       this.outs = THREE.MathUtils.lerp(near, far, up);
-    } else if (boat) {
-      this.outs = boat.camera.out;
+    } else if (boat ?? this.rides) {
+      this.outs = (boat ?? this.rides)!.camera.out;
     }
     return this.outs;
+  }
+
+  /** Through their own eyes on a ride, going over with it. */
+  private lookFromRide(what: Ride): void {
+    const {camera} = this;
+    const {fov, high, out, leans} = FAIR.eyes;
+    const {seat, stands} = what;
+    const {turned} = seat.hung;
+    const yaw = seat.yaw;
+    camera.position
+      .set(
+        -Math.sin(yaw) * out,
+        stands ? FLY.eyeHeight : high,
+        -Math.cos(yaw) * out,
+      )
+      .applyQuaternion(turned)
+      .add(seat.hung.from);
+    camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
+    this.tipped.identity().slerp(turned, leans);
+    camera.quaternion.premultiply(this.tipped);
+    camera.fov = fov;
+    this.tooClose = true;
   }
 
   /** Through their own eyes up in a balloon, leaning out to see down. */
@@ -3922,7 +4054,7 @@ export class FlyCamera {
   /** Go to whatever ground is under a spot on the glass: running, if they are
    *  on their feet, and flying if they are flying. */
   private goToScreen(clientX: number, clientY: number): void {
-    if (this.driven || this.paces || this.sails || this.crews) {
+    if (this.driven || this.paces || this.sails || this.crews || this.rides) {
       return;
     }
     const ray = this.rayAt(clientX, clientY);
@@ -4681,6 +4813,7 @@ export class FlyCamera {
     this.riding = this.flies;
     this.driven = null;
     this.floats = this.sails = this.crews = null;
+    this.leaveRide();
     this.stopErrand();
     const from = this.position.clone();
     const dx = (stop ?? target).x - from.x;

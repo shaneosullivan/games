@@ -15843,6 +15843,13 @@ export const PLACES: ReadonlyArray<{
     at: [-1778.5, 85, 1851.9],
     stand: {at: [-1777.9, 1854.9], yaw: 0.34},
   },
+  {
+    name: "Belgooly Fair",
+    from: [2634, 24, -3115],
+    at: [2570, 6, -3048],
+    // Under the arch, looking down the middle: `FAIR.stand`.
+    stand: {at: [2631.9, -3106.4], yaw: -3.962},
+  },
   {name: "Sandycove", from: [-10, 48, 3270], at: [-70, 2, 3165]},
 ];
 
@@ -16234,6 +16241,152 @@ export const BALLOON = {
   eyes: {fov: 62, near: 0.1, out: 0.12, leans: 0.62},
 };
 
+/** The fun fair at Belgooly, on the GAA pitch there, where the village's summer
+ *  festival has its own: fair/. Metres, seconds and radians. */
+export const FAIR = {
+  /** The middle of the pitch, and how far round it is turned: along it is
+   *  towards the big wheel, and across it is to the right of that. */
+  middle: [2580, -3058] as const,
+  turned: -2.391,
+  /** Drawn from no further off than this; and going round by themselves from no
+   *  further off than that, as it is not to be seen. */
+  seenFrom: 900,
+  goesFrom: 420,
+  /** How near to the edge of a ride its button comes up. */
+  reach: 3.2,
+  /** How far their feet are below what they sit on. */
+  sat: 0.5,
+  /** How fast the camera comes round behind a bumper car. */
+  turn: 2.2,
+  /** Through their own eyes: how high those are over what they sit on, how far
+   *  forward, and how much of the ride's own leaning they go over with: all of
+   *  it would turn anybody's stomach. */
+  eyes: {fov: 68, near: 0.1, high: 0.82, out: 0.16, leans: 0.5},
+  /** The lights are this bright by day and at night, going on and off by turns
+   *  at so many a second; and how brightly they all light the grass at night. */
+  lights: {day: 0.35, night: 2.6, blinks: 1.6, grass: 0.8, high: 10},
+  /** The organ is heard from this far. */
+  heard: 150,
+  /** Where they come to, from the list of things to do: under the arch. */
+  stand: {at: [-71, 0] as const, pitch: 0.06},
+  /** Each ride's middle, along the pitch and across it, which way it is turned,
+   *  and where the camera goes: in times of how far it is when they walk, how
+   *  much higher it looks than at them, how far down, and how far round from
+   *  behind them. */
+  wheel: {
+    at: [56, 0, 0],
+    camera: {out: 2, up: 0.4, pitch: -0.12},
+    r: 12,
+    high: 14.9,
+    cars: 12,
+    hangs: 1.75,
+    speed: {least: 0, starts: 0.17, most: 0.36, gains: 0.14},
+    rock: {push: 1.9, pull: 7, drag: 0.7, most: 0.5},
+  },
+  carousel: {
+    at: [-44, 25, 0],
+    camera: {out: 1.7, up: 0.3, pitch: -0.2},
+    r: 6.4,
+    floor: 0.45,
+    roof: 4.3,
+    rows: [
+      {r: 5.3, horses: 10},
+      {r: 3.6, horses: 7},
+    ],
+    rises: 0.3,
+    bobs: 2.1,
+    speed: {least: 0.15, starts: 0.55, most: 1.1, gains: 0.3},
+  },
+  chairs: {
+    at: [-17, 27, 0],
+    camera: {out: 1.7, up: 0.3, pitch: -0.16},
+    r: 4.9,
+    top: 9.1,
+    chain: 7.9,
+    chairs: 14,
+    tips: 0.06,
+    speed: {least: 0.2, starts: 0.7, most: 1.12, gains: 0.28},
+  },
+  waltzer: {
+    at: [-20, -26, 0],
+    camera: {out: 1.5, up: 0.2, pitch: -0.5, round: 2.2},
+    r: 8,
+    floor: 1.15,
+    tips: 0.085,
+    cars: 8,
+    from: 5.7,
+    speed: {least: 0.2, starts: 0.75, most: 1.3, gains: 0.35},
+    /** How hard the stick spins a car, and how hard the slope does; and how
+     *  quickly it stops. */
+    spin: {push: 9, slope: 5, drag: 1.1},
+  },
+  cups: {
+    at: [38, -28, 0],
+    camera: {out: 1.5, up: 0.2, pitch: -0.5},
+    r: 7.4,
+    floor: 0.4,
+    saucer: {r: 2.75, from: 4.3, speed: -0.9},
+    from: 1.55,
+    speed: {least: 0.15, starts: 0.5, most: 0.95, gains: 0.25},
+    spin: {push: 7, drag: 1.2},
+  },
+  bumpers: {
+    at: [10, -27, 0],
+    camera: {out: 1.35, up: 0.7, pitch: -0.3},
+    half: [12, 8],
+    floor: 0.3,
+    cars: 9,
+    r: 0.98,
+    most: 4.6,
+    back: 2.2,
+    gas: 5.5,
+    drag: 1.1,
+    /** How much of going sideways is left after a second. */
+    slides: 0.12,
+    steer: 2.3,
+    bounce: 0.75,
+    /** The others go at this share of flat out. */
+    others: 0.62,
+  },
+  ship: {
+    at: [14, 27, 0],
+    camera: {out: 2.9, up: 0.2, pitch: -0.08, round: 1.2},
+    high: 9.9,
+    long: 7.6,
+    pull: 1.15,
+    drag: 0.05,
+    push: 0.42,
+    /** As far as it goes by itself, and the most. */
+    idle: 0.55,
+    most: 1.35,
+  },
+  helter: {
+    at: [-47, -25, 0.9],
+    camera: {out: 2.1, up: 0.5, pitch: -0.3},
+    high: 8.6,
+    r: 3,
+    turns: 2.25,
+    runs: 4.5,
+    wide: 0.62,
+    /** Seconds sat at the top before they go anyway; how hard it pulls, how much
+     *  it rubs, and the least and most they go at. */
+    waits: 3,
+    pull: 2.1,
+    rubs: 0.24,
+    speed: [1.2, 7.5],
+  },
+  castle: {
+    at: [38, 27, Math.PI],
+    camera: {out: 1.9, up: 0.4, pitch: -0.22},
+    half: 4.6,
+    floor: 0.85,
+    pull: 10,
+    /** How fast they leave it: the least, and with ▲ held. */
+    springs: [3.6, 7.6],
+    pace: 3.2,
+  },
+} as const;
+
 export const EXPERIENCES = [
   {id: "kart", name: "Go-kart"},
   {id: "horse", name: "Horse riding"},
@@ -16244,6 +16397,7 @@ export const EXPERIENCES = [
   {id: "cook", name: "Cooking"},
   {id: "balloon", name: "Hot air balloon"},
   {id: "boat", name: "Ride a boat"},
+  {id: "fair", name: "Fun fair"},
 ] as const;
 
 /** The clothes to pick from once they are up on a horse. */
@@ -16327,6 +16481,15 @@ export const PREVIEW = {
     from: [4.2, 3, 7.6],
     at: [-0.4, 0.5, 0],
     dust: {from: [3.3, 0.5], each: 75, size: 1.7, colour: 0xffffff},
+  },
+  /** The big wheel, so many times smaller, and going round faster. */
+  fair: {
+    share: 0.1,
+    turned: 1.15,
+    hurries: 2.4,
+    from: [0.3, 1.1, 6.4],
+    at: [0, 1.32, 0],
+    dust: {from: [0, 0], each: 0, size: 0, colour: 0xffffff},
   },
   /** A pancake over the pan: how high it goes, metres, how long it is up and how
    *  long it is down, seconds. */

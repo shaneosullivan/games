@@ -276,7 +276,10 @@ function outline(via: ReadonlyArray<readonly [number, number]>): string {
 
 /** What is on the button to look out, by what they are in: a picture of it, to
  *  see it from outside again, and what it says before. */
-const LOOKS: Readonly<Record<Ride | "balloon", readonly [string, string]>> = {
+const LOOKS: Readonly<
+  Record<Ride | "balloon" | "fair", readonly [string, string]>
+> = {
+  fair: ["🎡", "Rider's eyes"],
   kart: ["🏎️", "Cockpit"],
   rally: ["🏎️", "Cockpit"],
   bike: ["🚲", "Rider's eyes"],
@@ -289,7 +292,11 @@ export interface KartingUi {
   /** The button to look out from the driver's seat, from the basket of a balloon
    *  or from a bicycle, or to stop: whether they are, or nothing for no button.
    *  `high` is that there is nothing else up at the top for it to be under. */
-  cockpit(inside: boolean | null, from: Ride | "balloon", high: boolean): void;
+  cockpit(
+    inside: boolean | null,
+    from: Ride | "balloon" | "fair",
+    high: boolean,
+  ): void;
   count(n: number): void;
   finish(result: RaceResult): void;
   /** Goes and does that with the curtain shut. */

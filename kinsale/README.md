@@ -477,6 +477,7 @@ src/
   world/grass.ts     blades of grass near the camera
   world/harbour.ts   piers, pontoons
   world/boats.ts     the boats
+  fair/              the fun fair at Belgooly, and every ride at it
   sailing/           going off in one of them
   world/sky.ts       the sky and the light it gives
   world/water.ts     the sea (the frog game's reflecting water)
@@ -563,6 +564,14 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   Tapped twice it flies them there; on a horse it gallops
   there by `runTo`, and the kart is put there with them.
 - **Boats are solid**, and can be stood on: `solidify` in `world/boats.ts`.
+- **The fun fair at Belgooly** (`FAIR`, `fair/`) is on the GAA pitch there, as the
+  one at the village's summer festival is. No list of what was at that has been
+  published, so the rides are those that the travelling fairs round here bring.
+  Each is a `Ride` (`fair/ride.ts`): it moves its `perch`, which is where they sit,
+  and the seat, the pose and the camera are all worked out from that. Nobody on it,
+  `Fair.update` moves it along; with them on it, `FlyCamera.stepRide` does. Bulbs
+  are in two sets that go on and off by turns (`fair/kit.ts`), and the organ's tune
+  is its own (`fair/organ.ts`).
 - **Any boat can be sailed** (`SAILING`, `sailing/`): walk, swim or fly up to one
   and press the button. Across the stick is the wheel, forward is faster, and
   let go it glides to a stop. The one being sailed is taken out of the many that

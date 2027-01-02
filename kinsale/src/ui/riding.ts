@@ -22,6 +22,9 @@ const CSS = `
 .k-ride button:active { background: #c2431f; }
 .k-ride.up { top: calc(env(safe-area-inset-top) + 12px); }
 .k-ride [hidden] { display: none; }
+.k-ride p { position: absolute; top: calc(100% + 76px); margin: 0 16px;
+  padding: 10px 18px; border-radius: 16px; color: #fff; font-size: 17px;
+  text-align: center; background: rgba(16,38,60,0.78); }
 @media (max-width: 560px) {
   .k-ride { top: calc(calc(env(safe-area-inset-top) + 12px) + 130px); }
   /* No room between the buttons in the corners. This is under the ones on the
@@ -34,7 +37,8 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .k-ride button { animation: none; } }
 `;
 
-type Offer = "up" | "down" | "in" | "out" | "cycle" | "balloon" | "boat";
+type Offer =
+  "up" | "down" | "in" | "out" | "cycle" | "balloon" | "boat" | "fair";
 
 /** What a dog has brought them. There is a button of its own to throw it, as
  *  there may be a car to get into right beside them. */
@@ -53,7 +57,11 @@ const WORDS: Record<Offer, () => string> = {
   cycle: () => `🚲 ${t("Ride the bike")}`,
   in: () => `🏎️ ${t("Get in")}`,
   out: () => t("Get out"),
+  fair: () => `🎡 ${t("Ride")}`,
 };
+
+/** How long what is said to somebody getting on is there, milliseconds. */
+const HINT = 7000;
 
 export function buildRiding(
   host: HTMLElement,
@@ -62,6 +70,8 @@ export function buildRiding(
 ): {
   show(what: Offer | null, name?: string): void;
   throwing(what: Toy | null): void;
+  /** Says how to work what they have just got on, for a while; or stops. */
+  hint(words: string | null): void;
 } {
   const style = document.createElement("style");
   style.textContent = CSS;
@@ -82,7 +92,10 @@ export function buildRiding(
     e.stopPropagation();
     toss();
   });
-  root.append(button, toy);
+  const tip = document.createElement("p");
+  tip.hidden = true;
+  let tipped = 0;
+  root.append(button, toy, tip);
   host.appendChild(root);
   window.addEventListener("keydown", e => {
     if (e.key.toLowerCase() === "f" && !e.repeat) {
@@ -97,6 +110,14 @@ export function buildRiding(
   let called = "";
   let brought: Toy | null = null;
   return {
+    hint(words) {
+      clearTimeout(tipped);
+      tip.hidden = words === null;
+      if (words !== null) {
+        tip.textContent = t(words);
+        tipped = window.setTimeout(() => (tip.hidden = true), HINT);
+      }
+    },
     throwing(what) {
       if (what !== brought) {
         brought = what;
@@ -123,7 +144,9 @@ export function buildRiding(
               ? `🎈 ${t("Fly it")} · ${t(name)}`
               : what === "in" && name
                 ? `🏁 ${t("Get in")} · ${t(name)}`
-                : WORDS[what]();
+                : what === "fair"
+                  ? name
+                  : WORDS[what]();
         root.classList.toggle("up", what === "down" || what === "out");
       }
     },
