@@ -98,12 +98,14 @@ export const TILE: Record<number, number> = {
   [LAYER.planks]: 2,
 };
 
+// One material to a program, by `LAYER`. With all of them in the one, a Galaxy
+// A32 (Mali-G52) ran out of memory: its driver writes every one of them out in
+// full, five times over for the relief, and that was three gigabytes.
 const FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp int;
 in vec2 at;
 out vec4 result;
-uniform int layer;
 uniform int relief;
 uniform float metres;
 uniform float pixel;
@@ -218,10 +220,13 @@ Surf door(vec2 uv, bool glazed) {
 Surf surface(vec2 uv) {
   Surf s;
   s.c = vec3(1.0); s.h = 0.0; s.r = 0.6; s.a = 0.0; s.ao = 1.0;
-  if (layer == ${LAYER.plain}) {
+#if LAYER == ${LAYER.plain}
+  {
     s.c = vec3(0.96 + 0.04 * fbm(uv, ivec2(16), 4, 1));
     s.r = 0.55;
-  } else if (layer == ${LAYER.render}) {
+  }
+#elif LAYER == ${LAYER.render}
+  {
     // Sand and cement, floated by hand and painted: broad unevenness from
     // the float, and a fine grit.
     float broad = fbm(uv, ivec2(5), 4, 3);
@@ -234,7 +239,9 @@ Surf surface(vec2 uv) {
     float where = smoothstep(0.55, 0.75, fbm(uv, ivec2(3), 2, 8));
     float line = smoothstep(0.006, 0.0, crack) * where;
     s.h -= line * 0.002; s.c *= 1.0 - 0.22 * line;
-  } else if (layer == ${LAYER.pebbledash}) {
+  }
+#elif LAYER == ${LAYER.pebbledash}
+  {
     vec4 c = cells(uv, ivec2(105), 0.9, 7);
     float stone = smoothstep(0.0, 0.32, c.x);
     vec3 r = hash3(ivec2(c.zw), 71);
@@ -242,7 +249,9 @@ Surf surface(vec2 uv) {
     s.c = vec3(0.72 + 0.26 * r.y * stone + 0.06 * stone);
     s.r = 0.93;
     s.ao = 0.55 + 0.45 * stone;
-  } else if (layer == ${LAYER.stone}) {
+  }
+#elif LAYER == ${LAYER.stone}
+  {
     // Rubble: whatever came out of the quarry, roughly in courses.
     vec2 w = uv + (vec2(fbm(uv, ivec2(9), 3, 21), fbm(uv, ivec2(9), 3, 22)) - 0.5) * 0.022;
     vec4 c = cells(w, ivec2(8, 15), 0.82, 23);
@@ -254,7 +263,9 @@ Surf surface(vec2 uv) {
     s.c = mix(vec3(0.74, 0.72, 0.67), tint * (0.6 + 0.4 * r.y) * (0.75 + 0.42 * face), stone);
     s.r = 0.9;
     s.ao = 0.45 + 0.55 * smoothstep(0.0, 0.22, c.x);
-  } else if (layer == ${LAYER.stacked}) {
+  }
+#elif LAYER == ${LAYER.stacked}
+  {
     // Two sizes of course, the thick ones here and there among the thin.
     float thick = step(0.62, fbm(vec2(0.5, floor(uv.y * 16.0) / 16.0), ivec2(16), 1, 97));
     vec3 b = thick > 0.5 ? courses(uv, 16, 6, 0.37, 95, 0.7) : courses(uv, 32, 8, 0.41, 96, 0.8);
@@ -265,7 +276,9 @@ Surf surface(vec2 uv) {
     s.h = block * (0.008 + 0.03 * r.x) + face * 0.008;
     s.c = mix(vec3(0.3), mix(vec3(0.9, 0.95, 1.0), vec3(1.0, 0.94, 0.84), r.z) * (0.62 + 0.45 * r.y) * (0.8 + 0.3 * face), block);
     s.r = 0.88; s.ao = 0.4 + 0.6 * block;
-  } else if (layer == ${LAYER.brick}) {
+  }
+#elif LAYER == ${LAYER.brick}
+  {
     vec3 b = courses(uv, 24, 8, 0.5, 13, 0.0);
     float e = min(b.x, b.y);
     float brick = smoothstep(0.004, 0.009, e);
@@ -275,7 +288,9 @@ Surf surface(vec2 uv) {
     s.c = mix(vec3(0.98, 0.96, 0.92), vec3(0.74 + 0.3 * r.y) * (0.82 + 0.3 * face), brick);
     s.r = 0.88;
     s.ao = 0.6 + 0.4 * brick;
-  } else if (layer == ${LAYER.slate}) {
+  }
+#elif LAYER == ${LAYER.slate}
+  {
     // Each course laps over the one below: a wedge, thickest at its foot.
     vec3 b = courses(uv, 14, 12, 0.5, 17, 0.06);
     float y = fract(uv.y * 14.0);
@@ -288,7 +303,9 @@ Surf surface(vec2 uv) {
     s.c *= mix(vec3(1.0), mix(vec3(0.93, 0.98, 1.06), vec3(1.05, 1.0, 0.92), r.x), 0.8);
     s.r = 0.58 + 0.2 * riven;
     s.ao = mix(0.4, 0.72 + 0.28 * smoothstep(0.0, 0.2, y), slate);
-  } else if (layer == ${LAYER.boards}) {
+  }
+#elif LAYER == ${LAYER.boards}
+  {
     float y = uv.y * 12.0;
     float f = fract(y);
     float board = smoothstep(0.0, 0.06, f) * smoothstep(1.0, 0.97, f);
@@ -298,7 +315,9 @@ Surf surface(vec2 uv) {
     s.c = vec3(0.78 + 0.12 * r + 0.14 * grain) * mix(0.45, 1.0, board);
     s.r = 0.7;
     s.ao = 0.5 + 0.5 * board;
-  } else if (layer == ${LAYER.planks}) {
+  }
+#elif LAYER == ${LAYER.planks}
+  {
     float y = uv.y * 14.0;
     float f = fract(y);
     float board = smoothstep(0.0, 0.05, f) * smoothstep(1.0, 0.95, f);
@@ -307,7 +326,9 @@ Surf surface(vec2 uv) {
     s.h = board * 0.012 + grain * 0.003;
     s.c = vec3(0.6 + 0.2 * r + 0.25 * grain) * mix(0.25, 1.0, board);
     s.r = 0.85; s.ao = 0.4 + 0.6 * board;
-  } else if (layer == ${LAYER.corrugated}) {
+  }
+#elif LAYER == ${LAYER.corrugated}
+  {
     float wave = sin(uv.x * 6.28318 * 32.0);
     float sheet = smoothstep(0.0, 0.004, abs(fract(uv.y * 1.0) - 0.5));
     float rust = smoothstep(0.55, 0.8, fbm(uv, ivec2(7, 3), 5, 71));
@@ -315,7 +336,9 @@ Surf surface(vec2 uv) {
     s.c = mix(vec3(0.95), vec3(0.8, 0.55, 0.4), rust * 0.6) * (0.85 + 0.15 * sheet);
     s.r = 0.45 + 0.4 * rust;
     s.ao = 0.78 + 0.22 * wave;
-  } else if (layer == ${LAYER.cladding}) {
+  }
+#elif LAYER == ${LAYER.cladding}
+  {
     float f = abs(fract(uv.x * 12.0) - 0.5);
     float rib = smoothstep(0.14, 0.24, f);
     float dirt = fbm(uv, ivec2(9, 2), 4, 73);
@@ -323,7 +346,9 @@ Surf surface(vec2 uv) {
     s.c = vec3(0.97 - 0.09 * dirt) * mix(0.86, 1.0, rib);
     s.r = 0.5;
     s.ao = 0.75 + 0.25 * rib;
-  } else if (layer == ${LAYER.ashlar}) {
+  }
+#elif LAYER == ${LAYER.ashlar}
+  {
     vec3 b = courses(uv, 9, 5, 0.5, 81, 0.3);
     float e = min(b.x, b.y);
     float block = smoothstep(0.004, 0.022, e);
@@ -332,7 +357,9 @@ Surf surface(vec2 uv) {
     s.h = block * (0.014 + 0.005 * r.x) + face * 0.007;
     s.c = mix(vec3(0.62), vec3(0.8 + 0.2 * r.y) * (0.82 + 0.26 * face), block);
     s.r = 0.86; s.ao = 0.55 + 0.45 * block;
-  } else if (layer == ${LAYER.tarmac}) {
+  }
+#elif LAYER == ${LAYER.tarmac}
+  {
     vec4 c = cells(uv, ivec2(170), 0.95, 91);
     vec3 r = hash3(ivec2(c.zw), 92);
     float chip = smoothstep(0.02, 0.3, c.x);
@@ -344,7 +371,9 @@ Surf surface(vec2 uv) {
     float crack = cells(uv + fbm(uv, ivec2(11), 3, 95) * 0.05, ivec2(3), 1.0, 94).x;
     float line = smoothstep(0.007, 0.001, crack) * smoothstep(0.5, 0.65, fbm(uv, ivec2(4), 2, 96));
     s.h -= line * 0.006; s.c *= 1.0 - 0.45 * line;
-  } else if (layer == ${LAYER.flags}) {
+  }
+#elif LAYER == ${LAYER.flags}
+  {
     vec3 b = courses(uv, 5, 4, 0.5, 101, 0.0);
     float e = min(b.x, b.y);
     float flag = smoothstep(0.003, 0.01, e);
@@ -354,7 +383,9 @@ Surf surface(vec2 uv) {
     s.h = flag * (0.008 + 0.0025 * r.x) + face * 0.002;
     s.c = mix(vec3(0.42), vec3(0.8 + 0.16 * r.y) * (0.78 + 0.18 * face + 0.16 * stain), flag);
     s.r = 0.84; s.ao = 0.55 + 0.45 * flag;
-  } else if (layer == ${LAYER.concrete}) {
+  }
+#elif LAYER == ${LAYER.concrete}
+  {
     float broad = fbm(uv, ivec2(4), 6, 111);
     float pit = smoothstep(0.24, 0.12, fbm(uv, ivec2(120), 2, 112));
     vec2 bay = abs(fract(uv * 1.0) - 0.5);
@@ -362,7 +393,9 @@ Surf surface(vec2 uv) {
     s.h = broad * 0.006 - pit * 0.003 - joint * 0.008;
     s.c = vec3(0.68 + 0.4 * broad) * (1.0 - 0.2 * pit) * (1.0 - 0.5 * joint);
     s.r = 0.9; s.ao = 1.0 - 0.4 * max(pit, joint);
-  } else if (layer == ${LAYER.setts}) {
+  }
+#elif LAYER == ${LAYER.setts}
+  {
     vec3 b = courses(uv, 18, 11, 0.5, 121, 0.22);
     float e = min(b.x, b.y);
     float sett = smoothstep(0.003, 0.03, e);
@@ -371,7 +404,9 @@ Surf surface(vec2 uv) {
     s.h = sett * (0.014 + 0.006 * r.x) + face * 0.003;
     s.c = mix(vec3(0.38, 0.36, 0.33), mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.95, 0.88), r.z) * (0.66 + 0.3 * r.y) * (0.85 + 0.25 * face), sett);
     s.r = 0.78; s.ao = 0.4 + 0.6 * sett;
-  } else if (layer == ${LAYER.grass}) {
+  }
+#elif LAYER == ${LAYER.grass}
+  {
     float a = fbm(uv + fbm(uv, ivec2(10), 2, 134) * 0.05, ivec2(24, 40), 4, 131);
     float b = fbm(uv, ivec2(90, 60), 3, 132);
     float clump = fbm(uv, ivec2(7), 3, 133);
@@ -379,21 +414,27 @@ Surf surface(vec2 uv) {
     s.h = g * 0.05 + clump * 0.03;
     s.c = vec3(0.42 + 0.9 * g * (0.7 + 0.5 * clump)) * mix(vec3(1.0), vec3(1.16, 1.0, 0.75), smoothstep(0.5, 0.8, b) * 0.5);
     s.r = 0.95; s.ao = 0.5 + 0.7 * g;
-  } else if (layer == ${LAYER.gravel}) {
+  }
+#elif LAYER == ${LAYER.gravel}
+  {
     vec4 c = cells(uv, ivec2(62), 0.95, 141);
     vec3 r = hash3(ivec2(c.zw), 142);
     float stone = smoothstep(0.0, 0.3, c.x);
     s.h = stone * (0.008 + 0.012 * r.x);
     s.c = mix(vec3(1.0, 0.95, 0.86), vec3(0.86, 0.9, 0.95), r.z) * (0.5 + 0.5 * r.y) * (0.45 + 0.6 * stone);
     s.r = 0.9; s.ao = 0.35 + 0.65 * stone;
-  } else if (layer == ${LAYER.sand}) {
+  }
+#elif LAYER == ${LAYER.sand}
+  {
     float wave = sin((uv.y * 22.0 + fbm(uv, ivec2(4), 3, 151) * 5.0) * 6.28318);
     float grain = hash3(ivec2(uv * 1023.0), 152).x;
     float broad = fbm(uv, ivec2(5), 4, 153);
     s.h = wave * 0.006 * broad + broad * 0.03 + grain * 0.0006;
     s.c = vec3(0.84 + 0.1 * broad + 0.07 * grain);
     s.r = 0.92; s.ao = 0.94 + 0.06 * wave;
-  } else if (layer == ${LAYER.rock}) {
+  }
+#elif LAYER == ${LAYER.rock}
+  {
     // Old red sandstone and slate, standing on its edge as it does here.
     vec2 w = uv + (vec2(fbm(uv, ivec2(5), 4, 161), fbm(uv, ivec2(5), 4, 162)) - 0.5) * 0.16;
     float bed = fbm(w, ivec2(3, 26), 5, 163);
@@ -403,14 +444,18 @@ Surf surface(vec2 uv) {
     s.h = bed * 0.26 + block * 0.1 + fine * 0.035;
     s.c = mix(vec3(0.92, 0.94, 0.98), vec3(1.0, 0.86, 0.74), hash3(ivec2(c.zw), 166).x * 0.7) * (0.42 + 0.5 * bed + 0.3 * fine) * (0.6 + 0.4 * block);
     s.r = 0.9; s.ao = 0.4 + 0.3 * block + 0.4 * bed;
-  } else if (layer == ${LAYER.felt}) {
+  }
+#elif LAYER == ${LAYER.felt}
+  {
     float broad = fbm(uv, ivec2(5), 5, 171);
     float grit = fbm(uv, ivec2(200), 2, 172);
     float lap = smoothstep(0.006, 0.0, abs(fract(uv.x * 4.0) - 0.5) / 4.0);
     s.h = grit * 0.002 + lap * 0.006;
     s.c = vec3(0.66 + 0.36 * broad + 0.1 * grit) * (1.0 - 0.15 * lap);
     s.r = 0.92; s.ao = 1.0;
-  } else if (layer == ${LAYER.foliage}) {
+  }
+#elif LAYER == ${LAYER.foliage}
+  {
     // Leaves on leaves: three sheets, each covering the one behind.
     float h = 0.0; vec3 col = vec3(0.2); float ao = 0.3;
     for (int k = 0; k < 3; k++) {
@@ -422,34 +467,52 @@ Surf surface(vec2 uv) {
       if (leaf > 0.25) { h = lift + 0.01; col = vec3(0.5 + 0.5 * r.y + 0.15 * (0.5 - c.y)) * mix(vec3(0.9, 1.0, 0.85), vec3(1.12, 1.05, 0.7), r.z); ao = 0.45 + 0.27 * float(k); }
     }
     s.h = h; s.c = col; s.ao = ao; s.r = 0.7;
-  } else if (layer == ${LAYER.bark}) {
+  }
+#elif LAYER == ${LAYER.bark}
+  {
     float ridge = fbm(uv + vec2(fbm(uv, ivec2(6), 3, 191) * 0.06, 0.0), ivec2(22, 5), 4, 192);
     s.h = ridge * 0.035; s.c = vec3(0.35 + 0.8 * ridge); s.r = 0.95; s.ao = 0.4 + 0.7 * ridge;
-  } else if (layer == ${LAYER.glass}) {
+  }
+#elif LAYER == ${LAYER.glass}
+  {
     s.a = 1.0; s.r = 0.05;
     float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
     if (edge < 0.03) { s.a = 0.0; s.h = 0.02; s.r = 0.4; }
-  } else if (layer == ${LAYER.shopGlass}) {
+  }
+#elif LAYER == ${LAYER.shopGlass}
+  {
     s.a = 1.0; s.r = 0.04;
     vec2 d = min(uv, 1.0 - uv);
     float wood = max(step(d.x, 0.022), step(d.y, 0.028));
     wood = max(wood, step(abs(uv.y - 0.2), 0.012));
     if (wood > 0.5) { s.a = 0.0; s.h = 0.03; s.r = 0.4; }
-  } else if (layer == ${LAYER.sash}) {
+  }
+#elif LAYER == ${LAYER.sash}
+  {
     s = window(uv, 2, 2, 0.028, true);
-  } else if (layer == ${LAYER.georgian}) {
+  }
+#elif LAYER == ${LAYER.georgian}
+  {
     s = window(uv, 3, 4, 0.022, true);
-  } else if (layer == ${LAYER.casement}) {
+  }
+#elif LAYER == ${LAYER.casement}
+  {
     s = window(uv, 2, 1, 0.045, false);
     float rail = bar(uv.y, 0.3, 0.028) * step(0.5, uv.x);
     if (rail > 0.01) { s.a = 0.0; s.h = max(s.h, rail * 0.028); s.r = 0.4; }
     s.c = vec3(0.97);
-  } else if (layer == ${LAYER.door}) {
+  }
+#elif LAYER == ${LAYER.door}
+  {
     s = door(uv, false);
-  } else if (layer == ${LAYER.doorGlazed}) {
+  }
+#elif LAYER == ${LAYER.doorGlazed}
+  {
     s = door(uv, true);
-  } else if (layer == ${LAYER.lancet} || layer == ${LAYER.arched}) {
-    bool pointed = layer == ${LAYER.lancet};
+  }
+#elif LAYER == ${LAYER.lancet} || LAYER == ${LAYER.arched}
+  {
+    bool pointed = LAYER == ${LAYER.lancet};
     vec2 p = vec2(abs(uv.x - 0.5), uv.y);
     // How far inside the opening, in shares of its width.
     float spring = pointed ? 0.34 : 0.32;
@@ -473,12 +536,17 @@ Surf surface(vec2 uv) {
       if (bars > 0.5) { s.a = 0.0; s.c = vec3(1.0); s.h += 0.03; s.r = 0.6; s.ao = 1.0; }
       else if (pointed && lead < 0.03) { s.a = 0.0; s.c = vec3(0.2); s.r = 0.6; }
     } else if (inside > 0.0) { s.c = vec3(1.0); s.ao = 0.7; }
-  } else if (layer == ${LAYER.hole}) {
+  }
+#elif LAYER == ${LAYER.hole}
+  {
     s.c = vec3(0.02); s.r = 1.0; s.ao = 0.2;
-  } else if (layer == ${LAYER.noise}) {
+  }
+#elif LAYER == ${LAYER.noise}
+  {
     // Broad blotches; streaks that run down; fine grain.
     s.c = vec3(fbm(uv, ivec2(4), 6, 211), fbm(uv, ivec2(40, 2), 5, 212), fbm(uv, ivec2(64), 4, 213));
   }
+#endif
   return s;
 }
 
@@ -487,7 +555,7 @@ void main() {
   if (relief == 0) {
     // Stored as its square root: eight bits a colour is not enough for the
     // darks otherwise. The noise is a measurement, not a colour.
-    vec3 c = layer == ${LAYER.noise} ? s.c : sqrt(clamp(s.c / 1.2, 0.0, 1.0));
+    vec3 c = LAYER == ${LAYER.noise} ? s.c : sqrt(clamp(s.c / 1.2, 0.0, 1.0));
     result = vec4(c, s.a);
     return;
   }
@@ -515,25 +583,6 @@ export function surfaces(
   if (made) {
     return made;
   }
-  const material = new THREE.RawShaderMaterial({
-    glslVersion: THREE.GLSL3,
-    vertexShader: /* glsl */ `
-      in vec3 position;
-      out vec2 at;
-      void main() {
-        at = position.xy * 0.5 + 0.5;
-        gl_Position = vec4(position.xy, 0.0, 1.0);
-      }`,
-    fragmentShader: FRAGMENT,
-    uniforms: {
-      layer: {value: 0},
-      relief: {value: 0},
-      metres: {value: 1},
-      pixel: {value: 1 / size},
-    },
-    depthTest: false,
-    depthWrite: false,
-  });
   const triangle = new THREE.BufferGeometry();
   triangle.setAttribute(
     "position",
@@ -542,10 +591,8 @@ export function surfaces(
       3,
     ),
   );
-  const mesh = new THREE.Mesh(triangle, material);
-  mesh.frustumCulled = false;
   const camera = new THREE.Camera();
-  const paint = (relief: number): THREE.Texture => {
+  const [colour, relief] = [0, 1].map(() => {
     const target = new THREE.WebGLArrayRenderTarget(size, size, LAYERS, {
       depthBuffer: false,
     });
@@ -558,25 +605,48 @@ export function surfaces(
     // Three only knows how to shrink an ordinary picture, not a stack of
     // them, so that is done by hand below.
     texture.generateMipmaps = false;
-    material.uniforms.relief.value = relief;
-    for (let layer = 0; layer < LAYERS; layer++) {
-      material.uniforms.layer.value = layer;
-      material.uniforms.metres.value = TILE[layer] ?? 1;
+    return target;
+  });
+  for (let layer = 0; layer < LAYERS; layer++) {
+    const material = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      defines: {LAYER: layer},
+      vertexShader: /* glsl */ `
+        in vec3 position;
+        out vec2 at;
+        void main() {
+          at = position.xy * 0.5 + 0.5;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }`,
+      fragmentShader: FRAGMENT,
+      uniforms: {
+        relief: {value: 0},
+        metres: {value: TILE[layer] ?? 1},
+        pixel: {value: 1 / size},
+      },
+      depthTest: false,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(triangle, material);
+    mesh.frustumCulled = false;
+    [colour, relief].forEach((target, k) => {
+      material.uniforms.relief.value = k;
       renderer.setRenderTarget(target, layer);
       renderer.render(mesh, camera);
-    }
-    renderer.setRenderTarget(null);
-    const gl = renderer.getContext() as WebGL2RenderingContext;
+    });
+    material.dispose();
+  }
+  renderer.setRenderTarget(null);
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  for (const {texture} of [colour, relief]) {
     const handle = (
-      renderer.properties.get(target.texture) as {__webglTexture: WebGLTexture}
+      renderer.properties.get(texture) as {__webglTexture: WebGLTexture}
     ).__webglTexture;
     renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, handle);
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     renderer.state.unbindTexture();
-    return target.texture;
-  };
-  made = {colour: paint(0), relief: paint(1)};
-  material.dispose();
+  }
+  made = {colour: colour.texture, relief: relief.texture};
   triangle.dispose();
   return made;
 }

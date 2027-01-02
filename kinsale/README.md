@@ -1433,6 +1433,11 @@ drawing what cannot be seen. Each of these is a distance in `src/config.ts`:
   all round the end of it, is made near then, and the camera comes back behind
   them (`survey()` in `core/flyCamera.ts`). It stays near until it is out of
   sight (`held` in `render/distant.ts`).
+- **Keep each shader small.** A phone's driver may write out every branch and
+  every call of one in full. All the surfaces were painted by one program
+  (`render/surfaces.ts`), and on a Galaxy A32 that took over two gigabytes before
+  it drew anything, so Android closed it at every quality. Now there is a program
+  for each material.
 - There is no one thing that is slow. Facing the town no kind of thing takes an
   iPad more than two milliseconds of twenty-two, as without it there is only
   something else behind to be drawn. But just short of keeping up, its graphics
