@@ -39,6 +39,7 @@ import {
   DOGS,
   WINGS,
   FAIR,
+  SHEEP,
 } from "../config";
 import type {Stand} from "../config";
 import type {Balloon} from "../balloon/balloon";
@@ -1277,6 +1278,23 @@ export class FlyCamera {
     }
   }
 
+  /** Whether it is to a sheep that they are down on one knee. */
+  private shears = false;
+
+  /** What they are down to, and where it is to be seen from. */
+  private get low(): typeof SHEEP | typeof DOGS.pets | typeof CUDDLE {
+    return !this.doing.pets ? CUDDLE : this.shears ? SHEEP : DOGS.pets;
+  }
+
+  /** Down on one knee to a sheep there, to shear it. */
+  kneelTo(x: number, z: number): void {
+    const {doing, position} = this;
+    doing.pets = this.shears = true;
+    doing.yaw = Math.atan2(position.x - x, position.z - z);
+    this.turning = 0;
+    this.velocity.set(0, 0, 0);
+  }
+
   /** Down with the cat, or up again. What is pressed for that is not also to
    *  kneel, or to jump, so it is kept from the rest of them: this gives back
    *  what is left. */
@@ -1296,6 +1314,7 @@ export class FlyCamera {
       }
       doing.cuddle = this.wanted;
       doing.pets = !this.wanted;
+      this.shears = false;
       if (eager && doing.pets) {
         const {x, z} = this.position;
         doing.yaw = Math.atan2(x - eager.x, z - eager.z);
@@ -1311,7 +1330,7 @@ export class FlyCamera {
       return asked;
     }
     // Round to the front of them, or all there is to see of it is their back.
-    const {camera} = doing.pets ? DOGS.pets : CUDDLE;
+    const {camera} = this.low;
     this.comeRound(doing.yaw, camera, dt);
     return 0;
   }
@@ -1376,7 +1395,7 @@ export class FlyCamera {
     const drawn = this.doing.cuddle
       ? CUDDLE.camera.near
       : this.doing.pets
-        ? DOGS.pets.camera.near
+        ? this.low.camera.near
         : this.doing.bench
           ? BENCH.camera.near
           : this.reads
@@ -3538,7 +3557,7 @@ export class FlyCamera {
       this.lookUp = bench.y - (position.y - FLY.eyeHeight) + 0.35;
     } else if (this.doing.cuddle || this.doing.pets) {
       this.lookAt.set(0, 0);
-      this.lookUp = (this.doing.pets ? DOGS.pets : CUDDLE).camera.high;
+      this.lookUp = this.low.camera.high;
     }
     const y = mix(
       this.eased -

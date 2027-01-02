@@ -57,6 +57,7 @@ import {
   EASE,
   SHADOW,
   FAIR,
+  SHEEP,
 } from "./config";
 import {noBubble} from "./core/noBubble";
 import {Address} from "./core/address";
@@ -263,6 +264,7 @@ import {buildBallinacubby} from "./world/ballinacubby";
 import {buildRathbeg} from "./world/rathbeg";
 import {buildSandycove} from "./world/sandycove";
 import {Fair} from "./fair/fair";
+import {Shepherd} from "./sheep/sheep";
 import {GardenSwing} from "./world/gardenSwing";
 import {buildEstateSign} from "./world/estateSign";
 import {Decorations} from "./world/celebrations";
@@ -1137,11 +1139,27 @@ async function build(
       sound.bump(hard * 1.4);
     }
   };
+  const shepherd = new Shepherd((x, z) => heightAt(map.ground, x, z), drops);
+  scene.add(shepherd.group);
+  shepherd.onSnip = () => sound.snip();
+  shepherd.onBaa = (size, at) =>
+    sound.baa(size, 1 - at.distanceTo(flyer.doing.feet) / SHEEP.heard);
+  /** They are on something, or have something, that they were told how to use. */
+  let advised = false;
   const riding = buildRiding(
     app,
     () => {
       if (flyer.aboard) {
         flyer.dismount();
+        return;
+      }
+      if (shepherd.job) {
+        if (shepherd.job === "shears") {
+          riding.hint("Walk up to a woolly sheep");
+        } else {
+          riding.hint(null);
+        }
+        shepherd.press(flyer);
         return;
       }
       if (fair.near && !flyer.riding && !flyer.driven) {
@@ -2552,10 +2570,16 @@ async function build(
     fleet.update(flyer, dt);
     sound.burner(balloons.heard);
     fair.update(flyer, camera, dt);
+    shepherd.update(flyer, camera, dt);
+    if (shepherd.shearing) {
+      person.stroked = shepherd.stroked;
+    }
     sound.organ(fair.heard);
-    if (!flyer.rides) {
+    const told = flyer.rides !== null || shepherd.armed;
+    if (advised && !told) {
       riding.hint(null);
     }
+    advised = told;
     riding.show(
       flyer.dressing
         ? null
@@ -2563,25 +2587,27 @@ async function build(
           ? "out"
           : flyer.sails || flyer.crews || flyer.rides
             ? "down"
-            : balloons.near
-              ? "balloon"
-              : fleet.near
-                ? "boat"
-                : fair.near
-                  ? "fair"
-                  : flyer.driven
-                    ? garage.now.bike
-                      ? "down"
-                      : "out"
-                    : flyer.riding
-                      ? "down"
-                      : garage.near
-                        ? garage.near.bike
-                          ? "cycle"
-                          : "in"
-                        : herd.near
-                          ? "up"
-                          : null,
+            : shepherd.job && !flyer.riding && !flyer.driven
+              ? shepherd.job
+              : balloons.near
+                ? "balloon"
+                : fleet.near
+                  ? "boat"
+                  : fair.near
+                    ? "fair"
+                    : flyer.driven
+                      ? garage.now.bike
+                        ? "down"
+                        : "out"
+                      : flyer.riding
+                        ? "down"
+                        : garage.near
+                          ? garage.near.bike
+                            ? "cycle"
+                            : "in"
+                          : herd.near
+                            ? "up"
+                            : null,
       balloons.near
         ? balloons.near.spec.name
         : fair.near
@@ -2638,6 +2664,7 @@ async function build(
           ? herd.mount
           : (flyer.rides?.mount ?? null),
     );
+    shepherd.carry(flyer, person);
     if (flyer.driven && flyer.cockpit && garage.now.bike && !flyer.dressing) {
       person.eyes(camera.position);
     }
@@ -2975,6 +3002,7 @@ async function build(
         herd,
         balloons,
         fair,
+        shepherd,
         cat: cats[0].cat,
         jaeger: cats[1].cat,
         dogs,

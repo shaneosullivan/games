@@ -15850,6 +15850,13 @@ export const PLACES: ReadonlyArray<{
     // Under the arch, looking down the middle: `FAIR.stand`.
     stand: {at: [2631.9, -3106.4], yaw: -3.962},
   },
+  {
+    name: "The Sheep",
+    from: [-452, 60, 1885],
+    at: [-452, 40, 1850],
+    // Beside the shears: `SHEEP.fields`.
+    stand: {at: [-450.6, 1853.4], yaw: 0.35},
+  },
   {name: "Sandycove", from: [-10, 48, 3270], at: [-70, 2, 3165]},
 ];
 
@@ -16239,6 +16246,54 @@ export const BALLOON = {
    *  and how much further they lean to look straight down, which is over the
    *  side. Metres. */
   eyes: {fov: 62, near: 0.1, out: 0.12, leans: 0.62},
+};
+
+/** The sheep out in the fields, and the shears to shear them with: sheep/.
+ *  Metres, seconds and radians. */
+export const SHEEP = {
+  /** The middle of each field, and how far from it they go. All of them are
+   *  open grass, with no wall, tree or road in it. */
+  fields: [
+    [-452, 1850, 15],
+    [2552, -3142, 13],
+    [-350, -2714, 17],
+    [-2034, -2806, 17],
+    [-1718, 1892, 17],
+    [900, -120, 15],
+  ] as ReadonlyArray<readonly [number, number, number]>,
+  each: 6,
+  seenFrom: 260,
+  /** How near the shears have to be to be picked up, and a sheep to be shorn;
+   *  and how far from the field the shears are back on their stump. */
+  takes: 2.6,
+  reach: 2.3,
+  leaves: 60,
+  /** Walking, and running off. */
+  walks: 0.55,
+  runs: 3.4,
+  turns: 2.6,
+  /** Seconds of eating at a time, and of looking about. */
+  eats: [5, 14] as const,
+  looks: [1.5, 4] as const,
+  /** Somebody this near without the shears is one to get away from. */
+  shy: 2.1,
+  /** How far apart they keep. */
+  apart: 1.25,
+  /** While it is being shorn it stands so far in front of them; and how long a
+   *  snip takes. */
+  stands: 0.72,
+  snip: 0.34,
+  /** It is seen from their right, where the hand with the shears is. */
+  camera: {round: 0.72, pitch: -0.34, near: 0.9, lasts: 2.5, high: 0.62},
+  /** The wool starts to grow again after so long, and takes this long over it. */
+  bare: 100,
+  grows: 40,
+  /** How far off they are heard, and how often there is one to hear. */
+  heard: 45,
+  baas: [5, 16] as const,
+  wool: [0xf4eee0, 0xefe6d3, 0xf7f3ea],
+  dark: 0x54433a,
+  faces: {pale: 0xf0e4d2, black: 0x3a3330},
 };
 
 /** The fun fair at Belgooly, on the GAA pitch there, where the village's summer

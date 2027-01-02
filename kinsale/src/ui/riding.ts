@@ -38,7 +38,17 @@ const CSS = `
 `;
 
 type Offer =
-  "up" | "down" | "in" | "out" | "cycle" | "balloon" | "boat" | "fair";
+  | "up"
+  | "down"
+  | "in"
+  | "out"
+  | "cycle"
+  | "balloon"
+  | "boat"
+  | "fair"
+  | "shears"
+  | "shear"
+  | "snip";
 
 /** What a dog has brought them. There is a button of its own to throw it, as
  *  there may be a car to get into right beside them. */
@@ -58,6 +68,9 @@ const WORDS: Record<Offer, () => string> = {
   in: () => `🏎️ ${t("Get in")}`,
   out: () => t("Get out"),
   fair: () => `🎡 ${t("Ride")}`,
+  shears: () => `✂️ ${t("Pick up the shears")}`,
+  shear: () => `🐑 ${t("Shear the sheep")}`,
+  snip: () => `✂️ ${t("Snip!")}`,
 };
 
 /** How long what is said to somebody getting on is there, milliseconds. */

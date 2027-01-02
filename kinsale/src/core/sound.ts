@@ -938,6 +938,65 @@ export class Sound {
     this.roar.gain.setTargetAtTime(much * 0.55, c.currentTime, 0.06);
   }
 
+  /** A sheep, so loud, from 0 to 1; a big one is deeper. */
+  baa(size: number, loud: number): void {
+    if (!this.ready || loud < 0.02) {
+      return;
+    }
+    const c = this.context!;
+    const t = c.currentTime;
+    const long = 0.55 + Math.random() * 0.45;
+    const voice = c.createOscillator();
+    voice.type = "sawtooth";
+    const p = (285 + Math.random() * 40) / size;
+    voice.frequency.setValueAtTime(p * 0.9, t);
+    voice.frequency.linearRampToValueAtTime(p * 1.08, t + 0.12);
+    voice.frequency.linearRampToValueAtTime(p * 0.86, t + long);
+    // It shakes, which is all that makes it a sheep.
+    const shake = c.createOscillator();
+    shake.frequency.value = 8.5;
+    const deep = c.createGain();
+    deep.gain.value = 0.42;
+    const wobble = c.createGain();
+    wobble.gain.value = 0.58;
+    shake.connect(deep).connect(wobble.gain);
+    const all = c.createGain();
+    all.gain.value = 0;
+    this.fade(all.gain, 0.5 * loud, 0.05, long);
+    for (const [pitch, narrow, much] of [
+      [720, 3, 1],
+      [1650, 4, 0.7],
+      [2700, 5, 0.25],
+    ]) {
+      const mouth = c.createBiquadFilter();
+      mouth.type = "bandpass";
+      mouth.frequency.value = pitch;
+      mouth.Q.value = narrow;
+      const gain = c.createGain();
+      gain.gain.value = much;
+      voice.connect(mouth).connect(gain).connect(wobble);
+    }
+    wobble.connect(all).connect(this.out!);
+    for (const one of [voice, shake]) {
+      one.start(t);
+      one.stop(t + long + 0.15);
+    }
+  }
+
+  /** The two blades of the shears, open and shut. */
+  snip(): void {
+    if (!this.ready) {
+      return;
+    }
+    for (const [pitch, late, much] of [
+      [3600, 0, 0.06],
+      [5200, 0.09, 0.11],
+    ]) {
+      const {gain} = this.hiss(pitch, 1.6, false);
+      this.fade(gain.gain, much, 0.006, 0.07, late);
+    }
+  }
+
   /** The organ of the merry-go-round, so loud, from 0 to 1. Its notes are put
    *  down a little ahead of when they are to sound: see fair/organ.ts. */
   organ(much: number): void {

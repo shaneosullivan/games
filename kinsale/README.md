@@ -478,6 +478,7 @@ src/
   world/harbour.ts   piers, pontoons
   world/boats.ts     the boats
   fair/              the fun fair at Belgooly, and every ride at it
+  sheep/             the sheep in the fields, and shearing them
   sailing/           going off in one of them
   world/sky.ts       the sky and the light it gives
   world/water.ts     the sea (the frog game's reflecting water)
@@ -572,6 +573,12 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   `Fair.update` moves it along; with them on it, `FlyCamera.stepRide` does. Bulbs
   are in two sets that go on and off by turns (`fair/kit.ts`), and the organ's tune
   is its own (`fair/organ.ts`).
+- **There are sheep in six of the fields** (`SHEEP`, `sheep/`), and a pair of
+  shears stuck in a stump in the middle of each. With those in hand they can kneel
+  down to any sheep that has its wool, and each press of **Snip!** takes one of the
+  `LUMPS` off. Half way through it turns its other side. It grows again after a
+  couple of minutes, and the shears are back in their stump once they have been
+  taken too far from it.
 - **Any boat can be sailed** (`SAILING`, `sailing/`): walk, swim or fly up to one
   and press the button. Across the stick is the wheel, forward is faster, and
   let go it glides to a stop. The one being sailed is taken out of the many that
