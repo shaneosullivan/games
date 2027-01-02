@@ -693,12 +693,15 @@ export const UP_CLOSE = {balloon: 350, car: 110, leaves: 1.25, waits: 15};
 /** The hole in whatever is in front of the person: render/peephole.ts. */
 export const PEEPHOLE = {
   /** Half its width where they are, metres, and where the middle of it is over
-   *  their feet: on foot, on a horse, and in the go-kart. */
+   *  their feet: on foot, on a horse, on a bicycle, and in a go-kart or a car. */
   foot: {wide: 1.35, up: 0.95},
   horse: {wide: 2, up: 1.2},
   /** So much of that width along a wall, or it would be cut from under it. */
   wall: 0.5,
-  kart: {wide: 1.7, up: 0.6},
+  bike: {wide: 1.7, up: 0.6},
+  /** Four times as wide as on a bicycle: there is no driving a thing that
+   *  cannot be seen, nor without some of the road round it. */
+  kart: {wide: 6.8, up: 0.6},
   /** Nothing this near them is cut, metres, or a wall they lean on would be;
    *  nor any of what is under this height over their feet. */
   short: 0.5,
@@ -15721,6 +15724,9 @@ export const CANNON = {
    *  that is. */
   power: [1.05, 1.9] as const,
   fastest: 75,
+  /** A bigger one than this is heard as a bang and not as a splash: about 32
+   *  metres a second, which is a dive out of the sky and not off a pier. */
+  slams: 1.35,
   drops: 380,
   mist: 20,
   /** The camera draws back to see it, to this many times as far off, and is

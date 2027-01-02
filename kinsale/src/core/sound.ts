@@ -1,4 +1,4 @@
-import {BLAST} from "../config";
+import {BLAST, CANNON} from "../config";
 import {Organ} from "../fair/organ";
 import {CarSound} from "./carSound";
 import type {CarNoise} from "../ui/carSounds";
@@ -30,7 +30,8 @@ const KNOCK = [
   [1690, 0.09, 0.005],
 ] as const;
 
-/** What somebody can go up from with a bang: nothing, in mid-air. */
+/** What somebody can go up from with a bang, or come down on: nothing, in
+ *  mid-air. */
 export type From =
   "stones" | "grass" | "sand" | "rock" | "roof" | "water" | "air";
 
@@ -97,6 +98,27 @@ const LIFTS: Record<
     bloops: [16, 260, 760, 0.3, 0.11],
   },
 };
+
+/** Coming down on any of those with a bang, next to going up from it. Going up
+ *  is a push and then air; this is all of it at once, and then the ground. */
+const LANDS = {
+  /** How loud it is for no power at all, and how much more for each unit of it;
+   *  and as loud as it gets. From a bit of a drop it is only a thump. */
+  loud: [0.2, 0.7],
+  most: 1.15,
+  /** The thump starts this much higher, which is the smack of it and all that
+   *  a tablet has the speakers for, ends this much lower, and is this much
+   *  longer. */
+  smack: 1.7,
+  deep: 0.85,
+  long: 1.35,
+  /** The air that comes down with them, squashed flat: from how high to how
+   *  low, how loud, and how long. */
+  air: [2200, 260, 0.9, 0.22],
+  /** And the ground grumbling after: how high, how narrow, how loud, how long,
+   *  and how long after. Not in the water, which has its own. */
+  grumble: [150, 0.8, 1.5, 0.8, 0.07],
+} as const;
 
 /** Water being stirred up: how high the churning of it is and the fizz on top,
  *  how loud each is, how many bubbles a second there are at first and in the
@@ -409,17 +431,54 @@ export class Sound {
       fall: hard ? 0.7 : 1.9,
     });
     const loud = Math.min(1.2, 0.5 + power * 0.25);
-    const {boom, burst, fall, bits, swish, bloops} = LIFTS[from];
-    const [high, low, thump, long] = boom;
+    this.thump(LIFTS[from].boom, loud);
+    this.breaks(from, loud, BLAST.hollow.open);
+  }
+
+  /** Coming down with a bang, as it sounds on whatever that is. */
+  land(on: Exclude<From, "air">, power: number): void {
+    if (!this.ready) {
+      return;
+    }
+    const [least, more] = LANDS.loud;
+    const loud = Math.min(LANDS.most, least + more * power);
+    const [from, to, much, lasts] = LANDS.air;
+    this.sweep([from, to], 0.5, much * loud, 0.004, {fall: lasts});
+    const [high, low, thump, long] = LIFTS[on].boom;
+    this.thump(
+      [high * LANDS.smack, low * LANDS.deep, thump, long * LANDS.long],
+      loud,
+    );
+    if (on !== "water") {
+      const [pitch, narrow, level, fall, late] = LANDS.grumble;
+      this.sweep([pitch, pitch * 0.5], narrow, level * loud, 0.05, {
+        fall,
+        late,
+      });
+    }
+    this.breaks(on, loud, CANNON.hollow.open);
+  }
+
+  /** The weight of a bang: see LIFTS. */
+  private thump(
+    [high, low, level, long]: readonly [number, number, number, number],
+    loud: number,
+  ): void {
     this.note(
       "sine",
       [
         [0, high],
         [long * 0.8, low],
       ],
-      thump * loud,
+      level * loud,
       long,
     );
+  }
+
+  /** And what it breaks, and all of that coming down again. A hollow in the
+   *  water is open for so many seconds. */
+  private breaks(from: Exclude<From, "air">, loud: number, open: number): void {
+    const {burst, fall, bits, swish, bloops} = LIFTS[from];
     this.sweep([burst[0], burst[0] * 0.4], burst[1], burst[2] * loud, 0.006, {
       fall: burst[3],
     });
@@ -475,7 +534,7 @@ export class Sound {
     }
     if (from === "water") {
       // The hollow that was pressed into it shuts again, with a gulp.
-      const shuts = BLAST.hollow.open * 0.85;
+      const shuts = open * 0.85;
       this.note(
         "sine",
         [

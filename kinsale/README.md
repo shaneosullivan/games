@@ -534,6 +534,7 @@ ground whether or not they can fly: that is theirs to choose again once off it.
   (`SWIM.stir`, `play/spray.ts`), and up is the same launch: the water is blown
   outwards and pressed down into a bowl under them (`BLAST`). What it sounds like
   is by what they go up from: `LIFTS` in `core/sound.ts`, `liftsFrom` in `main.ts`.
+  Coming down fast is heard by what they land on, in the same way (`LANDS`).
   **Up, tapped twice, is the same launch** (`LAUNCH.twice`), from the ground or
   the air.
 - **The camera swings round behind them as they go** (`FOLLOW.swing`). While the

@@ -17,6 +17,7 @@ import {Roger} from "./horses/roger";
 import {Meeting, Sport} from "./meeting/meeting";
 import {Herd} from "./horses/herd";
 import {
+  CANNON,
   DISTANT,
   BAKERY,
   ROGER,
@@ -901,7 +902,13 @@ async function build(
     if (!own.boundingSphere && geometry.attributes.position.array) {
       own.computeBoundingSphere();
     }
-    if (own.boundingSphere && !userData.copied) {
+    // Nor the nearest trees, which are put in as somebody comes near them: there
+    // are none in it yet, and nothing at all is too small to see from anywhere.
+    if (
+      own.boundingSphere &&
+      !own.boundingSphere.isEmpty() &&
+      !userData.copied
+    ) {
       const about = own.boundingSphere.clone().applyMatrix4(mesh.matrixWorld);
       const each = (userData.each as number | undefined) ?? about.radius;
       const {index, attributes} = geometry;
@@ -1001,8 +1008,13 @@ async function build(
     }
     return underfoot(x, z, floor) === "grass" ? "grass" : "stones";
   };
-  /** And what it sounds like to go up from there with a bang. */
-  const liftsFrom = (x: number, z: number, floor: number): From => {
+  /** And what it sounds like to go up from there, or come down on it, with a
+   *  bang. */
+  const liftsFrom = (
+    x: number,
+    z: number,
+    floor: number,
+  ): Exclude<From, "air"> => {
     const made = decks.madeOf(x, z, floor);
     if (made) {
       return made === "rock" ? "rock" : made === "grass" ? "grass" : "stones";
@@ -1985,17 +1997,20 @@ async function build(
   flyer.onBang = (bang, leaving) => {
     rush.burst(bang, leaving);
     herd.scare(bang);
+    const {x, y, z} = bang.at;
+    const on = bang.on === "water" ? "water" : liftsFrom(x, z, y);
     if (leaving) {
-      const {x, y, z} = bang.at;
-      const wet = bang.on === "water";
-      sound.lift(wet ? "water" : liftsFrom(x, z, y), bang.power);
+      sound.lift(on, bang.power);
+    } else if (bang.on !== "water" || bang.power > CANNON.slams) {
+      sound.land(on, bang.power);
+    } else {
+      sound.splash(bang.power);
     }
     if (bang.on === "water") {
       if (leaving) {
         spray.blast(bang.at, bang.power);
       } else {
         spray.cannonball(bang.at, bang.power);
-        sound.splash(bang.power);
       }
       gulls.scare(bang.at, GULLS.splash);
       waders.scare(bang.at, GULLS.splash);
@@ -2882,7 +2897,9 @@ async function build(
     fewer(1);
     gauge.lap("reflection");
     const hole = flyer.driven
-      ? PEEPHOLE.kart
+      ? garage.now.bike
+        ? PEEPHOLE.bike
+        : PEEPHOLE.kart
       : flyer.riding
         ? PEEPHOLE.horse
         : PEEPHOLE.foot;
