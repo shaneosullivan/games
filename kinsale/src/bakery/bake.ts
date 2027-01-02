@@ -7,6 +7,7 @@ import {
   type Colour,
   DEEP,
   FINE,
+  BITS,
   KINDS,
   SLOTS,
   WIDE,
@@ -24,7 +25,8 @@ import {Garnish} from "./garnish";
 // Whatever goes in the oven. All of it is picked up and held over the bowl, and
 // tips out for as long as it is there; then it is stirred with a finger, put in
 // its tin with the piping bag, and baked. What tin that is, and what goes on top
-// of it once it is out, is for each of them to say: muffins, banana bread, cake.
+// of it once it is out, is for each of them to say: muffins, banana bread, cake,
+// crumble.
 
 const B = BAKERY.bakes;
 const TINS = BAKERY.views.tins.at;
@@ -59,13 +61,20 @@ export interface Plan {
   runs: number;
   /** Seconds in the oven to be done. */
   takes: number;
+  /** Whether none of it is done with the bag: once it is stirred it is put on by
+   *  hand. */
+  byHand?: boolean;
   /** Whether what goes on it is put there before it is baked. */
   dressed?: boolean;
   /** Whether icing is poured over it, and not put on with the bag. */
   covers: boolean;
+  /** Whether it is never smooth, but crumbs. */
+  crumbly?: boolean;
   /** Where the tip of the bag is held, over whatever the tin stands on. */
   tip: number;
   says: {
+    /** If that is not with a spoon. */
+    stir?: string;
     fill: string;
     enough: string;
     over: string;
@@ -94,7 +103,7 @@ export abstract class Bake implements Cook {
   dish: Dish | null = null;
   asks: Asks = {view: "mix", hint: ""};
   stage: Stage = "tip";
-  readonly things: Array<Thing>;
+  readonly things: Array<Thing> = [];
   /** The oven's door and its light: the kitchen shows them. */
   readonly oven = {open: 0, lit: 0};
   readonly mix = unmixed();
@@ -116,8 +125,8 @@ export abstract class Bake implements Cook {
   protected readonly bowl: THREE.Mesh;
   private held: Thing | null = null;
   private readonly stream = new Stream(0xfdfdf8);
-  private readonly surface: THREE.Mesh;
-  private readonly spoon = new THREE.Group();
+  protected readonly surface: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+  protected readonly spoon = new THREE.Group();
   private stirring: {x: number; z: number} | null = null;
   private readonly spoonAt = new THREE.Vector2(0.05, 0);
   private wound = 0;
@@ -128,16 +137,7 @@ export abstract class Bake implements Cook {
     protected readonly plan: Plan,
   ) {
     const {group} = this;
-    const all = Object.keys(plan.wants) as Array<What>;
-    this.things = all.map((what, k) => {
-      const [x, z] =
-        SLOTS[Math.round((k / (all.length - 1)) * (SLOTS.length - 1))];
-      const one = vessel(what);
-      const home = new THREE.Vector3(x, 0, z);
-      one.position.copy(home);
-      group.add(one);
-      return {what, group: one, home, tip: 0, in: 0, owed: 0};
-    });
+    this.lay();
     this.bowl = turned(
       [
         [0, 0],
@@ -157,7 +157,7 @@ export abstract class Bake implements Cook {
     this.bowl.position.set(BOWL[0], 0, BOWL[1]);
     this.surface = new THREE.Mesh(
       new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
-      batter(plan.even, plan.dots, this.mix),
+      batter(plan.even, plan.dots, this.mix, plan.crumbly),
     );
     this.surface.receiveShadow = true;
     this.surface.position.set(BOWL[0], 0, BOWL[1]);
@@ -209,7 +209,13 @@ export abstract class Bake implements Cook {
           this.stage === "top" ? this.on(x - PLATE[0], z - PLATE[2]) : null;
         return on === null ? null : on + 0.011;
       },
-      plan.covers ? {cover: (colour, much) => this.pourOver(colour, much)} : {},
+      {
+        ...(plan.covers && {
+          cover: (colour: number, much: number) => this.pourOver(colour, much),
+        }),
+        uncover: (x, z, much) => this.rubOff(x - PLATE[0], z - PLATE[2], much),
+        wipe: (x, z, r) => this.wipeOff(x - PLATE[0], z - PLATE[2], r),
+      },
     );
     this.tray.add(this.spills);
     this.tray.position.set(...this.shelf);
@@ -226,6 +232,24 @@ export abstract class Bake implements Cook {
     );
   }
 
+  /** Stands everything that it wants round the bowl, in place of what was. */
+  protected lay(): void {
+    const {group, things, plan} = this;
+    for (const thing of things.splice(0)) {
+      group.remove(thing.group);
+    }
+    const all = Object.keys(plan.wants) as Array<What>;
+    all.forEach((what, k) => {
+      const [x, z] =
+        SLOTS[Math.round((k / (all.length - 1)) * (SLOTS.length - 1))];
+      const one = vessel(what);
+      const home = new THREE.Vector3(x, 0, z);
+      one.position.copy(home);
+      group.add(one);
+      things.push({what, group: one, home, tip: 0, in: 0, owed: 0});
+    });
+  }
+
   /** Where the bag is over the tin, which is at nothing. */
   protected abstract mouth(x: number, z: number): Mouth;
   /** What comes out of the bag in `dt` goes in there. */
@@ -235,15 +259,53 @@ export abstract class Bake implements Cook {
   protected abstract get used(): number;
   /** The tin as it is now, risen so much. */
   protected abstract rising(rise: number, dt: number): void;
+  /** How high what it is put down on is, over the plate. */
+  protected get stands(): number {
+    return 0;
+  }
+  /** What else there is to choose while it goes in the tin. */
+  protected filling(): Partial<Asks> {
+    return {};
+  }
+  /** Back to an empty tin, with more of it in the bag. */
+  protected another(): void {
+    const {tray, garnish} = this;
+    this.stage = "fill";
+    this.clock = 0;
+    this.pressed = false;
+    this.look.done.value = 0;
+    this.at.set(TINS[0], this.plan.tip, TINS[2]);
+    garnish.choose("");
+    // Or the jug would be left hanging there.
+    garnish.step(0);
+    this.spills.clear();
+    this.spills.visible = true;
+    tray.add(this.spills);
+    // All of that is in the bag by now.
+    this.bowl.visible = false;
+    this.level = 0;
+  }
   /** Out of the tin and on to the plate. */
   protected abstract served(): void;
   /** What is going on up there, once it is on the plate. */
   protected topping(_dt: number): void {}
-  protected abstract tops(): {hint: string; tools: Array<Pick>};
+  protected abstract tops(): {
+    hint: string;
+    tools: Array<Pick>;
+    picks?: Array<Pick>;
+  };
   /** How high it is there, above the plate, or nothing where there is only
    *  that. */
   protected abstract on(x: number, z: number): number | null;
   protected pourOver(_colour: number, _dt: number): void {}
+  /** The icing is being rubbed off, from there. Whether there was any. */
+  protected rubOff(_x: number, _z: number, _dt: number): boolean {
+    return false;
+  }
+  /** Anything else of its own that a sponge takes off. Whether it did. */
+  protected wipeOff(_x: number, _z: number, _r: number): boolean {
+    return false;
+  }
   protected abstract marks(): Dish["marks"];
   /** The bag, when what it has in it is icing. */
   protected icing(_dt: number): {at: THREE.Vector3; on: boolean} | null {
@@ -347,6 +409,13 @@ export abstract class Bake implements Cook {
     }
   }
 
+  never(): void {
+    if (this.stage === "top") {
+      this.garnish.drop();
+    }
+    this.up();
+  }
+
   pick(id: string): void {
     const {kit} = this;
     if (id === "bake") {
@@ -381,7 +450,7 @@ export abstract class Bake implements Cook {
       this.stir(dt);
     } else if (this.stage === "fill") {
       squeezed = this.fill(dt);
-      bag = going.copy(this.over());
+      bag = this.plan.byHand ? null : going.copy(this.over());
     } else if (this.stage !== "tip") {
       this.spoon.visible = false;
       this.stream.show(null);
@@ -497,10 +566,13 @@ export abstract class Bake implements Cook {
           this.kit.sound.pop();
         }
       }
-      if (what === "berries" || what === "chips") {
+      if (BITS.includes(what)) {
         this.mix.dots.value = thing.in;
       } else if (what in this.mix) {
         this.mix[what as "flour"].value = thing.in;
+      } else if (what !== "sugar") {
+        // Whatever else there is, is for the taste, as cocoa is.
+        this.mix.cocoa.value = thing.in;
       }
       if (thing.in >= 1) {
         this.held = null;
@@ -557,7 +629,7 @@ export abstract class Bake implements Cook {
       this.powder.drop(from, going, this.plan.runs, 1.9);
     }
     if (mix.mixed.value >= 1) {
-      this.stage = "fill";
+      this.stage = this.plan.byHand ? "dress" : "fill";
       this.clock = 0;
       this.stirring = null;
       this.at.set(TINS[0], this.plan.tip, TINS[2]);
@@ -611,7 +683,7 @@ export abstract class Bake implements Cook {
     this.spills.add(m);
   }
 
-  private shift(t: number): void {
+  protected shift(t: number): void {
     const {tray, surface, bowl} = this;
     bowl.position.x = BOWL[0] - 0.36 * t;
     bowl.position.z = BOWL[1] - 0.05 * t;
@@ -658,7 +730,8 @@ export abstract class Bake implements Cook {
       const over = s(clock, 1.1, 2.1);
       tray.position.set(
         inside[0] + (PLATE[0] - inside[0]) * over,
-        inside[1] * (1 - over),
+        // Up first, if there is something there already.
+        inside[1] * (1 - over) + this.stands * s(clock, 0.9, 1.4),
         inside[2] + (0.22 - inside[2]) * home + (PLATE[2] - 0.22) * over,
       );
       if (clock > 2.1) {
@@ -666,7 +739,7 @@ export abstract class Bake implements Cook {
         this.clock = 0;
         this.kit.sound.sizzle(0, false);
         tray.remove(this.spills);
-        tray.position.set(PLATE[0], 0.011, PLATE[2]);
+        tray.position.set(PLATE[0], 0.011 + this.stands, PLATE[2]);
         this.served();
         this.kit.sound.clink();
       }
@@ -699,7 +772,7 @@ export abstract class Bake implements Cook {
       asks.hint =
         this.slops > 3 && this.wound > 0.1
           ? "Gently! It is going over the side"
-          : "Stir it round and round with your finger";
+          : (says.stir ?? "Stir it round and round with your finger");
       asks.done = this.mix.mixed.value;
     } else if (stage === "fill") {
       const {any, all, over} = this.filled;
@@ -710,6 +783,7 @@ export abstract class Bake implements Cook {
           ? [{id: "dress", art: "🥫", says: "Now the sauce"}]
           : [{id: "bake", art: "🔥", says: "Into the oven"}];
       }
+      Object.assign(asks, this.filling());
     } else if (stage === "dress") {
       asks = this.dressing();
     } else if (stage === "in") {
@@ -734,9 +808,13 @@ export abstract class Bake implements Cook {
       asks.view = "plate";
       if (!this.finish) {
         asks.lift = B.lift;
-        Object.assign(asks, this.tops(), {tool: this.garnish.tool});
         asks.picks = [{id: "eat", art: "😋", says: "Ready to eat"}];
+        Object.assign(asks, this.tops(), {tool: this.garnish.tool});
       }
+    }
+    if (asks.view === "plate" && this.stands) {
+      asks.more = this.stands;
+      asks.lift = (asks.lift ?? 0) + this.stands * 0.5;
     }
     this.asks = asks;
   }

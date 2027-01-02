@@ -261,6 +261,39 @@ export class Sauce {
     this.wet = kind.runs;
   }
 
+  /** Wiped off within `r` of there, and what hung down from there with it. What
+   *  there was, and whether that was the last of it. */
+  wipe(x: number, z: number, r: number): {any: boolean; empty: boolean} {
+    const {deep, drips} = this;
+    let [any, left] = [false, false];
+    if (!this.group.visible) {
+      return {any, empty: true};
+    }
+    for (let k = 0; k < deep.length; k++) {
+      if (deep[k] > 0) {
+        const px = this.x + (((k % N) + 0.5) / N - 0.5) * SIZE;
+        const pz = this.z + ((Math.floor(k / N) + 0.5) / N - 0.5) * SIZE;
+        if (Math.hypot(px - x, pz - z) < r) {
+          // Less than this is not to be seen.
+          any ||= deep[k] > 0.2;
+          deep[k] = 0;
+        } else {
+          left ||= deep[k] > 0.2;
+        }
+      }
+    }
+    const hung = drips.filter(
+      d => Math.hypot(d.from.x - x, d.from.z - z) >= r + 0.006,
+    );
+    any ||= hung.length < drips.length;
+    drips.splice(0, drips.length, ...hung);
+    if (any) {
+      // For long enough to be seen to have gone.
+      this.wet = Math.max(this.wet, 0.05);
+    }
+    return {any, empty: !left && !drips.length};
+  }
+
   /** Over the edge there, as far down as `low` and no further. */
   drip(from: THREE.Vector3, out: number, low: number): void {
     const {drip} = this.kind;

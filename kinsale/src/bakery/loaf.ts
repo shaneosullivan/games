@@ -1,26 +1,20 @@
 import * as THREE from "three";
 import {BAKERY} from "../config";
 import {Bake, type Mouth} from "./bake";
+import {Banana} from "./banana";
 import {BOWL, turned} from "./bowl";
 import {type Asks, type Finger, type Kit, near} from "./cook";
 import {Dough} from "./dough";
 import {Spring, cooks} from "./food";
 import {tools} from "./garnish";
-import {ICES, runny, slice} from "./toppings";
+import {ICES, runny} from "./toppings";
 
-// Banana bread. The bananas are squashed first, and then it is as for anything
+// Banana bread. The banana is squashed first, and then it is as for anything
 // else that is stirred; but it goes into a long tin, and comes out of it a loaf.
 
 const L = BAKERY.loaf;
 
-interface Round {
-  one: THREE.Group;
-  /** How flat it is, from 0 to 1, and on its way there. */
-  flat: number;
-  tall: Spring;
-}
-
-/** What the bananas are squashed with. */
+/** What the banana is squashed with. */
 function masher(): THREE.Group {
   const g = new THREE.Group();
   const steel = new THREE.MeshStandardMaterial({
@@ -65,7 +59,7 @@ function masher(): THREE.Group {
 
 export class Loaf extends Bake {
   readonly dough = new Dough({...L.tin, cracks: true});
-  readonly rounds: Array<Round> = [];
+  readonly banana = new Banana();
   private readonly loaf = new THREE.Group();
   private readonly tin: THREE.Mesh;
   private readonly hop = new Spring(1, 420, 11);
@@ -99,23 +93,7 @@ export class Loaf extends Bake {
     });
     this.stage = "mash";
     this.at.set(BOWL[0], 0, BOWL[1] - 0.02);
-    for (let k = 0; k < L.rounds; k++) {
-      const one = slice(0.0165, 0.021);
-      const r = 0.068 * Math.sqrt((k + 0.4) / L.rounds);
-      const a = k * 2.4;
-      one.position.set(
-        BOWL[0] + Math.cos(a) * r,
-        0.012 + r * r * 3,
-        BOWL[1] + Math.sin(a) * r,
-      );
-      one.rotation.set(
-        (Math.random() - 0.5) * 0.7,
-        Math.random() * 6,
-        (Math.random() - 0.5) * 0.7,
-      );
-      this.rounds.push({one, flat: 0, tall: new Spring(1, 700, 20)});
-      this.group.add(one);
-    }
+    this.group.add(this.banana.mesh);
     this.group.add(this.masher);
 
     const baked = cooks(
@@ -171,7 +149,7 @@ export class Loaf extends Bake {
   }
 
   protected mash(dt: number): boolean {
-    const {masher: tool, rounds, at} = this;
+    const {masher: tool, at} = this;
     const x = THREE.MathUtils.clamp(at.x - BOWL[0], -0.06, 0.06);
     const z = THREE.MathUtils.clamp(at.z - BOWL[1], -0.06, 0.06);
     const soon = 1 - Math.exp(-22 * dt);
@@ -184,38 +162,16 @@ export class Loaf extends Bake {
     tool.position.y = this.down1.step(low ? 0.022 : 0.1, dt);
     if (this.pressed && this.pumped <= 0 && this.clock > 0.1) {
       this.pumped += L.pumps;
-      let any = false;
-      for (const r of rounds) {
-        const [dx, dz] = [
-          r.one.position.x - BOWL[0] - x,
-          r.one.position.z - BOWL[1] - z,
-        ];
-        const off = Math.hypot(dx, dz) || 1e-3;
-        if (off < L.reach) {
-          any ||= r.flat < 1;
-          r.flat = Math.min(1, r.flat + L.squash);
-          // And out from under it.
-          r.one.position.x += (dx / off) * 0.004;
-          r.one.position.z += (dz / off) * 0.004;
-        }
-      }
-      if (any) {
+      if (this.banana.press(x, z)) {
         this.kit.sound.splat(0.5);
       }
     }
-    const done = this.mashed;
-    for (const r of rounds) {
-      const tall = Math.max(0.1, r.tall.step(1 - 0.8 * r.flat, dt));
-      const wide = Math.min(1.9, 1 / Math.sqrt(tall));
-      r.one.scale.set(wide, tall, wide);
-      const flat = 1 - r.flat;
-      r.one.rotation.x *= Math.min(1, flat + 0.94);
-      r.one.rotation.z *= Math.min(1, flat + 0.94);
-    }
-    this.level = L.banana * done;
+    this.banana.show(dt);
+    const done = this.banana.mashed;
+    this.level = L.banana.level * done;
     this.mix.banana.value = done;
     if (done >= 1) {
-      rounds.forEach(r => this.group.remove(r.one));
+      this.group.remove(this.banana.mesh);
       tool.visible = false;
       this.kit.sound.cheer();
       return true;
@@ -223,15 +179,11 @@ export class Loaf extends Bake {
     return false;
   }
 
-  private get mashed(): number {
-    return this.rounds.reduce((sum, r) => sum + r.flat, 0) / L.rounds;
-  }
-
   protected mashing(): Asks {
     return {
       view: "mix",
-      hint: "Squash the bananas! Press down all over them",
-      done: this.mashed,
+      hint: "Squash the banana! Press down all along it",
+      done: this.banana.mashed,
       picks: [],
     };
   }
@@ -297,6 +249,19 @@ export class Loaf extends Bake {
     this.ice.visible = true;
   }
 
+  protected rubOff(x: number, z: number, dt: number): boolean {
+    if (!this.covering || this.on(x, z) === null) {
+      return false;
+    }
+    this.covering = Math.max(0, this.covering - dt * BAKERY.cake.ices);
+    this.cover.spread.value = this.covering;
+    if (!this.covering) {
+      this.ice.visible = false;
+      this.garnish.used.delete("ice");
+    }
+    return true;
+  }
+
   protected tops() {
     return {
       hint: this.garnish.hint,
@@ -309,6 +274,7 @@ export class Loaf extends Bake {
         "strawberries",
         "raspberries",
         "sugar",
+        "off",
       ),
     };
   }

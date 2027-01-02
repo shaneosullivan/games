@@ -12,11 +12,12 @@ import {
 } from "./cook";
 import {Floppy} from "./floppy";
 import {Pool, Stream, cooks} from "./food";
+import {Jug} from "./jug";
 import {Garnish, tools} from "./garnish";
 import {Pan} from "./pan";
 import {Sauce} from "./sauce";
 
-// Pancakes, three in a pile. Batter is poured for as long as a finger is down,
+// Pancakes, up to ten in a pile. Batter is poured for as long as a finger is down,
 // and cooks until it bubbles. Then a flick tosses it: the pan is swung, the
 // pancake leaves it, and how it comes down is up to how hard that was.
 
@@ -127,6 +128,7 @@ export class Pancakes implements Cook {
   now = new Pancake();
   readonly pile: Array<Pancake> = [];
   private readonly stream = new Stream(BATTER);
+  private readonly jug = new Jug(BATTER);
   private readonly sauces = {
     lemon: new Sauce(LEMON, PLATE[0], PLATE[2], LIES),
     chocolate: new Sauce(CHOCOLATE, PLATE[0], PLATE[2], LIES * 2),
@@ -149,20 +151,33 @@ export class Pancakes implements Cook {
     this.garnish = new Garnish(
       kit.sound,
       (x, z) => {
+        // The highest of them that is there, as they do not lie right on top of
+        // each other.
         const r = Math.hypot(x - PLATE[0], z - PLATE[2]);
-        const one = this.pile.at(-1);
-        const wide = one
-          ? one.reach(Math.atan2(z - PLATE[2], x - PLATE[0])) * 0.97
-          : 0;
-        return r < wide ? this.high + 0.0008 : null;
+        const t = Math.atan2(z - PLATE[2], x - PLATE[0]);
+        const {pile} = this;
+        for (let k = pile.length - 1; k >= 0; k--) {
+          if (r < pile[k].reach(t) * 0.97) {
+            return this.high + 0.0008 - (pile.length - 1 - k) * C.thick * 1.25;
+          }
+        }
+        return null;
       },
       {
+        ledge: C.thick,
         pours: {
           begin: id => {
             const top = this.pile.at(-1)?.body;
             if (top) {
               this.sauces[id].lay(top, (x, z) => this.garnish.spreadOn(x, z));
             }
+          },
+          wipe: (x, z, r) => {
+            const {lemon, chocolate} = this.sauces;
+            return {
+              lemon: lemon.wipe(x, z, r),
+              chocolate: chocolate.wipe(x, z, r),
+            };
           },
           land: (id, x, z, share) => {
             const {middle} = this.pile.at(-1)!.body!;
@@ -175,6 +190,7 @@ export class Pancakes implements Cook {
     this.group.add(
       this.pan.group,
       this.stream.mesh,
+      this.jug.group,
       this.garnish.group,
       this.sauces.lemon.group,
       this.sauces.chocolate.group,
@@ -187,9 +203,17 @@ export class Pancakes implements Cook {
     return 0.011 + this.pile.length * C.thick * 1.25;
   }
 
+  /** How much taller it is than a good pile. */
+  private get more(): number {
+    return Math.max(0, this.pile.length - C.good) * C.thick * 1.25;
+  }
+
   down(finger: Finger): void {
     if (this.stage === "top") {
       this.garnish.down(finger);
+      return;
+    }
+    if (this.stage === "lost") {
       return;
     }
     this.finger = {x: finger.x, y: finger.y};
@@ -209,7 +233,7 @@ export class Pancakes implements Cook {
       this.garnish.move(finger);
       return;
     }
-    if (!start || this.stage === "over") {
+    if (!start || this.stage === "over" || this.stage === "lost") {
       return;
     }
     const c = THREE.MathUtils.clamp;
@@ -246,6 +270,11 @@ export class Pancakes implements Cook {
     }
   }
 
+  never(): void {
+    this.garnish.drop();
+    this.up();
+  }
+
   private poured(): void {
     this.pouring = false;
     // A drop is no pancake.
@@ -263,17 +292,37 @@ export class Pancakes implements Cook {
     );
     this.pan.to.z = 0;
     this.pan.flip(so);
-    this.drift = THREE.MathUtils.clamp(aside * 0.12, -0.16, 0.16);
+    this.astray = Math.abs(aside) > fast * C.crooked || fast > C.wild;
+    this.side = Math.sign(aside) || 1;
+    if (this.astray) {
+      // It may come down half on the plate.
+      this.now.body!.floor = (x, z) => {
+        const r = Math.hypot(x - PLATE[0], z - PLATE[2]);
+        if (r > 0.156) {
+          return 0;
+        }
+        // Up the rim of it.
+        const rim = 0.011 + 0.01 * THREE.MathUtils.smoothstep(r, 0.095, 0.15);
+        return this.pile.length && r < 0.1 ? this.high : rim;
+      };
+    }
+    this.drift = THREE.MathUtils.clamp(aside * 0.12, -0.16, 0.16) * 9;
     this.stage = "air";
     this.clock = 0;
     this.peak = 0;
     this.upWas = this.now.body!.faces.y > 0;
+    this.wasAt = this.now.body!.middle.x;
     this.kit.sound.whoosh();
   }
   /** A flick has begun, and how hard it is to be is still being seen. */
   private winds: {left: number; fast: number; aside: number} | null = null;
   private drift = 0;
+  /** So badly that there is no getting under it. */
+  private astray = false;
+  /** Which side of the pan it is going over. */
+  private side = 1;
   private upWas = true;
+  private wasAt = 0;
   /** How high it has been, this time. */
   private peak = 0;
 
@@ -326,26 +375,31 @@ export class Pancakes implements Cook {
       // They keep under it, mostly. A finger that is down has the last word.
       const {x, z} = body.middle;
       const c = THREE.MathUtils.clamp;
-      if (!this.finger) {
+      if (this.astray) {
+        pan.to.x = 0;
+      } else if (!this.finger) {
         pan.to.x = c(x * 0.9, -P.roams, P.roams);
       }
-      pan.to.z = c(z, -0.12, 0.14);
+      pan.to.z = this.astray ? 0 : c(z, -0.12, 0.14);
     }
     pan.step(dt);
     this.pour(dt);
-    if (
-      stage === "first" ||
-      stage === "second" ||
-      stage === "lost" ||
-      stage === "pour"
-    ) {
+    if (stage === "first" || stage === "second" || stage === "pour") {
       this.fry(dt, heat);
     }
-    body?.step(
-      dt,
-      stage === "over" || stage === "lost" ? null : pan,
-      stage === "air" && this.clock < 0.24 ? this.drift * 9 : 0,
-    );
+    let aside = stage === "air" && this.clock < 0.24 ? this.drift : 0;
+    if (stage === "air" && this.astray && body) {
+      // Down beside the pan, and not so far off that nobody sees it.
+      const {x} = body.middle;
+      if (this.away) {
+        aside = (this.side * C.astray - x) * 70 - ((x - this.wasAt) / dt) * 13;
+      }
+      this.wasAt = x;
+    }
+    if (stage !== "top") {
+      // The last of ten is on the pile by then, and would be held up by itself.
+      body?.step(dt, stage === "over" ? null : pan, aside);
+    }
     if (stage === "air" && body) {
       this.fly(body);
     } else if (stage === "over" && body && this.clock > 1.15) {
@@ -357,11 +411,6 @@ export class Pancakes implements Cook {
         this.another();
       }
       kit.sound.clink();
-    } else if (stage === "lost" && this.clock > 1.9) {
-      if (body) {
-        this.group.remove(body.mesh);
-      }
-      this.another();
     }
     if (stage === "top") {
       this.garnish.step(dt);
@@ -381,15 +430,22 @@ export class Pancakes implements Cook {
   }
 
   private pour(dt: number): void {
-    const {now, pan, stream} = this;
-    if (!this.pouring) {
+    const {now, pan, stream, jug} = this;
+    const left = C.many - this.pile.length - now.pool.much / C.most;
+    jug.step(
+      dt,
+      this.stage === "pour",
+      this.pouring,
+      THREE.MathUtils.clamp(left / C.many, 0, 1),
+    );
+    if (!this.pouring || !jug.pours) {
       stream.show(null);
       return;
     }
     const {pool} = now;
     pool.mesh.visible = true;
     pool.much += C.pours * dt;
-    from.set(0, 0.2, 0);
+    from.copy(this.jug.group.position);
     stream.show(from, 0.005, 0.0052);
     // Where it falls is where it is, whatever the pan is at.
     pool.x += (-pan.group.position.x - pool.x) * (1 - Math.exp(-4 * dt));
@@ -422,7 +478,7 @@ export class Pancakes implements Cook {
       }
       return;
     }
-    if (body.touching > 30 && this.stage !== "lost") {
+    if (body.touching > 30) {
       const side = body.faces.y > 0 ? now.under : now.top;
       side.done.value += more * Math.min(1, body.open);
     }
@@ -444,11 +500,19 @@ export class Pancakes implements Cook {
       return;
     }
     const off = Math.hypot(middle.x - position.x, middle.z - position.z);
+    const clear = Math.min(off, Math.hypot(middle.x, middle.z));
+    if (this.astray && clear < P.r + P.lean + 0.06 && this.clock < 2.5) {
+      // Only the side of the pan, and it is still on its way over that. The pan
+      // may be off somewhere itself, and is coming back to the ring.
+      return;
+    }
     if (off > P.r + P.lean * 0.6) {
       this.stage = "lost";
       this.clock = 0;
       this.away = false;
-      this.say("Oops! Off it went. Never mind, there is more batter", true);
+      // They have to begin again, so there is nothing more to do with the pan.
+      this.finger = null;
+      this.pan.still();
       this.kit.sound.splat(1);
       return;
     }
@@ -521,7 +585,7 @@ export class Pancakes implements Cook {
         got: sides.reduce((a, b) => a + b, 0) / sides.length,
       },
       {says: "Flipping", got: Math.min(1, this.clean / this.pile.length)},
-      {says: "A good pile", got: this.pile.length / C.many},
+      {says: "A good pile", got: Math.min(1, this.pile.length / C.good)},
       {says: "Something on top", got: this.garnish.used.size ? 1 : 0},
     ];
     this.dish = {marks, stars: starsFor(marks)};
@@ -537,6 +601,8 @@ export class Pancakes implements Cook {
     const done = facing.done.value;
     if (stage === "top") {
       asks.view = "plate";
+      asks.more = this.more;
+      asks.lift = this.more * 0.5;
       asks.heat = false;
       if (!this.finish) {
         asks.hint = this.garnish.hint;
@@ -551,6 +617,7 @@ export class Pancakes implements Cook {
           "blueberries",
           "banana",
           "chocolate",
+          "off",
         );
         asks.tool = this.garnish.tool;
       }
@@ -566,6 +633,12 @@ export class Pancakes implements Cook {
       if (pile.length && !this.pouring) {
         asks.picks = [{id: "pile", art: "🥞", says: "That is enough"}];
       }
+    } else if (stage === "lost") {
+      asks.heat = false;
+      asks.aside = this.side * C.astray * 0.55;
+      asks.hint = "Your pancake fell off! Try again";
+      asks.bad = true;
+      asks.picks = [{id: "again", art: "🔄", says: "Try again"}];
     } else if (stage === "over") {
       asks.view = "plate";
     } else if (stage === "first" || stage === "second") {
@@ -619,6 +692,7 @@ export class Pancakes implements Cook {
       },
       inside: 0xf3dba2,
       layers: this.pile.length,
+      more: this.more,
     };
   }
 

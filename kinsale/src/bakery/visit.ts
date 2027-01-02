@@ -7,7 +7,8 @@ import type {Picture} from "../render/picture";
 import {type BakeryGlass, buildBakery} from "../ui/bakery";
 import {Bake} from "./bake";
 import {Cake} from "./cake";
-import type {Cook, Finger, Recipe, View} from "./cook";
+import type {Asks, Cook, Finger, Recipe, View} from "./cook";
+import {Crumble} from "./crumble";
 import {Eating, Hands} from "./eating";
 import {Eggs} from "./eggs";
 import {type Kitchen, buildKitchen} from "./kitchen";
@@ -26,6 +27,8 @@ const {degToRad, clamp} = THREE.MathUtils;
 
 const look = new THREE.Vector3();
 const eye = new THREE.Vector3();
+const spot = new THREE.Vector3();
+const PLATE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 export class Bakery {
   /** Nothing of the town is to be drawn. */
@@ -61,6 +64,19 @@ export class Bakery {
     vy: 0,
   };
   private stamp = 0;
+  /** How far round the dish they have gone, how high up and how near, and how far
+   *  they are on the way there. */
+  private readonly round = {
+    turn: 0,
+    up: 0,
+    near: 1,
+    nowTurn: 0,
+    nowUp: 0,
+    nowNear: 1,
+  };
+  private seen: View = "all";
+  /** A finger that is not on the dish is going round it. */
+  private going: {x: number; y: number} | null = null;
 
   constructor(
     private readonly host: HTMLElement,
@@ -84,8 +100,28 @@ export class Bakery {
       cook: which => void this.glass.behind(() => this.start(which)),
       again: () => void this.glass.behind(() => this.start(this.recipe)),
       eat: () => void this.eat(),
-      pick: id => (this.eating ? this.eating.eat() : this.cook?.pick(id)),
+      pick: id => {
+        if (this.eating) {
+          this.eating.eat();
+        } else if (id === "again") {
+          // It went wrong, and all of it is to be done over.
+          this.start(this.recipe);
+        } else {
+          this.cook?.pick(id);
+        }
+      },
       finger: (kind, e) => this.touch(kind, e),
+      turn: (dx, dy, near) => this.turn(dx, dy, near),
+      turns: () => this.canTurn,
+      never: () => {
+        this.going = null;
+        (this.eating ?? this.cook)?.never?.();
+      },
+      press: () => {
+        if (this.canTurn) {
+          this.round.turn += BAKERY.round.press;
+        }
+      },
       best: which => this.best()[which] ?? 0,
     });
   }
@@ -205,6 +241,7 @@ export class Bakery {
       loaf: Loaf,
       cake: Cake,
       pizza: Pizza,
+      crumble: Crumble,
     }[which];
     this.cook = new Made(kit);
     this.scene.add(this.cook.group);
@@ -239,6 +276,34 @@ export class Bakery {
     }
   }
 
+  /** Whether there is something there to go round. */
+  private get canTurn(): boolean {
+    const {cook, eating} = this;
+    const view = (eating?.asks ?? cook?.asks)?.view;
+    return !eating?.busy && (view === "plate" || view === "tins");
+  }
+
+  /** So far round and up, of 1 across the shorter way of the screen, and so much
+   *  nearer. */
+  private turn(dx: number, dy: number, near: number): void {
+    const {round} = this;
+    const R = BAKERY.round;
+    if (!this.canTurn) {
+      return;
+    }
+    round.turn -= dx * R.across;
+    // No further than it can go, or it would be a while in coming back.
+    const {from} = BAKERY.views[this.seen];
+    const tilt = Math.atan2(from[1], from[2]);
+    const most = Math.PI / 2;
+    round.up = clamp(
+      round.up + dy * R.up,
+      R.low * most - tilt,
+      R.high * most - tilt,
+    );
+    round.near = clamp(round.near / near, ...R.near);
+  }
+
   private touch(kind: "down" | "move" | "up", e: PointerEvent): void {
     const {finger, host} = this;
     const cook = this.eating ?? this.cook;
@@ -246,12 +311,21 @@ export class Bakery {
       return;
     }
     if (kind === "up") {
+      if (this.going) {
+        this.going = null;
+        return;
+      }
       cook.up();
       return;
     }
     const {left, top, width, height} = host.getBoundingClientRect();
     const least = Math.min(width, height);
     const [x, y] = [(e.clientX - left) / least, (e.clientY - top) / least];
+    if (this.going) {
+      this.turn(x - this.going.x, y - this.going.y, 1);
+      this.going = {x, y};
+      return;
+    }
     const now = e.timeStamp / 1000;
     const dt = Math.max(0.004, now - this.stamp);
     this.stamp = now;
@@ -272,6 +346,23 @@ export class Bakery {
       ),
       this.camera,
     );
+    if (kind === "down" && this.canTurn && this.seen === "plate") {
+      const [px, py, pz] = BAKERY.views.plate.at;
+      PLATE.constant = -0.011;
+      const on = finger.ray.intersectPlane(PLATE, look);
+      // Or up the side of something tall.
+      const asks = this.eating?.asks ?? this.cook?.asks;
+      const top = spot.set(px, py + (asks?.more ?? 0), pz);
+      const tall =
+        finger.ray.distanceSqToSegment(eye.set(px, py, pz), top) < 0.01;
+      if (
+        !on ||
+        (Math.hypot(on.x - px, on.z - pz) > BAKERY.round.off && !tall)
+      ) {
+        this.going = {x, y};
+        return;
+      }
+    }
     if (kind === "down") {
       cook.down(finger);
     } else {
@@ -312,7 +403,7 @@ export class Bakery {
     kitchen?.flame(asks?.heat ? this.heat : 0, this.time);
     const oven = cook instanceof Bake ? cook.oven : {open: 0, lit: 0};
     kitchen?.oven(oven.open, oven.lit);
-    this.aim(asks?.view ?? "all", asks?.lift ?? 0, dt);
+    this.aim(asks ?? {view: "all", hint: ""}, dt);
     this.camera.updateMatrixWorld();
     this.picture.draw(this.scene, this.camera);
   }
@@ -339,19 +430,53 @@ export class Bakery {
     this.glass.dish(recipe, dish);
   }
 
+  /** From there, but for how far round it they have gone. */
+  private rounded(from: THREE.Vector3, dt: number): THREE.Vector3 {
+    const {round} = this;
+    const R = BAKERY.round;
+    const k = 1 - Math.exp(-11 * dt);
+    round.nowTurn += (round.turn - round.nowTurn) * k;
+    round.nowUp += (round.up - round.nowUp) * k;
+    round.nowNear += (round.near - round.nowNear) * k;
+    const far = from.length() * round.nowNear;
+    const turn = Math.atan2(from.x, from.z) + round.nowTurn;
+    let up = Math.atan2(from.y, Math.hypot(from.x, from.z)) + round.nowUp;
+    // There is a wall behind it, so that it is from higher up there.
+    const back = -Math.cos(turn) * far;
+    const room = this.at.z - R.wall;
+    if (back * Math.cos(up) > room) {
+      up = Math.acos(Math.min(1, room / back));
+    }
+    const out = Math.cos(up) * far;
+    return eye.set(
+      Math.sin(turn) * out,
+      Math.sin(up) * far,
+      Math.cos(turn) * out,
+    );
+  }
+
   /** Looks round to whatever is being done, from as far off as has all of it in,
    *  whatever shape the screen is. */
-  private aim(view: View, lift: number, dt: number): void {
+  private aim(asks: Asks, dt: number): void {
+    const {view, lift = 0, aside = 0, more = 0} = asks;
     const {camera, host, at, from, sun} = this;
     const {at: to, from: way, wide, tall} = BAKERY.views[view];
     const aspect = host.clientWidth / Math.max(1, host.clientHeight);
     const half = Math.tan(degToRad(BAKERY.fov / 2));
     // With what is to be read above it and pressed below it.
-    const far = Math.max(tall, wide / aspect) / (2 * half);
+    const far = Math.max(tall + more, wide / aspect) / (2 * half);
     eye.set(way[0], way[1], way[2]).normalize().multiplyScalar(far);
     const k = this.settled ? 1 - Math.exp(-BAKERY.turns * dt) : 1;
     this.settled = true;
-    at.lerp(look.set(to[0], to[1] + lift, to[2]), k);
+    if (view !== this.seen) {
+      this.seen = view;
+      // By the short way, if they have been right round.
+      const all = Math.PI * 2;
+      this.round.nowTurn -= all * Math.round(this.round.nowTurn / all);
+      Object.assign(this.round, {turn: 0, up: 0, near: 1});
+      this.going = null;
+    }
+    at.lerp(look.set(to[0] + aside, to[1] + lift, to[2]), k);
     from.lerp(eye, k);
     camera.aspect = aspect;
     // The card with the stars is beside it, or under it on a tall screen, and
@@ -370,7 +495,7 @@ export class Bakery {
       w,
       h,
     );
-    camera.position.copy(at).add(from);
+    camera.position.copy(at).add(this.rounded(from, dt));
     camera.lookAt(at);
     camera.updateProjectionMatrix();
     const spread = view === "all" ? 1.5 : 0.6;

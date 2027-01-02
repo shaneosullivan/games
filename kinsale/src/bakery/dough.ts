@@ -15,6 +15,9 @@ export interface TinShape {
   cracks?: boolean;
   /** How much runnier it is than a stiff one. */
   runs?: number;
+  /** It is loose, and no higher than this at the sides, metres: from there in it
+   *  lies in a heap. */
+  brim?: number;
 }
 
 /** How quickly it goes level, square metres a second, where it is this deep. */
@@ -35,6 +38,7 @@ export class Dough {
   private readonly area: number;
   private stale = true;
   private rose = 0;
+  private cap = Infinity;
   private readonly lift: Float32Array;
 
   constructor(readonly shape: TinShape) {
@@ -132,13 +136,37 @@ export class Dough {
 
   /** How high it is there, or nothing if that is not in it. */
   highAt(x: number, z: number): number | null {
-    const at = this.inside(x, z);
-    if (!at) {
-      return null;
-    }
+    // It is narrower than the tin by as much as that goes in, and anything put
+    // on the edge of where it is not would be in the air.
+    const near = this.inside(x, z);
+    const s = near && taper(this.at(near) / this.shape.tall);
+    const at = s && this.inside(x / s, z / s);
+    return at ? this.at(at) : null;
+  }
+
+  private at(at: readonly [number, number]): number {
     const i = Math.round(((at[0] + 1) / 2) * this.nu);
     const j = Math.round(((at[1] + 1) / 2) * this.nv);
     return this.lift[this.id(i, j)];
+  }
+
+  /** The same again as that one. */
+  copy(from: Dough): void {
+    this.h.set(from.h);
+    // As high as that has risen, too, or it would have no height until it is drawn.
+    this.lift.set(from.lift);
+    this.stale = true;
+  }
+
+  /** Its top is cut off level, so high. */
+  level(high: number): void {
+    this.stale ||= high !== this.cap;
+    this.cap = high;
+  }
+
+  /** How high it is at the edge, as it is now. */
+  get edge(): number {
+    return this.rim.reduce((sum, k) => sum + this.lift[k], 0) / this.rim.length;
   }
 
   /** How much of the tin it fills. */
@@ -155,6 +183,11 @@ export class Dough {
     const {mean} = this;
     const off = this.h.reduce((a, b) => a + Math.abs(b - mean), 0);
     return Math.max(0, 1 - off / this.h.length / Math.max(1e-5, mean));
+  }
+
+  /** What share of it is at least so deep. */
+  over(least: number): number {
+    return this.h.filter(y => y >= least).length / this.h.length;
   }
 
   /** So many cubic metres more of it, there. Whether that was in the tin. */
@@ -234,6 +267,11 @@ export class Dough {
           const off = v - 0.09 * Math.sin(u * 5) - 0.05 * Math.sin(u * 13);
           y -= 0.2 * h[k] * rise * Math.exp(-((off / 0.13) ** 2)) * mid;
         }
+        if (shape.brim !== undefined) {
+          const from = 1 - Math.max(Math.abs(u), Math.abs(v));
+          y = Math.min(y, shape.brim + from * Math.min(shape.wide, shape.deep));
+        }
+        y = Math.min(y, this.cap);
         lift[k] = y;
         const [x, z] = this.place(u, v);
         const s = taper(y / shape.tall);
@@ -274,8 +312,9 @@ export class Dough {
     const {tall} = shape;
     // In to the middle of the bottom, up the side, and over at the lip.
     const rows = [
-      [0, 0],
-      [0.945, 0],
+      // A little off what it stands on, or that shows through it.
+      [0, 0.0014],
+      [0.945, 0.0014],
       [1.025, tall * 1.08],
       [1.07, tall * 1.08 + 0.001],
       [1.07, tall * 1.08 - 0.003],

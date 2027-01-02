@@ -10,6 +10,9 @@ export const ICES: Record<string, number> = {
   lemon: 0xfbe98a,
   pink: 0xf7a8c4,
   chocolate: 0x5a2d18,
+  custard: 0xfbd75a,
+  cream: 0xfffaf0,
+  jam: 0xb3162c,
 };
 
 /** Runs out over the top of something in a tin, and down the sides in drips:
@@ -38,6 +41,8 @@ export function runny(colour: number): {
 }
 
 const lies = new THREE.Matrix4();
+const box = new THREE.Box3();
+const spot = new THREE.Vector3();
 const turn = new THREE.Quaternion();
 const big = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -94,6 +99,34 @@ export class Piped {
     this.mesh.count = 0;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
+  }
+
+  /** Off again, within `r` of there. Whether there was any. */
+  wipe(x: number, z: number, r: number): boolean {
+    let any = false;
+    for (let k = 0; k < this.many; k++) {
+      this.mesh.getMatrixAt(k, lies);
+      const [px, pz] = [lies.elements[12], lies.elements[14]];
+      if (lies.elements[0] || lies.elements[2]) {
+        if (Math.hypot(px - x, pz - z) < r) {
+          this.mesh.setMatrixAt(k, lies.makeScale(0, 0, 0));
+          any = true;
+        }
+      }
+    }
+    this.mesh.instanceMatrix.needsUpdate ||= any;
+    return any;
+  }
+
+  /** All of it has been taken off. */
+  get none(): boolean {
+    for (let k = 0; k < this.many; k++) {
+      this.mesh.getMatrixAt(k, lies);
+      if (lies.elements[0] || lies.elements[2]) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Lifted: what comes next is not joined on to this. */
@@ -169,10 +202,14 @@ interface Falling {
 export class Dropped {
   readonly group = new THREE.Group();
   private readonly all: Array<Falling> = [];
+  /** Taken off again, and on their way out of sight. */
+  private readonly off: Array<{one: THREE.Object3D; left: number}> = [];
 
   constructor(
     private readonly lies: (x: number, z: number) => number,
     private readonly landed: () => void,
+    /** How much higher is the edge of something, and not just a slope. */
+    private readonly ledge = Infinity,
   ) {}
 
   get many(): number {
@@ -186,11 +223,96 @@ export class Dropped {
     this.all.push({one, to: this.lies(x, z), v: -0.01, r});
   }
 
+  /** The nearest one that a finger is on, off again. */
+  take(ray: THREE.Ray): THREE.Object3D | null {
+    let best: Falling | null = null;
+    let near = Infinity;
+    for (const f of this.all) {
+      // A little more than it is, as some are as small as peas.
+      box.setFromObject(f.one).expandByScalar(0.003);
+      const at = ray.intersectBox(box, spot);
+      const off = at ? at.distanceTo(ray.origin) : Infinity;
+      if (off < near) {
+        [best, near] = [f, off];
+      }
+    }
+    if (!best) {
+      return null;
+    }
+    this.all.splice(this.all.indexOf(best), 1);
+    this.off.push({one: best.one, left: 0.22});
+    return best.one;
+  }
+
+  has(name: string): boolean {
+    return this.all.some(f => f.one.name === name);
+  }
+
+  /** What they lie on is not as high as it was. */
+  settle(): void {
+    for (const f of this.all) {
+      const {x, y, z} = f.one.position;
+      f.to = this.lies(x, z);
+      if (f.v === 0 && y > f.to + 0.001) {
+        f.v = -0.01;
+      }
+    }
+  }
+
+  /** The middle of it is past the edge of what it came down on, and the rest is
+   *  not: how high that is, and which way is off it. */
+  private leans({
+    one,
+    r,
+  }: Falling): {high: number; x: number; z: number} | null {
+    const {x, z} = one.position;
+    const here = this.lies(x, z);
+    // Off all of it, or only on what sticks out from under the rest.
+    const over = here < 0.0125 ? 0.0125 : here + this.ledge;
+    let high = 0;
+    const way = {x: 0, z: 0};
+    for (let k = 0; k < 12; k++) {
+      const t = (k / 12) * Math.PI * 2;
+      const [dx, dz] = [Math.cos(t), Math.sin(t)];
+      const on = this.lies(x + dx * r, z + dz * r);
+      if (on > over) {
+        high = Math.max(high, on);
+        way.x -= dx;
+        way.z -= dz;
+      }
+    }
+    const far = Math.hypot(way.x, way.z);
+    return high ? {high, x: way.x / (far || 1), z: way.z / (far || 1)} : null;
+  }
+
   step(dt: number): void {
+    for (const o of this.off) {
+      o.left -= dt;
+      o.one.position.y += dt * 0.3;
+      o.one.scale.setScalar(Math.max(0.001, o.left / 0.22));
+      if (o.left <= 0) {
+        this.group.remove(o.one);
+        o.one.traverse(m => {
+          if (m instanceof THREE.Mesh) {
+            m.geometry.dispose();
+          }
+        });
+      }
+    }
+    while (this.off.length && this.off[0].left <= 0) {
+      this.off.shift();
+    }
     for (const f of this.all) {
       const at = f.one.position;
       if (f.v === 0) {
         continue;
+      }
+      // It slides off the edge, and does not go down through it.
+      const leans = this.leans(f);
+      f.to = leans ? leans.high : this.lies(at.x, at.z);
+      if (leans && at.y < leans.high + 0.002) {
+        at.x += leans.x * BAKERY.tops.slides * dt;
+        at.z += leans.z * BAKERY.tops.slides * dt;
       }
       f.v -= BAKERY.gravity * dt;
       at.y += f.v * dt;
@@ -202,7 +324,7 @@ export class Dropped {
         this.part(f);
       }
       at.y = f.to;
-      f.v = f.v < -0.35 ? f.v * -0.25 : 0;
+      f.v = f.v < -0.35 ? f.v * -0.25 : leans ? -0.01 : 0;
     }
   }
 
@@ -223,7 +345,7 @@ export class Dropped {
         g.to = this.lies(b.x, b.z);
         if (g.v === 0) {
           // It may have been pushed off the edge of something.
-          g.v = b.y > g.to + 0.002 ? -0.01 : 0;
+          g.v = b.y > g.to + 0.002 || this.leans(g) ? -0.01 : 0;
           b.y = Math.max(b.y, g.to);
         }
       }
@@ -401,5 +523,63 @@ export function blueberry(): THREE.Group {
   ball.castShadow = true;
   g.add(ball, crown);
   g.rotation.set(0.5, 0, 0.3);
+  return g;
+}
+
+/** A scoop of it, a little melted round the bottom. */
+export function iceCream(): THREE.Group {
+  const g = new THREE.Group();
+  const shape = new THREE.SphereGeometry(0.019, 40, 26);
+  const at = shape.getAttribute("position");
+  const p = new THREE.Vector3();
+  for (let k = 0; k < at.count; k++) {
+    p.fromBufferAttribute(at, k);
+    const low = Math.max(0, -p.y / 0.019);
+    const a = Math.atan2(p.z, p.x);
+    // Ragged where the scoop let go of it, and rough all over.
+    const wide = 1 + 0.34 * low * (1 + 0.28 * Math.sin(a * 5 + 1));
+    const rough =
+      1 + 0.02 * Math.sin(p.x * 900) * Math.sin(p.z * 800 + p.y * 700);
+    at.setXYZ(
+      k,
+      p.x * wide * rough,
+      Math.max(p.y * rough, -0.011) + 0.011,
+      p.z * wide * rough,
+    );
+  }
+  shape.computeVertexNormals();
+  const ball = new THREE.Mesh(
+    shape,
+    new THREE.MeshStandardMaterial({color: 0xfff1cf, roughness: 0.5}),
+  );
+  ball.castShadow = ball.receiveShadow = true;
+  g.add(ball);
+  return g;
+}
+
+/** Whipped, and put down in a swirl. */
+export function cream(): THREE.Group {
+  const g = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({
+    color: 0xfffaf0,
+    roughness: 0.45,
+  });
+  [
+    [0.0125, 0.0055, 0.0045],
+    [0.0085, 0.005, 0.0115],
+    [0.0042, 0.0045, 0.0175],
+  ].forEach(([r, thick, y]) => {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(r, thick, 14, 30).rotateX(Math.PI / 2),
+      white,
+    );
+    ring.position.set((Math.random() - 0.5) * 0.0015, y, 0);
+    g.add(ring);
+  });
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.011, 16), white);
+  tip.position.y = 0.0245;
+  tip.rotation.z = 0.25;
+  g.add(tip);
+  g.traverse(one => (one.castShadow = one.receiveShadow = true));
   return g;
 }

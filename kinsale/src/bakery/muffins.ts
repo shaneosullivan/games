@@ -323,6 +323,19 @@ export class Muffins extends Bake {
     return {at: this.hand, on: there && s < 1};
   }
 
+  protected rubOff(x: number, z: number, dt: number): boolean {
+    const m = this.all.find(
+      one =>
+        one.iced > 0 &&
+        Math.hypot(x - one.group.position.x, z - one.group.position.z) < 0.036,
+    );
+    if (m) {
+      m.iced = Math.max(0, m.iced - dt * M.ices);
+      this.just = null;
+    }
+    return m !== undefined;
+  }
+
   protected tops() {
     const icing = this.garnish.tool?.startsWith("ice:");
     return {
@@ -335,6 +348,7 @@ export class Muffins extends Bake {
         "strawberries",
         "raspberries",
         "blueberries",
+        "off",
       ),
     };
   }

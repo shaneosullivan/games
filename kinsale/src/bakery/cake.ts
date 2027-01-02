@@ -1,29 +1,35 @@
 import * as THREE from "three";
 import {BAKERY} from "../config";
+import {KINDS, batter} from "./bowl";
 import {Bake, type Mouth, PLATE, from} from "./bake";
-import {type Kit, near} from "./cook";
-import {Dough} from "./dough";
-import {Spring, cooks} from "./food";
+import {type Asks, type Kit, type Meal, near} from "./cook";
 import {tools} from "./garnish";
-import {ICES, Piped, runny} from "./toppings";
+import {FLAVOURS, Tier} from "./tier";
+import {Piped} from "./toppings";
 
-// A chocolate cake. Icing is poured over it, and then the bag is theirs to draw on
-// it with, and there are strawberries, sprinkles and candles to blow out.
+// A cake, of whatever flavour they say and as many layers. Icing is poured over it, and then the bag is theirs to draw on
+// it with, and there are strawberries, sprinkles and candles to blow out. Or there
+// is another layer to bake and put on top of it, and another on that.
 
 const C = BAKERY.cake;
 const BAGS = [0xfffaf0, 0xf58fae, 0xfbe07a, 0x8fd0ee, 0x5a2d18, 0xa8d98a];
 
 export class Cake extends Bake {
-  readonly dough = new Dough(C.tin);
+  /** From the bottom up. The last of them is the one that is being made. */
+  readonly tiers: Array<Tier> = [new Tier(0)];
   readonly piped = new Piped(C.piped);
-  private readonly cake = new THREE.Group();
-  private readonly tin: THREE.Mesh;
-  private readonly hop = new Spring(1, 420, 11);
-  private readonly cover = runny(ICES.pink);
-  private readonly ice = new THREE.Mesh();
-  private covering = 0;
+  /** All of it that is on the plate. */
+  private readonly stack = new THREE.Group();
   private bagged = 0;
-  private covered = 0;
+  /** What they say to begin with: which flavour, and how many layers of it. */
+  private chosen = false;
+  private layers = 0;
+  /** The rest of them, from the bottom up, that are still to drop on to the plate
+   *  from under the one that was baked; how long it has been, and how fast each
+   *  that is on its way is falling. */
+  private waiting: Array<Tier> = [];
+  private building = -1;
+  private readonly falls = new Map<Tier, number>();
   /** It has gone all over it, and the rest of it can begin. */
   private iced = false;
 
@@ -47,39 +53,163 @@ export class Cake extends Bake {
         out: "Take it out",
       },
     });
-    const sponge = cooks(
-      /* glsl */ `
-      bool side = vFood.y > 1.5;
-      vec2 p = side ? vec2(vFood.x * 34.0, vFood.y * 4.0) : vFood * 11.0;
-      float n = fMany(p * 1.4 + seed);
-      c = mix(vec3(0.4, 0.2, 0.1), vec3(0.33, 0.155, 0.07), smoothstep(0.3, 1.0, done + (n - 0.5) * 0.5));
-      // Full of little holes, as sponge is.
-      float hole = smoothstep(0.62, 0.74, fNoise(p * 7.0)) * smoothstep(0.3, 0.8, done);
-      c *= (1.0 - 0.3 * hole) * (0.9 + 0.2 * n);
-      c = mix(c, vec3(0.05, 0.035, 0.03), smoothstep(1.5, 2.2, done + (n - 0.5) * 0.9));`,
-      this.look,
-      {roughness: 0.85},
-    ).material;
-    const body = new THREE.Mesh(this.dough.geometry, sponge);
-    body.castShadow = body.receiveShadow = true;
-    const {ice} = this;
-    ice.geometry = this.dough.geometry;
-    ice.material = this.cover.material;
-    ice.visible = false;
-    ice.scale.set(1.025, 1, 1.025);
-    ice.position.y = 0.0026;
-    ice.castShadow = ice.receiveShadow = true;
-    this.cake.add(body, ice);
-    this.cake.position.y = 0.002;
-    this.tin = this.dough.tin(
-      new THREE.MeshStandardMaterial({
-        color: 0x9aa0a6,
-        roughness: 0.3,
-        metalness: 0.9,
-        side: THREE.DoubleSide,
+    this.stage = "mash";
+    this.stack.position.set(PLATE[0], 0.011, PLATE[2]);
+    this.stack.add(this.piped.mesh);
+    this.group.add(this.stack);
+    this.tray.add(this.tier.tin, this.tier.group);
+  }
+
+  private get tier(): Tier {
+    return this.tiers[this.tiers.length - 1];
+  }
+
+  /** What is in the tin, or was. */
+  get dough() {
+    return this.tier.dough;
+  }
+
+  protected get stands(): number {
+    return this.tier.base;
+  }
+
+  protected another(): void {
+    const last = this.tier.flavour;
+    const next = new Tier(this.tier.level());
+    super.another();
+    this.garnish.used.delete("ice");
+    this.iced = false;
+    this.tiers.push(next);
+    this.tray.add(next.tin, next.group);
+    this.plan.takes = C.again;
+    // Not the same again, unless they say so.
+    this.flavoured(FLAVOURS.indexOf(last) + 1);
+  }
+
+  protected mash(): boolean {
+    return this.chosen && this.layers > 0;
+  }
+
+  protected mashing(): Asks {
+    if (!this.chosen) {
+      return {
+        view: "mix",
+        hint: "What flavour will your cake be?",
+        picks: FLAVOURS.map(({art, says}, k) => ({id: `mix:${k}`, art, says})),
+        level: true,
+      };
+    }
+    return {
+      view: "mix",
+      hint: "How many layers will your cake have?",
+      picks: Array.from({length: C.layers}, (_, k) => ({
+        id: `layers:${k + 1}`,
+        art: "",
+        says: `${k + 1}`,
+      })),
+      level: true,
+    };
+  }
+
+  /** What goes in the bowl is for that flavour. */
+  private tastes(): void {
+    const {plan, tier, surface} = this;
+    const {goes, raw} = tier.flavour;
+    const {cocoa, ...rest} = C.wants;
+    plan.wants = {...rest, [goes]: cocoa};
+    this.lay();
+    const {r, g, b} = new THREE.Color(KINDS[goes].colour);
+    const bits = [r, g, b] as const;
+    surface.material.dispose();
+    surface.material = batter(raw, bits, this.mix, false, bits);
+  }
+
+  /** All that they asked for, out of the one. */
+  private build(): void {
+    const {tier, tiers, layers} = this;
+    const many = layers - 1;
+    if (many < 1) {
+      return;
+    }
+    const share = (many - 1) / (C.layers - 2);
+    const of = ([two, all]: readonly [number, number]): number =>
+      two + (all - two) * share;
+    let base = 0;
+    for (let k = 0; k < many; k++) {
+      const one = tier.again(base, of(C.thick));
+      base = one.level();
+      one.group.visible = false;
+      this.waiting.push(one);
+    }
+    tiers.unshift(...this.waiting);
+    tier.base = base;
+    tier.trim(of(C.top));
+    this.building = 0;
+  }
+
+  /** It hangs there, and the rest drop out from under it one by one. */
+  private drop(dt: number): void {
+    const {tier, falls, waiting, kit, stack} = this;
+    if (this.building < 0) {
+      return;
+    }
+    this.building += dt;
+    const over = tier.base + C.over;
+    const at = tier.group.position;
+    const last = !waiting.length && !falls.size;
+    if (last) {
+      falls.set(tier, 0);
+    } else if (!falls.has(tier)) {
+      at.y += (over - at.y) * (1 - Math.exp(-7 * dt));
+    }
+    if (
+      waiting.length &&
+      this.building > C.waits + (this.layers - 1 - waiting.length) * C.every
+    ) {
+      const one = waiting.shift()!;
+      stack.add(one.group);
+      one.group.position.y = Math.max(one.base, at.y - C.thick[0]);
+      falls.set(one, 0);
+      tier.hop.v = 2;
+      kit.sound.pop();
+    }
+    for (const [one, fast] of falls) {
+      const {position} = one.group;
+      const now = fast - BAKERY.gravity * dt;
+      position.y += now * dt;
+      falls.set(one, now);
+      if (position.y <= one.base) {
+        position.y = one.base;
+        one.hop.v = -3;
+        falls.delete(one);
+        kit.sound.splat(one === tier ? 0.5 : 0.3);
+        if (one === tier) {
+          this.building = -1;
+          kit.sound.cheer();
+        }
+      }
+    }
+  }
+
+  private flavoured(n: number): void {
+    const flavour = FLAVOURS[n % FLAVOURS.length];
+    this.tier.of(flavour);
+    this.plan.runs = flavour.runs;
+    this.bag.colour(flavour.runs);
+  }
+
+  protected filling(): Partial<Asks> {
+    if (this.tiers.length === 1) {
+      return {};
+    }
+    const now = FLAVOURS.indexOf(this.tier.flavour);
+    return {
+      ...(this.dough.full < 0.02 && {
+        hint: "Pick a flavour, and hold your finger down to fill the tin",
       }),
-    );
-    this.tray.add(this.tin, this.cake, this.piped.mesh);
+      tools: FLAVOURS.map(({art, says}, k) => ({id: `mix:${k}`, art, says})),
+      tool: `mix:${now}`,
+    };
   }
 
   protected mouth(x: number, z: number): Mouth {
@@ -110,38 +240,42 @@ export class Cake extends Bake {
   }
 
   protected rising(rise: number, dt: number): void {
-    if (this.stage === "fill" || this.stage === "in") {
+    const {tiers, tier, stage} = this;
+    if (stage === "fill" || stage === "in") {
       this.dough.step(dt);
     }
-    if (!["tip", "stir"].includes(this.stage)) {
-      this.dough.show(rise);
+    if (["tip", "stir"].includes(stage)) {
+      return;
     }
-    this.cake.visible = this.dough.full > 0.003;
-    const tall = this.hop.step(1, dt);
-    this.cake.scale.set(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall));
+    for (const one of tiers) {
+      const mine = one === tier;
+      one.step(dt, mine ? this.look.done.value : null, mine ? rise : 1);
+    }
+    this.drop(dt);
   }
 
   protected served(): void {
-    this.tray.remove(this.tin);
-    this.cake.position.y = 0;
-    this.hop.v = 4;
+    const {tier, tray, stack} = this;
+    tier.baked = this.baked;
+    tray.remove(tier.tin);
+    stack.add(tier.group);
+    tier.group.position.y = tier.base;
+    tier.hop.v = 4;
+    if (this.tiers.length > 1) {
+      this.kit.sound.splat(0.3);
+    } else {
+      this.build();
+    }
   }
 
   protected on(x: number, z: number): number | null {
-    const high = this.dough.highAt(x, z);
-    return high === null ? null : high + (this.covering > 0 ? 0.0026 : 0);
+    return this.building < 0 ? this.tier.on(x, z) : null;
   }
 
   protected pourOver(colour: number, dt: number): void {
-    if (colour !== this.covered) {
-      this.covered = colour;
-      this.covering = 0;
-      this.cover.material.color.set(colour);
-    }
-    this.covering = Math.min(1, this.covering + dt * C.ices);
-    this.cover.spread.value = this.covering;
-    this.ice.visible = true;
-    if (this.covering === 1) {
+    const {tier} = this;
+    tier.pour(colour, dt * C.ices);
+    if (tier.covering === 1) {
       this.iced = true;
       this.garnish.choose("bag");
       this.bag.colour(BAGS[this.bagged]);
@@ -153,6 +287,25 @@ export class Cake extends Bake {
     if (id === "bag" && this.garnish.tool === "bag") {
       this.bagged = (this.bagged + 1) % BAGS.length;
       this.bag.colour(BAGS[this.bagged]);
+      this.kit.sound.pop();
+      return true;
+    }
+    if (id.startsWith("layers:")) {
+      this.layers = Number(id.slice(7));
+      this.kit.sound.pop();
+      return true;
+    }
+    if (id === "layer") {
+      this.another();
+      this.kit.sound.whoosh();
+      return true;
+    }
+    if (id.startsWith("mix:")) {
+      this.flavoured(Number(id.slice(4)));
+      if (this.stage === "mash") {
+        this.chosen = true;
+        this.tastes();
+      }
       this.kit.sound.pop();
       return true;
     }
@@ -184,18 +337,61 @@ export class Cake extends Bake {
     return {at: from, on: pressed};
   }
 
+  protected rubOff(x: number, z: number, dt: number): boolean {
+    const {tier} = this;
+    if (!tier.covering || this.on(x, z) === null) {
+      return false;
+    }
+    tier.pour(tier.colour, -dt * C.ices);
+    if (!tier.covering) {
+      this.garnish.used.delete("ice");
+      // And then they choose again what goes all over it.
+      this.iced = false;
+      this.garnish.choose("");
+    }
+    return true;
+  }
+
+  protected wipeOff(x: number, z: number, r: number): boolean {
+    const any = this.piped.wipe(x, z, r);
+    if (any && this.piped.none) {
+      this.garnish.used.delete("bag");
+    }
+    return any;
+  }
+
   protected tops() {
-    const {garnish, iced} = this;
+    const {garnish, iced, tiers} = this;
+    if (this.building >= 0) {
+      return {hint: "Up and up it goes!", tools: [], picks: []};
+    }
+    // Not once there is something on it, which would be squashed.
+    const plain =
+      this.piped.none && [...garnish.used].every(what => what === "ice");
+    const picks = [{id: "eat", art: "😋", says: "Ready to eat"}];
+    if (plain && tiers.length < C.layers) {
+      picks.push({id: "layer", art: "🍰", says: "Another layer"});
+    }
     if (!iced) {
       return {
+        picks,
         hint: garnish.tool
           ? "Hold your finger down to pour it, and move about"
-          : "What will go all over it?",
-        tools: tools("ice:pink", "ice:lemon", "ice:chocolate"),
+          : tiers.length < C.layers
+            ? "Pour something over it, or make another layer!"
+            : "What will go all over it?",
+        tools: tools(
+          "ice:pink",
+          "ice:lemon",
+          "ice:chocolate",
+          "ice:cream",
+          "ice:jam",
+        ),
       };
     }
     const bag = garnish.tool === "bag";
     return {
+      picks,
       hint: garnish.wished
         ? "I hope it comes true!"
         : bag
@@ -213,26 +409,51 @@ export class Cake extends Bake {
           "blueberries",
           "sprinkles",
           "candles",
+          "off",
         ),
       ],
     };
   }
 
-  protected readonly inside = 0x5a301a;
+  protected get inside(): number {
+    return this.tier.flavour.inside;
+  }
+
+  meal(): Meal {
+    return {
+      ...super.meal(),
+      parts: [this.stack, this.garnish.group],
+      more: this.stands,
+      bands: this.tiers
+        .slice(0, -1)
+        .flatMap((one, k) => [
+          {colour: one.flavour.inside, high: one.sponge},
+          ...(one.covering
+            ? [{colour: one.colour, high: this.tiers[k + 1].base}]
+            : []),
+        ]),
+    };
+  }
 
   protected marks() {
-    const {full, even} = this.dough;
     const [low, high] = C.best;
+    const {tiers} = this;
+    const mean = (of: (one: Tier) => number): number =>
+      tiers.reduce((sum, one) => sum + of(one), 0) / tiers.length;
     return [
-      {says: "Baked just right", got: near(this.baked, 1, 0.7)},
+      {says: "Baked just right", got: mean(one => near(one.baked, 1, 0.7))},
       {
         says: "Filled just right",
-        got:
+        got: mean(({dough: {full}}) =>
           full < low
             ? full / low
             : Math.max(0, 1 - Math.max(0, full - high) * 2),
+        ),
       },
-      {says: "Nice and level", got: Math.min(1, even * 1.15)},
+      {
+        says: "Nice and level",
+        got: mean(({dough}) => Math.min(1, dough.even * 1.15)),
+      },
       {says: "Decorating", got: Math.min(1, this.garnish.used.size / 3)},
     ];
   }

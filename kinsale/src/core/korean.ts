@@ -562,12 +562,46 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Heat: "불 세기",
   "Now the sauce": "이제 소스!",
   "All gone! That was yummy": "다 먹었어요! 맛있었어요",
+  "Take off": "떼어 내기",
+  "Tap something to take it off, or rub to wipe it away":
+    "톡 눌러서 떼어 내거나 문질러서 닦아 내세요",
+  "Apple crumble": "애플 크럼블",
+  "Chop the apples! Press down on each of them":
+    "사과를 썰어요! 하나씩 꾹 눌러 보세요",
+  "Rub the butter in, until it is all crumbs":
+    "버터를 비벼서 보슬보슬하게 만들어요",
+  "Shake some cinnamon over it": "계핏가루를 솔솔 뿌려요",
+  "All covered! Into the oven with it": "다 덮었어요! 오븐에 넣어요",
+  "Hold your finger down, and crumble it all over the apples":
+    "손가락을 꾹 누르고 사과 위에 골고루 뿌려요",
+  "It is bubbling at the sides!": "가장자리가 보글보글해요!",
+  Crumble: "크럼블",
+  Cinnamon: "계핏가루",
+  "Crumble all over": "크럼블 골고루",
+  "Ice cream": "아이스크림",
+  Cream: "생크림",
+  "Look from another side": "다른 쪽에서 보기",
   "Banana bread": "바나나 빵",
+  Oats: "귀리",
   Cake: "케이크",
   Eat: "먹기",
   Pizza: "피자",
   "Chocolate chips": "초콜릿 칩",
   Cocoa: "코코아",
+  "What flavour will your cake be?": "어떤 맛 케이크를 만들까요?",
+  "How many layers will your cake have?": "케이크를 몇 층으로 만들까요?",
+  "Up and up it goes!": "위로 위로 쌓여요!",
+  "What will go all over it?": "무엇을 씌울까요?",
+  Mint: "민트",
+  Blueberry: "블루베리",
+  "Another layer": "한 층 더",
+  "Pour something over it, or make another layer!":
+    "위에 무언가를 붓거나 한 층 더 만들어요!",
+  "Pick a flavour, and hold your finger down to fill the tin":
+    "맛을 고르고 손가락을 꾹 눌러 틀을 채워요",
+  Vanilla: "바닐라",
+  Strawberry: "딸기",
+  Jam: "잼",
   "Another colour": "다른 색",
   "Baked just right": "딱 알맞게 구웠어요",
   Decorating: "꾸미기",
@@ -591,7 +625,6 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Watch through the glass as it bakes": "유리 너머로 구워지는 걸 지켜보세요",
   "Watch through the glass until it is golden":
     "노릇해질 때까지 유리 너머로 지켜보세요",
-  "What will go all over it?": "무엇을 씌울까요?",
   "Cut it again, or press Eat": "또 자르거나 먹기를 누르세요",
   "Tap it to cut it, or draw a line": "톡 누르거나 선을 그어 잘라 보세요",
   "Press Eat to have some!": "먹기를 눌러 맛보세요!",
@@ -613,7 +646,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Strawberries: "딸기",
   "Spread it all over with the butter knife": "버터나이프로 골고루 바르세요",
   "Tap where you want it": "놓고 싶은 곳을 톡 누르세요",
-  "Squash the bananas! Press down all over them":
+  "Squash the banana! Press down all along it":
     "바나나를 으깨요! 골고루 꾹꾹 누르세요",
   "Hold the bag over a muffin to ice it":
     "머핀 위에서 짤주머니를 꾹 누르고 있으세요",
@@ -714,8 +747,7 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "It folded up! Tap it to pat it flat": "접혔어요! 톡톡 두드려 펴 주세요",
   "Right up and back again. Flick it a bit harder":
     "올라갔다가 그대로 내려왔어요. 조금 더 세게 튕겨 보세요",
-  "Oops! Off it went. Never mind, there is more batter":
-    "이런! 밖으로 떨어졌어요. 괜찮아요, 반죽은 더 있어요",
+  "Your pancake fell off! Try again": "팬케이크가 떨어졌어요! 다시 해 보세요",
   "What would you like on top?": "위에 무엇을 올릴까요?",
   "Pick something up, and hold it over the bowl":
     "재료를 들어 그릇 위로 가져가세요",

@@ -970,8 +970,8 @@ Everybody has a name, made up for them until they change it.
 
 The bakery on Main Street has a kitchen: `bakery/visit.ts` is going in and out of
 it, `kitchen.ts` the room, and each thing to cook is one file that is a `Cook`
-(`cook.ts`): `eggs.ts`, `pancakes.ts`, and four that go in the oven and are a
-`Bake` (`bake.ts`): `muffins.ts`, `loaf.ts`, `cake.ts` and `pizza.ts`. A `Cook`
+(`cook.ts`): `eggs.ts`, `pancakes.ts`, and five that go in the oven and are a
+`Bake` (`bake.ts`): `muffins.ts`, `loaf.ts`, `cake.ts`, `pizza.ts` and `crumble.ts`. A `Cook`
 says what there is to press and read and where to look from, and `ui/bakery.ts`
 puts that up.
 
@@ -981,9 +981,29 @@ puts that up.
   how far apart they were, a few times over. It is thrown by the pan and not by the
   finger, so what is touching the pan has to be given the pan's own speed. Without
   that it never leaves it.
+- The batter comes out of a jug (`jug.ts`, `BAKERY.jug`), which is kept by its lip and
+  tips about that, so what is pouring stays over the middle of the pan. None comes
+  out until it is tipped.
 - A flick is watched for `BAKERY.pancake.winds` before it is a toss, or a hard one
   and a gentle one are the same: a finger has hardly begun to move by then. How far
   it turns is helped along, and how far sideways it goes is not.
+- There can be ten in the pile, and three are enough for all of the marks. What is
+  taller than most says so (`Asks.more`, `Meal.more`) and is looked at from further
+  off.
+- **They say what flavour a cake is, and how many layers it has**, before anything goes
+  in the bowl (`FLAVOURS`, which also says what goes in it for that). Only the one is
+  baked: the rest drop out from under it on the plate, with cream on each, and are
+  thinner the more there are (`build`).
+- **A cake can have ten layers** (`tier.ts`, `BAKERY.cake.layers`). More can be added
+  on the plate until there are that many. Each of those is baked by itself, in the
+  same tin. The one under it is then cut off level, and what was
+  poured over that is the filling. All of them show where it is cut (`Meal.bands`).
+- Fruit that comes down with its middle past the edge slides off it (`Dropped`), and
+  does not fall through what it is half on.
+- What is cut is tried against where it is now (`eating.ts`). A pancake moves its own
+  points, so how big it was when it was first drawn is no use: pieces went missing.
+- **A pancake can be lost**: flicked crooked (`crooked`) or far too hard (`wild`) it
+  goes over the side, whatever the pan does, and they begin again with none.
 - **What is poured is how deep it is at each place**, and runs level: `dough.ts` in
   a tin, and `layers.ts` for a pizza, which has no tin and so has whatever shape,
   size and height it was given. Sauce and cheese are two more of the same on top.
@@ -992,8 +1012,16 @@ puts that up.
   would be on the far side of anything tall. Peanut butter is spread with a knife
   (`spread.ts`), and what goes on a pizza is thrown, as fast as the finger was
   going (`thrown.ts`).
+- **Anything can be taken off again** with the sponge (`off`, `BAKERY.sponge`). A
+  tap takes the one thing that the finger is on and leaves what is under it; rubbed
+  where there is nothing like that it wipes off what was poured or spread, and then
+  the icing. On a pizza that is until it goes in the oven.
 - There is no limit to the cheese. Only the last `BAKERY.pizza.strands` bits of it
   are drawn, and the heap under them goes on growing.
+- **Crumble is sprinkled by hand** (`BAKERY.crumble`), over apples that have been
+  chopped. It is a `dough.ts` that the crumbs heap up into as they land, with the
+  last of them drawn on top, and it is done when nine tenths of the apples are
+  under it.
 - **The bag finds the next muffin case that is not full** by itself. On a phone a
   case is as small as a finger and hidden by it.
 - A hard knock leaves shell in the egg (`BAKERY.egg.chips`), to be picked out.
@@ -1002,7 +1030,19 @@ puts that up.
   with what is past the cuts left out, by clipping planes, and a wall put in where
   the knife went. It need not be done well: a tap cuts right through the middle, or
   a slice off something long, a short stroke goes on by itself to the far side, and
-  dashes show where (`meant`). The hands are the ones from the pub (`pub/arms.ts`).
+  dashes show where (`meant`). One hand comes for it, and bites go towards
+  that. It is one from the pub (`pub/arms.ts`) in two more poses, for something by
+  its edge and for a muffin: `models/eater.py` makes those, out of
+  `src/assets/eater.glb`. Crumble is had with a spoon.
+- **A finger that starts off the plate goes round it** (`BAKERY.round`), and so do
+  two anywhere, or the button. Whatever one finger had begun is taken back when a
+  second comes down (`never`). The hand comes from wherever they are looking from.
+- **The banana** is one big one (`banana.ts`), kept as how flat each bit of it is
+  along from one end, and squashed only where the masher comes down.
+- **The crust of a pizza** is how far in from the edge each place is (`round` in
+  `layers.ts`), whatever shape that is, and it only comes up in the oven.
+- **The pan on the way in** is in `index.html` and not in `ui/bakery.ts`, as on a
+  tablet that is another page, which would be black until it had been read.
 - **Lemon juice and chocolate are poured, not dropped** (`sauce.ts`,
   `BAKERY.sauces`): how deep it lies is kept on a grid, laid over the top pancake
   as a skin, and it runs down the side where it gets to the edge.
