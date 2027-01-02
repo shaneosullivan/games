@@ -38,6 +38,8 @@ export interface Asks {
   view: View;
   /** How much further up it is looked at than that, metres. */
   lift?: number;
+  /** ...how much taller it is than most, metres, so that it is from further off. */
+  more?: number;
   /** ...and how much further to the right. */
   aside?: number;
   hint: string;
@@ -70,8 +72,11 @@ export interface Meal {
   lies(x: number, z: number): number | null;
   /** What colour it is all through, or nothing if it is too thin for that. */
   inside: number | null;
-  /** ...and another up to so high, if it is not the same there. */
-  below?: {colour: number; high: number};
+  /** ...and whatever is under that, from the bottom up: each goes so high, metres
+   *  above the plate, and mixes that much with the next. */
+  bands?: ReadonlyArray<{colour: number; high: number; soft?: number}>;
+  /** How much taller it is than most, metres. */
+  more?: number;
   /** How many of them there are, one on top of the other. */
   layers?: number;
   /** In pieces already: a place on each line between two, and the way across. */
@@ -102,7 +107,7 @@ export interface Kit {
   sound: KitchenSound;
 }
 
-const HIGHEST = 0.16;
+const HIGHEST = 0.36;
 const met = new THREE.Vector3();
 
 /** Where a finger comes down on what is there, for how high that is at each

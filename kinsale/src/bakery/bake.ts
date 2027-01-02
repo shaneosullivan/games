@@ -249,11 +249,41 @@ export abstract class Bake implements Cook {
   protected abstract get used(): number;
   /** The tin as it is now, risen so much. */
   protected abstract rising(rise: number, dt: number): void;
+  /** How high what it is put down on is, over the plate. */
+  protected get stands(): number {
+    return 0;
+  }
+  /** What else there is to choose while it goes in the tin. */
+  protected filling(): Partial<Asks> {
+    return {};
+  }
+  /** Back to an empty tin, with more of it in the bag. */
+  protected another(): void {
+    const {tray, garnish} = this;
+    this.stage = "fill";
+    this.clock = 0;
+    this.pressed = false;
+    this.look.done.value = 0;
+    this.at.set(TINS[0], this.plan.tip, TINS[2]);
+    garnish.choose("");
+    // Or the jug would be left hanging there.
+    garnish.step(0);
+    this.spills.clear();
+    this.spills.visible = true;
+    tray.add(this.spills);
+    // All of that is in the bag by now.
+    this.bowl.visible = false;
+    this.level = 0;
+  }
   /** Out of the tin and on to the plate. */
   protected abstract served(): void;
   /** What is going on up there, once it is on the plate. */
   protected topping(_dt: number): void {}
-  protected abstract tops(): {hint: string; tools: Array<Pick>};
+  protected abstract tops(): {
+    hint: string;
+    tools: Array<Pick>;
+    picks?: Array<Pick>;
+  };
   /** How high it is there, above the plate, or nothing where there is only
    *  that. */
   protected abstract on(x: number, z: number): number | null;
@@ -687,7 +717,8 @@ export abstract class Bake implements Cook {
       const over = s(clock, 1.1, 2.1);
       tray.position.set(
         inside[0] + (PLATE[0] - inside[0]) * over,
-        inside[1] * (1 - over),
+        // Up first, if there is something there already.
+        inside[1] * (1 - over) + this.stands * s(clock, 0.9, 1.4),
         inside[2] + (0.22 - inside[2]) * home + (PLATE[2] - 0.22) * over,
       );
       if (clock > 2.1) {
@@ -695,7 +726,7 @@ export abstract class Bake implements Cook {
         this.clock = 0;
         this.kit.sound.sizzle(0, false);
         tray.remove(this.spills);
-        tray.position.set(PLATE[0], 0.011, PLATE[2]);
+        tray.position.set(PLATE[0], 0.011 + this.stands, PLATE[2]);
         this.served();
         this.kit.sound.clink();
       }
@@ -739,6 +770,7 @@ export abstract class Bake implements Cook {
           ? [{id: "dress", art: "🥫", says: "Now the sauce"}]
           : [{id: "bake", art: "🔥", says: "Into the oven"}];
       }
+      Object.assign(asks, this.filling());
     } else if (stage === "dress") {
       asks = this.dressing();
     } else if (stage === "in") {
@@ -763,9 +795,13 @@ export abstract class Bake implements Cook {
       asks.view = "plate";
       if (!this.finish) {
         asks.lift = B.lift;
-        Object.assign(asks, this.tops(), {tool: this.garnish.tool});
         asks.picks = [{id: "eat", art: "😋", says: "Ready to eat"}];
+        Object.assign(asks, this.tops(), {tool: this.garnish.tool});
       }
+    }
+    if (asks.view === "plate" && this.stands) {
+      asks.more = this.stands;
+      asks.lift = (asks.lift ?? 0) + this.stands * 0.5;
     }
     this.asks = asks;
   }

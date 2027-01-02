@@ -587,6 +587,14 @@ export const KOREAN: Readonly<Record<string, string>> = {
   Pizza: "피자",
   "Chocolate chips": "초콜릿 칩",
   Cocoa: "코코아",
+  "Another layer": "한 층 더",
+  "Pour something over it, or make another layer!":
+    "위에 무언가를 붓거나 한 층 더 만들어요!",
+  "Pick a flavour, and hold your finger down to fill the tin":
+    "맛을 고르고 손가락을 꾹 눌러 틀을 채워요",
+  Vanilla: "바닐라",
+  Strawberry: "딸기",
+  Jam: "잼",
   "Another colour": "다른 색",
   "Baked just right": "딱 알맞게 구웠어요",
   Decorating: "꾸미기",
@@ -610,7 +618,6 @@ export const KOREAN: Readonly<Record<string, string>> = {
   "Watch through the glass as it bakes": "유리 너머로 구워지는 걸 지켜보세요",
   "Watch through the glass until it is golden":
     "노릇해질 때까지 유리 너머로 지켜보세요",
-  "What will go all over it?": "무엇을 씌울까요?",
   "Cut it again, or press Eat": "또 자르거나 먹기를 누르세요",
   "Tap it to cut it, or draw a line": "톡 누르거나 선을 그어 잘라 보세요",
   "Press Eat to have some!": "먹기를 눌러 맛보세요!",

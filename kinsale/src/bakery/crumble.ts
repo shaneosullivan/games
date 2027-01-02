@@ -778,7 +778,7 @@ export class Crumble extends Bake {
         return high === null ? null : high + 0.011;
       },
       // Apples underneath, and then crumbs.
-      below: {colour: 0xfff0b4, high: C.apples},
+      bands: [{colour: 0xfff0b4, high: C.apples, soft: 0.006}],
       spoon: true,
       cuts: [
         {x: PLATE[0] - wide / 3, ...way},

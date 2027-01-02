@@ -983,6 +983,16 @@ puts that up.
 - A flick is watched for `BAKERY.pancake.winds` before it is a toss, or a hard one
   and a gentle one are the same: a finger has hardly begun to move by then. How far
   it turns is helped along, and how far sideways it goes is not.
+- There can be ten in the pile, and three are enough for all of the marks. What is
+  taller than most says so (`Asks.more`, `Meal.more`) and is looked at from further
+  off.
+- **A cake can have six layers** (`tier.ts`, `BAKERY.cake.layers`). Each is baked by
+  itself, in the same tin. The one under it is then cut off level, and what was
+  poured over that is the filling. All of them show where it is cut (`Meal.bands`).
+- Fruit that comes down with its middle past the edge slides off it (`Dropped`), and
+  does not fall through what it is half on.
+- What is cut is tried against where it is now (`eating.ts`). A pancake moves its own
+  points, so how big it was when it was first drawn is no use: pieces went missing.
 - **A pancake can be lost**: flicked crooked (`crooked`) or far too hard (`wild`) it
   goes over the side, whatever the pan does, and they begin again with none.
 - **What is poured is how deep it is at each place**, and runs level: `dough.ts` in

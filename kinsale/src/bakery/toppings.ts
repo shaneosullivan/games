@@ -11,6 +11,8 @@ export const ICES: Record<string, number> = {
   pink: 0xf7a8c4,
   chocolate: 0x5a2d18,
   custard: 0xfbd75a,
+  cream: 0xfffaf0,
+  jam: 0xb3162c,
 };
 
 /** Runs out over the top of something in a tin, and down the sides in drips:
@@ -206,6 +208,8 @@ export class Dropped {
   constructor(
     private readonly lies: (x: number, z: number) => number,
     private readonly landed: () => void,
+    /** How much higher is the edge of something, and not just a slope. */
+    private readonly ledge = Infinity,
   ) {}
 
   get many(): number {
@@ -255,6 +259,32 @@ export class Dropped {
     }
   }
 
+  /** The middle of it is past the edge of what it came down on, and the rest is
+   *  not: how high that is, and which way is off it. */
+  private leans({
+    one,
+    r,
+  }: Falling): {high: number; x: number; z: number} | null {
+    const {x, z} = one.position;
+    const here = this.lies(x, z);
+    // Off all of it, or only on what sticks out from under the rest.
+    const over = here < 0.0125 ? 0.0125 : here + this.ledge;
+    let high = 0;
+    const way = {x: 0, z: 0};
+    for (let k = 0; k < 12; k++) {
+      const t = (k / 12) * Math.PI * 2;
+      const [dx, dz] = [Math.cos(t), Math.sin(t)];
+      const on = this.lies(x + dx * r, z + dz * r);
+      if (on > over) {
+        high = Math.max(high, on);
+        way.x -= dx;
+        way.z -= dz;
+      }
+    }
+    const far = Math.hypot(way.x, way.z);
+    return high ? {high, x: way.x / (far || 1), z: way.z / (far || 1)} : null;
+  }
+
   step(dt: number): void {
     for (const o of this.off) {
       o.left -= dt;
@@ -277,6 +307,13 @@ export class Dropped {
       if (f.v === 0) {
         continue;
       }
+      // It slides off the edge, and does not go down through it.
+      const leans = this.leans(f);
+      f.to = leans ? leans.high : this.lies(at.x, at.z);
+      if (leans && at.y < leans.high + 0.002) {
+        at.x += leans.x * BAKERY.tops.slides * dt;
+        at.z += leans.z * BAKERY.tops.slides * dt;
+      }
       f.v -= BAKERY.gravity * dt;
       at.y += f.v * dt;
       if (at.y > f.to) {
@@ -287,7 +324,7 @@ export class Dropped {
         this.part(f);
       }
       at.y = f.to;
-      f.v = f.v < -0.35 ? f.v * -0.25 : 0;
+      f.v = f.v < -0.35 ? f.v * -0.25 : leans ? -0.01 : 0;
     }
   }
 
@@ -308,7 +345,7 @@ export class Dropped {
         g.to = this.lies(b.x, b.z);
         if (g.v === 0) {
           // It may have been pushed off the edge of something.
-          g.v = b.y > g.to + 0.002 ? -0.01 : 0;
+          g.v = b.y > g.to + 0.002 || this.leans(g) ? -0.01 : 0;
           b.y = Math.max(b.y, g.to);
         }
       }

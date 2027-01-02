@@ -193,6 +193,13 @@ export class Eating {
         }
       });
     }
+    for (const one of this.found) {
+      // The one it has is from where it was first drawn, which for a pancake is in
+      // the pan. It would be taken to be on none of the pieces.
+      if (!(one instanceof THREE.InstancedMesh)) {
+        one.geometry.computeBoundingSphere();
+      }
+    }
     this.crumbs = new Bits(
       {
         shape: new THREE.IcosahedronGeometry(0.0021, 0),
@@ -591,7 +598,6 @@ export class Eating {
       const many = from instanceof THREE.InstancedMesh;
       if (!many) {
         // Small things are on the one piece or the other, and not on all.
-        from.geometry.boundingSphere ?? from.geometry.computeBoundingSphere();
         ball.copy(from.geometry.boundingSphere!).applyMatrix4(from.matrixWorld);
         const out = cuts.some(
           (c, k) =>
@@ -622,20 +628,22 @@ export class Eating {
       group.add(one);
     }
     if (meal.inside !== null) {
-      const {below} = meal;
-      const [r, g, b] = new THREE.Color(below?.colour).toArray();
+      const bands = [...(meal.bands ?? [])]
+        .reverse()
+        .map(({colour, high, soft = 0.0012}) => {
+          const [r, g, b] = new THREE.Color(colour).toArray();
+          const edge = (soft / 3).toFixed(5);
+          return `c = mix(${glsl([r, g, b])} * (0.84 + 0.3 * n), c,
+          smoothstep(-${edge}, ${edge}, vFood.y - ${(high - 0.0006).toFixed(4)} + ${soft.toFixed(4)} * (n - 0.5)));`;
+        })
+        .join("\n");
       const {material} = cooks(
         /* glsl */ `
         float n = fMany(vFood * 210.0);
         c *= 0.84 + 0.3 * n;
         float hole = smoothstep(0.62, 0.72, fNoise(vFood * 420.0));
         c *= 1.0 - 0.16 * hole;
-        ${
-          below
-            ? `c = mix(${glsl([r, g, b])} * (0.8 + 0.4 * n), c,
-          smoothstep(-0.002, 0.002, vFood.y - ${(below.high - 0.0006).toFixed(4)} + 0.006 * (n - 0.5)));`
-            : ""
-        }
+        ${bands}
         if (layers > 1.5) {
           float l = fract(vFood.y / (0.0067)) ;
           c *= mix(0.62, 1.0, smoothstep(0.0, 0.2, l) * (1.0 - smoothstep(0.86, 1.0, l)));
@@ -790,7 +798,7 @@ export class Eating {
     if (!this.cutting && !slicing) {
       // Above it, until it is wanted.
       at.lerp(
-        spot.set(PLATE[0] + 0.1, 0.1, PLATE[2] - 0.02),
+        spot.set(PLATE[0] + 0.1, 0.1 + (this.meal.more ?? 0), PLATE[2] - 0.02),
         1 - Math.exp(-5 * dt),
       );
       k.position.copy(at);
@@ -876,7 +884,12 @@ export class Eating {
     const near = beat > 0 && beat < E.bites ? Math.sin(beat * Math.PI) ** 2 : 0;
     spot.addScaledVector(away, -0.03 * near).y -= 0.008 * near;
     // What is on a spoon is only as much as will go on one.
-    const size = scoops ? 1 - (1 - E.hand.spoonful) * s(up, 0, 0.4) : 1;
+    const least = scoops
+      ? E.hand.spoonful
+      : stands
+        ? 1
+        : Math.min(1, E.hand.tallest / (p.tall - 0.011));
+    const size = 1 - (1 - least) * s(up, 0, scoops ? 0.4 : 0.8);
     p.group.scale.setScalar(size);
     spot.addScaledVector(p.middle, -size);
     from.copy(p.home).addScaledVector(p.middle, 1 - size);
@@ -929,9 +942,9 @@ export class Eating {
       plane.normal.copy(UP);
       plane.constant = up > 0.15 ? -from.y - 0.008 : 9;
     } else {
-      from.copy(p.grip).add(p.group.position);
+      from.copy(p.grip).multiplyScalar(size).add(p.group.position);
       hands.hold(
-        {how: "edge", at: from, size: p.thick, tips: 0, faces: p.faces},
+        {how: "edge", at: from, size: p.thick * size, tips: 0, faces: p.faces},
         here,
         camera,
       );
@@ -957,8 +970,7 @@ export class Eating {
       plane.normal.copy(p.bites);
       plane.constant = -(
         p.bites.dot(p.group.position) +
-        low +
-        ((high - low) * this.bites) / E.bites
+        (low + ((high - low) * this.bites) / E.bites) * size
       );
     }
     if (t > E.ends) {
@@ -975,6 +987,8 @@ export class Eating {
     const ready = meal.cuts || cuts.length > 0;
     this.asks = {
       view: "plate",
+      lift: (meal.more ?? 0) * 0.5,
+      more: meal.more,
       hint:
         ended >= 0
           ? "All gone! That was yummy"

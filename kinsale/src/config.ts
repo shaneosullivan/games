@@ -16656,7 +16656,9 @@ export const BAKERY = {
     crooked: 0.7,
     wild: 5.5,
     astray: 0.28,
-    many: 3,
+    /** The most that there can be in a pile, and how many make a good one. */
+    many: 10,
+    good: 3,
   },
   /** What the batter is poured out of. Where the lip of it is, metres: on the
    *  worktop, held ready by the pan, and pouring; how far it is tipped for that,
@@ -16746,6 +16748,13 @@ export const BAKERY = {
     pours: 1.9e-4,
     best: [0.5, 0.8] as const,
     takes: 14,
+    /** The most layers, and seconds in the oven for each after the first. What is
+     *  under another has its top cut off level, no higher than `level`, and
+     *  `filling` is how deep what was poured over it lies then, metres. */
+    layers: 6,
+    again: 8,
+    level: 0.026,
+    filling: 0.0042,
     ices: 0.55,
     piped: {
       apart: 0.0052,
@@ -16861,13 +16870,16 @@ export const BAKERY = {
        *  that. */
       spoon: 0.1,
       spoonful: 0.44,
+      /** Anything taller than this, metres, is not so big once it is up by their
+       *  face, or there would be nothing else to be seen. */
+      tallest: 0.075,
       /** ...and when it is round something that stands up, as a muffin does. */
       cup: {grip: [0.037, 0, 0.01] as const, turns: 0.5, tips: 0.1},
     },
   },
   /** The most things there can be on one plate, and how high up they are let go
-   *  of, metres. */
-  tops: {most: 60, from: 0.05},
+   *  of, metres; and how fast one slides off the edge of it, metres a second. */
+  tops: {most: 60, from: 0.05, slides: 0.16},
 } as const;
 
 /** Inside it: src/pub/. The room is a scene of its own, with the street door in

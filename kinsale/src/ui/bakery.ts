@@ -120,6 +120,12 @@ const CSS = `
 @media (min-width: 720px) {
   .k-cook-hint { top: calc(env(safe-area-inset-top) + 12px); }
 }
+@media (max-width: 620px) {
+  /* Up at the top, or what there is to read would be on it. */
+  .k-cook .k-cook-turn-it { top: calc(env(safe-area-inset-top) + 12px);
+    left: auto; right: max(72px, calc(env(safe-area-inset-right) + 60px));
+    width: 48px; height: 48px; }
+}
 @media (min-aspect-ratio: 11/10) {
   /* All in the one row. */
   .k-cook-menu { gap: 14px min(14px, 1vw); }

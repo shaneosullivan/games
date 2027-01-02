@@ -17,7 +17,7 @@ import {Garnish, tools} from "./garnish";
 import {Pan} from "./pan";
 import {Sauce} from "./sauce";
 
-// Pancakes, three in a pile. Batter is poured for as long as a finger is down,
+// Pancakes, up to ten in a pile. Batter is poured for as long as a finger is down,
 // and cooks until it bubbles. Then a flick tosses it: the pan is swung, the
 // pancake leaves it, and how it comes down is up to how hard that was.
 
@@ -151,14 +151,20 @@ export class Pancakes implements Cook {
     this.garnish = new Garnish(
       kit.sound,
       (x, z) => {
+        // The highest of them that is there, as they do not lie right on top of
+        // each other.
         const r = Math.hypot(x - PLATE[0], z - PLATE[2]);
-        const one = this.pile.at(-1);
-        const wide = one
-          ? one.reach(Math.atan2(z - PLATE[2], x - PLATE[0])) * 0.97
-          : 0;
-        return r < wide ? this.high + 0.0008 : null;
+        const t = Math.atan2(z - PLATE[2], x - PLATE[0]);
+        const {pile} = this;
+        for (let k = pile.length - 1; k >= 0; k--) {
+          if (r < pile[k].reach(t) * 0.97) {
+            return this.high + 0.0008 - (pile.length - 1 - k) * C.thick * 1.25;
+          }
+        }
+        return null;
       },
       {
+        ledge: C.thick,
         pours: {
           begin: id => {
             const top = this.pile.at(-1)?.body;
@@ -195,6 +201,11 @@ export class Pancakes implements Cook {
 
   private get high(): number {
     return 0.011 + this.pile.length * C.thick * 1.25;
+  }
+
+  /** How much taller it is than a good pile. */
+  private get more(): number {
+    return Math.max(0, this.pile.length - C.good) * C.thick * 1.25;
   }
 
   down(finger: Finger): void {
@@ -385,7 +396,10 @@ export class Pancakes implements Cook {
       }
       this.wasAt = x;
     }
-    body?.step(dt, stage === "over" ? null : pan, aside);
+    if (stage !== "top") {
+      // The last of ten is on the pile by then, and would be held up by itself.
+      body?.step(dt, stage === "over" ? null : pan, aside);
+    }
     if (stage === "air" && body) {
       this.fly(body);
     } else if (stage === "over" && body && this.clock > 1.15) {
@@ -571,7 +585,7 @@ export class Pancakes implements Cook {
         got: sides.reduce((a, b) => a + b, 0) / sides.length,
       },
       {says: "Flipping", got: Math.min(1, this.clean / this.pile.length)},
-      {says: "A good pile", got: this.pile.length / C.many},
+      {says: "A good pile", got: Math.min(1, this.pile.length / C.good)},
       {says: "Something on top", got: this.garnish.used.size ? 1 : 0},
     ];
     this.dish = {marks, stars: starsFor(marks)};
@@ -587,6 +601,8 @@ export class Pancakes implements Cook {
     const done = facing.done.value;
     if (stage === "top") {
       asks.view = "plate";
+      asks.more = this.more;
+      asks.lift = this.more * 0.5;
       asks.heat = false;
       if (!this.finish) {
         asks.hint = this.garnish.hint;
@@ -676,6 +692,7 @@ export class Pancakes implements Cook {
       },
       inside: 0xf3dba2,
       layers: this.pile.length,
+      more: this.more,
     };
   }
 

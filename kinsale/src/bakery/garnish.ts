@@ -52,6 +52,8 @@ export const TOOLS = {
   off: {art: "🧽", says: "Take off"},
   "ice:lemon": {art: "🍋", says: "Lemon icing"},
   "ice:pink": {art: "🩷", says: "Pink icing"},
+  "ice:cream": {art: "☁️", says: "Cream"},
+  "ice:jam": {art: "🍓", says: "Jam"},
   "ice:custard": {art: "🍮", says: "Custard"},
   icecream: {art: "🍨", says: "Ice cream"},
   cream: {art: "☁️", says: "Cream"},
@@ -157,6 +159,9 @@ export class Garnish {
       /** Icing is being poured over it. Nothing, if that goes on in another
        *  way. */
       cover?: (colour: number, dt: number) => void;
+      /** It is in layers, and what comes down half on one that is this much
+       *  higher than the next slides off it, metres. */
+      ledge?: number;
       /** ...and is being rubbed off again. Whether there was any there. */
       uncover?: (x: number, z: number, dt: number) => boolean;
       /** What else there is that the sponge wipes off. Whether there was any. */
@@ -202,6 +207,7 @@ export class Garnish {
     this.dropped = new Dropped(
       (x, z) => this.lies(x, z),
       () => sound.splat(0.15),
+      does.ledge,
     );
     this.glow.position.set(PLATE[0], 0.17, PLATE[2]);
     this.group.add(
@@ -593,6 +599,7 @@ export class Garnish {
       }
     });
     const much = Math.min(8, lit) * 0.012;
+    this.glow.position.y = 0.11 + this.lies(PLATE[0], PLATE[2]);
     this.glow.intensity = much * (1 + 0.1 * Math.sin(this.time * 13));
   }
 

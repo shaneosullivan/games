@@ -38,6 +38,7 @@ export class Dough {
   private readonly area: number;
   private stale = true;
   private rose = 0;
+  private cap = Infinity;
   private readonly lift: Float32Array;
 
   constructor(readonly shape: TinShape) {
@@ -149,6 +150,17 @@ export class Dough {
     return this.lift[this.id(i, j)];
   }
 
+  /** Its top is cut off level, so high. */
+  level(high: number): void {
+    this.stale ||= high !== this.cap;
+    this.cap = high;
+  }
+
+  /** How high it is at the edge, as it is now. */
+  get edge(): number {
+    return this.rim.reduce((sum, k) => sum + this.lift[k], 0) / this.rim.length;
+  }
+
   /** How much of the tin it fills. */
   get full(): number {
     return this.mean / this.shape.tall;
@@ -251,6 +263,7 @@ export class Dough {
           const from = 1 - Math.max(Math.abs(u), Math.abs(v));
           y = Math.min(y, shape.brim + from * Math.min(shape.wide, shape.deep));
         }
+        y = Math.min(y, this.cap);
         lift[k] = y;
         const [x, z] = this.place(u, v);
         const s = taper(y / shape.tall);
